@@ -74,7 +74,8 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
   }, [desktop, link, shownId]);
 
   const send = (input: { event: SendEvent }) => {
-    if (!shown || !driving) return;
+    // Only while it is ours: given back, the desktop is the agents', and the host refuses the rest.
+    if (!shown || !driving || state?.control !== DesktopControl.USER) return;
     desktop.sendDesktopInput({ input: { ...input, displayId: shown.id } }).catch(showError);
   };
   const setControl = (control: DesktopControl) => desktop.setDesktopControl({ control }).then(setState, showError);

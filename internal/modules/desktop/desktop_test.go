@@ -175,6 +175,17 @@ func TestPeopleAndAgentsTakeTurns(t *testing.T) {
 	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal("a person acted while the agent had the desktop")
 	}
+	// Given back, it is no one's: a person's input waits for them to take it again.
+	s.agentDone("t1")
+	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal("a person acted on a desktop given back")
+	}
+	if _, err := s.SetDesktopControl(rpc.Trusted(context.Background()), &inabav1.SetDesktopControlRequest{Control: inabav1.DesktopControl_DESKTOP_CONTROL_USER}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); err != nil {
+		t.Fatalf("a person who took it: %v", err)
+	}
 }
 
 // Viewers of a display share one capture, which ends with the last.

@@ -51,14 +51,19 @@ func (s *service) agentDone(thread string) {
 	}
 }
 
-// personMay refuses what a person does to the desktop while an agent is using it.
+// personMay refuses what a person does to the desktop unless people have it: a person
+// takes control to use it, and once given back, it is the agents' to use, not anyone's.
 func (s *service) personMay() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state.Control == inabav1.DesktopControl_DESKTOP_CONTROL_AGENT {
+	switch s.state.Control {
+	case inabav1.DesktopControl_DESKTOP_CONTROL_USER:
+		return nil
+	case inabav1.DesktopControl_DESKTOP_CONTROL_AGENT:
 		return connect.NewError(connect.CodeFailedPrecondition, "an agent is using the desktop; take control to use it")
+	default:
+		return connect.NewError(connect.CodeFailedPrecondition, "take control of the desktop to use it")
 	}
-	return nil
 }
 
 // view counts a person watching; once the last has been gone a while, a desktop they had
