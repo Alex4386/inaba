@@ -508,7 +508,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         </SidebarHeader>
         <SidebarContent>
           {link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal") && (
-            <TerminalTree key={activeId} link={link} selected={onTerminal?.terminal} onOpen={(id) => navigate(`/hosts/${shownHost}/terminals/${id}`)} />
+            // Not the host's id alone, which the project tree beside it is keyed by: two children with one key are not told apart, and each host change left another of these behind.
+            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => navigate(`/hosts/${shownHost}/terminals/${id}`)} />
           )}
           {link && <ProjectTree
               key={activeId}
