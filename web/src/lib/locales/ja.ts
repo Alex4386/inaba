@@ -1217,6 +1217,7 @@ export const ja: Record<MessageKey, string> = {
   "devices.starting": "デバイスツールを起動しています…",
   "devices.failed": "デバイスツールを起動できませんでした。",
   "devices.none": "このホストにデバイスがありません。iOS シミュレータには Xcode のある Mac が、Android エミュレータには Android SDK が必要です。",
+  "devices.refresh": "デバイスを再読み込み",
   "devices.open": "開く",
   "devices.running": "実行中",
   "devices.off": "オフ",

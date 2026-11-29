@@ -11,7 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
 )
 
@@ -273,5 +277,38 @@ func TestAVDsTheHubDidNotListAreAdded(t *testing.T) {
 	got := mergeAVDs(listed, []string{"Pixel", "Fresh"})
 	if len(got) != 2 || got[1].Id != "Fresh" || got[1].Booted || got[1].Platform != "android" {
 		t.Fatalf("merged: %v", got)
+	}
+}
+
+func TestWatchingListsTheDevices(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"simulators":[],"emulators":[{"id":"emulator-5554","name":"Pixel","platform":"android","booted":true}],"errors":[]}`))
+	}))
+	defer srv.Close()
+	s := &service{life: context.Background(), hub: &hub{origin: srv.URL, token: "tok"}, state: &inabav1.DeviceState{}, changed: make(chan struct{})}
+	server := connect.NewServer()
+	inabav1connect.RegisterDevicesServiceHandler(server, s)
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewServer(mux)
+	defer api.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	client := connect.NewClient(connecthttp.NewTransport(api.Client(), api.URL))
+	stream, err := inabav1connect.NewDevicesServiceClient(client).WatchDeviceState(ctx, &inabav1.WatchDeviceStateRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		st, err := stream.Receive()
+		if err != nil {
+			t.Fatalf("no devices before the stream ended: %v", err)
+		}
+		if len(st.Devices) == 1 {
+			return
+		}
 	}
 }

@@ -5846,7 +5846,7 @@ components:
             properties:
                 agent_access:
                     type: boolean
-                    description: Let threads' agents use the host's devices.
+                    description: Let threads' agents use the host's devices. On until saved otherwise.
                 android_sdk_path:
                     type: string
                     description: |-

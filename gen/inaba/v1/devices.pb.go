@@ -717,7 +717,7 @@ func (*GetDevicesSettingsRequest) Descriptor() ([]byte, []int) {
 
 type DevicesSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Let threads' agents use the host's devices.
+	// Let threads' agents use the host's devices. On until saved otherwise.
 	AgentAccess bool `protobuf:"varint,1,opt,name=agent_access,json=agentAccess,proto3" json:"agent_access,omitempty"`
 	// The Android SDK's folder, in place of the one found by itself (ANDROID_HOME, then the
 	// usual places). An absolute path; empty to find it. The hub takes it when it next starts.

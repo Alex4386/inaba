@@ -135,7 +135,7 @@ message ShutdownDeviceResponse {}
 message GetDevicesSettingsRequest {}
 
 message DevicesSettings {
-  // Let threads' agents use the host's devices.
+  // Let threads' agents use the host's devices. On until saved otherwise.
   bool agent_access = 1;
   // The Android SDK's folder, in place of the one found by itself (ANDROID_HOME, then the
   // usual places). An absolute path; empty to find it. The hub takes it when it next starts.

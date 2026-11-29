@@ -313,7 +313,7 @@ export const GetDevicesSettingsRequestSchema: GenMessage<GetDevicesSettingsReque
  */
 export type DevicesSettings = Message<"inaba.v1.DevicesSettings"> & {
   /**
-   * Let threads' agents use the host's devices.
+   * Let threads' agents use the host's devices. On until saved otherwise.
    *
    * @generated from field: bool agent_access = 1;
    */

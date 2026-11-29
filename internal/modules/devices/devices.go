@@ -446,8 +446,9 @@ func (s *service) dropSessions(drop func(*inabav1.DeviceSession) bool) {
 }
 
 func (s *service) WatchDeviceState(ctx context.Context, _ *inabav1.WatchDeviceStateRequest, stream inabav1connect.DevicesServiceWatchDeviceStateServerStream) error {
-	// Watching is what brings the hub up for a viewer, who sees it install and start.
-	_, _ = s.ready(ctx, false, false)
+	// Watching brings the hub up for a viewer, who sees it install and start, and then lists
+	// the devices afresh, as the hub's own state knows nothing of them.
+	go func() { _, _ = s.list(s.life, false) }()
 	for {
 		st, changed := s.snapshot()
 		if err := stream.Send(st); err != nil {

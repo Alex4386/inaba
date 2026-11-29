@@ -23,7 +23,8 @@ type settingsRow struct {
 func (settingsRow) TableName() string { return "devices_settings" }
 
 func loadSettings(db *gorm.DB) (*inabav1.DevicesSettings, error) {
-	set := &inabav1.DevicesSettings{}
+	// Agents may use devices until someone says otherwise.
+	set := &inabav1.DevicesSettings{AgentAccess: true}
 	if db == nil {
 		return set, nil
 	}
@@ -34,7 +35,9 @@ func loadSettings(db *gorm.DB) (*inabav1.DevicesSettings, error) {
 	if err := db.Limit(1).Find(&r, "id = ?", "settings").Error; err != nil {
 		return nil, err
 	}
-	if len(r.Data) > 0 {
+	// A saved row decides, even an empty one: settings with agent access off marshal to no bytes.
+	if r.ID != "" {
+		set = &inabav1.DevicesSettings{}
 		if err := proto.Unmarshal(r.Data, set); err != nil {
 			return nil, err
 		}

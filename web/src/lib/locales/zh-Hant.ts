@@ -1217,6 +1217,7 @@ export const zhHant: Record<MessageKey, string> = {
   "devices.starting": "正在啟動裝置工具…",
   "devices.failed": "裝置工具無法啟動。",
   "devices.none": "此主機上沒有裝置。iOS 模擬器需要裝有 Xcode 的 Mac；Android 模擬器需要 Android SDK。",
+  "devices.refresh": "重新整理裝置",
   "devices.open": "開啟",
   "devices.running": "執行中",
   "devices.off": "已關閉",

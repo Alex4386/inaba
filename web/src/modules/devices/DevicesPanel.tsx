@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, HomeIcon, PowerIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, HomeIcon, PowerIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -61,26 +61,33 @@ export function DevicesPanel({ link, threadId, driving = true }: { link: HostLin
           onShutdown={() => void shutdown(shown)}
         />
       ) : state.status === DeviceHubStatus.READY ? (
-        state.devices.length === 0 ? (
-          <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{t("devices.none")}</p>
-        ) : (
-          <ul className="min-h-0 flex-1 divide-y overflow-auto">
-            {state.devices.map((d) => (
-              <li key={d.id} className="flex items-center gap-3 px-3 py-2">
-                <SmartphoneIcon className="text-muted-foreground size-4 shrink-0" />
-                <div className="grid min-w-0 flex-1">
-                  <span className="truncate text-sm font-medium">{d.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {[d.version, t(d.physical ? "devices.physical" : d.booted ? "devices.running" : "devices.off")].filter(Boolean).join(" · ")}
-                  </span>
-                </div>
-                <Button size="sm" variant="outline" disabled={!driving || busy} onClick={() => void open(d)}>
-                  {t("devices.open")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )
+        <>
+          <div className="flex justify-end border-b px-2 py-1">
+            <Button size="icon-sm" variant="ghost" aria-label={t("devices.refresh")} title={t("devices.refresh")} disabled={busy} onClick={() => void act(() => link.devices.listDevices({}))}>
+              <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
+            </Button>
+          </div>
+          {state.devices.length === 0 ? (
+            <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{t("devices.none")}</p>
+          ) : (
+            <ul className="min-h-0 flex-1 divide-y overflow-auto">
+              {state.devices.map((d) => (
+                <li key={d.id} className="flex items-center gap-3 px-3 py-2">
+                  <SmartphoneIcon className="text-muted-foreground size-4 shrink-0" />
+                  <div className="grid min-w-0 flex-1">
+                    <span className="truncate text-sm font-medium">{d.name}</span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {[d.version, t(d.physical ? "devices.physical" : d.booted ? "devices.running" : "devices.off")].filter(Boolean).join(" · ")}
+                    </span>
+                  </div>
+                  <Button size="sm" variant="outline" disabled={!driving || busy} onClick={() => void open(d)}>
+                    {t("devices.open")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       ) : (
         state.status !== DeviceHubStatus.FAILED && <Spinner className="m-auto" />
       )}

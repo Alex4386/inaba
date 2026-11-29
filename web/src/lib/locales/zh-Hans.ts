@@ -1217,6 +1217,7 @@ export const zhHans: Record<MessageKey, string> = {
   "devices.starting": "正在启动设备工具…",
   "devices.failed": "设备工具无法启动。",
   "devices.none": "此主机上没有设备。iOS 模拟器需要装有 Xcode 的 Mac；Android 模拟器需要 Android SDK。",
+  "devices.refresh": "刷新设备",
   "devices.open": "打开",
   "devices.running": "运行中",
   "devices.off": "已关闭",
