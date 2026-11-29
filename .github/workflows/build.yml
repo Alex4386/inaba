@@ -140,6 +140,12 @@ jobs:
         with:
           name: web
           path: internal/webui/dist
+      # Liquid Glass needs the macOS 26 SDK: the newest Xcode 26 the runner has, not its default.
+      - name: xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - name: build
         run: |
           test "$(go env GOARCH)" = "${{ matrix.arch }}"
