@@ -47,6 +47,9 @@ func TestUpgradeHostRefuses(t *testing.T) {
 		"no such channel":    {Trusted(context.Background()), &inabav1.UpgradeHostRequest{Channel: "beta"}, connect.CodeInvalidArgument},
 		"nightly without gh": {Trusted(context.Background()), &inabav1.UpgradeHostRequest{Channel: "nightly"}, connect.CodeFailedPrecondition},
 	} {
+		if _, err := h.CheckUpgrade(c.ctx, c.req); connect.CodeOf(err) != c.code {
+			t.Errorf("%s: checking gave %v, want %v", name, err, c.code)
+		}
 		if _, err := h.UpgradeHost(c.ctx, c.req); connect.CodeOf(err) != c.code {
 			t.Errorf("%s: %v, want %v", name, err, c.code)
 		}

@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { DownloadIcon, ImageIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, ImageIcon, SearchIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { hosts as hostsApi, onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -11,7 +11,7 @@ import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
+import { type CheckUpgradeResponse, type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { type Translate, useI18n } from "@/lib/i18n";
@@ -175,10 +175,24 @@ export function HostAbout({
   const [name, setName] = useState(host.name);
   const [restarting, setRestarting] = useState(false);
   const [channel, setChannel] = useState<Channel>(() => channelOf(host.system?.inabaVersion));
+  // Checking first, then updating: the newest build found for the channel shown, until it changes.
+  const [checked, setChecked] = useState<CheckUpgradeResponse>();
+  const [askGh, setAskGh] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"check" | "upgrade">();
+  const pickChannel = (c: Channel) => {
+    setChannel(c);
+    setChecked(undefined);
+  };
+  const check = () => {
+    setBusy("check");
+    onHost(host.id, SystemService)
+      .checkUpgrade({ channel, useGh: channel === "nightly" })
+      .then(setChecked, showError)
+      .finally(() => setBusy(undefined));
+  };
   const upgrade = () => {
-    setBusy(true);
+    setBusy("upgrade");
     onHost(host.id, SystemService)
       .upgradeHost({ channel, useGh: channel === "nightly" })
       .then(
@@ -188,7 +202,10 @@ export function HostAbout({
             : toast(t("hostAbout.upToDate", { name: host.name, channel: t(`hostAbout.channel.${channel}`) }))),
         showError,
       )
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(undefined);
+        setChecked(undefined);
+      });
   };
   const restart = () =>
     onHost(host.id, SystemService)
@@ -303,18 +320,34 @@ export function HostAbout({
         </Row>
         {canRestart && (
           <Row title={t("hostAbout.upgrade")} description={t("hostAbout.upgradeHelp")}>
-            <div className="flex gap-2">
-              <Picker
-                value={channel}
-                onChange={setChannel}
-                label={t("hostAbout.channel")}
-                className="w-36"
-                options={(["release", "pre-release", "nightly"] as const).map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
-              />
-              <Button type="button" variant="outline" disabled={!host.online || busy} onClick={() => setUpgrading(true)}>
-                {busy ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-                {t(busy ? "hostAbout.upgrading" : "hostAbout.upgrade")}
-              </Button>
+            <div className="flex flex-col items-end gap-2">
+              <div className="flex gap-2">
+                <Picker
+                  value={channel}
+                  onChange={pickChannel}
+                  label={t("hostAbout.channel")}
+                  className="w-36"
+                  options={(["release", "pre-release", "nightly"] as const).map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
+                />
+                {checked?.available ? (
+                  <Button type="button" disabled={!host.online || !!busy} onClick={() => setUpgrading(true)}>
+                    {busy === "upgrade" ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
+                    {t(busy === "upgrade" ? "hostAbout.upgrading" : "hostAbout.upgrade")}
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" disabled={!host.online || !!busy} onClick={() => (channel === "nightly" ? setAskGh(true) : check())}>
+                    {busy === "check" ? <Spinner data-icon="inline-start" /> : <SearchIcon data-icon="inline-start" />}
+                    {t(busy === "check" ? "hostAbout.checking" : "hostAbout.check")}
+                  </Button>
+                )}
+              </div>
+              {checked && (
+                <span className="text-muted-foreground text-xs" role="status">
+                  {checked.available
+                    ? t("hostAbout.available", { version: checked.latest })
+                    : t("hostAbout.upToDate", { name: host.name, channel: t(`hostAbout.channel.${channel}`) })}
+                </span>
+              )}
             </div>
           </Row>
         )}
@@ -331,21 +364,19 @@ export function HostAbout({
         open={upgrading}
         onClose={() => setUpgrading(false)}
         title={t("hostAbout.upgradeTitle", { name: host.name })}
-        description={
-          <>
-            {t("hostAbout.upgradeConfirm", { channel: t(`hostAbout.channel.${channel}`) })}
-            {channel === "nightly" && (
-              <>
-                <br />
-                <br />
-                {t("hostAbout.upgradeNightly")}
-              </>
-            )}
-          </>
-        }
+        description={t("hostAbout.upgradeConfirm", { channel: t(`hostAbout.channel.${channel}`) })}
         cancel={t("hostAbout.restartCancel")}
-        confirm={t(channel === "nightly" ? "hostAbout.upgradeWithGh" : "hostAbout.upgrade")}
+        confirm={t("hostAbout.upgrade")}
         onConfirm={upgrade}
+      />
+      <ConfirmDialog
+        open={askGh}
+        onClose={() => setAskGh(false)}
+        title={t("hostAbout.ghTitle")}
+        description={t("hostAbout.upgradeNightly")}
+        cancel={t("hostAbout.restartCancel")}
+        confirm={t("hostAbout.useGh")}
+        onConfirm={check}
       />
       <ConfirmDialog
         open={restarting}

@@ -1453,6 +1453,14 @@ service SystemService {
       body: "*"
     };
   }
+  // Finds the newest build of a channel, as UpgradeHost would, and says whether it is
+  // newer than the one running, changing nothing. The same people as UpgradeHost may.
+  rpc CheckUpgrade(UpgradeHostRequest) returns (CheckUpgradeResponse) {
+    option (google.api.http) = {
+      post: "/v1/system/upgrade:check"
+      body: "*"
+    };
+  }
 }
 
 message GetSystemInfoRequest {}
@@ -1474,6 +1482,16 @@ message UpgradeHostResponse {
   string from = 1;
   string to = 2;
   bool updated = 3;
+  string channel = 4;
+}
+
+message CheckUpgradeResponse {
+  // The version it runs, and the newest build of the channel: for a nightly, the
+  // commit it was built from.
+  string current = 1;
+  string latest = 2;
+  // Whether the newest build is not the one running.
+  bool available = 3;
   string channel = 4;
 }
 

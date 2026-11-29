@@ -57,13 +57,9 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
 	}
 	now := version.String()
-	channel := cmp.Or(req.Channel, selfupdate.ChannelOf(now))
-	if !slices.Contains(selfupdate.Channels, channel) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("no channel %q: it is one of %s", channel, strings.Join(selfupdate.Channels, ", ")))
-	}
-	// The gh sign-in is whoever runs the host's, so using it is asked for each time.
-	if channel == selfupdate.Nightly && !req.UseGh {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "a nightly build is fetched with the gh CLI, as the GitHub account signed in to it on the host; agree to that first")
+	channel, err := upgradeChannel(req, now)
+	if err != nil {
+		return nil, err
 	}
 	// One at a time: two would race to replace the same file.
 	if !h.upgrading.TryLock() {
@@ -93,6 +89,36 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 	res.To, res.Updated = strings.TrimPrefix(said, "inaba version "), true
 	h.scheduleRestart("restarting onto " + res.To)
 	return res, nil
+}
+
+// CheckUpgrade answers SystemService: the newest build of a channel, and whether it is not the running one.
+func (h *Host) CheckUpgrade(ctx context.Context, req *inabav1.UpgradeHostRequest) (*inabav1.CheckUpgradeResponse, error) {
+	if rpc.May(ctx, rpc.PermRestart) != nil {
+		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
+	}
+	now := version.String()
+	channel, err := upgradeChannel(req, now)
+	if err != nil {
+		return nil, err
+	}
+	b, err := selfupdate.Latest(ctx, channel)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	return &inabav1.CheckUpgradeResponse{Current: now, Latest: b.Version, Available: !b.Current(now), Channel: channel}, nil
+}
+
+// upgradeChannel is the channel asked for, or the running build's, once it may be fetched.
+func upgradeChannel(req *inabav1.UpgradeHostRequest, now string) (string, error) {
+	channel := cmp.Or(req.Channel, selfupdate.ChannelOf(now))
+	if !slices.Contains(selfupdate.Channels, channel) {
+		return "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("no channel %q: it is one of %s", channel, strings.Join(selfupdate.Channels, ", ")))
+	}
+	// The gh sign-in is whoever runs the host's, so using it is asked for each time.
+	if channel == selfupdate.Nightly && !req.UseGh {
+		return "", connect.NewError(connect.CodeFailedPrecondition, "a nightly build is fetched with the gh CLI, as the GitHub account signed in to it on the host; agree to that first")
+	}
+	return channel, nil
 }
 
 // GetSystemInfo answers SystemService: what the machine is and how busy it is. What

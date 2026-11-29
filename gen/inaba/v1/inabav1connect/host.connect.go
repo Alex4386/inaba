@@ -188,6 +188,8 @@ const (
 	SystemServiceRestartHostProcedure = "/inaba.v1.SystemService/RestartHost"
 	// SystemServiceUpgradeHostProcedure is the procedure name of the SystemService's UpgradeHost RPC.
 	SystemServiceUpgradeHostProcedure = "/inaba.v1.SystemService/UpgradeHost"
+	// SystemServiceCheckUpgradeProcedure is the procedure name of the SystemService's CheckUpgrade RPC.
+	SystemServiceCheckUpgradeProcedure = "/inaba.v1.SystemService/CheckUpgrade"
 	// UsageServiceGetUsageSummaryProcedure is the procedure name of the UsageService's GetUsageSummary
 	// RPC.
 	UsageServiceGetUsageSummaryProcedure = "/inaba.v1.UsageService/GetUsageSummary"
@@ -2662,6 +2664,13 @@ var (
 			Procedure:  SystemServiceUpgradeHostProcedure,
 		}
 	})
+	systemServiceCheckUpgradeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("SystemService").Methods().ByName("CheckUpgrade"),
+			Procedure:  SystemServiceCheckUpgradeProcedure,
+		}
+	})
 )
 
 // SystemServiceClient is a client for the inaba.v1.SystemService service.
@@ -2677,6 +2686,9 @@ type SystemServiceClient interface {
 	// inaba update does, then restarts it onto that build. When it runs the newest
 	// already, nothing changes. The same people as RestartHost may.
 	UpgradeHost(context.Context, *v1.UpgradeHostRequest) (*v1.UpgradeHostResponse, error)
+	// Finds the newest build of a channel, as UpgradeHost would, and says whether it is
+	// newer than the one running, changing nothing. The same people as UpgradeHost may.
+	CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error)
 }
 
 // NewSystemServiceClient constructs a client for the inaba.v1.SystemService service. Multiple
@@ -2698,6 +2710,9 @@ type SystemServiceHandler interface {
 	// inaba update does, then restarts it onto that build. When it runs the newest
 	// already, nothing changes. The same people as RestartHost may.
 	UpgradeHost(context.Context, *v1.UpgradeHostRequest) (*v1.UpgradeHostResponse, error)
+	// Finds the newest build of a channel, as UpgradeHost would, and says whether it is
+	// newer than the one running, changing nothing. The same people as UpgradeHost may.
+	CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error)
 }
 
 // RegisterSystemServiceHandler registers svc as the inaba.v1.SystemService implementation on
@@ -2708,6 +2723,7 @@ func RegisterSystemServiceHandler(server *connect.Server, svc SystemServiceHandl
 		connect.Method{Spec: systemServiceGetSystemInfoSpec(), Handler: adapter.getSystemInfo},
 		connect.Method{Spec: systemServiceRestartHostSpec(), Handler: adapter.restartHost},
 		connect.Method{Spec: systemServiceUpgradeHostSpec(), Handler: adapter.upgradeHost},
+		connect.Method{Spec: systemServiceCheckUpgradeSpec(), Handler: adapter.checkUpgrade},
 	)
 }
 
@@ -2724,6 +2740,10 @@ func (UnimplementedSystemServiceHandler) RestartHost(context.Context, *v1.Restar
 
 func (UnimplementedSystemServiceHandler) UpgradeHost(context.Context, *v1.UpgradeHostRequest) (*v1.UpgradeHostResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.UpgradeHost is not implemented")
+}
+
+func (UnimplementedSystemServiceHandler) CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.CheckUpgrade is not implemented")
 }
 
 type systemServiceClient struct {
@@ -2749,6 +2769,14 @@ func (c *systemServiceClient) RestartHost(ctx context.Context, req *v1.RestartHo
 func (c *systemServiceClient) UpgradeHost(ctx context.Context, req *v1.UpgradeHostRequest) (*v1.UpgradeHostResponse, error) {
 	var res v1.UpgradeHostResponse
 	if err := c.client.CallUnary(ctx, systemServiceUpgradeHostSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *systemServiceClient) CheckUpgrade(ctx context.Context, req *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error) {
+	var res v1.CheckUpgradeResponse
+	if err := c.client.CallUnary(ctx, systemServiceCheckUpgradeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2786,6 +2814,18 @@ func (h systemServiceHandler) upgradeHost(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.UpgradeHost(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h systemServiceHandler) checkUpgrade(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpgradeHostRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckUpgrade(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -2923,6 +2923,40 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/hosts/{host_id}/system/upgrade:check:
+        post:
+            tags:
+                - SystemService
+            description: |-
+                Finds the newest build of a channel, as UpgradeHost would, and says whether it is
+                 newer than the one running, changing nothing. The same people as UpgradeHost may.
+            operationId: SystemService_CheckUpgrade
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpgradeHostRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CheckUpgradeResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/terminals:
         get:
             tags:
@@ -5543,6 +5577,21 @@ components:
         CheckProvidersRequest:
             type: object
             properties: {}
+        CheckUpgradeResponse:
+            type: object
+            properties:
+                current:
+                    type: string
+                    description: |-
+                        The version it runs, and the newest build of the channel: for a nightly, the
+                         commit it was built from.
+                latest:
+                    type: string
+                available:
+                    type: boolean
+                    description: Whether the newest build is not the one running.
+                channel:
+                    type: string
         CleanUpRequest:
             type: object
             properties:
