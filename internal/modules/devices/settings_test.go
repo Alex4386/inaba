@@ -15,6 +15,12 @@ func TestAgentAccessIsOnUntilSavedOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Closed before the folder is removed: Windows will not delete a file still open.
+	t.Cleanup(func() {
+		if sqlDB, err := g.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
 	set, err := loadSettings(g)
 	if err != nil || !set.AgentAccess {
 		t.Fatalf("fresh host: %v %v", set, err)
