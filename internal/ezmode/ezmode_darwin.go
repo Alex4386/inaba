@@ -16,8 +16,10 @@ import (
 
 func home() string { h, _ := os.UserHomeDir(); return h }
 
-func plistPath(s Spec) string {
-	return filepath.Join(home(), "Library", "LaunchAgents", s.label()+".plist")
+func plistPath(s Spec) string { return agentPath(s.label()) }
+
+func agentPath(label string) string {
+	return filepath.Join(home(), "Library", "LaunchAgents", label+".plist")
 }
 
 func logPath(s Spec) string { return filepath.Join(home(), "Library", "Logs", s.Name+".log") }
@@ -33,8 +35,12 @@ func check() error {
 }
 
 func installed(s Spec) bool {
-	_, err := os.Stat(plistPath(s))
-	return err == nil
+	for _, label := range []string{s.label(), s.oldLabel()} {
+		if _, err := os.Stat(agentPath(label)); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func what(s Spec) string { return "the launchd agent " + plistPath(s) }
@@ -43,7 +49,9 @@ func logOf(s Spec) string { return logPath(s) }
 
 func stop(s Spec) error {
 	// Booting out what is not loaded is not a failure here.
-	_ = run("launchctl", "bootout", domain()+"/"+s.label())
+	for _, label := range []string{s.label(), s.oldLabel()} {
+		_ = run("launchctl", "bootout", domain()+"/"+label)
+	}
 	return nil
 }
 
@@ -106,6 +114,11 @@ func start(s Spec, exe string, args []string) ([]string, error) {
 	if err := os.WriteFile(p, []byte(plistText(s, exe, args, os.Getenv("PATH"), home(), logPath(s))), 0o644); err != nil {
 		return nil, err
 	}
+	// The agent by its old name would come back at the next login beside this one.
+	_ = run("launchctl", "bootout", domain()+"/"+s.oldLabel())
+	if err := os.Remove(agentPath(s.oldLabel())); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	// An agent turned off by launchctl disable stays off through a bootstrap.
 	_ = run("launchctl", "enable", domain()+"/"+s.label())
 	// launchd may still be letting go of the one just booted out.
@@ -123,8 +136,10 @@ func start(s Spec, exe string, args []string) ([]string, error) {
 }
 
 func remove(s Spec) error {
-	if err := os.Remove(plistPath(s)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, label := range []string{s.label(), s.oldLabel()} {
+		if err := os.Remove(agentPath(label)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

@@ -28,7 +28,7 @@ The easiest thing your OS has, so you don't have to learn it:
 | OS | What you get | Where it is | Its log |
 | --- | --- | --- | --- |
 | Linux | a systemd user service, plus lingering so it keeps running after you log out and starts at boot | `~/.config/systemd/user/inaba.service` | `journalctl --user -u inaba` |
-| macOS | a launchd agent, which runs while you're logged in | `~/Library/LaunchAgents/io.github.alex4386.inaba.plist` | `~/Library/Logs/inaba.log` |
+| macOS | a launchd agent, which runs while you're logged in | `~/Library/LaunchAgents/me.alex4386.inaba.plist` | `~/Library/Logs/inaba.log` |
 | Windows | a Task Scheduler task started when you sign in, in a headless console so no window stares at you | the `inaba` task in Task Scheduler | `inaba.log` beside the database, in `%LocalAppData%\inaba` |
 
 It runs **this** `inaba` binary, as you, with the same settings and sign-in `inaba connect` would use. If you passed `--config`, `--data` or `--socket`, those go along too, and so does anything after `--`.

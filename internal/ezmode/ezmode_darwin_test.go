@@ -24,11 +24,35 @@ func TestEzPlist(t *testing.T) {
 		"ProgramArguments.0":        exe,
 		"ProgramArguments.3":        `/x/"q".json`,
 		"EnvironmentVariables.PATH": "/usr/bin:/bin",
-		"Label":                     "io.github.alex4386.inaba-server",
+		"Label":                     "me.alex4386.inaba-server",
 	} {
 		out, err := exec.Command("plutil", "-extract", key, "raw", "-o", "-", p).Output()
 		if got := strings.TrimSpace(string(out)); err != nil || got != want {
 			t.Errorf("%s = %q (%v), want %q", key, got, err, want)
 		}
+	}
+}
+
+// An agent installed by its old name counts as installed, and goes with the new one.
+func TestTheOldAgentIsFoundAndRemoved(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	s := Spec{Name: "inaba"}
+	if installed(s) {
+		t.Fatal("installed with no agent")
+	}
+	old := agentPath("io.github.alex4386.inaba")
+	if err := os.MkdirAll(filepath.Dir(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{old, plistPath(s)} {
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !installed(s) || filepath.Base(plistPath(s)) != "me.alex4386.inaba.plist" {
+		t.Fatalf("installed %v, path %s", installed(s), plistPath(s))
+	}
+	if err := remove(s); err != nil || installed(s) {
+		t.Fatalf("after remove: %v %v", installed(s), err)
 	}
 }

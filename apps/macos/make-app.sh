@@ -17,7 +17,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>dev.inaba.app</string>
+  <key>CFBundleIdentifier</key><string>me.alex4386.inaba</string>
   <key>CFBundleName</key><string>inaba</string>
   <key>CFBundleDisplayName</key><string>inaba</string>
   <key>CFBundleExecutable</key><string>Inaba</string>
@@ -29,6 +29,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 # Ad hoc, the identity TCC remembers changes with every build; a release signs with a Developer ID.
-codesign --force --sign - --identifier dev.inaba.app "$app/Contents/Helpers/inaba"
-codesign --force --sign - --identifier dev.inaba.app "$app"
+codesign --force --sign - --identifier me.alex4386.inaba.cli "$app/Contents/Helpers/inaba"
+codesign --force --sign - --identifier me.alex4386.inaba "$app"
 echo "$app"

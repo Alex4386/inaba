@@ -49,7 +49,11 @@ type Spec struct {
 }
 
 // label is its launchd label.
-func (s Spec) label() string { return "io.github.alex4386." + s.Name }
+func (s Spec) label() string { return "me.alex4386." + s.Name }
+
+// oldLabel is what the agent was called before; ezmode takes one by that name down and away,
+// so a Mac does not run two.
+func (s Spec) oldLabel() string { return "io.github.alex4386." + s.Name }
 
 // Command is the ezmode command, with its alias ezmodo, for the program spec describes.
 func Command(spec func() Spec) *cobra.Command {
