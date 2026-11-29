@@ -9,6 +9,7 @@ import {
   MoreHorizontalIcon,
   PinIcon,
   PlusIcon,
+  ArrowDownUpIcon,
   SquareTerminalIcon,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import type { HostLink } from "@/api";
 import { ProjectMenuItems, ThreadMenuItems, useProjectDialogs, useThreadDialogs, wakeTime } from "@/components/entity-menus";
 import { PeopleStack, usePeople } from "@/components/presence";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -61,6 +62,27 @@ export function landed<D extends DescMessage>(hostId: string, key: string, schem
  */
 export const newest = (threads: Thread[]) =>
   threads.toSorted((a, b) => Number((b.createdAt?.seconds ?? 0n) - (a.createdAt?.seconds ?? 0n)) || (b.createdAt?.nanos ?? 0) - (a.createdAt?.nanos ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+export type ProjectSort = "recent" | "name" | "created";
+const SORT_KEY = "inaba.projectSort";
+const sorts: ProjectSort[] = ["recent", "name", "created"];
+const storedSort = (): ProjectSort => {
+  const v = localStorage.getItem(SORT_KEY) as ProjectSort;
+  return sorts.includes(v) ? v : "recent";
+};
+
+const ms = (ts?: { seconds: bigint; nanos: number }) => (ts ? Number(ts.seconds) * 1000 + ts.nanos / 1e6 : 0);
+
+/**
+ * Projects pinned first, then by the order chosen: "recent" puts the one whose threads were last
+ * active first, a project with none by when it was added.
+ */
+export function sortProjects(projects: Project[], threads: Thread[], by: ProjectSort): Project[] {
+  const last = new Map<string, number>();
+  if (by === "recent") for (const th of threads) last.set(th.projectId, Math.max(last.get(th.projectId) ?? 0, ms(th.updatedAt ?? th.createdAt)));
+  const key = (p: Project) => (by === "recent" ? (last.get(p.id) ?? ms(p.createdAt)) : ms(p.createdAt));
+  return projects.toSorted((a, b) => Number(b.pinned) - Number(a.pinned) || (by === "name" ? a.name.localeCompare(b.name) : key(b) - key(a)) || a.name.localeCompare(b.name));
+}
 
 /** What to call a thread in lists and headers. */
 export function threadName(thread: Thread): string {
@@ -287,6 +309,7 @@ export function ProjectTree({
   const toggle = (id: string, open: boolean) => setToggled((m) => new Map(m).set(id, open));
   // The whole list of projects, folded under its heading as the terminals are.
   const [listOpen, setListOpen] = useState(true);
+  const [sort, setSort] = useState(storedSort);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   // What the host had last time shows until it answers.
@@ -339,8 +362,7 @@ export function ProjectTree({
   const known = new Set(projects?.map((p) => p.id));
   // Threads started outside any project, or whose project was removed.
   const floating = threads.filter((th) => !known.has(th.projectId) && !th.labels.archived);
-  // Pinned projects first, for everyone; otherwise as the host lists them.
-  const listed = projects?.filter((p) => !p.archived).sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const listed = projects && sortProjects(projects.filter((p) => !p.archived), threads, sort);
 
   return (
     <>
@@ -349,6 +371,27 @@ export function ProjectTree({
           <ChevronRightIcon className={cn("size-3.5 transition-transform", listOpen && "rotate-90")} />
           {t("project.projects")}
         </SidebarGroupLabel>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<SidebarGroupAction title={t("project.sort")} className={cn(canManage && "right-9")} />}>
+            <ArrowDownUpIcon />
+            <span className="sr-only">{t("project.sort")}</span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-auto whitespace-nowrap" align="end">
+            <DropdownMenuRadioGroup
+              value={sort}
+              onValueChange={(v: ProjectSort) => {
+                setSort(v);
+                localStorage.setItem(SORT_KEY, v);
+              }}
+            >
+              {sorts.map((v) => (
+                <DropdownMenuRadioItem key={v} value={v}>
+                  {t(`project.sort.${v}`)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {canManage && (
           <SidebarGroupAction title={t("project.add")} onClick={() => {
               setOpenMobile(false);

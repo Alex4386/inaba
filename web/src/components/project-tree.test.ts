@@ -33,3 +33,15 @@ test("newest orders threads the same way whatever order the host sent them in", 
   expect(order([at("b", 1000), at("c", 2000), at("a", 1000)])).toEqual(["c", "a", "b"]);
   expect(order([at("a", 1000), at("b", 1000), at("c", 2000)])).toEqual(["c", "a", "b"]);
 });
+
+test("sortProjects puts pinned first, then the order chosen", async () => {
+  const { sortProjects } = await import("@/components/project-tree");
+  const { ProjectSchema } = await import("@/gen/inaba/v1/host_pb");
+  const p = (id: string, name: string, added: number, pinned = false) => create(ProjectSchema, { id, name, pinned, createdAt: timestampFromMs(added) });
+  const projects = [p("a", "b-old", 1), p("b", "a-new", 3), p("c", "c-busy", 2), p("d", "z-pin", 0, true)];
+  const threads = [create(ThreadSchema, { id: "t", projectId: "c", updatedAt: timestampFromMs(10) })];
+  const ids = (by: "recent" | "name" | "created") => sortProjects(projects, threads, by).map((x) => x.id);
+  expect(ids("recent")).toEqual(["d", "c", "b", "a"]);
+  expect(ids("name")).toEqual(["d", "b", "a", "c"]);
+  expect(ids("created")).toEqual(["d", "b", "c", "a"]);
+});
