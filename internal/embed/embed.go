@@ -77,7 +77,6 @@ func (l *Lib) Start(config_ []byte) error {
 	if err := proto.Unmarshal(config_, cfg); err != nil {
 		return fmt.Errorf("the configuration is not an EmbedConfig: %w", err)
 	}
-	adoptLoginPath()
 	if !filepath.IsAbs(cfg.DataDir) {
 		return errors.New("data_dir must be an absolute path")
 	}

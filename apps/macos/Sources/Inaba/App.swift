@@ -6,6 +6,7 @@ import SwiftUI
 struct InabaApp: App {
     @State private var host = Host.shared
     @State private var access = Access.shared
+    @State private var tools = Tools.shared
 
     init() {
         // Signed in, the host starts with the app; signed out, it says so and waits.
@@ -22,14 +23,14 @@ struct InabaApp: App {
 
         // The first launch walks through signing in and the desktop's access, once.
         Window("Welcome to inaba", id: Setup.windowID) {
-            SetupView().environment(host).environment(access)
+            SetupView().environment(host).environment(access).environment(tools)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(Setup.done ? .suppressed : .presented)
 
         Settings {
-            SettingsView().environment(host).environment(access)
+            SettingsView().environment(host).environment(access).environment(tools)
         }
     }
 }

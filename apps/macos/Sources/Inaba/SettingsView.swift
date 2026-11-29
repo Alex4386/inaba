@@ -7,6 +7,16 @@ struct SettingsView: View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
             Tab("Desktop", systemImage: "display") { DesktopSettings() }
+            Tab("Tools", systemImage: "shippingbox") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("What agents and the browser run on. inaba installs what is missing into its own folder; what this Mac has already is used as it is.")
+                            .font(.callout).foregroundStyle(.secondary)
+                        ToolsList()
+                    }
+                    .padding(20)
+                }
+            }
             Tab("Log", systemImage: "text.alignleft") { LogSettings() }
         }
         .frame(width: 540, height: 440)

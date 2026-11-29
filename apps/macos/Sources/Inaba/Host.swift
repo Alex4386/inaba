@@ -73,6 +73,8 @@ final class Host {
     var running: Bool { status.state == .running || status.state == .starting }
 
     func start() {
+        // The PATH and browser the host finds its tools by; the host itself looks no further.
+        Tools.shared.prepareHost()
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         var cfg = Inaba_V1_EmbedConfig()
         cfg.dataDir = dataDir.path

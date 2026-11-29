@@ -10,7 +10,7 @@ enum Setup {
         set { UserDefaults.standard.set(newValue, forKey: "setup.done") }
     }
 
-    enum Step: Hashable { case welcome, signIn, screen, control, finish }
+    enum Step: Hashable { case welcome, signIn, screen, control, tools, finish }
 
     /// What is left to do: steps already done drop out, so a relaunch (as macOS makes after
     /// Screen Recording is allowed) picks up where the setup was.
@@ -19,6 +19,7 @@ enum Setup {
         if host.status.signedOut { s.append(.signIn) }
         if !access.capture { s.append(.screen) }
         if !access.input { s.append(.control) }
+        if Tools.shared.missing, !UserDefaults.standard.bool(forKey: "setup.tools") { s.append(.tools) }
         return s + [.finish]
     }
 }
@@ -26,6 +27,7 @@ enum Setup {
 struct SetupView: View {
     @Environment(Host.self) private var host
     @Environment(Access.self) private var access
+    @Environment(Tools.self) private var tools
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var steps: [Setup.Step] = []
     @State private var at = 0
@@ -49,6 +51,7 @@ struct SetupView: View {
                     "Let inaba use the mouse and keyboard", "cursorarrow.rays",
                     "So you, and agents you allow, can click and type on this Mac from the web UI. Turn inaba on under Accessibility.",
                     done: access.input, ask: access.askInput, note: nil)
+                case .tools: toolsStep
                 case .finish: finish
                 }
             }
@@ -128,6 +131,25 @@ struct SetupView: View {
         }
     }
 
+    private var toolsStep: some View {
+        VStack(spacing: 16) {
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                Text("Install what agents run on").font(.title.weight(.bold))
+                Text("Optional. inaba puts them in its own folder; what this Mac has already is used as it is.")
+                    .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            ToolsList()
+            Spacer(minLength: 0)
+            Button {
+                UserDefaults.standard.set(true, forKey: "setup.tools")
+                advance()
+            } label: { Text("Continue").frame(width: 200) }
+                .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
+        }
+        .padding(.bottom, 18)
+    }
+
     private var finish: some View {
         page(symbol: "checkmark.seal.fill", tint: .green, title: "inaba is ready",
              text: "It lives in the menu bar. Settings are under ⌘, whenever you need them.") {
@@ -137,6 +159,7 @@ struct SetupView: View {
                         summary("Server", "server.rack", !host.status.signedOut)
                         summary("Screen", "rectangle.inset.filled.on.rectangle", access.capture)
                         summary("Control", "cursorarrow.rays", access.input)
+                        summary("Tools", "shippingbox.fill", !tools.missing)
                     }
                 }
                 Button { close() } label: { Text("Done").frame(width: 200) }
