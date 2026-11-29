@@ -32,6 +32,7 @@ export const shortcuts: Shortcut[] = [
   ...[1, 2, 3, 4].map((n): Shortcut => ({ id: `model.${n}`, binding: `mod+${n}`, label: "keys.model", values: { n: String(n) }, scope: "picker" })),
   { id: "dock.browser", binding: "b", label: "keys.dockBrowser", scope: "dock" },
   { id: "dock.shell", binding: "t", label: "keys.dockShell", scope: "dock" },
+  { id: "dock.devices", binding: "v", label: "keys.dockDevices", scope: "dock" },
   { id: "dock.files", binding: "f", label: "keys.dockFiles", scope: "dock" },
   { id: "dock.changes", binding: "d", label: "keys.dockChanges", scope: "dock" },
 ];

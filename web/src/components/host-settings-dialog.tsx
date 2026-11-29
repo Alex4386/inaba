@@ -1,8 +1,6 @@
-import { BotIcon, ChartColumnIcon, FolderIcon, GlobeIcon, InfoIcon, PlugIcon, PuzzleIcon, UsersIcon } from "lucide-react";
+import { BotIcon, ChartColumnIcon, FolderIcon, InfoIcon, PuzzleIcon, UsersIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { onHost } from "@/api";
-import { BrowserSettingsPanel } from "@/modules/browser/BrowserSettingsPanel";
-import { McpServersPanel } from "@/modules/mcp/McpServersPanel";
+import { moduleSettings } from "@/modules/settings";
 import { HostAbout } from "@/components/host-about";
 import { HostSharing } from "@/components/host-sharing";
 import { HostUsage } from "@/components/host-usage";
@@ -10,11 +8,11 @@ import { ModulesPanel } from "@/components/modules-panel";
 import { ProjectSettings } from "@/components/project-settings";
 import { ProvidersPanel } from "@/components/providers-panel";
 import { SectionDialog } from "@/components/section-dialog";
-import { ModuleService } from "@/gen/inaba/v1/host_pb";
+import type { Module } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
 
-export type HostSection = "about" | "usage" | "sharing" | "projects" | "providers" | "modules" | "mcp" | "browser";
+export type HostSection = "about" | "usage" | "sharing" | "projects" | "providers" | "modules";
 
 /** One host's own settings: the agents it offers, its modules, and the MCP servers it gives them. */
 export function HostSettingsDialog({
@@ -48,23 +46,13 @@ export function HostSettingsDialog({
   onOpenThread: (id: string) => void;
 }) {
   const { t } = useI18n();
-  // MCP servers and the browser are modules'; their sections show while those are on.
-  const [on, setOn] = useState<Set<string>>(new Set());
   // The project whose settings show under Projects, which the caller may open directly, and its name for the breadcrumb.
   const [project, setProject] = useState(initialProject);
   useEffect(() => setProject(initialProject), [initialProject]);
   const [projectName, setProjectName] = useState<string>();
-  const [modulesRun, setModulesRun] = useState(0);
-  const hostId = host?.online ? host.id : undefined;
-  useEffect(() => {
-    if (!hostId) return setOn(new Set());
-    onHost(hostId, ModuleService)
-      .listModules({})
-      .then(
-        (r) => setOn(new Set(r.modules.filter((m) => m.enabled && !m.error).map((m) => m.name))),
-        () => setOn(new Set()),
-      );
-  }, [hostId, modulesRun]);
+  // The module whose own settings show under Modules.
+  const [module, setModule] = useState<Module>();
+  const Settings = module && moduleSettings[module.name]?.component;
   return (
     <SectionDialog
       title={t("hostSettings.title", { name: host?.name ?? "" })}
@@ -78,15 +66,20 @@ export function HostSettingsDialog({
         ["projects", t("projectSettings.title"), <FolderIcon />],
         ["providers", t("providers.title"), <BotIcon />],
         ["modules", t("modules.title"), <PuzzleIcon />],
-        ...(on.has("mcp") ? ([["mcp", t("mcp.title"), <PlugIcon />]] as [HostSection, string, ReactNode][]) : []),
-        ...(on.has("browser") ? ([["browser", t("browserSettings.title"), <GlobeIcon />]] as [HostSection, string, ReactNode][]) : []),
       ]}
       section={host ? section : undefined}
       onSection={(s) => {
         setProject(undefined);
+        setModule(undefined);
         onSection(s);
       }}
-      page={section === "projects" && project && projectName ? { label: projectName, onBack: () => setProject(undefined) } : undefined}
+      page={
+        section === "projects" && project && projectName
+          ? { label: projectName, onBack: () => setProject(undefined) }
+          : section === "modules" && module
+            ? { label: module.title || module.name, onBack: () => setModule(undefined) }
+            : undefined
+      }
       onClose={onClose}
     >
       {(current) =>
@@ -102,19 +95,10 @@ export function HostSettingsDialog({
           <ProjectSettings key={host.id} hostId={host.id} open={project} onOpen={setProject} onName={setProjectName} />
         ) : current === "providers" ? (
           <ProvidersPanel key={host.id} hostId={host.id} />
-        ) : current === "modules" ? (
-          <ModulesPanel
-            key={host.id}
-            hostId={host.id}
-            onChanged={() => {
-              setModulesRun((n) => n + 1);
-              onModulesChanged();
-            }}
-          />
-        ) : current === "browser" ? (
-          <BrowserSettingsPanel key={host.id} hostId={host.id} />
+        ) : Settings ? (
+          <Settings key={host.id} hostId={host.id} />
         ) : (
-          <McpServersPanel key={host.id} hostId={host.id} />
+          <ModulesPanel key={host.id} hostId={host.id} onChanged={onModulesChanged} onOpen={setModule} />
         )
       }
     </SectionDialog>

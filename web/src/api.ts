@@ -4,6 +4,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { AutomationService } from "./gen/inaba/v1/automation_pb";
 import { McpService } from "./gen/inaba/v1/mcp_pb";
 import { BrowserService } from "./gen/inaba/v1/browser_pb";
+import { DevicesService } from "./gen/inaba/v1/devices_pb";
 import { FileService } from "./gen/inaba/v1/files_pb";
 import { ShellService } from "./gen/inaba/v1/shell_pb";
 import { HostTerminalService } from "./gen/inaba/v1/terminal_pb";
@@ -116,6 +117,7 @@ export class HostLink {
   readonly modules: Client<typeof ModuleService>;
   readonly mcp: Client<typeof McpService>;
   readonly browser: Client<typeof BrowserService>;
+  readonly devices: Client<typeof DevicesService>;
   readonly files: Client<typeof FileService>;
   readonly shell: Client<typeof ShellService>;
   readonly hostTerminals: Client<typeof HostTerminalService>;
@@ -165,6 +167,7 @@ export class HostLink {
     this.modules = createClient(ModuleService, transport);
     this.mcp = createClient(McpService, transport);
     this.browser = createClient(BrowserService, transport);
+    this.devices = createClient(DevicesService, transport);
     this.files = createClient(FileService, transport);
     this.shell = createClient(ShellService, transport);
     this.hostTerminals = createClient(HostTerminalService, transport);

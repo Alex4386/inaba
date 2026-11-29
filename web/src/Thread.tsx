@@ -26,6 +26,7 @@ import {
   FilePenLineIcon,
   FileTextIcon,
   GlobeIcon,
+  SmartphoneIcon,
   SearchIcon,
   ShieldQuestionIcon,
   MoreHorizontalIcon,
@@ -70,13 +71,14 @@ import { TerminalView } from "./Terminal";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { allTabs, dockOf, isBrowserTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, type TabId, withoutTab } from "@/lib/tabs";
+import { allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import { type Host, PresenceService } from "./gen/inaba/v1/server_pb";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { FilesPanel } from "@/components/files-panel";
 import { BrowserPanel } from "@/modules/browser/BrowserPanel";
+import { DevicesPanel } from "@/modules/devices/DevicesPanel";
 import { AttachmentImage, Composer, type Draft } from "@/components/composer";
 import { ChatMap, type Exchange } from "@/components/chat-map";
 import { QueueList } from "@/components/queue-list";
@@ -468,10 +470,12 @@ export function ThreadView({
     })();
     return () => abort.abort();
   }, [inTerminal, link, threadId, onEvents]);
-  // Before the return below, as every hook must be: whether the agent's browser has been shown this visit.
+  // Before the return below, as every hook must be: whether the agent's browser, and a device it opened, have been shown this visit.
   const browserShown = useRef(false);
+  const devicesShown = useRef(false);
   useEffect(() => {
     browserShown.current = false;
+    devicesShown.current = false;
   }, [threadId]);
   const branches = useBranches(link, threadId, git?.branch, loadGit);
   const readWorkflowAgent = useCallback(
@@ -490,7 +494,7 @@ export function ThreadView({
       <Spinner className="text-muted-foreground m-auto" />
     );
   const terminal = thread.mode === ThreadMode.TERMINAL;
-  const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), shell: modules.has("shell") };
+  const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), devices: modules.has("devices"), shell: modules.has("shell") };
   const pane = (tab: TabId) => {
     switch (surfaceOf(tab)) {
       case "changes":
@@ -526,6 +530,8 @@ export function ThreadView({
             driving={driving}
           />
         );
+      case "devices":
+        return <DevicesPanel link={link} threadId={threadId} driving={driving} />;
       case "shell":
         return <ShellPane link={link} threadId={threadId} shellId={tab} driving={driving} />;
     }
@@ -585,12 +591,19 @@ export function ThreadView({
   // and once a visit, so a tab closed on purpose stays closed.
   const agentEvents = (events: Event[]) => {
     onEvents(events);
-    if (browserShown.current || !now$.current.driving || !modules.has("browser")) return;
-    if (allTabs(now.current.docks).some((tab) => surfaceOf(tab) === "browser")) return;
+    if (!now$.current.driving) return;
     const recent = Date.now() - 30_000;
-    if (!events.some((e) => e.payload.case === "toolCall" && isBrowserTool(e.payload.value.title) && millis(e) > recent)) return;
-    browserShown.current = true;
-    openSurface("right", "browser");
+    const called = (is: (title: string) => boolean) => events.some((e) => e.payload.case === "toolCall" && is(e.payload.value.title) && millis(e) > recent);
+    const unshown = (surface: Surface) => modules.has(surface) && !allTabs(now.current.docks).some((tab) => surfaceOf(tab) === surface);
+    if (!browserShown.current && unshown("browser") && called(isBrowserTool)) {
+      browserShown.current = true;
+      openSurface("right", "browser");
+    }
+    // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
+    if (!devicesShown.current && unshown("devices") && called(isDeviceOpenTool)) {
+      devicesShown.current = true;
+      openSurface("right", "devices");
+    }
   };
   const sideChat = side && <SideChat key={side.id} link={link} threadId={side.id} aside={side.aside} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id, aside) => setSide({ id, aside })} onClose={() => setSide(undefined)} />;
   const main = (
@@ -960,10 +973,10 @@ const fileRoot = (thread: Thread, project?: string) => {
   return !project ? folder : thread.worktree ? `${project} (${folder})` : project;
 };
 const tabNumber = (tab: TabId) => tab.split("-")[1];
-const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", shell: "shell.title" } as const;
-const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, shell: SquareTerminalIcon };
+const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", devices: "devices.title", shell: "shell.title" } as const;
+const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, devices: SmartphoneIcon, shell: SquareTerminalIcon };
 // Every surface a dock can show, in the order offered; the "dock.<surface>" shortcut opens it from an empty dock.
-const surfaces: Surface[] = ["browser", "shell", "files", "changes"];
+const surfaces: Surface[] = ["browser", "devices", "shell", "files", "changes"];
 // What a dragged tab carries, so the other dock can take it.
 const TAB_DRAG = "application/x-inaba-tab";
 

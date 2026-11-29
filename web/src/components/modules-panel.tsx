@@ -1,15 +1,17 @@
-import { PuzzleIcon } from "lucide-react";
+import { PuzzleIcon, SettingsIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { onHost } from "@/api";
 import { Card } from "@/components/section-dialog";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { type Module, ModuleService } from "@/gen/inaba/v1/host_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { moduleSettings } from "@/modules/settings";
 
 /** A host's optional parts, turned on and off while it runs. */
-export function ModulesPanel({ hostId, onChanged }: { hostId: string; onChanged: () => void }) {
+export function ModulesPanel({ hostId, onChanged, onOpen }: { hostId: string; onChanged: () => void; onOpen: (m: Module) => void }) {
   const { t } = useI18n();
   const client = useMemo(() => onHost(hostId, ModuleService), [hostId]);
   const [modules, setModules] = useState<Module[]>();
@@ -60,6 +62,19 @@ export function ModulesPanel({ hostId, onChanged }: { hostId: string; onChanged:
                 {m.error && <span className="text-destructive text-xs">{t("modules.failed", { error: m.error })}</span>}
               </div>
               {busy === m.name && <Spinner className="mt-0.5" />}
+              {moduleSettings[m.name] && (
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={t("modules.settings", { name: m.title || m.name })}
+                  title={t("modules.settings", { name: m.title || m.name })}
+                  disabled={!m.enabled || Boolean(m.error)}
+                  onClick={() => onOpen(m)}
+                >
+                  <SettingsIcon />
+                </Button>
+              )}
               <Switch checked={m.enabled} disabled={busy === m.name} aria-label={m.title || m.name} onCheckedChange={(on) => set(m, on)} />
             </div>
           ))}

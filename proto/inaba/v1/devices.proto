@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+// iOS Simulators and Android emulators and phones on the host: the devices module of a
+// host. inaba-server proxies it under /hosts/{host_id}/, like the rest of the host API.
+package inaba.v1;
+
+import "google/api/annotations.proto";
+
+// The module runs Expo's device hub (the expo-device-hub npm package) on the host, which it
+// installs and starts when first needed. The hub lists, boots and streams the devices; its
+// streams and input are served at /v1/device-hub/, through inaba-server at
+// /v1/hosts/{host_id}/device-hub/. Devices keep running when the hub or the module stops.
+service DevicesService {
+  // Sends the module's state now and whenever it changes, until the call ends. Starts the
+  // hub, installing it first if need be, when it is not running.
+  rpc WatchDeviceState(WatchDeviceStateRequest) returns (stream DeviceState);
+  // Lists the host's devices afresh, waiting for the hub to start if it is starting.
+  rpc ListDevices(DeviceListRequest) returns (DeviceState) {
+    option (google.api.http) = {get: "/v1/devices"};
+  }
+  // Boots a device if it is off, readies its stream, and records who opened it.
+  // Needs the threads-anywhere permission, as a host terminal does.
+  rpc OpenDevice(OpenDeviceRequest) returns (OpenDeviceResponse) {
+    option (google.api.http) = {
+      post: "/v1/devices/{device_id}/open"
+      body: "*"
+    };
+  }
+  // Ends a thread's use of a device. The device keeps running.
+  // Needs the threads-anywhere permission.
+  rpc CloseDevice(CloseDeviceRequest) returns (CloseDeviceResponse) {
+    option (google.api.http) = {
+      post: "/v1/devices/{device_id}/close"
+      body: "*"
+    };
+  }
+  // Turns a device off, ending everyone's use of it. Needs the threads-anywhere permission.
+  rpc ShutdownDevice(ShutdownDeviceRequest) returns (ShutdownDeviceResponse) {
+    option (google.api.http) = {
+      post: "/v1/devices/{device_id}/shutdown"
+      body: "*"
+    };
+  }
+  // The host's device settings. Needs the host-settings permission.
+  rpc GetDevicesSettings(GetDevicesSettingsRequest) returns (DevicesSettings) {
+    option (google.api.http) = {get: "/v1/devices/settings"};
+  }
+  // Replaces the host's device settings. Needs the host-settings permission.
+  rpc SaveDevicesSettings(DevicesSettings) returns (DevicesSettings) {
+    option (google.api.http) = {
+      put: "/v1/devices/settings"
+      body: "*"
+    };
+  }
+}
+
+// How the host's device hub stands.
+enum DeviceHubStatus {
+  // Not started yet: it starts when first needed.
+  DEVICE_HUB_STATUS_UNSPECIFIED = 0;
+  // Being installed with npm, which can take minutes the first time.
+  DEVICE_HUB_STATUS_INSTALLING = 1;
+  DEVICE_HUB_STATUS_STARTING = 2;
+  DEVICE_HUB_STATUS_READY = 3;
+  // It could not be installed or started; detail says why. ListDevices with retry tries again.
+  DEVICE_HUB_STATUS_FAILED = 4;
+}
+
+message Device {
+  // A simulator's UDID, an emulator's serial or AVD name, or a phone's serial.
+  string id = 1;
+  string name = 2;
+  // Such as "iOS 18.2" or "Android 15.0".
+  string version = 3;
+  // ios or android.
+  string platform = 4;
+  bool booted = 5;
+  // A real phone, not a simulator or emulator.
+  bool physical = 6;
+}
+
+// Someone's use of a device: a thread's agent, or a person from a thread.
+message DeviceSession {
+  string device_id = 1;
+  // Empty for a device opened outside any thread.
+  string thread_id = 2;
+  // The account that opened it; empty for an agent or a trusted call.
+  string user = 3;
+  // The thread's agent opened it, with its device_open tool, so the thread shows it.
+  bool agent = 4;
+}
+
+message DeviceState {
+  // Counts up with each change.
+  uint64 revision = 1;
+  DeviceHubStatus status = 2;
+  // What the hub is doing or why it failed, for people to read.
+  string detail = 3;
+  // As last listed.
+  repeated Device devices = 4;
+  repeated DeviceSession sessions = 5;
+}
+
+message WatchDeviceStateRequest {}
+
+message DeviceListRequest {
+  // Try again to install and start a hub that failed.
+  bool retry = 1;
+}
+
+message OpenDeviceRequest {
+  string device_id = 1;
+  // The thread it is opened for, if any.
+  string thread_id = 2;
+}
+
+message OpenDeviceResponse {
+  Device device = 1;
+  // Where the hub's paths are served on the host, such as /v1/device-hub; through
+  // inaba-server, /v1/hosts/{host_id}/device-hub.
+  string hub_path = 2;
+}
+
+message CloseDeviceRequest {
+  string device_id = 1;
+  string thread_id = 2;
+}
+message CloseDeviceResponse {}
+
+message ShutdownDeviceRequest {
+  string device_id = 1;
+}
+message ShutdownDeviceResponse {}
+
+message GetDevicesSettingsRequest {}
+
+message DevicesSettings {
+  // Let threads' agents use the host's devices.
+  bool agent_access = 1;
+  // The Android SDK's folder, in place of the one found by itself (ANDROID_HOME, then the
+  // usual places). An absolute path; empty to find it. The hub takes it when it next starts.
+  string android_sdk_path = 2;
+}

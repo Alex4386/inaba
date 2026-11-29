@@ -438,6 +438,209 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/devices:
+        get:
+            tags:
+                - DevicesService
+            description: Lists the host's devices afresh, waiting for the hub to start if it is starting.
+            operationId: DevicesService_ListDevices
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: retry
+                  in: query
+                  description: Try again to install and start a hub that failed.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/devices/settings:
+        get:
+            tags:
+                - DevicesService
+            description: The host's device settings. Needs the host-settings permission.
+            operationId: DevicesService_GetDevicesSettings
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DevicesSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+        put:
+            tags:
+                - DevicesService
+            description: Replaces the host's device settings. Needs the host-settings permission.
+            operationId: DevicesService_SaveDevicesSettings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DevicesSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DevicesSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+    /v1/hosts/{host_id}/devices/{device_id}/close:
+        post:
+            tags:
+                - DevicesService
+            description: |-
+                Ends a thread's use of a device. The device keeps running.
+                 Needs the threads-anywhere permission.
+            operationId: DevicesService_CloseDevice
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: device_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CloseDeviceRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CloseDeviceResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/devices/{device_id}/open:
+        post:
+            tags:
+                - DevicesService
+            description: |-
+                Boots a device if it is off, readies its stream, and records who opened it.
+                 Needs the threads-anywhere permission, as a host terminal does.
+            operationId: DevicesService_OpenDevice
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: device_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/OpenDeviceRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OpenDeviceResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/devices/{device_id}/shutdown:
+        post:
+            tags:
+                - DevicesService
+            description: Turns a device off, ending everyone's use of it. Needs the threads-anywhere permission.
+            operationId: DevicesService_ShutdownDevice
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: device_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ShutdownDeviceRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ShutdownDeviceResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/directories:
         get:
             tags:
@@ -5356,6 +5559,16 @@ components:
         CloseBrowserResponse:
             type: object
             properties: {}
+        CloseDeviceRequest:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                thread_id:
+                    type: string
+        CloseDeviceResponse:
+            type: object
+            properties: {}
         CloseHostTerminalResponse:
             type: object
             properties: {}
@@ -5573,6 +5786,72 @@ components:
         DenyHostLoginResponse:
             type: object
             properties: {}
+        Device:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: A simulator's UDID, an emulator's serial or AVD name, or a phone's serial.
+                name:
+                    type: string
+                version:
+                    type: string
+                    description: Such as "iOS 18.2" or "Android 15.0".
+                platform:
+                    type: string
+                    description: ios or android.
+                booted:
+                    type: boolean
+                physical:
+                    type: boolean
+                    description: A real phone, not a simulator or emulator.
+        DeviceSession:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                thread_id:
+                    type: string
+                    description: Empty for a device opened outside any thread.
+                user:
+                    type: string
+                    description: The account that opened it; empty for an agent or a trusted call.
+                agent:
+                    type: boolean
+                    description: The thread's agent opened it, with its device_open tool, so the thread shows it.
+            description: 'Someone''s use of a device: a thread''s agent, or a person from a thread.'
+        DeviceState:
+            type: object
+            properties:
+                revision:
+                    type: string
+                    description: Counts up with each change.
+                status:
+                    type: integer
+                    format: enum
+                detail:
+                    type: string
+                    description: What the hub is doing or why it failed, for people to read.
+                devices:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Device'
+                    description: As last listed.
+                sessions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeviceSession'
+        DevicesSettings:
+            type: object
+            properties:
+                agent_access:
+                    type: boolean
+                    description: Let threads' agents use the host's devices.
+                android_sdk_path:
+                    type: string
+                    description: |-
+                        The Android SDK's folder, in place of the one found by itself (ANDROID_HOME, then the
+                         usual places). An absolute path; empty to find it. The hub takes it when it next starts.
         DisableTotpRequest:
             type: object
             properties:
@@ -6603,6 +6882,24 @@ components:
             properties:
                 thread_id:
                     type: string
+        OpenDeviceRequest:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                thread_id:
+                    type: string
+                    description: The thread it is opened for, if any.
+        OpenDeviceResponse:
+            type: object
+            properties:
+                device:
+                    $ref: '#/components/schemas/Device'
+                hub_path:
+                    type: string
+                    description: |-
+                        Where the hub's paths are served on the host, such as /v1/device-hub; through
+                         inaba-server, /v1/hosts/{host_id}/device-hub.
         OpenHostTerminalRequest:
             type: object
             properties:
@@ -7334,6 +7631,14 @@ components:
                 password:
                     type: string
         SetPasswordResponse:
+            type: object
+            properties: {}
+        ShutdownDeviceRequest:
+            type: object
+            properties:
+                device_id:
+                    type: string
+        ShutdownDeviceResponse:
             type: object
             properties: {}
         SlackChannel:
@@ -8202,6 +8507,12 @@ tags:
          thread's agent drives it through Playwright MCP, which the module gives it; people
          watch it and use it here. The two share the browser: what one does, the other sees.
          The browser keeps its profile (cookies, logins) until the thread is deleted.
+    - name: DevicesService
+      description: |-
+        The module runs Expo's device hub (the expo-device-hub npm package) on the host, which it
+         installs and starts when first needed. The hub lists, boots and streams the devices; its
+         streams and input are served at /v1/device-hub/, through inaba-server at
+         /v1/hosts/{host_id}/device-hub/. Devices keep running when the hub or the module stops.
     - name: FileService
       description: |-
         Reading what is in a thread's folder: finding files to point an agent at with @path,

@@ -13,7 +13,7 @@ import (
 )
 
 // The services a host serves. Every other service is the server's own.
-var hostServices = map[string]bool{"ThreadService": true, "ProjectService": true, "TerminalService": true, "GitService": true, "HousekeepingService": true, "AutomationService": true, "ModuleService": true, "McpService": true, "BrowserService": true, "FileService": true, "ShellService": true, "ProviderConfigService": true, "SystemService": true, "UsageService": true}
+var hostServices = map[string]bool{"ThreadService": true, "ProjectService": true, "TerminalService": true, "GitService": true, "HousekeepingService": true, "AutomationService": true, "ModuleService": true, "McpService": true, "BrowserService": true, "DevicesService": true, "FileService": true, "ShellService": true, "ProviderConfigService": true, "SystemService": true, "UsageService": true}
 
 const hostParameter = `
 name: host_id
