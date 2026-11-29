@@ -9,6 +9,8 @@ RUN npm install -g pnpm@12
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+# The About page shows these, read from the repository's root.
+COPY LICENSE THIRD_PARTY_NOTICES.txt ../
 # vite writes into ../internal/webui/dist, which the server embeds.
 RUN mkdir -p ../internal/webui && pnpm exec vite build
 
