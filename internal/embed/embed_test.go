@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -184,7 +185,7 @@ func TestLoginSavesTheSignIn(t *testing.T) {
 	if err != nil || creds.RefreshToken != "refresh" || creds.HostName != "mini" || creds.Server != srv.URL {
 		t.Fatalf("saved: %v %v", creds, err)
 	}
-	if fi, err := os.Stat(hostrun.CredentialsPath(filepath.Join(dir, "inaba.db"))); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(hostrun.CredentialsPath(filepath.Join(dir, "inaba.db"))); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("the sign-in's file: %v %v", fi, err)
 	}
 }
