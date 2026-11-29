@@ -110,7 +110,7 @@ func TestStartStopAndRestart(t *testing.T) {
 
 func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	l := &Lib{}
-	for _, cfg := range []*inabav1.EmbedConfig{{}, {DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}} {
+	for _, cfg := range []*inabav1.EmbedConfig{{}, {DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}, {DataDir: t.TempDir(), Environment: []string{"NOEQUALS"}}} {
 		b, _ := proto.Marshal(cfg)
 		if err := l.Start(b); err == nil {
 			t.Errorf("%v started", cfg)
@@ -121,9 +121,14 @@ func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	}
 	// No token, no sign-in, nothing to listen on.
 	none := testdir.New(t)
-	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: none, SettingsFiles: []string{filepath.Join(none, "config.json")}})
+	// The app's environment reaches the host's process, which setenv in the app would not.
+	t.Setenv("INABA_EMBED_TEST", "")
+	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: none, SettingsFiles: []string{filepath.Join(none, "config.json")}, Environment: []string{"INABA_EMBED_TEST=/opt/homebrew/bin:/usr/bin"}})
 	if err := l.Start(b); err != nil {
 		t.Fatal(err)
+	}
+	if got := os.Getenv("INABA_EMBED_TEST"); got != "/opt/homebrew/bin:/usr/bin" {
+		t.Fatalf("environment: %q", got)
 	}
 	if st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_FAILED); !st.SignedOut {
 		t.Fatalf("status: %v", st)

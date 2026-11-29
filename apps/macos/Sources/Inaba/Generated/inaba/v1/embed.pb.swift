@@ -105,6 +105,11 @@ public struct Inaba_V1_EmbedConfig: Sendable {
   /// development; empty for none.
   public var listen: String = String()
 
+  /// Variables the host's process is to have, as NAME=value: the app's PATH and the like. The
+  /// Go runtime takes its own copy of the environment as the library loads, before the app runs,
+  /// so what the app sets with setenv never reaches the host; these do.
+  public var environment: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -244,7 +249,7 @@ extension Inaba_V1_EmbedState: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".EmbedConfig"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}server\0\u{1}token\0\u{3}data_dir\0\u{3}settings_files\0\u{3}mcp_bridge\0\u{1}listen\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}server\0\u{1}token\0\u{3}data_dir\0\u{3}settings_files\0\u{3}mcp_bridge\0\u{1}listen\0\u{1}environment\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -258,6 +263,7 @@ extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 4: try { try decoder.decodeRepeatedStringField(value: &self.settingsFiles) }()
       case 5: try { try decoder.decodeRepeatedStringField(value: &self.mcpBridge) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.listen) }()
+      case 7: try { try decoder.decodeRepeatedStringField(value: &self.environment) }()
       default: break
       }
     }
@@ -282,6 +288,9 @@ extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if !self.listen.isEmpty {
       try visitor.visitSingularStringField(value: self.listen, fieldNumber: 6)
     }
+    if !self.environment.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.environment, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -292,6 +301,7 @@ extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.settingsFiles != rhs.settingsFiles {return false}
     if lhs.mcpBridge != rhs.mcpBridge {return false}
     if lhs.listen != rhs.listen {return false}
+    if lhs.environment != rhs.environment {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

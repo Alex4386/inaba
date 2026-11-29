@@ -74,10 +74,11 @@ final class Host {
 
     func start() {
         // The PATH and browser the host finds its tools by; the host itself looks no further.
-        Tools.shared.prepareHost()
+        let environment = Tools.shared.prepareHost()
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         var cfg = Inaba_V1_EmbedConfig()
         cfg.dataDir = dataDir.path
+        cfg.environment = environment
         // `--listen 127.0.0.1:PORT` also serves the API locally with no sign-in, for development.
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--listen"), i + 1 < args.count { cfg.listen = args[i + 1] }

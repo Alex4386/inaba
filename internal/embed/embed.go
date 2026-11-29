@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -79,6 +80,13 @@ func (l *Lib) Start(config_ []byte) error {
 	}
 	if !filepath.IsAbs(cfg.DataDir) {
 		return errors.New("data_dir must be an absolute path")
+	}
+	for _, kv := range cfg.Environment {
+		name, value, ok := strings.Cut(kv, "=")
+		if !ok || name == "" {
+			return fmt.Errorf("environment %q is not NAME=value", kv)
+		}
+		os.Setenv(name, value)
 	}
 	if cfg.Server != "" {
 		if u, err := url.Parse(cfg.Server); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

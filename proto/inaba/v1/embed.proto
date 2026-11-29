@@ -24,6 +24,10 @@ message EmbedConfig {
   // Also serve the API with every permission and no sign-in on this loopback address, for
   // development; empty for none.
   string listen = 6;
+  // Variables the host's process is to have, as NAME=value: the app's PATH and the like. The
+  // Go runtime takes its own copy of the environment as the library loads, before the app runs,
+  // so what the app sets with setenv never reaches the host; these do.
+  repeated string environment = 7;
 }
 
 enum EmbedState {

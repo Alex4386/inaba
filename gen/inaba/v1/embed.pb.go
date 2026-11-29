@@ -104,7 +104,11 @@ type EmbedConfig struct {
 	McpBridge []string `protobuf:"bytes,5,rep,name=mcp_bridge,json=mcpBridge,proto3" json:"mcp_bridge,omitempty"`
 	// Also serve the API with every permission and no sign-in on this loopback address, for
 	// development; empty for none.
-	Listen        string `protobuf:"bytes,6,opt,name=listen,proto3" json:"listen,omitempty"`
+	Listen string `protobuf:"bytes,6,opt,name=listen,proto3" json:"listen,omitempty"`
+	// Variables the host's process is to have, as NAME=value: the app's PATH and the like. The
+	// Go runtime takes its own copy of the environment as the library loads, before the app runs,
+	// so what the app sets with setenv never reaches the host; these do.
+	Environment   []string `protobuf:"bytes,7,rep,name=environment,proto3" json:"environment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -179,6 +183,13 @@ func (x *EmbedConfig) GetListen() string {
 		return x.Listen
 	}
 	return ""
+}
+
+func (x *EmbedConfig) GetEnvironment() []string {
+	if x != nil {
+		return x.Environment
+	}
+	return nil
 }
 
 // How the host stands: inaba_status's answer, and what the state callback is called with.
@@ -603,7 +614,7 @@ var File_inaba_v1_embed_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\n" +
-	"\x14inaba/v1/embed.proto\x12\binaba.v1\"\xb4\x01\n" +
+	"\x14inaba/v1/embed.proto\x12\binaba.v1\"\xd6\x01\n" +
 	"\vEmbedConfig\x12\x16\n" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x14\n" +
 	"\x05token\x18\x02 \x01(\tR\x05token\x12\x19\n" +
@@ -611,7 +622,8 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\x0esettings_files\x18\x04 \x03(\tR\rsettingsFiles\x12\x1d\n" +
 	"\n" +
 	"mcp_bridge\x18\x05 \x03(\tR\tmcpBridge\x12\x16\n" +
-	"\x06listen\x18\x06 \x01(\tR\x06listen\"\xdb\x01\n" +
+	"\x06listen\x18\x06 \x01(\tR\x06listen\x12 \n" +
+	"\venvironment\x18\a \x03(\tR\venvironment\"\xdb\x01\n" +
 	"\vEmbedStatus\x12*\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x14.inaba.v1.EmbedStateR\x05state\x12\x1c\n" +
 	"\tconnected\x18\x02 \x01(\bR\tconnected\x12\x14\n" +

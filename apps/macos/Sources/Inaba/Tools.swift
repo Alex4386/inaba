@@ -36,7 +36,10 @@ final class Tools {
     // MARK: The host's environment
 
     /// Before the host starts: the login shell's PATH, then the Node and browser installed here.
-    func prepareHost() {
+    /// Returns them as NAME=value for the host's start: setenv here never reaches the Go runtime,
+    /// which copied the environment as the library loaded.
+    @discardableResult
+    func prepareHost() -> [String] {
         adoptLoginPath()
         let path = (getenv("PATH").map { String(cString: $0) } ?? "").split(separator: ":").map(String.init)
         if FileManager.default.fileExists(atPath: ourNode.path), !path.contains(ourNode.path) {
@@ -47,6 +50,11 @@ final class Tools {
             setenv("INABA_BROWSER", ourChrome.path, 1)
         }
         refresh()
+        let names: [String] = ["PATH", "INABA_BROWSER"]
+        return names.compactMap { name -> String? in
+            guard let value = getenv(name) else { return nil }
+            return name + "=" + String(cString: value)
+        }
     }
 
     @ObservationIgnored private var adopted = false
