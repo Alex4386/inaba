@@ -4,6 +4,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { AutomationService } from "./gen/inaba/v1/automation_pb";
 import { McpService } from "./gen/inaba/v1/mcp_pb";
 import { BrowserService } from "./gen/inaba/v1/browser_pb";
+import { DesktopService } from "./gen/inaba/v1/desktop_pb";
 import { DevicesService } from "./gen/inaba/v1/devices_pb";
 import { FileService } from "./gen/inaba/v1/files_pb";
 import { ShellService } from "./gen/inaba/v1/shell_pb";
@@ -104,6 +105,84 @@ function channelFetch(pc: RTCPeerConnection, path: string, init: RequestInit = {
   });
 }
 
+/** What a socket to the host is, over a direct connection or through the relay: the part of WebSocket the panels use. */
+export type HostSocket = {
+  binaryType: BinaryType;
+  readonly readyState: number;
+  send(data: string | ArrayBuffer | ArrayBufferView): void;
+  close(): void;
+  onopen: (() => void) | null;
+  onmessage: ((event: { data: string | ArrayBuffer }) => void) | null;
+  onclose: ((event: { code: number }) => void) | null;
+  onerror: (() => void) | null;
+};
+
+// A socket message crosses a direct connection as chunks; the first byte of each says this.
+const CHUNK_FINAL = 1;
+const CHUNK_TEXT = 2;
+
+/**
+ * A WebSocket over the direct connection: its own data channel, whose first message is the path; the host
+ * says whether it opened, then each message crosses as chunks under the channel's size, the host's
+ * socket/bridge code on the other side (internal/host/socket.go).
+ */
+function channelSocket(pc: RTCPeerConnection, path: string): HostSocket {
+  const dc = pc.createDataChannel("ws");
+  dc.binaryType = "arraybuffer";
+  let state: number = WebSocket.CONNECTING;
+  let parts: Uint8Array[] = [];
+  const close = (code: number) => {
+    if (state === WebSocket.CLOSED) return;
+    state = WebSocket.CLOSED;
+    dc.close();
+    socket.onclose?.({ code });
+  };
+  const socket: HostSocket = {
+    binaryType: "arraybuffer",
+    get readyState() {
+      return state;
+    },
+    send(data) {
+      if (state !== WebSocket.OPEN) return;
+      const text = typeof data === "string";
+      const bytes = text ? encoder.encode(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      const step = MAX_CHANNEL_MESSAGE - 1;
+      for (let off = 0; ; off += step) {
+        const end = Math.min(off + step, bytes.length);
+        const chunk = new Uint8Array(1 + end - off);
+        chunk[0] = (text ? CHUNK_TEXT : 0) | (end === bytes.length ? CHUNK_FINAL : 0);
+        chunk.set(bytes.subarray(off, end), 1);
+        dc.send(chunk);
+        if (end === bytes.length) break;
+      }
+    },
+    close: () => close(1000),
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    onerror: null,
+  };
+  dc.onopen = () => dc.send(path);
+  dc.onmessage = (event) => {
+    if (state === WebSocket.CONNECTING) {
+      const answer = JSON.parse(typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data as ArrayBuffer)) as { ok?: boolean };
+      // A refused socket closes as a refused upgrade does: with no reason.
+      if (!answer.ok) return close(1006);
+      state = WebSocket.OPEN;
+      return socket.onopen?.();
+    }
+    const chunk = new Uint8Array(event.data as ArrayBuffer);
+    parts.push(chunk.subarray(1));
+    if (!(chunk[0] & CHUNK_FINAL)) return;
+    const whole = parts.length === 1 ? parts[0] : parts.reduce((a, b) => concat(a, b));
+    parts = [];
+    socket.onmessage?.({ data: chunk[0] & CHUNK_TEXT ? new TextDecoder().decode(whole) : whole.slice().buffer });
+  };
+  dc.onclose = () => close(1006);
+  dc.onerror = () => socket.onerror?.();
+  return socket;
+}
+
 /**
  * A host's API. Calls go through the server's relay until a direct WebRTC connection
  * to the host is up, then over that; if it drops, they go back to the relay.
@@ -118,6 +197,7 @@ export class HostLink {
   readonly mcp: Client<typeof McpService>;
   readonly browser: Client<typeof BrowserService>;
   readonly devices: Client<typeof DevicesService>;
+  readonly desktop: Client<typeof DesktopService>;
   readonly files: Client<typeof FileService>;
   readonly shell: Client<typeof ShellService>;
   readonly hostTerminals: Client<typeof HostTerminalService>;
@@ -168,6 +248,7 @@ export class HostLink {
     this.mcp = createClient(McpService, transport);
     this.browser = createClient(BrowserService, transport);
     this.devices = createClient(DevicesService, transport);
+    this.desktop = createClient(DesktopService, transport);
     this.files = createClient(FileService, transport);
     this.shell = createClient(ShellService, transport);
     this.hostTerminals = createClient(HostTerminalService, transport);
@@ -203,6 +284,26 @@ export class HostLink {
   /** Has every stream and poll waiting on settle try again now, as when the server says the host is back. */
   wake() {
     for (const wake of [...this.wakers]) wake();
+  }
+
+  /**
+   * A request to one of the host's own paths (/v1/...), as its API's calls go: over the direct
+   * connection when it is up, else through the relay, which serves the host's /v1/x at /v1/hosts/{id}/x.
+   */
+  fetch(path: string, init?: RequestInit): Promise<Response> {
+    return this.direct && this.pc ? channelFetch(this.pc, path, init) : fetch(this.relayed(path), init);
+  }
+
+  /** A WebSocket to one of the host's own paths, chosen as fetch is. */
+  socket(path: string): HostSocket {
+    if (this.direct && this.pc) return channelSocket(this.pc, path);
+    const ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${this.relayed(path)}`);
+    ws.binaryType = "arraybuffer";
+    return ws as HostSocket;
+  }
+
+  private relayed(path: string) {
+    return `/v1/hosts/${this.hostId}/${path.replace(/^\/v1\//, "")}`;
   }
 
   private heard(answered: boolean) {

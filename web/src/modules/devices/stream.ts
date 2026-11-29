@@ -1,6 +1,8 @@
 // A device's picture and input, from the host's device hub (expo-device-hub's serve-sim and serve-emu), ported from
 // t3code's client-runtime stream.ts: iOS as AVCC over a fetch, Android as SEMU over a WebSocket, both decoded with
-// WebCodecs; input over each one's socket. No WebRTC or MJPEG: a browser without WebCodecs is told why.
+// WebCodecs; input over each one's socket. Both go over the host's link: its direct WebRTC connection when it is
+// up, the relay only when it is not. A browser without WebCodecs is told why.
+import type { HostLink, HostSocket } from "@/api";
 import type { MessageKey } from "@/lib/i18n";
 
 export type Platform = "ios" | "android";
@@ -202,17 +204,16 @@ export function touchPoint(
   }
 }
 
-/** One device's stream into a canvas, and its input. httpBase is the hub's path, as /v1/hosts/{id}/device-hub. */
-export function createStream(target: { platform: Platform; deviceId: string; httpBase: string }, canvas: HTMLCanvasElement, events: StreamEvents) {
-  const { platform, httpBase } = target;
+/** One device's stream into a canvas, and its input, over the host's link to its device hub. */
+export function createStream(target: { platform: Platform; deviceId: string; link: Pick<HostLink, "fetch" | "socket"> }, canvas: HTMLCanvasElement, events: StreamEvents) {
+  const { platform, link } = target;
   const ios = platform === "ios";
-  const vendor = `${httpBase}/vendor/${ios ? "serve-sim" : "serve-emu"}`;
-  const wsVendor = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${vendor}`;
+  const vendor = `/v1/device-hub/vendor/${ios ? "serve-sim" : "serve-emu"}`;
   const device = encodeURIComponent(target.deviceId);
 
   let stopped = true;
   let generation = 0;
-  let socket: WebSocket | null = null;
+  let socket: HostSocket | null = null;
   let controller: AbortController | null = null;
   const retryTimers = new Map<"video" | "input", ReturnType<typeof setTimeout>>();
   let videoDecoder: VideoDecoder | null = null;
@@ -334,7 +335,7 @@ export function createStream(target: { platform: Platform; deviceId: string; htt
   const unauthorized = () => fail("devices.unauthorized");
   // A refused upgrade closes as 1006 with no reason; the same path over plain HTTP says whether it was refused.
   const refused = (path: string) =>
-    fetch(`${vendor}${path}`).then(
+    link.fetch(`${vendor}${path}`).then(
       (response) => response.status === 401 || response.status === 403,
       () => false,
     );
@@ -347,7 +348,7 @@ export function createStream(target: { platform: Platform; deviceId: string; htt
     const isCurrent = () => !stopped && generation === lifecycle && controller === videoController;
     let retryDetail: MessageKey | undefined;
     try {
-      const response = await fetch(`${vendor}/helper/${device}/stream.avcc`, { signal: videoController.signal });
+      const response = await link.fetch(`${vendor}/helper/${device}/stream.avcc`, { signal: videoController.signal });
       if (!isCurrent()) return void response.body?.cancel();
       if (response.status === 401 || response.status === 403) return unauthorized();
       if (!response.ok || !response.body) throw new Error(`stream ${response.status}`);
@@ -415,7 +416,7 @@ export function createStream(target: { platform: Platform; deviceId: string; htt
     const prime = new AbortController();
     const timeout = setTimeout(() => prime.abort(), 2_000);
     try {
-      const response = await fetch(`${vendor}/helper/${device}/stream.mjpeg`, { signal: prime.signal });
+      const response = await link.fetch(`${vendor}/helper/${device}/stream.mjpeg`, { signal: prime.signal });
       await response.body?.getReader().read();
     } catch {
       // Best effort.
@@ -429,8 +430,7 @@ export function createStream(target: { platform: Platform; deviceId: string; htt
     const lifecycle = generation;
     await primeIosHelper();
     if (stopped || generation !== lifecycle) return;
-    const ws = new WebSocket(`${wsVendor}/helper/ws?device=${device}`);
-    ws.binaryType = "arraybuffer";
+    const ws = link.socket(`${vendor}/helper/ws?device=${device}`);
     socket = ws;
     iosAdmitted = false;
     iosUnavailable = false;
@@ -473,8 +473,7 @@ export function createStream(target: { platform: Platform; deviceId: string; htt
   };
 
   const connectAndroid = () => {
-    const ws = new WebSocket(`${wsVendor}/ws?device=${device}&frame-meta=1`);
-    ws.binaryType = "arraybuffer";
+    const ws = link.socket(`${vendor}/ws?device=${device}&frame-meta=1`);
     socket = ws;
     let opened = false;
     ws.onopen = () => {

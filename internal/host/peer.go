@@ -89,6 +89,10 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 			if err != nil {
 				return
 			}
+			if dc.Label() == socketLabel {
+				go bridgeSocket(raw, conns)
+				return
+			}
 			select {
 			case conns <- newChannelConn(raw):
 			default:

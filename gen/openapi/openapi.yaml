@@ -9024,9 +9024,7 @@ tags:
     - name: DesktopService
       description: |-
         The desktop module of a host: the machine's own screen, for people to watch and use from
-         the web and, when the host allows it, for threads' agents to use. A display's picture is
-         served as MJPEG at /v1/desktop/displays/{id}/stream.mjpeg, through inaba-server at
-         /v1/hosts/{host_id}/desktop/displays/{id}/stream.mjpeg.
+         the web and, when the host allows it, for threads' agents to use.
     - name: DevicesService
       description: |-
         The module runs Expo's device hub (the expo-device-hub npm package) on the host, which it

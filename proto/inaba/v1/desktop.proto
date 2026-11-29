@@ -9,10 +9,12 @@ package inaba.v1;
 import "google/api/annotations.proto";
 
 // The desktop module of a host: the machine's own screen, for people to watch and use from
-// the web and, when the host allows it, for threads' agents to use. A display's picture is
-// served as MJPEG at /v1/desktop/displays/{id}/stream.mjpeg, through inaba-server at
-// /v1/hosts/{host_id}/desktop/displays/{id}/stream.mjpeg.
+// the web and, when the host allows it, for threads' agents to use.
 service DesktopService {
+  // Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
+  // as a thread's browser is watched, over a direct connection when there is one. Viewers
+  // of a display share one capture; the first one's size and rate are its.
+  rpc WatchDisplay(DesktopCaptureStart) returns (stream DesktopFrame);
   // Sends the desktop's state now and whenever it changes, until the call ends.
   rpc WatchDesktopState(WatchDesktopStateRequest) returns (stream DesktopState);
   rpc GetDesktopState(GetDesktopStateRequest) returns (DesktopState) {

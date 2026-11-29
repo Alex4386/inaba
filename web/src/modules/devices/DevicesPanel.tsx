@@ -229,7 +229,7 @@ function DeviceScreen({
     const canvas = document.createElement("canvas");
     canvas.className = "block size-full";
     holder.current!.append(canvas);
-    const s = createStream({ platform, deviceId: device.id, httpBase: `/v1/hosts/${link.hostId}/device-hub` }, canvas, {
+    const s = createStream({ platform, deviceId: device.id, link }, canvas, {
       onStatus: (status, detail) => setStatus({ status, detail }),
       onScreen: setScreen,
       onInput: setInput,

@@ -1,9 +1,9 @@
-import { BotIcon, HandIcon, MonitorIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useMemo, useRef, useState } from "react";
-import { onHost } from "@/api";
+import { BotIcon, CoffeeIcon, HandIcon, MonitorIcon } from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
+import { type HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { DesktopButton, DesktopControl, DesktopKey_Action, DesktopService, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
+import { DesktopButton, DesktopControl, DesktopKey_Action, type DesktopSettings, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
@@ -11,13 +11,14 @@ import { useI18n } from "@/lib/i18n";
 const namedKeys = new Set(["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)]);
 const MOVE_EVERY_MS = 50;
 
-type SendEvent = NonNullable<Parameters<ReturnType<typeof onHost<typeof DesktopService>>["sendDesktopInput"]>[0]["input"]>["event"];
+type SendEvent = NonNullable<NonNullable<Parameters<HostLink["desktop"]["sendDesktopInput"]>[0]["input"]>["event"]>;
 const CLICK_SLOP = 4;
 
 /** This machine's own screen: watched as it is, and used with the mouse and keyboard while the panel has focus. */
-export function DesktopPanel({ hostId, driving = true }: { hostId: string; driving?: boolean }) {
+export function DesktopPanel({ link, driving = true }: { link: HostLink; driving?: boolean }) {
   const { t } = useI18n();
-  const desktop = useMemo(() => onHost(hostId, DesktopService), [hostId]);
+  // Over the host's own link, as a thread's browser is: a direct connection when there is one.
+  const desktop = link.desktop;
   const [state, setState] = useState<DesktopState>();
   const [display, setDisplay] = useState<number>();
   useEffect(() => {
@@ -34,7 +35,43 @@ export function DesktopPanel({ hostId, driving = true }: { hostId: string; drivi
     })();
     return () => abort.abort();
   }, [desktop]);
+  // The module's settings, for keeping the screen awake from here; left unset where they cannot be read.
+  const [settings, setSettings] = useState<DesktopSettings>();
+  useEffect(() => {
+    desktop.getDesktopSettings({}).then(setSettings, () => {});
+  }, [desktop]);
+  const toggleAwake = () => settings && desktop.saveDesktopSettings({ ...settings, keepAwake: !settings.keepAwake }).then(setSettings, showError);
   const shown = state?.displays.find((d) => d.id === display) ?? state?.displays.find((d) => d.primary) ?? state?.displays[0];
+
+  // The display's picture, frame by frame, as a thread's browser's is; back after the stream breaks.
+  const [image, setImage] = useState<string>();
+  const shownId = shown?.id;
+  useEffect(() => {
+    if (shownId === undefined) return;
+    const abort = new AbortController();
+    let current: string | undefined;
+    void (async () => {
+      while (!abort.signal.aborted) {
+        try {
+          for await (const f of desktop.watchDisplay({ displayId: shownId, maxDimension: 1920, maxFps: 30 }, { signal: abort.signal })) {
+            const next = URL.createObjectURL(new Blob([f.data as BlobPart], { type: "image/jpeg" }));
+            setImage(next);
+            if (current) URL.revokeObjectURL(current);
+            current = next;
+          }
+        } catch {
+          // Retried below.
+        }
+        if (abort.signal.aborted) break;
+        await link.settle(abort.signal);
+      }
+    })();
+    return () => {
+      abort.abort();
+      if (current) URL.revokeObjectURL(current);
+      setImage(undefined);
+    };
+  }, [desktop, link, shownId]);
 
   const send = (input: { event: SendEvent }) => {
     if (!shown || !driving) return;
@@ -98,7 +135,6 @@ export function DesktopPanel({ hostId, driving = true }: { hostId: string; drivi
   if (!state.available || !shown) return <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{state.detail || t("desktop.none")}</p>;
   const agent = state.control === DesktopControl.AGENT;
   const mine = state.control === DesktopControl.USER;
-  const src = `/v1/hosts/${hostId}/desktop/displays/${shown.id}/stream.mjpeg?max=1920&fps=30`;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
@@ -119,6 +155,19 @@ export function DesktopPanel({ hostId, driving = true }: { hostId: string; drivi
             {t("desktop.agentUsing")}
           </span>
         )}
+        {settings && (
+          <Button
+            size="icon-sm"
+            variant={settings.keepAwake ? "secondary" : "ghost"}
+            aria-pressed={settings.keepAwake}
+            aria-label={t("desktopSettings.keepAwake")}
+            title={t("desktopSettings.keepAwake")}
+            disabled={!driving}
+            onClick={() => void toggleAwake()}
+          >
+            <CoffeeIcon />
+          </Button>
+        )}
         <Button size="sm" variant={mine ? "secondary" : "ghost"} disabled={!driving} onClick={() => void setControl(mine ? DesktopControl.UNSPECIFIED : DesktopControl.USER)}>
           <HandIcon data-icon="inline-start" />
           {t(mine ? "desktop.giveBack" : "desktop.take")}
@@ -127,21 +176,24 @@ export function DesktopPanel({ hostId, driving = true }: { hostId: string; drivi
       {state.permissions?.hint && <p className="bg-muted/60 border-b px-3 py-2 text-xs">{state.permissions.hint}</p>}
       <div className="bg-muted/40 flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         {/* The picture is the input surface: its box is the display, so positions scale straight to its pixels. */}
-        <img
-          key={src}
-          ref={img}
-          src={src}
-          alt={t("desktop.screen", { name: shown.name })}
-          tabIndex={0}
-          draggable={false}
-          className="focus-visible:ring-ring max-h-full max-w-full cursor-default touch-none select-none outline-none focus-visible:ring-2"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onContextMenu={(e) => e.preventDefault()}
-          onWheel={onWheel}
-          onKeyDown={onKeyDown}
-        />
+        {!image ? (
+          <Spinner />
+        ) : (
+          <img
+            ref={img}
+            src={image}
+            alt={t("desktop.screen", { name: shown.name })}
+            tabIndex={0}
+            draggable={false}
+            className="focus-visible:ring-ring max-h-full max-w-full cursor-default touch-none select-none outline-none focus-visible:ring-2"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onContextMenu={(e) => e.preventDefault()}
+            onWheel={onWheel}
+            onKeyDown={onKeyDown}
+          />
+        )}
       </div>
     </div>
   );

@@ -549,7 +549,7 @@ export function ThreadView({
           />
         );
       case "desktop":
-        return <DesktopPanel hostId={link.hostId} driving={driving} />;
+        return <DesktopPanel link={link} driving={driving} />;
       case "shell":
         return <ShellPane link={link} threadId={threadId} shellId={tab} driving={driving} />;
     }

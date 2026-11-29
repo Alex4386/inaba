@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,15 +9,16 @@ import (
 	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	desk "github.com/Alex4386/inaba/internal/desktop"
 	"github.com/Alex4386/inaba/internal/rpc"
 )
@@ -180,46 +180,37 @@ func TestPeopleAndAgentsTakeTurns(t *testing.T) {
 // Viewers of a display share one capture, which ends with the last.
 func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 	s, _ := newTest(t, true)
+	server := connect.NewServer()
+	inabav1connect.RegisterDesktopServiceHandler(server, s)
 	mux := http.NewServeMux()
-	for pattern, h := range s.contribution().Routes {
-		mux.Handle(pattern, h)
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
 	}
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	open := func() (*http.Response, context.CancelFunc) {
+	client := inabav1connect.NewDesktopServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL)))
+	open := func() context.CancelFunc {
 		ctx, cancel := context.WithCancel(context.Background())
-		req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/v1/desktop/displays/7/stream.mjpeg", nil)
-		res, err := http.DefaultClient.Do(req)
+		stream, err := client.WatchDisplay(ctx, &inabav1.DesktopCaptureStart{DisplayId: 7})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return res, cancel
+		f, err := stream.Receive()
+		if err != nil || f.Format != inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_JPEG || len(f.Data) == 0 || f.Width != 64 {
+			t.Fatalf("first frame: %v %v", f, err)
+		}
+		return cancel
 	}
-	a, stopA := open()
-	b, stopB := open()
-	for _, res := range []*http.Response{a, b} {
-		if !strings.HasPrefix(res.Header.Get("Content-Type"), "multipart/x-mixed-replace") {
-			t.Fatalf("content type %q", res.Header.Get("Content-Type"))
-		}
-		r := bufio.NewReader(res.Body)
-		if line, _ := r.ReadString('\n'); line != "--"+boundary+"\r\n" {
-			t.Fatalf("first line %q", line)
-		}
-		if line, _ := r.ReadString('\n'); line != "Content-Type: image/jpeg\r\n" {
-			t.Fatalf("part header %q", line)
-		}
-	}
+	stopA, stopB := open(), open()
 	s.mu.Lock()
 	casts := len(s.casts)
 	s.mu.Unlock()
 	st, _ := s.snapshot()
-	if casts != 1 || len(st.Captures) != 1 || st.Captures[0].Viewers != 2 || st.Captures[0].FramesOut == 0 || st.Captures[0].Width != 64 {
+	if casts != 1 || len(st.Captures) != 1 || st.Captures[0].Viewers != 2 || st.Captures[0].FramesOut == 0 {
 		t.Fatalf("casts %d, stats %v", casts, st.Captures)
 	}
 	stopA()
 	stopB()
-	a.Body.Close()
-	b.Body.Close()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		s.mu.Lock()
 		casts = len(s.casts)
@@ -230,9 +221,6 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatal("the capture went on with no one watching")
 		}
-	}
-	if res, err := http.Get(srv.URL + "/v1/desktop/displays/x/stream.mjpeg"); err != nil || res.StatusCode != 404 {
-		t.Fatalf("a display that is no number: %v %v", res, err)
 	}
 }
 

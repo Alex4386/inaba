@@ -3,15 +3,15 @@ package desktop
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image"
 	"image/jpeg"
-	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	desk "github.com/Alex4386/inaba/internal/desktop"
 )
 
@@ -21,7 +21,6 @@ const (
 	// The most a viewer may ask for.
 	maxMaxDimension, maxFPS = 8192, 60
 	jpegQuality             = 70
-	boundary                = "inabaframe"
 )
 
 // cast is one display being captured, for everyone watching it: the provider's frames are
@@ -174,64 +173,47 @@ func (s *service) leave(c *cast) {
 	}
 }
 
-func limit(q string, fallback, most int) uint32 {
-	n, err := strconv.Atoi(q)
-	if err != nil || n <= 0 {
+func limit(n uint32, fallback, most uint32) uint32 {
+	if n == 0 {
 		n = fallback
 	}
-	return uint32(min(n, most))
+	return min(n, most)
 }
 
-// serveStream sends a display's picture as MJPEG until the viewer leaves. Watching needs
-// only to reach the host, as for a thread's browser and devices.
-func (s *service) serveStream(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseUint(r.PathValue("id"), 10, 32)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	q := r.URL.Query()
-	// The first viewer's size and rate are the cast's; a later one watches what is there.
-	c, err := s.join(uint32(id), &inabav1.DesktopCaptureStart{
-		DisplayId: uint32(id), ShowCursor: true,
-		MaxDimension: limit(q.Get("max"), defaultMaxDimension, maxMaxDimension), MaxFps: limit(q.Get("fps"), defaultFPS, maxFPS),
+// WatchDisplay sends a display's picture until the viewer leaves. Watching needs only to
+// reach the host, as for a thread's browser and devices.
+func (s *service) WatchDisplay(ctx context.Context, req *inabav1.DesktopCaptureStart, stream inabav1connect.DesktopServiceWatchDisplayServerStream) error {
+	c, err := s.join(req.DisplayId, &inabav1.DesktopCaptureStart{
+		DisplayId: req.DisplayId, ShowCursor: true,
+		MaxDimension: limit(req.MaxDimension, defaultMaxDimension, maxMaxDimension), MaxFps: limit(req.MaxFps, defaultFPS, maxFPS),
 	})
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusServiceUnavailable)
-		return
+		return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}
 	s.view(1)
 	defer s.view(-1)
 	defer s.leave(c)
-	h := w.Header()
-	h.Set("Content-Type", "multipart/x-mixed-replace; boundary="+boundary)
-	h.Set("Cache-Control", "no-store, no-transform")
-	h.Set("X-Content-Type-Options", "nosniff")
-	flush := http.NewResponseController(w)
 	var sent uint64
 	for {
 		c.mu.Lock()
-		frame, seq, fresh := c.jpeg, c.seq, c.fresh
+		frame, seq, fresh, w, h := c.jpeg, c.seq, c.fresh, c.width, c.height
 		c.mu.Unlock()
 		if seq != sent {
 			sent = seq
-			if _, err := fmt.Fprintf(w, "--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", boundary, len(frame)); err != nil {
-				return
-			}
-			if _, err := w.Write(frame); err != nil {
-				return
-			}
-			if _, err := w.Write([]byte("\r\n")); err != nil || flush.Flush() != nil {
-				return
+			if err := stream.Send(&inabav1.DesktopFrame{DisplayId: req.DisplayId, Width: uint32(w), Height: uint32(h), Format: inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_JPEG, Data: frame}); err != nil {
+				return err
 			}
 			continue
 		}
 		select {
 		case <-fresh:
 		case <-c.done:
-			return
-		case <-r.Context().Done():
-			return
+			c.mu.Lock()
+			err := c.err
+			c.mu.Unlock()
+			return err
+		case <-ctx.Done():
+			return nil
 		}
 	}
 }

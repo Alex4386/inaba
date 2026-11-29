@@ -6,7 +6,6 @@ package desktop
 import (
 	"context"
 	"log/slog"
-	"net/http"
 	"sync"
 	"time"
 
@@ -35,9 +34,6 @@ var Module = module.Module{
 		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StartStopHook(s.start, s.stop)) }),
 	),
 }
-
-// streamPath is where a display's picture is served on the host.
-const streamPath = "/v1/desktop/displays/{id}/stream.mjpeg"
 
 // describeTimeout is how long the provider gets to say what the desktop is.
 const describeTimeout = 10 * time.Second
@@ -127,7 +123,6 @@ func (s *service) holdAwake(on bool) error {
 func (s *service) contribution() module.Contribution {
 	return module.Contribution{
 		Services:   func(server *connect.Server) { inabav1connect.RegisterDesktopServiceHandler(server, s) },
-		Routes:     map[string]http.Handler{"GET " + streamPath: http.HandlerFunc(s.serveStream)},
 		MCPServers: s.mcpFor,
 	}
 }

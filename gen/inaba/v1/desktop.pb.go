@@ -2035,8 +2035,9 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x1aDESKTOP_BUTTON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DESKTOP_BUTTON_LEFT\x10\x01\x12\x18\n" +
 	"\x14DESKTOP_BUTTON_RIGHT\x10\x02\x12\x19\n" +
-	"\x15DESKTOP_BUTTON_MIDDLE\x10\x032\x91\x05\n" +
-	"\x0eDesktopService\x12Q\n" +
+	"\x15DESKTOP_BUTTON_MIDDLE\x10\x032\xda\x05\n" +
+	"\x0eDesktopService\x12G\n" +
+	"\fWatchDisplay\x12\x1d.inaba.v1.DesktopCaptureStart\x1a\x16.inaba.v1.DesktopFrame0\x01\x12Q\n" +
 	"\x11WatchDesktopState\x12\".inaba.v1.WatchDesktopStateRequest\x1a\x16.inaba.v1.DesktopState0\x01\x12`\n" +
 	"\x0fGetDesktopState\x12 .inaba.v1.GetDesktopStateRequest\x1a\x16.inaba.v1.DesktopState\"\x13\x82\xd3\xe4\x93\x02\r\x12\v/v1/desktop\x12w\n" +
 	"\x10SendDesktopInput\x12!.inaba.v1.SendDesktopInputRequest\x1a\".inaba.v1.SendDesktopInputResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/desktop/input\x12o\n" +
@@ -2111,20 +2112,22 @@ var file_inaba_v1_desktop_proto_depIdxs = []int32{
 	3,  // 17: inaba.v1.DesktopClick.button:type_name -> inaba.v1.DesktopButton
 	3,  // 18: inaba.v1.DesktopDrag.button:type_name -> inaba.v1.DesktopButton
 	4,  // 19: inaba.v1.DesktopKey.action:type_name -> inaba.v1.DesktopKey.Action
-	5,  // 20: inaba.v1.DesktopService.WatchDesktopState:input_type -> inaba.v1.WatchDesktopStateRequest
-	6,  // 21: inaba.v1.DesktopService.GetDesktopState:input_type -> inaba.v1.GetDesktopStateRequest
-	10, // 22: inaba.v1.DesktopService.SendDesktopInput:input_type -> inaba.v1.SendDesktopInputRequest
-	12, // 23: inaba.v1.DesktopService.SetDesktopControl:input_type -> inaba.v1.SetDesktopControlRequest
-	13, // 24: inaba.v1.DesktopService.GetDesktopSettings:input_type -> inaba.v1.GetDesktopSettingsRequest
-	14, // 25: inaba.v1.DesktopService.SaveDesktopSettings:input_type -> inaba.v1.DesktopSettings
-	7,  // 26: inaba.v1.DesktopService.WatchDesktopState:output_type -> inaba.v1.DesktopState
-	7,  // 27: inaba.v1.DesktopService.GetDesktopState:output_type -> inaba.v1.DesktopState
-	11, // 28: inaba.v1.DesktopService.SendDesktopInput:output_type -> inaba.v1.SendDesktopInputResponse
-	7,  // 29: inaba.v1.DesktopService.SetDesktopControl:output_type -> inaba.v1.DesktopState
-	14, // 30: inaba.v1.DesktopService.GetDesktopSettings:output_type -> inaba.v1.DesktopSettings
-	14, // 31: inaba.v1.DesktopService.SaveDesktopSettings:output_type -> inaba.v1.DesktopSettings
-	26, // [26:32] is the sub-list for method output_type
-	20, // [20:26] is the sub-list for method input_type
+	19, // 20: inaba.v1.DesktopService.WatchDisplay:input_type -> inaba.v1.DesktopCaptureStart
+	5,  // 21: inaba.v1.DesktopService.WatchDesktopState:input_type -> inaba.v1.WatchDesktopStateRequest
+	6,  // 22: inaba.v1.DesktopService.GetDesktopState:input_type -> inaba.v1.GetDesktopStateRequest
+	10, // 23: inaba.v1.DesktopService.SendDesktopInput:input_type -> inaba.v1.SendDesktopInputRequest
+	12, // 24: inaba.v1.DesktopService.SetDesktopControl:input_type -> inaba.v1.SetDesktopControlRequest
+	13, // 25: inaba.v1.DesktopService.GetDesktopSettings:input_type -> inaba.v1.GetDesktopSettingsRequest
+	14, // 26: inaba.v1.DesktopService.SaveDesktopSettings:input_type -> inaba.v1.DesktopSettings
+	18, // 27: inaba.v1.DesktopService.WatchDisplay:output_type -> inaba.v1.DesktopFrame
+	7,  // 28: inaba.v1.DesktopService.WatchDesktopState:output_type -> inaba.v1.DesktopState
+	7,  // 29: inaba.v1.DesktopService.GetDesktopState:output_type -> inaba.v1.DesktopState
+	11, // 30: inaba.v1.DesktopService.SendDesktopInput:output_type -> inaba.v1.SendDesktopInputResponse
+	7,  // 31: inaba.v1.DesktopService.SetDesktopControl:output_type -> inaba.v1.DesktopState
+	14, // 32: inaba.v1.DesktopService.GetDesktopSettings:output_type -> inaba.v1.DesktopSettings
+	14, // 33: inaba.v1.DesktopService.SaveDesktopSettings:output_type -> inaba.v1.DesktopSettings
+	27, // [27:34] is the sub-list for method output_type
+	20, // [20:27] is the sub-list for method input_type
 	20, // [20:20] is the sub-list for extension type_name
 	20, // [20:20] is the sub-list for extension extendee
 	0,  // [0:20] is the sub-list for field type_name

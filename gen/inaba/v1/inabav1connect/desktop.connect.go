@@ -28,6 +28,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// DesktopServiceWatchDisplayProcedure is the procedure name of the DesktopService's WatchDisplay
+	// RPC.
+	DesktopServiceWatchDisplayProcedure = "/inaba.v1.DesktopService/WatchDisplay"
 	// DesktopServiceWatchDesktopStateProcedure is the procedure name of the DesktopService's
 	// WatchDesktopState RPC.
 	DesktopServiceWatchDesktopStateProcedure = "/inaba.v1.DesktopService/WatchDesktopState"
@@ -49,6 +52,13 @@ const (
 )
 
 var (
+	desktopServiceWatchDisplaySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_inaba_v1_desktop_proto.Services().ByName("DesktopService").Methods().ByName("WatchDisplay"),
+			Procedure:  DesktopServiceWatchDisplayProcedure,
+		}
+	})
 	desktopServiceWatchDesktopStateSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -95,6 +105,10 @@ var (
 
 // DesktopServiceClient is a client for the inaba.v1.DesktopService service.
 type DesktopServiceClient interface {
+	// Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
+	// as a thread's browser is watched, over a direct connection when there is one. Viewers
+	// of a display share one capture; the first one's size and rate are its.
+	WatchDisplay(context.Context, *v1.DesktopCaptureStart) (DesktopServiceWatchDisplayClientStream, error)
 	// Sends the desktop's state now and whenever it changes, until the call ends.
 	WatchDesktopState(context.Context, *v1.WatchDesktopStateRequest) (DesktopServiceWatchDesktopStateClientStream, error)
 	GetDesktopState(context.Context, *v1.GetDesktopStateRequest) (*v1.DesktopState, error)
@@ -110,6 +124,27 @@ type DesktopServiceClient interface {
 // service clients may share a single connect.Client.
 func NewDesktopServiceClient(client *connect.Client) DesktopServiceClient {
 	return &desktopServiceClient{client: client}
+}
+
+// DesktopServiceWatchDisplayClientStream is the client stream for the DesktopService's WatchDisplay
+// RPC.
+type DesktopServiceWatchDisplayClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DesktopServiceWatchDisplayClientStream) Receive() (*v1.DesktopFrame, error) {
+	var res v1.DesktopFrame
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DesktopServiceWatchDisplayClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // DesktopServiceWatchDesktopStateClientStream is the client stream for the DesktopService's
@@ -135,6 +170,10 @@ func (s DesktopServiceWatchDesktopStateClientStream) Close() error {
 
 // DesktopServiceHandler is an implementation of the inaba.v1.DesktopService service.
 type DesktopServiceHandler interface {
+	// Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
+	// as a thread's browser is watched, over a direct connection when there is one. Viewers
+	// of a display share one capture; the first one's size and rate are its.
+	WatchDisplay(context.Context, *v1.DesktopCaptureStart, DesktopServiceWatchDisplayServerStream) error
 	// Sends the desktop's state now and whenever it changes, until the call ends.
 	WatchDesktopState(context.Context, *v1.WatchDesktopStateRequest, DesktopServiceWatchDesktopStateServerStream) error
 	GetDesktopState(context.Context, *v1.GetDesktopStateRequest) (*v1.DesktopState, error)
@@ -151,6 +190,7 @@ type DesktopServiceHandler interface {
 func RegisterDesktopServiceHandler(server *connect.Server, svc DesktopServiceHandler) {
 	adapter := desktopServiceHandler{svc: svc}
 	server.Register(
+		connect.Method{Spec: desktopServiceWatchDisplaySpec(), Handler: adapter.watchDisplay},
 		connect.Method{Spec: desktopServiceWatchDesktopStateSpec(), Handler: adapter.watchDesktopState},
 		connect.Method{Spec: desktopServiceGetDesktopStateSpec(), Handler: adapter.getDesktopState},
 		connect.Method{Spec: desktopServiceSendDesktopInputSpec(), Handler: adapter.sendDesktopInput},
@@ -158,6 +198,22 @@ func RegisterDesktopServiceHandler(server *connect.Server, svc DesktopServiceHan
 		connect.Method{Spec: desktopServiceGetDesktopSettingsSpec(), Handler: adapter.getDesktopSettings},
 		connect.Method{Spec: desktopServiceSaveDesktopSettingsSpec(), Handler: adapter.saveDesktopSettings},
 	)
+}
+
+// DesktopServiceWatchDisplayServerStream is the server stream for the DesktopService's WatchDisplay
+// RPC.
+type DesktopServiceWatchDisplayServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DesktopServiceWatchDisplayServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DesktopServiceWatchDisplayServerStream) Send(res *v1.DesktopFrame) error {
+	return s.stream.Send(res)
 }
 
 // DesktopServiceWatchDesktopStateServerStream is the server stream for the DesktopService's
@@ -178,6 +234,10 @@ func (s DesktopServiceWatchDesktopStateServerStream) Send(res *v1.DesktopState) 
 
 // UnimplementedDesktopServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedDesktopServiceHandler struct{}
+
+func (UnimplementedDesktopServiceHandler) WatchDisplay(context.Context, *v1.DesktopCaptureStart, DesktopServiceWatchDisplayServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.DesktopService.WatchDisplay is not implemented")
+}
 
 func (UnimplementedDesktopServiceHandler) WatchDesktopState(context.Context, *v1.WatchDesktopStateRequest, DesktopServiceWatchDesktopStateServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.DesktopService.WatchDesktopState is not implemented")
@@ -205,6 +265,14 @@ func (UnimplementedDesktopServiceHandler) SaveDesktopSettings(context.Context, *
 
 type desktopServiceClient struct {
 	client *connect.Client
+}
+
+func (c *desktopServiceClient) WatchDisplay(ctx context.Context, req *v1.DesktopCaptureStart) (DesktopServiceWatchDisplayClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, desktopServiceWatchDisplaySpec(), req)
+	if err != nil {
+		return DesktopServiceWatchDisplayClientStream{}, err
+	}
+	return DesktopServiceWatchDisplayClientStream{stream: stream}, nil
 }
 
 func (c *desktopServiceClient) WatchDesktopState(ctx context.Context, req *v1.WatchDesktopStateRequest) (DesktopServiceWatchDesktopStateClientStream, error) {
@@ -256,6 +324,14 @@ func (c *desktopServiceClient) SaveDesktopSettings(ctx context.Context, req *v1.
 }
 
 type desktopServiceHandler struct{ svc DesktopServiceHandler }
+
+func (h desktopServiceHandler) watchDisplay(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DesktopCaptureStart
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchDisplay(ctx, &req, DesktopServiceWatchDisplayServerStream{stream: stream})
+}
 
 func (h desktopServiceHandler) watchDesktopState(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.WatchDesktopStateRequest
