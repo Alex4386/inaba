@@ -84,6 +84,17 @@ func Run(ctx context.Context, o Options) error {
 		serverURL = cmp.Or(serverURL, creds.Server)
 		tokens = (&accessTokens{creds: creds}).get
 	}
+	// First, before the database or any module is touched: a second host on the same data
+	// would otherwise start modules that clear what the running one's are using.
+	if err := config.PrepareSocket(o.SocketPath); err != nil {
+		return err
+	}
+	socket, err := control.Listen(o.SocketPath)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(o.SocketPath)
+	defer socket.Close()
 	h := host.New()
 	h.NoSelfUpdate = o.NoSelfUpdate
 	providers := &hostconfig.Service{Files: o.SettingsFiles, Path: o.UserFile, Host: h}
@@ -107,15 +118,6 @@ func Run(ctx context.Context, o Options) error {
 		return fmt.Errorf("modules: %w", err)
 	}
 	defer mods.Close()
-	if err := config.PrepareSocket(o.SocketPath); err != nil {
-		return err
-	}
-	socket, err := control.Listen(o.SocketPath)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(o.SocketPath)
-	defer socket.Close()
 	go func() {
 		// Closed on purpose only as the host stops.
 		if err := control.ServeHandler(socket, h.ControlHandler()); err != nil && !errors.Is(err, net.ErrClosed) {

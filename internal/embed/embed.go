@@ -89,14 +89,23 @@ func (l *Lib) Start(config_ []byte) error {
 		return err
 	}
 	data := dataPath(cfg.DataDir)
-	files := cfg.SettingsFiles
+	// The CLI's settings by default, so the app and `inaba` agree on the agents they offer.
+	files, user := cfg.SettingsFiles, ""
 	if len(files) == 0 {
-		files = []string{filepath.Join(cfg.DataDir, "config.json")}
+		var err error
+		if files, err = config.Host.Files(""); err != nil {
+			return err
+		}
+		if user, err = config.Host.UserFile(); err != nil {
+			return err
+		}
+	} else {
+		user = files[len(files)-1]
 	}
 	o := hostrun.Options{
 		Server: cfg.Server, Token: cfg.Token, Listen: cfg.Listen,
 		DataPath: data, SocketPath: config.SocketPath(data),
-		SettingsFiles: files, UserFile: files[len(files)-1],
+		SettingsFiles: files, UserFile: user,
 		MCPBridge:    cfg.McpBridge,
 		NoSelfUpdate: noSelfUpdate,
 		Connected:    func(up bool) { l.set(func(s *inabav1.EmbedStatus) { s.Connected = up }) },

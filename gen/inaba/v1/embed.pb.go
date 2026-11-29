@@ -95,7 +95,8 @@ type EmbedConfig struct {
 	// app keeps its own, apart from a CLI host's on the same machine.
 	DataDir string `protobuf:"bytes,3,opt,name=data_dir,json=dataDir,proto3" json:"data_dir,omitempty"`
 	// Settings files providers are read from, lowest first; the last is the one the web UI's
-	// host settings write to. Empty uses config.json in data_dir alone.
+	// host settings write to. Empty reads the ones the inaba CLI does (/etc/inaba, then the
+	// user's config folder), so the app and the CLI offer the same agents.
 	SettingsFiles []string `protobuf:"bytes,4,rep,name=settings_files,json=settingsFiles,proto3" json:"settings_files,omitempty"`
 	// The command that serves an HTTP MCP server on stdio, to which the URL is added: the inaba
 	// CLI shipped inside the app, as ["/…/Contents/Helpers/inaba", "mcp-bridge"]. The app's own

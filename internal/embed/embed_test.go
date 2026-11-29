@@ -59,7 +59,7 @@ func config_(t *testing.T, dir string) []byte {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: dir, Listen: "127.0.0.1:" + strconv.Itoa(port)})
+	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: dir, Listen: "127.0.0.1:" + strconv.Itoa(port), SettingsFiles: []string{filepath.Join(dir, "config.json")}})
 	return b
 }
 
@@ -122,7 +122,8 @@ func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 		t.Error("bytes that are no message started")
 	}
 	// No token, no sign-in, nothing to listen on.
-	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: testdir.New(t)})
+	none := testdir.New(t)
+	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: none, SettingsFiles: []string{filepath.Join(none, "config.json")}})
 	if err := l.Start(b); err != nil {
 		t.Fatal(err)
 	}

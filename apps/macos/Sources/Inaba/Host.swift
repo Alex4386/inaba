@@ -1,0 +1,129 @@
+import AppKit
+import CInaba
+import Foundation
+import SwiftProtobuf
+
+/// The inaba host running in this app, through libinaba, as the UI sees it.
+@MainActor
+final class Host: ObservableObject {
+    static let shared = Host()
+
+    @Published private(set) var status = Inaba_V1_EmbedStatus()
+    @Published private(set) var logs: [Inaba_V1_EmbedLog] = []
+    @Published private(set) var login: Inaba_V1_EmbedLogin?
+    @Published var lastError = ""
+
+    let desktop = Desktop()
+
+    /// Where the host keeps its database, worktrees and sign-in: the CLI's own folder, so the
+    /// app and `inaba` share projects and threads (one at a time).
+    /// `--data DIR` keeps a development copy apart from the machine's own host.
+    let dataDir: URL = {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--data"), i + 1 < args.count { return URL(fileURLWithPath: args[i + 1]) }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("inaba")
+    }()
+
+    var serverURL: String {
+        get { UserDefaults.standard.string(forKey: "server") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "server") }
+    }
+
+    private init() {
+        // The library calls these from its own threads.
+        inaba_set_log({ _, p, n in
+            guard let line = try? Inaba_V1_EmbedLog(serializedBytes: Data(bytes: p!, count: n)) else { return }
+            Task { @MainActor in Host.shared.append(line) }
+        }, nil)
+        inaba_set_state({ _, p, n in
+            let st = (try? Inaba_V1_EmbedStatus(serializedBytes: n > 0 ? Data(bytes: p!, count: n) : Data())) ?? .init()
+            Task { @MainActor in Host.shared.changed(st) }
+        }, nil)
+        inaba_register_desktop({ _, call, op, p, n in
+            Host.shared.desktop.handle(call: call, op: op, request: p.map { Data(bytes: $0, count: n) } ?? Data())
+        }, nil)
+    }
+
+    private func append(_ line: Inaba_V1_EmbedLog) {
+        logs.append(line)
+        if logs.count > 500 { logs.removeFirst(logs.count - 500) }
+    }
+
+    private func changed(_ st: Inaba_V1_EmbedStatus) {
+        status = st
+        // A restart asked from the web UI or the CLI is the app's to carry out.
+        if st.state == .restart { start() }
+    }
+
+    var running: Bool { status.state == .running || status.state == .starting }
+
+    func start() {
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        var cfg = Inaba_V1_EmbedConfig()
+        cfg.dataDir = dataDir.path
+        // `--listen 127.0.0.1:PORT` also serves the API locally with no sign-in, for development.
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--listen"), i + 1 < args.count { cfg.listen = args[i + 1] }
+        // The CLI inside the app serves MCP servers on stdio for agents that need it.
+        let cli = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/inaba")
+        if FileManager.default.isExecutableFile(atPath: cli.path) { cfg.mcpBridge = [cli.path, "mcp-bridge"] }
+        lastError = call { out, n in
+            let data = (try? cfg.serializedData()) ?? Data()
+            return data.withUnsafeBytes { inaba_start($0.bindMemory(to: UInt8.self).baseAddress, data.count, out, n) }
+        }.error ?? ""
+    }
+
+    func stop() {
+        // Waits for the host to stop, so off the main thread.
+        Task.detached { inaba_stop() }
+    }
+
+    /// Opens the server's page that approves this machine, and waits for the approval.
+    func signIn() {
+        var req = Inaba_V1_EmbedLoginRequest()
+        req.server = serverURL.trimmingCharacters(in: .whitespaces)
+        req.dataDir = dataDir.path
+        let res = call { out, n in
+            let data = (try? req.serializedData()) ?? Data()
+            return data.withUnsafeBytes { inaba_login_begin($0.bindMemory(to: UInt8.self).baseAddress, data.count, out, n) }
+        }
+        if let error = res.error { lastError = error; return }
+        guard let begun = try? Inaba_V1_EmbedLogin(serializedBytes: res.data) else { return }
+        login = begun
+        lastError = ""
+        if let url = URL(string: begun.verificationUri) { NSWorkspace.shared.open(url) }
+        Task { await poll(begun) }
+    }
+
+    private func poll(_ begun: Inaba_V1_EmbedLogin) async {
+        while login?.deviceCode == begun.deviceCode, Date().timeIntervalSince1970 < Double(begun.expiresAt) {
+            try? await Task.sleep(for: .seconds(Int(max(begun.intervalSeconds, 1))))
+            let res = call { out, n in begun.deviceCode.withCString { inaba_login_poll($0, out, n) } }
+            if let error = res.error { lastError = error; login = nil; return }
+            if let r = try? Inaba_V1_EmbedLoginResult(serializedBytes: res.data), !r.pending {
+                login = nil
+                stop()
+                try? await Task.sleep(for: .milliseconds(500))
+                start()
+                return
+            }
+        }
+        login = nil
+    }
+
+    func openWebUI() {
+        let server = status.server.isEmpty ? serverURL : status.server
+        if let url = URL(string: server.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/ui/") { NSWorkspace.shared.open(url) }
+    }
+
+    /// A library call's answer, or what went wrong.
+    private func call(_ f: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int>) -> Int32) -> (data: Data, error: String?) {
+        var out: UnsafeMutablePointer<UInt8>? = nil
+        var n = 0
+        let code = f(&out, &n)
+        defer { inaba_free(out) }
+        let data = out.map { Data(bytes: $0, count: n) } ?? Data()
+        if code == 0 { return (data, nil) }
+        return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: data))?.message ?? "the call failed")
+    }
+}

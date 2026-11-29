@@ -45,7 +45,8 @@ export type EmbedConfig = Message<"inaba.v1.EmbedConfig"> & {
 
   /**
    * Settings files providers are read from, lowest first; the last is the one the web UI's
-   * host settings write to. Empty uses config.json in data_dir alone.
+   * host settings write to. Empty reads the ones the inaba CLI does (/etc/inaba, then the
+   * user's config folder), so the app and the CLI offer the same agents.
    *
    * @generated from field: repeated string settings_files = 4;
    */

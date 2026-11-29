@@ -12,6 +12,7 @@ gen:
 	# where the server serves them: /v1/hosts/{host_id}/...
 	$(OPENAPI)
 	go run ./internal/tools/openapihost gen/openapi/openapi.yaml
+	$(BUF) generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto
 
 web:
 	cd web && pnpm install && pnpm build

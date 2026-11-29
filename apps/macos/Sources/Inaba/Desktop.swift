@@ -6,9 +6,10 @@ import CoreVideo
 import Foundation
 import ImageIO
 import ScreenCaptureKit
+import SwiftProtobuf
 import UniformTypeIdentifiers
 
-// The desktop this app offers the host: ScreenCaptureKit for the picture, CGEvent for input.
+// The desktop the app offers the host: ScreenCaptureKit for the picture, CGEvent for input.
 // The host calls in from its own threads; each call is answered with inaba_desktop_reply,
 // at once or once ScreenCaptureKit answers.
 
@@ -43,31 +44,31 @@ func displays() -> [Display] {
 }
 
 func displaysMessage() -> Data {
-    var out = ProtoWriter()
-    for d in displays() {
-        var w = ProtoWriter()
-        w.uint(1, UInt64(d.id))
-        w.string(2, CGDisplayIsBuiltin(d.id) != 0 ? "Built-in display" : "Display \(d.id)")
-        w.uint(3, UInt64(d.pixelWidth))
-        w.uint(4, UInt64(d.pixelHeight))
-        w.double(5, d.scale)
-        w.int(6, Int64(d.pointBounds.origin.x * d.scale))
-        w.int(7, Int64(d.pointBounds.origin.y * d.scale))
-        w.bool(8, CGDisplayIsMain(d.id) != 0)
-        out.bytes(1, w.data)
+    var out = Inaba_V1_DesktopDisplays()
+    out.displays = displays().map { d in
+        var m = Inaba_V1_DesktopDisplay()
+        m.id = d.id
+        m.name = CGDisplayIsBuiltin(d.id) != 0 ? "Built-in display" : "Display \(d.id)"
+        m.width = UInt32(d.pixelWidth)
+        m.height = UInt32(d.pixelHeight)
+        m.scale = d.scale
+        m.x = Int32(d.pointBounds.origin.x * d.scale)
+        m.y = Int32(d.pointBounds.origin.y * d.scale)
+        m.primary = CGDisplayIsMain(d.id) != 0
+        return m
     }
-    return out.data
+    return (try? out.serializedData()) ?? Data()
 }
 
 func permissionsMessage() -> Data {
     let capture = CGPreflightScreenCaptureAccess(), input = AXIsProcessTrusted()
-    var w = ProtoWriter()
-    w.uint(1, capture ? 1 : 2)
-    w.uint(2, input ? 1 : 2)
+    var m = Inaba_V1_DesktopPermissions()
+    m.capture = capture ? .granted : .denied
+    m.input = input ? .granted : .denied
     if !capture || !input {
-        w.string(3, "Allow this app in System Settings › Privacy & Security › \(capture ? "" : "Screen & System Audio Recording")\(!capture && !input ? " and " : "")\(input ? "" : "Accessibility").")
+        m.hint = "Allow inaba in System Settings › Privacy & Security › \(capture ? "" : "Screen & System Audio Recording")\(!capture && !input ? " and " : "")\(input ? "" : "Accessibility")."
     }
-    return w.data
+    return (try? m.serializedData()) ?? Data()
 }
 
 // The size a capture is scaled to: the display's, or smaller with the longest side at most.
@@ -80,11 +81,11 @@ func scaled(_ d: Display, _ maxDimension: Int) -> (Int, Int) {
 
 func filter(for id: CGDirectDisplayID) async throws -> SCContentFilter {
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-    guard let display = content.displays.first(where: { $0.displayID == id }) else { throw HarnessError("no display \(id)") }
+    guard let display = content.displays.first(where: { $0.displayID == id }) else { throw DesktopError("no display \(id)") }
     return SCContentFilter(display: display, excludingWindows: [])
 }
 
-struct HarnessError: Error, CustomStringConvertible {
+struct DesktopError: Error, CustomStringConvertible {
     let description: String
     init(_ d: String) { description = d }
 }
@@ -97,49 +98,53 @@ final class Desktop: NSObject, SCStreamOutput {
     private let queue = DispatchQueue(label: "inaba.capture", qos: .userInteractive)
 
     func handle(call: UInt64, op: Int32, request: Data) {
-        let req = ProtoMessage(request)
-        switch Op(rawValue: op) {
-        case .displays: reply(call, displaysMessage())
-        case .permissions: reply(call, permissionsMessage())
-        case .screenshot: screenshot(call, req)
-        case .captureStart: start(call, req)
-        case .captureStop: stop(CGDirectDisplayID(req.uint(1))); reply(call)
-        case .input:
-            do { try input(req); reply(call) } catch { reply(call, error: "\(error)") }
-        case nil: reply(call, error: "no operation \(op)")
+        do {
+            switch Op(rawValue: op) {
+            case .displays: reply(call, displaysMessage())
+            case .permissions: reply(call, permissionsMessage())
+            case .screenshot: screenshot(call, try Inaba_V1_DesktopScreenshot(serializedBytes: request))
+            case .captureStart: start(call, try Inaba_V1_DesktopCaptureStart(serializedBytes: request))
+            case .captureStop: stop(try Inaba_V1_DesktopCaptureStop(serializedBytes: request).displayID); reply(call)
+            case .input: try input(try Inaba_V1_DesktopInput(serializedBytes: request)); reply(call)
+            case nil: reply(call, error: "no operation \(op)")
+            }
+        } catch {
+            reply(call, error: "\(error)")
         }
     }
 
-    private func screenshot(_ call: UInt64, _ req: ProtoMessage) {
-        let id = CGDirectDisplayID(req.uint(1))
+    private func screenshot(_ call: UInt64, _ req: Inaba_V1_DesktopScreenshot) {
+        let id = req.displayID
         guard let d = displays().first(where: { $0.id == id }) else { return reply(call, error: "no display \(id)") }
         Task {
             do {
                 let config = SCStreamConfiguration()
-                (config.width, config.height) = scaled(d, Int(req.uint(2)))
+                (config.width, config.height) = scaled(d, Int(req.maxDimension))
                 config.showsCursor = true
                 let image = try await SCScreenshotManager.captureImage(contentFilter: try await filter(for: id), configuration: config)
                 let jpeg = NSMutableData()
-                guard let dest = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil) else { throw HarnessError("could not encode") }
+                guard let dest = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil) else { throw DesktopError("could not encode") }
                 CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
                 CGImageDestinationFinalize(dest)
-                var w = ProtoWriter()
-                w.uint(1, UInt64(id)); w.uint(2, UInt64(image.width)); w.uint(3, UInt64(image.height))
-                w.uint(5, 2) // JPEG
-                w.bytes(6, jpeg as Data)
-                w.uint(7, clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
-                reply(call, w.data)
+                var f = Inaba_V1_DesktopFrame()
+                f.displayID = id
+                f.width = UInt32(image.width)
+                f.height = UInt32(image.height)
+                f.format = .jpeg
+                f.data = jpeg as Data
+                f.timestampNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+                reply(call, try f.serializedData())
             } catch {
                 reply(call, error: "\(error.localizedDescription)")
             }
         }
     }
 
-    private func start(_ call: UInt64, _ req: ProtoMessage) {
-        let id = CGDirectDisplayID(req.uint(1))
+    private func start(_ call: UInt64, _ req: Inaba_V1_DesktopCaptureStart) {
+        let id = req.displayID
         guard let d = displays().first(where: { $0.id == id }) else { return reply(call, error: "no display \(id)") }
-        let fps = max(1, min(Int(req.uint(2)), 120))
-        let (width, height) = scaled(d, Int(req.uint(3)))
+        let fps = max(1, min(Int(req.maxFps == 0 ? 30 : req.maxFps), 120))
+        let (width, height) = scaled(d, Int(req.maxDimension))
         if synthetic {
             startSynthetic(id, width, height, fps)
             return reply(call)
@@ -151,7 +156,7 @@ final class Desktop: NSObject, SCStreamOutput {
                 config.height = height
                 config.pixelFormat = kCVPixelFormatType_32BGRA
                 config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
-                config.showsCursor = req.uint(4) != 0
+                config.showsCursor = req.showCursor
                 config.queueDepth = 4
                 let stream = SCStream(filter: try await filter(for: id), configuration: config, delegate: nil)
                 try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -221,13 +226,13 @@ final class Desktop: NSObject, SCStreamOutput {
     // MARK: input
 
     private func point(_ display: CGDirectDisplayID, _ x: Double, _ y: Double) throws -> CGPoint {
-        guard let d = displays().first(where: { $0.id == display }) ?? displays().first(where: { CGDisplayIsMain($0.id) != 0 }) else { throw HarnessError("no display \(display)") }
+        guard let d = displays().first(where: { $0.id == display }) ?? displays().first(where: { CGDisplayIsMain($0.id) != 0 }) else { throw DesktopError("no display \(display)") }
         return CGPoint(x: d.pointBounds.origin.x + x / d.scale, y: d.pointBounds.origin.y + y / d.scale)
     }
 
-    private func input(_ req: ProtoMessage) throws {
-        guard AXIsProcessTrusted() else { throw HarnessError("this app is not allowed to control the computer: allow it under Accessibility") }
-        let display = CGDirectDisplayID(req.uint(1))
+    private func input(_ req: Inaba_V1_DesktopInput) throws {
+        guard AXIsProcessTrusted() else { throw DesktopError("inaba is not allowed to control the computer: allow it under Accessibility") }
+        let display = req.displayID
         let src = CGEventSource(stateID: .hidSystemState)
         func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap) }
         func mouse(_ type: CGEventType, _ at: CGPoint, _ button: CGMouseButton, clicks: Int64 = 1, flags: CGEventFlags = []) {
@@ -236,27 +241,28 @@ final class Desktop: NSObject, SCStreamOutput {
             if !flags.isEmpty { e?.flags = flags }
             post(e)
         }
-        func button(_ v: UInt64) -> (CGMouseButton, CGEventType, CGEventType, CGEventType) {
-            switch v {
-            case 2: return (.right, .rightMouseDown, .rightMouseUp, .rightMouseDragged)
-            case 3: return (.center, .otherMouseDown, .otherMouseUp, .otherMouseDragged)
+        func button(_ b: Inaba_V1_DesktopButton) -> (CGMouseButton, CGEventType, CGEventType, CGEventType) {
+            switch b {
+            case .right: return (.right, .rightMouseDown, .rightMouseUp, .rightMouseDragged)
+            case .middle: return (.center, .otherMouseDown, .otherMouseUp, .otherMouseDragged)
             default: return (.left, .leftMouseDown, .leftMouseUp, .leftMouseDragged)
             }
         }
-        if let m = req.message(2) {
-            mouse(.mouseMoved, try point(display, m.double(1), m.double(2)), .left)
-        } else if let c = req.message(3) {
-            let at = try point(display, c.double(1), c.double(2))
-            let (b, down, up, _) = button(c.uint(3))
-            let flags = modifiers(c.strings(5))
+        switch req.event {
+        case .move(let m):
+            mouse(.mouseMoved, try point(display, m.x, m.y), .left)
+        case .click(let c):
+            let at = try point(display, c.x, c.y)
+            let (b, down, up, _) = button(c.button)
+            let flags = modifiers(c.modifiers)
             mouse(.mouseMoved, at, b)
-            for n in 1...max(1, Int64(c.uint(4))) {
+            for n in 1...max(1, Int64(c.count)) {
                 mouse(down, at, b, clicks: n, flags: flags)
                 mouse(up, at, b, clicks: n, flags: flags)
             }
-        } else if let d = req.message(4) {
-            let from = try point(display, d.double(1), d.double(2)), to = try point(display, d.double(3), d.double(4))
-            let (b, down, up, drag) = button(d.uint(5))
+        case .drag(let d):
+            let from = try point(display, d.fromX, d.fromY), to = try point(display, d.toX, d.toY)
+            let (b, down, up, drag) = button(d.button)
             mouse(.mouseMoved, from, b)
             mouse(down, from, b)
             for k in 1...10 {
@@ -265,15 +271,15 @@ final class Desktop: NSObject, SCStreamOutput {
                 usleep(8_000)
             }
             mouse(up, to, b)
-        } else if let k = req.message(5) {
-            try key(k.string(1), modifiers(k.strings(2)), action: k.uint(3), src)
-        } else if let t = req.message(6) {
-            type(t.string(1), src)
-        } else if let s = req.message(7) {
-            mouse(.mouseMoved, try point(display, s.double(1), s.double(2)), .left)
-            post(CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2, wheel1: Int32(-s.double(4)), wheel2: Int32(-s.double(3)), wheel3: 0))
-        } else {
-            throw HarnessError("no input given")
+        case .key(let k):
+            try key(k.key, modifiers(k.modifiers), action: k.action, src)
+        case .type(let t):
+            type(t.text, src)
+        case .scroll(let s):
+            mouse(.mouseMoved, try point(display, s.x, s.y), .left)
+            post(CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2, wheel1: Int32(-s.dy), wheel2: Int32(-s.dx), wheel3: 0))
+        case nil:
+            throw DesktopError("no input given")
         }
     }
 
@@ -304,13 +310,13 @@ final class Desktop: NSObject, SCStreamOutput {
         "j": 0x26, "'": 0x27, "k": 0x28, ";": 0x29, "\\": 0x2A, ",": 0x2B, "/": 0x2C, "n": 0x2D, "m": 0x2E, ".": 0x2F, "`": 0x32,
     ]
 
-    private func key(_ name: String, _ flags: CGEventFlags, action: UInt64, _ src: CGEventSource?) throws {
+    private func key(_ name: String, _ flags: CGEventFlags, action: Inaba_V1_DesktopKey.Action, _ src: CGEventSource?) throws {
         let code: CGKeyCode
         if let c = Self.named[name] { code = c }
         else if name.count == 1, let c = Self.ansi[Character(name.lowercased())] { code = c }
         else if name.count == 1 && flags.isEmpty { return type(name, src) }
-        else { throw HarnessError("no key \(name)") }
-        for down in action == 1 ? [true] : action == 2 ? [false] : [true, false] {
+        else { throw DesktopError("no key \(name)") }
+        for down in action == .down ? [true] : action == .up ? [false] : [true, false] {
             let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)
             e?.flags = flags
             e?.post(tap: .cghidEventTap)

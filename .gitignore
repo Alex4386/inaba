@@ -16,4 +16,4 @@
 # Downloaded by scripts/expand-banner.sh.
 /docs/fonts/
 /scripts/expand-banner/node_modules/
-/contrib/macos/InabaHarness/.build/
+/apps/macos/.build/

@@ -1,0 +1,34 @@
+#!/bin/sh
+# Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
+# ad hoc, so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
+#   apps/macos/make-app.sh && open build/inaba.app
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+swift build -c release --package-path "$here"
+# The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released.
+(cd "$root" && CGO_ENABLED=0 go build -o build/inaba-cli ./cmd/inaba)
+app="$root/build/inaba.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
+cp "$here/.build/release/Inaba" "$app/Contents/MacOS/Inaba"
+cp "$root/build/inaba-cli" "$app/Contents/Helpers/inaba"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>dev.inaba.app</string>
+  <key>CFBundleName</key><string>inaba</string>
+  <key>CFBundleDisplayName</key><string>inaba</string>
+  <key>CFBundleExecutable</key><string>Inaba</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+# Ad hoc, the identity TCC remembers changes with every build; a release signs with a Developer ID.
+codesign --force --sign - --identifier dev.inaba.app "$app/Contents/Helpers/inaba"
+codesign --force --sign - --identifier dev.inaba.app "$app"
+echo "$app"

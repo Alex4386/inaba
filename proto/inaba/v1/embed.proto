@@ -14,7 +14,8 @@ message EmbedConfig {
   // app keeps its own, apart from a CLI host's on the same machine.
   string data_dir = 3;
   // Settings files providers are read from, lowest first; the last is the one the web UI's
-  // host settings write to. Empty uses config.json in data_dir alone.
+  // host settings write to. Empty reads the ones the inaba CLI does (/etc/inaba, then the
+  // user's config folder), so the app and the CLI offer the same agents.
   repeated string settings_files = 4;
   // The command that serves an HTTP MCP server on stdio, to which the URL is added: the inaba
   // CLI shipped inside the app, as ["/…/Contents/Helpers/inaba", "mcp-bridge"]. The app's own

@@ -1,0 +1,4 @@
+module CInaba [system] {
+    header "../../../../build/libinaba.h"
+    export *
+}

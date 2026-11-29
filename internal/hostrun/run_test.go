@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,12 +34,23 @@ func options(t *testing.T) Options {
 	return Options{Listen: "127.0.0.1:" + strconv.Itoa(port), DataPath: data, SocketPath: config.SocketPath(data), SettingsFiles: []string{user}, UserFile: user, NoSelfUpdate: "updated with its app"}
 }
 
-// start runs a host and waits until its control socket answers.
+// up reports whether the host serves: its local API answers, as the control socket takes
+// connections from the start, before the host is ready.
+func up(o Options) bool {
+	res, err := http.Get("http://" + o.Listen + "/v1/providers")
+	if err != nil {
+		return false
+	}
+	res.Body.Close()
+	return true
+}
+
+// start runs a host and waits until it serves.
 func start(t *testing.T, ctx context.Context, o Options) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, o) }()
-	for deadline := time.Now().Add(10 * time.Second); control.Dial(o.SocketPath) == nil; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(10 * time.Second); !up(o); time.Sleep(20 * time.Millisecond) {
 		select {
 		case err := <-done:
 			t.Fatalf("the host stopped as it started: %v", err)
@@ -108,4 +120,22 @@ func TestRunWithoutASignInSaysSo(t *testing.T) {
 	if err := Run(context.Background(), o); !errors.Is(err, ErrNotSignedIn) {
 		t.Fatalf("error: %v", err)
 	}
+}
+
+// A second host on the same data refuses before it opens the database or starts a module.
+func TestASecondHostOnTheSameDataRefusesFirst(t *testing.T) {
+	o := options(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := start(t, ctx, o)
+	second := o
+	second.Listen = ""
+	second.Token = "x"
+	// A database path that cannot be opened: reaching it would fail differently.
+	second.DataPath = filepath.Join(o.DataPath, "not-a-folder", "inaba.db")
+	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "already listening") {
+		t.Fatalf("second host: %v", err)
+	}
+	cancel()
+	<-done
 }

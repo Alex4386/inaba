@@ -1,0 +1,7 @@
+# The Swift side of libinaba's boundary, for the macOS app: only the messages that cross it.
+#   buf generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto
+version: v2
+plugins:
+  - remote: buf.build/apple/swift:v1.31.0
+    out: apps/macos/Sources/Inaba/Generated
+    opt: Visibility=Public
