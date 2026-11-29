@@ -1,0 +1,344 @@
+import ApplicationServices
+import CInaba
+import CoreGraphics
+import CoreMedia
+import CoreVideo
+import Foundation
+import ImageIO
+import ScreenCaptureKit
+import UniformTypeIdentifiers
+
+// The desktop this app offers the host: ScreenCaptureKit for the picture, CGEvent for input.
+// The host calls in from its own threads; each call is answered with inaba_desktop_reply,
+// at once or once ScreenCaptureKit answers.
+
+enum Op: Int32 {
+    case displays = 1, permissions, screenshot, captureStart, captureStop, input
+}
+
+func reply(_ call: UInt64, _ data: Data = Data(), error: String? = nil) {
+    data.withUnsafeBytes { raw in
+        let p = raw.bindMemory(to: UInt8.self).baseAddress
+        if let error { error.withCString { inaba_desktop_reply(call, p, data.count, $0) } }
+        else { inaba_desktop_reply(call, p, data.count, nil) }
+    }
+}
+
+struct Display {
+    let id: CGDirectDisplayID
+    let pointBounds: CGRect
+    let pixelWidth: Int, pixelHeight: Int
+    var scale: Double { Double(pixelWidth) / pointBounds.width }
+}
+
+func displays() -> [Display] {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16)
+    var n: UInt32 = 0
+    // Online, not only active: a display that is asleep is still one to wake and use.
+    guard CGGetOnlineDisplayList(16, &ids, &n) == .success else { return [] }
+    return ids.prefix(Int(n)).map { id in
+        let mode = CGDisplayCopyDisplayMode(id)
+        return Display(id: id, pointBounds: CGDisplayBounds(id), pixelWidth: mode?.pixelWidth ?? Int(CGDisplayPixelsWide(id)), pixelHeight: mode?.pixelHeight ?? Int(CGDisplayPixelsHigh(id)))
+    }
+}
+
+func displaysMessage() -> Data {
+    var out = ProtoWriter()
+    for d in displays() {
+        var w = ProtoWriter()
+        w.uint(1, UInt64(d.id))
+        w.string(2, CGDisplayIsBuiltin(d.id) != 0 ? "Built-in display" : "Display \(d.id)")
+        w.uint(3, UInt64(d.pixelWidth))
+        w.uint(4, UInt64(d.pixelHeight))
+        w.double(5, d.scale)
+        w.int(6, Int64(d.pointBounds.origin.x * d.scale))
+        w.int(7, Int64(d.pointBounds.origin.y * d.scale))
+        w.bool(8, CGDisplayIsMain(d.id) != 0)
+        out.bytes(1, w.data)
+    }
+    return out.data
+}
+
+func permissionsMessage() -> Data {
+    let capture = CGPreflightScreenCaptureAccess(), input = AXIsProcessTrusted()
+    var w = ProtoWriter()
+    w.uint(1, capture ? 1 : 2)
+    w.uint(2, input ? 1 : 2)
+    if !capture || !input {
+        w.string(3, "Allow this app in System Settings › Privacy & Security › \(capture ? "" : "Screen & System Audio Recording")\(!capture && !input ? " and " : "")\(input ? "" : "Accessibility").")
+    }
+    return w.data
+}
+
+// The size a capture is scaled to: the display's, or smaller with the longest side at most.
+func scaled(_ d: Display, _ maxDimension: Int) -> (Int, Int) {
+    let long = max(d.pixelWidth, d.pixelHeight)
+    guard maxDimension > 0, long > maxDimension else { return (d.pixelWidth, d.pixelHeight) }
+    let k = Double(maxDimension) / Double(long)
+    return (Int(Double(d.pixelWidth) * k) & ~1, Int(Double(d.pixelHeight) * k) & ~1)
+}
+
+func filter(for id: CGDirectDisplayID) async throws -> SCContentFilter {
+    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+    guard let display = content.displays.first(where: { $0.displayID == id }) else { throw HarnessError("no display \(id)") }
+    return SCContentFilter(display: display, excludingWindows: [])
+}
+
+struct HarnessError: Error, CustomStringConvertible {
+    let description: String
+    init(_ d: String) { description = d }
+}
+
+final class Desktop: NSObject, SCStreamOutput {
+    /// Frames made up here instead of captured, to measure the host's side alone.
+    var synthetic = false
+    private let lock = NSLock()
+    private var streams: [CGDirectDisplayID: SCStream] = [:]
+    private let queue = DispatchQueue(label: "inaba.capture", qos: .userInteractive)
+
+    func handle(call: UInt64, op: Int32, request: Data) {
+        let req = ProtoMessage(request)
+        switch Op(rawValue: op) {
+        case .displays: reply(call, displaysMessage())
+        case .permissions: reply(call, permissionsMessage())
+        case .screenshot: screenshot(call, req)
+        case .captureStart: start(call, req)
+        case .captureStop: stop(CGDirectDisplayID(req.uint(1))); reply(call)
+        case .input:
+            do { try input(req); reply(call) } catch { reply(call, error: "\(error)") }
+        case nil: reply(call, error: "no operation \(op)")
+        }
+    }
+
+    private func screenshot(_ call: UInt64, _ req: ProtoMessage) {
+        let id = CGDirectDisplayID(req.uint(1))
+        guard let d = displays().first(where: { $0.id == id }) else { return reply(call, error: "no display \(id)") }
+        Task {
+            do {
+                let config = SCStreamConfiguration()
+                (config.width, config.height) = scaled(d, Int(req.uint(2)))
+                config.showsCursor = true
+                let image = try await SCScreenshotManager.captureImage(contentFilter: try await filter(for: id), configuration: config)
+                let jpeg = NSMutableData()
+                guard let dest = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil) else { throw HarnessError("could not encode") }
+                CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+                CGImageDestinationFinalize(dest)
+                var w = ProtoWriter()
+                w.uint(1, UInt64(id)); w.uint(2, UInt64(image.width)); w.uint(3, UInt64(image.height))
+                w.uint(5, 2) // JPEG
+                w.bytes(6, jpeg as Data)
+                w.uint(7, clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+                reply(call, w.data)
+            } catch {
+                reply(call, error: "\(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func start(_ call: UInt64, _ req: ProtoMessage) {
+        let id = CGDirectDisplayID(req.uint(1))
+        guard let d = displays().first(where: { $0.id == id }) else { return reply(call, error: "no display \(id)") }
+        let fps = max(1, min(Int(req.uint(2)), 120))
+        let (width, height) = scaled(d, Int(req.uint(3)))
+        if synthetic {
+            startSynthetic(id, width, height, fps)
+            return reply(call)
+        }
+        Task {
+            do {
+                let config = SCStreamConfiguration()
+                config.width = width
+                config.height = height
+                config.pixelFormat = kCVPixelFormatType_32BGRA
+                config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
+                config.showsCursor = req.uint(4) != 0
+                config.queueDepth = 4
+                let stream = SCStream(filter: try await filter(for: id), configuration: config, delegate: nil)
+                try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+                try await stream.startCapture()
+                lock.withLock { streams[id] = stream }
+                reply(call)
+            } catch {
+                reply(call, error: "\(error.localizedDescription)")
+            }
+        }
+    }
+
+    func stop(_ id: CGDirectDisplayID) {
+        lock.lock()
+        let stream = streams.removeValue(forKey: id), synthetic = synthetics.removeValue(forKey: id)
+        lock.unlock()
+        synthetic?.cancel()
+        if let stream { Task { try? await stream.stopCapture() } }
+    }
+
+    // Called on the capture queue, a thread of GCD's, for each frame.
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sample.isValid, let pixels = sample.imageBuffer else { return }
+        // Frames that did not change say so in their attachments; only complete ones carry a picture.
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+           let raw = attachments.first?[.status] as? Int, SCFrameStatus(rawValue: raw) != .complete { return }
+        lock.lock()
+        let id = streams.first(where: { $0.value === stream })?.key
+        lock.unlock()
+        guard let id else { return }
+        CVPixelBufferLockBaseAddress(pixels, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        let stride = CVPixelBufferGetBytesPerRow(pixels), height = CVPixelBufferGetHeight(pixels)
+        guard let base = CVPixelBufferGetBaseAddress(pixels) else { return }
+        Stats.shared.frame(bytes: stride * height)
+        inaba_desktop_frame(id, base.assumingMemoryBound(to: UInt8.self), stride * height, UInt32(CVPixelBufferGetWidth(pixels)), UInt32(height), UInt32(stride), UInt64(sample.presentationTimeStamp.seconds * 1e9))
+    }
+
+    private var synthetics: [CGDirectDisplayID: Thread] = [:]
+
+    // A thread of its own at a steady rate: a dispatch timer in a process with no window is
+    // coalesced to a fraction of the rate asked for.
+    private func startSynthetic(_ id: CGDirectDisplayID, _ width: Int, _ height: Int, _ fps: Int) {
+        let stride = width * 4
+        let thread = Thread {
+            let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: stride * height)
+            defer { buffer.deallocate() }
+            buffer.initialize(repeating: 0x80, count: stride * height)
+            let period = 1_000_000_000 / UInt64(fps)
+            var next = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            var n: UInt8 = 0
+            while !Thread.current.isCancelled {
+                n &+= 1
+                buffer.update(repeating: n, count: stride) // one row changes, so frames differ
+                Stats.shared.frame(bytes: stride * height)
+                inaba_desktop_frame(id, buffer, stride * height, UInt32(width), UInt32(height), UInt32(stride), clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
+                next += period
+                let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+                if next > now { usleep(UInt32((next - now) / 1000)) } else { next = now }
+            }
+        }
+        thread.qualityOfService = .userInteractive
+        lock.withLock { synthetics[id] = thread }
+        thread.start()
+    }
+
+    // MARK: input
+
+    private func point(_ display: CGDirectDisplayID, _ x: Double, _ y: Double) throws -> CGPoint {
+        guard let d = displays().first(where: { $0.id == display }) ?? displays().first(where: { CGDisplayIsMain($0.id) != 0 }) else { throw HarnessError("no display \(display)") }
+        return CGPoint(x: d.pointBounds.origin.x + x / d.scale, y: d.pointBounds.origin.y + y / d.scale)
+    }
+
+    private func input(_ req: ProtoMessage) throws {
+        guard AXIsProcessTrusted() else { throw HarnessError("this app is not allowed to control the computer: allow it under Accessibility") }
+        let display = CGDirectDisplayID(req.uint(1))
+        let src = CGEventSource(stateID: .hidSystemState)
+        func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap) }
+        func mouse(_ type: CGEventType, _ at: CGPoint, _ button: CGMouseButton, clicks: Int64 = 1, flags: CGEventFlags = []) {
+            let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: at, mouseButton: button)
+            e?.setIntegerValueField(.mouseEventClickState, value: clicks)
+            if !flags.isEmpty { e?.flags = flags }
+            post(e)
+        }
+        func button(_ v: UInt64) -> (CGMouseButton, CGEventType, CGEventType, CGEventType) {
+            switch v {
+            case 2: return (.right, .rightMouseDown, .rightMouseUp, .rightMouseDragged)
+            case 3: return (.center, .otherMouseDown, .otherMouseUp, .otherMouseDragged)
+            default: return (.left, .leftMouseDown, .leftMouseUp, .leftMouseDragged)
+            }
+        }
+        if let m = req.message(2) {
+            mouse(.mouseMoved, try point(display, m.double(1), m.double(2)), .left)
+        } else if let c = req.message(3) {
+            let at = try point(display, c.double(1), c.double(2))
+            let (b, down, up, _) = button(c.uint(3))
+            let flags = modifiers(c.strings(5))
+            mouse(.mouseMoved, at, b)
+            for n in 1...max(1, Int64(c.uint(4))) {
+                mouse(down, at, b, clicks: n, flags: flags)
+                mouse(up, at, b, clicks: n, flags: flags)
+            }
+        } else if let d = req.message(4) {
+            let from = try point(display, d.double(1), d.double(2)), to = try point(display, d.double(3), d.double(4))
+            let (b, down, up, drag) = button(d.uint(5))
+            mouse(.mouseMoved, from, b)
+            mouse(down, from, b)
+            for k in 1...10 {
+                let t = Double(k) / 10
+                mouse(drag, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t), b)
+                usleep(8_000)
+            }
+            mouse(up, to, b)
+        } else if let k = req.message(5) {
+            try key(k.string(1), modifiers(k.strings(2)), action: k.uint(3), src)
+        } else if let t = req.message(6) {
+            type(t.string(1), src)
+        } else if let s = req.message(7) {
+            mouse(.mouseMoved, try point(display, s.double(1), s.double(2)), .left)
+            post(CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2, wheel1: Int32(-s.double(4)), wheel2: Int32(-s.double(3)), wheel3: 0))
+        } else {
+            throw HarnessError("no input given")
+        }
+    }
+
+    private func modifiers(_ names: [String]) -> CGEventFlags {
+        var f: CGEventFlags = []
+        for n in names {
+            switch n.lowercased() {
+            case "shift": f.insert(.maskShift)
+            case "control", "ctrl": f.insert(.maskControl)
+            case "alt", "option": f.insert(.maskAlternate)
+            case "meta", "command", "cmd": f.insert(.maskCommand)
+            default: break
+            }
+        }
+        return f
+    }
+
+    private static let named: [String: CGKeyCode] = [
+        "Enter": 0x24, "Return": 0x24, "Tab": 0x30, "Space": 0x31, "Backspace": 0x33, "Escape": 0x35, "Delete": 0x75,
+        "ArrowLeft": 0x7B, "ArrowRight": 0x7C, "ArrowDown": 0x7D, "ArrowUp": 0x7E, "Home": 0x73, "End": 0x77, "PageUp": 0x74, "PageDown": 0x79,
+        "F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60, "F6": 0x61, "F7": 0x62, "F8": 0x64, "F9": 0x65, "F10": 0x6D, "F11": 0x67, "F12": 0x6F,
+    ]
+    // ANSI positions of the characters a shortcut names.
+    private static let ansi: [Character: CGKeyCode] = [
+        "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07, "c": 0x08, "v": 0x09, "b": 0x0B, "q": 0x0C,
+        "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10, "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "6": 0x16, "5": 0x17, "=": 0x18,
+        "9": 0x19, "7": 0x1A, "-": 0x1B, "8": 0x1C, "0": 0x1D, "]": 0x1E, "o": 0x1F, "u": 0x20, "[": 0x21, "i": 0x22, "p": 0x23, "l": 0x25,
+        "j": 0x26, "'": 0x27, "k": 0x28, ";": 0x29, "\\": 0x2A, ",": 0x2B, "/": 0x2C, "n": 0x2D, "m": 0x2E, ".": 0x2F, "`": 0x32,
+    ]
+
+    private func key(_ name: String, _ flags: CGEventFlags, action: UInt64, _ src: CGEventSource?) throws {
+        let code: CGKeyCode
+        if let c = Self.named[name] { code = c }
+        else if name.count == 1, let c = Self.ansi[Character(name.lowercased())] { code = c }
+        else if name.count == 1 && flags.isEmpty { return type(name, src) }
+        else { throw HarnessError("no key \(name)") }
+        for down in action == 1 ? [true] : action == 2 ? [false] : [true, false] {
+            let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)
+            e?.flags = flags
+            e?.post(tap: .cghidEventTap)
+        }
+    }
+
+    // Text as it is, whatever the keyboard layout, a few characters an event.
+    private func type(_ text: String, _ src: CGEventSource?) {
+        let units = Array(text.utf16)
+        var i = 0
+        while i < units.count {
+            let chunk = Array(units[i..<min(i + 16, units.count)])
+            for down in [true, false] {
+                let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down)
+                e?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+                e?.post(tap: .cghidEventTap)
+            }
+            i += chunk.count
+            usleep(4_000)
+        }
+    }
+}
+
+/// Frames handed to the host, for the harness's report.
+final class Stats {
+    static let shared = Stats()
+    private let lock = NSLock()
+    private(set) var frames = 0, bytes = 0
+    func frame(bytes n: Int) { lock.lock(); frames += 1; bytes += n; lock.unlock() }
+    func read() -> (Int, Int) { lock.lock(); defer { lock.unlock() }; return (frames, bytes) }
+}

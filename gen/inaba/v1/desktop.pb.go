@@ -12,6 +12,7 @@
 package inabav1
 
 import (
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -25,6 +26,58 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// Who has the desktop.
+type DesktopControl int32
+
+const (
+	// No one: the next to act takes it.
+	DesktopControl_DESKTOP_CONTROL_UNSPECIFIED DesktopControl = 0
+	DesktopControl_DESKTOP_CONTROL_AGENT       DesktopControl = 1
+	// A person took it; agents wait until it is given back.
+	DesktopControl_DESKTOP_CONTROL_USER DesktopControl = 2
+)
+
+// Enum value maps for DesktopControl.
+var (
+	DesktopControl_name = map[int32]string{
+		0: "DESKTOP_CONTROL_UNSPECIFIED",
+		1: "DESKTOP_CONTROL_AGENT",
+		2: "DESKTOP_CONTROL_USER",
+	}
+	DesktopControl_value = map[string]int32{
+		"DESKTOP_CONTROL_UNSPECIFIED": 0,
+		"DESKTOP_CONTROL_AGENT":       1,
+		"DESKTOP_CONTROL_USER":        2,
+	}
+)
+
+func (x DesktopControl) Enum() *DesktopControl {
+	p := new(DesktopControl)
+	*p = x
+	return p
+}
+
+func (x DesktopControl) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DesktopControl) Descriptor() protoreflect.EnumDescriptor {
+	return file_inaba_v1_desktop_proto_enumTypes[0].Descriptor()
+}
+
+func (DesktopControl) Type() protoreflect.EnumType {
+	return &file_inaba_v1_desktop_proto_enumTypes[0]
+}
+
+func (x DesktopControl) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DesktopControl.Descriptor instead.
+func (DesktopControl) EnumDescriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{0}
+}
 
 // Whether the provider may do something the system asks its user about.
 type DesktopPermission int32
@@ -61,11 +114,11 @@ func (x DesktopPermission) String() string {
 }
 
 func (DesktopPermission) Descriptor() protoreflect.EnumDescriptor {
-	return file_inaba_v1_desktop_proto_enumTypes[0].Descriptor()
+	return file_inaba_v1_desktop_proto_enumTypes[1].Descriptor()
 }
 
 func (DesktopPermission) Type() protoreflect.EnumType {
-	return &file_inaba_v1_desktop_proto_enumTypes[0]
+	return &file_inaba_v1_desktop_proto_enumTypes[1]
 }
 
 func (x DesktopPermission) Number() protoreflect.EnumNumber {
@@ -74,7 +127,7 @@ func (x DesktopPermission) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopPermission.Descriptor instead.
 func (DesktopPermission) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{0}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{1}
 }
 
 // How a frame's bytes are laid out.
@@ -117,11 +170,11 @@ func (x DesktopPixelFormat) String() string {
 }
 
 func (DesktopPixelFormat) Descriptor() protoreflect.EnumDescriptor {
-	return file_inaba_v1_desktop_proto_enumTypes[1].Descriptor()
+	return file_inaba_v1_desktop_proto_enumTypes[2].Descriptor()
 }
 
 func (DesktopPixelFormat) Type() protoreflect.EnumType {
-	return &file_inaba_v1_desktop_proto_enumTypes[1]
+	return &file_inaba_v1_desktop_proto_enumTypes[2]
 }
 
 func (x DesktopPixelFormat) Number() protoreflect.EnumNumber {
@@ -130,7 +183,7 @@ func (x DesktopPixelFormat) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopPixelFormat.Descriptor instead.
 func (DesktopPixelFormat) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{1}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{2}
 }
 
 type DesktopButton int32
@@ -169,11 +222,11 @@ func (x DesktopButton) String() string {
 }
 
 func (DesktopButton) Descriptor() protoreflect.EnumDescriptor {
-	return file_inaba_v1_desktop_proto_enumTypes[2].Descriptor()
+	return file_inaba_v1_desktop_proto_enumTypes[3].Descriptor()
 }
 
 func (DesktopButton) Type() protoreflect.EnumType {
-	return &file_inaba_v1_desktop_proto_enumTypes[2]
+	return &file_inaba_v1_desktop_proto_enumTypes[3]
 }
 
 func (x DesktopButton) Number() protoreflect.EnumNumber {
@@ -182,7 +235,7 @@ func (x DesktopButton) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopButton.Descriptor instead.
 func (DesktopButton) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{2}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{3}
 }
 
 type DesktopKey_Action int32
@@ -219,11 +272,11 @@ func (x DesktopKey_Action) String() string {
 }
 
 func (DesktopKey_Action) Descriptor() protoreflect.EnumDescriptor {
-	return file_inaba_v1_desktop_proto_enumTypes[3].Descriptor()
+	return file_inaba_v1_desktop_proto_enumTypes[4].Descriptor()
 }
 
 func (DesktopKey_Action) Type() protoreflect.EnumType {
-	return &file_inaba_v1_desktop_proto_enumTypes[3]
+	return &file_inaba_v1_desktop_proto_enumTypes[4]
 }
 
 func (x DesktopKey_Action) Number() protoreflect.EnumNumber {
@@ -232,7 +285,582 @@ func (x DesktopKey_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DesktopKey_Action.Descriptor instead.
 func (DesktopKey_Action) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{11, 0}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{21, 0}
+}
+
+type WatchDesktopStateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchDesktopStateRequest) Reset() {
+	*x = WatchDesktopStateRequest{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchDesktopStateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchDesktopStateRequest) ProtoMessage() {}
+
+func (x *WatchDesktopStateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchDesktopStateRequest.ProtoReflect.Descriptor instead.
+func (*WatchDesktopStateRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{0}
+}
+
+type GetDesktopStateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDesktopStateRequest) Reset() {
+	*x = GetDesktopStateRequest{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDesktopStateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDesktopStateRequest) ProtoMessage() {}
+
+func (x *GetDesktopStateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDesktopStateRequest.ProtoReflect.Descriptor instead.
+func (*GetDesktopStateRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{1}
+}
+
+type DesktopState struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Counts up with each change.
+	Revision uint64 `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Whether this host has a desktop at all; detail says why not.
+	Available   bool                `protobuf:"varint,2,opt,name=available,proto3" json:"available,omitempty"`
+	Detail      string              `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	Displays    []*DesktopDisplay   `protobuf:"bytes,4,rep,name=displays,proto3" json:"displays,omitempty"`
+	Permissions *DesktopPermissions `protobuf:"bytes,5,opt,name=permissions,proto3" json:"permissions,omitempty"`
+	Control     DesktopControl      `protobuf:"varint,6,opt,name=control,proto3,enum=inaba.v1.DesktopControl" json:"control,omitempty"`
+	// The thread whose agent has it, while one does.
+	AgentThreadId string `protobuf:"bytes,7,opt,name=agent_thread_id,json=agentThreadId,proto3" json:"agent_thread_id,omitempty"`
+	// Where the agent last pointed, for those watching to see; unset before it has.
+	AgentPointer *DesktopPointer `protobuf:"bytes,8,opt,name=agent_pointer,json=agentPointer,proto3" json:"agent_pointer,omitempty"`
+	// How capturing is going, for displays being watched.
+	Captures      []*DesktopCaptureStats `protobuf:"bytes,9,rep,name=captures,proto3" json:"captures,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopState) Reset() {
+	*x = DesktopState{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopState) ProtoMessage() {}
+
+func (x *DesktopState) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopState.ProtoReflect.Descriptor instead.
+func (*DesktopState) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DesktopState) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *DesktopState) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *DesktopState) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *DesktopState) GetDisplays() []*DesktopDisplay {
+	if x != nil {
+		return x.Displays
+	}
+	return nil
+}
+
+func (x *DesktopState) GetPermissions() *DesktopPermissions {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *DesktopState) GetControl() DesktopControl {
+	if x != nil {
+		return x.Control
+	}
+	return DesktopControl_DESKTOP_CONTROL_UNSPECIFIED
+}
+
+func (x *DesktopState) GetAgentThreadId() string {
+	if x != nil {
+		return x.AgentThreadId
+	}
+	return ""
+}
+
+func (x *DesktopState) GetAgentPointer() *DesktopPointer {
+	if x != nil {
+		return x.AgentPointer
+	}
+	return nil
+}
+
+func (x *DesktopState) GetCaptures() []*DesktopCaptureStats {
+	if x != nil {
+		return x.Captures
+	}
+	return nil
+}
+
+// A place the agent pointed at, in the display's pixels.
+type DesktopPointer struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	DisplayId uint32                 `protobuf:"varint,1,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	X         float64                `protobuf:"fixed64,2,opt,name=x,proto3" json:"x,omitempty"`
+	Y         float64                `protobuf:"fixed64,3,opt,name=y,proto3" json:"y,omitempty"`
+	// move, click, drag, scroll, key or type.
+	Action string `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	// Counts up with each act, so a second at the same place shows too.
+	Seq           uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopPointer) Reset() {
+	*x = DesktopPointer{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopPointer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopPointer) ProtoMessage() {}
+
+func (x *DesktopPointer) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopPointer.ProtoReflect.Descriptor instead.
+func (*DesktopPointer) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DesktopPointer) GetDisplayId() uint32 {
+	if x != nil {
+		return x.DisplayId
+	}
+	return 0
+}
+
+func (x *DesktopPointer) GetX() float64 {
+	if x != nil {
+		return x.X
+	}
+	return 0
+}
+
+func (x *DesktopPointer) GetY() float64 {
+	if x != nil {
+		return x.Y
+	}
+	return 0
+}
+
+func (x *DesktopPointer) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *DesktopPointer) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+type DesktopCaptureStats struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	DisplayId uint32                 `protobuf:"varint,1,opt,name=display_id,json=displayId,proto3" json:"display_id,omitempty"`
+	// People watching it now.
+	Viewers uint32 `protobuf:"varint,2,opt,name=viewers,proto3" json:"viewers,omitempty"`
+	// Frames the provider handed over, and those encoded and sent on, since capturing began.
+	FramesIn  uint64 `protobuf:"varint,3,opt,name=frames_in,json=framesIn,proto3" json:"frames_in,omitempty"`
+	FramesOut uint64 `protobuf:"varint,4,opt,name=frames_out,json=framesOut,proto3" json:"frames_out,omitempty"`
+	// Bytes handed over, before encoding.
+	BytesIn uint64 `protobuf:"varint,5,opt,name=bytes_in,json=bytesIn,proto3" json:"bytes_in,omitempty"`
+	// The last frame's size, and how long it took to encode.
+	Width         uint32  `protobuf:"varint,6,opt,name=width,proto3" json:"width,omitempty"`
+	Height        uint32  `protobuf:"varint,7,opt,name=height,proto3" json:"height,omitempty"`
+	EncodeMs      float64 `protobuf:"fixed64,8,opt,name=encode_ms,json=encodeMs,proto3" json:"encode_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopCaptureStats) Reset() {
+	*x = DesktopCaptureStats{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopCaptureStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopCaptureStats) ProtoMessage() {}
+
+func (x *DesktopCaptureStats) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopCaptureStats.ProtoReflect.Descriptor instead.
+func (*DesktopCaptureStats) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DesktopCaptureStats) GetDisplayId() uint32 {
+	if x != nil {
+		return x.DisplayId
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetViewers() uint32 {
+	if x != nil {
+		return x.Viewers
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetFramesIn() uint64 {
+	if x != nil {
+		return x.FramesIn
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetFramesOut() uint64 {
+	if x != nil {
+		return x.FramesOut
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetBytesIn() uint64 {
+	if x != nil {
+		return x.BytesIn
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetWidth() uint32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetHeight() uint32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *DesktopCaptureStats) GetEncodeMs() float64 {
+	if x != nil {
+		return x.EncodeMs
+	}
+	return 0
+}
+
+type SendDesktopInputRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Input         *DesktopInput          `protobuf:"bytes,1,opt,name=input,proto3" json:"input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendDesktopInputRequest) Reset() {
+	*x = SendDesktopInputRequest{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendDesktopInputRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendDesktopInputRequest) ProtoMessage() {}
+
+func (x *SendDesktopInputRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendDesktopInputRequest.ProtoReflect.Descriptor instead.
+func (*SendDesktopInputRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SendDesktopInputRequest) GetInput() *DesktopInput {
+	if x != nil {
+		return x.Input
+	}
+	return nil
+}
+
+type SendDesktopInputResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendDesktopInputResponse) Reset() {
+	*x = SendDesktopInputResponse{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendDesktopInputResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendDesktopInputResponse) ProtoMessage() {}
+
+func (x *SendDesktopInputResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendDesktopInputResponse.ProtoReflect.Descriptor instead.
+func (*SendDesktopInputResponse) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{6}
+}
+
+type SetDesktopControlRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
+	Control       DesktopControl `protobuf:"varint,1,opt,name=control,proto3,enum=inaba.v1.DesktopControl" json:"control,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDesktopControlRequest) Reset() {
+	*x = SetDesktopControlRequest{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDesktopControlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDesktopControlRequest) ProtoMessage() {}
+
+func (x *SetDesktopControlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDesktopControlRequest.ProtoReflect.Descriptor instead.
+func (*SetDesktopControlRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SetDesktopControlRequest) GetControl() DesktopControl {
+	if x != nil {
+		return x.Control
+	}
+	return DesktopControl_DESKTOP_CONTROL_UNSPECIFIED
+}
+
+type GetDesktopSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDesktopSettingsRequest) Reset() {
+	*x = GetDesktopSettingsRequest{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDesktopSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDesktopSettingsRequest) ProtoMessage() {}
+
+func (x *GetDesktopSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDesktopSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetDesktopSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{8}
+}
+
+type DesktopSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
+	// with the desktop can do whatever the person at the machine can.
+	AgentAccess   bool `protobuf:"varint,1,opt,name=agent_access,json=agentAccess,proto3" json:"agent_access,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DesktopSettings) Reset() {
+	*x = DesktopSettings{}
+	mi := &file_inaba_v1_desktop_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DesktopSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DesktopSettings) ProtoMessage() {}
+
+func (x *DesktopSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_desktop_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DesktopSettings.ProtoReflect.Descriptor instead.
+func (*DesktopSettings) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DesktopSettings) GetAgentAccess() bool {
+	if x != nil {
+		return x.AgentAccess
+	}
+	return false
 }
 
 // One display of the desktop.
@@ -256,7 +884,7 @@ type DesktopDisplay struct {
 
 func (x *DesktopDisplay) Reset() {
 	*x = DesktopDisplay{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[0]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +896,7 @@ func (x *DesktopDisplay) String() string {
 func (*DesktopDisplay) ProtoMessage() {}
 
 func (x *DesktopDisplay) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[0]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +909,7 @@ func (x *DesktopDisplay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopDisplay.ProtoReflect.Descriptor instead.
 func (*DesktopDisplay) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{0}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DesktopDisplay) GetId() uint32 {
@@ -349,7 +977,7 @@ type DesktopDisplays struct {
 
 func (x *DesktopDisplays) Reset() {
 	*x = DesktopDisplays{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[1]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -361,7 +989,7 @@ func (x *DesktopDisplays) String() string {
 func (*DesktopDisplays) ProtoMessage() {}
 
 func (x *DesktopDisplays) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[1]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -374,7 +1002,7 @@ func (x *DesktopDisplays) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopDisplays.ProtoReflect.Descriptor instead.
 func (*DesktopDisplays) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{1}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DesktopDisplays) GetDisplays() []*DesktopDisplay {
@@ -400,7 +1028,7 @@ type DesktopPermissions struct {
 
 func (x *DesktopPermissions) Reset() {
 	*x = DesktopPermissions{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[2]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -412,7 +1040,7 @@ func (x *DesktopPermissions) String() string {
 func (*DesktopPermissions) ProtoMessage() {}
 
 func (x *DesktopPermissions) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[2]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -425,7 +1053,7 @@ func (x *DesktopPermissions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopPermissions.ProtoReflect.Descriptor instead.
 func (*DesktopPermissions) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{2}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DesktopPermissions) GetCapture() DesktopPermission {
@@ -469,7 +1097,7 @@ type DesktopFrame struct {
 
 func (x *DesktopFrame) Reset() {
 	*x = DesktopFrame{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[3]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +1109,7 @@ func (x *DesktopFrame) String() string {
 func (*DesktopFrame) ProtoMessage() {}
 
 func (x *DesktopFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[3]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +1122,7 @@ func (x *DesktopFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopFrame.ProtoReflect.Descriptor instead.
 func (*DesktopFrame) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{3}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DesktopFrame) GetDisplayId() uint32 {
@@ -562,7 +1190,7 @@ type DesktopCaptureStart struct {
 
 func (x *DesktopCaptureStart) Reset() {
 	*x = DesktopCaptureStart{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[4]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +1202,7 @@ func (x *DesktopCaptureStart) String() string {
 func (*DesktopCaptureStart) ProtoMessage() {}
 
 func (x *DesktopCaptureStart) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[4]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +1215,7 @@ func (x *DesktopCaptureStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopCaptureStart.ProtoReflect.Descriptor instead.
 func (*DesktopCaptureStart) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{4}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DesktopCaptureStart) GetDisplayId() uint32 {
@@ -627,7 +1255,7 @@ type DesktopCaptureStop struct {
 
 func (x *DesktopCaptureStop) Reset() {
 	*x = DesktopCaptureStop{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[5]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +1267,7 @@ func (x *DesktopCaptureStop) String() string {
 func (*DesktopCaptureStop) ProtoMessage() {}
 
 func (x *DesktopCaptureStop) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[5]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +1280,7 @@ func (x *DesktopCaptureStop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopCaptureStop.ProtoReflect.Descriptor instead.
 func (*DesktopCaptureStop) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{5}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DesktopCaptureStop) GetDisplayId() uint32 {
@@ -673,7 +1301,7 @@ type DesktopScreenshot struct {
 
 func (x *DesktopScreenshot) Reset() {
 	*x = DesktopScreenshot{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[6]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +1313,7 @@ func (x *DesktopScreenshot) String() string {
 func (*DesktopScreenshot) ProtoMessage() {}
 
 func (x *DesktopScreenshot) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[6]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +1326,7 @@ func (x *DesktopScreenshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopScreenshot.ProtoReflect.Descriptor instead.
 func (*DesktopScreenshot) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{6}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DesktopScreenshot) GetDisplayId() uint32 {
@@ -734,7 +1362,7 @@ type DesktopInput struct {
 
 func (x *DesktopInput) Reset() {
 	*x = DesktopInput{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[7]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +1374,7 @@ func (x *DesktopInput) String() string {
 func (*DesktopInput) ProtoMessage() {}
 
 func (x *DesktopInput) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[7]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +1387,7 @@ func (x *DesktopInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopInput.ProtoReflect.Descriptor instead.
 func (*DesktopInput) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{7}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DesktopInput) GetDisplayId() uint32 {
@@ -880,7 +1508,7 @@ type DesktopMove struct {
 
 func (x *DesktopMove) Reset() {
 	*x = DesktopMove{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[8]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -892,7 +1520,7 @@ func (x *DesktopMove) String() string {
 func (*DesktopMove) ProtoMessage() {}
 
 func (x *DesktopMove) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[8]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -905,7 +1533,7 @@ func (x *DesktopMove) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopMove.ProtoReflect.Descriptor instead.
 func (*DesktopMove) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{8}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DesktopMove) GetX() float64 {
@@ -939,7 +1567,7 @@ type DesktopClick struct {
 
 func (x *DesktopClick) Reset() {
 	*x = DesktopClick{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[9]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -951,7 +1579,7 @@ func (x *DesktopClick) String() string {
 func (*DesktopClick) ProtoMessage() {}
 
 func (x *DesktopClick) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[9]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -964,7 +1592,7 @@ func (x *DesktopClick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopClick.ProtoReflect.Descriptor instead.
 func (*DesktopClick) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{9}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DesktopClick) GetX() float64 {
@@ -1016,7 +1644,7 @@ type DesktopDrag struct {
 
 func (x *DesktopDrag) Reset() {
 	*x = DesktopDrag{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[10]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1656,7 @@ func (x *DesktopDrag) String() string {
 func (*DesktopDrag) ProtoMessage() {}
 
 func (x *DesktopDrag) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[10]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1669,7 @@ func (x *DesktopDrag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopDrag.ProtoReflect.Descriptor instead.
 func (*DesktopDrag) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{10}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DesktopDrag) GetFromX() float64 {
@@ -1093,7 +1721,7 @@ type DesktopKey struct {
 
 func (x *DesktopKey) Reset() {
 	*x = DesktopKey{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[11]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1105,7 +1733,7 @@ func (x *DesktopKey) String() string {
 func (*DesktopKey) ProtoMessage() {}
 
 func (x *DesktopKey) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[11]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1118,7 +1746,7 @@ func (x *DesktopKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopKey.ProtoReflect.Descriptor instead.
 func (*DesktopKey) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{11}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DesktopKey) GetKey() string {
@@ -1152,7 +1780,7 @@ type DesktopType struct {
 
 func (x *DesktopType) Reset() {
 	*x = DesktopType{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[12]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1164,7 +1792,7 @@ func (x *DesktopType) String() string {
 func (*DesktopType) ProtoMessage() {}
 
 func (x *DesktopType) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[12]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1177,7 +1805,7 @@ func (x *DesktopType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopType.ProtoReflect.Descriptor instead.
 func (*DesktopType) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{12}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DesktopType) GetText() string {
@@ -1200,7 +1828,7 @@ type DesktopScroll struct {
 
 func (x *DesktopScroll) Reset() {
 	*x = DesktopScroll{}
-	mi := &file_inaba_v1_desktop_proto_msgTypes[13]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1840,7 @@ func (x *DesktopScroll) String() string {
 func (*DesktopScroll) ProtoMessage() {}
 
 func (x *DesktopScroll) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_desktop_proto_msgTypes[13]
+	mi := &file_inaba_v1_desktop_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1853,7 @@ func (x *DesktopScroll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesktopScroll.ProtoReflect.Descriptor instead.
 func (*DesktopScroll) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{13}
+	return file_inaba_v1_desktop_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DesktopScroll) GetX() float64 {
@@ -1260,7 +1888,45 @@ var File_inaba_v1_desktop_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\n" +
-	"\x16inaba/v1/desktop.proto\x12\binaba.v1\"\xae\x01\n" +
+	"\x16inaba/v1/desktop.proto\x12\binaba.v1\x1a\x1cgoogle/api/annotations.proto\"\x1a\n" +
+	"\x18WatchDesktopStateRequest\"\x18\n" +
+	"\x16GetDesktopStateRequest\"\xac\x03\n" +
+	"\fDesktopState\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x04R\brevision\x12\x1c\n" +
+	"\tavailable\x18\x02 \x01(\bR\tavailable\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x124\n" +
+	"\bdisplays\x18\x04 \x03(\v2\x18.inaba.v1.DesktopDisplayR\bdisplays\x12>\n" +
+	"\vpermissions\x18\x05 \x01(\v2\x1c.inaba.v1.DesktopPermissionsR\vpermissions\x122\n" +
+	"\acontrol\x18\x06 \x01(\x0e2\x18.inaba.v1.DesktopControlR\acontrol\x12&\n" +
+	"\x0fagent_thread_id\x18\a \x01(\tR\ragentThreadId\x12=\n" +
+	"\ragent_pointer\x18\b \x01(\v2\x18.inaba.v1.DesktopPointerR\fagentPointer\x129\n" +
+	"\bcaptures\x18\t \x03(\v2\x1d.inaba.v1.DesktopCaptureStatsR\bcaptures\"u\n" +
+	"\x0eDesktopPointer\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\x01 \x01(\rR\tdisplayId\x12\f\n" +
+	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
+	"\x01y\x18\x03 \x01(\x01R\x01y\x12\x16\n" +
+	"\x06action\x18\x04 \x01(\tR\x06action\x12\x10\n" +
+	"\x03seq\x18\x05 \x01(\x04R\x03seq\"\xf0\x01\n" +
+	"\x13DesktopCaptureStats\x12\x1d\n" +
+	"\n" +
+	"display_id\x18\x01 \x01(\rR\tdisplayId\x12\x18\n" +
+	"\aviewers\x18\x02 \x01(\rR\aviewers\x12\x1b\n" +
+	"\tframes_in\x18\x03 \x01(\x04R\bframesIn\x12\x1d\n" +
+	"\n" +
+	"frames_out\x18\x04 \x01(\x04R\tframesOut\x12\x19\n" +
+	"\bbytes_in\x18\x05 \x01(\x04R\abytesIn\x12\x14\n" +
+	"\x05width\x18\x06 \x01(\rR\x05width\x12\x16\n" +
+	"\x06height\x18\a \x01(\rR\x06height\x12\x1b\n" +
+	"\tencode_ms\x18\b \x01(\x01R\bencodeMs\"G\n" +
+	"\x17SendDesktopInputRequest\x12,\n" +
+	"\x05input\x18\x01 \x01(\v2\x16.inaba.v1.DesktopInputR\x05input\"\x1a\n" +
+	"\x18SendDesktopInputResponse\"N\n" +
+	"\x18SetDesktopControlRequest\x122\n" +
+	"\acontrol\x18\x01 \x01(\x0e2\x18.inaba.v1.DesktopControlR\acontrol\"\x1b\n" +
+	"\x19GetDesktopSettingsRequest\"4\n" +
+	"\x0fDesktopSettings\x12!\n" +
+	"\fagent_access\x18\x01 \x01(\bR\vagentAccess\"\xae\x01\n" +
 	"\x0eDesktopDisplay\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -1339,7 +2005,11 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\x12\x0e\n" +
 	"\x02dx\x18\x03 \x01(\x01R\x02dx\x12\x0e\n" +
-	"\x02dy\x18\x04 \x01(\x01R\x02dy*v\n" +
+	"\x02dy\x18\x04 \x01(\x01R\x02dy*f\n" +
+	"\x0eDesktopControl\x12\x1f\n" +
+	"\x1bDESKTOP_CONTROL_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15DESKTOP_CONTROL_AGENT\x10\x01\x12\x18\n" +
+	"\x14DESKTOP_CONTROL_USER\x10\x02*v\n" +
 	"\x11DesktopPermission\x12\"\n" +
 	"\x1eDESKTOP_PERMISSION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aDESKTOP_PERMISSION_GRANTED\x10\x01\x12\x1d\n" +
@@ -1353,7 +2023,14 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x1aDESKTOP_BUTTON_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DESKTOP_BUTTON_LEFT\x10\x01\x12\x18\n" +
 	"\x14DESKTOP_BUTTON_RIGHT\x10\x02\x12\x19\n" +
-	"\x15DESKTOP_BUTTON_MIDDLE\x10\x03B\x8d\x01\n" +
+	"\x15DESKTOP_BUTTON_MIDDLE\x10\x032\x91\x05\n" +
+	"\x0eDesktopService\x12Q\n" +
+	"\x11WatchDesktopState\x12\".inaba.v1.WatchDesktopStateRequest\x1a\x16.inaba.v1.DesktopState0\x01\x12`\n" +
+	"\x0fGetDesktopState\x12 .inaba.v1.GetDesktopStateRequest\x1a\x16.inaba.v1.DesktopState\"\x13\x82\xd3\xe4\x93\x02\r\x12\v/v1/desktop\x12w\n" +
+	"\x10SendDesktopInput\x12!.inaba.v1.SendDesktopInputRequest\x1a\".inaba.v1.SendDesktopInputResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/desktop/input\x12o\n" +
+	"\x11SetDesktopControl\x12\".inaba.v1.SetDesktopControlRequest\x1a\x16.inaba.v1.DesktopState\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/desktop/control\x12r\n" +
+	"\x12GetDesktopSettings\x12#.inaba.v1.GetDesktopSettingsRequest\x1a\x19.inaba.v1.DesktopSettings\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/desktop/settings\x12l\n" +
+	"\x13SaveDesktopSettings\x12\x19.inaba.v1.DesktopSettings\x1a\x19.inaba.v1.DesktopSettings\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\x1a\x14/v1/desktop/settingsB\x8d\x01\n" +
 	"\fcom.inaba.v1B\fDesktopProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
 var (
@@ -1368,47 +2045,77 @@ func file_inaba_v1_desktop_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_desktop_proto_rawDescData
 }
 
-var file_inaba_v1_desktop_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_inaba_v1_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_inaba_v1_desktop_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_inaba_v1_desktop_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_inaba_v1_desktop_proto_goTypes = []any{
-	(DesktopPermission)(0),      // 0: inaba.v1.DesktopPermission
-	(DesktopPixelFormat)(0),     // 1: inaba.v1.DesktopPixelFormat
-	(DesktopButton)(0),          // 2: inaba.v1.DesktopButton
-	(DesktopKey_Action)(0),      // 3: inaba.v1.DesktopKey.Action
-	(*DesktopDisplay)(nil),      // 4: inaba.v1.DesktopDisplay
-	(*DesktopDisplays)(nil),     // 5: inaba.v1.DesktopDisplays
-	(*DesktopPermissions)(nil),  // 6: inaba.v1.DesktopPermissions
-	(*DesktopFrame)(nil),        // 7: inaba.v1.DesktopFrame
-	(*DesktopCaptureStart)(nil), // 8: inaba.v1.DesktopCaptureStart
-	(*DesktopCaptureStop)(nil),  // 9: inaba.v1.DesktopCaptureStop
-	(*DesktopScreenshot)(nil),   // 10: inaba.v1.DesktopScreenshot
-	(*DesktopInput)(nil),        // 11: inaba.v1.DesktopInput
-	(*DesktopMove)(nil),         // 12: inaba.v1.DesktopMove
-	(*DesktopClick)(nil),        // 13: inaba.v1.DesktopClick
-	(*DesktopDrag)(nil),         // 14: inaba.v1.DesktopDrag
-	(*DesktopKey)(nil),          // 15: inaba.v1.DesktopKey
-	(*DesktopType)(nil),         // 16: inaba.v1.DesktopType
-	(*DesktopScroll)(nil),       // 17: inaba.v1.DesktopScroll
+	(DesktopControl)(0),               // 0: inaba.v1.DesktopControl
+	(DesktopPermission)(0),            // 1: inaba.v1.DesktopPermission
+	(DesktopPixelFormat)(0),           // 2: inaba.v1.DesktopPixelFormat
+	(DesktopButton)(0),                // 3: inaba.v1.DesktopButton
+	(DesktopKey_Action)(0),            // 4: inaba.v1.DesktopKey.Action
+	(*WatchDesktopStateRequest)(nil),  // 5: inaba.v1.WatchDesktopStateRequest
+	(*GetDesktopStateRequest)(nil),    // 6: inaba.v1.GetDesktopStateRequest
+	(*DesktopState)(nil),              // 7: inaba.v1.DesktopState
+	(*DesktopPointer)(nil),            // 8: inaba.v1.DesktopPointer
+	(*DesktopCaptureStats)(nil),       // 9: inaba.v1.DesktopCaptureStats
+	(*SendDesktopInputRequest)(nil),   // 10: inaba.v1.SendDesktopInputRequest
+	(*SendDesktopInputResponse)(nil),  // 11: inaba.v1.SendDesktopInputResponse
+	(*SetDesktopControlRequest)(nil),  // 12: inaba.v1.SetDesktopControlRequest
+	(*GetDesktopSettingsRequest)(nil), // 13: inaba.v1.GetDesktopSettingsRequest
+	(*DesktopSettings)(nil),           // 14: inaba.v1.DesktopSettings
+	(*DesktopDisplay)(nil),            // 15: inaba.v1.DesktopDisplay
+	(*DesktopDisplays)(nil),           // 16: inaba.v1.DesktopDisplays
+	(*DesktopPermissions)(nil),        // 17: inaba.v1.DesktopPermissions
+	(*DesktopFrame)(nil),              // 18: inaba.v1.DesktopFrame
+	(*DesktopCaptureStart)(nil),       // 19: inaba.v1.DesktopCaptureStart
+	(*DesktopCaptureStop)(nil),        // 20: inaba.v1.DesktopCaptureStop
+	(*DesktopScreenshot)(nil),         // 21: inaba.v1.DesktopScreenshot
+	(*DesktopInput)(nil),              // 22: inaba.v1.DesktopInput
+	(*DesktopMove)(nil),               // 23: inaba.v1.DesktopMove
+	(*DesktopClick)(nil),              // 24: inaba.v1.DesktopClick
+	(*DesktopDrag)(nil),               // 25: inaba.v1.DesktopDrag
+	(*DesktopKey)(nil),                // 26: inaba.v1.DesktopKey
+	(*DesktopType)(nil),               // 27: inaba.v1.DesktopType
+	(*DesktopScroll)(nil),             // 28: inaba.v1.DesktopScroll
 }
 var file_inaba_v1_desktop_proto_depIdxs = []int32{
-	4,  // 0: inaba.v1.DesktopDisplays.displays:type_name -> inaba.v1.DesktopDisplay
-	0,  // 1: inaba.v1.DesktopPermissions.capture:type_name -> inaba.v1.DesktopPermission
-	0,  // 2: inaba.v1.DesktopPermissions.input:type_name -> inaba.v1.DesktopPermission
-	1,  // 3: inaba.v1.DesktopFrame.format:type_name -> inaba.v1.DesktopPixelFormat
-	12, // 4: inaba.v1.DesktopInput.move:type_name -> inaba.v1.DesktopMove
-	13, // 5: inaba.v1.DesktopInput.click:type_name -> inaba.v1.DesktopClick
-	14, // 6: inaba.v1.DesktopInput.drag:type_name -> inaba.v1.DesktopDrag
-	15, // 7: inaba.v1.DesktopInput.key:type_name -> inaba.v1.DesktopKey
-	16, // 8: inaba.v1.DesktopInput.type:type_name -> inaba.v1.DesktopType
-	17, // 9: inaba.v1.DesktopInput.scroll:type_name -> inaba.v1.DesktopScroll
-	2,  // 10: inaba.v1.DesktopClick.button:type_name -> inaba.v1.DesktopButton
-	2,  // 11: inaba.v1.DesktopDrag.button:type_name -> inaba.v1.DesktopButton
-	3,  // 12: inaba.v1.DesktopKey.action:type_name -> inaba.v1.DesktopKey.Action
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	15, // 0: inaba.v1.DesktopState.displays:type_name -> inaba.v1.DesktopDisplay
+	17, // 1: inaba.v1.DesktopState.permissions:type_name -> inaba.v1.DesktopPermissions
+	0,  // 2: inaba.v1.DesktopState.control:type_name -> inaba.v1.DesktopControl
+	8,  // 3: inaba.v1.DesktopState.agent_pointer:type_name -> inaba.v1.DesktopPointer
+	9,  // 4: inaba.v1.DesktopState.captures:type_name -> inaba.v1.DesktopCaptureStats
+	22, // 5: inaba.v1.SendDesktopInputRequest.input:type_name -> inaba.v1.DesktopInput
+	0,  // 6: inaba.v1.SetDesktopControlRequest.control:type_name -> inaba.v1.DesktopControl
+	15, // 7: inaba.v1.DesktopDisplays.displays:type_name -> inaba.v1.DesktopDisplay
+	1,  // 8: inaba.v1.DesktopPermissions.capture:type_name -> inaba.v1.DesktopPermission
+	1,  // 9: inaba.v1.DesktopPermissions.input:type_name -> inaba.v1.DesktopPermission
+	2,  // 10: inaba.v1.DesktopFrame.format:type_name -> inaba.v1.DesktopPixelFormat
+	23, // 11: inaba.v1.DesktopInput.move:type_name -> inaba.v1.DesktopMove
+	24, // 12: inaba.v1.DesktopInput.click:type_name -> inaba.v1.DesktopClick
+	25, // 13: inaba.v1.DesktopInput.drag:type_name -> inaba.v1.DesktopDrag
+	26, // 14: inaba.v1.DesktopInput.key:type_name -> inaba.v1.DesktopKey
+	27, // 15: inaba.v1.DesktopInput.type:type_name -> inaba.v1.DesktopType
+	28, // 16: inaba.v1.DesktopInput.scroll:type_name -> inaba.v1.DesktopScroll
+	3,  // 17: inaba.v1.DesktopClick.button:type_name -> inaba.v1.DesktopButton
+	3,  // 18: inaba.v1.DesktopDrag.button:type_name -> inaba.v1.DesktopButton
+	4,  // 19: inaba.v1.DesktopKey.action:type_name -> inaba.v1.DesktopKey.Action
+	5,  // 20: inaba.v1.DesktopService.WatchDesktopState:input_type -> inaba.v1.WatchDesktopStateRequest
+	6,  // 21: inaba.v1.DesktopService.GetDesktopState:input_type -> inaba.v1.GetDesktopStateRequest
+	10, // 22: inaba.v1.DesktopService.SendDesktopInput:input_type -> inaba.v1.SendDesktopInputRequest
+	12, // 23: inaba.v1.DesktopService.SetDesktopControl:input_type -> inaba.v1.SetDesktopControlRequest
+	13, // 24: inaba.v1.DesktopService.GetDesktopSettings:input_type -> inaba.v1.GetDesktopSettingsRequest
+	14, // 25: inaba.v1.DesktopService.SaveDesktopSettings:input_type -> inaba.v1.DesktopSettings
+	7,  // 26: inaba.v1.DesktopService.WatchDesktopState:output_type -> inaba.v1.DesktopState
+	7,  // 27: inaba.v1.DesktopService.GetDesktopState:output_type -> inaba.v1.DesktopState
+	11, // 28: inaba.v1.DesktopService.SendDesktopInput:output_type -> inaba.v1.SendDesktopInputResponse
+	7,  // 29: inaba.v1.DesktopService.SetDesktopControl:output_type -> inaba.v1.DesktopState
+	14, // 30: inaba.v1.DesktopService.GetDesktopSettings:output_type -> inaba.v1.DesktopSettings
+	14, // 31: inaba.v1.DesktopService.SaveDesktopSettings:output_type -> inaba.v1.DesktopSettings
+	26, // [26:32] is the sub-list for method output_type
+	20, // [20:26] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_desktop_proto_init() }
@@ -1416,7 +2123,7 @@ func file_inaba_v1_desktop_proto_init() {
 	if File_inaba_v1_desktop_proto != nil {
 		return
 	}
-	file_inaba_v1_desktop_proto_msgTypes[7].OneofWrappers = []any{
+	file_inaba_v1_desktop_proto_msgTypes[17].OneofWrappers = []any{
 		(*DesktopInput_Move)(nil),
 		(*DesktopInput_Click)(nil),
 		(*DesktopInput_Drag)(nil),
@@ -1429,10 +2136,10 @@ func file_inaba_v1_desktop_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_desktop_proto_rawDesc), len(file_inaba_v1_desktop_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   14,
+			NumEnums:      5,
+			NumMessages:   24,
 			NumExtensions: 0,
-			NumServices:   0,
+			NumServices:   1,
 		},
 		GoTypes:           file_inaba_v1_desktop_proto_goTypes,
 		DependencyIndexes: file_inaba_v1_desktop_proto_depIdxs,

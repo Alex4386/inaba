@@ -7,15 +7,294 @@
 // macOS the provider is the app that carries the host as a library, and they cross that
 // boundary as serialized bytes, so this file is that boundary's ABI: fields are only added.
 
-import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv1";
-import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv1";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv1";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
+import { file_google_api_annotations } from "../../google/api/annotations_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file inaba/v1/desktop.proto.
  */
 export const file_inaba_v1_desktop: GenFile = /*@__PURE__*/
-  fileDesc("ChZpbmFiYS92MS9kZXNrdG9wLnByb3RvEghpbmFiYS52MSJ/Cg5EZXNrdG9wRGlzcGxheRIKCgJpZBgBIAEoDRIMCgRuYW1lGAIgASgJEg0KBXdpZHRoGAMgASgNEg4KBmhlaWdodBgEIAEoDRINCgVzY2FsZRgFIAEoARIJCgF4GAYgASgFEgkKAXkYByABKAUSDwoHcHJpbWFyeRgIIAEoCCI9Cg9EZXNrdG9wRGlzcGxheXMSKgoIZGlzcGxheXMYASADKAsyGC5pbmFiYS52MS5EZXNrdG9wRGlzcGxheSJ8ChJEZXNrdG9wUGVybWlzc2lvbnMSLAoHY2FwdHVyZRgBIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BQZXJtaXNzaW9uEioKBWlucHV0GAIgASgOMhsuaW5hYmEudjEuRGVza3RvcFBlcm1pc3Npb24SDAoEaGludBgDIAEoCSKjAQoMRGVza3RvcEZyYW1lEhIKCmRpc3BsYXlfaWQYASABKA0SDQoFd2lkdGgYAiABKA0SDgoGaGVpZ2h0GAMgASgNEg4KBnN0cmlkZRgEIAEoDRIsCgZmb3JtYXQYBSABKA4yHC5pbmFiYS52MS5EZXNrdG9wUGl4ZWxGb3JtYXQSDAoEZGF0YRgGIAEoDBIUCgx0aW1lc3RhbXBfbnMYByABKAQiZgoTRGVza3RvcENhcHR1cmVTdGFydBISCgpkaXNwbGF5X2lkGAEgASgNEg8KB21heF9mcHMYAiABKA0SFQoNbWF4X2RpbWVuc2lvbhgDIAEoDRITCgtzaG93X2N1cnNvchgEIAEoCCIoChJEZXNrdG9wQ2FwdHVyZVN0b3ASEgoKZGlzcGxheV9pZBgBIAEoDSI+ChFEZXNrdG9wU2NyZWVuc2hvdBISCgpkaXNwbGF5X2lkGAEgASgNEhUKDW1heF9kaW1lbnNpb24YAiABKA0imQIKDERlc2t0b3BJbnB1dBISCgpkaXNwbGF5X2lkGAEgASgNEiUKBG1vdmUYAiABKAsyFS5pbmFiYS52MS5EZXNrdG9wTW92ZUgAEicKBWNsaWNrGAMgASgLMhYuaW5hYmEudjEuRGVza3RvcENsaWNrSAASJQoEZHJhZxgEIAEoCzIVLmluYWJhLnYxLkRlc2t0b3BEcmFnSAASIwoDa2V5GAUgASgLMhQuaW5hYmEudjEuRGVza3RvcEtleUgAEiUKBHR5cGUYBiABKAsyFS5pbmFiYS52MS5EZXNrdG9wVHlwZUgAEikKBnNjcm9sbBgHIAEoCzIXLmluYWJhLnYxLkRlc2t0b3BTY3JvbGxIAEIHCgVldmVudCIjCgtEZXNrdG9wTW92ZRIJCgF4GAEgASgBEgkKAXkYAiABKAEibwoMRGVza3RvcENsaWNrEgkKAXgYASABKAESCQoBeRgCIAEoARInCgZidXR0b24YAyABKA4yFy5pbmFiYS52MS5EZXNrdG9wQnV0dG9uEg0KBWNvdW50GAQgASgNEhEKCW1vZGlmaWVycxgFIAMoCSJyCgtEZXNrdG9wRHJhZxIOCgZmcm9tX3gYASABKAESDgoGZnJvbV95GAIgASgBEgwKBHRvX3gYAyABKAESDAoEdG9feRgEIAEoARInCgZidXR0b24YBSABKA4yFy5pbmFiYS52MS5EZXNrdG9wQnV0dG9uIpUBCgpEZXNrdG9wS2V5EgsKA2tleRgBIAEoCRIRCgltb2RpZmllcnMYAiADKAkSKwoGYWN0aW9uGAMgASgOMhsuaW5hYmEudjEuRGVza3RvcEtleS5BY3Rpb24iOgoGQWN0aW9uEhAKDEFDVElPTl9QUkVTUxAAEg8KC0FDVElPTl9ET1dOEAESDQoJQUNUSU9OX1VQEAIiGwoLRGVza3RvcFR5cGUSDAoEdGV4dBgBIAEoCSI9Cg1EZXNrdG9wU2Nyb2xsEgkKAXgYASABKAESCQoBeRgCIAEoARIKCgJkeBgDIAEoARIKCgJkeRgEIAEoASp2ChFEZXNrdG9wUGVybWlzc2lvbhIiCh5ERVNLVE9QX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIeChpERVNLVE9QX1BFUk1JU1NJT05fR1JBTlRFRBABEh0KGURFU0tUT1BfUEVSTUlTU0lPTl9ERU5JRUQQAiqWAQoSRGVza3RvcFBpeGVsRm9ybWF0EiQKIERFU0tUT1BfUElYRUxfRk9STUFUX1VOU1BFQ0lGSUVEEAASHQoZREVTS1RPUF9QSVhFTF9GT1JNQVRfQkdSQRABEh0KGURFU0tUT1BfUElYRUxfRk9STUFUX0pQRUcQAhIcChhERVNLVE9QX1BJWEVMX0ZPUk1BVF9QTkcQAyp9Cg1EZXNrdG9wQnV0dG9uEh4KGkRFU0tUT1BfQlVUVE9OX1VOU1BFQ0lGSUVEEAASFwoTREVTS1RPUF9CVVRUT05fTEVGVBABEhgKFERFU0tUT1BfQlVUVE9OX1JJR0hUEAISGQoVREVTS1RPUF9CVVRUT05fTUlERExFEANCjQEKDGNvbS5pbmFiYS52MUIMRGVza3RvcFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw");
+  fileDesc("ChZpbmFiYS92MS9kZXNrdG9wLnByb3RvEghpbmFiYS52MSIaChhXYXRjaERlc2t0b3BTdGF0ZVJlcXVlc3QiGAoWR2V0RGVza3RvcFN0YXRlUmVxdWVzdCLIAgoMRGVza3RvcFN0YXRlEhAKCHJldmlzaW9uGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoCBIOCgZkZXRhaWwYAyABKAkSKgoIZGlzcGxheXMYBCADKAsyGC5pbmFiYS52MS5EZXNrdG9wRGlzcGxheRIxCgtwZXJtaXNzaW9ucxgFIAEoCzIcLmluYWJhLnYxLkRlc2t0b3BQZXJtaXNzaW9ucxIpCgdjb250cm9sGAYgASgOMhguaW5hYmEudjEuRGVza3RvcENvbnRyb2wSFwoPYWdlbnRfdGhyZWFkX2lkGAcgASgJEi8KDWFnZW50X3BvaW50ZXIYCCABKAsyGC5pbmFiYS52MS5EZXNrdG9wUG9pbnRlchIvCghjYXB0dXJlcxgJIAMoCzIdLmluYWJhLnYxLkRlc2t0b3BDYXB0dXJlU3RhdHMiVwoORGVza3RvcFBvaW50ZXISEgoKZGlzcGxheV9pZBgBIAEoDRIJCgF4GAIgASgBEgkKAXkYAyABKAESDgoGYWN0aW9uGAQgASgJEgsKA3NlcRgFIAEoBCKlAQoTRGVza3RvcENhcHR1cmVTdGF0cxISCgpkaXNwbGF5X2lkGAEgASgNEg8KB3ZpZXdlcnMYAiABKA0SEQoJZnJhbWVzX2luGAMgASgEEhIKCmZyYW1lc19vdXQYBCABKAQSEAoIYnl0ZXNfaW4YBSABKAQSDQoFd2lkdGgYBiABKA0SDgoGaGVpZ2h0GAcgASgNEhEKCWVuY29kZV9tcxgIIAEoASJAChdTZW5kRGVza3RvcElucHV0UmVxdWVzdBIlCgVpbnB1dBgBIAEoCzIWLmluYWJhLnYxLkRlc2t0b3BJbnB1dCIaChhTZW5kRGVza3RvcElucHV0UmVzcG9uc2UiRQoYU2V0RGVza3RvcENvbnRyb2xSZXF1ZXN0EikKB2NvbnRyb2wYASABKA4yGC5pbmFiYS52MS5EZXNrdG9wQ29udHJvbCIbChlHZXREZXNrdG9wU2V0dGluZ3NSZXF1ZXN0IicKD0Rlc2t0b3BTZXR0aW5ncxIUCgxhZ2VudF9hY2Nlc3MYASABKAgifwoORGVza3RvcERpc3BsYXkSCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRINCgV3aWR0aBgDIAEoDRIOCgZoZWlnaHQYBCABKA0SDQoFc2NhbGUYBSABKAESCQoBeBgGIAEoBRIJCgF5GAcgASgFEg8KB3ByaW1hcnkYCCABKAgiPQoPRGVza3RvcERpc3BsYXlzEioKCGRpc3BsYXlzGAEgAygLMhguaW5hYmEudjEuRGVza3RvcERpc3BsYXkifAoSRGVza3RvcFBlcm1pc3Npb25zEiwKB2NhcHR1cmUYASABKA4yGy5pbmFiYS52MS5EZXNrdG9wUGVybWlzc2lvbhIqCgVpbnB1dBgCIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BQZXJtaXNzaW9uEgwKBGhpbnQYAyABKAkiowEKDERlc2t0b3BGcmFtZRISCgpkaXNwbGF5X2lkGAEgASgNEg0KBXdpZHRoGAIgASgNEg4KBmhlaWdodBgDIAEoDRIOCgZzdHJpZGUYBCABKA0SLAoGZm9ybWF0GAUgASgOMhwuaW5hYmEudjEuRGVza3RvcFBpeGVsRm9ybWF0EgwKBGRhdGEYBiABKAwSFAoMdGltZXN0YW1wX25zGAcgASgEImYKE0Rlc2t0b3BDYXB0dXJlU3RhcnQSEgoKZGlzcGxheV9pZBgBIAEoDRIPCgdtYXhfZnBzGAIgASgNEhUKDW1heF9kaW1lbnNpb24YAyABKA0SEwoLc2hvd19jdXJzb3IYBCABKAgiKAoSRGVza3RvcENhcHR1cmVTdG9wEhIKCmRpc3BsYXlfaWQYASABKA0iPgoRRGVza3RvcFNjcmVlbnNob3QSEgoKZGlzcGxheV9pZBgBIAEoDRIVCg1tYXhfZGltZW5zaW9uGAIgASgNIpkCCgxEZXNrdG9wSW5wdXQSEgoKZGlzcGxheV9pZBgBIAEoDRIlCgRtb3ZlGAIgASgLMhUuaW5hYmEudjEuRGVza3RvcE1vdmVIABInCgVjbGljaxgDIAEoCzIWLmluYWJhLnYxLkRlc2t0b3BDbGlja0gAEiUKBGRyYWcYBCABKAsyFS5pbmFiYS52MS5EZXNrdG9wRHJhZ0gAEiMKA2tleRgFIAEoCzIULmluYWJhLnYxLkRlc2t0b3BLZXlIABIlCgR0eXBlGAYgASgLMhUuaW5hYmEudjEuRGVza3RvcFR5cGVIABIpCgZzY3JvbGwYByABKAsyFy5pbmFiYS52MS5EZXNrdG9wU2Nyb2xsSABCBwoFZXZlbnQiIwoLRGVza3RvcE1vdmUSCQoBeBgBIAEoARIJCgF5GAIgASgBIm8KDERlc2t0b3BDbGljaxIJCgF4GAEgASgBEgkKAXkYAiABKAESJwoGYnV0dG9uGAMgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbhINCgVjb3VudBgEIAEoDRIRCgltb2RpZmllcnMYBSADKAkicgoLRGVza3RvcERyYWcSDgoGZnJvbV94GAEgASgBEg4KBmZyb21feRgCIAEoARIMCgR0b194GAMgASgBEgwKBHRvX3kYBCABKAESJwoGYnV0dG9uGAUgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbiKVAQoKRGVza3RvcEtleRILCgNrZXkYASABKAkSEQoJbW9kaWZpZXJzGAIgAygJEisKBmFjdGlvbhgDIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BLZXkuQWN0aW9uIjoKBkFjdGlvbhIQCgxBQ1RJT05fUFJFU1MQABIPCgtBQ1RJT05fRE9XThABEg0KCUFDVElPTl9VUBACIhsKC0Rlc2t0b3BUeXBlEgwKBHRleHQYASABKAkiPQoNRGVza3RvcFNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAESCgoCZHgYAyABKAESCgoCZHkYBCABKAEqZgoORGVza3RvcENvbnRyb2wSHwobREVTS1RPUF9DT05UUk9MX1VOU1BFQ0lGSUVEEAASGQoVREVTS1RPUF9DT05UUk9MX0FHRU5UEAESGAoUREVTS1RPUF9DT05UUk9MX1VTRVIQAip2ChFEZXNrdG9wUGVybWlzc2lvbhIiCh5ERVNLVE9QX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIeChpERVNLVE9QX1BFUk1JU1NJT05fR1JBTlRFRBABEh0KGURFU0tUT1BfUEVSTUlTU0lPTl9ERU5JRUQQAiqWAQoSRGVza3RvcFBpeGVsRm9ybWF0EiQKIERFU0tUT1BfUElYRUxfRk9STUFUX1VOU1BFQ0lGSUVEEAASHQoZREVTS1RPUF9QSVhFTF9GT1JNQVRfQkdSQRABEh0KGURFU0tUT1BfUElYRUxfRk9STUFUX0pQRUcQAhIcChhERVNLVE9QX1BJWEVMX0ZPUk1BVF9QTkcQAyp9Cg1EZXNrdG9wQnV0dG9uEh4KGkRFU0tUT1BfQlVUVE9OX1VOU1BFQ0lGSUVEEAASFwoTREVTS1RPUF9CVVRUT05fTEVGVBABEhgKFERFU0tUT1BfQlVUVE9OX1JJR0hUEAISGQoVREVTS1RPUF9CVVRUT05fTUlERExFEAMykQUKDkRlc2t0b3BTZXJ2aWNlElEKEVdhdGNoRGVza3RvcFN0YXRlEiIuaW5hYmEudjEuV2F0Y2hEZXNrdG9wU3RhdGVSZXF1ZXN0GhYuaW5hYmEudjEuRGVza3RvcFN0YXRlMAESYAoPR2V0RGVza3RvcFN0YXRlEiAuaW5hYmEudjEuR2V0RGVza3RvcFN0YXRlUmVxdWVzdBoWLmluYWJhLnYxLkRlc2t0b3BTdGF0ZSITgtPkkwINEgsvdjEvZGVza3RvcBJ3ChBTZW5kRGVza3RvcElucHV0EiEuaW5hYmEudjEuU2VuZERlc2t0b3BJbnB1dFJlcXVlc3QaIi5pbmFiYS52MS5TZW5kRGVza3RvcElucHV0UmVzcG9uc2UiHILT5JMCFjoBKiIRL3YxL2Rlc2t0b3AvaW5wdXQSbwoRU2V0RGVza3RvcENvbnRyb2wSIi5pbmFiYS52MS5TZXREZXNrdG9wQ29udHJvbFJlcXVlc3QaFi5pbmFiYS52MS5EZXNrdG9wU3RhdGUiHoLT5JMCGDoBKiITL3YxL2Rlc2t0b3AvY29udHJvbBJyChJHZXREZXNrdG9wU2V0dGluZ3MSIy5pbmFiYS52MS5HZXREZXNrdG9wU2V0dGluZ3NSZXF1ZXN0GhkuaW5hYmEudjEuRGVza3RvcFNldHRpbmdzIhyC0+STAhYSFC92MS9kZXNrdG9wL3NldHRpbmdzEmwKE1NhdmVEZXNrdG9wU2V0dGluZ3MSGS5pbmFiYS52MS5EZXNrdG9wU2V0dGluZ3MaGS5pbmFiYS52MS5EZXNrdG9wU2V0dGluZ3MiH4LT5JMCGToBKhoUL3YxL2Rlc2t0b3Avc2V0dGluZ3NCjQEKDGNvbS5pbmFiYS52MUIMRGVza3RvcFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
+
+/**
+ * @generated from message inaba.v1.WatchDesktopStateRequest
+ */
+export type WatchDesktopStateRequest = Message<"inaba.v1.WatchDesktopStateRequest"> & {
+};
+
+/**
+ * Describes the message inaba.v1.WatchDesktopStateRequest.
+ * Use `create(WatchDesktopStateRequestSchema)` to create a new message.
+ */
+export const WatchDesktopStateRequestSchema: GenMessage<WatchDesktopStateRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 0);
+
+/**
+ * @generated from message inaba.v1.GetDesktopStateRequest
+ */
+export type GetDesktopStateRequest = Message<"inaba.v1.GetDesktopStateRequest"> & {
+};
+
+/**
+ * Describes the message inaba.v1.GetDesktopStateRequest.
+ * Use `create(GetDesktopStateRequestSchema)` to create a new message.
+ */
+export const GetDesktopStateRequestSchema: GenMessage<GetDesktopStateRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 1);
+
+/**
+ * @generated from message inaba.v1.DesktopState
+ */
+export type DesktopState = Message<"inaba.v1.DesktopState"> & {
+  /**
+   * Counts up with each change.
+   *
+   * @generated from field: uint64 revision = 1;
+   */
+  revision: bigint;
+
+  /**
+   * Whether this host has a desktop at all; detail says why not.
+   *
+   * @generated from field: bool available = 2;
+   */
+  available: boolean;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: repeated inaba.v1.DesktopDisplay displays = 4;
+   */
+  displays: DesktopDisplay[];
+
+  /**
+   * @generated from field: inaba.v1.DesktopPermissions permissions = 5;
+   */
+  permissions?: DesktopPermissions;
+
+  /**
+   * @generated from field: inaba.v1.DesktopControl control = 6;
+   */
+  control: DesktopControl;
+
+  /**
+   * The thread whose agent has it, while one does.
+   *
+   * @generated from field: string agent_thread_id = 7;
+   */
+  agentThreadId: string;
+
+  /**
+   * Where the agent last pointed, for those watching to see; unset before it has.
+   *
+   * @generated from field: inaba.v1.DesktopPointer agent_pointer = 8;
+   */
+  agentPointer?: DesktopPointer;
+
+  /**
+   * How capturing is going, for displays being watched.
+   *
+   * @generated from field: repeated inaba.v1.DesktopCaptureStats captures = 9;
+   */
+  captures: DesktopCaptureStats[];
+};
+
+/**
+ * Describes the message inaba.v1.DesktopState.
+ * Use `create(DesktopStateSchema)` to create a new message.
+ */
+export const DesktopStateSchema: GenMessage<DesktopState> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 2);
+
+/**
+ * A place the agent pointed at, in the display's pixels.
+ *
+ * @generated from message inaba.v1.DesktopPointer
+ */
+export type DesktopPointer = Message<"inaba.v1.DesktopPointer"> & {
+  /**
+   * @generated from field: uint32 display_id = 1;
+   */
+  displayId: number;
+
+  /**
+   * @generated from field: double x = 2;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 3;
+   */
+  y: number;
+
+  /**
+   * move, click, drag, scroll, key or type.
+   *
+   * @generated from field: string action = 4;
+   */
+  action: string;
+
+  /**
+   * Counts up with each act, so a second at the same place shows too.
+   *
+   * @generated from field: uint64 seq = 5;
+   */
+  seq: bigint;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopPointer.
+ * Use `create(DesktopPointerSchema)` to create a new message.
+ */
+export const DesktopPointerSchema: GenMessage<DesktopPointer> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 3);
+
+/**
+ * @generated from message inaba.v1.DesktopCaptureStats
+ */
+export type DesktopCaptureStats = Message<"inaba.v1.DesktopCaptureStats"> & {
+  /**
+   * @generated from field: uint32 display_id = 1;
+   */
+  displayId: number;
+
+  /**
+   * People watching it now.
+   *
+   * @generated from field: uint32 viewers = 2;
+   */
+  viewers: number;
+
+  /**
+   * Frames the provider handed over, and those encoded and sent on, since capturing began.
+   *
+   * @generated from field: uint64 frames_in = 3;
+   */
+  framesIn: bigint;
+
+  /**
+   * @generated from field: uint64 frames_out = 4;
+   */
+  framesOut: bigint;
+
+  /**
+   * Bytes handed over, before encoding.
+   *
+   * @generated from field: uint64 bytes_in = 5;
+   */
+  bytesIn: bigint;
+
+  /**
+   * The last frame's size, and how long it took to encode.
+   *
+   * @generated from field: uint32 width = 6;
+   */
+  width: number;
+
+  /**
+   * @generated from field: uint32 height = 7;
+   */
+  height: number;
+
+  /**
+   * @generated from field: double encode_ms = 8;
+   */
+  encodeMs: number;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopCaptureStats.
+ * Use `create(DesktopCaptureStatsSchema)` to create a new message.
+ */
+export const DesktopCaptureStatsSchema: GenMessage<DesktopCaptureStats> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 4);
+
+/**
+ * @generated from message inaba.v1.SendDesktopInputRequest
+ */
+export type SendDesktopInputRequest = Message<"inaba.v1.SendDesktopInputRequest"> & {
+  /**
+   * @generated from field: inaba.v1.DesktopInput input = 1;
+   */
+  input?: DesktopInput;
+};
+
+/**
+ * Describes the message inaba.v1.SendDesktopInputRequest.
+ * Use `create(SendDesktopInputRequestSchema)` to create a new message.
+ */
+export const SendDesktopInputRequestSchema: GenMessage<SendDesktopInputRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 5);
+
+/**
+ * @generated from message inaba.v1.SendDesktopInputResponse
+ */
+export type SendDesktopInputResponse = Message<"inaba.v1.SendDesktopInputResponse"> & {
+};
+
+/**
+ * Describes the message inaba.v1.SendDesktopInputResponse.
+ * Use `create(SendDesktopInputResponseSchema)` to create a new message.
+ */
+export const SendDesktopInputResponseSchema: GenMessage<SendDesktopInputResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 6);
+
+/**
+ * @generated from message inaba.v1.SetDesktopControlRequest
+ */
+export type SetDesktopControlRequest = Message<"inaba.v1.SetDesktopControlRequest"> & {
+  /**
+   * DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
+   *
+   * @generated from field: inaba.v1.DesktopControl control = 1;
+   */
+  control: DesktopControl;
+};
+
+/**
+ * Describes the message inaba.v1.SetDesktopControlRequest.
+ * Use `create(SetDesktopControlRequestSchema)` to create a new message.
+ */
+export const SetDesktopControlRequestSchema: GenMessage<SetDesktopControlRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 7);
+
+/**
+ * @generated from message inaba.v1.GetDesktopSettingsRequest
+ */
+export type GetDesktopSettingsRequest = Message<"inaba.v1.GetDesktopSettingsRequest"> & {
+};
+
+/**
+ * Describes the message inaba.v1.GetDesktopSettingsRequest.
+ * Use `create(GetDesktopSettingsRequestSchema)` to create a new message.
+ */
+export const GetDesktopSettingsRequestSchema: GenMessage<GetDesktopSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 8);
+
+/**
+ * @generated from message inaba.v1.DesktopSettings
+ */
+export type DesktopSettings = Message<"inaba.v1.DesktopSettings"> & {
+  /**
+   * Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
+   * with the desktop can do whatever the person at the machine can.
+   *
+   * @generated from field: bool agent_access = 1;
+   */
+  agentAccess: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopSettings.
+ * Use `create(DesktopSettingsSchema)` to create a new message.
+ */
+export const DesktopSettingsSchema: GenMessage<DesktopSettings> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 9);
 
 /**
  * One display of the desktop.
@@ -77,7 +356,7 @@ export type DesktopDisplay = Message<"inaba.v1.DesktopDisplay"> & {
  * Use `create(DesktopDisplaySchema)` to create a new message.
  */
 export const DesktopDisplaySchema: GenMessage<DesktopDisplay> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 0);
+  messageDesc(file_inaba_v1_desktop, 10);
 
 /**
  * @generated from message inaba.v1.DesktopDisplays
@@ -94,7 +373,7 @@ export type DesktopDisplays = Message<"inaba.v1.DesktopDisplays"> & {
  * Use `create(DesktopDisplaysSchema)` to create a new message.
  */
 export const DesktopDisplaysSchema: GenMessage<DesktopDisplays> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 1);
+  messageDesc(file_inaba_v1_desktop, 11);
 
 /**
  * What the provider may do. On macOS these are Screen Recording and Accessibility in Privacy
@@ -130,7 +409,7 @@ export type DesktopPermissions = Message<"inaba.v1.DesktopPermissions"> & {
  * Use `create(DesktopPermissionsSchema)` to create a new message.
  */
 export const DesktopPermissionsSchema: GenMessage<DesktopPermissions> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 2);
+  messageDesc(file_inaba_v1_desktop, 12);
 
 /**
  * One picture of a display. A provider in the host's own process hands frames over without
@@ -185,7 +464,7 @@ export type DesktopFrame = Message<"inaba.v1.DesktopFrame"> & {
  * Use `create(DesktopFrameSchema)` to create a new message.
  */
 export const DesktopFrameSchema: GenMessage<DesktopFrame> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 3);
+  messageDesc(file_inaba_v1_desktop, 13);
 
 /**
  * Asks for frames of a display until DesktopCaptureStop.
@@ -225,7 +504,7 @@ export type DesktopCaptureStart = Message<"inaba.v1.DesktopCaptureStart"> & {
  * Use `create(DesktopCaptureStartSchema)` to create a new message.
  */
 export const DesktopCaptureStartSchema: GenMessage<DesktopCaptureStart> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 4);
+  messageDesc(file_inaba_v1_desktop, 14);
 
 /**
  * @generated from message inaba.v1.DesktopCaptureStop
@@ -242,7 +521,7 @@ export type DesktopCaptureStop = Message<"inaba.v1.DesktopCaptureStop"> & {
  * Use `create(DesktopCaptureStopSchema)` to create a new message.
  */
 export const DesktopCaptureStopSchema: GenMessage<DesktopCaptureStop> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 5);
+  messageDesc(file_inaba_v1_desktop, 15);
 
 /**
  * @generated from message inaba.v1.DesktopScreenshot
@@ -266,7 +545,7 @@ export type DesktopScreenshot = Message<"inaba.v1.DesktopScreenshot"> & {
  * Use `create(DesktopScreenshotSchema)` to create a new message.
  */
 export const DesktopScreenshotSchema: GenMessage<DesktopScreenshot> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 6);
+  messageDesc(file_inaba_v1_desktop, 16);
 
 /**
  * One act of input on a display. Positions are in the display's pixels from its top left.
@@ -326,7 +605,7 @@ export type DesktopInput = Message<"inaba.v1.DesktopInput"> & {
  * Use `create(DesktopInputSchema)` to create a new message.
  */
 export const DesktopInputSchema: GenMessage<DesktopInput> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 7);
+  messageDesc(file_inaba_v1_desktop, 17);
 
 /**
  * @generated from message inaba.v1.DesktopMove
@@ -348,7 +627,7 @@ export type DesktopMove = Message<"inaba.v1.DesktopMove"> & {
  * Use `create(DesktopMoveSchema)` to create a new message.
  */
 export const DesktopMoveSchema: GenMessage<DesktopMove> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 8);
+  messageDesc(file_inaba_v1_desktop, 18);
 
 /**
  * Presses and releases a button at a place.
@@ -393,7 +672,7 @@ export type DesktopClick = Message<"inaba.v1.DesktopClick"> & {
  * Use `create(DesktopClickSchema)` to create a new message.
  */
 export const DesktopClickSchema: GenMessage<DesktopClick> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 9);
+  messageDesc(file_inaba_v1_desktop, 19);
 
 /**
  * Presses a button at one place and releases it at another.
@@ -432,7 +711,7 @@ export type DesktopDrag = Message<"inaba.v1.DesktopDrag"> & {
  * Use `create(DesktopDragSchema)` to create a new message.
  */
 export const DesktopDragSchema: GenMessage<DesktopDrag> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 10);
+  messageDesc(file_inaba_v1_desktop, 20);
 
 /**
  * One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
@@ -464,7 +743,7 @@ export type DesktopKey = Message<"inaba.v1.DesktopKey"> & {
  * Use `create(DesktopKeySchema)` to create a new message.
  */
 export const DesktopKeySchema: GenMessage<DesktopKey> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 11);
+  messageDesc(file_inaba_v1_desktop, 21);
 
 /**
  * @generated from enum inaba.v1.DesktopKey.Action
@@ -492,7 +771,7 @@ export enum DesktopKey_Action {
  * Describes the enum inaba.v1.DesktopKey.Action.
  */
 export const DesktopKey_ActionSchema: GenEnum<DesktopKey_Action> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 11, 0);
+  enumDesc(file_inaba_v1_desktop, 21, 0);
 
 /**
  * Types text as it is, whatever the keyboard layout.
@@ -511,7 +790,7 @@ export type DesktopType = Message<"inaba.v1.DesktopType"> & {
  * Use `create(DesktopTypeSchema)` to create a new message.
  */
 export const DesktopTypeSchema: GenMessage<DesktopType> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 12);
+  messageDesc(file_inaba_v1_desktop, 22);
 
 /**
  * Turns the wheel at a place, in lines: positive dy scrolls down, positive dx right.
@@ -545,7 +824,39 @@ export type DesktopScroll = Message<"inaba.v1.DesktopScroll"> & {
  * Use `create(DesktopScrollSchema)` to create a new message.
  */
 export const DesktopScrollSchema: GenMessage<DesktopScroll> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 13);
+  messageDesc(file_inaba_v1_desktop, 23);
+
+/**
+ * Who has the desktop.
+ *
+ * @generated from enum inaba.v1.DesktopControl
+ */
+export enum DesktopControl {
+  /**
+   * No one: the next to act takes it.
+   *
+   * @generated from enum value: DESKTOP_CONTROL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DESKTOP_CONTROL_AGENT = 1;
+   */
+  AGENT = 1,
+
+  /**
+   * A person took it; agents wait until it is given back.
+   *
+   * @generated from enum value: DESKTOP_CONTROL_USER = 2;
+   */
+  USER = 2,
+}
+
+/**
+ * Describes the enum inaba.v1.DesktopControl.
+ */
+export const DesktopControlSchema: GenEnum<DesktopControl> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_desktop, 0);
 
 /**
  * Whether the provider may do something the system asks its user about.
@@ -575,7 +886,7 @@ export enum DesktopPermission {
  * Describes the enum inaba.v1.DesktopPermission.
  */
 export const DesktopPermissionSchema: GenEnum<DesktopPermission> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 0);
+  enumDesc(file_inaba_v1_desktop, 1);
 
 /**
  * How a frame's bytes are laid out.
@@ -614,7 +925,7 @@ export enum DesktopPixelFormat {
  * Describes the enum inaba.v1.DesktopPixelFormat.
  */
 export const DesktopPixelFormatSchema: GenEnum<DesktopPixelFormat> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 1);
+  enumDesc(file_inaba_v1_desktop, 2);
 
 /**
  * @generated from enum inaba.v1.DesktopButton
@@ -645,5 +956,71 @@ export enum DesktopButton {
  * Describes the enum inaba.v1.DesktopButton.
  */
 export const DesktopButtonSchema: GenEnum<DesktopButton> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 2);
+  enumDesc(file_inaba_v1_desktop, 3);
+
+/**
+ * The desktop module of a host: the machine's own screen, for people to watch and use from
+ * the web and, when the host allows it, for threads' agents to use. A display's picture is
+ * served as MJPEG at /v1/desktop/displays/{id}/stream.mjpeg, through inaba-server at
+ * /v1/hosts/{host_id}/desktop/displays/{id}/stream.mjpeg.
+ *
+ * @generated from service inaba.v1.DesktopService
+ */
+export const DesktopService: GenService<{
+  /**
+   * Sends the desktop's state now and whenever it changes, until the call ends.
+   *
+   * @generated from rpc inaba.v1.DesktopService.WatchDesktopState
+   */
+  watchDesktopState: {
+    methodKind: "server_streaming";
+    input: typeof WatchDesktopStateRequestSchema;
+    output: typeof DesktopStateSchema;
+  },
+  /**
+   * @generated from rpc inaba.v1.DesktopService.GetDesktopState
+   */
+  getDesktopState: {
+    methodKind: "unary";
+    input: typeof GetDesktopStateRequestSchema;
+    output: typeof DesktopStateSchema;
+  },
+  /**
+   * One act of a person's on the desktop. Refused while an agent has it: take it first.
+   *
+   * @generated from rpc inaba.v1.DesktopService.SendDesktopInput
+   */
+  sendDesktopInput: {
+    methodKind: "unary";
+    input: typeof SendDesktopInputRequestSchema;
+    output: typeof SendDesktopInputResponseSchema;
+  },
+  /**
+   * Takes the desktop for people, or gives it back so an agent may use it.
+   *
+   * @generated from rpc inaba.v1.DesktopService.SetDesktopControl
+   */
+  setDesktopControl: {
+    methodKind: "unary";
+    input: typeof SetDesktopControlRequestSchema;
+    output: typeof DesktopStateSchema;
+  },
+  /**
+   * @generated from rpc inaba.v1.DesktopService.GetDesktopSettings
+   */
+  getDesktopSettings: {
+    methodKind: "unary";
+    input: typeof GetDesktopSettingsRequestSchema;
+    output: typeof DesktopSettingsSchema;
+  },
+  /**
+   * @generated from rpc inaba.v1.DesktopService.SaveDesktopSettings
+   */
+  saveDesktopSettings: {
+    methodKind: "unary";
+    input: typeof DesktopSettingsSchema;
+    output: typeof DesktopSettingsSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_inaba_v1_desktop, 0);
 

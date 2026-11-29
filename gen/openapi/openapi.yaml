@@ -438,6 +438,115 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/desktop:
+        get:
+            tags:
+                - DesktopService
+            operationId: DesktopService_GetDesktopState
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/desktop/control:
+        post:
+            tags:
+                - DesktopService
+            description: Takes the desktop for people, or gives it back so an agent may use it.
+            operationId: DesktopService_SetDesktopControl
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetDesktopControlRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/desktop/input:
+        post:
+            tags:
+                - DesktopService
+            description: 'One act of a person''s on the desktop. Refused while an agent has it: take it first.'
+            operationId: DesktopService_SendDesktopInput
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SendDesktopInputRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SendDesktopInputResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/desktop/settings:
+        get:
+            tags:
+                - DesktopService
+            operationId: DesktopService_GetDesktopSettings
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - DesktopService
+            operationId: DesktopService_SaveDesktopSettings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DesktopSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/devices:
         get:
             tags:
@@ -5859,6 +5968,248 @@ components:
         DenyHostLoginResponse:
             type: object
             properties: {}
+        DesktopCaptureStats:
+            type: object
+            properties:
+                display_id:
+                    type: integer
+                    format: uint32
+                viewers:
+                    type: integer
+                    description: People watching it now.
+                    format: uint32
+                frames_in:
+                    type: string
+                    description: Frames the provider handed over, and those encoded and sent on, since capturing began.
+                frames_out:
+                    type: string
+                bytes_in:
+                    type: string
+                    description: Bytes handed over, before encoding.
+                width:
+                    type: integer
+                    description: The last frame's size, and how long it took to encode.
+                    format: uint32
+                height:
+                    type: integer
+                    format: uint32
+                encode_ms:
+                    type: number
+                    format: double
+        DesktopClick:
+            type: object
+            properties:
+                x:
+                    type: number
+                    format: double
+                y:
+                    type: number
+                    format: double
+                button:
+                    type: integer
+                    description: Left when unspecified.
+                    format: enum
+                count:
+                    type: integer
+                    description: 2 for a double click; 1 when zero.
+                    format: uint32
+                modifiers:
+                    type: array
+                    items:
+                        type: string
+                    description: Keys held meanwhile, as in DesktopKey.
+            description: Presses and releases a button at a place.
+        DesktopDisplay:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    description: The system's id for it, the same while it stays connected.
+                    format: uint32
+                name:
+                    type: string
+                width:
+                    type: integer
+                    description: Its size in pixels, which frames and input positions are in.
+                    format: uint32
+                height:
+                    type: integer
+                    format: uint32
+                scale:
+                    type: number
+                    description: 'Pixels to a point of the system''s own coordinates: 2 on a Retina display.'
+                    format: double
+                x:
+                    type: integer
+                    description: Where its top left sits among the displays, in pixels.
+                    format: int32
+                y:
+                    type: integer
+                    format: int32
+                primary:
+                    type: boolean
+            description: One display of the desktop.
+        DesktopDrag:
+            type: object
+            properties:
+                from_x:
+                    type: number
+                    format: double
+                from_y:
+                    type: number
+                    format: double
+                to_x:
+                    type: number
+                    format: double
+                to_y:
+                    type: number
+                    format: double
+                button:
+                    type: integer
+                    format: enum
+            description: Presses a button at one place and releases it at another.
+        DesktopInput:
+            type: object
+            properties:
+                display_id:
+                    type: integer
+                    format: uint32
+                move:
+                    $ref: '#/components/schemas/DesktopMove'
+                click:
+                    $ref: '#/components/schemas/DesktopClick'
+                drag:
+                    $ref: '#/components/schemas/DesktopDrag'
+                key:
+                    $ref: '#/components/schemas/DesktopKey'
+                type:
+                    $ref: '#/components/schemas/DesktopType'
+                scroll:
+                    $ref: '#/components/schemas/DesktopScroll'
+            description: One act of input on a display. Positions are in the display's pixels from its top left.
+        DesktopKey:
+            type: object
+            properties:
+                key:
+                    type: string
+                modifiers:
+                    type: array
+                    items:
+                        type: string
+                    description: 'Held with it: Shift, Control, Alt, Meta (Command on a Mac, the Windows key elsewhere).'
+                action:
+                    type: integer
+                    format: enum
+            description: |-
+                One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
+                 Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+        DesktopMove:
+            type: object
+            properties:
+                x:
+                    type: number
+                    format: double
+                y:
+                    type: number
+                    format: double
+        DesktopPermissions:
+            type: object
+            properties:
+                capture:
+                    type: integer
+                    description: Seeing the screen.
+                    format: enum
+                input:
+                    type: integer
+                    description: Moving the pointer and typing.
+                    format: enum
+                hint:
+                    type: string
+                    description: What to tell the user to do when one is denied, in the provider's words.
+            description: |-
+                What the provider may do. On macOS these are Screen Recording and Accessibility in Privacy
+                 & Security, granted to the app; a system without such a gate says granted.
+        DesktopPointer:
+            type: object
+            properties:
+                display_id:
+                    type: integer
+                    format: uint32
+                x:
+                    type: number
+                    format: double
+                y:
+                    type: number
+                    format: double
+                action:
+                    type: string
+                    description: move, click, drag, scroll, key or type.
+                seq:
+                    type: string
+                    description: Counts up with each act, so a second at the same place shows too.
+            description: A place the agent pointed at, in the display's pixels.
+        DesktopScroll:
+            type: object
+            properties:
+                x:
+                    type: number
+                    format: double
+                y:
+                    type: number
+                    format: double
+                dx:
+                    type: number
+                    format: double
+                dy:
+                    type: number
+                    format: double
+            description: 'Turns the wheel at a place, in lines: positive dy scrolls down, positive dx right.'
+        DesktopSettings:
+            type: object
+            properties:
+                agent_access:
+                    type: boolean
+                    description: |-
+                        Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
+                         with the desktop can do whatever the person at the machine can.
+        DesktopState:
+            type: object
+            properties:
+                revision:
+                    type: string
+                    description: Counts up with each change.
+                available:
+                    type: boolean
+                    description: Whether this host has a desktop at all; detail says why not.
+                detail:
+                    type: string
+                displays:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesktopDisplay'
+                permissions:
+                    $ref: '#/components/schemas/DesktopPermissions'
+                control:
+                    type: integer
+                    format: enum
+                agent_thread_id:
+                    type: string
+                    description: The thread whose agent has it, while one does.
+                agent_pointer:
+                    allOf:
+                        - $ref: '#/components/schemas/DesktopPointer'
+                    description: Where the agent last pointed, for those watching to see; unset before it has.
+                captures:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DesktopCaptureStats'
+                    description: How capturing is going, for displays being watched.
+        DesktopType:
+            type: object
+            properties:
+                text:
+                    type: string
+            description: Types text as it is, whatever the keyboard layout.
         Device:
             type: object
             properties:
@@ -7583,6 +7934,14 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/SearchHit'
+        SendDesktopInputRequest:
+            type: object
+            properties:
+                input:
+                    $ref: '#/components/schemas/DesktopInput'
+        SendDesktopInputResponse:
+            type: object
+            properties: {}
         ServerHousekeeping:
             type: object
             properties:
@@ -7655,6 +8014,13 @@ components:
                     type: string
                 control:
                     type: integer
+                    format: enum
+        SetDesktopControlRequest:
+            type: object
+            properties:
+                control:
+                    type: integer
+                    description: DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
                     format: enum
         SetHostMemberRequest:
             type: object
@@ -8587,6 +8953,12 @@ tags:
          thread's agent drives it through Playwright MCP, which the module gives it; people
          watch it and use it here. The two share the browser: what one does, the other sees.
          The browser keeps its profile (cookies, logins) until the thread is deleted.
+    - name: DesktopService
+      description: |-
+        The desktop module of a host: the machine's own screen, for people to watch and use from
+         the web and, when the host allows it, for threads' agents to use. A display's picture is
+         served as MJPEG at /v1/desktop/displays/{id}/stream.mjpeg, through inaba-server at
+         /v1/hosts/{host_id}/desktop/displays/{id}/stream.mjpeg.
     - name: DevicesService
       description: |-
         The module runs Expo's device hub (the expo-device-hub npm package) on the host, which it
