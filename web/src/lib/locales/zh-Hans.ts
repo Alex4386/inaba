@@ -113,6 +113,7 @@ export const zhHans: Record<MessageKey, string> = {
   "hostAbout.check": "检查更新",
   "hostAbout.checking": "正在检查…",
   "hostAbout.available": "{version} 可用。",
+  "hostAbout.cannotCheck": "此主机无法预先检查；更新会获取最新构建。",
   "hostAbout.ghTitle": "使用 gh 获取 Nightly 构建?",
   "hostAbout.useGh": "使用 gh",
   "hostAbout.upgraded": "{name} 已更新到 {version}，正在重启。",

@@ -113,6 +113,7 @@ export const zhHant: Record<MessageKey, string> = {
   "hostAbout.check": "檢查更新",
   "hostAbout.checking": "正在檢查…",
   "hostAbout.available": "{version} 可用。",
+  "hostAbout.cannotCheck": "此主機無法預先檢查；更新會取得最新版本。",
   "hostAbout.ghTitle": "使用 gh 取得 Nightly 版本?",
   "hostAbout.useGh": "使用 gh",
   "hostAbout.upgraded": "{name} 已更新至 {version}，正在重新啟動。",

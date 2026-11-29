@@ -113,6 +113,7 @@ export const ja: Record<MessageKey, string> = {
   "hostAbout.check": "アップデートを確認",
   "hostAbout.checking": "確認中…",
   "hostAbout.available": "{version} が利用できます。",
+  "hostAbout.cannotCheck": "このホストは事前に確認できません。アップデートすると最新ビルドを取得します。",
   "hostAbout.ghTitle": "gh でナイトリービルドを取得しますか?",
   "hostAbout.useGh": "gh を使う",
   "hostAbout.upgraded": "{name} を {version} にアップデートし、再起動しています。",

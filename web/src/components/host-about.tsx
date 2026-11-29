@@ -1,4 +1,6 @@
+import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { DownloadIcon, ImageIcon, SearchIcon, RotateCwIcon, Trash2Icon } from "lucide-react";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { hosts as hostsApi, onHost } from "@/api";
@@ -11,7 +13,7 @@ import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { type CheckUpgradeResponse, type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
+import { type CheckUpgradeResponse, CheckUpgradeResponseSchema, type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { type Translate, useI18n } from "@/lib/i18n";
@@ -188,7 +190,10 @@ export function HostAbout({
     setBusy("check");
     onHost(host.id, SystemService)
       .checkUpgrade({ channel, useGh: channel === "nightly" })
-      .then(setChecked, showError)
+      .then(setChecked, (e) =>
+        // A host older than the check can still be updated, without knowing to what first.
+        ConnectError.from(e).code === Code.Unimplemented ? setChecked(create(CheckUpgradeResponseSchema, { available: true })) : showError(e),
+      )
       .finally(() => setBusy(undefined));
   };
   const upgrade = () => {
@@ -344,7 +349,9 @@ export function HostAbout({
               {checked && (
                 <span className="text-muted-foreground text-xs" role="status">
                   {checked.available
-                    ? t("hostAbout.available", { version: checked.latest })
+                    ? checked.latest
+                      ? t("hostAbout.available", { version: checked.latest })
+                      : t("hostAbout.cannotCheck")
                     : t("hostAbout.upToDate", { name: host.name, channel: t(`hostAbout.channel.${channel}`) })}
                 </span>
               )}
