@@ -6377,6 +6377,10 @@ components:
                     $ref: '#/components/schemas/ProviderChanged'
                 form_request:
                     $ref: '#/components/schemas/FormRequest'
+                notice:
+                    $ref: '#/components/schemas/Notice'
+                prompt_suggestions:
+                    $ref: '#/components/schemas/PromptSuggestions'
         FinishPasskeyLoginRequest:
             type: object
             properties:
@@ -6416,6 +6420,11 @@ components:
                     description: |-
                         A JSON Schema object of flat properties: strings (oneOf for a pick), arrays of
                          strings (items.anyOf for several picks), numbers and booleans.
+                url:
+                    type: string
+                    description: |-
+                        Instead of a form, a page to open, such as an MCP server's sign-in; accepting means
+                         the person opens it, and the page carries on from there.
             description: |-
                 The agent asks the person to fill in a form, such as its questions with options to pick
                  (an ACP form elicitation). Answered with Respond: option_id accept with content, decline,
@@ -7268,6 +7277,17 @@ components:
                     type: boolean
                     description: Start new threads in a worktree of their own rather than the project's folder.
             description: The choices a new thread in a project starts with; each can still be changed there.
+        Notice:
+            type: object
+            properties:
+                severity:
+                    type: string
+                    description: info, warning or error.
+                title:
+                    type: string
+                description:
+                    type: string
+            description: Something the agent wants the person to notice, such as a limit coming up.
         NotificationChannel:
             type: object
             properties:
@@ -7447,6 +7467,17 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Plan_Entry'
+                id:
+                    type: string
+                    description: |-
+                        Which of the session's plans this is: its checklist, a subagent's, or the plan the
+                         person approved. Empty for an agent that keeps one plan.
+                markdown:
+                    type: string
+                    description: A plan written as text, such as the approved plan, instead of entries.
+                removed:
+                    type: boolean
+                    description: The plan was taken down.
             description: The agent's plan for the turn, whole each time it changes.
         Plan_Entry:
             type: object
@@ -7527,6 +7558,14 @@ components:
                     type: boolean
                     description: 'Put away: left out of the sidebar until someone asks to see what is archived.'
             description: A folder on the host that threads are grouped under.
+        PromptSuggestions:
+            type: object
+            properties:
+                suggestions:
+                    type: array
+                    items:
+                        type: string
+            description: What the person might say next, offered after a turn; empty withdraws the last ones.
         Provider:
             type: object
             properties:

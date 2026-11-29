@@ -8,8 +8,11 @@ export type Item =
   | { type: "user"; text: string; at: number; seq: bigint; attachments: Attachment[] }
   | { type: "assistant"; text: string; at: number; seq: bigint }
   | { type: "thought" | "error"; text: string; at: number }
-  // The agent's plan for the turn, as it last stood.
-  | { type: "plan"; entries: Plan_Entry[] }
+  // One of the agent's plans for the turn, as it last stood: its checklist, a subagent's, or the
+  // approved plan, written as markdown. id is empty for an agent that keeps one plan.
+  | { type: "plan"; id: string; entries: Plan_Entry[]; markdown?: string }
+  // Something the agent wants noticed, such as a limit coming up.
+  | { type: "notice"; severity: string; title: string; description: string }
   // A line of the UI's own, kept as a message key so it follows the language setting.
   | { type: "note"; key: MessageKey; values?: Record<string, string> }
   // inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
@@ -18,7 +21,7 @@ export type Item =
   | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[] }
   | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string }
   /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled. */
-  | { type: "form"; requestId: string; message: string; schema: JsonObject; answer?: string; content?: JsonObject }
+  | { type: "form"; requestId: string; message: string; schema: JsonObject; url?: string; answer?: string; content?: JsonObject }
   | { type: "raw"; method: string; json: string }
   // What a turn changed in the folder, as the two snapshots around it.
   | { type: "changes"; before: string; after: string; files: number; additions: number; deletions: number }
@@ -44,16 +47,19 @@ function continueTurn(items: Item[], at: number, seq: bigint) {
 }
 
 // partial: the log begins after the thread's first event, as a long one opens at its last turns.
-export type Log = { items: Item[]; lastSeq: bigint; partial?: boolean };
+// suggestions: what the agent offers the person to say next, until they say something.
+export type Log = { items: Item[]; lastSeq: bigint; partial?: boolean; suggestions?: string[] };
 
 /** Folds one event into the transcript. Events at or before lastSeq were already applied. */
 export function apply(log: Log, event: Event): Log {
   if (event.seq <= log.lastSeq) return log;
   const partial = log.lastSeq === 0n ? event.seq > 1n : log.partial;
   const items = [...log.items];
+  let suggestions = log.suggestions;
   const p = event.payload;
   switch (p.case) {
     case "userMessage":
+      suggestions = undefined;
       if (p.value.resume) items.push({ type: "restarted", at: millis(event) });
       else items.push({ type: "user", text: p.value.text, at: millis(event), seq: event.seq, attachments: p.value.attachments });
       break;
@@ -106,7 +112,7 @@ export function apply(log: Log, event: Event): Log {
       items.push({ type: "permission", requestId: p.value.requestId, title: p.value.title, options: p.value.options });
       break;
     case "formRequest":
-      items.push({ type: "form", requestId: p.value.requestId, message: p.value.message, schema: p.value.schema ?? {} });
+      items.push({ type: "form", requestId: p.value.requestId, message: p.value.message, schema: p.value.schema ?? {}, url: p.value.url || undefined });
       break;
     case "permissionResolved": {
       const i = items.findIndex((it) => (it.type === "permission" || it.type === "form") && it.requestId === p.value.requestId);
@@ -127,13 +133,22 @@ export function apply(log: Log, event: Event): Log {
       break;
     }
     case "plan": {
-      // A plan is sent whole each time it changes; the turn shows it once, as it stands.
+      // A plan is sent whole each time it changes; the turn shows each of its plans once, as it stands.
       const turn = items.findLastIndex((it) => it.type === "user");
-      const i = items.findLastIndex((it) => it.type === "plan");
-      if (i > turn) items[i] = { type: "plan", entries: p.value.entries };
-      else items.push({ type: "plan", entries: p.value.entries });
+      const i = items.findLastIndex((it) => it.type === "plan" && it.id === p.value.id);
+      const plan: Item = { type: "plan", id: p.value.id, entries: p.value.entries, markdown: p.value.markdown || undefined };
+      if (p.value.removed) {
+        if (i > turn) items.splice(i, 1);
+      } else if (i > turn) items[i] = plan;
+      else items.push(plan);
       break;
     }
+    case "notice":
+      items.push({ type: "notice", severity: p.value.severity, title: p.value.title, description: p.value.description });
+      break;
+    case "promptSuggestions":
+      suggestions = p.value.suggestions.length ? p.value.suggestions : undefined;
+      break;
     case "turnChanges":
       items.push({ type: "changes", before: p.value.before, after: p.value.after, files: p.value.files, additions: p.value.additions, deletions: p.value.deletions });
       break;
@@ -144,7 +159,7 @@ export function apply(log: Log, event: Event): Log {
       items.push({ type: "raw", method: p.value.method, json: p.value.params ? JSON.stringify(toJson(ValueSchema, p.value.params), null, 2) : "" });
       break;
   }
-  return { items, lastSeq: event.seq, partial };
+  return { items, lastSeq: event.seq, partial, suggestions };
 }
 
 /** Folds events that arrived together, for one render for the lot rather than one each. */

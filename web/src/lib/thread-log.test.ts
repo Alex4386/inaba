@@ -1,4 +1,4 @@
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { EventSchema, TextDelta_Kind } from "@/gen/inaba/v1/host_pb";
 import { apply, applyAll, type Log } from "./thread-log";
@@ -48,5 +48,28 @@ describe("forms", () => {
       create(EventSchema, { seq: 2n, time, payload: { case: "permissionResolved", value: { requestId: "r", optionId: "accept", content: { question_0: "A" } } } }),
     ]);
     expect(log.items).toEqual([{ type: "form", requestId: "r", message: "Which?", schema, answer: "accept", content: { question_0: "A" } }]);
+  });
+});
+
+describe("plans, notices and suggestions", () => {
+  const ev = (seq: bigint, payload: MessageInitShape<typeof EventSchema>["payload"]) => create(EventSchema, { seq, time, payload });
+  it("keeps each plan of the turn by id, drops one taken down, and offers suggestions until the person speaks", () => {
+    const log = applyAll(empty, [
+      ev(1n, { case: "userMessage", value: { text: "go" } }),
+      ev(2n, { case: "plan", value: { id: "plan", entries: [{ content: "a", status: "pending" }] } }),
+      ev(3n, { case: "plan", value: { id: "approved", markdown: "# Do it" } }),
+      ev(4n, { case: "plan", value: { id: "plan", entries: [{ content: "a", status: "completed" }] } }),
+      ev(5n, { case: "plan", value: { id: "plan:sub", entries: [{ content: "b" }] } }),
+      ev(6n, { case: "plan", value: { id: "plan:sub", removed: true } }),
+      ev(7n, { case: "notice", value: { severity: "warning", title: "Limit", description: "soon" } }),
+      ev(8n, { case: "promptSuggestions", value: { suggestions: ["run the tests"] } }),
+    ]);
+    expect(log.items.filter((it) => it.type === "plan").map((it) => [it.id, it.markdown ?? it.entries[0]?.status])).toEqual([
+      ["plan", "completed"],
+      ["approved", "# Do it"],
+    ]);
+    expect(log.items.at(-1)).toEqual({ type: "notice", severity: "warning", title: "Limit", description: "soon" });
+    expect(log.suggestions).toEqual(["run the tests"]);
+    expect(apply(log, ev(9n, { case: "userMessage", value: { text: "ok" } })).suggestions).toBeUndefined();
   });
 });

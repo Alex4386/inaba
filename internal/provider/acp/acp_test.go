@@ -531,3 +531,69 @@ func TestForm(t *testing.T) {
 		t.Fatalf("resolved %v", resolved)
 	}
 }
+
+// Plans by id, a notice and a page to open come through as their own events.
+func TestPlansNoticeAndPage(t *testing.T) {
+	rec := &recorder{notify: make(chan struct{}, 1)}
+	ctx := context.Background()
+	sess, err := fakeProvider(t).Open(ctx, providerConfig(t, ""), rec.emit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	done := make(chan error, 1)
+	go func() {
+		_, err := sess.Prompt(ctx, provider.Prompt{Text: "extras"})
+		done <- err
+	}()
+	page := rec.waitFor(t, func(e *inabav1.Event) bool { return e.GetFormRequest() != nil }).GetFormRequest()
+	if page.Url != "https://example.com/auth" || page.Message != "Sign in" || page.Schema != nil {
+		t.Fatalf("page = %v", page)
+	}
+	if err := sess.Respond(ctx, page.RequestId, "accept"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var plans []string
+	var notice *inabav1.Notice
+	var text string
+	rec.mu.Lock()
+	for _, e := range rec.events {
+		if p := e.GetPlan(); p != nil {
+			plans = append(plans, fmt.Sprintf("%s:%d:%s:%v", p.Id, len(p.Entries), p.Markdown, p.Removed))
+		}
+		if n := e.GetNotice(); n != nil {
+			notice = n
+		}
+		text += e.GetTextDelta().GetText()
+	}
+	rec.mu.Unlock()
+	if strings.Join(plans, ",") != "plan:1::false,approved:0:# Do it:false,plan:0::true" {
+		t.Fatalf("plans %v", plans)
+	}
+	if notice.GetSeverity() != "warning" || notice.GetTitle() != "Limit" || notice.GetDescription() != "about to run out" {
+		t.Fatalf("notice %v", notice)
+	}
+	if text != `{"action":"accept"}` {
+		t.Fatalf("the agent got %s", text)
+	}
+}
+
+// Suggested prompts are read off the line the SDK has no type for; read back in a replay, they are dropped.
+func TestPromptSuggestions(t *testing.T) {
+	var got []*inabav1.Event
+	s := &session{emit: func(e *inabav1.Event) { got = append(got, e) }}
+	line := []byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"prompt_suggestions_update","suggestions":[{"prompt":[{"type":"text","text":"run the tests"}]},{"prompt":[]}]}}}` + "\n")
+	if !s.onSuggestions(line) || len(got) != 1 || strings.Join(got[0].GetPromptSuggestions().GetSuggestions(), "|") != "run the tests" {
+		t.Fatalf("got %v", got)
+	}
+	s.replaying = true
+	if !s.onSuggestions(line) || len(got) != 1 {
+		t.Fatalf("a replay suggested %v", got)
+	}
+	if s.onSuggestions([]byte(`{"method":"session/update","params":{"update":{"sessionUpdate":"plan"}}}`)) {
+		t.Fatal("took another update")
+	}
+}

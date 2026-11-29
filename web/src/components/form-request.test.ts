@@ -1,6 +1,6 @@
 import type { JsonObject } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { answersOf, fieldsOf } from "./form-request";
+import { answersOf, fieldsOf, hostOf } from "./form-request";
 
 // As the Claude adapter renders AskUserQuestion: a pick, several picks, and each one's own answer.
 const schema: JsonObject = {
@@ -27,5 +27,12 @@ describe("fieldsOf", () => {
 describe("answersOf", () => {
   it("leaves out what was not answered and sends numbers as numbers", () => {
     expect(answersOf(fieldsOf(schema), { question_0: "Redis", question_0_custom: "", question_1: [], count: "3", ok: false })).toEqual({ question_0: "Redis", count: 3, ok: false });
+  });
+});
+
+describe("hostOf", () => {
+  it("names where a page takes the person", () => {
+    expect(hostOf("https://auth.example.com/login?x=1")).toBe("auth.example.com");
+    expect(hostOf("not a url")).toBe("not a url");
   });
 });

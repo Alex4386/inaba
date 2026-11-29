@@ -250,6 +250,8 @@ message Event {
     ThreadTitle thread_title = 26;
     ProviderChanged provider_changed = 27;
     FormRequest form_request = 28;
+    Notice notice = 29;
+    PromptSuggestions prompt_suggestions = 30;
   }
 }
 
@@ -298,6 +300,26 @@ message Plan {
     string status = 3;
   }
   repeated Entry entries = 1;
+  // Which of the session's plans this is: its checklist, a subagent's, or the plan the
+  // person approved. Empty for an agent that keeps one plan.
+  string id = 2;
+  // A plan written as text, such as the approved plan, instead of entries.
+  string markdown = 3;
+  // The plan was taken down.
+  bool removed = 4;
+}
+
+// Something the agent wants the person to notice, such as a limit coming up.
+message Notice {
+  // info, warning or error.
+  string severity = 1;
+  string title = 2;
+  string description = 3;
+}
+
+// What the person might say next, offered after a turn; empty withdraws the last ones.
+message PromptSuggestions {
+  repeated string suggestions = 1;
 }
 
 message CommandsChanged {
@@ -417,6 +439,9 @@ message FormRequest {
   // A JSON Schema object of flat properties: strings (oneOf for a pick), arrays of
   // strings (items.anyOf for several picks), numbers and booleans.
   google.protobuf.Struct schema = 3;
+  // Instead of a form, a page to open, such as an MCP server's sign-in; accepting means
+  // the person opens it, and the page carries on from there.
+  string url = 4;
 }
 
 message TurnStarted {}

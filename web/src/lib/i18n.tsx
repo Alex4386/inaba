@@ -936,6 +936,10 @@ const en = {
   "form.submit": "Submit",
   "form.skip": "Skip",
   "form.skipped": "skipped",
+  "plan.approved": "Approved plan",
+  "chat.suggestions": "Suggested next",
+  "form.opened": "opened",
+  "form.opens": "Opens {host}",
 
   "empty.loading": "Loading…",
   "empty.firstHost": "Add your first host",
@@ -2238,6 +2242,10 @@ const ko: Record<MessageKey, string> = {
   "form.submit": "보내기",
   "form.skip": "건너뛰기",
   "form.skipped": "건너뜀",
+  "plan.approved": "승인된 계획",
+  "chat.suggestions": "다음 추천",
+  "form.opened": "열림",
+  "form.opens": "{host} 열기",
 
   "empty.loading": "불러오는 중…",
   "empty.firstHost": "첫 호스트를 추가하세요",

@@ -166,6 +166,20 @@ func (a *fakeAgentImpl) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.
 			a.update(sdk.UpdateAgentMessageText(want + "=" + string(got) + ";"))
 		}
 		return done, nil
+	case "extras":
+		// Several plans by id, one written as text and one taken down, a notice, and a page to open.
+		desc := "about to run out"
+		a.update(sdk.SessionUpdate{PlanUpdate: &sdk.SessionPlanUpdate{SessionUpdate: "plan_update", Plan: sdk.PlanUpdateContent{Items: &sdk.PlanUpdateContentItems{Type: "items", PlanId: "plan", Entries: []sdk.PlanEntry{{Content: "one", Priority: sdk.PlanEntryPriorityHigh, Status: sdk.PlanEntryStatusPending}}}}}})
+		a.update(sdk.SessionUpdate{PlanUpdate: &sdk.SessionPlanUpdate{SessionUpdate: "plan_update", Plan: sdk.PlanUpdateContent{Markdown: &sdk.PlanUpdateContentMarkdown{Type: "markdown", PlanId: "approved", Content: "# Do it"}}}})
+		a.update(sdk.SessionUpdate{PlanRemoved: &sdk.SessionUpdatePlanRemoved{SessionUpdate: "plan_removed", PlanId: "plan"}})
+		a.update(sdk.SessionUpdate{Notice: &sdk.SessionUpdateNotice{SessionUpdate: "notice", Severity: sdk.NoticeSeverityWarning, Title: "Limit", Description: &desc}})
+		res, err := a.conn.CreateElicitation(ctx, sdk.CreateElicitationRequest{Url: &sdk.CreateElicitationUrl{Mode: "url", ElicitationId: "e1", Message: "Sign in", Url: "https://example.com/auth", Session: &sdk.ElicitationSessionScope{SessionId: "s1"}}})
+		if err != nil {
+			return sdk.PromptResponse{}, err
+		}
+		got, _ := json.Marshal(res)
+		a.update(sdk.UpdateAgentMessageText(string(got)))
+		return done, nil
 	case "plan":
 		step := func(first, second sdk.PlanEntryStatus) {
 			a.update(sdk.UpdatePlan(

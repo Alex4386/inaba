@@ -166,10 +166,18 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 		// No client-side fs or terminals: the agent uses its own tools.
 		ClientCapabilities: sdk.ClientCapabilities{
 			// On/off session options are sent only to clients that say they show them.
-			Session: &sdk.ClientSessionCapabilities{ConfigOptions: &sdk.SessionConfigOptionsCapabilities{Boolean: &sdk.BooleanConfigOptionCapabilities{}}},
-			// Forms the agent asks the person to fill in, such as Claude's AskUserQuestion.
-			Elicitation: &sdk.ElicitationCapabilities{Form: &sdk.ElicitationFormCapabilities{}},
-			Meta:        airCapabilities,
+			// Notices and prompt suggestions get events of their own.
+			Session: &sdk.ClientSessionCapabilities{
+				ConfigOptions:     &sdk.SessionConfigOptionsCapabilities{Boolean: &sdk.BooleanConfigOptionCapabilities{}},
+				Notices:           &sdk.NoticeCapabilities{},
+				PromptSuggestions: &sdk.PromptSuggestionsCapabilities{},
+			},
+			// Forms the agent asks the person to fill in, such as Claude's AskUserQuestion, and
+			// pages to open, such as an MCP server's sign-in.
+			Elicitation: &sdk.ElicitationCapabilities{Form: &sdk.ElicitationFormCapabilities{}, Url: &sdk.ElicitationUrlCapabilities{}},
+			// Several plans by id, such as each subagent's checklist and the approved plan.
+			Plan: &sdk.PlanCapabilities{},
+			Meta: airCapabilities,
 		},
 		ClientInfo: &sdk.Implementation{Name: "inaba", Version: "0"},
 	})
@@ -536,11 +544,24 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 			}
 		}
 	case u.Plan != nil:
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: &inabav1.Plan{Entries: planEntries(u.Plan.Entries)}}})
+	case u.PlanUpdate != nil:
 		plan := &inabav1.Plan{}
-		for _, e := range u.Plan.Entries {
-			plan.Entries = append(plan.Entries, &inabav1.Plan_Entry{Content: e.Content, Priority: string(e.Priority), Status: string(e.Status)})
+		switch c := u.PlanUpdate.Plan; {
+		case c.Items != nil:
+			plan.Id, plan.Entries = string(c.Items.PlanId), planEntries(c.Items.Entries)
+		case c.Markdown != nil:
+			plan.Id, plan.Markdown = string(c.Markdown.PlanId), c.Markdown.Content
 		}
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: plan}})
+	case u.PlanRemoved != nil:
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: &inabav1.Plan{Id: string(u.PlanRemoved.PlanId), Removed: true}}})
+	case u.Notice != nil:
+		n := &inabav1.Notice{Severity: string(u.Notice.Severity), Title: u.Notice.Title}
+		if u.Notice.Description != nil {
+			n.Description = *u.Notice.Description
+		}
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_Notice{Notice: n}})
 	case u.AvailableCommandsUpdate != nil:
 		ev := &inabav1.CommandsChanged{Commands: []*inabav1.Command{}}
 		for _, c := range u.AvailableCommandsUpdate.AvailableCommands {
@@ -656,6 +677,41 @@ func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.
 	return res, nil
 }
 
+// onURL asks the person to open a page, as a FormRequest with its URL; accepting is their opening it.
+func (s *session) onURL(ctx context.Context, u sdk.CreateElicitationUrl) (sdk.CreateElicitationResponse, error) {
+	if p, err := url.Parse(u.Url); err != nil || (p.Scheme != "https" && p.Scheme != "http") {
+		return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only http and https pages are opened")
+	}
+	id, ch := s.await()
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: u.Message, Url: u.Url}}})
+	var a answer
+	select {
+	case a = <-ch:
+	case <-ctx.Done():
+	}
+	resolved := &inabav1.PermissionResolved{RequestId: id, OptionId: a.option}
+	var res sdk.CreateElicitationResponse
+	switch a.option {
+	case "accept":
+		res.Accept = &sdk.CreateElicitationAccept{Action: "accept"}
+	case "decline":
+		res.Decline = &sdk.CreateElicitationDecline{Action: "decline"}
+	default:
+		resolved.OptionId = ""
+		res.Cancel = &sdk.CreateElicitationCancel{Action: "cancel"}
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: resolved}})
+	return res, nil
+}
+
+func planEntries(entries []sdk.PlanEntry) []*inabav1.Plan_Entry {
+	var out []*inabav1.Plan_Entry
+	for _, e := range entries {
+		out = append(out, &inabav1.Plan_Entry{Content: e.Content, Priority: string(e.Priority), Status: string(e.Status)})
+	}
+	return out
+}
+
 // structOf is v as a protobuf Struct, through its JSON.
 func structOf(v any) (*structpb.Struct, error) {
 	data, err := json.Marshal(v)
@@ -683,10 +739,13 @@ func (client) CompleteElicitation(context.Context, sdk.CompleteElicitationNotifi
 	return nil
 }
 func (c client) CreateElicitation(ctx context.Context, req sdk.CreateElicitationRequest) (sdk.CreateElicitationResponse, error) {
-	if req.Form == nil {
-		return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only form elicitations are taken")
+	switch {
+	case req.Form != nil:
+		return c.s.onForm(ctx, *req.Form)
+	case req.Url != nil:
+		return c.s.onURL(ctx, *req.Url)
 	}
-	return c.s.onForm(ctx, *req.Form)
+	return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only form and url elicitations are taken")
 }
 func (client) ReadTextFile(context.Context, sdk.ReadTextFileRequest) (sdk.ReadTextFileResponse, error) {
 	return sdk.ReadTextFileResponse{}, sdk.NewMethodNotFound("fs/read_text_file")

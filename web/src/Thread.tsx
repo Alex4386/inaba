@@ -39,6 +39,8 @@ import {
   SquareTerminalIcon,
   WrenchIcon,
   FileIcon,
+  InfoIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { bytes } from "@/components/metrics";
@@ -2069,6 +2071,15 @@ function Chat({
         />
         </fieldset>
         <fieldset ref={composer} disabled={locked && !pending} className="contents">
+        {log.suggestions && !busy && !locked && (
+          <div className="flex flex-wrap gap-1.5 px-1 pb-2" aria-label={t("chat.suggestions")}>
+            {log.suggestions.map((text) => (
+              <Button key={text} size="xs" variant="outline" className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal" onClick={() => setDraft({ text })}>
+                {text}
+              </Button>
+            ))}
+          </div>
+        )}
         <Composer
           link={link}
           thread={thread}
@@ -2562,7 +2573,26 @@ const ItemView = memo(function ItemView({
         </button>
       );
     case "plan":
-      return <PlanCard entries={item.entries} />;
+      return item.markdown !== undefined ? (
+        <section className="bg-card grid gap-1.5 rounded-xl border px-3.5 py-3" aria-label={t("plan.approved")}>
+          <header className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+            <ListChecksIcon className="size-3.5" />
+            {t("plan.approved")}
+          </header>
+          <Markdown>{item.markdown}</Markdown>
+        </section>
+      ) : (
+        <PlanCard entries={item.entries} />
+      );
+    case "notice":
+      return (
+        <Row
+          icon={item.severity === "error" ? <CircleAlertIcon /> : item.severity === "warning" ? <TriangleAlertIcon /> : <InfoIcon />}
+          className={item.severity === "error" ? "text-destructive" : item.severity === "warning" ? "text-warning" : undefined}
+        >
+          <span className="font-medium">{item.title}</span> {item.description && <span className="wrap-anywhere">{item.description}</span>}
+        </Row>
+      );
     case "turn":
       return null;
     case "raw":

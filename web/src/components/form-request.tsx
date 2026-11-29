@@ -1,5 +1,5 @@
 import type { JsonObject, JsonValue } from "@bufbuild/protobuf";
-import { MessageCircleQuestionIcon } from "lucide-react";
+import { ExternalLinkIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,15 @@ export function answersOf(fields: Prop[], values: Record<string, JsonValue>): Js
   return out;
 }
 
+/** The host a page is on, shown so the person sees where it takes them before opening it. */
+export function hostOf(url: string) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 const shown = (v: JsonValue | undefined) => (Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v));
 
 /** A form the agent asks the person to fill in, such as Claude's AskUserQuestion; once answered, what was answered. */
@@ -81,7 +90,30 @@ export function FormRequestView({
       </span>
       <div className="min-w-0 flex-1">
         <span className="wrap-anywhere">{item.message}</span>
-        {answered ? (
+        {item.url !== undefined ? (
+          answered ? (
+            <span className="ml-2 text-xs">· {item.answer === "accept" ? t("form.opened") : item.answer === "decline" ? t("form.skipped") : t("chat.cancelled")}</span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 py-1.5">
+              <Button
+                size="sm"
+                disabled={!respond || sending !== undefined}
+                title={item.url}
+                onClick={() => {
+                  // Opened by the person's own click, so the browser lets it through; the page goes on from there.
+                  window.open(item.url, "_blank", "noopener,noreferrer");
+                  send("accept");
+                }}
+              >
+                <ExternalLinkIcon data-icon="inline-start" />
+                {t("form.opens", { host: hostOf(item.url) })}
+              </Button>
+              <Button size="sm" variant="outline" disabled={!respond || sending !== undefined} onClick={() => send("decline")}>
+                {t("form.skip")}
+              </Button>
+            </div>
+          )
+        ) : answered ? (
           item.answer === "accept" ? (
             <ul className="mt-0.5 text-xs">
               {fields.map((f) => {
