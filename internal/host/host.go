@@ -70,6 +70,10 @@ type Host struct {
 	// searchMu keeps two searches from indexing the same events twice.
 	searchMu sync.Mutex
 
+	// NoSelfUpdate, when set before the host serves, is why it does not replace its own
+	// binary: said to whoever asks it to update.
+	NoSelfUpdate string
+
 	// restart is closed once a restart has been asked for; see Restarts.
 	restart    chan struct{}
 	restarting sync.Once

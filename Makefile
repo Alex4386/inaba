@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices
+.PHONY: all gen web build test notices libinaba libinaba-test
 all: gen web build
 
 OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
@@ -17,7 +17,20 @@ web:
 	cd web && pnpm install && pnpm build
 
 build:
-	go build -o bin/ ./cmd/...
+	go build -o bin/ ./cmd/inaba ./cmd/inaba-server
+
+# The host as a C library, for an app that carries it (see cmd/libinaba/libinaba.h). Only this
+# needs cgo; the binaries above are built without it.
+libinaba:
+	mkdir -p build
+	CGO_ENABLED=1 go build -buildmode=c-archive -o build/libinaba.a ./cmd/libinaba
+	cp cmd/libinaba/libinaba.h build/libinaba.h
+
+# Starts and stops the library's host from a C program, with a desktop that answers.
+LIBINABA_LDFLAGS = $(if $(filter Darwin,$(shell uname)),-framework CoreFoundation -framework Security -framework IOKit -lresolv,-lpthread)
+libinaba-test: libinaba
+	$(CC) -o build/libinaba-smoke cmd/libinaba/testdata/smoke.c -Ibuild build/libinaba.a $(LIBINABA_LDFLAGS)
+	build/libinaba-smoke
 
 # The licenses of what the binaries carry; run it after changing dependencies.
 notices:

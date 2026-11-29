@@ -1,0 +1,223 @@
+// Package hostrun runs a host: what `inaba connect` does, for the CLI and for a program
+// that carries the host as a library.
+package hostrun
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/config"
+	"github.com/Alex4386/inaba/internal/control"
+	"github.com/Alex4386/inaba/internal/host"
+	"github.com/Alex4386/inaba/internal/hostconfig"
+	"github.com/Alex4386/inaba/internal/modules"
+	"github.com/Alex4386/inaba/internal/provider/acp"
+	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/tunnel"
+)
+
+// ErrRestart is what Run returns once the host has stopped because a restart was asked
+// for. The CLI starts its process again; a program carrying the host does what suits it.
+var ErrRestart = errors.New("the host stopped to be started again")
+
+// ErrNotSignedIn is Run's error when it has neither a token nor a saved sign-in.
+var ErrNotSignedIn = errors.New("this machine is not signed in: run inaba login --server URL first")
+
+// Options are what a host runs with. Run reads no flags, environment or settings of its own.
+type Options struct {
+	// Server is the inaba-server's URL; empty uses the saved sign-in's.
+	Server string
+	// Token is a static host secret; empty uses the saved sign-in beside the database.
+	Token string
+	// Listen also serves the API with every permission and no sign-in, on loopback only.
+	Listen string
+	// DataPath is the SQLite file; its folder also holds worktrees and the sign-in.
+	DataPath string
+	// SocketPath is the control socket the other commands talk to.
+	SocketPath string
+	// SettingsFiles are the settings files providers are read from, lowest first, and
+	// UserFile the one the web UI's host settings write to.
+	SettingsFiles []string
+	UserFile      string
+	// MCPBridge is the command that serves an HTTP MCP server on stdio, to which the URL is
+	// added: the inaba CLI's own `mcp-bridge`. Empty leaves agents that only start MCP
+	// servers as commands without the host's tools.
+	MCPBridge []string
+	// NoSelfUpdate, when set, is why this host does not replace its own binary, said to
+	// whoever asks it to: an app is updated as a whole, and its signature covers the binary.
+	NoSelfUpdate string
+	// Connected, if set, is told when the link to the server comes up and goes down.
+	Connected func(bool)
+}
+
+// Run starts the host and returns once ctx ends, with nil, or a restart was asked for, with
+// ErrRestart; by then its agents, modules, socket and listeners are closed.
+func Run(ctx context.Context, o Options) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// Agents that cannot reach HTTP MCP servers get them through the CLI.
+	if len(o.MCPBridge) > 0 {
+		acp.MCPBridge = o.MCPBridge
+	}
+	serverURL := o.Server
+	// A static token connects as it is; otherwise the sign-in from `inaba login` buys access tokens.
+	tokens := func(context.Context) (string, error) { return o.Token, nil }
+	if o.Token == "" && (serverURL != "" || o.Listen == "") {
+		creds, err := LoadCredentials(o.DataPath)
+		if errors.Is(err, os.ErrNotExist) {
+			return ErrNotSignedIn
+		}
+		if err != nil {
+			return fmt.Errorf("sign-in %s: %w", CredentialsPath(o.DataPath), err)
+		}
+		serverURL = cmp.Or(serverURL, creds.Server)
+		tokens = (&accessTokens{creds: creds}).get
+	}
+	h := host.New()
+	h.NoSelfUpdate = o.NoSelfUpdate
+	providers := &hostconfig.Service{Files: o.SettingsFiles, Path: o.UserFile, Host: h}
+	if err := providers.Apply(); err != nil {
+		return err
+	}
+	if err := h.OpenData(o.DataPath); err != nil {
+		return fmt.Errorf("database %s: %w", o.DataPath, err)
+	}
+	// The process may go on after Run, so everything opened from here is closed on every way out.
+	defer h.Close()
+	handler, err := h.Handler()
+	if err != nil {
+		return err
+	}
+	if err := h.AddService(func(s *connect.Server) { inabav1connect.RegisterProviderConfigServiceHandler(s, providers) }); err != nil {
+		return err
+	}
+	mods, err := modules.Start(h, modules.Builtin)
+	if err != nil {
+		return fmt.Errorf("modules: %w", err)
+	}
+	defer mods.Close()
+	if err := config.PrepareSocket(o.SocketPath); err != nil {
+		return err
+	}
+	socket, err := control.Listen(o.SocketPath)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(o.SocketPath)
+	defer socket.Close()
+	go func() {
+		// Closed on purpose only as the host stops.
+		if err := control.ServeHandler(socket, h.ControlHandler()); err != nil && !errors.Is(err, net.ErrClosed) {
+			slog.Error("control socket stopped", "error", err)
+		}
+	}()
+
+	if o.Listen != "" {
+		open, err := localOnly(o.Listen, handler)
+		if err != nil {
+			return err
+		}
+		slog.Warn("serving the API without authentication", "address", o.Listen)
+		local := &http.Server{Addr: o.Listen, Handler: open}
+		defer local.Close()
+		go func() {
+			if err := local.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				slog.Error("local listener stopped", "error", err)
+			}
+		}()
+	}
+	if serverURL != "" {
+		go keepConnected(ctx, serverURL, tokens, handler, o.Connected)
+	}
+	// Now that agents can be started with their tools, turns a restart cut short go on.
+	h.ResumeTurns()
+	select {
+	case <-ctx.Done():
+		return nil
+	case <-h.Restarts():
+		return ErrRestart
+	}
+}
+
+// localOnly wraps handler for Listen, which grants every permission with no sign-in:
+// it must listen on loopback only, answer only requests addressed to a loopback name
+// (so a web page cannot reach it through DNS rebinding), and refuse cross-origin
+// browser requests (so a web page cannot call it from the visitor's browser).
+func localOnly(listen string, handler http.Handler) (http.Handler, error) {
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return nil, fmt.Errorf("--listen %q: %w", listen, err)
+	}
+	if !isLoopback(host) {
+		return nil, fmt.Errorf("--listen %q: the unauthenticated API listens on loopback only, such as 127.0.0.1:8081", listen)
+	}
+	open := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = strings.Trim(r.Host, "[]")
+		}
+		if host != "localhost" && host != "127.0.0.1" && host != "::1" {
+			http.Error(w, "this API answers only localhost", http.StatusForbidden)
+			return
+		}
+		// With no server to say who is calling, local development gets every permission.
+		r.Header.Set(rpc.PermissionsHeader, rpc.PermProjects+","+rpc.PermThreadsAnywhere+","+rpc.PermAutomations+","+rpc.PermHostSettings+","+rpc.PermHousekeeping)
+		r.Header.Set(rpc.UserHeader, "")
+		handler.ServeHTTP(w, r)
+	})
+	return http.NewCrossOriginProtection().Handler(open), nil
+}
+
+// isLoopback reports whether host is localhost or a loopback IP address.
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// keepConnected keeps the host attached to the server, reconnecting when the link drops,
+// until ctx ends.
+func keepConnected(ctx context.Context, serverURL string, tokens func(context.Context) (string, error), handler http.Handler, connected func(bool)) {
+	for ctx.Err() == nil {
+		var l net.Listener
+		token, err := tokens(ctx)
+		if err == nil {
+			l, err = tunnel.Dial(ctx, serverURL, token)
+		}
+		if err == nil {
+			slog.Info("connected to the server", "server", serverURL)
+			if connected != nil {
+				connected(true)
+			}
+			// The link is let go as the host stops, which a process that goes on would otherwise keep.
+			stop := context.AfterFunc(ctx, func() { l.Close() })
+			err = http.Serve(l, handler)
+			stop()
+			l.Close()
+			if connected != nil {
+				connected(false)
+			}
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("not connected to the server; retrying", "error", err)
+		select {
+		case <-time.After(3 * time.Second):
+		case <-ctx.Done():
+		}
+	}
+}

@@ -12,6 +12,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/Alex4386/inaba/internal/hostrun"
+
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectinprocess"
 	"github.com/spf13/cobra"
@@ -164,7 +166,7 @@ func openCommand() *cobra.Command {
 				}
 				fmt.Printf("Added project %s (%s) at %s\n", p.Name, p.Id, p.Cwd)
 			}
-			creds, err := loadCredentials()
+			creds, err := hostrun.LoadCredentials(dataPath)
 			if err != nil || creds.HostID == "" {
 				fmt.Println("Sign in with `inaba login` to open projects in the web UI.")
 				return nil

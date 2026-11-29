@@ -2,65 +2,21 @@ package main
 
 import (
 	"cmp"
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/spf13/cobra"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
-	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/hostrun"
 )
-
-// credentials are what `inaba login` leaves for `inaba connect`.
-type credentials struct {
-	Server       string `json:"server"`
-	HostID       string `json:"hostId"`
-	HostName     string `json:"hostName"`
-	RefreshToken string `json:"refreshToken"`
-}
-
-// credentialsPath sits beside the database, so each --data has its own sign-in.
-func credentialsPath() string { return filepath.Join(filepath.Dir(dataPath), "credentials.json") }
-
-func loadCredentials() (*credentials, error) {
-	b, err := os.ReadFile(credentialsPath())
-	if err != nil {
-		return nil, err
-	}
-	var c credentials
-	return &c, json.Unmarshal(b, &c)
-}
-
-func saveCredentials(c *credentials) error {
-	b, _ := json.MarshalIndent(c, "", "  ")
-	path := credentialsPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	// Written whole and readable only by its owner: the refresh token is the host's key.
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
-
-func hostService(server string) inabav1connect.HostServiceClient {
-	return inabav1connect.NewHostServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, strings.TrimSuffix(server, "/"))))
-}
 
 // style dresses text for a terminal and leaves it plain for a pipe or a log.
 type style bool
@@ -112,7 +68,7 @@ func loginCommand() *cobra.Command {
 				name, _ = os.Hostname()
 			}
 			ctx := cmd.Context()
-			hosts := hostService(server)
+			hosts := hostrun.HostService(server)
 			start, err := hosts.StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: name})
 			if err != nil {
 				return fmt.Errorf("starting the sign-in at %s: %w", server, err)
@@ -181,8 +137,8 @@ func loginCommand() *cobra.Command {
 					continue
 				}
 				stop()
-				c := &credentials{Server: server, HostID: res.Host.Id, HostName: res.Host.Name, RefreshToken: res.RefreshToken}
-				if err := saveCredentials(c); err != nil {
+				c := &hostrun.Credentials{Server: server, HostID: res.Host.Id, HostName: res.Host.Name, RefreshToken: res.RefreshToken}
+				if err := hostrun.SaveCredentials(dataPath, c); err != nil {
 					return fmt.Errorf("saving the sign-in: %w", err)
 				}
 				kind := "yours"
@@ -208,12 +164,12 @@ func logoutCommand() *cobra.Command {
 		Long:  "Removes the saved refresh token. The host stays on the server until it is removed there.",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			c, err := loadCredentials()
+			c, err := hostrun.LoadCredentials(dataPath)
 			if errors.Is(err, os.ErrNotExist) {
 				fmt.Println("Not signed in.")
 				return nil
 			}
-			if err := os.Remove(credentialsPath()); err != nil {
+			if err := os.Remove(hostrun.CredentialsPath(dataPath)); err != nil {
 				return err
 			}
 			if c != nil {
@@ -222,24 +178,4 @@ func logoutCommand() *cobra.Command {
 			return nil
 		},
 	}
-}
-
-// accessTokens trades the saved refresh token for access tokens, a new one shortly
-// before the last expires.
-type accessTokens struct {
-	creds   *credentials
-	token   string
-	expires time.Time
-}
-
-func (a *accessTokens) get(ctx context.Context) (string, error) {
-	if a.token != "" && time.Until(a.expires) > 5*time.Minute {
-		return a.token, nil
-	}
-	res, err := hostService(a.creds.Server).RefreshHostToken(ctx, &inabav1.RefreshHostTokenRequest{RefreshToken: a.creds.RefreshToken})
-	if err != nil {
-		return "", err
-	}
-	a.token, a.expires = res.AccessToken, res.ExpiresAt.AsTime()
-	return a.token, nil
 }

@@ -1,4 +1,5 @@
 /bin/
+/build/
 /web/node_modules/
 # Built by `make web`; only the placeholder is tracked so the embed compiles without it.
 /internal/webui/dist/*

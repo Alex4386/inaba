@@ -1,4 +1,4 @@
-package main
+package hostrun
 
 import (
 	"net/http"

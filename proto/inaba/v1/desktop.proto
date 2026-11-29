@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+// A machine's own desktop: its displays, their picture, and input to them. These messages
+// are what the host's desktop module and whatever provides the desktop say to each other. On
+// macOS the provider is the app that carries the host as a library, and they cross that
+// boundary as serialized bytes, so this file is that boundary's ABI: fields are only added.
+package inaba.v1;
+
+// One display of the desktop.
+message DesktopDisplay {
+  // The system's id for it, the same while it stays connected.
+  uint32 id = 1;
+  string name = 2;
+  // Its size in pixels, which frames and input positions are in.
+  uint32 width = 3;
+  uint32 height = 4;
+  // Pixels to a point of the system's own coordinates: 2 on a Retina display.
+  double scale = 5;
+  // Where its top left sits among the displays, in pixels.
+  int32 x = 6;
+  int32 y = 7;
+  bool primary = 8;
+}
+
+message DesktopDisplays {
+  repeated DesktopDisplay displays = 1;
+}
+
+// Whether the provider may do something the system asks its user about.
+enum DesktopPermission {
+  // Not known, or not asked for on this system.
+  DESKTOP_PERMISSION_UNSPECIFIED = 0;
+  DESKTOP_PERMISSION_GRANTED = 1;
+  DESKTOP_PERMISSION_DENIED = 2;
+}
+
+// What the provider may do. On macOS these are Screen Recording and Accessibility in Privacy
+// & Security, granted to the app; a system without such a gate says granted.
+message DesktopPermissions {
+  // Seeing the screen.
+  DesktopPermission capture = 1;
+  // Moving the pointer and typing.
+  DesktopPermission input = 2;
+  // What to tell the user to do when one is denied, in the provider's words.
+  string hint = 3;
+}
+
+// How a frame's bytes are laid out.
+enum DesktopPixelFormat {
+  DESKTOP_PIXEL_FORMAT_UNSPECIFIED = 0;
+  // Four bytes a pixel, blue first, rows of stride bytes.
+  DESKTOP_PIXEL_FORMAT_BGRA = 1;
+  // One JPEG picture; stride is unused.
+  DESKTOP_PIXEL_FORMAT_JPEG = 2;
+  // One PNG picture; stride is unused.
+  DESKTOP_PIXEL_FORMAT_PNG = 3;
+}
+
+// One picture of a display. A provider in the host's own process hands frames over without
+// this message, as a pointer and these numbers; it is what a screenshot answers with and
+// what a provider in another process sends.
+message DesktopFrame {
+  uint32 display_id = 1;
+  uint32 width = 2;
+  uint32 height = 3;
+  // Bytes to a row, for BGRA; at least four times the width.
+  uint32 stride = 4;
+  DesktopPixelFormat format = 5;
+  bytes data = 6;
+  // When it was captured, in nanoseconds on the provider's steady clock.
+  uint64 timestamp_ns = 7;
+}
+
+// Asks for frames of a display until DesktopCaptureStop.
+message DesktopCaptureStart {
+  uint32 display_id = 1;
+  // The most frames a second; zero for the provider's own choice.
+  uint32 max_fps = 2;
+  // The longest side wanted, in pixels, the picture scaled down to it; zero for the display's own size.
+  uint32 max_dimension = 3;
+  // Whether the pointer is drawn into the picture.
+  bool show_cursor = 4;
+}
+
+message DesktopCaptureStop {
+  uint32 display_id = 1;
+}
+
+message DesktopScreenshot {
+  uint32 display_id = 1;
+  // As in DesktopCaptureStart.
+  uint32 max_dimension = 2;
+}
+
+enum DesktopButton {
+  DESKTOP_BUTTON_UNSPECIFIED = 0;
+  DESKTOP_BUTTON_LEFT = 1;
+  DESKTOP_BUTTON_RIGHT = 2;
+  DESKTOP_BUTTON_MIDDLE = 3;
+}
+
+// One act of input on a display. Positions are in the display's pixels from its top left.
+message DesktopInput {
+  uint32 display_id = 1;
+  oneof event {
+    DesktopMove move = 2;
+    DesktopClick click = 3;
+    DesktopDrag drag = 4;
+    DesktopKey key = 5;
+    DesktopType type = 6;
+    DesktopScroll scroll = 7;
+  }
+}
+
+message DesktopMove {
+  double x = 1;
+  double y = 2;
+}
+
+// Presses and releases a button at a place.
+message DesktopClick {
+  double x = 1;
+  double y = 2;
+  // Left when unspecified.
+  DesktopButton button = 3;
+  // 2 for a double click; 1 when zero.
+  uint32 count = 4;
+  // Keys held meanwhile, as in DesktopKey.
+  repeated string modifiers = 5;
+}
+
+// Presses a button at one place and releases it at another.
+message DesktopDrag {
+  double from_x = 1;
+  double from_y = 2;
+  double to_x = 3;
+  double to_y = 4;
+  DesktopButton button = 5;
+}
+
+// One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
+// Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+message DesktopKey {
+  string key = 1;
+  // Held with it: Shift, Control, Alt, Meta (Command on a Mac, the Windows key elsewhere).
+  repeated string modifiers = 2;
+  enum Action {
+    // Down and up again.
+    ACTION_PRESS = 0;
+    ACTION_DOWN = 1;
+    ACTION_UP = 2;
+  }
+  Action action = 3;
+}
+
+// Types text as it is, whatever the keyboard layout.
+message DesktopType {
+  string text = 1;
+}
+
+// Turns the wheel at a place, in lines: positive dy scrolls down, positive dx right.
+message DesktopScroll {
+  double x = 1;
+  double y = 2;
+  double dx = 3;
+  double dy = 4;
+}

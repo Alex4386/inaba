@@ -56,6 +56,9 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 	if rpc.May(ctx, rpc.PermRestart) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
 	}
+	if h.NoSelfUpdate != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, h.NoSelfUpdate)
+	}
 	now := version.String()
 	channel, err := upgradeChannel(req, now)
 	if err != nil {
@@ -95,6 +98,9 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 func (h *Host) CheckUpgrade(ctx context.Context, req *inabav1.UpgradeHostRequest) (*inabav1.CheckUpgradeResponse, error) {
 	if rpc.May(ctx, rpc.PermRestart) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
+	}
+	if h.NoSelfUpdate != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, h.NoSelfUpdate)
 	}
 	now := version.String()
 	channel, err := upgradeChannel(req, now)

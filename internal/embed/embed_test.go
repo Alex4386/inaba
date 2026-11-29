@@ -1,0 +1,285 @@
+package embed
+
+import (
+	"context"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/config"
+	"github.com/Alex4386/inaba/internal/control"
+	"github.com/Alex4386/inaba/internal/desktop"
+	"github.com/Alex4386/inaba/internal/hostrun"
+	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/testdir"
+)
+
+func status(t *testing.T, b []byte) *inabav1.EmbedStatus {
+	t.Helper()
+	st := &inabav1.EmbedStatus{}
+	if err := proto.Unmarshal(b, st); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// waitState waits until the library says it is in state.
+func waitState(t *testing.T, l *Lib, want inabav1.EmbedState) *inabav1.EmbedStatus {
+	t.Helper()
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		st := status(t, l.Status())
+		if st.State == want {
+			return st
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("state %v, want %v (%s)", st.State, want, st.Error)
+		}
+	}
+}
+
+func config_(t *testing.T, dir string) []byte {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: dir, Listen: "127.0.0.1:" + strconv.Itoa(port)})
+	return b
+}
+
+// The host starts, says so through the state callback, stops when told, and starts again;
+// a restart asked of it is left to the program that carries it.
+func TestStartStopAndRestart(t *testing.T) {
+	dir := testdir.New(t)
+	var mu sync.Mutex
+	var seen []inabav1.EmbedState
+	l := &Lib{OnState: func(b []byte) {
+		mu.Lock()
+		seen = append(seen, status(t, b).State)
+		mu.Unlock()
+	}}
+	cfg := config_(t, dir)
+	if err := l.Start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Start(cfg); err == nil {
+		t.Fatal("a second start of a running host went through")
+	}
+	if st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_RUNNING); st.Version == "" {
+		t.Fatalf("status: %v", st)
+	}
+	l.Stop()
+	if st := status(t, l.Status()); st.State != inabav1.EmbedState_EMBED_STATE_STOPPED {
+		t.Fatalf("after stop: %v", st)
+	}
+	l.Stop() // one not running is left alone
+
+	if err := l.Start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, l, inabav1.EmbedState_EMBED_STATE_RUNNING)
+	socket := config.SocketPath(filepath.Join(dir, "inaba.db"))
+	system := inabav1connect.NewSystemServiceClient(connect.NewClient(control.Dial(socket)))
+	if _, err := system.UpgradeHost(context.Background(), &inabav1.UpgradeHostRequest{}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("a host in an app updated itself: %v", err)
+	}
+	if _, err := system.RestartHost(context.Background(), &inabav1.RestartHostRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, l, inabav1.EmbedState_EMBED_STATE_RESTART)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) < 4 || seen[0] != inabav1.EmbedState_EMBED_STATE_STARTING || seen[len(seen)-1] != inabav1.EmbedState_EMBED_STATE_RESTART {
+		t.Fatalf("states told: %v", seen)
+	}
+}
+
+func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
+	l := &Lib{}
+	for _, cfg := range []*inabav1.EmbedConfig{{}, {DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}} {
+		b, _ := proto.Marshal(cfg)
+		if err := l.Start(b); err == nil {
+			t.Errorf("%v started", cfg)
+		}
+	}
+	if err := l.Start([]byte{0xff, 0xff}); err == nil {
+		t.Error("bytes that are no message started")
+	}
+	// No token, no sign-in, nothing to listen on.
+	b, _ := proto.Marshal(&inabav1.EmbedConfig{DataDir: testdir.New(t)})
+	if err := l.Start(b); err != nil {
+		t.Fatal(err)
+	}
+	if st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_FAILED); !st.SignedOut {
+		t.Fatalf("status: %v", st)
+	}
+}
+
+// fakeServer approves a sign-in on its second poll.
+type fakeServer struct {
+	inabav1connect.UnimplementedHostServiceHandler
+	polls atomic.Int32
+}
+
+func (f *fakeServer) StartHostLogin(_ context.Context, req *inabav1.StartHostLoginRequest) (*inabav1.StartHostLoginResponse, error) {
+	return &inabav1.StartHostLoginResponse{DeviceCode: "dev", UserCode: "ABCD-EFGH", VerificationUriComplete: "/ui/device?code=ABCD-EFGH", IntervalSeconds: 2, ExpiresAt: timestamppb.New(time.Now().Add(time.Minute))}, nil
+}
+
+func (f *fakeServer) PollHostLogin(_ context.Context, req *inabav1.PollHostLoginRequest) (*inabav1.PollHostLoginResponse, error) {
+	if f.polls.Add(1) < 2 {
+		return &inabav1.PollHostLoginResponse{Pending: true}, nil
+	}
+	return &inabav1.PollHostLoginResponse{RefreshToken: "refresh", Host: &inabav1.Host{Id: "h1", Name: "mini"}}, nil
+}
+
+func TestLoginSavesTheSignIn(t *testing.T) {
+	server := connect.NewServer()
+	inabav1connect.RegisterHostServiceHandler(server, &fakeServer{})
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	dir := t.TempDir()
+	l := &Lib{}
+	ctx := context.Background()
+	req, _ := proto.Marshal(&inabav1.EmbedLoginRequest{Server: srv.URL, DataDir: dir, Name: "mini"})
+	b, err := l.LoginBegin(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun := &inabav1.EmbedLogin{}
+	if err := proto.Unmarshal(b, begun); err != nil || begun.UserCode != "ABCD-EFGH" || begun.VerificationUri != srv.URL+"/ui/device?code=ABCD-EFGH" || begun.IntervalSeconds != 2 {
+		t.Fatalf("begun: %v %v", begun, err)
+	}
+	if _, err := l.LoginPoll(ctx, "other"); err == nil {
+		t.Fatal("a code never begun was polled")
+	}
+	for i, pending := range []bool{true, false} {
+		b, err := l.LoginPoll(ctx, begun.DeviceCode)
+		res := &inabav1.EmbedLoginResult{}
+		if err != nil || proto.Unmarshal(b, res) != nil || res.Pending != pending {
+			t.Fatalf("poll %d: %v %v", i, res, err)
+		}
+	}
+	creds, err := hostrun.LoadCredentials(filepath.Join(dir, "inaba.db"))
+	if err != nil || creds.RefreshToken != "refresh" || creds.HostName != "mini" || creds.Server != srv.URL {
+		t.Fatalf("saved: %v %v", creds, err)
+	}
+	if fi, err := os.Stat(hostrun.CredentialsPath(filepath.Join(dir, "inaba.db"))); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("the sign-in's file: %v %v", fi, err)
+	}
+}
+
+func TestLogLinesAreSerialized(t *testing.T) {
+	was := slog.Default()
+	defer slog.SetDefault(was)
+	var got []*inabav1.EmbedLog
+	LogTo(func(b []byte) {
+		line := &inabav1.EmbedLog{}
+		if proto.Unmarshal(b, line) == nil {
+			got = append(got, line)
+		}
+	})
+	slog.Debug("hidden")
+	slog.With("module", "devices").WithGroup("hub").Warn("stopped", "port", 12)
+	if len(got) != 1 || got[0].Level != "WARN" || got[0].Message != "stopped" || got[0].Attrs["module"] != "devices" || got[0].Attrs["hub.port"] != "12" || got[0].TimeUnixMs == 0 {
+		t.Fatalf("lines: %v", got)
+	}
+}
+
+// A provider across the boundary answers calls by number, later and from another
+// goroutine, and its frames reach the display's capture alone.
+func TestRemoteDesktop(t *testing.T) {
+	var r *Remote
+	var ops []int32
+	var mu sync.Mutex
+	r = &Remote{Call: func(id uint64, op int32, req []byte) {
+		mu.Lock()
+		ops = append(ops, op)
+		mu.Unlock()
+		go func() {
+			switch op {
+			case OpDisplays:
+				b, _ := proto.Marshal(&inabav1.DesktopDisplays{Displays: []*inabav1.DesktopDisplay{{Id: 1, Width: 3840, Height: 2160, Scale: 2, Primary: true}}})
+				r.Reply(id, b, "")
+			case OpInput:
+				in := &inabav1.DesktopInput{}
+				if proto.Unmarshal(req, in) != nil || in.GetClick().GetX() != 10 {
+					r.Reply(id, nil, "not the click sent")
+					return
+				}
+				r.Reply(id, nil, "")
+				r.Reply(id, nil, "a second answer is dropped")
+			case OpPermissions:
+				r.Reply(id, nil, "the app is not allowed to look")
+			default:
+				r.Reply(id, nil, "")
+			}
+		}()
+	}}
+	ctx := context.Background()
+	displays, err := r.Displays(ctx)
+	if err != nil || len(displays) != 1 || displays[0].Width != 3840 {
+		t.Fatalf("displays: %v %v", displays, err)
+	}
+	if err := r.Input(ctx, &inabav1.DesktopInput{DisplayId: 1, Event: &inabav1.DesktopInput_Click{Click: &inabav1.DesktopClick{X: 10, Y: 20}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Permissions(ctx); err == nil || err.Error() != "the app is not allowed to look" {
+		t.Fatalf("a failed call: %v", err)
+	}
+
+	capture, stop := context.WithCancel(ctx)
+	var frames atomic.Int32
+	done := make(chan error, 1)
+	go func() {
+		done <- r.Capture(capture, &inabav1.DesktopCaptureStart{DisplayId: 1}, func(f *desktop.Frame) { frames.Add(1) })
+	}()
+	for deadline := time.Now().Add(5 * time.Second); frames.Load() == 0 && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		r.Frame(&desktop.Frame{DisplayID: 1, Width: 2, Height: 1, Stride: 8, Data: make([]byte, 8)})
+		r.Frame(&desktop.Frame{DisplayID: 2})
+	}
+	if err := r.Capture(ctx, &inabav1.DesktopCaptureStart{DisplayId: 1}, func(*desktop.Frame) {}); err == nil {
+		t.Fatal("a display was captured twice at once")
+	}
+	stop()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	n := frames.Load()
+	r.Frame(&desktop.Frame{DisplayID: 1})
+	if n == 0 || frames.Load() != n {
+		t.Fatalf("frames: %d then %d", n, frames.Load())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(ops) != 5 || ops[3] != OpCaptureStart || ops[4] != OpCaptureStop {
+		t.Fatalf("calls: %v", ops)
+	}
+
+	// An answer that never comes fails the call rather than hold it for good.
+	callTimeout = 50 * time.Millisecond
+	defer func() { callTimeout = 30 * time.Second }()
+	silent := &Remote{Call: func(uint64, int32, []byte) {}}
+	if _, err := silent.Displays(ctx); err == nil {
+		t.Fatal("a call with no answer returned")
+	}
+}
