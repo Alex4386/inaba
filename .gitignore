@@ -1,4 +1,7 @@
 /bin/
+# What `go build ./cmd/...` leaves in the repository's root.
+/inaba
+/inaba-server
 /build/
 /web/node_modules/
 # Built by `make web`; only the placeholder is tracked so the embed compiles without it.

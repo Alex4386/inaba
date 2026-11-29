@@ -19,6 +19,7 @@ enum Setup {
         if host.status.signedOut { s.append(.signIn) }
         if !access.capture { s.append(.screen) }
         if !access.input { s.append(.control) }
+        Tools.shared.refresh()
         if Tools.shared.missing, !UserDefaults.standard.bool(forKey: "setup.tools") { s.append(.tools) }
         return s + [.finish]
     }

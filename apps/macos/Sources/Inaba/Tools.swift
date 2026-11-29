@@ -30,7 +30,8 @@ final class Tools {
 
     var missing: Bool { items.contains { $0.path == nil } }
 
-    private init() { refresh() }
+    // Nothing runs here: Tools.shared is reached while the app starts, and refresh runs programs.
+    private init() {}
 
     // MARK: The host's environment
 
@@ -223,11 +224,15 @@ func run(_ exe: String, _ args: [String], timeout: TimeInterval) -> String? {
     p.standardOutput = out
     p.standardError = FileHandle.nullDevice
     p.standardInput = FileHandle.nullDevice
+    // Not waitUntilExit: it runs the current run loop, so on the main thread other work (the
+    // app's start) would run in the middle of whatever called this.
+    let exited = DispatchSemaphore(value: 0)
+    p.terminationHandler = { _ in exited.signal() }
     do { try p.run() } catch { return nil }
     let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
     DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
     let data = out.fileHandleForReading.readDataToEndOfFile()
-    p.waitUntilExit()
+    exited.wait()
     killer.cancel()
     return p.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
 }
