@@ -933,6 +933,9 @@ const en = {
   "chat.asks": "The agent asks to: {title}",
   "chat.answered": "Answered: {answer}",
   "chat.cancelled": "cancelled",
+  "form.submit": "Submit",
+  "form.skip": "Skip",
+  "form.skipped": "skipped",
 
   "empty.loading": "Loading…",
   "empty.firstHost": "Add your first host",
@@ -2232,6 +2235,9 @@ const ko: Record<MessageKey, string> = {
   "chat.asks": "에이전트의 요청: {title}",
   "chat.answered": "응답: {answer}",
   "chat.cancelled": "취소됨",
+  "form.submit": "보내기",
+  "form.skip": "건너뛰기",
+  "form.skipped": "건너뜀",
 
   "empty.loading": "불러오는 중…",
   "empty.firstHost": "첫 호스트를 추가하세요",

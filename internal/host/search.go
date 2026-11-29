@@ -200,7 +200,7 @@ func indexEvents(tx *gorm.DB, st *searchState, evs []*inabav1.Event) error {
 			if err = end(); err == nil {
 				err = tx.Exec("DELETE FROM search_messages WHERE thread_id = ? AND seq >= ?", st.ThreadID, p.Rewound.ToSeq).Error
 			}
-		case *inabav1.Event_ProviderChanged, *inabav1.Event_ToolCall, *inabav1.Event_PermissionRequest, *inabav1.Event_TurnStarted,
+		case *inabav1.Event_ProviderChanged, *inabav1.Event_ToolCall, *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest, *inabav1.Event_TurnStarted,
 			*inabav1.Event_TurnEnded, *inabav1.Event_Plan, *inabav1.Event_TurnChanges, *inabav1.Event_ModeChanged, *inabav1.Event_Raw:
 			// Each shows something of its own after the text.
 			err = end()

@@ -112,7 +112,7 @@ type Session interface {
 	Prompt(ctx context.Context, p Prompt) (stopReason string, err error)
 	// Interrupt asks the running turn to stop; Prompt then returns.
 	Interrupt(ctx context.Context) error
-	// Respond answers a PermissionRequest. An empty optionID cancels it.
+	// Respond answers a PermissionRequest, or a FormRequest without content. An empty optionID cancels it.
 	Respond(ctx context.Context, requestID, optionID string) error
 	Close() error
 }
@@ -129,6 +129,12 @@ type TurnUsageReporter interface {
 	// LastTurnUsage is the usage of the turn the last Prompt call ran, read after it
 	// returns; nil when the agent did not say.
 	LastTurnUsage() *inabav1.TurnUsage
+}
+
+// FormAnswerer is a Session that asks the person with forms (FormRequest events); AnswerForm
+// answers one with what it was filled in with. Respond answers it without content.
+type FormAnswerer interface {
+	AnswerForm(ctx context.Context, requestID, optionID string, content *structpb.Struct) error
 }
 
 // RawCaller sends a request of the agent's own protocol, for features inaba has no

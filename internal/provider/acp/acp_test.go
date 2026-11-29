@@ -17,6 +17,8 @@ import (
 
 	sdk "github.com/coder/acp-go-sdk"
 
+	"google.golang.org/protobuf/types/known/structpb"
+
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -387,7 +389,7 @@ func TestImportingASession(t *testing.T) {
 func TestImportingALongSession(t *testing.T) {
 	const updates = 3000
 	var n atomic.Int64
-	s := &session{emit: func(*inabav1.Event) { n.Add(1) }, pending: map[string]chan string{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
+	s := &session{emit: func(*inabav1.Event) { n.Add(1) }, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
 	toAgent, fromClient := io.Pipe()
 	fromAgent, toClient := io.Pipe()
 	s.conn = sdk.NewClientSideConnection(client{s}, fromClient, s.tasksOut(fromAgent))
@@ -470,4 +472,62 @@ func conversation(t *testing.T, rec *recorder) string {
 		}
 	}
 	return strings.Join(said, "|")
+}
+
+// A form the agent asks to fill in becomes a FormRequest; accepted answers, a decline and a cancel go back as such.
+func TestForm(t *testing.T) {
+	rec := &recorder{notify: make(chan struct{}, 1)}
+	ctx := context.Background()
+	sess, err := fakeProvider(t).Open(ctx, providerConfig(t, ""), rec.emit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	done := make(chan error, 1)
+	go func() {
+		_, err := sess.Prompt(ctx, provider.Prompt{Text: "ask"})
+		done <- err
+	}()
+	seen := map[string]bool{}
+	next := func() *inabav1.FormRequest {
+		r := rec.waitFor(t, func(e *inabav1.Event) bool {
+			return e.GetFormRequest() != nil && !seen[e.GetFormRequest().RequestId]
+		}).GetFormRequest()
+		seen[r.RequestId] = true
+		return r
+	}
+	first := next()
+	if first.Message != "Which one?" || first.Schema.GetFields()["properties"].GetStructValue().GetFields()["question_0"] == nil {
+		t.Fatalf("form = %v", first)
+	}
+	answers, _ := structpb.NewStruct(map[string]any{"question_0": "B", "question_0_custom": "because"})
+	if err := sess.(provider.FormAnswerer).AnswerForm(ctx, first.RequestId, "accept", answers); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.Respond(ctx, next().RequestId, "decline"); err != nil {
+		t.Fatal(err)
+	}
+	if err := sess.Respond(ctx, next().RequestId, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	var text string
+	var resolved []string
+	rec.mu.Lock()
+	for _, e := range rec.events {
+		text += e.GetTextDelta().GetText()
+		if r := e.GetPermissionResolved(); r != nil {
+			resolved = append(resolved, r.OptionId+":"+r.GetContent().GetFields()["question_0"].GetStringValue())
+		}
+	}
+	rec.mu.Unlock()
+	want := `accept={"action":"accept","content":{"question_0":"B","question_0_custom":"because"}};decline={"action":"decline"};cancel={"action":"cancel"};`
+	if text != want {
+		t.Fatalf("the agent got %s", text)
+	}
+	if strings.Join(resolved, ",") != "accept:B,decline:,:" {
+		t.Fatalf("resolved %v", resolved)
+	}
 }

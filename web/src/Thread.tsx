@@ -64,7 +64,7 @@ import {
   ThreadSchema,
   ThreadStatus,
 } from "./gen/inaba/v1/host_pb";
-import { equals } from "@bufbuild/protobuf";
+import { equals, type JsonObject } from "@bufbuild/protobuf";
 import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { needsRead, withEvents } from "@/lib/thread-meta";
@@ -90,6 +90,7 @@ import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/reui/badge";
 import { ProjectIcon, threadFailed, threadName, threadState, threadWorking } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
+import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -970,7 +971,7 @@ function keyed(list: Block[]): [string, Block][] {
   let n = 0;
   const used = new Set<string>();
   return list.map((b) => {
-    const own = "work" in b ? `s${b.turn.seq}` : "seq" in b ? `s${b.seq}` : b.type === "tool" ? `t${b.id}` : b.type === "permission" ? `p${b.requestId}` : undefined;
+    const own = "work" in b ? `s${b.turn.seq}` : "seq" in b ? `s${b.seq}` : b.type === "tool" ? `t${b.id}` : b.type === "permission" || b.type === "form" ? `p${b.requestId}` : undefined;
     // A provider reusing an id is no reason to break the list.
     if (own && !used.has(own)) return used.add(own), (mark = own), (n = 0), [own, b];
     return [`${mark}+${++n}`, b];
@@ -1859,9 +1860,9 @@ function Chat({
   };
 
   // Transcript rows are memoized, so what they are handed stays the same and reaches this render's state through a ref.
-  const row = useRef({ respond: (_requestId: string, _optionId: string): unknown => undefined, fork: (_seq: bigint) => {}, changes: onTurnChanges });
+  const row = useRef({ respond: (_requestId: string, _optionId: string, _content?: JsonObject): unknown => undefined, fork: (_seq: bigint) => {}, changes: onTurnChanges });
   row.current = {
-    respond: (requestId, optionId) => run(link.threads.respond({ threadId, requestId, optionId })),
+    respond: (requestId, optionId, content) => run(link.threads.respond({ threadId, requestId, optionId, content })),
     fork: (seq) =>
       makeThread(t("fork.working"), () =>
         link.threads.forkThread({ threadId, seq, title: t("fork.name", { name: threadName(thread) }) }).then((fork) => {
@@ -1871,7 +1872,7 @@ function Chat({
       ),
     changes: onTurnChanges,
   };
-  const respond = useCallback((requestId: string, optionId: string) => row.current.respond(requestId, optionId), []);
+  const respond = useCallback((requestId: string, optionId: string, content?: JsonObject) => row.current.respond(requestId, optionId, content), []);
   const fork = useCallback((seq: bigint) => row.current.fork(seq), []);
   const changes = useCallback((c: TurnScope) => row.current.changes?.(c), []);
   const loadAttachment = useCallback(
@@ -2441,7 +2442,7 @@ const ItemView = memo(function ItemView({
   names?: Record<string, string>;
   item: Item;
   /** Answers the agent's questions; without it, as for a watcher, they are shown but not answered. */
-  respond?: (requestId: string, optionId: string) => unknown;
+  respond?: (requestId: string, optionId: string, content?: JsonObject) => unknown;
   /** A step inside a turn's work log, shown without message actions. */
   inWorkLog?: boolean;
   /** Opens the diff of a turn's changes. */
@@ -2550,6 +2551,8 @@ const ItemView = memo(function ItemView({
           )}
         </Row>
       );
+    case "form":
+      return <FormRequestView item={item} respond={respond} />;
     case "changes":
       return (
         <button type="button" className="hover:bg-muted -mx-2 rounded-md px-2 text-left" onClick={() => onChanges?.(item)}>

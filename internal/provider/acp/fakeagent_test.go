@@ -21,6 +21,8 @@ type fakeAgentImpl struct {
 	mcp []string
 	// The instructions the client added to the session's, if any.
 	system string
+	// Whether the client said it fills in forms.
+	forms bool
 }
 
 func fakeAgent() {
@@ -45,7 +47,8 @@ func fakeOptions(model string, fast bool) []sdk.SessionConfigOption {
 	}
 }
 
-func (a *fakeAgentImpl) Initialize(context.Context, sdk.InitializeRequest) (sdk.InitializeResponse, error) {
+func (a *fakeAgentImpl) Initialize(_ context.Context, req sdk.InitializeRequest) (sdk.InitializeResponse, error) {
+	a.forms = req.ClientCapabilities.Elicitation != nil && req.ClientCapabilities.Elicitation.Form != nil
 	return sdk.InitializeResponse{
 		ProtocolVersion:   sdk.ProtocolVersionNumber,
 		AgentCapabilities: sdk.AgentCapabilities{LoadSession: true, PromptCapabilities: sdk.PromptCapabilities{Image: true}, McpCapabilities: sdk.McpCapabilities{Http: true}, SessionCapabilities: sdk.SessionCapabilities{SystemPrompt: &sdk.SessionSystemPromptCapabilities{}, List: &sdk.SessionListCapabilities{}}},
@@ -143,6 +146,25 @@ func (a *fakeAgentImpl) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.
 		a.mu.Lock()
 		a.update(sdk.UpdateAgentMessageText("mcp: " + strings.Join(a.mcp, "; ")))
 		a.mu.Unlock()
+		return done, nil
+	case "ask":
+		// Asks as the Claude adapter asks AskUserQuestion, and says what came back.
+		if !a.forms {
+			a.update(sdk.UpdateAgentMessageText("no forms"))
+			return done, nil
+		}
+		var form sdk.CreateElicitationForm
+		if err := json.Unmarshal([]byte(`{"mode":"form","sessionId":"s1","message":"Which one?","requestedSchema":{"type":"object","properties":{"question_0":{"type":"string","oneOf":[{"const":"A","title":"A"},{"const":"B","title":"B"}]},"question_0_custom":{"type":"string","title":"Other"}}}}`), &form); err != nil {
+			return sdk.PromptResponse{}, err
+		}
+		for _, want := range []string{"accept", "decline", "cancel"} {
+			res, err := a.conn.CreateElicitation(ctx, sdk.CreateElicitationRequest{Form: &form})
+			if err != nil {
+				return sdk.PromptResponse{}, err
+			}
+			got, _ := json.Marshal(res)
+			a.update(sdk.UpdateAgentMessageText(want + "=" + string(got) + ";"))
+		}
 		return done, nil
 	case "plan":
 		step := func(first, second sdk.PlanEntryStatus) {

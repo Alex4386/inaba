@@ -6375,6 +6375,8 @@ components:
                     $ref: '#/components/schemas/ThreadTitle'
                 provider_changed:
                     $ref: '#/components/schemas/ProviderChanged'
+                form_request:
+                    $ref: '#/components/schemas/FormRequest'
         FinishPasskeyLoginRequest:
             type: object
             properties:
@@ -6402,6 +6404,22 @@ components:
                 title:
                     type: string
                     description: Defaults to the original's.
+        FormRequest:
+            type: object
+            properties:
+                request_id:
+                    type: string
+                message:
+                    type: string
+                schema:
+                    type: object
+                    description: |-
+                        A JSON Schema object of flat properties: strings (oneOf for a pick), arrays of
+                         strings (items.anyOf for several picks), numbers and booleans.
+            description: |-
+                The agent asks the person to fill in a form, such as its questions with options to pick
+                 (an ACP form elicitation). Answered with Respond: option_id accept with content, decline,
+                 or empty to cancel; settled by a PermissionResolved.
         GetConfigResponse:
             type: object
             properties:
@@ -7418,7 +7436,10 @@ components:
                     type: string
                 option_id:
                     type: string
-                    description: Empty when the request was cancelled.
+                    description: 'Empty when the request was cancelled. For a FormRequest: accept or decline.'
+                content:
+                    type: object
+                    description: What a FormRequest was answered with, when accepted.
         Plan:
             type: object
             properties:
@@ -7820,7 +7841,10 @@ components:
                     type: string
                 option_id:
                     type: string
-                    description: Leave empty to cancel the request.
+                    description: 'Leave empty to cancel the request. For a FormRequest: accept or decline.'
+                content:
+                    type: object
+                    description: A FormRequest's answers, by property, when accepted.
         RespondResponse:
             type: object
             properties: {}

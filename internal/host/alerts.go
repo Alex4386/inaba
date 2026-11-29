@@ -37,7 +37,7 @@ func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, 
 		}
 	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
-		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil
+		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
 			return
@@ -85,7 +85,7 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 			// Cut short by a restart and going on by itself; it has not finished.
 			return nil
 		}
-	case te.Event.GetPermissionRequest() != nil:
+	case te.Event.GetPermissionRequest() != nil, te.Event.GetFormRequest() != nil:
 		al.Event = "input.needed"
 	default:
 		return nil

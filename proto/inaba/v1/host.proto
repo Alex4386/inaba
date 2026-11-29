@@ -249,6 +249,7 @@ message Event {
     LayoutChanged layout_changed = 25;
     ThreadTitle thread_title = 26;
     ProviderChanged provider_changed = 27;
+    FormRequest form_request = 28;
   }
 }
 
@@ -401,8 +402,21 @@ message PermissionRequest {
 
 message PermissionResolved {
   string request_id = 1;
-  // Empty when the request was cancelled.
+  // Empty when the request was cancelled. For a FormRequest: accept or decline.
   string option_id = 2;
+  // What a FormRequest was answered with, when accepted.
+  google.protobuf.Struct content = 3;
+}
+
+// The agent asks the person to fill in a form, such as its questions with options to pick
+// (an ACP form elicitation). Answered with Respond: option_id accept with content, decline,
+// or empty to cancel; settled by a PermissionResolved.
+message FormRequest {
+  string request_id = 1;
+  string message = 2;
+  // A JSON Schema object of flat properties: strings (oneOf for a pick), arrays of
+  // strings (items.anyOf for several picks), numbers and booleans.
+  google.protobuf.Struct schema = 3;
 }
 
 message TurnStarted {}
@@ -801,8 +815,10 @@ message InterruptResponse {}
 message RespondRequest {
   string thread_id = 1;
   string request_id = 2;
-  // Leave empty to cancel the request.
+  // Leave empty to cancel the request. For a FormRequest: accept or decline.
   string option_id = 3;
+  // A FormRequest's answers, by property, when accepted.
+  google.protobuf.Struct content = 4;
 }
 message RespondResponse {}
 

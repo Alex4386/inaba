@@ -33,6 +33,7 @@ function change(thread: Thread, { payload: p }: Event): Partial<Thread> | undefi
     case "turnEnded":
       return { status: ThreadStatus.IDLE, activity: "", lastTurnFailed: p.value.error !== "" };
     case "permissionRequest":
+    case "formRequest":
       return { status: ThreadStatus.WAITING };
     case "permissionResolved":
       return thread.status === ThreadStatus.WAITING ? { status: ThreadStatus.RUNNING } : undefined;

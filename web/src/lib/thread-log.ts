@@ -1,5 +1,5 @@
 // How a thread's events become what the thread view shows.
-import { toJson } from "@bufbuild/protobuf";
+import { type JsonObject, toJson } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { type Attachment, type Event, type Plan_Entry, type PermissionRequest_Option, TextDelta_Kind, ThreadMode, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
 import type { MessageKey } from "@/lib/i18n";
@@ -17,6 +17,8 @@ export type Item =
   // agents are those of a background workflow the call started, such as an ultracode run.
   | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[] }
   | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string }
+  /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled. */
+  | { type: "form"; requestId: string; message: string; schema: JsonObject; answer?: string; content?: JsonObject }
   | { type: "raw"; method: string; json: string }
   // What a turn changed in the folder, as the two snapshots around it.
   | { type: "changes"; before: string; after: string; files: number; additions: number; deletions: number }
@@ -103,9 +105,14 @@ export function apply(log: Log, event: Event): Log {
     case "permissionRequest":
       items.push({ type: "permission", requestId: p.value.requestId, title: p.value.title, options: p.value.options });
       break;
+    case "formRequest":
+      items.push({ type: "form", requestId: p.value.requestId, message: p.value.message, schema: p.value.schema ?? {} });
+      break;
     case "permissionResolved": {
-      const i = items.findIndex((it) => it.type === "permission" && it.requestId === p.value.requestId);
-      if (i >= 0) items[i] = { ...(items[i] as Extract<Item, { type: "permission" }>), answer: p.value.optionId || "cancelled" };
+      const i = items.findIndex((it) => (it.type === "permission" || it.type === "form") && it.requestId === p.value.requestId);
+      const it = items[i];
+      if (it?.type === "permission") items[i] = { ...it, answer: p.value.optionId || "cancelled" };
+      else if (it?.type === "form") items[i] = { ...it, answer: p.value.optionId || "cancelled", content: p.value.content };
       break;
     }
     case "turnStarted":

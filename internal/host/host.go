@@ -261,7 +261,7 @@ func (t *thread) emit(e *inabav1.Event) {
 		if len(p.ToolCall.Agents) > 0 && !t.copying {
 			t.meta.BackgroundAgents = t.countBackground(p.ToolCall.Id, p.ToolCall.Agents)
 		}
-	case *inabav1.Event_PermissionRequest:
+	case *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest:
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_WAITING
 	case *inabav1.Event_PermissionResolved:
 		if t.meta.Status == inabav1.ThreadStatus_THREAD_STATUS_WAITING {
@@ -304,7 +304,7 @@ func (t *thread) emit(e *inabav1.Event) {
 func activity(e *inabav1.Event) bool {
 	switch e.Payload.(type) {
 	case *inabav1.Event_UserMessage, *inabav1.Event_TextDelta, *inabav1.Event_ToolCall, *inabav1.Event_Plan,
-		*inabav1.Event_PermissionRequest, *inabav1.Event_PermissionResolved,
+		*inabav1.Event_PermissionRequest, *inabav1.Event_PermissionResolved, *inabav1.Event_FormRequest,
 		*inabav1.Event_TurnStarted, *inabav1.Event_TurnEnded, *inabav1.Event_TurnChanges, *inabav1.Event_Rewound:
 		return true
 	}
@@ -1424,7 +1424,11 @@ func (h *Host) Respond(ctx context.Context, req *inabav1.RespondRequest) (*inaba
 	if err != nil {
 		return nil, err
 	}
-	if err := sess.Respond(ctx, req.RequestId, req.OptionId); err != nil {
+	respond := sess.Respond
+	if f, ok := sess.(provider.FormAnswerer); ok && req.Content != nil {
+		respond = func(ctx context.Context, id, option string) error { return f.AnswerForm(ctx, id, option, req.Content) }
+	}
+	if err := respond(ctx, req.RequestId, req.OptionId); err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err.Error())
 	}
 	return &inabav1.RespondResponse{}, nil

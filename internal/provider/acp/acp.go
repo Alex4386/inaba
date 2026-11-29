@@ -83,7 +83,7 @@ type session struct {
 	skipping bool
 	inSaid   bool
 	said     strings.Builder
-	pending  map[string]chan string
+	pending  map[string]chan answer
 	// modes is set for an agent that offers session modes but no config options.
 	modes *sdk.SessionModeState
 	// booleans are the config options that are on/off switches, by id.
@@ -155,7 +155,7 @@ func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
-	s := &session{cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan string{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
+	s := &session{cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
 	s.conn = sdk.NewClientSideConnection(client{s}, stdin, s.tasksOut(stdout))
 	return s, nil
 }
@@ -167,7 +167,9 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 		ClientCapabilities: sdk.ClientCapabilities{
 			// On/off session options are sent only to clients that say they show them.
 			Session: &sdk.ClientSessionCapabilities{ConfigOptions: &sdk.SessionConfigOptionsCapabilities{Boolean: &sdk.BooleanConfigOptionCapabilities{}}},
-			Meta:    airCapabilities,
+			// Forms the agent asks the person to fill in, such as Claude's AskUserQuestion.
+			Elicitation: &sdk.ElicitationCapabilities{Form: &sdk.ElicitationFormCapabilities{}},
+			Meta:        airCapabilities,
 		},
 		ClientInfo: &sdk.Implementation{Name: "inaba", Version: "0"},
 	})
@@ -399,14 +401,25 @@ func (s *session) Interrupt(ctx context.Context) error {
 func (s *session) cancelPending() {
 	s.mu.Lock()
 	pending := s.pending
-	s.pending = map[string]chan string{}
+	s.pending = map[string]chan answer{}
 	s.mu.Unlock()
 	for _, ch := range pending {
-		ch <- ""
+		ch <- answer{}
 	}
 }
 
-func (s *session) Respond(_ context.Context, requestID, optionID string) error {
+// answer is how the person answered a request: the option picked, and for a form what it was filled in with.
+type answer struct {
+	option  string
+	content *structpb.Struct
+}
+
+func (s *session) Respond(ctx context.Context, requestID, optionID string) error {
+	return s.AnswerForm(ctx, requestID, optionID, nil)
+}
+
+// AnswerForm answers a FormRequest, or with no content any request, as Respond does.
+func (s *session) AnswerForm(_ context.Context, requestID, optionID string, content *structpb.Struct) error {
 	s.mu.Lock()
 	ch := s.pending[requestID]
 	delete(s.pending, requestID)
@@ -414,7 +427,7 @@ func (s *session) Respond(_ context.Context, requestID, optionID string) error {
 	if ch == nil {
 		return fmt.Errorf("acp: no pending request %q", requestID)
 	}
-	ch <- optionID
+	ch <- answer{optionID, content}
 	return nil
 }
 
@@ -568,14 +581,20 @@ func rawValue(v any) *structpb.Value {
 	return provider.JSONValue(data)
 }
 
-func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionRequest) sdk.RequestPermissionResponse {
+// await registers a request the person answers with Respond, under a new id.
+func (s *session) await() (string, chan answer) {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	id := hex.EncodeToString(b)
-	ch := make(chan string, 1)
+	ch := make(chan answer, 1)
 	s.mu.Lock()
 	s.pending[id] = ch
 	s.mu.Unlock()
+	return id, ch
+}
+
+func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionRequest) sdk.RequestPermissionResponse {
+	id, ch := s.await()
 
 	title, _ := req.ToolCall.Title.Value()
 	ev := &inabav1.PermissionRequest{RequestId: id, Title: title, Raw: rawValue(req)}
@@ -586,7 +605,8 @@ func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionReq
 
 	var option string
 	select {
-	case option = <-ch:
+	case a := <-ch:
+		option = a.option
 	case <-ctx.Done():
 	}
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: &inabav1.PermissionResolved{RequestId: id, OptionId: option}}})
@@ -594,6 +614,56 @@ func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionReq
 		return sdk.RequestPermissionResponse{Outcome: sdk.NewRequestPermissionOutcomeCancelled()}
 	}
 	return sdk.RequestPermissionResponse{Outcome: sdk.NewRequestPermissionOutcomeSelected(sdk.PermissionOptionId(option))}
+}
+
+// onForm shows the agent's form to the person, as a FormRequest, and returns what they answered.
+func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.CreateElicitationResponse, error) {
+	id, ch := s.await()
+	schema, err := structOf(f.RequestedSchema)
+	if err != nil {
+		return sdk.CreateElicitationResponse{}, err
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: f.Message, Schema: schema}}})
+	var a answer
+	select {
+	case a = <-ch:
+	case <-ctx.Done():
+	}
+	resolved := &inabav1.PermissionResolved{RequestId: id, OptionId: a.option}
+	var res sdk.CreateElicitationResponse
+	switch a.option {
+	case "accept":
+		content := map[string]sdk.ElicitationContentValue{}
+		if a.content != nil {
+			// The person's answers are checked against the schema's kinds of value by the SDK's own decoding.
+			data, err := a.content.MarshalJSON()
+			if err == nil {
+				err = json.Unmarshal(data, &content)
+			}
+			if err != nil {
+				return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams(fmt.Sprintf("the answers do not fit the form: %v", err))
+			}
+		}
+		resolved.Content = a.content
+		res.Accept = &sdk.CreateElicitationAccept{Action: "accept", Content: content}
+	case "decline":
+		res.Decline = &sdk.CreateElicitationDecline{Action: "decline"}
+	default:
+		resolved.OptionId = ""
+		res.Cancel = &sdk.CreateElicitationCancel{Action: "cancel"}
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: resolved}})
+	return res, nil
+}
+
+// structOf is v as a protobuf Struct, through its JSON.
+func structOf(v any) (*structpb.Struct, error) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	out := &structpb.Struct{}
+	return out, out.UnmarshalJSON(data)
 }
 
 // client is what the agent may call on inaba: session updates and permission requests.
@@ -612,8 +682,11 @@ func (c client) RequestPermission(ctx context.Context, req sdk.RequestPermission
 func (client) CompleteElicitation(context.Context, sdk.CompleteElicitationNotification) error {
 	return nil
 }
-func (client) CreateElicitation(context.Context, sdk.CreateElicitationRequest) (sdk.CreateElicitationResponse, error) {
-	return sdk.CreateElicitationResponse{}, sdk.NewMethodNotFound("elicitation/create")
+func (c client) CreateElicitation(ctx context.Context, req sdk.CreateElicitationRequest) (sdk.CreateElicitationResponse, error) {
+	if req.Form == nil {
+		return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only form elicitations are taken")
+	}
+	return c.s.onForm(ctx, *req.Form)
 }
 func (client) ReadTextFile(context.Context, sdk.ReadTextFileRequest) (sdk.ReadTextFileResponse, error) {
 	return sdk.ReadTextFileResponse{}, sdk.NewMethodNotFound("fs/read_text_file")

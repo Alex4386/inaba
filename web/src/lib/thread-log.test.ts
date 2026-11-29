@@ -39,3 +39,14 @@ describe("applyAll", () => {
     expect(applyAll(applyAll(empty, events.slice(0, 5)), events.slice(2))).toEqual(once);
   });
 });
+
+describe("forms", () => {
+  it("shows the agent's form, then what it was answered with", () => {
+    const schema = { type: "object", properties: { question_0: { type: "string", oneOf: [{ const: "A", title: "A" }] } } };
+    const log = applyAll(empty, [
+      create(EventSchema, { seq: 1n, time, payload: { case: "formRequest", value: { requestId: "r", message: "Which?", schema } } }),
+      create(EventSchema, { seq: 2n, time, payload: { case: "permissionResolved", value: { requestId: "r", optionId: "accept", content: { question_0: "A" } } } }),
+    ]);
+    expect(log.items).toEqual([{ type: "form", requestId: "r", message: "Which?", schema, answer: "accept", content: { question_0: "A" } }]);
+  });
+});

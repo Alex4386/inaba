@@ -365,6 +365,11 @@ func (t *tools) turns(id string, n int) ([]turn, error) {
 			if len(out) > 0 {
 				out[len(out)-1].Question = p.PermissionRequest.Title
 			}
+		case *inabav1.Event_FormRequest:
+			open[p.FormRequest.RequestId] = true
+			if len(out) > 0 {
+				out[len(out)-1].Question = p.FormRequest.Message
+			}
 		case *inabav1.Event_PermissionResolved:
 			delete(open, p.PermissionResolved.RequestId)
 			if len(out) > 0 && len(open) == 0 {
