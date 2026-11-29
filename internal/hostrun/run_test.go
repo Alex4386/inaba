@@ -136,3 +136,24 @@ func TestASecondHostOnTheSameDataRefusesFirst(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// A second host on this machine refuses on other data too, while the first holds the lock.
+func TestASecondHostOnThisMachineRefuses(t *testing.T) {
+	o := options(t)
+	o.Lock = filepath.Join(filepath.Dir(o.DataPath), "host.lock")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := start(t, ctx, o)
+	second := options(t)
+	second.Lock = o.Lock
+	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "another inaba host runs on this machine (pid ") {
+		t.Fatalf("second host: %v", err)
+	}
+	cancel()
+	<-done
+	// Once the first has stopped, the lock is free again.
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	done = start(t, ctx2, second)
+	cancel2()
+	<-done
+}
