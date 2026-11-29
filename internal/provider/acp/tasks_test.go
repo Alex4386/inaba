@@ -13,7 +13,8 @@ import (
 func TestBackgroundTasks(t *testing.T) {
 	var got []*inabav1.ToolCall
 	s := &session{emit: func(e *inabav1.Event) { got = append(got, e.GetToolCall()) }}
-	other := `{"jsonrpc":"2.0","method":"session/update","params":{"update":{"sessionUpdate":"agent_message_chunk"}}}` + "\n"
+	// An answer to a request, which the SDK reads.
+	other := `{"jsonrpc":"2.0","id":3,"result":{}}` + "\n"
 	in := other +
 		`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"async_task_spawned","asyncTaskId":"b1","taskType":"local_bash","description":"Install the SDK","toolCallId":"call1"}}}` + "\n" +
 		`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":{"sessionUpdate":"async_task_spawned","asyncTaskId":"w1","taskType":"workflow","toolCallId":"call2"}}}` + "\n" +

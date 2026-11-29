@@ -1,8 +1,12 @@
 package acp
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -378,25 +382,54 @@ func TestImportingASession(t *testing.T) {
 	}
 }
 
-// A long session comes in whole, however slowly its updates are taken: more of them than the
-// SDK queues must not cut the agent off.
+// A long session comes in whole: its replay, written faster than the SDK decodes it, as an agent
+// reading it from a file does, must not overflow the SDK's queue of 1024 and cut the agent off.
 func TestImportingALongSession(t *testing.T) {
-	p := fakeProvider(t)
-	p.Env = append(p.Env, "INABA_FAKE_HISTORY=3000")
+	const updates = 3000
 	var n atomic.Int64
-	cfg := providerConfig(t, "s-old")
-	cfg.Replay = true
-	sess, err := p.Open(context.Background(), cfg, func(*inabav1.Event) {
-		// About as long as a host takes to keep an event.
-		time.Sleep(200 * time.Microsecond)
-		n.Add(1)
-	})
-	if err != nil {
+	s := &session{emit: func(*inabav1.Event) { n.Add(1) }, pending: map[string]chan string{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
+	toAgent, fromClient := io.Pipe()
+	fromAgent, toClient := io.Pipe()
+	s.conn = sdk.NewClientSideConnection(client{s}, fromClient, s.tasksOut(fromAgent))
+	large := strings.Repeat("x", 16<<10)
+	go func() {
+		in := bufio.NewReader(toAgent)
+		for {
+			line, err := in.ReadBytes('\n')
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID     json.RawMessage `json:"id"`
+				Method string          `json:"method"`
+			}
+			_ = json.Unmarshal(line, &req)
+			switch req.Method {
+			case "initialize":
+				fmt.Fprintf(toClient, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}`+"\n", req.ID)
+			case "session/load":
+				var out bytes.Buffer
+				for i := range updates {
+					text := "."
+					if i%10 == 0 {
+						text = large
+					}
+					fmt.Fprintf(&out, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":%q}}}}`+"\n", text)
+				}
+				fmt.Fprintf(&out, `{"jsonrpc":"2.0","id":%s,"result":{}}`+"\n", req.ID)
+				_, _ = toClient.Write(out.Bytes())
+			}
+		}
+	}()
+	defer toClient.Close()
+	if _, err := s.initialize(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.conn.LoadSession(context.Background(), sdk.LoadSessionRequest{SessionId: "s1", Cwd: t.TempDir(), McpServers: []sdk.McpServer{}}); err != nil {
 		t.Fatalf("a long session: %v", err)
 	}
-	defer sess.Close()
-	if n.Load() < 3000 {
-		t.Fatalf("only %d of its updates came in", n.Load())
+	if n.Load() != updates {
+		t.Fatalf("%d of its %d updates came in before the answer", n.Load(), updates)
 	}
 }
 

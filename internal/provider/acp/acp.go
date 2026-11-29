@@ -96,10 +96,6 @@ type session struct {
 	watching map[string]bool
 	// The commands it sent to the background, in the order they started.
 	tasks []*asyncTask
-	// The agent's updates not yet handled, in order; inIdle is closed once they all are, nil while none wait.
-	inMu   sync.Mutex
-	inbox  []sdk.SessionUpdate
-	inIdle chan struct{}
 
 	// closed is closed with the session, ending what watches for it.
 	closed    chan struct{}
@@ -203,8 +199,6 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 		s.replaying, s.importing, s.skip = !bring, bring, cfg.Held
 		s.mu.Unlock()
 		loaded, err := s.conn.LoadSession(ctx, sdk.LoadSessionRequest{SessionId: sdk.SessionId(cfg.NativeSessionID), Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
-		// The replay is handled as a replay before replaying ends.
-		s.settle()
 		s.mu.Lock()
 		s.replaying, s.importing, s.skip, s.skipping, s.inSaid = false, false, 0, false, false
 		s.mu.Unlock()
@@ -222,7 +216,6 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 		// The agent no longer has the session; continue in a new one.
 	}
 	created, err := s.conn.NewSession(ctx, sdk.NewSessionRequest{Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
-	s.settle()
 	if err != nil {
 		return fmt.Errorf("acp: session/new: %w", err)
 	}
@@ -363,8 +356,6 @@ func (s *session) Prompt(ctx context.Context, p provider.Prompt) (string, error)
 		blocks = append(blocks, sdk.ResourceLinkBlock(filepath.Base(f), fileURI(f)))
 	}
 	res, err := s.conn.Prompt(ctx, sdk.PromptRequest{SessionId: s.id, Prompt: blocks})
-	// The turn's last words are out before it is said to have ended.
-	s.settle()
 	s.cancelPending()
 	s.mu.Lock()
 	s.turnUsage = turnUsage(res.Usage)
@@ -609,47 +600,9 @@ func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionReq
 // inaba offers no file system or terminals of its own; the agent uses its own tools.
 type client struct{ s *session }
 
-// SessionUpdate takes an update off the SDK's queue at once, for onUpdate in its turn: the SDK queues
-// at most 1024 and cuts the agent off past that, which a long session's replay, kept event by event,
-// would reach.
 func (c client) SessionUpdate(_ context.Context, n sdk.SessionNotification) error {
-	s := c.s
-	s.inMu.Lock()
-	defer s.inMu.Unlock()
-	s.inbox = append(s.inbox, n.Update)
-	if s.inIdle == nil {
-		s.inIdle = make(chan struct{})
-		go s.drain()
-	}
+	c.s.onUpdate(n.Update)
 	return nil
-}
-
-// drain hands the waiting updates to onUpdate in order, until none wait.
-func (s *session) drain() {
-	for {
-		s.inMu.Lock()
-		if len(s.inbox) == 0 {
-			close(s.inIdle)
-			s.inIdle = nil
-			s.inMu.Unlock()
-			return
-		}
-		u := s.inbox[0]
-		s.inbox = s.inbox[1:]
-		s.inMu.Unlock()
-		s.onUpdate(u)
-	}
-}
-
-// settle waits until every update that came before now has been handled, as the SDK did before
-// answering: what an agent sends before its answer to a request is taken first.
-func (s *session) settle() {
-	s.inMu.Lock()
-	idle := s.inIdle
-	s.inMu.Unlock()
-	if idle != nil {
-		<-idle
-	}
 }
 
 func (c client) RequestPermission(ctx context.Context, req sdk.RequestPermissionRequest) (sdk.RequestPermissionResponse, error) {

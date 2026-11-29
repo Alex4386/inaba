@@ -32,14 +32,18 @@ type asyncTask struct {
 	workflow bool
 }
 
-// tasksOut passes the agent's output on, but for its messages about background tasks.
+// tasksOut passes the agent's output on to the SDK, but for its updates, which it hands to onUpdate
+// itself, one at a time and in order, before reading on. The SDK would queue them, at most 1024, and
+// cut the agent off past that: a long session's replay, read from a file, comes faster than it
+// decodes. Here a slow update holds the agent's writing back instead, and every update before an
+// answer is handled before the SDK sees the answer, as it would have done.
 func (s *session) tasksOut(r io.Reader) io.Reader {
 	pr, pw := io.Pipe()
 	go func() {
 		br := bufio.NewReader(r)
 		for {
 			line, err := br.ReadBytes('\n')
-			if len(line) > 0 && !(bytes.Contains(line, asyncTaskMark) && s.onTask(line)) {
+			if len(line) > 0 && !(bytes.Contains(line, asyncTaskMark) && s.onTask(line)) && !s.onUpdateLine(line) {
 				if _, werr := pw.Write(line); werr != nil {
 					return
 				}
@@ -51,6 +55,26 @@ func (s *session) tasksOut(r io.Reader) io.Reader {
 		}
 	}()
 	return pr
+}
+
+var updateMark = []byte(`"session/update"`)
+
+// onUpdateLine handles a line of the agent's that is a session update, and reports whether it was one.
+// One the SDK does not know is left to it, as before.
+func (s *session) onUpdateLine(line []byte) bool {
+	if !bytes.Contains(line, updateMark) {
+		return false
+	}
+	var n struct {
+		ID     json.RawMessage         `json:"id"`
+		Method string                  `json:"method"`
+		Params sdk.SessionNotification `json:"params"`
+	}
+	if json.Unmarshal(line, &n) != nil || n.ID != nil || n.Method != "session/update" || n.Params.Validate() != nil {
+		return false
+	}
+	s.onUpdate(n.Params.Update)
+	return true
 }
 
 // onTask notes one message about a background task, and reports whether it was one.
