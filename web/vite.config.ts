@@ -18,5 +18,6 @@ export default defineConfig({
     // The app, and the API reference as a page of its own.
     rollupOptions: { input: { main: path.resolve(import.meta.dirname, "index.html"), docs: path.resolve(import.meta.dirname, "docs.html") } },
   },
-  server: { proxy: { "/v1": api, "/hosts": api, "/auth": api, "/openapi.yaml": api, "/docs": api, "^/inaba\\.v1\\..*": api } },
+  // The license and the notices are read from the repository's root.
+  server: { fs: { allow: [".."] }, proxy: { "/v1": api, "/hosts": api, "/auth": api, "/openapi.yaml": api, "/docs": api, "^/inaba\\.v1\\..*": api } },
 });

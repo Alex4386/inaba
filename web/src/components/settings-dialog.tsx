@@ -1,7 +1,8 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { BellIcon, KeyboardIcon, KeyRoundIcon, PaletteIcon, SendIcon, SlidersHorizontalIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import { BellIcon, InfoIcon, KeyboardIcon, KeyRoundIcon, PaletteIcon, SendIcon, SlidersHorizontalIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
 import { toast } from "sonner";
 import { CodeFontPicker, UiFontPicker } from "@/components/font-picker";
+import { AboutPanel } from "@/components/about-panel";
 import { ProfilePanel } from "@/components/profile-panel";
 import { type PushDevice, PushPlatform, type User } from "@/gen/inaba/v1/server_pb";
 import { useTheme } from "next-themes";
@@ -25,7 +26,7 @@ import { disablePush, enablePush, pushSupport, usePushDevices } from "@/lib/push
 import { setAgentLanguage, setChatMap, setNotify, setTerminalFontSize, terminalFontSizes, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize } from "@/lib/settings";
 
 // Hosts, and what each one offers, are set in each host's own settings, from the host switcher.
-export type SettingsSection = "profile" | "general" | "notifications" | "appearance" | "keyboard" | "tokens";
+export type SettingsSection = "profile" | "general" | "notifications" | "appearance" | "keyboard" | "tokens" | "about";
 
 export function SettingsDialog({
   section,
@@ -34,9 +35,12 @@ export function SettingsDialog({
   user,
   onUser,
   host,
+  version,
 }: {
   /** The connected host, whose snoozes are listed under Muted. */
   host?: { link: HostLink; hostName: string };
+  /** The server's version, for About. */
+  version?: string;
   /** The signed-in account, for its profile. */
   user: User;
   onUser: (user: User) => void;
@@ -59,6 +63,7 @@ export function SettingsDialog({
     ["appearance", "settings.appearance", <PaletteIcon />],
     ["keyboard", "keys.title", <KeyboardIcon />],
     ["tokens", "user.apiTokens", <KeyRoundIcon />],
+    ["about", "about.title", <InfoIcon />],
   ];
 
   return (
@@ -158,6 +163,7 @@ export function SettingsDialog({
           )}
           {current === "keyboard" && <KeybindingsPanel />}
           {current === "tokens" && <ApiTokensPanel />}
+          {current === "about" && <AboutPanel version={version} />}
           {current === "profile" && <ProfilePanel user={user} onUser={onUser} />}
         </>
       )}

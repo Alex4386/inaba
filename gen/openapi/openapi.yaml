@@ -6013,6 +6013,9 @@ components:
                 needs_onboarding:
                     type: boolean
                     description: The server has no account yet; it is set up through its onboarding link.
+                version:
+                    type: string
+                    description: The server's own version, as inaba-server --version says it.
         GetGitDiffResponse:
             type: object
             properties:

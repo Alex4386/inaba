@@ -1248,8 +1248,10 @@ type GetConfigResponse struct {
 	IceUrls []string `protobuf:"bytes,3,rep,name=ice_urls,json=iceUrls,proto3" json:"ice_urls,omitempty"`
 	// The server has no account yet; it is set up through its onboarding link.
 	NeedsOnboarding bool `protobuf:"varint,4,opt,name=needs_onboarding,json=needsOnboarding,proto3" json:"needs_onboarding,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The server's own version, as inaba-server --version says it.
+	Version       string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetConfigResponse) Reset() {
@@ -1308,6 +1310,13 @@ func (x *GetConfigResponse) GetNeedsOnboarding() bool {
 		return x.NeedsOnboarding
 	}
 	return false
+}
+
+func (x *GetConfigResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
 }
 
 type OnboardRequest struct {
@@ -7175,12 +7184,13 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\x14DeletePasskeyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15DeletePasskeyResponse\"\x12\n" +
-	"\x10GetConfigRequest\"\x99\x01\n" +
+	"\x10GetConfigRequest\"\xb3\x01\n" +
 	"\x11GetConfigResponse\x12!\n" +
 	"\foidc_enabled\x18\x01 \x01(\bR\voidcEnabled\x12\x1b\n" +
 	"\toidc_name\x18\x02 \x01(\tR\boidcName\x12\x19\n" +
 	"\bice_urls\x18\x03 \x03(\tR\aiceUrls\x12)\n" +
-	"\x10needs_onboarding\x18\x04 \x01(\bR\x0fneedsOnboarding\"^\n" +
+	"\x10needs_onboarding\x18\x04 \x01(\bR\x0fneedsOnboarding\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\"^\n" +
 	"\x0eOnboardRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +

@@ -36,6 +36,7 @@ import (
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/tunnel"
+	"github.com/Alex4386/inaba/internal/version"
 	"github.com/Alex4386/inaba/internal/webui"
 )
 
@@ -415,6 +416,7 @@ func (s *Server) GetConfig(context.Context, *inabav1.GetConfigRequest) (*inabav1
 	}
 	return &inabav1.GetConfigResponse{
 		OidcEnabled: s.oidc != nil, OidcName: s.cfg.OIDC.Name, IceUrls: s.cfg.ICEURLs, NeedsOnboarding: onboarding,
+		Version: version.String(),
 	}, nil
 }
 

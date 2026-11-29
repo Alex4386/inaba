@@ -681,6 +681,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         user={user}
         onUser={onUser}
         host={host && link ? { link, hostName: host.name } : undefined}
+        version={config.version}
       />
       <HostSettingsDialog
         // The listing's copy, so a change made in the dialog shows at once.

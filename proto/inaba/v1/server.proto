@@ -210,6 +210,8 @@ message GetConfigResponse {
   repeated string ice_urls = 3;
   // The server has no account yet; it is set up through its onboarding link.
   bool needs_onboarding = 4;
+  // The server's own version, as inaba-server --version says it.
+  string version = 5;
 }
 
 message OnboardRequest {
