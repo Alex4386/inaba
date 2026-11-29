@@ -1,7 +1,8 @@
 name: Build
 
 # Builds both binaries on each platform's own kind of machine, runs them there, and leaves
-# one archive per platform as an artifact of the run. Release and Nightly call this.
+# one archive per platform, and inaba.app for each Mac, as artifacts of the run. Release and
+# Nightly call this.
 on:
   workflow_call:
     inputs:
@@ -113,4 +114,49 @@ jobs:
           path: |
             out/*.zip
             out/*.tar.gz
+          if-no-files-found: error
+
+  # inaba.app: the host linked in as libinaba (the one place cgo is used) with the CLI inside,
+  # zipped with ditto so the bundle survives. inaba update on a Mac app fetches this one.
+  app:
+    name: inaba.app darwin/${{ matrix.arch }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: macos-15-intel }
+          - { arch: arm64, runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ inputs.version }}
+      NAME: inaba-app_${{ inputs.label }}_darwin_${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: internal/webui/dist
+      - name: build
+        run: |
+          test "$(go env GOARCH)" = "${{ matrix.arch }}"
+          make libinaba
+          apps/macos/make-app.sh
+      - name: run what was built
+        run: |
+          said=$(build/inaba.app/Contents/Helpers/inaba --version)
+          echo "$said"
+          grep -F "$VERSION" <<< "$said" > /dev/null
+          test "$(plutil -extract CFBundleIdentifier raw build/inaba.app/Contents/Info.plist)" = me.alex4386.inaba
+      - name: package
+        run: |
+          mkdir -p out
+          ditto -c -k --keepParent build/inaba.app "out/$NAME.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/*.zip
           if-no-files-found: error

@@ -34,14 +34,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: inaba_*
+          pattern: inaba*_*
           merge-multiple: true
           path: files
       - name: checksums
         run: |
           cd files
-          # One for each platform, or nothing is published.
-          test "$(ls | wc -l)" -eq 6
+          # One for each platform and inaba.app for each Mac, or nothing is published.
+          test "$(ls | wc -l)" -eq 8
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS
