@@ -238,25 +238,25 @@ export function ThreadView({
       window.removeEventListener("dragend", done);
     };
   }, [dragging]);
-  // The page of the thread's browser each browser tab shows, shared with the layout.
+  // The page of the thread's browser each browser tab shows, and the device each devices tab shows, shared with the layout.
   const [pageOf, setPageOf] = useState<Record<TabId, string>>({});
   // The docks and pages as they are now, for the browser's answers, which come between renders.
   const now = useRef({ docks, pageOf });
   now.current = { docks, pageOf };
-  // Every page has a tab: one the agent opens gets a tab beside the browser tabs already open,
-  // once no tab is still looking for a page of its own.
-  const showPages = useCallback((pageIds: string[]) => {
+  // Every page, and every device the thread has open, has a tab: one the agent opens gets a tab beside the
+  // tabs of its kind already open, once no tab of them is still looking for one of its own.
+  const showIn = useCallback((surface: "browser" | "devices", ids: string[]) => {
     const { docks: all, pageOf: bound } = now.current;
-    const browsers = allTabs(all).filter((tab) => surfaceOf(tab) === "browser");
-    if (browsers.length === 0 || browsers.some((tab) => !bound[tab])) return;
-    const shown = new Set(Object.values(bound));
-    const free = pageIds.filter((id) => !shown.has(id));
+    const kin = allTabs(all).filter((tab) => surfaceOf(tab) === surface);
+    if (kin.length === 0 || kin.some((tab) => !bound[tab])) return;
+    const shown = new Set(kin.map((tab) => bound[tab]));
+    const free = ids.filter((id) => !shown.has(id));
     if (free.length === 0) return;
-    const dock = DOCKS.find((d) => all[d].tabs.some((tab) => surfaceOf(tab) === "browser")) ?? DOCKS[0];
+    const dock = DOCKS.find((d) => all[d].tabs.some((tab) => surfaceOf(tab) === surface)) ?? DOCKS[0];
     let next = all;
     const ties: Record<TabId, string> = {};
     for (const id of free) {
-      const tab = newTabId("browser", allTabs(next));
+      const tab = newTabId(surface, allTabs(next));
       ties[tab] = id;
       next = { ...next, [dock]: { ...next[dock], open: true, tabs: [...next[dock].tabs, tab] } };
     }
@@ -267,10 +267,10 @@ export function ThreadView({
   }, []);
   const closeTab = (tab: TabId) => guard([tab], () => {
     setDocks((all) => withoutTab(all, tab));
-    // A browser tab's page closes with it.
+    // A browser tab's page closes with it; a device stays open, for the thread's other tabs and its agent.
     const page = pageOf[tab];
     if (page) {
-      link.browser.navigate({ threadId, pageId: page, action: "close" }).catch(() => {});
+      if (surfaceOf(tab) === "browser") link.browser.navigate({ threadId, pageId: page, action: "close" }).catch(() => {});
       setPageOf(({ [tab]: _, ...rest }) => rest);
     }
     // A terminal's process ends with its tab.
@@ -525,13 +525,24 @@ export function ThreadView({
               setDocks((all) => withoutTab(all, tab));
               setPageOf(({ [tab]: _, ...rest }) => rest);
             }}
-            onPages={showPages}
+            onPages={(ids) => showIn("browser", ids)}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
             driving={driving}
           />
         );
       case "devices":
-        return <DevicesPanel link={link} threadId={threadId} driving={driving} />;
+        return (
+          <DevicesPanel
+            link={link}
+            threadId={threadId}
+            device={pageOf[tab]}
+            taken={allTabs(docks).flatMap((t) => (t !== tab && surfaceOf(t) === "devices" && pageOf[t] ? [pageOf[t]] : []))}
+            onBind={(id) => setPageOf(({ [tab]: _, ...rest }) => (id ? { ...rest, [tab]: id } : rest))}
+            onDevices={(ids) => showIn("devices", ids)}
+            onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
+            driving={driving}
+          />
+        );
       case "shell":
         return <ShellPane link={link} threadId={threadId} shellId={tab} driving={driving} />;
     }

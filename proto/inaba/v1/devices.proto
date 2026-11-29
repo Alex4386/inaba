@@ -88,6 +88,22 @@ message DeviceSession {
   string user = 3;
   // The thread's agent opened it, with its device_open tool, so the thread shows it.
   bool agent = 4;
+  // Where the agent last touched the device; unset before it has.
+  AgentTouch touch = 5;
+}
+
+// A touch of the agent's on a device, as agent-device reports it, for those watching to see.
+message AgentTouch {
+  // In the screen's own units, from its top left.
+  double x = 1;
+  double y = 2;
+  // The screen's size in those units, when agent-device said; zero when it did not.
+  double width = 3;
+  double height = 4;
+  // agent-device's command: press, fill, longpress and the like.
+  string action = 5;
+  // Counts up with each touch, so a second touch of the same spot shows too.
+  uint64 seq = 6;
 }
 
 message DeviceState {

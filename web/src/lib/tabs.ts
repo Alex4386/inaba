@@ -3,12 +3,12 @@ export type Surface = "changes" | "files" | "browser" | "devices" | "shell";
 /** A tab: its surface, and for a surface that opens many times, which one, as in shell-2. */
 export type TabId = string;
 
-/** The id a newly opened surface gets: the next number free among the open tabs. Terminals, file trees and pages
- * open as many times as wanted; the changes panel shows the thread's one diff scope, and the devices panel its one
- * device, so each always gets the same id and opening it again only moves and focuses the one already open. */
+/** The id a newly opened surface gets: the next number free among the open tabs. Terminals, file trees, pages and
+ * devices open as many times as wanted; the changes panel shows the thread's one diff scope, so it always gets the
+ * same id and opening it again only moves and focuses the one already open. */
 export function newTabId(surface: Surface, open: TabId[]): TabId {
   // A layout saved before there could be only one may still hold changes-2; reuse it so no second tab appears.
-  if (surface === "changes" || surface === "devices") return open.find((tab) => tab.startsWith(`${surface}-`)) ?? `${surface}-1`;
+  if (surface === "changes") return open.find((tab) => tab.startsWith(`${surface}-`)) ?? `${surface}-1`;
   let n = 1;
   while (open.includes(`${surface}-${n}`)) n++;
   return `${surface}-${n}`;

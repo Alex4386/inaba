@@ -5303,6 +5303,30 @@ components:
                     type: object
                     additionalProperties:
                         type: string
+        AgentTouch:
+            type: object
+            properties:
+                x:
+                    type: number
+                    description: In the screen's own units, from its top left.
+                    format: double
+                y:
+                    type: number
+                    format: double
+                width:
+                    type: number
+                    description: The screen's size in those units, when agent-device said; zero when it did not.
+                    format: double
+                height:
+                    type: number
+                    format: double
+                action:
+                    type: string
+                    description: 'agent-device''s command: press, fill, longpress and the like.'
+                seq:
+                    type: string
+                    description: Counts up with each touch, so a second touch of the same spot shows too.
+            description: A touch of the agent's on a device, as agent-device reports it, for those watching to see.
         ApproveHostLoginRequest:
             type: object
             properties:
@@ -5819,6 +5843,10 @@ components:
                 agent:
                     type: boolean
                     description: The thread's agent opened it, with its device_open tool, so the thread shows it.
+                touch:
+                    allOf:
+                        - $ref: '#/components/schemas/AgentTouch'
+                    description: Where the agent last touched the device; unset before it has.
             description: 'Someone''s use of a device: a thread''s agent, or a person from a thread.'
         DeviceState:
             type: object

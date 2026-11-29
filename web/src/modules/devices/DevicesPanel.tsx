@@ -1,15 +1,39 @@
-import { ChevronLeftIcon, HomeIcon, PowerIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
+import { BotIcon, ChevronLeftIcon, HomeIcon, PowerIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { type Device, DeviceHubStatus, type DeviceState } from "@/gen/inaba/v1/devices_pb";
+import { type Device, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { createStream, type DeviceStream, type Platform, type ScreenSize, type StreamStatus } from "./stream";
 
-/** The host's devices for the thread: a list to open one from, and the open one's screen, to watch and to use. */
-export function DevicesPanel({ link, threadId, driving = true }: { link: HostLink; threadId: string; driving?: boolean }) {
+/**
+ * One tab of the host's devices for the thread: the screen of the device the tab shows, to watch and to use, or a
+ * list to open one from. Each tab shows a device of its own; a device the thread opens that no tab shows gets a tab.
+ */
+export function DevicesPanel({
+  link,
+  threadId,
+  device,
+  taken,
+  onBind,
+  onDevices,
+  onTitle,
+  driving = true,
+}: {
+  link: HostLink;
+  threadId: string;
+  /** The device this tab shows, when it has one. */
+  device?: string;
+  /** The devices other tabs show, which this one does not take. */
+  taken: string[];
+  onBind: (deviceId: string | undefined) => void;
+  /** The devices the thread has open, as they change. */
+  onDevices: (deviceIds: string[]) => void;
+  onTitle: (title: string | undefined) => void;
+  driving?: boolean;
+}) {
   const { t } = useI18n();
   const [state, setState] = useState<DeviceState>();
   // Watching starts the hub, installing it if need be; the panel is only open when someone wants devices.
@@ -27,7 +51,6 @@ export function DevicesPanel({ link, threadId, driving = true }: { link: HostLin
     })();
     return () => abort.abort();
   }, [link]);
-  const [chosen, setChosen] = useState<string>();
   const [busy, setBusy] = useState(false);
   const act = (call: () => Promise<unknown>) => {
     setBusy(true);
@@ -35,14 +58,27 @@ export function DevicesPanel({ link, threadId, driving = true }: { link: HostLin
       .catch(showError)
       .finally(() => setBusy(false));
   };
-  const open = (device: Device) => act(() => link.devices.openDevice({ deviceId: device.id, threadId }).then(() => setChosen(device.id)));
-  const close = (device: Device) => act(() => link.devices.closeDevice({ deviceId: device.id, threadId }).then(() => setChosen(undefined)));
-  const shutdown = (device: Device) => act(() => link.devices.shutdownDevice({ deviceId: device.id }).then(() => setChosen(undefined)));
+  const open = (d: Device) => act(() => link.devices.openDevice({ deviceId: d.id, threadId }).then(() => onBind(d.id)));
+  // Closed or shut down, the tab goes back to the list.
+  const close = (d: Device) => act(() => link.devices.closeDevice({ deviceId: d.id, threadId }).then(() => onBind(undefined)));
+  const shutdown = (d: Device) => act(() => link.devices.shutdownDevice({ deviceId: d.id }).then(() => onBind(undefined)));
 
-  // The thread's open device: the one chosen here, else one its agent opened.
-  const mine = state?.sessions.filter((s) => s.threadId === threadId).map((s) => s.deviceId) ?? [];
-  const shownId = chosen && mine.includes(chosen) ? chosen : mine[0];
+  // The thread's open devices; this tab shows its own while it is open.
+  const mine = [...new Set(state?.sessions.filter((s) => s.threadId === threadId).map((s) => s.deviceId) ?? [])];
+  const mineKey = mine.join();
+  const shownId = device && mine.includes(device) ? device : undefined;
   const shown = state?.devices.find((d) => d.id === shownId);
+  // A tab without one takes an open device no other tab shows: the one the agent just opened.
+  const free = mine.find((id) => !taken.includes(id));
+  useEffect(() => {
+    if (state && !shownId && free) onBind(free);
+  }, [state, shownId, free]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (state) onDevices(mine);
+  }, [mineKey, state !== undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => onTitle(shown?.name), [shown?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The thread's agent's use of it, with where it last touched.
+  const agent = state?.sessions.find((s) => s.threadId === threadId && s.deviceId === shownId && s.agent);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -55,6 +91,7 @@ export function DevicesPanel({ link, threadId, driving = true }: { link: HostLin
           key={shown.id}
           link={link}
           device={shown}
+          agent={agent}
           driving={driving}
           busy={busy}
           onClose={() => void close(shown)}
@@ -153,6 +190,7 @@ function rotationOf(platform: Platform, screen?: ScreenSize) {
 function DeviceScreen({
   link,
   device,
+  agent,
   driving,
   busy,
   onClose,
@@ -160,6 +198,7 @@ function DeviceScreen({
 }: {
   link: HostLink;
   device: Device;
+  agent?: DeviceSession;
   driving: boolean;
   busy: boolean;
   onClose: () => void;
@@ -214,6 +253,11 @@ function DeviceScreen({
     : { width: frame.width, height: frame.height, transform: rotation ? `rotate(${rotation}deg)` : undefined };
 
   const using = driving && input;
+  // The agent's touch as parts of the screen, from the size agent-device gave, else the stream's.
+  // shortcut: a turned iOS screen is left without it, as its points and the picture's turn are not matched; match them if agents drive iOS sideways.
+  const touch = agent?.touch;
+  const touchSize = touch && (touch.width > 0 ? { width: touch.width, height: touch.height } : screen);
+  const touchAt = touch && touchSize && touchSize.width > 0 && !rotation ? { x: Math.min(1, touch.x / touchSize.width), y: Math.min(1, touch.y / touchSize.height) } : undefined;
   const finger = useRef<{ id: number; x: number; y: number }>(undefined);
   const at = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -238,6 +282,12 @@ function DeviceScreen({
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
         <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{device.name}</span>
+        {agent && (
+          <span className="text-muted-foreground flex shrink-0 items-center gap-1 px-1 text-xs">
+            <BotIcon className="size-3.5" />
+            {t("devices.agentUsing")}
+          </span>
+        )}
         {buttons
           .filter((b) => b.show)
           .map(({ label, icon: Icon, press }) => (
@@ -295,6 +345,13 @@ function DeviceScreen({
           onLostPointerCapture={lift}
         >
           <div ref={holder} className="absolute top-0 left-0" style={media} />
+          {touchAt && (
+            // Where the agent last touched: a dot that stays, and a ring each time it touches again.
+            <div aria-hidden className="pointer-events-none absolute z-10 transition-[left,top] duration-150 ease-out" style={{ left: touchAt.x * frame.width, top: touchAt.y * frame.height }}>
+              <span key={String(agent?.touch?.seq)} className="bg-primary/40 absolute -top-4 -left-4 size-8 animate-ping rounded-full [animation-iteration-count:2]" />
+              <span className="bg-primary ring-background absolute -top-1.5 -left-1.5 size-3 rounded-full ring-2" />
+            </div>
+          )}
         </div>
         {status.status === "streaming" && !input && (
           <span className="bg-background/85 text-muted-foreground pointer-events-none absolute bottom-2 rounded-md px-2 py-1 text-xs">{t("devices.inputLost")}</span>

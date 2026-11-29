@@ -13,7 +13,7 @@ it("knows the devices module's device_open however a provider titles it", () => 
   for (const title of ["device_list", "mcp__devices__device_opener", "Bash", ""]) expect(isDeviceOpenTool(title)).toBe(false);
 });
 
-it("opens the devices panel once, as it shows the thread's one device", () => {
+it("opens a devices tab for each device, as each shows a device of its own", () => {
   expect(newTabId("devices", [])).toBe("devices-1");
-  expect(newTabId("devices", ["shell-1", "devices-1"])).toBe("devices-1");
+  expect(newTabId("devices", ["shell-1", "devices-1"])).toBe("devices-2");
 });

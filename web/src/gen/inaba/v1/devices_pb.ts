@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/devices.proto.
  */
 export const file_inaba_v1_devices: GenFile = /*@__PURE__*/
-  fileDesc("ChZpbmFiYS92MS9kZXZpY2VzLnByb3RvEghpbmFiYS52MSJnCgZEZXZpY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhAKCHBsYXRmb3JtGAQgASgJEg4KBmJvb3RlZBgFIAEoCBIQCghwaHlzaWNhbBgGIAEoCCJSCg1EZXZpY2VTZXNzaW9uEhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDAoEdXNlchgDIAEoCRINCgVhZ2VudBgEIAEoCCKoAQoLRGV2aWNlU3RhdGUSEAoIcmV2aXNpb24YASABKAQSKQoGc3RhdHVzGAIgASgOMhkuaW5hYmEudjEuRGV2aWNlSHViU3RhdHVzEg4KBmRldGFpbBgDIAEoCRIhCgdkZXZpY2VzGAQgAygLMhAuaW5hYmEudjEuRGV2aWNlEikKCHNlc3Npb25zGAUgAygLMhcuaW5hYmEudjEuRGV2aWNlU2Vzc2lvbiIZChdXYXRjaERldmljZVN0YXRlUmVxdWVzdCIiChFEZXZpY2VMaXN0UmVxdWVzdBINCgVyZXRyeRgBIAEoCCI5ChFPcGVuRGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIkgKEk9wZW5EZXZpY2VSZXNwb25zZRIgCgZkZXZpY2UYASABKAsyEC5pbmFiYS52MS5EZXZpY2USEAoIaHViX3BhdGgYAiABKAkiOgoSQ2xvc2VEZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkiFQoTQ2xvc2VEZXZpY2VSZXNwb25zZSIqChVTaHV0ZG93bkRldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJIhgKFlNodXRkb3duRGV2aWNlUmVzcG9uc2UiGwoZR2V0RGV2aWNlc1NldHRpbmdzUmVxdWVzdCJBCg9EZXZpY2VzU2V0dGluZ3MSFAoMYWdlbnRfYWNjZXNzGAEgASgIEhgKEGFuZHJvaWRfc2RrX3BhdGgYAiABKAkqsQEKD0RldmljZUh1YlN0YXR1cxIhCh1ERVZJQ0VfSFVCX1NUQVRVU19VTlNQRUNJRklFRBAAEiAKHERFVklDRV9IVUJfU1RBVFVTX0lOU1RBTExJTkcQARIeChpERVZJQ0VfSFVCX1NUQVRVU19TVEFSVElORxACEhsKF0RFVklDRV9IVUJfU1RBVFVTX1JFQURZEAMSHAoYREVWSUNFX0hVQl9TVEFUVVNfRkFJTEVEEAQyhQYKDkRldmljZXNTZXJ2aWNlEk4KEFdhdGNoRGV2aWNlU3RhdGUSIS5pbmFiYS52MS5XYXRjaERldmljZVN0YXRlUmVxdWVzdBoVLmluYWJhLnYxLkRldmljZVN0YXRlMAESVgoLTGlzdERldmljZXMSGy5pbmFiYS52MS5EZXZpY2VMaXN0UmVxdWVzdBoVLmluYWJhLnYxLkRldmljZVN0YXRlIhOC0+STAg0SCy92MS9kZXZpY2VzEnAKCk9wZW5EZXZpY2USGy5pbmFiYS52MS5PcGVuRGV2aWNlUmVxdWVzdBocLmluYWJhLnYxLk9wZW5EZXZpY2VSZXNwb25zZSIngtPkkwIhOgEqIhwvdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9vcGVuEnQKC0Nsb3NlRGV2aWNlEhwuaW5hYmEudjEuQ2xvc2VEZXZpY2VSZXF1ZXN0Gh0uaW5hYmEudjEuQ2xvc2VEZXZpY2VSZXNwb25zZSIogtPkkwIiOgEqIh0vdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9jbG9zZRKAAQoOU2h1dGRvd25EZXZpY2USHy5pbmFiYS52MS5TaHV0ZG93bkRldmljZVJlcXVlc3QaIC5pbmFiYS52MS5TaHV0ZG93bkRldmljZVJlc3BvbnNlIiuC0+STAiU6ASoiIC92MS9kZXZpY2VzL3tkZXZpY2VfaWR9L3NodXRkb3duEnIKEkdldERldmljZXNTZXR0aW5ncxIjLmluYWJhLnYxLkdldERldmljZXNTZXR0aW5nc1JlcXVlc3QaGS5pbmFiYS52MS5EZXZpY2VzU2V0dGluZ3MiHILT5JMCFhIUL3YxL2RldmljZXMvc2V0dGluZ3MSbAoTU2F2ZURldmljZXNTZXR0aW5ncxIZLmluYWJhLnYxLkRldmljZXNTZXR0aW5ncxoZLmluYWJhLnYxLkRldmljZXNTZXR0aW5ncyIfgtPkkwIZOgEqGhQvdjEvZGV2aWNlcy9zZXR0aW5nc0KNAQoMY29tLmluYWJhLnYxQgxEZXZpY2VzUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations]);
+  fileDesc("ChZpbmFiYS92MS9kZXZpY2VzLnByb3RvEghpbmFiYS52MSJnCgZEZXZpY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhAKCHBsYXRmb3JtGAQgASgJEg4KBmJvb3RlZBgFIAEoCBIQCghwaHlzaWNhbBgGIAEoCCJ3Cg1EZXZpY2VTZXNzaW9uEhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDAoEdXNlchgDIAEoCRINCgVhZ2VudBgEIAEoCBIjCgV0b3VjaBgFIAEoCzIULmluYWJhLnYxLkFnZW50VG91Y2giXgoKQWdlbnRUb3VjaBIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEg4KBmFjdGlvbhgFIAEoCRILCgNzZXEYBiABKAQiqAEKC0RldmljZVN0YXRlEhAKCHJldmlzaW9uGAEgASgEEikKBnN0YXR1cxgCIAEoDjIZLmluYWJhLnYxLkRldmljZUh1YlN0YXR1cxIOCgZkZXRhaWwYAyABKAkSIQoHZGV2aWNlcxgEIAMoCzIQLmluYWJhLnYxLkRldmljZRIpCghzZXNzaW9ucxgFIAMoCzIXLmluYWJhLnYxLkRldmljZVNlc3Npb24iGQoXV2F0Y2hEZXZpY2VTdGF0ZVJlcXVlc3QiIgoRRGV2aWNlTGlzdFJlcXVlc3QSDQoFcmV0cnkYASABKAgiOQoRT3BlbkRldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCSJIChJPcGVuRGV2aWNlUmVzcG9uc2USIAoGZGV2aWNlGAEgASgLMhAuaW5hYmEudjEuRGV2aWNlEhAKCGh1Yl9wYXRoGAIgASgJIjoKEkNsb3NlRGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIhUKE0Nsb3NlRGV2aWNlUmVzcG9uc2UiKgoVU2h1dGRvd25EZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIYChZTaHV0ZG93bkRldmljZVJlc3BvbnNlIhsKGUdldERldmljZXNTZXR0aW5nc1JlcXVlc3QiQQoPRGV2aWNlc1NldHRpbmdzEhQKDGFnZW50X2FjY2VzcxgBIAEoCBIYChBhbmRyb2lkX3Nka19wYXRoGAIgASgJKrEBCg9EZXZpY2VIdWJTdGF0dXMSIQodREVWSUNFX0hVQl9TVEFUVVNfVU5TUEVDSUZJRUQQABIgChxERVZJQ0VfSFVCX1NUQVRVU19JTlNUQUxMSU5HEAESHgoaREVWSUNFX0hVQl9TVEFUVVNfU1RBUlRJTkcQAhIbChdERVZJQ0VfSFVCX1NUQVRVU19SRUFEWRADEhwKGERFVklDRV9IVUJfU1RBVFVTX0ZBSUxFRBAEMoUGCg5EZXZpY2VzU2VydmljZRJOChBXYXRjaERldmljZVN0YXRlEiEuaW5hYmEudjEuV2F0Y2hEZXZpY2VTdGF0ZVJlcXVlc3QaFS5pbmFiYS52MS5EZXZpY2VTdGF0ZTABElYKC0xpc3REZXZpY2VzEhsuaW5hYmEudjEuRGV2aWNlTGlzdFJlcXVlc3QaFS5pbmFiYS52MS5EZXZpY2VTdGF0ZSITgtPkkwINEgsvdjEvZGV2aWNlcxJwCgpPcGVuRGV2aWNlEhsuaW5hYmEudjEuT3BlbkRldmljZVJlcXVlc3QaHC5pbmFiYS52MS5PcGVuRGV2aWNlUmVzcG9uc2UiJ4LT5JMCIToBKiIcL3YxL2RldmljZXMve2RldmljZV9pZH0vb3BlbhJ0CgtDbG9zZURldmljZRIcLmluYWJhLnYxLkNsb3NlRGV2aWNlUmVxdWVzdBodLmluYWJhLnYxLkNsb3NlRGV2aWNlUmVzcG9uc2UiKILT5JMCIjoBKiIdL3YxL2RldmljZXMve2RldmljZV9pZH0vY2xvc2USgAEKDlNodXRkb3duRGV2aWNlEh8uaW5hYmEudjEuU2h1dGRvd25EZXZpY2VSZXF1ZXN0GiAuaW5hYmEudjEuU2h1dGRvd25EZXZpY2VSZXNwb25zZSIrgtPkkwIlOgEqIiAvdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9zaHV0ZG93bhJyChJHZXREZXZpY2VzU2V0dGluZ3MSIy5pbmFiYS52MS5HZXREZXZpY2VzU2V0dGluZ3NSZXF1ZXN0GhkuaW5hYmEudjEuRGV2aWNlc1NldHRpbmdzIhyC0+STAhYSFC92MS9kZXZpY2VzL3NldHRpbmdzEmwKE1NhdmVEZXZpY2VzU2V0dGluZ3MSGS5pbmFiYS52MS5EZXZpY2VzU2V0dGluZ3MaGS5pbmFiYS52MS5EZXZpY2VzU2V0dGluZ3MiH4LT5JMCGToBKhoUL3YxL2RldmljZXMvc2V0dGluZ3NCjQEKDGNvbS5pbmFiYS52MUIMRGV2aWNlc1Byb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
 
 /**
  * @generated from message inaba.v1.Device
@@ -97,6 +97,13 @@ export type DeviceSession = Message<"inaba.v1.DeviceSession"> & {
    * @generated from field: bool agent = 4;
    */
   agent: boolean;
+
+  /**
+   * Where the agent last touched the device; unset before it has.
+   *
+   * @generated from field: inaba.v1.AgentTouch touch = 5;
+   */
+  touch?: AgentTouch;
 };
 
 /**
@@ -105,6 +112,58 @@ export type DeviceSession = Message<"inaba.v1.DeviceSession"> & {
  */
 export const DeviceSessionSchema: GenMessage<DeviceSession> = /*@__PURE__*/
   messageDesc(file_inaba_v1_devices, 1);
+
+/**
+ * A touch of the agent's on a device, as agent-device reports it, for those watching to see.
+ *
+ * @generated from message inaba.v1.AgentTouch
+ */
+export type AgentTouch = Message<"inaba.v1.AgentTouch"> & {
+  /**
+   * In the screen's own units, from its top left.
+   *
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+
+  /**
+   * The screen's size in those units, when agent-device said; zero when it did not.
+   *
+   * @generated from field: double width = 3;
+   */
+  width: number;
+
+  /**
+   * @generated from field: double height = 4;
+   */
+  height: number;
+
+  /**
+   * agent-device's command: press, fill, longpress and the like.
+   *
+   * @generated from field: string action = 5;
+   */
+  action: string;
+
+  /**
+   * Counts up with each touch, so a second touch of the same spot shows too.
+   *
+   * @generated from field: uint64 seq = 6;
+   */
+  seq: bigint;
+};
+
+/**
+ * Describes the message inaba.v1.AgentTouch.
+ * Use `create(AgentTouchSchema)` to create a new message.
+ */
+export const AgentTouchSchema: GenMessage<AgentTouch> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_devices, 2);
 
 /**
  * @generated from message inaba.v1.DeviceState
@@ -147,7 +206,7 @@ export type DeviceState = Message<"inaba.v1.DeviceState"> & {
  * Use `create(DeviceStateSchema)` to create a new message.
  */
 export const DeviceStateSchema: GenMessage<DeviceState> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 2);
+  messageDesc(file_inaba_v1_devices, 3);
 
 /**
  * @generated from message inaba.v1.WatchDeviceStateRequest
@@ -160,7 +219,7 @@ export type WatchDeviceStateRequest = Message<"inaba.v1.WatchDeviceStateRequest"
  * Use `create(WatchDeviceStateRequestSchema)` to create a new message.
  */
 export const WatchDeviceStateRequestSchema: GenMessage<WatchDeviceStateRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 3);
+  messageDesc(file_inaba_v1_devices, 4);
 
 /**
  * @generated from message inaba.v1.DeviceListRequest
@@ -179,7 +238,7 @@ export type DeviceListRequest = Message<"inaba.v1.DeviceListRequest"> & {
  * Use `create(DeviceListRequestSchema)` to create a new message.
  */
 export const DeviceListRequestSchema: GenMessage<DeviceListRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 4);
+  messageDesc(file_inaba_v1_devices, 5);
 
 /**
  * @generated from message inaba.v1.OpenDeviceRequest
@@ -203,7 +262,7 @@ export type OpenDeviceRequest = Message<"inaba.v1.OpenDeviceRequest"> & {
  * Use `create(OpenDeviceRequestSchema)` to create a new message.
  */
 export const OpenDeviceRequestSchema: GenMessage<OpenDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 5);
+  messageDesc(file_inaba_v1_devices, 6);
 
 /**
  * @generated from message inaba.v1.OpenDeviceResponse
@@ -228,7 +287,7 @@ export type OpenDeviceResponse = Message<"inaba.v1.OpenDeviceResponse"> & {
  * Use `create(OpenDeviceResponseSchema)` to create a new message.
  */
 export const OpenDeviceResponseSchema: GenMessage<OpenDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 6);
+  messageDesc(file_inaba_v1_devices, 7);
 
 /**
  * @generated from message inaba.v1.CloseDeviceRequest
@@ -250,7 +309,7 @@ export type CloseDeviceRequest = Message<"inaba.v1.CloseDeviceRequest"> & {
  * Use `create(CloseDeviceRequestSchema)` to create a new message.
  */
 export const CloseDeviceRequestSchema: GenMessage<CloseDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 7);
+  messageDesc(file_inaba_v1_devices, 8);
 
 /**
  * @generated from message inaba.v1.CloseDeviceResponse
@@ -263,7 +322,7 @@ export type CloseDeviceResponse = Message<"inaba.v1.CloseDeviceResponse"> & {
  * Use `create(CloseDeviceResponseSchema)` to create a new message.
  */
 export const CloseDeviceResponseSchema: GenMessage<CloseDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 8);
+  messageDesc(file_inaba_v1_devices, 9);
 
 /**
  * @generated from message inaba.v1.ShutdownDeviceRequest
@@ -280,7 +339,7 @@ export type ShutdownDeviceRequest = Message<"inaba.v1.ShutdownDeviceRequest"> & 
  * Use `create(ShutdownDeviceRequestSchema)` to create a new message.
  */
 export const ShutdownDeviceRequestSchema: GenMessage<ShutdownDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 9);
+  messageDesc(file_inaba_v1_devices, 10);
 
 /**
  * @generated from message inaba.v1.ShutdownDeviceResponse
@@ -293,7 +352,7 @@ export type ShutdownDeviceResponse = Message<"inaba.v1.ShutdownDeviceResponse"> 
  * Use `create(ShutdownDeviceResponseSchema)` to create a new message.
  */
 export const ShutdownDeviceResponseSchema: GenMessage<ShutdownDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 10);
+  messageDesc(file_inaba_v1_devices, 11);
 
 /**
  * @generated from message inaba.v1.GetDevicesSettingsRequest
@@ -306,7 +365,7 @@ export type GetDevicesSettingsRequest = Message<"inaba.v1.GetDevicesSettingsRequ
  * Use `create(GetDevicesSettingsRequestSchema)` to create a new message.
  */
 export const GetDevicesSettingsRequestSchema: GenMessage<GetDevicesSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 11);
+  messageDesc(file_inaba_v1_devices, 12);
 
 /**
  * @generated from message inaba.v1.DevicesSettings
@@ -333,7 +392,7 @@ export type DevicesSettings = Message<"inaba.v1.DevicesSettings"> & {
  * Use `create(DevicesSettingsSchema)` to create a new message.
  */
 export const DevicesSettingsSchema: GenMessage<DevicesSettings> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 12);
+  messageDesc(file_inaba_v1_devices, 13);
 
 /**
  * How the host's device hub stands.

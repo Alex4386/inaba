@@ -1228,6 +1228,7 @@ export const zhHant: Record<MessageKey, string> = {
   "devices.rotate": "旋轉",
   "devices.shutdown": "關機",
   "devices.close": "關閉",
+  "devices.agentUsing": "代理程式正在使用",
   "devices.screen": "{name}的螢幕",
   "devices.connecting": "正在連接影像…",
   "devices.reconnecting": "正在重新連接…",

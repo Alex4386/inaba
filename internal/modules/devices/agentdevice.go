@@ -150,7 +150,8 @@ func (s *service) stopDaemon() {
 // holds the daemon's token.
 func (s *service) writeConfig(f daemonFile) (string, error) {
 	path := filepath.Join(s.dir, "agent-device.json")
-	content, _ := json.Marshal(map[string]string{"daemonBaseUrl": f.url(), "daemonAuthToken": f.Token})
+	// Through the relay, which passes each command on to the daemon.
+	content, _ := json.Marshal(map[string]string{"daemonBaseUrl": s.relayURL(), "daemonAuthToken": f.Token})
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, content) {
 		return path, nil
 	}

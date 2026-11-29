@@ -47,12 +47,19 @@ func (s *service) startAgent() error {
 		handler.ServeHTTP(w, r)
 	})
 	go func() { _ = http.Serve(l, mux) }()
+	if err := s.startRelay(); err != nil {
+		_ = l.Close()
+		return fmt.Errorf("could not open the device tools' relay: %w", err)
+	}
 	return nil
 }
 
 func (s *service) stopAgent() {
 	if s.agentListener != nil {
 		_ = s.agentListener.Close()
+	}
+	if s.relayListener != nil {
+		_ = s.relayListener.Close()
 	}
 	s.stopDaemon()
 }

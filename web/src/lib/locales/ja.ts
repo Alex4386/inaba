@@ -1228,6 +1228,7 @@ export const ja: Record<MessageKey, string> = {
   "devices.rotate": "回転",
   "devices.shutdown": "電源を切る",
   "devices.close": "閉じる",
+  "devices.agentUsing": "エージェントが使用中",
   "devices.screen": "{name} の画面",
   "devices.connecting": "映像に接続しています…",
   "devices.reconnecting": "再接続しています…",

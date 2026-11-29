@@ -78,6 +78,8 @@ type service struct {
 
 	// The agent tools' address and token, and the lock on agent-device's install and daemon.
 	agentListener net.Listener
+	// The relay threads' agent-device commands reach its daemon through, to see where they touch.
+	relayListener net.Listener
 	agentToken    string
 	agentMu       sync.Mutex
 	// opening holds the device_open calls still at work, by thread and device, so a call
