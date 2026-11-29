@@ -358,6 +358,8 @@ message WorkflowAgent {
   google.protobuf.Timestamp ended_at = 8;
   // It never finished: its session closed, or it wrote nothing for a long while.
   bool stopped = 9;
+  // A command the agent sent to the background, not an agent: there is no conversation of its to read.
+  bool command = 10;
 }
 
 // One step of a workflow agent's own conversation.

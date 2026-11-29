@@ -82,6 +82,11 @@ message BrowserSettings {
   // By project id. A project's flags go after the host's, replacing any of the same name;
   // its sharing, when set, is used instead of the host's.
   map<string, BrowserProfile> projects = 2;
+  // The Chrome or Chromium to run, by its absolute path; empty for the one found on the
+  // host (INABA_BROWSER, else the usual places).
+  string chrome_path = 3;
+  // The browser that runs now, as found; empty when there is none. Only read: a save ignores it.
+  string chrome_in_use = 4;
 }
 
 message BrowserPage {

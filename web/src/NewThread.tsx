@@ -20,6 +20,7 @@ import {
 } from "./gen/inaba/v1/host_pb";
 import type { Host } from "./gen/inaba/v1/server_pb";
 import { AttachmentImage } from "@/components/composer";
+import { RecentThreads } from "@/components/recent-threads";
 import { WhereCard } from "@/components/where-card";
 import { ImportSessionDialog } from "@/components/import-session-dialog";
 import { PeopleStack, usePeople } from "@/components/presence";
@@ -438,6 +439,8 @@ export function NewThreadView({
             </div>
           )}
         </div>
+        {/* The project's threads to go back to, where the window is tall enough to show them below the box. */}
+        <RecentThreads link={link} projectId={project.id} onOpen={onCreated} className="hidden max-w-none [@media(min-height:720px)]:block" />
       </form>
     </div>
   );

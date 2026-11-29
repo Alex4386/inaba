@@ -230,7 +230,12 @@ type BrowserSettings struct {
 	Defaults *BrowserProfile        `protobuf:"bytes,1,opt,name=defaults,proto3" json:"defaults,omitempty"`
 	// By project id. A project's flags go after the host's, replacing any of the same name;
 	// its sharing, when set, is used instead of the host's.
-	Projects      map[string]*BrowserProfile `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Projects map[string]*BrowserProfile `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The Chrome or Chromium to run, by its absolute path; empty for the one found on the
+	// host (INABA_BROWSER, else the usual places).
+	ChromePath string `protobuf:"bytes,3,opt,name=chrome_path,json=chromePath,proto3" json:"chrome_path,omitempty"`
+	// The browser that runs now, as found; empty when there is none. Only read: a save ignores it.
+	ChromeInUse   string `protobuf:"bytes,4,opt,name=chrome_in_use,json=chromeInUse,proto3" json:"chrome_in_use,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,6 +282,20 @@ func (x *BrowserSettings) GetProjects() map[string]*BrowserProfile {
 		return x.Projects
 	}
 	return nil
+}
+
+func (x *BrowserSettings) GetChromePath() string {
+	if x != nil {
+		return x.ChromePath
+	}
+	return ""
+}
+
+func (x *BrowserSettings) GetChromeInUse() string {
+	if x != nil {
+		return x.ChromeInUse
+	}
+	return ""
 }
 
 type BrowserPage struct {
@@ -1299,10 +1318,13 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x0eBrowserProfile\x12\x14\n" +
 	"\x05flags\x18\x01 \x03(\tR\x05flags\x122\n" +
 	"\asharing\x18\x02 \x01(\x0e2\x18.inaba.v1.BrowserSharingR\asharing\"\x1b\n" +
-	"\x19GetBrowserSettingsRequest\"\xe3\x01\n" +
+	"\x19GetBrowserSettingsRequest\"\xa8\x02\n" +
 	"\x0fBrowserSettings\x124\n" +
 	"\bdefaults\x18\x01 \x01(\v2\x18.inaba.v1.BrowserProfileR\bdefaults\x12C\n" +
-	"\bprojects\x18\x02 \x03(\v2'.inaba.v1.BrowserSettings.ProjectsEntryR\bprojects\x1aU\n" +
+	"\bprojects\x18\x02 \x03(\v2'.inaba.v1.BrowserSettings.ProjectsEntryR\bprojects\x12\x1f\n" +
+	"\vchrome_path\x18\x03 \x01(\tR\n" +
+	"chromePath\x12\"\n" +
+	"\rchrome_in_use\x18\x04 \x01(\tR\vchromeInUse\x1aU\n" +
 	"\rProjectsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12.\n" +
 	"\x05value\x18\x02 \x01(\v2\x18.inaba.v1.BrowserProfileR\x05value:\x028\x01\"E\n" +

@@ -5265,6 +5265,14 @@ components:
                     description: |-
                         By project id. A project's flags go after the host's, replacing any of the same name;
                          its sharing, when set, is used instead of the host's.
+                chrome_path:
+                    type: string
+                    description: |-
+                        The Chrome or Chromium to run, by its absolute path; empty for the one found on the
+                         host (INABA_BROWSER, else the usual places).
+                chrome_in_use:
+                    type: string
+                    description: 'The browser that runs now, as found; empty when there is none. Only read: a save ignores it.'
         BrowserState:
             type: object
             properties:
@@ -8081,6 +8089,9 @@ components:
                 stopped:
                     type: boolean
                     description: 'It never finished: its session closed, or it wrote nothing for a long while.'
+                command:
+                    type: boolean
+                    description: 'A command the agent sent to the background, not an agent: there is no conversation of its to read.'
             description: One agent of a background workflow, such as Claude Code's ultracode runs.
         WorkflowStep:
             type: object

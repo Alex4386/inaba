@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type BrowserProfile, BrowserProfileSchema, BrowserService, type BrowserSettings, BrowserSharing } from "@/gen/inaba/v1/browser_pb";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const sharingLabel: Record<BrowserSharing, MessageKey> = {
   [BrowserSharing.UNSPECIFIED]: "browserSettings.perThread",
@@ -44,9 +46,11 @@ export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
   const { settings, save } = useBrowserSettings(hostId);
   const [sharing, setSharing] = useState(BrowserSharing.UNSPECIFIED);
   const [flags, setFlags] = useState("");
+  const [chrome, setChrome] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!settings) return;
+    setChrome(settings.chromePath);
     setSharing(settings.defaults?.sharing ?? BrowserSharing.UNSPECIFIED);
     setFlags(showFlags(settings.defaults?.flags ?? []));
   }, [settings]);
@@ -55,13 +59,20 @@ export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    save({ ...settings, defaults: create(BrowserProfileSchema, { sharing, flags: readFlags(flags) }) })
+    save({ ...settings, chromePath: chrome.trim(), defaults: create(BrowserProfileSchema, { sharing, flags: readFlags(flags) }) })
       .catch(showError)
       .finally(() => setSaving(false));
   };
   return (
     <form onSubmit={submit} className="grid gap-4">
       <p className="text-muted-foreground text-sm">{t("browserSettings.description")}</p>
+      <Field>
+        <FieldLabel htmlFor="browser-chrome">{t("browserSettings.chrome")}</FieldLabel>
+        <Input id="browser-chrome" className="font-mono text-xs" value={chrome} placeholder={settings.chromeInUse || "/usr/bin/google-chrome"} onChange={(e) => setChrome(e.target.value)} />
+        <FieldDescription className={cn(!settings.chromeInUse && "text-destructive")}>
+          {settings.chromeInUse ? t("browserSettings.chromeHelp", { path: settings.chromeInUse }) : t("browserSettings.chromeMissing")}
+        </FieldDescription>
+      </Field>
       <Field>
         <FieldLabel>{t("browserSettings.sharing")}</FieldLabel>
         <Picker

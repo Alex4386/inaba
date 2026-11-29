@@ -7,12 +7,13 @@ import { ProjectSchema, type Thread, ThreadMode, ThreadSchema, ThreadStatus } fr
 import { cached } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 // Enough to pick up where one left off without making a second sidebar of it.
 const SHOWN = 6;
 
-/** The threads last at work on the host, to go back to one from the start page. */
-export function RecentThreads({ link, onOpen }: { link: HostLink; onOpen: (threadId: string) => void }) {
+/** The threads last at work on the host, or in one project, to go back to one. */
+export function RecentThreads({ link, onOpen, projectId, className }: { link: HostLink; onOpen: (threadId: string) => void; projectId?: string; className?: string }) {
   const { t, locale } = useI18n();
   // What the sidebar last read, at once; then the host's own answer.
   const [threads, setThreads] = useState<Thread[]>(() => cached(link.hostId, "threads", ThreadSchema) ?? []);
@@ -21,16 +22,17 @@ export function RecentThreads({ link, onOpen }: { link: HostLink; onOpen: (threa
   useEffect(() => poll(() => link.threads.listThreads({}).then((r) => setThreads(r.threads)), 15_000), [link]);
   const when = (th: Thread) => (th.updatedAt ? timestampDate(th.updatedAt).getTime() : 0);
   const recent = threads
-    .filter((th) => !th.labels.archived)
+    .filter((th) => !th.labels.archived && (projectId === undefined || th.projectId === projectId))
     .toSorted((a, b) => when(b) - when(a))
     .slice(0, SHOWN);
   if (recent.length === 0) return null;
   return (
-    <section className="w-full max-w-md text-left">
+    <section className={cn("w-full max-w-md text-left", className)}>
       <h2 className="text-muted-foreground mb-1.5 px-2 text-xs font-medium">{t("home.recent")}</h2>
       <ul className="grid gap-0.5">
         {recent.map((th) => {
-          const project = projects.find((p) => p.id === th.projectId);
+          // Within one project, its name on every line says nothing.
+          const project = projectId === undefined ? projects.find((p) => p.id === th.projectId) : undefined;
           const Icon = threadWorking(th) ? LoaderCircleIcon : th.mode === ThreadMode.TERMINAL ? SquareTerminalIcon : BotIcon;
           return (
             <li key={th.id}>

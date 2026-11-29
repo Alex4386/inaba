@@ -2109,6 +2109,8 @@ const WorkLog = memo(
     const { t } = useI18n();
     // A turn without its end while the replay is still coming is history not read yet, not work going on.
     const running = turn.endedAt === undefined && !replaying;
+    // What the turn left running in the background once it answered: commands and workflow agents.
+    const background = running ? 0 : work.reduce((n, it) => n + (it.type === "tool" ? it.agents.filter(agentRunning).length : 0), 0);
     if (!running && turn.endedAt === undefined && !work.length) return null;
     const duration = formatDuration((turn.endedAt ?? Date.now()) - turn.startedAt);
     return (
@@ -2117,6 +2119,12 @@ const WorkLog = memo(
         <summary className="text-muted-foreground flex cursor-pointer list-none items-center gap-1.5 text-sm tabular-nums [&::-webkit-details-marker]:hidden">
           {running && <Spinner />}
           {running ? t("chat.working") : turn.endedAt !== undefined && t("chat.workedFor", { duration })}
+          {background > 0 && (
+            <span className="flex items-center gap-1 text-xs">
+              <Spinner className="size-3" />
+              {t("chat.backgroundRunning", { count: String(background) })}
+            </span>
+          )}
           {work.length > 0 && <span className="text-xs">{turn.endedAt !== undefined || running ? "· " : ""}{t("chat.steps", { count: String(work.length) })}</span>}
           <ChevronRightIcon className="size-3.5 transition-transform group-open/work:rotate-90" />
           <Clock at={turn.startedAt} className="ml-auto" />
@@ -2229,7 +2237,7 @@ function RunningAgents({ workflows }: { workflows: Workflow[] }) {
       </CollapsibleTrigger>
       <CollapsibleContent className="grid max-h-64 gap-0.5 overflow-y-auto pt-0.5">
         {running.map(({ toolCallId, agent: a }) => (
-          <button key={toolCallId + a.id} type="button" className="hover:bg-muted flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs" onClick={() => setShown({ toolCallId, id: a.id })}>
+          <button key={toolCallId + a.id} type="button" disabled={a.command} className="enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs" onClick={() => setShown({ toolCallId, id: a.id })}>
             <span className="text-foreground shrink-0">{a.label || a.id}</span>
             {a.activity ? <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">{a.activity}</span> : <span className="flex-1" />}
             <span className="text-muted-foreground shrink-0 tabular-nums">{agentDuration(a, now)}</span>
@@ -2263,7 +2271,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
     <Collapsible open={open} onOpenChange={setOpen} className="mt-1 mb-2 rounded-md border">
       <CollapsibleTrigger className="hover:bg-muted/50 flex w-full items-center gap-2 px-3 py-2 text-left text-xs">
         {running > 0 ? <Spinner className="size-3.5" /> : stopped > 0 ? <CircleStopIcon className="text-muted-foreground size-3.5" /> : <CheckIcon className="text-success size-3.5" />}
-        <span className="text-foreground font-medium">{t("chat.workflowAgentCount", { count: String(agents.length) })}</span>
+        <span className="text-foreground font-medium">{t(agents.every((a) => a.command) ? "chat.backgroundCommandCount" : "chat.workflowAgentCount", { count: String(agents.length) })}</span>
         <span className="min-w-0 flex-1 truncate">
           {running > 0
             ? t("chat.workflowRunning", { running: String(running), done: String(done) })
@@ -2275,14 +2283,15 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
       </CollapsibleTrigger>
       <CollapsibleContent className="grid gap-0.5 border-t p-1">
         {agents.map((a) => (
-          <button key={a.id} type="button" className="hover:bg-muted flex min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-xs" onClick={() => setShown(a.id)}>
+          // A command has no conversation of its own to open.
+          <button key={a.id} type="button" disabled={a.command} className="enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-sm px-2 py-1 text-left text-xs" onClick={() => setShown(a.id)}>
             <AgentIcon agent={a} className="size-3.5 shrink-0" />
             <span className="text-foreground shrink-0">{a.label || a.id}</span>
             {a.phase && <span className="shrink-0">{a.phase}</span>}
             {agentRunning(a) && a.activity && <span className="min-w-0 flex-1 truncate font-mono">{a.activity}</span>}
             {a.stopped && <span className="shrink-0">{t("chat.workflowAgentStopped")}</span>}
             <span className="ml-auto shrink-0 tabular-nums">{agentDuration(a, now)}</span>
-            <ChevronRightIcon className="size-3.5 shrink-0" />
+            {!a.command && <ChevronRightIcon className="size-3.5 shrink-0" />}
           </button>
         ))}
       </CollapsibleContent>

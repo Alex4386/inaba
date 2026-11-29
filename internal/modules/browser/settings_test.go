@@ -1,6 +1,8 @@
 package browser
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -33,5 +35,25 @@ func TestPlanFor(t *testing.T) {
 	}
 	if got := s.planFor(&inabav1.Thread{Id: "t3"}); got.key != "t3" {
 		t.Fatalf("a thread outside projects: %+v", got)
+	}
+}
+
+// A browser set by path must be a program that is there; one set is the one that runs.
+func TestChromePath(t *testing.T) {
+	prog := filepath.Join(t.TempDir(), "chrome")
+	if err := os.WriteFile(prog, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"chrome", "/no/such/chrome", t.TempDir()} {
+		if err := checkChrome(&inabav1.BrowserSettings{ChromePath: bad}); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+	set := &inabav1.BrowserSettings{ChromePath: " " + prog + " "}
+	if err := checkChrome(set); err != nil || set.ChromePath != prog {
+		t.Fatalf("a program: %q %v", set.ChromePath, err)
+	}
+	if bin, err := (&service{settings: set}).chrome(); err != nil || bin != prog {
+		t.Fatalf("runs %q %v", bin, err)
 	}
 }

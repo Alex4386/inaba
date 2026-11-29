@@ -2,7 +2,10 @@ package browser
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -62,8 +65,10 @@ func (s *service) GetBrowserSettings(ctx context.Context, _ *inabav1.GetBrowserS
 		return nil, err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return proto.Clone(s.settings).(*inabav1.BrowserSettings), nil
+	set := proto.Clone(s.settings).(*inabav1.BrowserSettings)
+	s.mu.Unlock()
+	set.ChromeInUse, _ = s.chrome()
+	return set, nil
 }
 
 func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserSettings) (*inabav1.BrowserSettings, error) {
@@ -78,6 +83,10 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 		return nil, connect.NewError(connect.CodeInvalidArgument, "settings for at most 256 projects")
 	}
 	if err := cleanProfile(set.Defaults); err != nil {
+		return nil, err
+	}
+	set.ChromeInUse = ""
+	if err := checkChrome(set); err != nil {
 		return nil, err
 	}
 	for id, p := range set.Projects {
@@ -97,14 +106,34 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 		return nil, err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.db != nil {
 		if err := s.db.Save(&settingsRow{ID: "settings", Data: data}).Error; err != nil {
+			s.mu.Unlock()
 			return nil, connect.NewError(connect.CodeInternal, "could not save the browser settings: "+err.Error())
 		}
 	}
 	s.settings = set
-	return proto.Clone(set).(*inabav1.BrowserSettings), nil
+	s.mu.Unlock()
+	out := proto.Clone(set).(*inabav1.BrowserSettings)
+	out.ChromeInUse, _ = s.chrome()
+	return out, nil
+}
+
+// checkChrome makes sure a browser set by path is a program that is there, before any browser tries to start it.
+func checkChrome(set *inabav1.BrowserSettings) error {
+	set.ChromePath = strings.TrimSpace(set.ChromePath)
+	p := set.ChromePath
+	if p == "" {
+		return nil
+	}
+	if !filepath.IsAbs(p) || len(p) > 4096 || strings.ContainsFunc(p, unicode.IsControl) {
+		return connect.NewError(connect.CodeInvalidArgument, "the browser's path must be a whole path, such as /usr/bin/google-chrome")
+	}
+	info, err := os.Stat(p)
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
+		return connect.NewError(connect.CodeInvalidArgument, "no program at "+p)
+	}
+	return nil
 }
 
 // cleanProfile checks a profile's flags and writes them the one way: no leading dashes, no blanks.

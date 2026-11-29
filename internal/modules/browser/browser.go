@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -111,7 +112,6 @@ type service struct {
 	// stopFollow ends the module's hearing of deleted threads.
 	stopFollow func()
 	dir        string
-	bin        string
 
 	// The DevTools proxy the agents' Playwright MCP connects through, and the token in
 	// its paths that keeps other local users out.
@@ -141,14 +141,6 @@ func newService(threads module.Threads, events module.Events, dataDir module.Dat
 	if err != nil {
 		return nil, err
 	}
-	bin := os.Getenv("INABA_BROWSER")
-	if bin == "" {
-		found, ok := launcher.LookPath()
-		if !ok {
-			return nil, errors.New("no Chrome or Chromium found on this host; install one, or set INABA_BROWSER to its path")
-		}
-		bin = found
-	}
 	// The agent's Playwright MCP runs with npx: without it every agent would be given a tool that never starts.
 	if _, err := exec.LookPath("npx"); err != nil {
 		return nil, errors.New("no Node found on this host, which the agent's Playwright MCP runs with; install Node, so npx is on the PATH")
@@ -162,7 +154,7 @@ func newService(threads module.Threads, events module.Events, dataDir module.Dat
 	}
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	return &service{threads: threads, events: events, db: store.DB, settings: settings, keyOf: map[string]string{}, dir: dir, bin: bin, token: hex.EncodeToString(b), browsers: map[string]*instance{}, starting: map[string]chan struct{}{}, casts: map[string]*cast{}, done: make(chan struct{})}, nil
+	return &service{threads: threads, events: events, db: store.DB, settings: settings, keyOf: map[string]string{}, dir: dir, token: hex.EncodeToString(b), browsers: map[string]*instance{}, starting: map[string]chan struct{}{}, casts: map[string]*cast{}, done: make(chan struct{})}, nil
 }
 
 func (s *service) start() error {
@@ -293,11 +285,30 @@ func (s *service) open(ctx context.Context, threadID string) (*instance, error) 
 	return in, err
 }
 
+// chrome is the browser to run: the one set in the settings, else the host's.
+// Without one the module still runs, so its settings can say where one is.
+func (s *service) chrome() (string, error) {
+	s.mu.Lock()
+	set := s.settings.GetChromePath()
+	s.mu.Unlock()
+	if bin := cmp.Or(set, os.Getenv("INABA_BROWSER")); bin != "" {
+		return bin, nil
+	}
+	if bin, ok := launcher.LookPath(); ok {
+		return bin, nil
+	}
+	return "", connect.NewError(connect.CodeFailedPrecondition, "no Chrome or Chromium found on this host; install one, or set its path in the browser module's settings")
+}
+
 func (s *service) launch(p plan) (*instance, error) {
+	bin, err := s.chrome()
+	if err != nil {
+		return nil, err
+	}
 	profile := filepath.Join(s.dir, p.key)
 	clearStaleLock(profile)
 	// leakless watches the host: if it dies without stopping its browsers, they go too.
-	l := withFlags(launcher.New().Bin(s.bin).Headless(true).
+	l := withFlags(launcher.New().Bin(bin).Headless(true).
 		UserDataDir(profile).
 		Set("window-size", windowSize), p.flags)
 	u, err := l.Launch()

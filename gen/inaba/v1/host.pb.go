@@ -2284,7 +2284,9 @@ type WorkflowAgent struct {
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	EndedAt   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	// It never finished: its session closed, or it wrote nothing for a long while.
-	Stopped       bool `protobuf:"varint,9,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	Stopped bool `protobuf:"varint,9,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	// A command the agent sent to the background, not an agent: there is no conversation of its to read.
+	Command       bool `protobuf:"varint,10,opt,name=command,proto3" json:"command,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2378,6 +2380,13 @@ func (x *WorkflowAgent) GetEndedAt() *timestamppb.Timestamp {
 func (x *WorkflowAgent) GetStopped() bool {
 	if x != nil {
 		return x.Stopped
+	}
+	return false
+}
+
+func (x *WorkflowAgent) GetCommand() bool {
+	if x != nil {
+		return x.Command
 	}
 	return false
 }
@@ -9963,7 +9972,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x03raw\x18\x05 \x01(\v2\x16.google.protobuf.ValueR\x03raw\x12\x14\n" +
 	"\x05input\x18\x06 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\a \x01(\tR\x06output\x12/\n" +
-	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\"\x9f\x02\n" +
+	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\"\xb9\x02\n" +
 	"\rWorkflowAgent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
@@ -9974,7 +9983,9 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x125\n" +
 	"\bended_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x18\n" +
-	"\astopped\x18\t \x01(\bR\astopped\"\x90\x01\n" +
+	"\astopped\x18\t \x01(\bR\astopped\x12\x18\n" +
+	"\acommand\x18\n" +
+	" \x01(\bR\acommand\"\x90\x01\n" +
 	"\fWorkflowStep\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
