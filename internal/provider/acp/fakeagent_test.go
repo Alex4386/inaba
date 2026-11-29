@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -94,6 +95,11 @@ func (a *fakeAgentImpl) LoadSession(_ context.Context, req sdk.LoadSessionReques
 	// And what followed in the agent's own CLI.
 	a.update(sdk.UpdateUserMessageText("later question"))
 	a.update(sdk.UpdateAgentMessageText("later answer"))
+	// A long session's history, as many updates as asked, sent as fast as the agent can.
+	n, _ := strconv.Atoi(os.Getenv("INABA_FAKE_HISTORY"))
+	for range n {
+		a.update(sdk.UpdateAgentMessageText("."))
+	}
 	return sdk.LoadSessionResponse{}, nil
 }
 

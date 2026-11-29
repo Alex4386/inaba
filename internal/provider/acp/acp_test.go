@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -374,6 +375,28 @@ func TestImportingASession(t *testing.T) {
 	defer sess.Close()
 	if said := conversation(t, rec); said != "user:old question|agent:old history|user:later question|agent:later answer" {
 		t.Fatalf("imported history: %v", said)
+	}
+}
+
+// A long session comes in whole, however slowly its updates are taken: more of them than the
+// SDK queues must not cut the agent off.
+func TestImportingALongSession(t *testing.T) {
+	p := fakeProvider(t)
+	p.Env = append(p.Env, "INABA_FAKE_HISTORY=3000")
+	var n atomic.Int64
+	cfg := providerConfig(t, "s-old")
+	cfg.Replay = true
+	sess, err := p.Open(context.Background(), cfg, func(*inabav1.Event) {
+		// About as long as a host takes to keep an event.
+		time.Sleep(200 * time.Microsecond)
+		n.Add(1)
+	})
+	if err != nil {
+		t.Fatalf("a long session: %v", err)
+	}
+	defer sess.Close()
+	if n.Load() < 3000 {
+		t.Fatalf("only %d of its updates came in", n.Load())
 	}
 }
 
