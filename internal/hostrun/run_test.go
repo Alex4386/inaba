@@ -146,7 +146,8 @@ func TestASecondHostOnThisMachineRefuses(t *testing.T) {
 	done := start(t, ctx, o)
 	second := options(t)
 	second.Lock = o.Lock
-	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "another inaba host runs on this machine (pid ") {
+	// Windows keeps the locked file's pid from being read, so who holds it may go unnamed there.
+	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "another inaba host runs on this machine (") {
 		t.Fatalf("second host: %v", err)
 	}
 	cancel()
