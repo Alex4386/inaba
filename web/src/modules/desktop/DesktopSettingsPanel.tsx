@@ -16,13 +16,16 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
   const [settings, setSettings] = useState<DesktopSettings | null>();
   const [state, setState] = useState<DesktopState>();
   const [agentAccess, setAgentAccess] = useState(false);
+  const [keepAwake, setKeepAwake] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     desktop.getDesktopSettings({}).then(setSettings, () => setSettings(null));
     desktop.getDesktopState({}).then(setState, () => {});
   }, [desktop]);
   useEffect(() => {
-    if (settings) setAgentAccess(settings.agentAccess);
+    if (!settings) return;
+    setAgentAccess(settings.agentAccess);
+    setKeepAwake(settings.keepAwake);
   }, [settings]);
   if (settings === undefined) return <Spinner />;
   if (settings === null) return null;
@@ -30,7 +33,7 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
     e.preventDefault();
     setSaving(true);
     desktop
-      .saveDesktopSettings({ ...settings, agentAccess })
+      .saveDesktopSettings({ ...settings, agentAccess, keepAwake })
       .then(setSettings, showError)
       .finally(() => setSaving(false));
   };
@@ -51,6 +54,13 @@ export function DesktopSettingsPanel({ hostId }: { hostId: string }) {
           <FieldDescription>{t("desktopSettings.agentAccessHelp")}</FieldDescription>
         </FieldContent>
         <Switch id="desktop-agent-access" checked={agentAccess} onCheckedChange={setAgentAccess} />
+      </Field>
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor="desktop-keep-awake">{t("desktopSettings.keepAwake")}</FieldLabel>
+          <FieldDescription>{t("desktopSettings.keepAwakeHelp")}</FieldDescription>
+        </FieldContent>
+        <Switch id="desktop-keep-awake" checked={keepAwake} onCheckedChange={setKeepAwake} />
       </Field>
       <div>
         <Button type="submit" disabled={saving}>

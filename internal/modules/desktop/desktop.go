@@ -5,6 +5,7 @@ package desktop
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -63,6 +64,9 @@ type service struct {
 	viewers   int
 	unwatched *time.Timer
 
+	// awake releases the hold that keeps the machine awake; nil when none is held.
+	awake func()
+
 	// The agent tools' address and token.
 	agent agentServer
 }
@@ -80,6 +84,11 @@ func (s *service) start() error {
 	if err := s.startAgent(); err != nil {
 		return err
 	}
+	s.mu.Lock()
+	if err := s.holdAwake(s.settings.KeepAwake); err != nil {
+		slog.Warn("could not keep the desktop awake", "err", err)
+	}
+	s.mu.Unlock()
 	s.stopFollow = s.events.Follow(func(e *inabav1.Event) bool { return e.GetTurnEnded() != nil }, func(e module.ThreadEvent) {
 		s.agentDone(e.Thread.GetId())
 	})
@@ -92,6 +101,27 @@ func (s *service) stop() {
 	}
 	s.end()
 	s.stopAgent()
+	s.mu.Lock()
+	_ = s.holdAwake(false)
+	s.mu.Unlock()
+}
+
+// holdAwake takes or lets go of the hold that keeps the machine awake; the caller holds s.mu.
+func (s *service) holdAwake(on bool) error {
+	if on == (s.awake != nil) {
+		return nil
+	}
+	if !on {
+		s.awake()
+		s.awake = nil
+		return nil
+	}
+	release, err := keepAwake()
+	if err != nil {
+		return err
+	}
+	s.awake = release
+	return nil
 }
 
 func (s *service) contribution() module.Contribution {

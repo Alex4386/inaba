@@ -382,6 +382,10 @@ public struct Inaba_V1_DesktopSettings: Sendable {
   /// with the desktop can do whatever the person at the machine can.
   public var agentAccess: Bool = false
 
+  /// Whether the host keeps the machine awake while the module runs, so its screen neither
+  /// sleeps nor locks and stays there to watch and use.
+  public var keepAwake: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1103,7 +1107,7 @@ extension Inaba_V1_GetDesktopSettingsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1112,6 +1116,7 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.agentAccess) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.keepAwake) }()
       default: break
       }
     }
@@ -1121,11 +1126,15 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.agentAccess != false {
       try visitor.visitSingularBoolField(value: self.agentAccess, fieldNumber: 1)
     }
+    if self.keepAwake != false {
+      try visitor.visitSingularBoolField(value: self.keepAwake, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_DesktopSettings, rhs: Inaba_V1_DesktopSettings) -> Bool {
     if lhs.agentAccess != rhs.agentAccess {return false}
+    if lhs.keepAwake != rhs.keepAwake {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

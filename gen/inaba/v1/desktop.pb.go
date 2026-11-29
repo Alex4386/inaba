@@ -821,7 +821,10 @@ type DesktopSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
 	// with the desktop can do whatever the person at the machine can.
-	AgentAccess   bool `protobuf:"varint,1,opt,name=agent_access,json=agentAccess,proto3" json:"agent_access,omitempty"`
+	AgentAccess bool `protobuf:"varint,1,opt,name=agent_access,json=agentAccess,proto3" json:"agent_access,omitempty"`
+	// Whether the host keeps the machine awake while the module runs, so its screen neither
+	// sleeps nor locks and stays there to watch and use.
+	KeepAwake     bool `protobuf:"varint,2,opt,name=keep_awake,json=keepAwake,proto3" json:"keep_awake,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -859,6 +862,13 @@ func (*DesktopSettings) Descriptor() ([]byte, []int) {
 func (x *DesktopSettings) GetAgentAccess() bool {
 	if x != nil {
 		return x.AgentAccess
+	}
+	return false
+}
+
+func (x *DesktopSettings) GetKeepAwake() bool {
+	if x != nil {
+		return x.KeepAwake
 	}
 	return false
 }
@@ -1924,9 +1934,11 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x18SendDesktopInputResponse\"N\n" +
 	"\x18SetDesktopControlRequest\x122\n" +
 	"\acontrol\x18\x01 \x01(\x0e2\x18.inaba.v1.DesktopControlR\acontrol\"\x1b\n" +
-	"\x19GetDesktopSettingsRequest\"4\n" +
+	"\x19GetDesktopSettingsRequest\"S\n" +
 	"\x0fDesktopSettings\x12!\n" +
-	"\fagent_access\x18\x01 \x01(\bR\vagentAccess\"\xae\x01\n" +
+	"\fagent_access\x18\x01 \x01(\bR\vagentAccess\x12\x1d\n" +
+	"\n" +
+	"keep_awake\x18\x02 \x01(\bR\tkeepAwake\"\xae\x01\n" +
 	"\x0eDesktopDisplay\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +

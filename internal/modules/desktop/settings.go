@@ -55,8 +55,13 @@ func (s *service) SaveDesktopSettings(ctx context.Context, req *inabav1.DesktopS
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Held or let go before saving, so what is saved is what the machine does.
+	if err := s.holdAwake(set.KeepAwake); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
 	if s.db != nil {
 		if err := s.db.Save(&settingsRow{ID: "settings", Data: data}).Error; err != nil {
+			_ = s.holdAwake(s.settings.KeepAwake)
 			return nil, connect.NewError(connect.CodeInternal, "could not save the desktop settings: "+err.Error())
 		}
 	}

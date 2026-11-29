@@ -1268,6 +1268,8 @@ export const zhHant: Record<MessageKey, string> = {
   "devices.unauthorized": "你的帳號不能使用此裝置。需要管理員允許。",
   "desktopSettings.agentAccess": "允許代理使用桌面",
   "desktopSettings.agentAccessHelp": "為執行緒的代理提供查看本機螢幕、使用滑鼠和鍵盤的工具，凡是坐在本機前的人能做的它都能做。變更後啟動的代理工作階段起生效。",
+  "desktopSettings.keepAwake": "保持螢幕喚醒",
+  "desktopSettings.keepAwakeHelp": "模組執行期間，本機顯示器不會休眠、螢幕不會鎖定，可隨時查看和使用。本機前的任何人都能在未鎖定狀態下使用它。",
   "desktopSettings.status": "{displays} 個顯示器 · 螢幕：{capture} · 輸入：{input}",
   "desktopSettings.granted": "已允許",
   "desktopSettings.denied": "未允許",

@@ -1268,6 +1268,8 @@ export const zhHans: Record<MessageKey, string> = {
   "devices.unauthorized": "你的账户不能使用此设备。需要管理员允许。",
   "desktopSettings.agentAccess": "允许智能体使用桌面",
   "desktopSettings.agentAccessHelp": "为线程的智能体提供查看本机屏幕、使用鼠标和键盘的工具，凡是坐在本机前的人能做的它都能做。更改后启动的智能体会话起生效。",
+  "desktopSettings.keepAwake": "保持屏幕唤醒",
+  "desktopSettings.keepAwakeHelp": "模块运行期间，本机显示器不会休眠、屏幕不会锁定，可随时查看和使用。本机前的任何人都能在未锁定状态下使用它。",
   "desktopSettings.status": "{displays} 个显示器 · 屏幕：{capture} · 输入：{input}",
   "desktopSettings.granted": "已允许",
   "desktopSettings.denied": "未允许",

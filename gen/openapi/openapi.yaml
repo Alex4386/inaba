@@ -6172,6 +6172,11 @@ components:
                     description: |-
                         Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
                          with the desktop can do whatever the person at the machine can.
+                keep_awake:
+                    type: boolean
+                    description: |-
+                        Whether the host keeps the machine awake while the module runs, so its screen neither
+                         sleeps nor locks and stays there to watch and use.
         DesktopState:
             type: object
             properties:

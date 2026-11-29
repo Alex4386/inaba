@@ -1268,6 +1268,8 @@ export const ja: Record<MessageKey, string> = {
   "devices.unauthorized": "このアカウントではこのデバイスを使えません。管理者の許可が必要です。",
   "desktopSettings.agentAccess": "エージェントにデスクトップの使用を許可",
   "desktopSettings.agentAccessHelp": "スレッドのエージェントに、このマシンの画面を見てマウスとキーボードを使うツールを渡します。マシンの前にいる人ができることはすべてできます。変更後に始まるエージェントセッションから適用されます。",
+  "desktopSettings.keepAwake": "画面をロックしない",
+  "desktopSettings.keepAwakeHelp": "モジュールの実行中、このマシンのディスプレイはスリープせず画面もロックされないため、いつでも見て操作できます。マシンの前にいる誰でもロックなしで使えるようになります。",
   "desktopSettings.status": "ディスプレイ {displays} 台 · 画面: {capture} · 入力: {input}",
   "desktopSettings.granted": "許可済み",
   "desktopSettings.denied": "未許可",

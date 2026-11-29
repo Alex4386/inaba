@@ -272,3 +272,31 @@ func BenchmarkEncode(b *testing.B) {
 		})
 	}
 }
+
+func TestKeepAwakeIsHeldWhileOn(t *testing.T) {
+	held := 0
+	keepAwake = func() (func(), error) { held++; return func() { held-- }, nil }
+	t.Cleanup(func() { keepAwake = systemAwake })
+	s, _ := newTest(t, false)
+	ctx := rpc.Trusted(context.Background())
+	for _, c := range []struct {
+		on   bool
+		want int
+	}{{true, 1}, {true, 1}, {false, 0}, {true, 1}} {
+		if _, err := s.SaveDesktopSettings(ctx, &inabav1.DesktopSettings{KeepAwake: c.on}); err != nil || held != c.want {
+			t.Fatalf("saved keep awake %v: held %d, want %d (%v)", c.on, held, c.want, err)
+		}
+	}
+	s.stop()
+	if held != 0 {
+		t.Fatalf("the module stopped, but %d holds remain", held)
+	}
+	// One that cannot be held is not saved as on.
+	if _, err := s.SaveDesktopSettings(ctx, &inabav1.DesktopSettings{}); err != nil {
+		t.Fatal(err)
+	}
+	keepAwake = func() (func(), error) { return nil, fmt.Errorf("no") }
+	if _, err := s.SaveDesktopSettings(ctx, &inabav1.DesktopSettings{KeepAwake: true}); connect.CodeOf(err) != connect.CodeFailedPrecondition || s.settings.KeepAwake {
+		t.Fatalf("an unheld keep awake: %v, saved %v", err, s.settings.KeepAwake)
+	}
+}
