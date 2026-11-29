@@ -32,6 +32,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // Sonner sets a system font of its own; toasts read in the app's (Pretendard unless Appearance picks another).
+          fontFamily: "var(--font-sans)",
         } as React.CSSProperties
       }
       toastOptions={{
