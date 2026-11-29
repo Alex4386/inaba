@@ -149,15 +149,28 @@ func (h *Host) followTerminal(ctx context.Context, t *thread) {
 // history, puts the count off and a message of the CLI's may come in twice or not at all.
 func heldMessages(events []*inabav1.Event) int {
 	n := 0
-	for _, e := range events {
+	for i, e := range events {
 		switch e.Payload.(type) {
 		case *inabav1.Event_UserMessage:
-			n++
+			if !neverSent(events[i:]) {
+				n++
+			}
 		case *inabav1.Event_Rewound, *inabav1.Event_ProviderChanged:
 			n = 0
 		}
 	}
 	return n
+}
+
+// neverSent reports whether the message that starts events is one runNext logged for an agent that
+// could not be started: the message, its turn's start and its end with that error, and nothing between.
+// The agent never had it, so its session holds one message fewer than the log.
+func neverSent(events []*inabav1.Event) bool {
+	if len(events) < 3 || events[1].GetTurnStarted() == nil {
+		return false
+	}
+	end := events[2].GetTurnEnded()
+	return end != nil && strings.HasPrefix(end.Error, "could not start ")
 }
 
 func (h *Host) terminal(threadID string) (*ptyterm.Terminal, error) {
