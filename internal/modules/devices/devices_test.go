@@ -137,8 +137,8 @@ func TestTheProxyScrubsHeaders(t *testing.T) {
 		}
 	}
 	for k, v := range map[string]string{"Cache-Control": "no-store, no-transform", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Set-Cookie": ""} {
-		if got := w.Header().Get(k); got != v {
-			t.Errorf("response %s %q, want %q", k, got, v)
+		if got := w.Header().Get(k); got != v || len(w.Header().Values(k)) > 1 {
+			t.Errorf("response %s %q, want %q once", k, w.Header().Values(k), v)
 		}
 	}
 }
@@ -181,6 +181,23 @@ func TestTheTokenIsReadFromTheHubsLink(t *testing.T) {
 		if got != want {
 			t.Errorf("%q: %q, want %q", line, got, want)
 		}
+	}
+}
+
+func TestTheHubListsOnlyThePlatformsTheHostHas(t *testing.T) {
+	for _, c := range []struct{ goos, sdk, want string }{
+		{"linux", "/sdk", "android"}, {"linux", "", "android"}, {"windows", "", "android"},
+		{"darwin", "", "ios"}, {"darwin", "/sdk", ""},
+	} {
+		if got := hubPlatform(c.goos, c.sdk); got != c.want {
+			t.Errorf("%s with SDK %q: %q", c.goos, c.sdk, got)
+		}
+	}
+	if args := strings.Join(hubArgs("hub.mjs", 1, "ios"), " "); !strings.HasSuffix(args, "--platform ios") {
+		t.Errorf("args: %s", args)
+	}
+	if args := strings.Join(hubArgs("hub.mjs", 1, ""), " "); strings.Contains(args, "--platform") {
+		t.Errorf("args for both: %s", args)
 	}
 }
 
@@ -280,7 +297,28 @@ func TestAVDsTheHubDidNotListAreAdded(t *testing.T) {
 	}
 }
 
+func TestSimulatorsTheHubDidNotListAreAdded(t *testing.T) {
+	listed := []*inabav1.Device{{Id: "A", Name: "iPhone 17e", Platform: "ios", Booted: true}}
+	got := mergeSimulators(listed, []byte(`{"devices":{
+		"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
+			{"udid":"A","name":"iPhone 17e","state":"Booted","isAvailable":true},
+			{"udid":"B","name":"iPhone 17","state":"Shutdown","isAvailable":true},
+			{"udid":"C","name":"Broken","state":"Shutdown","isAvailable":false}],
+		"com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4":[{"udid":"D","name":"iPhone Duo","state":"Booted","isAvailable":true}],
+		"com.apple.CoreSimulator.SimRuntime.watchOS-27-2":[{"udid":"W","name":"Watch","state":"Shutdown","isAvailable":true}]}}`))
+	if len(got) != 3 || got[1].Id != "B" || got[1].Booted || got[1].Version != "iOS 27.2" || got[1].Platform != "ios" || got[2].Id != "D" || !got[2].Booted {
+		t.Fatalf("merged: %v", got)
+	}
+	if got := mergeSimulators(listed, []byte("not json")); len(got) != 1 {
+		t.Fatalf("merged from no list: %v", got)
+	}
+}
+
 func TestWatchingListsTheDevices(t *testing.T) {
+	// Not this machine's own simulators.
+	real := listSimulators
+	listSimulators = func(context.Context) ([]byte, error) { return []byte(`{"devices":{}}`), nil }
+	defer func() { listSimulators = real }()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"simulators":[],"emulators":[{"id":"emulator-5554","name":"Pixel","platform":"android","booted":true}],"errors":[]}`))

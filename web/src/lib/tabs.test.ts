@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBrowserTool, isDeviceOpenTool, newTabId } from "./tabs";
+import { bindTab, isBrowserTool, isDeviceOpenTool, newTabId } from "./tabs";
 
 describe("isBrowserTool", () => {
   it("knows Playwright MCP's tools however a provider titles them", () => {
@@ -16,4 +16,21 @@ it("knows the devices module's device_open however a provider titles it", () => 
 it("opens a devices tab for each device, as each shows a device of its own", () => {
   expect(newTabId("devices", [])).toBe("devices-1");
   expect(newTabId("devices", ["shell-1", "devices-1"])).toBe("devices-2");
+});
+
+describe("bindTab", () => {
+  it("lets only the first of two tabs take a free device", () => {
+    const tabs = ["devices", "devices-2"];
+    let bound: Record<string, string> = {};
+    for (const tab of tabs) bound = bindTab(bound, tab, "iphone", tabs.filter((t) => t !== tab), true);
+    expect(bound).toEqual({ devices: "iphone" });
+    // The second then takes the next one.
+    expect(bindTab(bound, "devices-2", "pixel", ["devices"], true)).toEqual({ devices: "iphone", "devices-2": "pixel" });
+  });
+
+  it("ties a tab the user opened a device in whatever the others show, and unties with no id", () => {
+    const bound = bindTab({ devices: "iphone" }, "devices-2", "iphone", ["devices"]);
+    expect(bound).toEqual({ devices: "iphone", "devices-2": "iphone" });
+    expect(bindTab(bound, "devices-2", undefined, ["devices"])).toEqual({ devices: "iphone" });
+  });
 });

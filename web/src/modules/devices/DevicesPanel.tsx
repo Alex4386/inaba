@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { type Device, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
-import { createStream, type DeviceStream, type Platform, type ScreenSize, type StreamStatus } from "./stream";
+import { createStream, type DeviceStream, type Platform, type ScreenSize, type StreamStatus, touchPoint } from "./stream";
 
 /**
  * One tab of the host's devices for the thread: the screen of the device the tab shows, to watch and to use, or a
@@ -28,7 +28,8 @@ export function DevicesPanel({
   device?: string;
   /** The devices other tabs show, which this one does not take. */
   taken: string[];
-  onBind: (deviceId: string | undefined) => void;
+  /** free: only if no other tab shows it, for a tab taking a device by itself. */
+  onBind: (deviceId: string | undefined, free?: boolean) => void;
   /** The devices the thread has open, as they change. */
   onDevices: (deviceIds: string[]) => void;
   onTitle: (title: string | undefined) => void;
@@ -71,7 +72,7 @@ export function DevicesPanel({
   // A tab without one takes an open device no other tab shows: the one the agent just opened.
   const free = mine.find((id) => !taken.includes(id));
   useEffect(() => {
-    if (state && !shownId && free) onBind(free);
+    if (state && !shownId && free) onBind(free, true);
   }, [state, shownId, free]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (state) onDevices(mine);
@@ -253,11 +254,8 @@ function DeviceScreen({
     : { width: frame.width, height: frame.height, transform: rotation ? `rotate(${rotation}deg)` : undefined };
 
   const using = driving && input;
-  // The agent's touch as parts of the screen, from the size agent-device gave, else the stream's.
-  // shortcut: a turned iOS screen is left without it, as its points and the picture's turn are not matched; match them if agents drive iOS sideways.
-  const touch = agent?.touch;
-  const touchSize = touch && (touch.width > 0 ? { width: touch.width, height: touch.height } : screen);
-  const touchAt = touch && touchSize && touchSize.width > 0 && !rotation ? { x: Math.min(1, touch.x / touchSize.width), y: Math.min(1, touch.y / touchSize.height) } : undefined;
+  // Where the agent last touched, as parts of the picture as shown.
+  const touchAt = agent?.touch && touchPoint(agent.touch, platform, screen);
   const finger = useRef<{ id: number; x: number; y: number }>(undefined);
   const at = (e: PointerEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

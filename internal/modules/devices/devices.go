@@ -267,7 +267,7 @@ func (s *service) supervise(started chan struct{}) {
 		sdk := s.settings.AndroidSdkPath
 		s.mu.Unlock()
 		root := androidSDK(sdk)
-		h, err := spawn(s.life, s.node, entry, s.dir, hubEnv(root, state))
+		h, err := spawn(s.life, s.node, entry, s.dir, root, hubEnv(root, state))
 		if err != nil {
 			failed(err)
 			return

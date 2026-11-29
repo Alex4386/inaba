@@ -71,7 +71,7 @@ import { TerminalView } from "./Terminal";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, type TabId, withoutTab } from "@/lib/tabs";
+import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import { type Host, PresenceService } from "./gen/inaba/v1/server_pb";
 import { createClient } from "@connectrpc/connect";
@@ -537,7 +537,7 @@ export function ThreadView({
             threadId={threadId}
             device={pageOf[tab]}
             taken={allTabs(docks).flatMap((t) => (t !== tab && surfaceOf(t) === "devices" && pageOf[t] ? [pageOf[t]] : []))}
-            onBind={(id) => setPageOf(({ [tab]: _, ...rest }) => (id ? { ...rest, [tab]: id } : rest))}
+            onBind={(id, free) => setPageOf((b) => bindTab(b, tab, id, allTabs(docks).filter((t) => t !== tab && surfaceOf(t) === "devices"), free))}
             onDevices={(ids) => showIn("devices", ids)}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
             driving={driving}

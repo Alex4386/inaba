@@ -67,3 +67,14 @@ export const isBrowserTool = (title: string) => /(^|[^a-z])browser_[a-z]/i.test(
 
 /** Whether a tool call's title names the devices module's device_open, however a provider titles it. */
 export const isDeviceOpenTool = (title: string) => /(^|[^a-z])device_open($|[^a-z_])/i.test(title);
+
+/**
+ * Ties a tab to what it shows (a device), or unties it with no id. With free, the tie is made
+ * only when none of the others shows it: tabs that each take "an open device no tab shows" in
+ * one render would otherwise all take the same one.
+ */
+export function bindTab(bound: Record<TabId, string>, tab: TabId, id: string | undefined, others: TabId[], free = false): Record<TabId, string> {
+  const { [tab]: _, ...rest } = bound;
+  if (!id || (free && others.some((t) => rest[t] === id))) return id ? bound : rest;
+  return { ...rest, [tab]: id };
+}

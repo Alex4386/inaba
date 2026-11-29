@@ -74,25 +74,33 @@ type rpcCommand struct {
 	Command string `json:"command"`
 }
 
+// rpcAnswer is the daemon's answer to a command, as far as a touch needs.
+type rpcAnswer struct {
+	Result struct {
+		Data struct {
+			X, Y                            *float64
+			ReferenceWidth, ReferenceHeight float64
+		} `json:"data"`
+	} `json:"result"`
+}
+
 // touched notes where a thread's agent touched, from a line of the daemon's answer to its command.
 func (s *service) touched(cmd rpcCommand, line []byte) {
 	if !bytes.Contains(line, []byte(`"x":`)) {
 		return
 	}
+	// A streamed answer wraps the JSON-RPC answer in a response; a plain one is the answer itself.
 	var ans struct {
-		Response struct {
-			Result struct {
-				Data struct {
-					X, Y                            *float64
-					ReferenceWidth, ReferenceHeight float64
-				} `json:"data"`
-			} `json:"result"`
-		} `json:"response"`
+		rpcAnswer
+		Response *rpcAnswer `json:"response"`
 	}
 	if json.Unmarshal(line, &ans) != nil {
 		return
 	}
-	d := ans.Response.Result.Data
+	d := ans.Result.Data
+	if ans.Response != nil {
+		d = ans.Response.Result.Data
+	}
 	if d.X == nil || d.Y == nil {
 		return
 	}
@@ -100,9 +108,15 @@ func (s *service) touched(cmd rpcCommand, line []byte) {
 	defer s.mu.Unlock()
 	for _, e := range s.state.Sessions {
 		if e.Agent && agentSession(e.ThreadId, e.DeviceId) == cmd.Session {
-			seq := e.GetTouch().GetSeq() + 1
+			was := e.GetTouch()
+			w, h := d.ReferenceWidth, d.ReferenceHeight
+			// A tap at a point says no size; on iOS, where points are not the picture's pixels,
+			// the size of the last tap that did say is the one to read it by.
+			if w == 0 && was.GetWidth() > 0 {
+				w, h = was.Width, was.Height
+			}
 			s.update(func(*inabav1.DeviceState) {
-				e.Touch = &inabav1.AgentTouch{X: *d.X, Y: *d.Y, Width: d.ReferenceWidth, Height: d.ReferenceHeight, Action: cmd.Command, Seq: seq}
+				e.Touch = &inabav1.AgentTouch{X: *d.X, Y: *d.Y, Width: w, Height: h, Action: cmd.Command, Seq: was.GetSeq() + 1}
 			})
 			return
 		}

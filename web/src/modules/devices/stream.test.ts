@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AvccDemuxer, avcCodecString, hidUsage, parseSemuPacket, scanAccessUnit, textChunks } from "./stream";
+import { AvccDemuxer, avcCodecString, hidUsage, parseSemuPacket, scanAccessUnit, type ScreenSize, textChunks, touchPoint } from "./stream";
 
 // One AVCC frame: [u32 big-endian length of tag + payload][u8 tag][payload].
 const frame = (tag: number, ...payload: number[]) => [0, 0, 0, payload.length + 1, tag, ...payload];
@@ -96,4 +96,29 @@ it("splits text into whole characters of at most 300 bytes", () => {
   const chunks = textChunks("가".repeat(150));
   expect(chunks.map((c) => c.length)).toEqual([100, 50]);
   expect(textChunks("x".repeat(300 * 70))).toHaveLength(64);
+});
+
+describe("touchPoint", () => {
+  const screen = (orientation: ScreenSize["orientation"]): ScreenSize => ({ width: 1170, height: 2532, orientation });
+  const points = { x: 195, y: 211, width: 390, height: 844 };
+
+  it("reads iOS points by the size agent-device gave, not the stream's pixels", () => {
+    expect(touchPoint(points, "ios", screen("portrait"))).toEqual({ x: 0.5, y: 0.25 });
+    // A tap at a point before any size is known cannot be placed.
+    expect(touchPoint({ x: 195, y: 211, width: 0, height: 0 }, "ios", screen("portrait"))).toBeUndefined();
+  });
+
+  it("reads Android pixels by the stream's size when none is given", () => {
+    expect(touchPoint({ x: 540, y: 600, width: 0, height: 0 }, "android", { width: 1080, height: 2400, orientation: "portrait" })).toEqual({ x: 0.5, y: 0.25 });
+  });
+
+  it("keeps a turned app's point, whose space is the picture's", () => {
+    expect(touchPoint({ x: 211, y: 195, width: 844, height: 390 }, "ios", screen("landscape_left"))).toEqual({ x: 0.25, y: 0.5 });
+  });
+
+  it("turns the point with the picture for an app that did not turn", () => {
+    expect(touchPoint(points, "ios", screen("landscape_left"))).toEqual({ x: 0.75, y: 0.5 });
+    expect(touchPoint(points, "ios", screen("landscape_right"))).toEqual({ x: 0.25, y: 0.5 });
+    expect(touchPoint(points, "ios", screen("portrait_upside_down"))).toEqual({ x: 0.5, y: 0.75 });
+  });
 });

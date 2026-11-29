@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -141,7 +143,52 @@ func (c client) list(ctx context.Context) ([]*inabav1.Device, string, error) {
 		}
 		out = mergeAVDs(out, avds)
 	}
+	// Likewise for Apple's simulators: only those used before are listed, and simctl knows all.
+	if runtime.GOOS == "darwin" {
+		sims, err := listSimulators(ctx)
+		if err != nil {
+			notes = append(notes, "Could not list iOS Simulators (xcrun simctl list devices): "+err.Error())
+		}
+		out = mergeSimulators(out, sims)
+	}
 	return out, bound(strings.Join(notes, "\n")), nil
+}
+
+// listSimulators is simctl's own list of the simulators that can run, as its JSON; a seam for tests.
+var listSimulators = func(ctx context.Context) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, "xcrun", "simctl", "list", "devices", "available", "-j").Output()
+}
+
+// iosRuntime finds the iOS version in a simulator runtime's name, as in SimRuntime.iOS-18-2.
+var iosRuntime = regexp.MustCompile(`\.iOS-(\d+)-(\d+)`)
+
+// mergeSimulators adds the iOS Simulators the hub did not list, from simctl's JSON.
+func mergeSimulators(devices []*inabav1.Device, simctl []byte) []*inabav1.Device {
+	var listed struct {
+		Devices map[string][]struct {
+			UDID, Name, State string
+			IsAvailable       bool
+		} `json:"devices"`
+	}
+	if json.Unmarshal(simctl, &listed) != nil {
+		return devices
+	}
+	// In the runtimes' order, so the list does not shuffle between refreshes.
+	for _, runtime := range slices.Sorted(maps.Keys(listed.Devices)) {
+		m := iosRuntime.FindStringSubmatch(runtime)
+		if m == nil {
+			continue
+		}
+		for _, sim := range listed.Devices[runtime] {
+			if !sim.IsAvailable || slices.ContainsFunc(devices, func(d *inabav1.Device) bool { return d.Id == sim.UDID }) {
+				continue
+			}
+			devices = append(devices, &inabav1.Device{Id: sim.UDID, Name: sim.Name, Platform: "ios", Version: "iOS " + m[1] + "." + m[2], Booted: sim.State == "Booted"})
+		}
+	}
+	return devices
 }
 
 // listAVDs is the names of the AVDs the emulator knows; none when it is not installed.

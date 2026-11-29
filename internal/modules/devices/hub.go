@@ -129,14 +129,26 @@ func hubEnv(sdk, stateDir string) []string {
 	return env
 }
 
+// hubPlatform is the one platform the hub is to list, empty for both. Only a Mac lists Apple's
+// simulators, and a Mac without the Android SDK has no emulators: the hub's attempt at the
+// missing ones is an error in every listing.
+func hubPlatform(goos, sdk string) string {
+	switch {
+	case goos != "darwin":
+		return "android"
+	case sdk == "":
+		return "ios"
+	}
+	return ""
+}
+
 // hubArgs are the hub's arguments, to listen on port for inaba alone.
-func hubArgs(entry string, port int) []string {
+func hubArgs(entry string, port int, platform string) []string {
 	args := []string{entry, "--port", strconv.Itoa(port), "--host", "127.0.0.1",
 		// Only the module, which reads the token the hub prints, talks to the hub.
 		"--require-token", "--hide-sidebar", "--hide-boot-device"}
-	// Only a Mac lists Apple's simulators; elsewhere the hub's attempt is an error.
-	if runtime.GOOS != "darwin" {
-		args = append(args, "--platform", "android")
+	if platform != "" {
+		args = append(args, "--platform", platform)
 	}
 	return args
 }
@@ -151,8 +163,8 @@ func freePort() (int, error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// spawn starts a hub from entry and waits until it answers.
-func spawn(ctx context.Context, node, entry, dir string, env []string) (*hub, error) {
+// spawn starts a hub from entry, for the Android SDK at sdk if there is one, and waits until it answers.
+func spawn(ctx context.Context, node, entry, dir, sdk string, env []string) (*hub, error) {
 	port, err := freePort()
 	if err != nil {
 		return nil, fmt.Errorf("could not find a port for the device hub: %w", err)
@@ -161,7 +173,7 @@ func spawn(ctx context.Context, node, entry, dir string, env []string) (*hub, er
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(node, hubArgs(entry, port)...)
+	cmd := exec.Command(node, hubArgs(entry, port, hubPlatform(runtime.GOOS, sdk))...)
 	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, env, w, w
 	group, err := proc.Start(cmd)
 	w.Close()

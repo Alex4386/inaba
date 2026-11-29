@@ -113,9 +113,9 @@ func (s *service) serveHub(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the device hub is not running", http.StatusServiceUnavailable)
 		return
 	}
-	secure(w.Header())
 	// A screenshot of a device is taken here, as the agent's are.
 	if device := r.URL.Query().Get("device"); device != "" && slices.Contains(screenshotPaths, path) {
+		secure(w.Header())
 		png, err := s.screenshot(r.Context(), device)
 		if err != nil {
 			http.Error(w, err.Error(), connectStatus(err))
@@ -143,6 +143,7 @@ func (s *service) serveHub(w http.ResponseWriter, r *http.Request) {
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+			secure(w.Header())
 			http.Error(w, "the device hub did not answer", http.StatusBadGateway)
 		},
 	}).ServeHTTP(w, r)

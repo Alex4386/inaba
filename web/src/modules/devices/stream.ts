@@ -173,6 +173,35 @@ export function textChunks(text: string): string[] {
   return out;
 }
 
+/**
+ * Where an agent's touch shows, from 0 to 1 across the picture as shown. Its x and y are in the
+ * space of size (agent-device's reference size: points on iOS); without one they are read as
+ * the stream's pixels, which only Android's are. A turned iOS screen whose size is still
+ * upright belongs to an app that did not turn, so the point is turned with the picture.
+ */
+export function touchPoint(
+  touch: { x: number; y: number; width: number; height: number },
+  platform: Platform,
+  screen?: ScreenSize,
+): { x: number; y: number } | undefined {
+  const size = touch.width > 0 && touch.height > 0 ? touch : platform === "android" ? screen : undefined;
+  if (!size) return;
+  const u = Math.min(1, Math.max(0, touch.x / size.width));
+  const v = Math.min(1, Math.max(0, touch.y / size.height));
+  if (platform !== "ios" || !screen || screen.orientation === "portrait") return { x: u, y: v };
+  const sideways = screen.orientation.startsWith("landscape");
+  // The app turned with the device: its space is the picture's.
+  if (sideways && size.width > size.height) return { x: u, y: v };
+  switch (screen.orientation) {
+    case "landscape_left":
+      return { x: 1 - v, y: u };
+    case "landscape_right":
+      return { x: v, y: 1 - u };
+    default:
+      return { x: 1 - u, y: 1 - v };
+  }
+}
+
 /** One device's stream into a canvas, and its input. httpBase is the hub's path, as /v1/hosts/{id}/device-hub. */
 export function createStream(target: { platform: Platform; deviceId: string; httpBase: string }, canvas: HTMLCanvasElement, events: StreamEvents) {
   const { platform, httpBase } = target;

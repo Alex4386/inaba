@@ -53,4 +53,11 @@ func TestRelayNotesTouches(t *testing.T) {
 			t.Fatal("another thread's session was touched")
 		}
 	}
+	// An answer that is not streamed is the JSON-RPC answer alone, as for iOS; a tap at a point
+	// says no size, and keeps the last one said.
+	s.touched(rpcCommand{Session: agentSession("t1", "emulator-5554"), Command: "press"}, []byte(`{"jsonrpc":"2.0","id":"1","result":{"ok":true,"data":{"x":195,"y":792,"referenceWidth":390,"referenceHeight":844}}}`))
+	s.touched(rpcCommand{Session: agentSession("t1", "emulator-5554"), Command: "press"}, []byte(`{"jsonrpc":"2.0","id":"2","result":{"ok":true,"data":{"x":200,"y":300,"targetKind":"point"}}}`))
+	if touch := s.state.Sessions[0].Touch; touch.GetX() != 200 || touch.GetY() != 300 || touch.GetWidth() != 390 || touch.GetHeight() != 844 || touch.GetSeq() != 4 {
+		t.Fatalf("plain answers: %v", touch)
+	}
 }
