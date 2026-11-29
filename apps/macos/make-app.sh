@@ -1,6 +1,8 @@
 #!/bin/sh
 # Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
-# ad hoc, so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
+# so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
+# SIGN_IDENTITY picks the certificate (default: the first Apple Development one in the
+# keychain; - signs ad hoc, as CI does).
 #   apps/macos/make-app.sh && open build/inaba.app
 # VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
 set -eu
@@ -26,11 +28,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version:-0.0.0}</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-# Ad hoc, the identity TCC remembers changes with every build; a release signs with a Developer ID.
-codesign --force --sign - --identifier me.alex4386.inaba.cli "$app/Contents/Helpers/inaba"
-codesign --force --sign - --identifier me.alex4386.inaba "$app"
+# TCC remembers an app by its signature: signed by a certificate, the grants outlive rebuilds;
+# ad hoc, each build is a new app and asks again.
+identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)}
+identity=${identity:--}
+echo "signing as: $identity"
+codesign --force --sign "$identity" --identifier me.alex4386.inaba.cli "$app/Contents/Helpers/inaba"
+codesign --force --sign "$identity" --identifier me.alex4386.inaba "$app"
 echo "$app"

@@ -1,24 +1,25 @@
 import AppKit
 import CInaba
 import Foundation
+import Observation
 import SwiftProtobuf
 
 /// The inaba host running in this app, through libinaba, as the UI sees it.
-@MainActor
-final class Host: ObservableObject {
+@MainActor @Observable
+final class Host {
     static let shared = Host()
 
-    @Published private(set) var status = Inaba_V1_EmbedStatus()
-    @Published private(set) var logs: [Inaba_V1_EmbedLog] = []
-    @Published private(set) var login: Inaba_V1_EmbedLogin?
-    @Published var lastError = ""
+    private(set) var status = Inaba_V1_EmbedStatus()
+    private(set) var logs: [Inaba_V1_EmbedLog] = []
+    private(set) var login: Inaba_V1_EmbedLogin?
+    var lastError = ""
 
-    let desktop = Desktop()
+    @ObservationIgnored let desktop = Desktop()
 
     /// Where the host keeps its database, worktrees and sign-in: the CLI's own folder, so the
     /// app and `inaba` share projects and threads (one at a time).
     /// `--data DIR` keeps a development copy apart from the machine's own host.
-    let dataDir: URL = {
+    @ObservationIgnored let dataDir: URL = {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--data"), i + 1 < args.count { return URL(fileURLWithPath: args[i + 1]) }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("inaba")
@@ -56,7 +57,8 @@ final class Host: ObservableObject {
         if st.state == .restart { relaunch() }
     }
 
-    private func relaunch() {
+    /// Starts inaba again as a new process, as a restart or newly granted Screen Recording needs.
+    func relaunch() {
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.createsNewApplicationInstance = true
         cfg.arguments = Array(CommandLine.arguments.dropFirst())

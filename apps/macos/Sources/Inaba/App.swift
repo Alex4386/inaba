@@ -4,7 +4,8 @@ import SwiftUI
 
 @main
 struct InabaApp: App {
-    @StateObject private var host = Host.shared
+    @State private var host = Host.shared
+    @State private var access = Access.shared
 
     init() {
         // Signed in, the host starts with the app; signed out, it says so and waits.
@@ -13,110 +14,236 @@ struct InabaApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent().environmentObject(host)
+            MenuPanel().environment(host).environment(access)
         } label: {
             Image(systemName: host.status.connected ? "hare.fill" : "hare")
         }
-        Window("inaba", id: "main") {
-            MainWindow().environmentObject(host)
+        .menuBarExtraStyle(.window)
+
+        // The first launch walks through signing in and the desktop's access, once.
+        Window("Welcome to inaba", id: Setup.windowID) {
+            SetupView().environment(host).environment(access)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .defaultLaunchBehavior(Setup.done ? .suppressed : .presented)
+
+        Settings {
+            SettingsView().environment(host).environment(access)
+        }
     }
 }
 
-private func stateText(_ st: Inaba_V1_EmbedStatus) -> String {
-    switch st.state {
-    case .running: return st.connected ? "Connected" : "Running, not connected"
-    case .starting: return "Starting…"
-    case .failed: return st.signedOut ? "Not signed in" : "Stopped: \(st.error)"
-    case .restart: return "Restarting…"
-    default: return "Stopped"
+// MARK: - The host's state, as a colour and a sentence
+
+extension Inaba_V1_EmbedStatus {
+    var title: String {
+        switch state {
+        case .running: return connected ? "Connected" : "Connecting…"
+        case .starting: return "Starting…"
+        case .failed: return signedOut ? "Not signed in" : "Stopped"
+        case .restart: return "Restarting…"
+        default: return "Off"
+        }
+    }
+
+    var detail: String {
+        if !hostName.isEmpty { return "\(hostName) on \(URL(string: server)?.host() ?? server)" }
+        return signedOut ? "Sign in to connect this Mac" : ""
+    }
+
+    var tint: Color {
+        switch state {
+        case .running: return connected ? .green : .orange
+        case .starting, .restart: return .yellow
+        case .failed: return signedOut ? .gray : .red
+        default: return .gray
+        }
     }
 }
 
-struct MenuContent: View {
-    @EnvironmentObject var host: Host
+// MARK: - Liquid Glass, with a material where macOS has no glass yet
+
+extension View {
+    @ViewBuilder func glass(tint: Color? = nil, in shape: some Shape) -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(tint.map { Glass.regular.tint($0.opacity(0.35)) } ?? .regular, in: shape)
+        } else {
+            background((tint ?? .clear).opacity(0.15), in: shape).background(.regularMaterial, in: shape)
+        }
+    }
+
+    @ViewBuilder func prominentGlassButton() -> some View {
+        if #available(macOS 26.0, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+    }
+
+    @ViewBuilder func glassButton() -> some View {
+        if #available(macOS 26.0, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
+    }
+}
+
+@ViewBuilder func glassGroup(@ViewBuilder _ content: () -> some View) -> some View {
+    if #available(macOS 26.0, *) { GlassEffectContainer(spacing: 8) { content() } } else { content() }
+}
+
+/// A round symbol filled with its colour when on, as Control Center draws its modules.
+struct Badge: View {
+    let symbol: String
+    let on: Bool
+    var tint: Color = .accentColor
+    var size: CGFloat = 30
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(on ? .white : .secondary)
+            .frame(width: size, height: size)
+            .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .circle)
+            .contentTransition(.symbolEffect(.replace))
+    }
+}
+
+// MARK: - The menu bar panel
+
+struct MenuPanel: View {
+    @Environment(Host.self) private var host
+    @Environment(Access.self) private var access
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Text(stateText(host.status))
-        if !host.status.hostName.isEmpty { Text("\(host.status.hostName) · \(host.status.server)") }
-        Divider()
-        Button("Open web UI") { host.openWebUI() }.disabled(host.status.server.isEmpty && host.serverURL.isEmpty)
-        Button("Open inaba…") {
-            openWindow(id: "main")
-            NSApp.activate()
+        let st = host.status
+        VStack(spacing: 10) {
+            glassGroup {
+                VStack(spacing: 8) {
+                    HStack(spacing: 10) {
+                        Badge(symbol: st.connected ? "hare.fill" : "hare", on: st.state == .running, tint: st.tint, size: 34)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(st.title).font(.headline)
+                            if !st.detail.isEmpty { Text(st.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        }
+                        Spacer(minLength: 4)
+                        Toggle("Host", isOn: Binding(get: { host.running }, set: { $0 ? host.start() : host.stop() }))
+                            .toggleStyle(.switch).labelsHidden()
+                            .disabled(st.signedOut)
+                    }
+                    .padding(10)
+                    .glass(in: .rect(cornerRadius: 16))
+
+                    HStack(spacing: 8) {
+                        tile("Screen", access.capture ? "Shared" : "Not allowed", "rectangle.inset.filled.on.rectangle", access.capture)
+                        tile("Control", access.input ? "Allowed" : "Not allowed", "cursorarrow.rays", access.input)
+                    }
+                }
+            }
+
+            if st.state == .failed, !st.signedOut, !st.error.isEmpty {
+                Label(st.error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if st.signedOut {
+                Button { show(Setup.windowID) } label: { Label("Sign in…", systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity) }
+                    .prominentGlassButton().controlSize(.large)
+            } else {
+                Button { host.openWebUI() } label: { Label("Open inaba", systemImage: "safari").frame(maxWidth: .infinity) }
+                    .prominentGlassButton().controlSize(.large)
+            }
+
+            HStack {
+                Button("Settings…") {
+                    openSettings()
+                    NSApp.activate()
+                }
+                Spacer()
+                Text(st.version).font(.caption2).foregroundStyle(.tertiary)
+                Spacer()
+                Button("Quit") {
+                    host.stop()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
+                }
+                .keyboardShortcut("q")
+            }
+            .buttonStyle(.borderless).font(.callout)
         }
-        Divider()
-        if host.running { Button("Stop host") { host.stop() } } else { Button("Start host") { host.start() } }
-        Button("Quit") {
-            host.stop()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
-        }.keyboardShortcut("q")
+        .padding(12)
+        .frame(width: 300)
+    }
+
+    /// One of the desktop's two permissions; a missing one opens the setup at its step.
+    private func tile(_ title: String, _ detail: String, _ symbol: String, _ on: Bool) -> some View {
+        Button {
+            if !on { show(Setup.windowID) }
+        } label: {
+            HStack(spacing: 8) {
+                Badge(symbol: symbol, on: on, tint: .blue)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.callout.weight(.semibold))
+                    Text(detail).font(.caption2).foregroundStyle(on ? Color.secondary : Color.orange)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .contentShape(.rect)
+            .glass(in: .rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .help(on ? "" : "Set it up")
+    }
+
+    private func show(_ id: String) {
+        openWindow(id: id)
+        NSApp.activate()
     }
 }
 
-struct MainWindow: View {
-    @EnvironmentObject var host: Host
-    @State private var server = Host.shared.serverURL
-    @State private var capture = CGPreflightScreenCaptureAccess()
-    @State private var input = AXIsProcessTrusted()
-    @State private var atLogin = SMAppService.mainApp.status == .enabled
+// MARK: - Screen Recording and Accessibility, as macOS says now
 
-    var body: some View {
-        Form {
-            Section("Host") {
-                LabeledContent("Status", value: stateText(host.status))
-                if !host.status.hostName.isEmpty { LabeledContent("Signed in as", value: "\(host.status.hostName) on \(host.status.server)") }
-                LabeledContent("Version", value: host.status.version)
-                HStack {
-                    if host.running { Button("Stop") { host.stop() } } else { Button("Start") { host.start() } }
-                    Button("Open web UI") { host.openWebUI() }
-                }
-                if !host.lastError.isEmpty { Text(host.lastError).foregroundStyle(.red) }
-            }
-            Section("Sign in") {
-                TextField("Server", text: $server, prompt: Text("https://inaba.example.com"))
-                    .onChange(of: server) { host.serverURL = server }
-                if let login = host.login {
-                    LabeledContent("Code", value: login.userCode).font(.title3.monospaced())
-                    Text("Approve this machine in the page that opened, then it connects by itself.").foregroundStyle(.secondary)
-                } else {
-                    Button("Sign in") { host.signIn() }.disabled(server.isEmpty)
-                }
-            }
-            Section("Desktop") {
-                LabeledContent("Screen Recording", value: capture ? "Allowed" : "Not allowed")
-                LabeledContent("Accessibility", value: input ? "Allowed" : "Not allowed")
-                HStack {
-                    Button("Ask for access") {
-                        _ = CGRequestScreenCaptureAccess()
-                        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-                    }
-                    Button("Open Privacy settings") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
-                    }
-                    Button("Check again") { capture = CGPreflightScreenCaptureAccess(); input = AXIsProcessTrusted() }
-                }
-            }
-            Section("App") {
-                Toggle("Open at login", isOn: $atLogin).onChange(of: atLogin) {
-                    do { if atLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-                    catch { host.lastError = error.localizedDescription; atLogin = SMAppService.mainApp.status == .enabled }
-                }
-            }
-            Section("Log") {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(host.logs.suffix(200).enumerated()), id: \.offset) { _, line in
-                            Text("\(line.level) \(line.message) \(line.attrs.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " "))")
-                                .font(.caption.monospaced()).textSelection(.enabled)
-                        }
-                    }
-                }.frame(height: 180)
-            }
+@MainActor @Observable
+final class Access {
+    static let shared = Access()
+
+    private(set) var capture = CGPreflightScreenCaptureAccess()
+    private(set) var input = AXIsProcessTrusted()
+
+    private init() {
+        // Granted in System Settings while inaba runs: no notification says so, so look again.
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            Task { @MainActor in Access.shared.refresh() }
         }
-        .formStyle(.grouped)
-        .frame(width: 520)
+    }
+
+    func refresh() {
+        let c = CGPreflightScreenCaptureAccess(), i = AXIsProcessTrusted()
+        if c != capture { capture = c }
+        if i != input { input = i }
+    }
+
+    /// The first time, macOS's own prompt puts inaba in the Screen Recording list and offers the
+    /// settings; after that it stays silent, so the settings open straight away.
+    /// macOS asks to reopen inaba once it is on.
+    func askCapture() {
+        if asked("capture") { open("Privacy_ScreenCapture"); return }
+        // It can wait on the prompt, so not on the main thread.
+        Task.detached { _ = CGRequestScreenCaptureAccess() }
+    }
+
+    /// As askCapture, for Accessibility.
+    func askInput() {
+        if asked("input") { open("Privacy_Accessibility"); return }
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    }
+
+    /// Whether macOS's prompt was shown before, marking it shown.
+    private func asked(_ what: String) -> Bool {
+        let key = "asked.\(what)"
+        defer { UserDefaults.standard.set(true, forKey: key) }
+        return UserDefaults.standard.bool(forKey: key)
+    }
+
+    private func open(_ pane: String) {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 }

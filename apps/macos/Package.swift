@@ -1,11 +1,11 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 // The macOS app: the inaba host (libinaba) in a menu bar app that provides the desktop.
 //   make libinaba && apps/macos/make-app.sh
 import PackageDescription
 
 let package = Package(
     name: "Inaba",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     dependencies: [
         .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.31.0"),
     ],
@@ -27,5 +27,6 @@ let package = Package(
                 .linkedFramework("ApplicationServices"),
             ]
         ),
-    ]
+    ],
+    swiftLanguageModes: [.v5]
 )
