@@ -56,12 +56,13 @@ export function landed<D extends DescMessage>(hostId: string, key: string, schem
   return (shown: MessageShape<D>[] | undefined) => (shown && same(schema, shown, list) ? shown : list);
 }
 
+const ms = (ts?: { seconds: bigint; nanos: number }) => (ts ? Number(ts.seconds) * 1000 + ts.nanos / 1e6 : 0);
+
 /**
- * Threads newest first, by id where they were started at the same moment: the host lists them
- * from a map, so without this the cached list and the live one draw in different orders.
+ * Threads last active first, by id where that was the same moment: the host lists them from a
+ * map, so without this the cached list and the live one draw in different orders.
  */
-export const newest = (threads: Thread[]) =>
-  threads.toSorted((a, b) => Number((b.createdAt?.seconds ?? 0n) - (a.createdAt?.seconds ?? 0n)) || (b.createdAt?.nanos ?? 0) - (a.createdAt?.nanos ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+export const newest = (threads: Thread[]) => threads.toSorted((a, b) => ms(b.updatedAt ?? b.createdAt) - ms(a.updatedAt ?? a.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 export type ProjectSort = "recent" | "name" | "created";
 const SORT_KEY = "inaba.projectSort";
@@ -70,8 +71,6 @@ const storedSort = (): ProjectSort => {
   const v = localStorage.getItem(SORT_KEY) as ProjectSort;
   return sorts.includes(v) ? v : "recent";
 };
-
-const ms = (ts?: { seconds: bigint; nanos: number }) => (ts ? Number(ts.seconds) * 1000 + ts.nanos / 1e6 : 0);
 
 /**
  * Projects pinned first, then by the order chosen: "recent" puts the one whose threads were last

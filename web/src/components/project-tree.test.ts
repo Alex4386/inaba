@@ -27,11 +27,14 @@ test("landed keeps the list, and the one shown when nothing changed", () => {
   expect(writes).toHaveLength(2);
 });
 
-test("newest orders threads the same way whatever order the host sent them in", () => {
+test("newest orders threads by last activity, the same way whatever order the host sent them in", () => {
   const at = (id: string, ms: number) => create(ThreadSchema, { id, createdAt: timestampFromMs(ms) });
   const order = (ts: ReturnType<typeof at>[]) => newest(ts).map((t) => t.id);
   expect(order([at("b", 1000), at("c", 2000), at("a", 1000)])).toEqual(["c", "a", "b"]);
   expect(order([at("a", 1000), at("b", 1000), at("c", 2000)])).toEqual(["c", "a", "b"]);
+  // Last activity counts, not when the thread started.
+  const active = create(ThreadSchema, { id: "d", createdAt: timestampFromMs(500), updatedAt: timestampFromMs(3000) });
+  expect(newest([at("c", 2000), active]).map((t) => t.id)).toEqual(["d", "c"]);
 });
 
 test("sortProjects puts pinned first, then the order chosen", async () => {
