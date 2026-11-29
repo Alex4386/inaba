@@ -26,6 +26,7 @@ import {
   FilePenLineIcon,
   FileTextIcon,
   GlobeIcon,
+  MonitorIcon,
   SmartphoneIcon,
   SearchIcon,
   ShieldQuestionIcon,
@@ -78,6 +79,7 @@ import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { FilesPanel } from "@/components/files-panel";
 import { BrowserPanel } from "@/modules/browser/BrowserPanel";
+import { DesktopPanel } from "@/modules/desktop/DesktopPanel";
 import { DevicesPanel } from "@/modules/devices/DevicesPanel";
 import { AttachmentImage, Composer, type Draft } from "@/components/composer";
 import { ChatMap, type Exchange } from "@/components/chat-map";
@@ -494,7 +496,7 @@ export function ThreadView({
       <Spinner className="text-muted-foreground m-auto" />
     );
   const terminal = thread.mode === ThreadMode.TERMINAL;
-  const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), devices: modules.has("devices"), shell: modules.has("shell") };
+  const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), devices: modules.has("devices"), desktop: modules.has("desktop"), shell: modules.has("shell") };
   const pane = (tab: TabId) => {
     switch (surfaceOf(tab)) {
       case "changes":
@@ -543,6 +545,8 @@ export function ThreadView({
             driving={driving}
           />
         );
+      case "desktop":
+        return <DesktopPanel hostId={link.hostId} driving={driving} />;
       case "shell":
         return <ShellPane link={link} threadId={threadId} shellId={tab} driving={driving} />;
     }
@@ -984,10 +988,10 @@ const fileRoot = (thread: Thread, project?: string) => {
   return !project ? folder : thread.worktree ? `${project} (${folder})` : project;
 };
 const tabNumber = (tab: TabId) => tab.split("-")[1];
-const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", devices: "devices.title", shell: "shell.title" } as const;
-const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, devices: SmartphoneIcon, shell: SquareTerminalIcon };
+const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", devices: "devices.title", desktop: "desktop.title", shell: "shell.title" } as const;
+const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, devices: SmartphoneIcon, desktop: MonitorIcon, shell: SquareTerminalIcon };
 // Every surface a dock can show, in the order offered; the "dock.<surface>" shortcut opens it from an empty dock.
-const surfaces: Surface[] = ["browser", "devices", "shell", "files", "changes"];
+const surfaces: Surface[] = ["browser", "devices", "desktop", "shell", "files", "changes"];
 // What a dragged tab carries, so the other dock can take it.
 const TAB_DRAG = "application/x-inaba-tab";
 

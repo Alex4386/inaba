@@ -1,5 +1,5 @@
 /** What a dock tab shows. */
-export type Surface = "changes" | "files" | "browser" | "devices" | "shell";
+export type Surface = "changes" | "files" | "browser" | "devices" | "desktop" | "shell";
 /** A tab: its surface, and for a surface that opens many times, which one, as in shell-2. */
 export type TabId = string;
 

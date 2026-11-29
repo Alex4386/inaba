@@ -33,6 +33,7 @@ export const shortcuts: Shortcut[] = [
   { id: "dock.browser", binding: "b", label: "keys.dockBrowser", scope: "dock" },
   { id: "dock.shell", binding: "t", label: "keys.dockShell", scope: "dock" },
   { id: "dock.devices", binding: "v", label: "keys.dockDevices", scope: "dock" },
+  { id: "dock.desktop", binding: "k", label: "keys.dockDesktop", scope: "dock" },
   { id: "dock.files", binding: "f", label: "keys.dockFiles", scope: "dock" },
   { id: "dock.changes", binding: "d", label: "keys.dockChanges", scope: "dock" },
 ];
