@@ -2,12 +2,14 @@
 # Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
 # ad hoc, so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
 #   apps/macos/make-app.sh && open build/inaba.app
+# VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
+version=${VERSION:-}
 swift build -c release --package-path "$here"
 # The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released.
-(cd "$root" && CGO_ENABLED=0 go build -o build/inaba-cli ./cmd/inaba)
+(cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/Alex4386/inaba/internal/version.version=$version" -o build/inaba-cli ./cmd/inaba)
 app="$root/build/inaba.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
@@ -22,7 +24,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>inaba</string>
   <key>CFBundleExecutable</key><string>Inaba</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleShortVersionString</key><string>${version:-0.0.0}</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>

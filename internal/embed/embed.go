@@ -24,9 +24,6 @@ import (
 	"github.com/Alex4386/inaba/internal/version"
 )
 
-// noSelfUpdate is what a host inside an app says when asked to update itself.
-const noSelfUpdate = "this host is part of an app, which is updated as a whole; update the app"
-
 // Lib is one host carried by a program. Its methods may be called from any thread.
 type Lib struct {
 	// OnState, if set before Start, is called with a serialized EmbedStatus whenever it changes.
@@ -106,9 +103,8 @@ func (l *Lib) Start(config_ []byte) error {
 		Server: cfg.Server, Token: cfg.Token, Listen: cfg.Listen,
 		DataPath: data, SocketPath: config.SocketPath(data),
 		SettingsFiles: files, UserFile: user,
-		MCPBridge:    cfg.McpBridge,
-		NoSelfUpdate: noSelfUpdate,
-		Connected:    func(up bool) { l.set(func(s *inabav1.EmbedStatus) { s.Connected = up }) },
+		MCPBridge: cfg.McpBridge,
+		Connected: func(up bool) { l.set(func(s *inabav1.EmbedStatus) { s.Connected = up }) },
 	}
 	l.mu.Lock()
 	if l.done != nil {

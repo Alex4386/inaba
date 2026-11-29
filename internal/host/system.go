@@ -5,8 +5,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -51,13 +49,17 @@ func (h *Host) scheduleRestart(why string) {
 }
 
 // UpgradeHost answers SystemService: it puts the newest build of a channel in place of
-// the running binary, as inaba update does, then restarts onto it.
+// what runs, as inaba update does, then restarts onto it.
 func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest) (*inabav1.UpgradeHostResponse, error) {
 	if rpc.May(ctx, rpc.PermRestart) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
 	}
-	if h.NoSelfUpdate != "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, h.NoSelfUpdate)
+	t, err := selfupdate.Here()
+	if err != nil {
+		return nil, err
+	}
+	if why := t.Refusal(); why != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, why)
 	}
 	now := version.String()
 	channel, err := upgradeChannel(req, now)
@@ -69,7 +71,7 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 		return nil, connect.NewError(connect.CodeAborted, "an update is already under way")
 	}
 	defer h.upgrading.Unlock()
-	b, err := selfupdate.Latest(ctx, channel)
+	b, err := selfupdate.Latest(ctx, channel, t.Kind)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
@@ -77,15 +79,8 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 	if b.Current(now) {
 		return res, nil
 	}
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
-	if err != nil {
-		return nil, err
-	}
-	slog.Info("updating", "from", now, "channel", channel, "to", b.Version)
-	said, err := selfupdate.Install(ctx, b, "inaba", exe)
+	slog.Info("updating", "from", now, "channel", channel, "to", b.Version, "kind", t.Kind)
+	said, err := selfupdate.Put(ctx, b, t)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
@@ -99,15 +94,19 @@ func (h *Host) CheckUpgrade(ctx context.Context, req *inabav1.UpgradeHostRequest
 	if rpc.May(ctx, rpc.PermRestart) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
 	}
-	if h.NoSelfUpdate != "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, h.NoSelfUpdate)
+	t, err := selfupdate.Here()
+	if err != nil {
+		return nil, err
+	}
+	if why := t.Refusal(); why != "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, why)
 	}
 	now := version.String()
 	channel, err := upgradeChannel(req, now)
 	if err != nil {
 		return nil, err
 	}
-	b, err := selfupdate.Latest(ctx, channel)
+	b, err := selfupdate.Latest(ctx, channel, t.Kind)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}

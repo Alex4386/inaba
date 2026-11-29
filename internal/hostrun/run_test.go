@@ -31,7 +31,7 @@ func options(t *testing.T) Options {
 	l.Close()
 	dir := testdir.New(t)
 	data, user := filepath.Join(dir, "inaba.db"), filepath.Join(dir, "config.json")
-	return Options{Listen: "127.0.0.1:" + strconv.Itoa(port), DataPath: data, SocketPath: config.SocketPath(data), SettingsFiles: []string{user}, UserFile: user, NoSelfUpdate: "updated with its app"}
+	return Options{Listen: "127.0.0.1:" + strconv.Itoa(port), DataPath: data, SocketPath: config.SocketPath(data), SettingsFiles: []string{user}, UserFile: user}
 }
 
 // up reports whether the host serves: its local API answers, as the control socket takes
@@ -93,14 +93,11 @@ func TestRunStopsCleanlyAndRunsAgain(t *testing.T) {
 	}
 }
 
-// A restart asked of the host ends Run with ErrRestart, and an update is refused with the reason given.
-func TestRunReturnsErrRestartAndRefusesSelfUpdate(t *testing.T) {
+// A restart asked of the host ends Run with ErrRestart.
+func TestRunReturnsErrRestart(t *testing.T) {
 	o := options(t)
 	done := start(t, context.Background(), o)
 	system := inabav1connect.NewSystemServiceClient(connect.NewClient(control.Dial(o.SocketPath)))
-	if _, err := system.UpgradeHost(context.Background(), &inabav1.UpgradeHostRequest{}); connect.CodeOf(err) != connect.CodeFailedPrecondition || control.Plain(err).Error() != "updated with its app" {
-		t.Fatalf("update: %v", err)
-	}
 	if _, err := system.RestartHost(context.Background(), &inabav1.RestartHostRequest{}); err != nil {
 		t.Fatal(err)
 	}

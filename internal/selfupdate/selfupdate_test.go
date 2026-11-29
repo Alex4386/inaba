@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -167,5 +168,86 @@ func TestInstallKeepsOldOnBrokenBuild(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "old" {
 		t.Errorf("%s was changed to %q", exe, got)
+	}
+}
+
+func TestDetect(t *testing.T) {
+	was := inContainer
+	t.Cleanup(func() { inContainer = was })
+	inContainer = func() bool { return false }
+	if got := Detect("/usr/local/bin/inaba"); got != (Target{KindBinary, "/usr/local/bin/inaba"}) {
+		t.Errorf("a binary: %+v", got)
+	}
+	app := Detect("/Applications/inaba.app/Contents/Helpers/inaba")
+	main := Detect("/Applications/inaba.app/Contents/MacOS/Inaba")
+	if runtime.GOOS == "darwin" {
+		if app != (Target{KindApp, "/Applications/inaba.app"}) || main != app {
+			t.Errorf("in the app: %+v %+v", app, main)
+		}
+	} else if app.Kind != KindBinary {
+		t.Errorf("an .app path off a Mac: %+v", app)
+	}
+	inContainer = func() bool { return true }
+	if got := Detect("/usr/local/bin/inaba"); (got.Kind == KindContainer) != (runtime.GOOS == "linux") || (got.Refusal() == "") != (got.Kind != KindContainer) {
+		t.Errorf("in a container: %+v %q", got, got.Refusal())
+	}
+}
+
+// appBuild is a Build whose archive is an app with the identifier id, its CLI saying v9.9.9.
+func appBuild(t *testing.T, id string) *Build {
+	src := filepath.Join(t.TempDir(), "inaba.app")
+	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>` + id + `</string></dict></plist>`
+	for name, body := range map[string]string{
+		"Contents/Info.plist":    plist,
+		"Contents/MacOS/Inaba":   "#!/bin/sh\n",
+		"Contents/Helpers/inaba": "#!/bin/sh\necho inaba version v9.9.9\n",
+	} {
+		p := filepath.Join(src, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := &Build{Version: "v9.9.9", Archive: "inaba-app_v9.9.9_darwin_arm64.zip", Kind: KindApp}
+	b.fetch = func(ctx context.Context, to string) error {
+		return exec.CommandContext(ctx, "ditto", "-c", "-k", "--keepParent", src, filepath.Join(to, b.Archive)).Run()
+	}
+	return b
+}
+
+func TestInstallApp(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("inaba.app is a Mac app")
+	}
+	bundle := filepath.Join(t.TempDir(), "inaba.app")
+	if err := os.MkdirAll(filepath.Join(bundle, "Contents"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bundle, "Contents", "old"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := InstallApp(context.Background(), appBuild(t, "com.example.other"), bundle); err == nil {
+		t.Fatal("put another app in its place")
+	}
+	if _, err := os.Stat(filepath.Join(bundle, "Contents", "old")); err != nil {
+		t.Fatal("the old app is gone after a refused build")
+	}
+	said, err := InstallApp(context.Background(), appBuild(t, AppID), bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said != "inaba version v9.9.9" {
+		t.Errorf("the new one said %q", said)
+	}
+	if _, err := os.Stat(filepath.Join(bundle, "Contents", "Helpers", "inaba")); err != nil {
+		t.Error("the new app is not in place")
+	}
+	if _, err := os.Stat(filepath.Join(bundle, "Contents", "old")); err == nil {
+		t.Error("the old app's files are still there")
+	}
+	if left, _ := filepath.Glob(bundle + ".*"); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
 	}
 }

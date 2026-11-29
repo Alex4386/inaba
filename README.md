@@ -89,7 +89,7 @@ Don't know how to set up systemd? `inaba ezmode install` runs the host in the ba
 
 ### Keep up to date
 
-New build out? `inaba update` swaps itself for it (`--channel=pre-release`, or `--channel=nightly` with the [gh CLI](https://cli.github.com) signed in) and restarts the host. It asks first; `-y` doesn't, for your cron job. Edited the config by hand? `inaba restart`. Own the host? Both are on its About page too, channel picker included.
+New build out? `inaba update` swaps itself for it (`--channel=pre-release`, or `--channel=nightly` with the [gh CLI](https://cli.github.com) signed in) and restarts the host. It asks first; `-y` doesn't, for your cron job. Running the Mac app? It swaps the whole `inaba.app`. In a container? Pull the new image instead. Edited the config by hand? `inaba restart`. Own the host? Both are on its About page too, channel picker included.
 
 ## Configure
 

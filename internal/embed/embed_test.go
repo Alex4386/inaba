@@ -97,9 +97,6 @@ func TestStartStopAndRestart(t *testing.T) {
 	waitState(t, l, inabav1.EmbedState_EMBED_STATE_RUNNING)
 	socket := config.SocketPath(filepath.Join(dir, "inaba.db"))
 	system := inabav1connect.NewSystemServiceClient(connect.NewClient(control.Dial(socket)))
-	if _, err := system.UpgradeHost(context.Background(), &inabav1.UpgradeHostRequest{}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("a host in an app updated itself: %v", err)
-	}
 	if _, err := system.RestartHost(context.Background(), &inabav1.RestartHostRequest{}); err != nil {
 		t.Fatal(err)
 	}

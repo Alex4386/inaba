@@ -1,10 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -30,6 +29,10 @@ func updateCommand() *cobra.Command {
                which only signed-in users can download, so it needs the gh CLI
                signed in (gh auth login)
 
+What is replaced follows how inaba was installed: this binary, or inaba.app as a
+whole when it is the one inside the Mac app. In a container, pull the newer image
+instead.
+
 Without --channel, it follows the channel this inaba came from. It asks before
 updating, and for a nightly also before using gh. When a host is running here,
 it then offers to restart it (inaba restart), which ends running turns. -y says
@@ -46,6 +49,13 @@ yes to all of it, for scripts and timers.`,
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			now := version.String()
+			t, err := selfupdate.Here()
+			if err != nil {
+				return err
+			}
+			if why := t.Refusal(); why != "" {
+				return errors.New(why)
+			}
 			if channel == "" {
 				channel = selfupdate.ChannelOf(now)
 			}
@@ -60,7 +70,7 @@ yes to all of it, for scripts and timers.`,
 					return err
 				}
 			}
-			b, err := selfupdate.Latest(cmd.Context(), channel)
+			b, err := selfupdate.Latest(cmd.Context(), channel, t.Kind)
 			if err != nil {
 				return err
 			}
@@ -79,19 +89,12 @@ yes to all of it, for scripts and timers.`,
 					return err
 				}
 			}
-			exe, err := os.Executable()
-			if err != nil {
-				return err
-			}
-			if exe, err = filepath.EvalSymlinks(exe); err != nil {
-				return err
-			}
 			fmt.Printf("Fetching %s (%s)…\n", b.Archive, b.Version)
-			said, err := selfupdate.Install(cmd.Context(), b, "inaba", exe)
+			said, err := selfupdate.Put(cmd.Context(), b, t)
 			if err != nil {
 				return err
 			}
-			fmt.Printf("Updated %s: %s → %s\n", exe, now, strings.TrimPrefix(said, "inaba version "))
+			fmt.Printf("Updated %s: %s → %s\n", t.Path, now, strings.TrimPrefix(said, "inaba version "))
 			// The host running here keeps the old one until it restarts.
 			if socketPath() == "" || control.Dial(socketPath()) == nil {
 				return nil

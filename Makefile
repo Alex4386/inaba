@@ -24,7 +24,7 @@ build:
 # needs cgo; the binaries above are built without it.
 libinaba:
 	mkdir -p build
-	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0 CGO_CFLAGS=-mmacosx-version-min=14.0 CGO_LDFLAGS=-mmacosx-version-min=14.0 go build -buildmode=c-archive -o build/libinaba.a ./cmd/libinaba
+	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=14.0 CGO_CFLAGS=-mmacosx-version-min=14.0 CGO_LDFLAGS=-mmacosx-version-min=14.0 go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
 	cp cmd/libinaba/libinaba.h build/libinaba.h
 
 # Starts and stops the library's host from a C program, with a desktop that answers.

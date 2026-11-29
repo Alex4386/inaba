@@ -1,6 +1,8 @@
-// Package selfupdate replaces the running binary with a newer build from GitHub: a
-// release or prerelease from the repository's releases, or the last nightly build,
-// which is an Actions artifact and so is fetched with the gh CLI.
+// Package selfupdate replaces the running inaba with a newer build from GitHub: a release
+// or prerelease from the repository's releases, or the last nightly build, which is an
+// Actions artifact and so is fetched with the gh CLI. What is replaced follows how inaba
+// was installed: the binary, or on a Mac the whole inaba.app it runs in; one in a container
+// is updated by pulling its image instead.
 package selfupdate
 
 import (
@@ -52,6 +54,73 @@ func ChannelOf(version string) string {
 	return Release
 }
 
+// How inaba was installed, which decides what an update replaces.
+const (
+	// A binary of its own, as the archives and ezmode put it: the binary is replaced.
+	KindBinary = "binary"
+	// inaba.app on a Mac, the host in it or the CLI inside it: the whole app is replaced.
+	KindApp = "app"
+	// In a container, whose image is what is updated.
+	KindContainer = "container"
+)
+
+// AppID is inaba.app's bundle identifier, which an app build must have to replace it.
+const AppID = "me.alex4386.inaba"
+
+// Target is what an update replaces: the binary, or the app bundle.
+type Target struct {
+	Kind string
+	Path string
+}
+
+// inContainer reports whether this process runs in a container; a seam for tests.
+var inContainer = func() bool {
+	for _, p := range []string{"/.dockerenv", "/run/.containerenv"} {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// Detect is what an update of the program at exe replaces.
+func Detect(exe string) Target {
+	if runtime.GOOS == "darwin" {
+		if i := strings.Index(exe, ".app/Contents/"); i >= 0 {
+			return Target{Kind: KindApp, Path: exe[:i+len(".app")]}
+		}
+	}
+	if runtime.GOOS == "linux" && inContainer() {
+		return Target{Kind: KindContainer, Path: exe}
+	}
+	return Target{Kind: KindBinary, Path: exe}
+}
+
+// Here is what an update of the running program replaces.
+func Here() (Target, error) {
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	return Detect(exe), err
+}
+
+// Refusal is why the target is not updated in place, or "" when it is.
+func (t Target) Refusal() string {
+	if t.Kind == KindContainer {
+		return "this inaba runs in a container: pull its newer image (ghcr.io/alex4386/inaba) and start the container again instead"
+	}
+	return ""
+}
+
+// asset is the start and end of the archive names a target's builds have.
+func asset(kind string) (prefix, ext string) {
+	if kind == KindApp {
+		return "inaba-app", ".zip"
+	}
+	return "inaba", archiveExt()
+}
+
 // Build is one build a channel offers for this platform.
 type Build struct {
 	// Version is what the build will say with --version: the tag, or for a nightly the
@@ -61,8 +130,10 @@ type Build struct {
 	Commit string
 	// Archive is the file's name, and fetch writes it into a folder.
 	Archive string
-	fetch   func(ctx context.Context, dir string) error
-	sum     string // the archive's SHA-256, when the release lists one
+	// Kind is the kind of installation it is a build for.
+	Kind  string
+	fetch func(ctx context.Context, dir string) error
+	sum   string // the archive's SHA-256, when the release lists one
 }
 
 // Current says whether the running version is this build.
@@ -86,15 +157,39 @@ func archiveExt() string {
 	return ".tar.gz"
 }
 
-// Latest finds the newest build of the channel for this platform.
-func Latest(ctx context.Context, channel string) (*Build, error) {
+// Latest finds the newest build of the channel for this platform and kind of installation.
+func Latest(ctx context.Context, channel, kind string) (*Build, error) {
+	if kind == KindContainer {
+		return nil, errors.New(Target{Kind: kind}.Refusal())
+	}
+	if kind == KindApp && runtime.GOOS != "darwin" {
+		return nil, errors.New("inaba.app is a Mac app")
+	}
+	var b *Build
+	var err error
 	switch channel {
 	case Release, PreRelease:
-		return latestRelease(ctx, channel == PreRelease)
+		b, err = latestRelease(ctx, channel == PreRelease, kind)
 	case Nightly:
-		return latestNightly(ctx)
+		b, err = latestNightly(ctx, kind)
+	default:
+		return nil, fmt.Errorf("no channel %q: it is one of %s", channel, strings.Join(Channels, ", "))
 	}
-	return nil, fmt.Errorf("no channel %q: it is one of %s", channel, strings.Join(Channels, ", "))
+	if b != nil {
+		b.Kind = cmp.Or(kind, KindBinary)
+	}
+	return b, err
+}
+
+// Put installs the build in place of the target, as its kind is installed.
+func Put(ctx context.Context, b *Build, t Target) (said string, err error) {
+	switch t.Kind {
+	case KindApp:
+		return InstallApp(ctx, b, t.Path)
+	case KindContainer:
+		return "", errors.New(t.Refusal())
+	}
+	return Install(ctx, b, "inaba", t.Path)
 }
 
 // release is the part of GitHub's release that matters here.
@@ -146,7 +241,7 @@ func get(ctx context.Context, url string) (*http.Response, error) {
 	return res, nil
 }
 
-func latestRelease(ctx context.Context, pre bool) (*Build, error) {
+func latestRelease(ctx context.Context, pre bool, kind string) (*Build, error) {
 	res, err := get(ctx, "https://api.github.com/repos/"+Repo+"/releases?per_page=50")
 	if err != nil {
 		return nil, err
@@ -163,7 +258,8 @@ func latestRelease(ctx context.Context, pre bool) (*Build, error) {
 		}
 		return nil, errors.New("there are no releases yet")
 	}
-	name := "inaba_" + r.Tag + "_" + platform() + archiveExt()
+	prefix, ext := asset(kind)
+	name := prefix + "_" + r.Tag + "_" + platform() + ext
 	var url, sums string
 	for _, a := range r.Assets {
 		switch a.Name {
@@ -174,7 +270,7 @@ func latestRelease(ctx context.Context, pre bool) (*Build, error) {
 		}
 	}
 	if url == "" {
-		return nil, fmt.Errorf("release %s has no build for %s/%s", r.Tag, runtime.GOOS, runtime.GOARCH)
+		return nil, fmt.Errorf("release %s has no %s build for %s/%s", r.Tag, prefix, runtime.GOOS, runtime.GOARCH)
 	}
 	b := &Build{Version: r.Tag, Archive: name}
 	b.fetch = func(ctx context.Context, dir string) error {
@@ -244,12 +340,13 @@ func pickArtifact(list []artifact, name string) *artifact {
 	return &a
 }
 
-func latestNightly(ctx context.Context) (*Build, error) {
+func latestNightly(ctx context.Context, kind string) (*Build, error) {
 	gh, err := exec.LookPath("gh")
 	if err != nil {
 		return nil, errors.New("nightly builds are GitHub Actions artifacts, which only signed-in users can download: install the gh CLI (https://cli.github.com) and run gh auth login")
 	}
-	name := "inaba_nightly_" + platform()
+	prefix, ext := asset(kind)
+	name := prefix + "_nightly_" + platform()
 	out, err := exec.CommandContext(ctx, gh, "api", "repos/"+Repo+"/actions/artifacts?per_page=100&name="+name).Output()
 	if err != nil {
 		return nil, ghError("listing the nightly builds", err)
@@ -262,9 +359,9 @@ func latestNightly(ctx context.Context) (*Build, error) {
 	}
 	a := pickArtifact(list.Artifacts, name)
 	if a == nil {
-		return nil, fmt.Errorf("there is no nightly build for %s/%s right now (they expire after 90 days)", runtime.GOOS, runtime.GOARCH)
+		return nil, fmt.Errorf("there is no nightly %s build for %s/%s right now (they expire after 90 days)", prefix, runtime.GOOS, runtime.GOARCH)
 	}
-	b := &Build{Version: "nightly " + a.Run.SHA[:min(7, len(a.Run.SHA))], Commit: a.Run.SHA, Archive: name + archiveExt()}
+	b := &Build{Version: "nightly " + a.Run.SHA[:min(7, len(a.Run.SHA))], Commit: a.Run.SHA, Archive: name + ext}
 	b.fetch = func(ctx context.Context, dir string) error {
 		// gh unpacks the artifact's zip, which holds the archive the build made.
 		cmd := exec.CommandContext(ctx, gh, "run", "download", fmt.Sprint(a.Run.ID), "-R", Repo, "-n", name, "-D", dir)
@@ -392,4 +489,55 @@ func fromZip(f *os.File, name string, w io.Writer) error {
 		}
 	}
 	return fmt.Errorf("the archive has no %s", name)
+}
+
+// InstallApp downloads an inaba.app build, checks that it is inaba.app and that its CLI runs,
+// and puts it in place of the app at bundle. The running app keeps running from memory; it
+// is the next launch that runs the new one.
+func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err error) {
+	tmp, err := os.MkdirTemp("", "inaba-update-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	if err := b.fetch(ctx, tmp); err != nil {
+		return "", err
+	}
+	// ditto keeps what an app bundle needs: modes, links and the signature's attributes.
+	out := filepath.Join(tmp, "app")
+	if msg, err := exec.CommandContext(ctx, "ditto", "-x", "-k", filepath.Join(tmp, b.Archive), out).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("could not unpack %s: %w: %s", b.Archive, err, bytes.TrimSpace(msg))
+	}
+	apps, _ := filepath.Glob(filepath.Join(out, "*.app"))
+	if len(apps) != 1 {
+		return "", fmt.Errorf("%s holds no app; nothing was changed", b.Archive)
+	}
+	app := apps[0]
+	id, err := exec.CommandContext(ctx, "plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", filepath.Join(app, "Contents", "Info.plist")).Output()
+	if err != nil || strings.TrimSpace(string(id)) != AppID {
+		return "", fmt.Errorf("%s is not inaba.app (%s); nothing was changed", b.Archive, strings.TrimSpace(string(id)))
+	}
+	ran, err := exec.CommandContext(ctx, filepath.Join(app, "Contents", "Helpers", "inaba"), "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("the new app's inaba does not run here (%w); nothing was changed", err)
+	}
+	said = strings.TrimSpace(string(ran))
+	// Copied beside the old one first, so the swap is two renames on one disk.
+	next, old := bundle+".new", bundle+".old"
+	_ = os.RemoveAll(next)
+	_ = os.RemoveAll(old)
+	if msg, err := exec.CommandContext(ctx, "ditto", app, next).CombinedOutput(); err != nil {
+		_ = os.RemoveAll(next)
+		return "", fmt.Errorf("cannot write next to %s (%w: %s); run it as a user who can", bundle, err, bytes.TrimSpace(msg))
+	}
+	if err := os.Rename(bundle, old); err != nil {
+		_ = os.RemoveAll(next)
+		return "", err
+	}
+	if err := os.Rename(next, bundle); err != nil {
+		_ = os.Rename(old, bundle)
+		return "", err
+	}
+	_ = os.RemoveAll(old)
+	return said, nil
 }

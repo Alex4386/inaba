@@ -51,8 +51,21 @@ final class Host: ObservableObject {
 
     private func changed(_ st: Inaba_V1_EmbedStatus) {
         status = st
-        // A restart asked from the web UI or the CLI is the app's to carry out.
-        if st.state == .restart { start() }
+        // A restart asked from the web UI or the CLI is the app's to carry out: it launches
+        // itself again, so an update that replaced the app on disk is what runs next.
+        if st.state == .restart { relaunch() }
+    }
+
+    private func relaunch() {
+        let cfg = NSWorkspace.OpenConfiguration()
+        cfg.createsNewApplicationInstance = true
+        cfg.arguments = Array(CommandLine.arguments.dropFirst())
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, err in
+            Task { @MainActor in
+                // Not relaunched (a bare binary in development, say): start again here instead.
+                if err != nil { Host.shared.start() } else { NSApp.terminate(nil) }
+            }
+        }
     }
 
     var running: Bool { status.state == .running || status.state == .starting }

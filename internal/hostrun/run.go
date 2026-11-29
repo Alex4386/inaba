@@ -54,9 +54,6 @@ type Options struct {
 	// added: the inaba CLI's own `mcp-bridge`. Empty leaves agents that only start MCP
 	// servers as commands without the host's tools.
 	MCPBridge []string
-	// NoSelfUpdate, when set, is why this host does not replace its own binary, said to
-	// whoever asks it to: an app is updated as a whole, and its signature covers the binary.
-	NoSelfUpdate string
 	// Connected, if set, is told when the link to the server comes up and goes down.
 	Connected func(bool)
 }
@@ -96,7 +93,6 @@ func Run(ctx context.Context, o Options) error {
 	defer os.Remove(o.SocketPath)
 	defer socket.Close()
 	h := host.New()
-	h.NoSelfUpdate = o.NoSelfUpdate
 	providers := &hostconfig.Service{Files: o.SettingsFiles, Path: o.UserFile, Host: h}
 	if err := providers.Apply(); err != nil {
 		return err
