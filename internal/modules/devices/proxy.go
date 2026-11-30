@@ -118,7 +118,7 @@ func (s *service) serveHub(w http.ResponseWriter, r *http.Request) {
 		secure(w.Header())
 		png, err := s.screenshot(r.Context(), device)
 		if err != nil {
-			http.Error(w, err.Error(), connectStatus(err))
+			http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 			return
 		}
 		w.Header().Set("Content-Type", "image/png")
@@ -185,15 +185,4 @@ func secure(h http.Header) {
 	h.Set("Cache-Control", "no-store, no-transform")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-}
-
-func connectStatus(err error) int {
-	switch connect.CodeOf(err) {
-	case connect.CodeNotFound:
-		return http.StatusNotFound
-	case connect.CodePermissionDenied:
-		return http.StatusForbidden
-	default:
-		return http.StatusServiceUnavailable
-	}
 }

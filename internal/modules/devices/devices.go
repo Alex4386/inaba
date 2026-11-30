@@ -26,6 +26,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/module"
 )
 
@@ -76,11 +77,10 @@ type service struct {
 	// supervising is done once the hub's supervisor has stopped it.
 	supervising sync.WaitGroup
 
-	// The agent tools' address and token, and the lock on agent-device's install and daemon.
-	agentListener net.Listener
+	// The agent tools, and the lock on agent-device's install and daemon.
+	agentTools *threadmcp.Server
 	// The relay threads' agent-device commands reach its daemon through, to see where they touch.
 	relayListener net.Listener
-	agentToken    string
 	agentMu       sync.Mutex
 	// opening holds the device_open calls still at work, by thread and device, so a call
 	// again after a slow boot waits for the same one. Guarded by mu.

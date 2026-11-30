@@ -33,6 +33,14 @@ const PermissionsHeader = "X-Inaba-Permissions"
 // server sets it on every relayed request, replacing whatever the caller sent.
 const UserHeader = "X-Inaba-User"
 
+// HookTokenHeader is how inaba-server passes a webhook caller's Bearer token on to the
+// host, whose relay drops Authorization. The server replaces whatever the caller sent.
+const HookTokenHeader = "X-Inaba-Hook-Token"
+
+// MaxHookBody is the largest webhook body: the server passes on no more, and the host
+// takes no more.
+const MaxHookBody = 1 << 20
+
 // Permissions a host enforces, by the names inaba-server sends in PermissionsHeader.
 const (
 	// PermProjects lets its holder add, change and remove a host's projects.

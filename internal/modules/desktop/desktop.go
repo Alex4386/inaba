@@ -86,7 +86,9 @@ func (s *service) start() error {
 	}
 	s.mu.Unlock()
 	s.stopFollow = s.events.Follow(func(e *inabav1.Event) bool { return e.GetTurnEnded() != nil }, func(e module.ThreadEvent) {
-		s.agentDone(e.Thread.GetId())
+		if !e.Copied {
+			s.agentDone(e.Thread.GetId())
+		}
 	})
 	return nil
 }

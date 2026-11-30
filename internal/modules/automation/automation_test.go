@@ -176,17 +176,17 @@ func TestAutomationsRunByHandScheduleAndWebhook(t *testing.T) {
 		want   int
 	}{
 		"no secret":     {`{}`, nil, http.StatusUnauthorized},
-		"wrong secret":  {`{}`, map[string]string{hookTokenHeader: "nope"}, http.StatusUnauthorized},
+		"wrong secret":  {`{}`, map[string]string{rpc.HookTokenHeader: "nope"}, http.StatusUnauthorized},
 		"bad signature": {`{"n":3}`, map[string]string{"X-Hub-Signature-256": signed}, http.StatusUnauthorized},
 	} {
 		if got := call(c.body, c.header); got != c.want {
 			t.Errorf("%s: %d, want %d", name, got, c.want)
 		}
 	}
-	if got := call(`{"n":1}`, map[string]string{hookTokenHeader: hook.WebhookSecret, "Idempotency-Key": "d1"}); got != http.StatusAccepted {
+	if got := call(`{"n":1}`, map[string]string{rpc.HookTokenHeader: hook.WebhookSecret, "Idempotency-Key": "d1"}); got != http.StatusAccepted {
 		t.Fatalf("bearer call: %d", got)
 	}
-	if got := call(`{"n":1}`, map[string]string{hookTokenHeader: hook.WebhookSecret, "Idempotency-Key": "d1"}); got != http.StatusOK {
+	if got := call(`{"n":1}`, map[string]string{rpc.HookTokenHeader: hook.WebhookSecret, "Idempotency-Key": "d1"}); got != http.StatusOK {
 		t.Fatalf("a repeated delivery: %d", got)
 	}
 	if got := call(`{"n":2}`, map[string]string{"X-Hub-Signature-256": signed, "X-GitHub-Delivery": "d2"}); got != http.StatusAccepted {
@@ -218,7 +218,7 @@ func TestAutomationsRunByHandScheduleAndWebhook(t *testing.T) {
 	if len(list.Automations) != 3 || list.Automations[0].Name != "nightly" || len(list.Automations[0].Runs) != 1 {
 		t.Fatalf("after a restart: %v", list.Automations)
 	}
-	if !hookAuthorized(s2.list[hook.Automation.Id].secret, http.Header{hookTokenHeader: {hook.WebhookSecret}}, nil) {
+	if !hookAuthorized(s2.list[hook.Automation.Id].secret, http.Header{rpc.HookTokenHeader: {hook.WebhookSecret}}, nil) {
 		t.Fatal("the webhook secret did not survive the restart")
 	}
 }

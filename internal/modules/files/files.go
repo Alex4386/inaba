@@ -158,7 +158,7 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	rel := r.URL.Query().Get("path")
 	path, err := s.inside(r.PathValue("thread_id"), rel)
 	if err != nil {
-		http.Error(w, connectMessage(err), httpStatus(err))
+		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
 	}
 	f, err := os.Open(path)
@@ -197,24 +197,6 @@ func rasterImage(kind string) bool {
 		return true
 	}
 	return false
-}
-
-func connectMessage(err error) string {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
-		return ce.Message()
-	}
-	return err.Error()
-}
-
-func httpStatus(err error) int {
-	switch connect.CodeOf(err) {
-	case connect.CodeNotFound:
-		return http.StatusNotFound
-	case connect.CodeInvalidArgument:
-		return http.StatusBadRequest
-	}
-	return http.StatusForbidden
 }
 
 // version names a file's content.

@@ -1107,18 +1107,9 @@ func (t *thread) runNext() {
 		// The agent could not be started. Say so in the log and keep the rest for later.
 		t.emit(&inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: msg}})
 		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
-		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Error: connectMessage(err)}}})
+		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Error: rpc.ErrorMessage(err)}}})
 		t.pauseQueue()
 	}
-}
-
-// connectMessage is the text of an error as its handler wrote it for a person.
-func connectMessage(err error) string {
-	var rpcErr *connect.Error
-	if errors.As(err, &rpcErr) {
-		return rpcErr.Message()
-	}
-	return err.Error()
 }
 
 // pauseQueue holds whatever is queued until someone gives a go-ahead.

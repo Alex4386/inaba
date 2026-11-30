@@ -10,7 +10,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -85,22 +84,11 @@ func randomID() string {
 	return hex.EncodeToString(b)
 }
 
-// connectMessage is the text of an error as its handler wrote it for a person.
-func connectMessage(err error) string {
-	var rpcErr *connect.Error
-	if errors.As(err, &rpcErr) {
-		return rpcErr.Message()
-	}
-	return err.Error()
-}
-
 const (
 	// Runs kept on an automation, newest first.
 	keptRuns = 20
 	// Webhook delivery ids remembered, to tell a retry from a new delivery.
 	keptDeliveries = 100
-	// The largest webhook body taken; the server holds callers to the same.
-	maxHookBody = 1 << 20
 	// The most of a webhook body put into a message.
 	maxPayloadText = 64 << 10
 	// How long a run may take to start its session and send its message.
@@ -431,7 +419,7 @@ func (s *service) runAutomation(id, trigger string, payload []byte) (*inabav1.Au
 		_, err = s.threads.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: run.ThreadId, Text: render(a.Prompt, payload, now)})
 	}
 	if err != nil {
-		run.Error = connectMessage(err)
+		run.Error = rpc.ErrorMessage(err)
 		slog.Warn("an automation run failed", "automation", id, "trigger", trigger, "error", run.Error)
 	}
 
@@ -489,7 +477,7 @@ func (s *service) schedule() {
 }
 
 // serveHook is an automation's webhook, which inaba-server passes on to the host
-// with the caller's Bearer token moved into hookTokenHeader.
+// with the caller's Bearer token moved into rpc.HookTokenHeader.
 func (s *service) serveHook(w http.ResponseWriter, r *http.Request) {
 	reply := func(status int, body map[string]any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -509,8 +497,8 @@ func (s *service) serveHook(w http.ResponseWriter, r *http.Request) {
 		reply(http.StatusNotFound, map[string]any{"message": "no such webhook"})
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxHookBody+1))
-	if err != nil || len(body) > maxHookBody {
+	body, err := io.ReadAll(io.LimitReader(r.Body, rpc.MaxHookBody+1))
+	if err != nil || len(body) > rpc.MaxHookBody {
 		reply(http.StatusRequestEntityTooLarge, map[string]any{"message": "the body is larger than 1 MiB"})
 		return
 	}
@@ -544,12 +532,8 @@ func (s *service) serveHook(w http.ResponseWriter, r *http.Request) {
 	reply(http.StatusAccepted, map[string]any{"accepted": true})
 }
 
-// hookTokenHeader carries a webhook caller's Bearer token from the server to the host,
-// whose relay drops Authorization.
-const hookTokenHeader = "X-Inaba-Hook-Token"
-
 func hookAuthorized(secret string, header http.Header, body []byte) bool {
-	if token := header.Get(hookTokenHeader); token != "" {
+	if token := header.Get(rpc.HookTokenHeader); token != "" {
 		return subtle.ConstantTimeCompare([]byte(token), []byte(secret)) == 1
 	}
 	sig, ok := strings.CutPrefix(header.Get("X-Hub-Signature-256"), "sha256=")

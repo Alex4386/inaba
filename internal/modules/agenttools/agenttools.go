@@ -4,12 +4,8 @@ package agenttools
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -21,6 +17,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -52,33 +49,26 @@ const (
 )
 
 type service struct {
-	threads  module.Threads
-	listener net.Listener
-	token    string
-	handler  http.Handler
+	threads module.Threads
+	tools   *threadmcp.Server
 }
 
 func newService(threads module.Threads) *service {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	s := &service{threads: threads, token: hex.EncodeToString(b)}
-	s.handler = mcp.NewStreamableHTTPHandler(s.serverFor, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	return s
+	return &service{threads: threads}
 }
 
 func (s *service) start() error {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	tools, err := threadmcp.Serve(s.serverFor)
 	if err != nil {
 		return fmt.Errorf("could not open the agent tools' address: %w", err)
 	}
-	s.listener = l
-	go func() { _ = http.Serve(l, s.routes()) }()
+	s.tools = tools
 	return nil
 }
 
 func (s *service) stop() {
-	if s.listener != nil {
-		_ = s.listener.Close()
+	if s.tools != nil {
+		_ = s.tools.Close()
 	}
 }
 
@@ -88,23 +78,8 @@ func (s *service) contribution() module.Contribution {
 	}}
 }
 
-// endpoint is where the thread's agent reaches its tools. The path carries the thread,
-// which the tools act for, and a token that keeps other local users out.
-func (s *service) endpoint(threadID string) string {
-	return "http://" + s.listener.Addr().String() + "/" + s.token + "/" + threadID + "/mcp"
-}
-
-func (s *service) routes() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/{token}/{thread}/mcp", func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.PathValue("token")), []byte(s.token)) != 1 {
-			http.NotFound(w, r)
-			return
-		}
-		s.handler.ServeHTTP(w, r)
-	})
-	return mux
-}
+// endpoint is where the thread's agent reaches its tools.
+func (s *service) endpoint(threadID string) string { return s.tools.URL(threadID) }
 
 // serverFor is the MCP server for one call, acting for the thread in its path.
 func (s *service) serverFor(r *http.Request) *mcp.Server {
@@ -137,10 +112,15 @@ func (t *tools) get(id string) (*inabav1.Thread, *inabav1.Thread, error) {
 		return me, me, nil
 	}
 	th, err := t.threads.GetThread(trusted(), &inabav1.GetThreadRequest{ThreadId: id})
-	if err != nil || (th.ProjectId != me.ProjectId && th.Labels[parentLabel] != me.Id) {
+	if err != nil || !visible(me, th) {
 		return nil, nil, fmt.Errorf("no thread %s that you can see", id)
 	}
 	return me, th, nil
+}
+
+// visible is whether a thread may see another: one in its own project, or its own children.
+func visible(me, th *inabav1.Thread) bool {
+	return th.ProjectId == me.ProjectId || th.Labels[parentLabel] == me.Id
 }
 
 // mine finds a thread the caller started.
@@ -185,7 +165,7 @@ func (t *tools) list(_ context.Context, _ *mcp.CallToolRequest, _ listIn) (*mcp.
 	}
 	out := listOut{Threads: []thread{}}
 	for _, th := range all.Threads {
-		if th.ProjectId == me.ProjectId || th.Labels[parentLabel] == me.Id {
+		if visible(me, th) {
 			out.Threads = append(out.Threads, t.describe(th))
 		}
 	}

@@ -18,15 +18,11 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/pkg/module"
 )
 
-// settingsRow keeps the host's browser settings, one row.
-type settingsRow struct {
-	ID   string `gorm:"primaryKey"`
-	Data []byte
-}
-
-func (settingsRow) TableName() string { return "browser_settings" }
+// settingsTable keeps the host's browser settings.
+const settingsTable = "browser_settings"
 
 const (
 	maxFlags    = 32
@@ -43,20 +39,8 @@ var reserved = []string{"user-data-dir", "remote-debugging-"}
 
 func loadSettings(db *gorm.DB) (*inabav1.BrowserSettings, error) {
 	set := &inabav1.BrowserSettings{}
-	if db == nil {
-		return set, nil
-	}
-	if err := db.AutoMigrate(&settingsRow{}); err != nil {
+	if _, err := module.LoadSettings(db, settingsTable, set); err != nil {
 		return nil, err
-	}
-	var r settingsRow
-	if err := db.Limit(1).Find(&r, "id = ?", "settings").Error; err != nil {
-		return nil, err
-	}
-	if len(r.Data) > 0 {
-		if err := proto.Unmarshal(r.Data, set); err != nil {
-			return nil, err
-		}
 	}
 	return set, nil
 }
@@ -102,16 +86,10 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 			delete(set.Projects, id)
 		}
 	}
-	data, err := proto.Marshal(set)
-	if err != nil {
-		return nil, err
-	}
 	s.mu.Lock()
-	if s.db != nil {
-		if err := s.db.Save(&settingsRow{ID: "settings", Data: data}).Error; err != nil {
-			s.mu.Unlock()
-			return nil, connect.NewError(connect.CodeInternal, "could not save the browser settings: "+err.Error())
-		}
+	if err := module.SaveSettings(s.db, settingsTable, set); err != nil {
+		s.mu.Unlock()
+		return nil, connect.NewError(connect.CodeInternal, "could not save the browser settings: "+err.Error())
 	}
 	s.settings = set
 	s.mu.Unlock()

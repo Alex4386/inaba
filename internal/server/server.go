@@ -195,10 +195,10 @@ func (s *Server) Handler() (http.Handler, error) {
 	// Automations' webhooks, for callers without an account: the host checks the
 	// automation's own secret, which the relay would otherwise drop with Authorization.
 	mux.HandleFunc("POST /hooks/{id}/{automation}", func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxHookBody)
-		r.Header.Del(hookTokenHeader)
+		r.Body = http.MaxBytesReader(w, r.Body, rpc.MaxHookBody)
+		r.Header.Del(rpc.HookTokenHeader)
 		if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			r.Header.Set(hookTokenHeader, token)
+			r.Header.Set(rpc.HookTokenHeader, token)
 		}
 		s.serveHost(w, r, "/hooks/"+r.PathValue("automation"))
 	})
@@ -279,13 +279,6 @@ func frameHeaders(sources []string) (map[string]string, error) {
 	}
 	return h, nil
 }
-
-const (
-	// The largest webhook body passed on to a host; the host takes no more.
-	maxHookBody = 1 << 20
-	// Where a webhook caller's Bearer token travels to the host; see host.serveHook.
-	hookTokenHeader = "X-Inaba-Hook-Token"
-)
 
 // Paths that work without signing in. Everything else under an API prefix needs it;
 // the web UI's own files do not, since the sign-in page is one of them.

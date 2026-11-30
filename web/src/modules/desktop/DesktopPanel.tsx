@@ -53,7 +53,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
     void (async () => {
       while (!abort.signal.aborted) {
         try {
-          for await (const f of desktop.watchDisplay({ displayId: shownId, maxDimension: 1920, maxFps: 30 }, { signal: abort.signal })) {
+          for await (const f of desktop.watchDisplay({ displayId: shownId }, { signal: abort.signal })) {
             const next = URL.createObjectURL(new Blob([f.data as BlobPart], { type: "image/jpeg" }));
             setImage(next);
             if (current) URL.revokeObjectURL(current);

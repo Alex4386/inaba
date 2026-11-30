@@ -23,7 +23,7 @@ func TestFillFromURL(t *testing.T) {
 
 func TestHTTPStatus(t *testing.T) {
 	for code, want := range map[connect.Code]int{connect.CodeNotFound: 404, connect.CodePermissionDenied: 403, connect.CodeInvalidArgument: 400, connect.CodeInternal: 500} {
-		if got := httpStatus(code); got != want {
+		if got := HTTPStatus(code); got != want {
 			t.Errorf("%v: %d", code, got)
 		}
 	}

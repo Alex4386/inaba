@@ -4,10 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/db"
+	"github.com/Alex4386/inaba/pkg/module"
 )
 
 func TestAgentAccessIsOnUntilSavedOff(t *testing.T) {
@@ -26,8 +25,7 @@ func TestAgentAccessIsOnUntilSavedOff(t *testing.T) {
 		t.Fatalf("fresh host: %v %v", set, err)
 	}
 	// Off with nothing else set marshals to no bytes; it must still read back off.
-	data, _ := proto.Marshal(&inabav1.DevicesSettings{})
-	if err := g.Save(&settingsRow{ID: "settings", Data: data}).Error; err != nil {
+	if err := module.SaveSettings(g, settingsTable, &inabav1.DevicesSettings{}); err != nil {
 		t.Fatal(err)
 	}
 	if set, err = loadSettings(g); err != nil || set.AgentAccess {

@@ -2,13 +2,9 @@ package devices
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -19,6 +15,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -28,35 +25,21 @@ const accessOff = "Agent device access is turned off on this host. Ask the user 
 // sessions are not kept across runs.
 func (s *service) startAgent() error {
 	_ = os.RemoveAll(s.targetsDir())
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	s.agentToken = hex.EncodeToString(b)
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	tools, err := threadmcp.Serve(s.serverFor)
 	if err != nil {
 		return fmt.Errorf("could not open the device tools' address: %w", err)
 	}
-	s.agentListener = l
-	handler := mcp.NewStreamableHTTPHandler(s.serverFor, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/{token}/{thread}/mcp", func(w http.ResponseWriter, r *http.Request) {
-		// The token keeps other local users out.
-		if subtle.ConstantTimeCompare([]byte(r.PathValue("token")), []byte(s.agentToken)) != 1 {
-			http.NotFound(w, r)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	})
-	go func() { _ = http.Serve(l, mux) }()
+	s.agentTools = tools
 	if err := s.startRelay(); err != nil {
-		_ = l.Close()
+		_ = tools.Close()
 		return fmt.Errorf("could not open the device tools' relay: %w", err)
 	}
 	return nil
 }
 
 func (s *service) stopAgent() {
-	if s.agentListener != nil {
-		_ = s.agentListener.Close()
+	if s.agentTools != nil {
+		_ = s.agentTools.Close()
 	}
 	if s.relayListener != nil {
 		_ = s.relayListener.Close()
@@ -72,10 +55,10 @@ func (s *service) agentAccess() bool {
 
 // mcpFor gives the thread's agent the device tools, when the host lets agents use its devices.
 func (s *service) mcpFor(thread *inabav1.Thread) []provider.MCPServer {
-	if !s.agentAccess() || s.agentListener == nil {
+	if !s.agentAccess() || s.agentTools == nil {
 		return nil
 	}
-	return []provider.MCPServer{{Name: "devices", URL: "http://" + s.agentListener.Addr().String() + "/" + s.agentToken + "/" + thread.Id + "/mcp"}}
+	return []provider.MCPServer{{Name: "devices", URL: s.agentTools.URL(thread.Id)}}
 }
 
 // serverFor is the MCP server for one call, acting for the thread in its path.

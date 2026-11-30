@@ -217,10 +217,12 @@ func errorBody(err error) map[string]string {
 	if err == nil {
 		return nil
 	}
-	return map[string]string{"code": connect.CodeOf(err).String(), "message": connectMessage(err)}
+	return map[string]string{"code": connect.CodeOf(err).String(), "message": ErrorMessage(err)}
 }
 
-func connectMessage(err error) string {
+// ErrorMessage is the text of an error as its handler wrote it for a person: a
+// connect error's message without its code, or any other error as it is.
+func ErrorMessage(err error) string {
 	var ce *connect.Error
 	if errors.As(err, &ce) {
 		return ce.Message()
@@ -231,11 +233,13 @@ func connectMessage(err error) string {
 // writeError answers a stream that never started with the error's status and JSON body.
 func writeError(w http.ResponseWriter, err error) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(httpStatus(connect.CodeOf(err)))
+	w.WriteHeader(HTTPStatus(connect.CodeOf(err)))
 	_ = json.NewEncoder(w).Encode(errorBody(err))
 }
 
-func httpStatus(code connect.Code) int {
+// HTTPStatus is the HTTP status that answers a connect code, for handlers that
+// write plain HTTP rather than a connect response.
+func HTTPStatus(code connect.Code) int {
 	switch code {
 	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeOutOfRange:
 		return http.StatusBadRequest

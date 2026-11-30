@@ -3,14 +3,10 @@ package desktop
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
-	"net"
 	"net/http"
 	"time"
 
@@ -18,6 +14,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	desk "github.com/Alex4386/inaba/internal/desktop"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -30,42 +27,27 @@ var callBudget = 45 * time.Second
 // shotDimension is the longest side of an agent's screenshot: what vision models read well.
 const shotDimension = 1568
 
-// agentServer is the agent tools' address, and what each thread last saw of each display.
+// agentServer is the agent tools, and what each thread last saw of each display.
 type agentServer struct {
-	listener net.Listener
-	token    string
+	tools *threadmcp.Server
 	// shots is the size of the last screenshot each thread took of each display, which its
 	// positions are in. Guarded by the service's mu.
 	shots map[string][2]int
 }
 
 func (s *service) startAgent() error {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	s.agent.token = hex.EncodeToString(b)
 	s.agent.shots = map[string][2]int{}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	tools, err := threadmcp.Serve(s.serverFor)
 	if err != nil {
 		return fmt.Errorf("could not open the desktop tools' address: %w", err)
 	}
-	s.agent.listener = l
-	handler := mcp.NewStreamableHTTPHandler(s.serverFor, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	mux := http.NewServeMux()
-	mux.HandleFunc("/{token}/{thread}/mcp", func(w http.ResponseWriter, r *http.Request) {
-		// The token keeps other local users out.
-		if subtle.ConstantTimeCompare([]byte(r.PathValue("token")), []byte(s.agent.token)) != 1 {
-			http.NotFound(w, r)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	})
-	go func() { _ = http.Serve(l, mux) }()
+	s.agent.tools = tools
 	return nil
 }
 
 func (s *service) stopAgent() {
-	if s.agent.listener != nil {
-		_ = s.agent.listener.Close()
+	if s.agent.tools != nil {
+		_ = s.agent.tools.Close()
 	}
 }
 
@@ -77,10 +59,10 @@ func (s *service) agentAccess() bool {
 
 // mcpFor gives the thread's agent the desktop tools, when the host lets agents use its desktop.
 func (s *service) mcpFor(thread *inabav1.Thread) []provider.MCPServer {
-	if !s.agentAccess() || s.agent.listener == nil {
+	if !s.agentAccess() || s.agent.tools == nil {
 		return nil
 	}
-	return []provider.MCPServer{{Name: "desktop", URL: "http://" + s.agent.listener.Addr().String() + "/" + s.agent.token + "/" + thread.Id + "/mcp"}}
+	return []provider.MCPServer{{Name: "desktop", URL: s.agent.tools.URL(thread.Id)}}
 }
 
 // serverFor is the MCP server for one call, acting for the thread in its path.
