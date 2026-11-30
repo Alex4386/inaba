@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices libinaba libinaba-test
+.PHONY: all gen web build test notices libinaba libinaba-test app install-app
 all: gen web build
 
 OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
@@ -28,6 +28,14 @@ libinaba:
 	mkdir -p build
 	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
 	cp cmd/libinaba/libinaba.h build/libinaba.h
+
+# inaba.app, built and signed (apps/macos/make-app.sh), then put in /Applications in place of the one there.
+# Quit the running one first: macOS keeps a running app's old binary until it is reopened.
+app: libinaba
+	apps/macos/make-app.sh
+install-app: app
+	rm -rf /Applications/inaba.app
+	ditto build/inaba.app /Applications/inaba.app
 
 # Starts and stops the library's host from a C program, with a desktop that answers.
 LIBINABA_LDFLAGS = $(if $(filter Darwin,$(shell uname)),-framework CoreFoundation -framework Security -framework IOKit -lresolv,-lpthread)
