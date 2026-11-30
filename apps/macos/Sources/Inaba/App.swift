@@ -278,9 +278,14 @@ final class Access {
     /// Full Disk Access has no prompt: the settings open, where inaba is turned on, or added with +.
     func askDisk() { open("Privacy_AllFiles") }
 
-    /// Whether this app may read what only Full Disk Access opens: the user's TCC database is one such file.
+    /// Whether this app may read what only Full Disk Access opens: a TCC database is such a file. The
+    /// system's is there on every Mac; the user's is gone on newer macOS, which made this always false.
     private static func fullDisk() -> Bool {
-        FileHandle(forReadingAtPath: NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db") != nil
+        ["/Library/Application Support/com.apple.TCC/TCC.db", NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db"].contains { path in
+            guard let h = FileHandle(forReadingAtPath: path) else { return false }
+            try? h.close()
+            return true
+        }
     }
 
     /// Whether macOS's prompt was shown before, marking it shown.
