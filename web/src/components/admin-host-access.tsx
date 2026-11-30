@@ -2,13 +2,12 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ActivityIcon, ArrowRightIcon, ClockIcon, CpuIcon, MemoryStickIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { admin, hosts as hostsApi, onHost } from "@/api";
-import { uptime } from "@/components/admin-overview";
 import { DataTable, Stat, StatGrid } from "@/components/data-table";
 import { DetailFields, DetailPage, DetailSection } from "@/components/detail-page";
 import { lastSeen } from "@/components/host-about";
 import { HostAvatar, platformName } from "@/components/host-icon";
 import { HostInvites } from "@/components/host-invites";
-import { bytes, Meter, Sparkline } from "@/components/metrics";
+import { bytes, Meter, share, Sparkline, uptime } from "@/components/metrics";
 import { Picker } from "@/components/picker";
 import { UserAvatar } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
@@ -18,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host, ListHostMembersResponse, User } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
+import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -30,23 +30,22 @@ function useLiveSystem(host?: Host) {
     if (!id) return;
     let live = true;
     const client = onHost(id, SystemService);
-    const read = () =>
-      client.getSystemInfo({}).then((r) => {
-        if (!live) return;
-        setInfo(r);
-        setCpu((c) => [...c.slice(-29), r.cpuPercent]);
-      }, () => {});
-    void read();
-    const timer = setInterval(read, 2000);
+    const stop = poll(
+      () =>
+        client.getSystemInfo({}).then((r) => {
+          if (!live) return;
+          setInfo(r);
+          setCpu((c) => [...c.slice(-29), r.cpuPercent]);
+        }, () => {}),
+      2000,
+    );
     return () => {
       live = false;
-      clearInterval(timer);
+      stop();
     };
   }, [id]);
   return { info, cpu };
 }
-
-const share = (used: bigint, total: bigint) => (total > 0n ? Number(used) / Number(total) : undefined);
 
 /** One host for an administrator, on tabs: how it is doing, and who may use it. */
 export function AdminHostAccess({

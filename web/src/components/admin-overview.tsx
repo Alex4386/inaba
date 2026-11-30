@@ -5,10 +5,11 @@ import { admin, hosts as hostsApi, onHost } from "@/api";
 import { DataTable, PageHeader, Stat, StatGrid } from "@/components/data-table";
 import { lastSeen } from "@/components/host-about";
 import { HostAvatar, platformName } from "@/components/host-icon";
-import { Meter, SplitBar } from "@/components/metrics";
+import { Meter, share, SplitBar, uptime } from "@/components/metrics";
 import { type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host, User } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
+import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
 
 /** Every online host's live system readings, read again every few seconds. */
@@ -18,23 +19,24 @@ export function useLiveSystems(hosts: Host[] | undefined, every = 5000) {
   useEffect(() => {
     if (!online) return;
     let live = true;
-    const read = () =>
-      online.split(",").forEach((id) =>
-        onHost(id, SystemService)
-          .getSystemInfo({})
-          .then((info) => live && setSystems((s) => ({ ...s, [id]: info })), () => {}),
-      );
-    read();
-    const timer = setInterval(read, every);
+    const stop = poll(
+      () =>
+        Promise.all(
+          online.split(",").map((id) =>
+            onHost(id, SystemService)
+              .getSystemInfo({})
+              .then((info) => live && setSystems((s) => ({ ...s, [id]: info })), () => {}),
+          ),
+        ),
+      every,
+    );
     return () => {
       live = false;
-      clearInterval(timer);
+      stop();
     };
   }, [online, every]);
   return systems;
 }
-
-const share = (used: bigint, total: bigint) => (total > 0n ? Number(used) / Number(total) : undefined);
 
 /** How the server's hosts and accounts are doing, at a glance: the administration's first page. */
 export function AdminOverview({ onSection, onHost: openHost }: { onSection: (section: "accounts" | "hosts") => void; onHost: (id: string) => void }) {
@@ -139,12 +141,4 @@ export function AdminOverview({ onSection, onHost: openHost }: { onSection: (sec
       </section>
     </div>
   );
-}
-
-/** Uptime the short way: 3d 4h, 5h 12m, 7m. */
-export function uptime(seconds: number, t: ReturnType<typeof useI18n>["t"]) {
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return d ? t("overview.daysHours", { d: String(d), h: String(h) }) : h ? t("overview.hoursMinutes", { h: String(h), m: String(m) }) : t("overview.minutes", { m: String(m) });
 }

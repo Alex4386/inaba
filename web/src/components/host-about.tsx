@@ -7,6 +7,7 @@ import { hosts as hostsApi, onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Picker } from "@/components/picker";
 import { HostIcon, SystemIcon, hostIcons, platformName } from "@/components/host-icon";
+import { bytes, share, uptime } from "@/components/metrics";
 import { timeAgo } from "@/components/project-tree";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
@@ -16,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { type CheckUpgradeResponse, CheckUpgradeResponseSchema, type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
+import { poll } from "@/lib/poll";
 import { type Translate, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -42,27 +44,6 @@ export function pictureOf(file: File): Promise<string> {
   });
 }
 
-const units = ["B", "KB", "MB", "GB", "TB"];
-/** Bytes as people read them, such as 12.4 GB. */
-export function bytes(n: bigint | number) {
-  let v = Number(n);
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 || i === 0 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
-}
-
-/** An uptime as people say it, such as 3d 4h. */
-function uptime(seconds: bigint) {
-  const s = Number(seconds);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
-}
-
 /** One figure about the machine: a label, its value, and when it is a share of something, a meter of how full. */
 function Tile({ label, value, detail, share }: { label: string; value: string; detail?: string; share?: number }) {
   return (
@@ -87,20 +68,25 @@ function SystemTiles({ hostId }: { hostId: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const read = () =>
-      client.getSystemInfo({}).then(
-        (r) => live && (setInfo(r), setFailed(false)),
-        () => live && setFailed(true),
-      );
-    void read();
-    const timer = setInterval(read, 3000);
+    const stop = poll(
+      () =>
+        client.getSystemInfo({}).then(
+          (r) => live && (setInfo(r), setFailed(false)),
+          () => live && setFailed(true),
+        ),
+      3000,
+    );
     return () => {
       live = false;
-      clearInterval(timer);
+      stop();
     };
   }, [client]);
   if (!info) return failed ? <p className="text-muted-foreground text-sm">{t("hostAbout.noSystem")}</p> : null;
-  const share = (used: bigint, total: bigint) => (total ? (Number(used) / Number(total)) * 100 : 0);
+  const percent = (used: bigint, total: bigint) => {
+    const of = share(used, total);
+    return of === undefined ? undefined : of * 100;
+  };
+  const shown = (p: number | undefined) => (p === undefined ? "—" : `${p.toFixed(0)}%`);
   return (
     <div className="grid gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -109,10 +95,10 @@ function SystemTiles({ hostId }: { hostId: string }) {
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Tile label={t("hostAbout.cpu")} value={`${info.cpuPercent.toFixed(0)}%`} share={info.cpuPercent} detail={`${info.cpuCores} ${t("hostAbout.cores")}${info.cpuModel ? ` · ${info.cpuModel}` : ""}`} />
-        <Tile label={t("hostAbout.memory")} value={`${share(info.memoryUsed, info.memoryTotal).toFixed(0)}%`} share={share(info.memoryUsed, info.memoryTotal)} detail={`${bytes(info.memoryUsed)} / ${bytes(info.memoryTotal)}`} />
-        <Tile label={t("hostAbout.disk")} value={`${share(info.diskUsed, info.diskTotal).toFixed(0)}%`} share={share(info.diskUsed, info.diskTotal)} detail={`${bytes(info.diskUsed)} / ${bytes(info.diskTotal)}`} />
+        <Tile label={t("hostAbout.memory")} value={shown(percent(info.memoryUsed, info.memoryTotal))} share={percent(info.memoryUsed, info.memoryTotal)} detail={`${bytes(info.memoryUsed)} / ${bytes(info.memoryTotal)}`} />
+        <Tile label={t("hostAbout.disk")} value={shown(percent(info.diskUsed, info.diskTotal))} share={percent(info.diskUsed, info.diskTotal)} detail={`${bytes(info.diskUsed)} / ${bytes(info.diskTotal)}`} />
         <Tile label={t("hostAbout.load")} value={info.load1.toFixed(2)} detail={`${info.load5.toFixed(2)} · ${info.load15.toFixed(2)} ${t("hostAbout.loadHelp")}`} />
-        <Tile label={t("hostAbout.uptime")} value={uptime(info.uptimeSeconds)} />
+        <Tile label={t("hostAbout.uptime")} value={uptime(Number(info.uptimeSeconds), t)} />
         <Tile label={t("hostAbout.threads")} value={`${info.threadsRunning} / ${info.threads}`} detail={t("hostAbout.threadsHelp")} />
       </div>
     </div>

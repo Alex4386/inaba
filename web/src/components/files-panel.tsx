@@ -5,6 +5,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { ConfirmDialog } from "@/components/dialogs";
 import type { HostLink } from "@/api";
 import { FilePreview, previewKind } from "@/components/file-preview";
+import { bytes } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
@@ -301,13 +302,6 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
   );
 }
 
-function size(n: bigint) {
-  const bytes = Number(n);
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
-}
-
 /** A file's content: text with line numbers, an image as itself, anything else described. */
 const CodeEditor = lazy(loadCodeEditor);
 
@@ -401,7 +395,7 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
         }
       }}
     >
-      {file.truncated && <p className="text-muted-foreground border-b px-3 py-1.5 text-xs">{t("files.truncated", { size: size(file.size) })}</p>}
+      {file.truncated && <p className="text-muted-foreground border-b px-3 py-1.5 text-xs">{t("files.truncated", { size: bytes(file.size) })}</p>}
       {stale && (
         <div className="bg-warning/10 flex items-center gap-2 border-b px-3 py-1.5 text-xs">
           <span className="flex-1">{t("files.changedOnDisk")}</span>
@@ -448,7 +442,7 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
           )}
         </>
       ) : (
-        <p className="text-muted-foreground p-4 text-sm">{t("files.binary", { type: file.mimeType, size: size(file.size) })}</p>
+        <p className="text-muted-foreground p-4 text-sm">{t("files.binary", { type: file.mimeType, size: bytes(file.size) })}</p>
       )}
       <ConfirmDialog
         open={reloading}

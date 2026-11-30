@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { admin, housekeepingOf } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Picker } from "@/components/picker";
+import { bytes } from "@/components/metrics";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,18 +16,6 @@ import type { Host, ServerHousekeeping } from "@/gen/inaba/v1/server_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { shortPath } from "@/lib/utils";
-
-/** A size the way people read one. */
-function bytes(n: bigint) {
-  const units = ["B", "KiB", "MiB", "GiB"];
-  let size = Number(n);
-  let unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
 
 /** For administrators: what the server and each host keep on disk, and clearing what is no longer needed. */
 export function HousekeepingPanel({ hosts }: { hosts: Host[] }) {

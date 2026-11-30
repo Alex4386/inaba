@@ -36,6 +36,7 @@ export function attachmentProblem(file: { size: number; type: string }, held: { 
 }
 
 /** A file size as people read it: "820 B", "12 kB", "3.4 MB". */
+// Unlike metrics.bytes this is SI and localized on purpose: an attachment chip should read the same size the picker and Finder show for that file.
 export function formatBytes(bytes: number, locale: string): string {
   // Intl's short "byte" reads "820 byte", so plain bytes get the symbol by hand.
   if (bytes < 1000) return `${bytes.toLocaleString(locale)} B`;
