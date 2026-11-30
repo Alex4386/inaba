@@ -1,8 +1,8 @@
 import ServiceManagement
 import SwiftUI
 
-/// ⌘, : macOS's own settings window, as its own apps draw it: a tab per part in the toolbar, labels on
-/// the left, what they set on the right. How the host is doing day to day is the dashboard's.
+/// ⌘, : macOS's own settings window, as System Settings draws it: a tab per part in the toolbar, each a
+/// grouped form of sections. How the host is doing day to day is the dashboard's.
 struct SettingsView: View {
     @Environment(Host.self) private var host
     @State private var settings = HostSettings()
@@ -109,40 +109,46 @@ struct AccountSettings: View {
 
     var body: some View {
         let st = host.status
-        VStack(spacing: 18) {
-            VStack(spacing: 8) {
-                Badge(host: st, size: 64)
-                Text(st.hostName.isEmpty ? "This Mac" : st.hostName).font(.headline)
-            }
-            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                field("Server") { Text(st.server.isEmpty ? "Not signed in" : st.server).textSelection(.enabled) }
-                if !st.hostName.isEmpty { field("Host") { Text(st.hostName).textSelection(.enabled) } }
-                field("Status") { StatusDot(on: st.connected, text: st.title, tint: st.tint) }
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    Badge(host: st, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(st.hostName.isEmpty ? "This Mac" : st.hostName).font(.headline)
+                        Text(st.title).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(host.running ? (st.attached ? "Let Go" : "Stop") : "Start") { host.running ? host.stop() : host.start() }
+                        .disabled(st.signedOut)
+                }
+                .padding(.vertical, 4)
+            } footer: {
                 if st.attached {
-                    field("") {
-                        Text("Another inaba on this Mac runs this host, such as the CLI's: the app sets it up, but offers it no screen or control. Stop that one to let the app run it.")
-                            .font(.caption).foregroundStyle(.secondary).frame(maxWidth: 360, alignment: .leading)
-                    }
+                    Text("Another inaba on this Mac runs this host, such as the CLI's: the app sets it up, but offers it no screen or control.")
+                } else if !st.failure.isEmpty {
+                    Text(st.failure).foregroundStyle(.red).textSelection(.enabled)
                 }
-                if !st.failure.isEmpty {
-                    field("") { Text(st.failure).font(.caption).foregroundStyle(.red).textSelection(.enabled).frame(maxWidth: 360, alignment: .leading) }
-                }
-                field("") {
-                    HStack {
-                        Button(host.running ? (st.attached ? "Let Go" : "Stop") : "Start") { host.running ? host.stop() : host.start() }
-                            .disabled(st.signedOut)
-                        Button(st.signedOut ? "Sign In…" : "Sign In Again…") {
-                            Setup.done = false
-                            openWindow(id: Setup.windowID)
-                        }
-                        .disabled(st.attached)
-                        Button("Open inaba…") { host.openWebUI() }.disabled(st.signedOut)
+            }
+            Section {
+                LabeledContent("Address") { Text(st.server.isEmpty ? "Not signed in" : st.server).textSelection(.enabled) }
+                if !st.hostName.isEmpty { LabeledContent("Host name") { Text(st.hostName).textSelection(.enabled) } }
+                LabeledContent("Status") { StatusDot(on: st.connected, text: st.title, tint: st.tint) }
+            } header: {
+                Text("Server")
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button(st.signedOut ? "Sign In…" : "Sign In Again…") {
+                        Setup.done = false
+                        openWindow(id: Setup.windowID)
                     }
+                    .disabled(st.attached)
+                    Button("Open inaba…") { host.openWebUI() }.disabled(st.signedOut)
                 }
             }
         }
-        .padding(28)
-        .frame(maxWidth: .infinity)
+        .formStyle(.grouped)
+        .frame(minHeight: 380)
     }
 }
 
@@ -155,56 +161,75 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            LabeledContent("General:") { OpenAtLoginToggle() }
-            LabeledContent("Desktop:") {
-                VStack(alignment: .leading, spacing: 8) {
-                    permission("Screen Recording", "Shows this Mac's screen in the web UI.", access.capture, access.askCapture)
-                    permission("Accessibility", "Clicks and types on this Mac from the web UI.", access.input, access.askInput)
-                    permission("Full Disk Access", "Optional. Lets agents work in folders macOS guards, such as Desktop, Documents and Mail.", access.disk, access.askDisk)
-                    if !access.capture {
-                        note("macOS applies Screen Recording once inaba starts again.") { Button("Reopen inaba") { host.relaunch() } }
-                    }
-                    Text("Allowed in System Settings but still off here? That entry is for an older build: remove inaba there with −, and allow it again.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            LabeledContent("Tools:") {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(tools.items) { item in tool(item) }
-                    if tools.needsRestart {
-                        note("Restart the host to use what was installed.") { Button("Restart") { tools.restartHost() } }
-                    }
-                }
-            }
-            LabeledContent("Data:") {
-                HStack {
-                    Text(host.dataDir.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+            Section { OpenAtLoginToggle() }
+            Section {
+                permission("rectangle.inset.filled.on.rectangle", "Screen Recording", "Shows this Mac's screen in the web UI.", access.capture, access.askCapture)
+                permission("cursorarrow.rays", "Accessibility", "Clicks and types on this Mac from the web UI.", access.input, access.askInput)
+                permission("internaldrive", "Full Disk Access", "Optional: folders macOS guards, such as Desktop and Documents.", access.disk, access.askDisk)
+            } header: {
+                Text("Permissions")
+            } footer: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
+                                        : "macOS applies Screen Recording once inaba starts again.")
                     Spacer()
+                    if !access.capture { Button("Reopen inaba") { host.relaunch() } }
+                }
+            }
+            Section {
+                ForEach(tools.items) { item in tool(item) }
+            } header: {
+                Text("Tools")
+            } footer: {
+                if tools.needsRestart {
+                    HStack {
+                        Text("Restart the host to use what was installed.")
+                        Spacer()
+                        Button("Restart") { tools.restartHost() }
+                    }
+                }
+            }
+            Section("Data") {
+                LabeledContent {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([host.dataDir]) }
+                } label: {
+                    Text("Folder")
+                    Text(host.dataDir.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                 }
             }
         }
-        .formStyle(.columns)
-        .padding(24)
+        .formStyle(.grouped)
+        .frame(minHeight: 480)
         .task { await tools.watch() }
     }
 
-    private func permission(_ title: String, _ detail: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
-        line(StatusDot(on: on, text: title), detail) {
-            Button(on ? "Open Settings" : "Allow…", action: ask)
+    private func permission(_ symbol: String, _ title: String, _ detail: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
+        LabeledContent {
+            if on {
+                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
+            } else {
+                Button("Allow…", action: ask)
+            }
+        } label: {
+            Label { Text(title); Text(detail) } icon: { RowIcon(symbol: symbol) }
         }
     }
 
     private func tool(_ item: Tools.Item) -> some View {
         let error = tools.errors[item.id]
-        return line(StatusDot(on: item.path != nil, text: item.title), error ?? item.purpose, failed: error != nil) {
+        return LabeledContent {
             if tools.installing.contains(item.id) {
                 ProgressView().controlSize(.small)
             } else if item.path == nil {
                 Button("Install") { tools.install(item.id) }
-            } else if item.ours {
-                Text("Installed by inaba").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Label(item.ours ? "Installed by inaba" : "Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
             }
+        } label: {
+            Label {
+                Text(item.title)
+                Text(error ?? item.purpose).foregroundStyle(error == nil ? Color.secondary : Color.red)
+            } icon: { RowIcon(symbol: item.symbol) }
         }
         .help(item.path ?? "")
     }
@@ -213,34 +238,35 @@ struct GeneralSettings: View {
 // MARK: - Agents
 
 struct AgentsSettings: View {
-    @Environment(Host.self) private var host
     @Environment(HostSettings.self) private var settings
 
     var body: some View {
         HostForm {
-            LabeledContent("Agents:") {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(settings.providers, id: \.id) { p in
-                        line(Toggle(p.displayName.isEmpty ? p.id : p.displayName, isOn: Binding(
-                            get: { p.enabled },
-                            set: { on in
-                                var c = p
-                                c.enabled = on
-                                Task { await settings.save(c) }
-                            })), detail(p), failed: p.hasStatus && !p.status.ok && !p.status.error.isEmpty) {
-                            if p.hasStatus { Circle().fill(p.status.ok ? Color.green : Color.orange).frame(width: 9, height: 9) }
+            Section {
+                ForEach(settings.providers, id: \.id) { p in
+                    Toggle(isOn: Binding(get: { p.enabled }, set: { on in
+                        var c = p
+                        c.enabled = on
+                        Task { await settings.save(c) }
+                    })) {
+                        Label {
+                            Text(p.displayName.isEmpty ? p.id : p.displayName)
+                            Text(detail(p)).foregroundStyle(p.hasStatus && !p.status.ok && !p.status.error.isEmpty ? Color.red : Color.secondary)
+                        } icon: {
+                            Circle().fill(!p.hasStatus ? Color.gray : p.status.ok ? Color.green : Color.orange).frame(width: 9, height: 9)
                         }
                     }
-                    if !settings.providersFile.isEmpty {
-                        Text("Kept in \(settings.providersFile). Commands and models are set up in the web UI.")
-                            .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                    }
                 }
-            }
-            LabeledContent("") {
-                HStack {
-                    Button("Check Again") { Task { await settings.checkProviders() } }.disabled(settings.checking)
+            } header: {
+                Text("Agents")
+            } footer: {
+                HStack(alignment: .firstTextBaseline) {
+                    if !settings.providersFile.isEmpty {
+                        Text("Kept in \(settings.providersFile). Commands and models are set in the web UI.").textSelection(.enabled)
+                    }
+                    Spacer()
                     if settings.checking { ProgressView().controlSize(.small) }
+                    Button("Check Again") { Task { await settings.checkProviders() } }.disabled(settings.checking)
                 }
             }
         }
@@ -255,6 +281,8 @@ struct AgentsSettings: View {
 
 // MARK: - Modules
 
+/// A section per module: its switch, then what it has to set while it is on. Its own settings are
+/// smaller switches, under it, as the HIG has a grouped form's subordinate settings.
 struct ModulesSettings: View {
     @Environment(HostSettings.self) private var settings
     @State private var chromePath = ""
@@ -263,67 +291,80 @@ struct ModulesSettings: View {
 
     var body: some View {
         HostForm {
-            LabeledContent("Modules:") {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(settings.modules, id: \.name) { m in
-                        line(Toggle(m.title.isEmpty ? m.name : m.title, isOn: Binding(
-                            get: { m.enabled },
-                            set: { on in Task { await settings.setModule(m.name, on) } })),
-                             m.error.isEmpty ? m.description_p : m.error, failed: !m.error.isEmpty) { EmptyView() }
+            ForEach(settings.modules, id: \.name) { m in
+                Section {
+                    Toggle(isOn: Binding(get: { m.enabled }, set: { on in Task { await settings.setModule(m.name, on) } })) {
+                        Label {
+                            Text(m.title.isEmpty ? m.name : m.title)
+                            Text(m.error.isEmpty ? m.description_p : m.error).foregroundStyle(m.error.isEmpty ? Color.secondary : Color.red)
+                        } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
                     }
-                }
-            }
-            if let d = settings.desktop {
-                LabeledContent("Desktop:") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        line(toggle("Agents may use the screen", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) },
-                             "Agents see and drive this Mac's screen, when a thread allows it.") { EmptyView() }
-                        line(toggle("Keep this Mac awake", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) },
-                             "While someone watches or an agent drives the screen.") { EmptyView() }
-                    }
-                }
-            }
-            if let b = settings.browser {
-                LabeledContent("Browser:") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("Chrome", text: $chromePath, prompt: Text(b.chromeInUse.isEmpty ? "Found on this Mac" : b.chromeInUse))
-                            .onSubmit { var s = b; s.chromePath = chromePath; Task { await settings.save(s) } }
-                        Picker("Profiles", selection: Binding(
-                            get: { b.defaults.sharing == .thread ? Inaba_V1_BrowserSharing.thread : .project },
-                            set: { v in var s = b; s.defaults.sharing = v; Task { await settings.save(s) } })) {
-                            Text("One per project").tag(Inaba_V1_BrowserSharing.project)
-                            Text("One per thread").tag(Inaba_V1_BrowserSharing.thread)
-                        }
-                        .pickerStyle(.radioGroup)
-                        TextField("Shared profile", text: $profile, prompt: Text("None: as above"))
-                            .onSubmit { var s = b; s.defaults.profile = profile; Task { await settings.save(s) } }
-                        Text("Logins stay in a profile until it is reset in the web UI. A shared profile is every thread's.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .onAppear { (chromePath, profile) = (b.chromePath, b.defaults.profile) }
-                }
-            }
-            if let d = settings.devices {
-                LabeledContent("Devices:") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        line(toggle("Agents may use devices", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) },
-                             "Agents see and drive phones and simulators, when a thread allows it.") { EmptyView() }
-                        TextField("Android SDK", text: $sdkPath, prompt: Text("Found on this Mac"))
-                            .onSubmit { var s = d; s.androidSdkPath = sdkPath; Task { await settings.save(s) } }
-                    }
-                    .onAppear { sdkPath = d.androidSdkPath }
+                    if m.enabled { options(m.name) }
                 }
             }
         }
     }
 
-    /// A checkbox that saves the settings it changes at once.
-    private func toggle(_ title: String, _ on: Bool, _ save: @escaping (Bool) async -> Void) -> some View {
-        Toggle(title, isOn: Binding(get: { on }, set: { v in Task { await save(v) } }))
+    @ViewBuilder private func options(_ module: String) -> some View {
+        switch module {
+        case "desktop":
+            if let d = settings.desktop {
+                sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
+                sub("Keep this Mac awake", "While someone watches or an agent drives the screen.", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) }
+            }
+        case "browser":
+            if let b = settings.browser {
+                Picker(selection: Binding(
+                    get: { b.defaults.sharing == .thread ? Inaba_V1_BrowserSharing.thread : .project },
+                    set: { v in var s = b; s.defaults.sharing = v; Task { await settings.save(s) } })) {
+                    Text("One per project").tag(Inaba_V1_BrowserSharing.project)
+                    Text("One per thread").tag(Inaba_V1_BrowserSharing.thread)
+                } label: {
+                    Text("Profiles")
+                    Text("Logins stay in a profile until it is reset in the web UI.")
+                }
+                TextField(text: $profile, prompt: Text("None")) {
+                    Text("Shared profile")
+                    Text("One profile for every thread, in place of the above.")
+                }
+                .onSubmit { var s = b; s.defaults.profile = profile; Task { await settings.save(s) } }
+                TextField("Chrome", text: $chromePath, prompt: Text(b.chromeInUse.isEmpty ? "Found on this Mac" : URL(fileURLWithPath: b.chromeInUse).lastPathComponent))
+                    .help(b.chromeInUse)
+                    .onSubmit { var s = b; s.chromePath = chromePath; Task { await settings.save(s) } }
+                    .onAppear { (chromePath, profile) = (b.chromePath, b.defaults.profile) }
+            }
+        case "devices":
+            if let d = settings.devices {
+                sub("Agents may use devices", "Phones and simulators, when a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
+                TextField("Android SDK", text: $sdkPath, prompt: Text("Found on this Mac"))
+                    .onSubmit { var s = d; s.androidSdkPath = sdkPath; Task { await settings.save(s) } }
+                    .onAppear { sdkPath = d.androidSdkPath }
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    /// A module's own setting: a mini switch, saved at once.
+    private func sub(_ title: String, _ detail: String, _ on: Bool, _ save: @escaping (Bool) async -> Void) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { v in Task { await save(v) } })) {
+            Text(title)
+            Text(detail)
+        }
+        .controlSize(.mini)
+    }
+
+    private static func symbol(_ module: String) -> String {
+        switch module {
+        case "desktop": return "display"
+        case "browser": return "globe"
+        case "devices": return "iphone"
+        default: return "puzzlepiece.extension"
+        }
     }
 }
 
-/// A form of the host's settings: what it says when they cannot be read, and what went wrong saving them.
+/// A grouped form of the host's settings: what it says when they cannot be read, and what went wrong saving them.
 struct HostForm<Content: View>: View {
     @Environment(Host.self) private var host
     @Environment(HostSettings.self) private var settings
@@ -332,21 +373,31 @@ struct HostForm<Content: View>: View {
     var body: some View {
         if host.status.state != .running {
             ContentUnavailableView("The host is not running", systemImage: "power", description: Text("Its settings show once it runs."))
-                .padding(40)
+                .frame(minHeight: 360)
         } else {
-            // Long, as the modules are: it scrolls in a window of a settings window's size.
-            ScrollView {
-                Form {
-                    content
-                    if !settings.error.isEmpty {
-                        LabeledContent("") { Text(settings.error).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
-                    }
+            Form {
+                content
+                if !settings.error.isEmpty {
+                    Section { Text(settings.error).foregroundStyle(.red).textSelection(.enabled) }
                 }
-                .formStyle(.columns)
-                .padding(24)
             }
-            .frame(minHeight: 360, idealHeight: 520)
+            .formStyle(.grouped)
+            .frame(minHeight: 420, idealHeight: 560)
         }
+    }
+}
+
+/// A row's icon in a coloured rounded square, as System Settings draws them.
+struct RowIcon: View {
+    let symbol: String
+    var tint: Color = .accentColor
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(tint.gradient, in: .rect(cornerRadius: 6, style: .continuous))
     }
 }
 
@@ -454,44 +505,17 @@ struct StatusDot: View {
     }
 }
 
-/// A setting: what it is, a line on it under, and its button at the right edge.
-@MainActor private func line(_ title: some View, _ detail: String, failed: Bool = false, @ViewBuilder trailing: () -> some View) -> some View {
-    HStack(alignment: .firstTextBaseline) {
-        VStack(alignment: .leading, spacing: 2) {
-            title
-            if !detail.isEmpty {
-                Text(detail).font(.caption).foregroundStyle(failed ? Color.red : Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
-            }
-        }
-        Spacer(minLength: 12)
-        trailing()
-    }
-}
-
-@MainActor private func note(_ text: String, @ViewBuilder trailing: () -> some View) -> some View {
-    HStack {
-        Text(text).font(.callout)
-        Spacer(minLength: 12)
-        trailing()
-    }
-}
-
-/// A grid row with its label on the right of its column, as a settings window's.
-@MainActor private func field(_ label: String, @ViewBuilder _ value: () -> some View) -> some View {
-    GridRow {
-        Text(label.isEmpty ? "" : label + ":").font(.body.weight(.semibold)).gridColumnAlignment(.trailing)
-        value()
-    }
-}
-
 /// Open at login, as macOS keeps it; in Settings and at the end of the setup.
 struct OpenAtLoginToggle: View {
     @Environment(Host.self) private var host
     @State private var on = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        Toggle("Open at login", isOn: $on).onChange(of: on) {
+        Toggle(isOn: $on) {
+            Text("Open at login")
+            Text("So this Mac is there whenever you reach for it.")
+        }
+        .onChange(of: on) {
             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
             catch { host.lastError = error.localizedDescription; on = SMAppService.mainApp.status == .enabled }
         }
