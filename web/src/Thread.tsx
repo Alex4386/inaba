@@ -42,6 +42,7 @@ import {
   InfoIcon,
   TriangleAlertIcon,
 } from "lucide-react";
+import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { bytes } from "@/components/metrics";
 import { useDefaultLayout } from "react-resizable-panels";
@@ -344,6 +345,7 @@ export function ThreadView({
   }, [link, projectId, Boolean(listed)]); // eslint-disable-line react-hooks/exhaustive-deps
   const project = listed ?? fetched;
   const projectName = project?.name;
+  useHead(pageTitle(thread && threadName(thread), projectName), project);
   // Read beside the thread, not after it: the provider is found in the list by id once both are in.
   useEffect(() => {
     link.threads.listProviders({}).then((r) => {

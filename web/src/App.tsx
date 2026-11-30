@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { Head, pageTitle } from "@/lib/head";
 import { KeyRoundIcon, LanguagesIcon, SearchIcon, ServerOffIcon, SunMoonIcon } from "lucide-react";
 import { signInWithPasskey } from "@/components/profile-panel";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -561,6 +562,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
           </div>
         )}
         {administering ? (
+          <>
+          <Head title={pageTitle(t("admin.title"))} />
           <AdminPage
             section={administering}
             item={adminAt?.item}
@@ -574,6 +577,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               navigate(`/hosts/${h.id}`);
             }}
           />
+          </>
         ) : link && onProjects ? (
           <ProjectsPage
             link={link}
@@ -606,14 +610,18 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onCreated={openThread}
           />
         ) : link && automating && !threadId && modulesOn.has("automations") ? (
-          <AutomationsView
-            link={link}
-            onOpenThread={openThread}
-          />
+          <>
+            <Head title={pageTitle(t("auto.title"))} />
+            <AutomationsView
+              link={link}
+              onOpenThread={openThread}
+            />
+          </>
         ) : link && threadId ? (
           <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} admin={user.admin} stealth={user.admin && user.stealth} />
         ) : (
           <>
+            <Head title={pageTitle(host?.name)} />
             <header className="flex h-12 shrink-0 items-center px-3">
               <SidebarTrigger />
             </header>

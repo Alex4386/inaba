@@ -1,4 +1,5 @@
 import { ArchiveIcon, BotIcon, CircleAlertIcon, MoreHorizontalIcon, PinIcon, PlusIcon, SquareTerminalIcon } from "lucide-react";
+import { pageTitle, useHead } from "@/lib/head";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { HostLink } from "@/api";
 import { ProjectMenuItems, ThreadMenuItems, useProjectDialogs, useThreadDialogs } from "@/components/entity-menus";
@@ -106,6 +107,7 @@ export function ProjectsPage({
   const { projects, threads, reload, failed } = useListing(link);
   const snoozes = useSnoozes(link.hostId);
   const dialogs = useProjectDialogs({ link, onChanged: reload });
+  useHead(pageTitle(t("project.projects")));
   const [filter, setFilter] = useState("");
   const q = filter.trim().toLowerCase();
   const shown = projects?.filter((p) => !q || p.name.toLowerCase().includes(q) || p.cwd.toLowerCase().includes(q)).sort((a, b) => Number(b.pinned) - Number(a.pinned));
@@ -206,6 +208,7 @@ export function ProjectThreadsPage({
   const projectDialogs = useProjectDialogs({ link, onChanged: reload, onRemoved: onProjects });
   const [filter, setFilter] = useState("");
   const project = projects?.find((p) => p.id === projectId);
+  useHead(pageTitle(project?.name), project);
   const q = filter.trim().toLowerCase();
   // Pinned first, then newest first, as in the sidebar.
   const listed = pinnedFirst(newest(threads.filter((th) => th.projectId === projectId && (!q || threadName(th).toLowerCase().includes(q)))));

@@ -92,18 +92,26 @@ export function threadName(thread: Thread): string {
 }
 
 /** A project's icon: its initial on a color picked from its id, so it stays the same everywhere. */
-export function ProjectIcon({ project, className }: { project: Project; className?: string }) {
+/** The color a project without a picture shows behind its initial, made from its id. */
+export function projectColor(project: Project) {
   let hash = 0;
   for (const ch of project.id) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  return `oklch(0.55 0.13 ${hash})`;
+}
+
+/** The letter a project without a picture shows. */
+export const projectInitial = (project: Project) => [...project.name][0]?.toUpperCase() ?? "?";
+
+export function ProjectIcon({ project, className }: { project: Project; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn("flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-cover bg-center text-[0.65rem] font-semibold text-white", className)}
       // A picture of its own, or a color made from its id behind its initial.
-      style={project.icon ? { backgroundImage: `url("${project.icon}")` } : { backgroundColor: `oklch(0.55 0.13 ${hash})` }}
+      style={project.icon ? { backgroundImage: `url("${project.icon}")` } : { backgroundColor: projectColor(project) }}
     >
       {/* Inside a project row the initial gives way to the fold arrow while the row is hovered or focused. */}
-      <span className={cn("group-focus-within/project:hidden group-hover/project:hidden", project.icon && "invisible")}>{[...project.name][0]?.toUpperCase() ?? "?"}</span>
+      <span className={cn("group-focus-within/project:hidden group-hover/project:hidden", project.icon && "invisible")}>{projectInitial(project)}</span>
       <ChevronRightIcon className="hidden size-3.5 transition-transform group-focus-within/project:block group-hover/project:block group-data-open/project:rotate-90" />
     </span>
   );

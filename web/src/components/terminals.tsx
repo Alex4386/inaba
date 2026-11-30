@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { pageTitle, useHead } from "@/lib/head";
 import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -222,6 +223,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   const [live, setLive] = useState<{ id: string; title: string }>();
   const liveTitle = (live?.id === id && live.title) || undefined;
   const title = term ? terminalName(term, liveTitle || term.title) : liveTitle;
+  useHead(pageTitle(title, t("terminals.title")));
   const { ask, dialog } = useClose(link, onClosed);
   const io = useMemo<TerminalIO>(
     () => ({

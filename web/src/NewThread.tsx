@@ -7,6 +7,7 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from "lucide-react";
+import { pageTitle, useHead } from "@/lib/head";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "./api";
@@ -65,6 +66,7 @@ export function NewThreadView({
   onCreated: (threadId: string) => void;
 }) {
   const { t, locale } = useI18n();
+  useHead(pageTitle(t("thread.new"), project.name), project);
   const people = usePeople();
   // The list last read from the host first, so the composer is there at once on a slow link.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
