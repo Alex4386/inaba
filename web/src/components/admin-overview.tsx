@@ -19,20 +19,19 @@ export function useLiveSystems(hosts: Host[] | undefined, every = 5000) {
   useEffect(() => {
     if (!online) return;
     let live = true;
-    const stop = poll(
-      () =>
-        Promise.all(
-          online.split(",").map((id) =>
-            onHost(id, SystemService)
-              .getSystemInfo({})
-              .then((info) => live && setSystems((s) => ({ ...s, [id]: info })), () => {}),
-          ),
-        ),
-      every,
+    // One poll a host, so a host that does not answer holds back only its own readings.
+    const stops = online.split(",").map((id) =>
+      poll(
+        () =>
+          onHost(id, SystemService)
+            .getSystemInfo({})
+            .then((info) => live && setSystems((s) => ({ ...s, [id]: info }))),
+        every,
+      ),
     );
     return () => {
       live = false;
-      stop();
+      for (const stop of stops) stop();
     };
   }, [online, every]);
   return systems;
