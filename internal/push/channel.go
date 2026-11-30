@@ -35,7 +35,8 @@ type Event struct {
 }
 
 // Kind is one kind of channel: what makes its settings valid, and the request that tells it
-// of an event. A new kind is one more entry in Kinds.
+// of an event. A new kind is an entry in Kinds, a case in NotificationChannel's config, and
+// that case in server/channels.go both ways.
 type Kind struct {
 	Check   func(c *store.Channel) error
 	Request func(ctx context.Context, c *store.Channel, e Event) (*http.Request, error)

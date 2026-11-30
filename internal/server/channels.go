@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -15,11 +16,12 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
 // channelEvents are the events a channel can be sent.
-var channelEvents = []string{"turn.ended", "turn.failed", "input.needed"}
+var channelEvents = []string{rpc.EventTurnEnded, rpc.EventTurnFailed, rpc.EventInputNeeded}
 
 // deliver tells one channel of an alert and records how it went.
 // shortcut: retries hold a channel slot for up to their whole backoff (about 45 seconds), so a few dead receivers slow other channels; queue deliveries if that shows up.
@@ -75,7 +77,7 @@ func checkChannel(req *inabav1.NotificationChannel) error {
 	}
 	for _, e := range req.Events {
 		if !slices.Contains(channelEvents, e) {
-			return connect.NewError(connect.CodeInvalidArgument, "unknown event "+e+"; the events are turn.ended, turn.failed and input.needed")
+			return connect.NewError(connect.CodeInvalidArgument, "unknown event "+e+"; the events are "+strings.Join(channelEvents, ", "))
 		}
 	}
 	return nil
@@ -117,10 +119,12 @@ func (n notifications) CreateChannel(ctx context.Context, req *inabav1.Notificat
 		c.Kind, c.URL = "slack", cfg.Slack.GetWebhookUrl()
 	case *inabav1.NotificationChannel_Telegram:
 		c.Kind, c.Secret, c.ChatID = "telegram", cfg.Telegram.GetBotToken(), cfg.Telegram.GetChatId()
-	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, "a channel is a webhook, ntfy, discord, slack or telegram")
 	}
-	if err := push.Kinds[c.Kind].Check(c); err != nil {
+	kind, ok := push.Kinds[c.Kind]
+	if !ok {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a channel is one of "+strings.Join(slices.Sorted(maps.Keys(push.Kinds)), ", "))
+	}
+	if err := kind.Check(c); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	if err := n.s.store.AddChannel(c); errors.Is(err, store.ErrTooMany) {

@@ -22,7 +22,8 @@ import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { reloadSnoozes } from "@/lib/snooze";
 
-type Kind = "webhook" | "ntfy" | "discord" | "slack" | "telegram";
+// The kinds are the cases of the proto's config, so a new one fails to compile until it has its fields here.
+type Kind = NonNullable<NotificationChannel["config"]["case"]>;
 
 // Each kind's fields, named as in its config message; secret ones are typed as passwords.
 const kinds: Record<Kind, { icon: LucideIcon; fields: { name: string; type: "url" | "text" | "password"; optional?: boolean; placeholder?: string }[] }> = {

@@ -22,6 +22,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -128,7 +129,12 @@ func (s *Server) admitAlert(hostID string, al *inabav1.Alert) bool {
 	}
 	s.mu.Unlock()
 	allowed := limit.Allow()
-	return allowed || al.Event == "input.needed" || al.Event == "turn.failed"
+	return allowed || urgent(al)
+}
+
+// urgent is whether an alert waits on its person, so it gets past rate limits and snoozes.
+func urgent(al *inabav1.Alert) bool {
+	return al.Event == rpc.EventInputNeeded || al.Event == rpc.EventTurnFailed
 }
 
 // fanOut pushes an alert to the devices and channels of everyone who can see the host, but for those who
@@ -138,7 +144,7 @@ func (s *Server) admitAlert(hostID string, al *inabav1.Alert) bool {
 // channel deliveries go on after it.
 // shortcut: it runs in the host's receive loop and waits on slots shared by every host, so a slow push service holds back other hosts' alerts too; give each send its own queue if that shows up.
 func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
-	if al.Event == "thread.deleted" {
+	if al.Event == rpc.EventThreadDeleted {
 		if err := s.store.DropSnoozes(hostID, "thread", al.ThreadId); err != nil {
 			slog.Warn("could not drop a deleted thread's snoozes", "host", hostID, "thread", al.ThreadId, "error", err)
 		}
@@ -149,11 +155,10 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		slog.Warn("could not tell who to notify", "host", hostID, "error", err)
 		return
 	}
-	urgent := al.Event == "input.needed" || al.Event == "turn.failed"
 	msg := alertMessage(hostID, al)
 	var wg sync.WaitGroup
 	for _, u := range users {
-		if s.viewing(u, hostID, al.ThreadId) || (!urgent && s.snoozed(u, hostID, al)) {
+		if s.viewing(u, hostID, al.ThreadId) || (!urgent(al) && s.snoozed(u, hostID, al)) {
 			continue
 		}
 		devices, err := s.store.Devices(u)
@@ -256,9 +261,9 @@ func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 	// The web UI's thread route (paths.thread in web/src/App.tsx) under its /ui base.
 	m := push.Message{Title: title, Tag: al.ThreadId + "/" + al.Event, URL: "/ui/hosts/" + url.PathEscape(hostID) + "/threads/" + url.PathEscape(al.ThreadId)}
 	switch al.Event {
-	case "input.needed":
+	case rpc.EventInputNeeded:
 		m.Body, m.High = "Needs your input", true
-	case "turn.failed":
+	case rpc.EventTurnFailed:
 		m.Body = "Failed: " + al.Error
 	default:
 		m.Body = "Finished"
