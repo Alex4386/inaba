@@ -15,7 +15,7 @@ export const ja: Record<MessageKey, string> = {
   "signIn.needsOnboarding": "このサーバーにはまだアカウントがありません。サーバーの起動時に表示されたセットアップリンクを開いて、最初のアカウントを作成してください。",
   "onboarding.title": "inaba のセットアップ",
   "onboarding.description": "最初のアカウントを作成します。このアカウントで、ホストや他のアカウントを追加できます。",
-  "onboarding.password": "パスワード（8文字以上）",
+  "onboarding.password": "パスワード（{count}文字以上）",
   "onboarding.submit": "アカウントを作成",
   "onboarding.noToken": "このページは、サーバーの起動時に表示されたセットアップリンクから開く必要があります。そのリンクを開いてください。",
   "host.choose": "ホストを選択",

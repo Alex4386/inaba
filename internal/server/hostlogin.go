@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -76,8 +77,8 @@ func (s *Server) pruneLogins(now time.Time) {
 
 func (s *Server) StartHostLogin(ctx context.Context, req *inabav1.StartHostLoginRequest) (*inabav1.StartHostLoginResponse, error) {
 	name := strings.TrimSpace(req.Name)
-	if len(name) > 64 {
-		name = name[:64]
+	if rpc.LongName(name) {
+		name = string([]rune(name)[:rpc.MaxName])
 	}
 	address := ""
 	if ip := callerIP(ctx); ip.IsValid() {
@@ -186,13 +187,14 @@ func (s *Server) ApproveHostLogin(ctx context.Context, req *inabav1.ApproveHostL
 		s.mu.Unlock()
 		return nil, err
 	}
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = l.name
+	raw := req.Name
+	if strings.TrimSpace(raw) == "" {
+		raw = l.name
 	}
-	if name == "" {
+	name, err := hostName(raw)
+	if err != nil {
 		s.mu.Unlock()
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+		return nil, err
 	}
 	h, secret, err := s.store.AddHost(name, owner)
 	if err != nil {

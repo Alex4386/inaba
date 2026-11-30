@@ -225,7 +225,7 @@ func version(data []byte) string {
 
 func (s *service) WriteFile(_ context.Context, req *inabav1.WriteFileRequest) (*inabav1.WriteFileResponse, error) {
 	if len(req.Data) > maxReadBytes {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "a file saved here is at most 1 MiB")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a file saved here is at most "+strconv.Itoa(maxReadBytes>>20)+" MiB")
 	}
 	path, err := s.inside(req.ThreadId, req.Path)
 	if err != nil {

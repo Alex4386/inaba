@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"log/slog"
-	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -93,10 +92,8 @@ func loadSettings(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	if cfg.Server != "" {
-		if u, err := url.Parse(cfg.Server); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("server %q is not an http(s) URL", cfg.Server)
-		}
+	if err := hostrun.CheckServer(cfg.Server); err != nil {
+		return err
 	}
 	dataPath = cmp.Or(cfg.Data, config.Host.DataPath())
 	socketFile = cmp.Or(cfg.Socket, config.SocketPath(dataPath))

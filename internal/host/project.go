@@ -4,10 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"google.golang.org/protobuf/encoding/protojson"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -125,10 +125,8 @@ func (h *Host) CreateProject(ctx context.Context, req *inabav1.CreateProjectRequ
 	return project.message(), nil
 }
 
-var validPicture = regexp.MustCompile(`^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$`)
-
-// maxPicture bounds a project's picture as a data: URL; it travels with every project list.
-const maxPicture = 128 << 10 * 4 / 3
+// maxPicture bounds a project's picture; it travels with every project list.
+const maxPicture = 128 << 10
 
 func (h *Host) UpdateProject(ctx context.Context, req *inabav1.UpdateProjectRequest) (*inabav1.Project, error) {
 	if err := may(ctx, rpc.PermProjects); err != nil {
@@ -140,14 +138,16 @@ func (h *Host) UpdateProject(ctx context.Context, req *inabav1.UpdateProjectRequ
 	changes := map[string]any{}
 	if req.Name != nil {
 		name := strings.TrimSpace(*req.Name)
-		if name == "" || len(name) > 64 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "a name is 1 to 64 characters")
+		if name == "" || rpc.LongName(name) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a name is 1 to %d characters", rpc.MaxName))
 		}
 		changes["name"] = name
 	}
 	if req.Icon != nil {
-		if *req.Icon != "" && (len(*req.Icon) > maxPicture || !validPicture.MatchString(*req.Icon)) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "a picture is a PNG, JPEG or WebP image of at most 128 KiB, as a data: URL")
+		if *req.Icon != "" {
+			if _, _, err := rpc.Picture("a picture", *req.Icon, maxPicture, false); err != nil {
+				return nil, err
+			}
 		}
 		changes["icon"] = *req.Icon
 	}

@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image/png"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -19,6 +21,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -29,6 +32,18 @@ func signedIn(ctx context.Context) (*principal, error) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in first")
 	}
 	return p, nil
+}
+
+// minPassword is the fewest characters a password has, however it is set: onboarding,
+// changing one's own, or an administrator creating or resetting an account. The web
+// app's minPassword is the same number.
+const minPassword = 8
+
+func checkPassword(password string) error {
+	if utf8.RuneCountInString(password) < minPassword {
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a password is at least %d characters", minPassword))
+	}
+	return nil
 }
 
 func (s *Server) ChangePassword(ctx context.Context, req *inabav1.ChangePasswordRequest) (*inabav1.ChangePasswordResponse, error) {
@@ -42,8 +57,8 @@ func (s *Server) ChangePassword(ctx context.Context, req *inabav1.ChangePassword
 	if bcrypt.CompareHashAndPassword([]byte(p.user.PasswordHash), []byte(req.CurrentPassword)) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "the current password is wrong")
 	}
-	if len(req.NewPassword) < 8 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "a password is at least 8 characters")
+	if err := checkPassword(req.NewPassword); err != nil {
+		return nil, err
 	}
 	keep := ""
 	if p.token != nil {
@@ -353,7 +368,7 @@ func (s *Server) FinishPasskeyRegistration(ctx context.Context, req *inabav1.Fin
 	}
 	raw, _ := json.Marshal(cred)
 	name := strings.TrimSpace(req.Name)
-	if name == "" || len(name) > 64 {
+	if name == "" || rpc.LongName(name) {
 		name = "Passkey"
 	}
 	k := &store.Passkey{ID: base64.RawURLEncoding.EncodeToString(cred.ID), UserID: p.user.ID, Name: name, Credential: raw}

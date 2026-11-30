@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -34,6 +35,18 @@ var ErrRestart = errors.New("the host stopped to be started again")
 
 // ErrNotSignedIn is Run's error when it has neither a token nor a saved sign-in.
 var ErrNotSignedIn = errors.New("this machine is not signed in: run inaba login --server URL first")
+
+// CheckServer fails unless server, as Options.Server takes it, is an http(s) URL or empty.
+// The CLI and the app check it with this before they run, so both take the same values.
+func CheckServer(server string) error {
+	if server == "" {
+		return nil
+	}
+	if u, err := url.Parse(server); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("server %q is not an http(s) URL", server)
+	}
+	return nil
+}
 
 // Options are what a host runs with. Run reads no flags, environment or settings of its own.
 type Options struct {

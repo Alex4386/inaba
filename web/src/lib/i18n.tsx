@@ -20,7 +20,7 @@ const en = {
 
   "onboarding.title": "Set up inaba",
   "onboarding.description": "Create the first account. It can add hosts and more accounts afterwards.",
-  "onboarding.password": "Password (at least 8 characters)",
+  "onboarding.password": "Password (at least {count} characters)",
   "onboarding.submit": "Create account",
   "onboarding.noToken": "This page needs the setup link the server printed when it started. Open that link instead.",
 
@@ -1321,7 +1321,7 @@ const ko: Record<MessageKey, string> = {
 
   "onboarding.title": "inaba 설정",
   "onboarding.description": "첫 계정을 만듭니다. 이 계정으로 호스트와 다른 계정을 추가할 수 있습니다.",
-  "onboarding.password": "비밀번호 (8자 이상)",
+  "onboarding.password": "비밀번호 ({count}자 이상)",
   "onboarding.submit": "계정 만들기",
   "onboarding.noToken": "이 페이지는 서버가 시작할 때 출력한 설정 링크로 열어야 합니다. 그 링크를 여세요.",
 

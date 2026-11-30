@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strconv"
 	"sync"
 )
 
@@ -16,6 +17,17 @@ const scrollback = 256 << 10
 
 // The most one send carries: a stream message is read only once all of it has arrived.
 const maxSend = 32 << 10
+
+// MaxSize is the most columns or rows a viewer may ask a terminal for, whichever kind.
+const MaxSize = 1000
+
+// ValidSize reports whether a viewer's terminal size is one to apply.
+func ValidSize(cols, rows uint32) bool {
+	return cols > 0 && rows > 0 && cols <= MaxSize && rows <= MaxSize
+}
+
+// BadSize is what a resize to a size ValidSize refuses is told.
+var BadSize = "cols and rows must be between 1 and " + strconv.Itoa(MaxSize)
 
 // ErrExited is what writing to or resizing a terminal whose process ended gives.
 var ErrExited = errors.New("the terminal's process has exited")

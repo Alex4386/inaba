@@ -40,6 +40,7 @@ import { disablePush, syncPush } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
 import { themeOptions } from "@/lib/settings";
+import { minPassword } from "@/lib/utils";
 import { useTheme } from "next-themes";
 import { Picker } from "@/components/picker";
 import { toast } from "sonner";
@@ -275,8 +276,8 @@ function Onboarding({ onDone }: { onDone: (user: User) => void }) {
             <Input id="username" name="username" autoComplete="username" autoFocus required />
           </Field>
           <Field>
-            <FieldLabel htmlFor="password">{t("onboarding.password")}</FieldLabel>
-            <Input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+            <FieldLabel htmlFor="password">{t("onboarding.password", { count: String(minPassword) })}</FieldLabel>
+            <Input id="password" name="password" type="password" autoComplete="new-password" minLength={minPassword} required />
           </Field>
           {error && (
             <Alert variant="destructive">

@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import type { BeginTotpResponse, LoginSession, Passkey, User } from "@/gen/inaba/v1/server_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { maxName, minPassword } from "@/lib/utils";
 
 /** Asks the browser for a new passkey and registers it, the WebAuthn way, through JSON both sides read. */
 export async function createPasskey(name: string) {
@@ -80,11 +81,11 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
           </Field>
           <Field>
             <FieldLabel htmlFor="new">{t("profile.newPassword")}</FieldLabel>
-            <Input id="new" name="new" type="password" autoComplete="new-password" minLength={8} required />
+            <Input id="new" name="new" type="password" autoComplete="new-password" minLength={minPassword} required />
           </Field>
           <Field>
             <FieldLabel htmlFor="again">{t("profile.newPasswordAgain")}</FieldLabel>
-            <Input id="again" name="again" type="password" autoComplete="new-password" minLength={8} required />
+            <Input id="again" name="again" type="password" autoComplete="new-password" minLength={minPassword} required />
           </Field>
           {error && <p className="text-destructive text-sm">{error}</p>}
           <DialogFooter>
@@ -243,7 +244,7 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
               void update({ displayName: name.trim() });
             }}
           >
-            <Input className="w-48 min-w-0 shrink" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={user.name} />
+            <Input className="w-48 min-w-0 shrink" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} placeholder={user.name} />
             <Button type="submit" variant="outline" disabled={busy || name.trim() === user.displayName}>
               {busy && <Spinner data-icon="inline-start" />}
               {t("common.save")}

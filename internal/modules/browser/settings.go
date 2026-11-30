@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -80,7 +81,7 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 		set.Defaults = &inabav1.BrowserProfile{}
 	}
 	if len(set.Projects) > maxProjects {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "settings for at most 256 projects")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "settings for at most "+strconv.Itoa(maxProjects)+" projects")
 	}
 	if err := cleanProfile(set.Defaults); err != nil {
 		return nil, err
@@ -154,12 +155,12 @@ func cleanProfile(p *inabav1.BrowserProfile) error {
 			}
 		}
 		if len(f) > maxFlagLen || strings.ContainsFunc(value, unicode.IsControl) {
-			return connect.NewError(connect.CodeInvalidArgument, "a switch's value is one line of at most 1024 characters")
+			return connect.NewError(connect.CodeInvalidArgument, "a switch's value is one line of at most "+strconv.Itoa(maxFlagLen)+" characters")
 		}
 		out = append(out, f)
 	}
 	if len(out) > maxFlags {
-		return connect.NewError(connect.CodeInvalidArgument, "at most 32 switches")
+		return connect.NewError(connect.CodeInvalidArgument, "at most "+strconv.Itoa(maxFlags)+" switches")
 	}
 	p.Flags = out
 	return nil

@@ -442,8 +442,11 @@ func (s *Server) GetConfig(context.Context, *inabav1.GetConfigRequest) (*inabav1
 }
 
 func (s *Server) Onboard(ctx context.Context, req *inabav1.OnboardRequest) (*inabav1.User, error) {
-	if req.Username == "" || len(req.Password) < 8 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "choose a username and a password of at least 8 characters")
+	if req.Username == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose a username")
+	}
+	if err := checkPassword(req.Password); err != nil {
+		return nil, err
 	}
 	// Held across the whole check-and-create, so two requests cannot both be first.
 	s.mu.Lock()
@@ -600,10 +603,11 @@ func (s *Server) CreateHost(ctx context.Context, req *inabav1.CreateHostRequest)
 	} else if owner = userID(ctx); owner == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a personal host belongs to an account; register a shared one here instead")
 	}
-	if req.Name == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+	name, err := hostName(req.Name)
+	if err != nil {
+		return nil, err
 	}
-	h, secret, err := s.store.AddHost(req.Name, owner)
+	h, secret, err := s.store.AddHost(name, owner)
 	if err != nil {
 		return nil, internal("could not save the host", err)
 	}
@@ -676,19 +680,26 @@ func (s *Server) removable(ctx context.Context, id string) (*store.Host, error) 
 	return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner renames or removes it")
 }
 
-var (
-	validIcon  = regexp.MustCompile(`^[a-z0-9-]{0,32}$`)
-	validImage = regexp.MustCompile(`^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$`)
-)
+var validIcon = regexp.MustCompile(`^[a-z0-9-]{0,32}$`)
 
 const maxHostImage = 256 << 10
+
+// hostName is a host's name as typed, trimmed, or why it cannot be one. Registering a
+// host, approving its sign-in and renaming it all hold to it.
+func hostName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if name == "" || rpc.LongName(name) {
+		return "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a name is 1 to %d characters", rpc.MaxName))
+	}
+	return name, nil
+}
 
 func (s *Server) UpdateHost(ctx context.Context, req *inabav1.UpdateHostRequest) (*inabav1.Host, error) {
 	changes := map[string]any{}
 	if req.Name != nil {
-		name := strings.TrimSpace(*req.Name)
-		if name == "" || len(name) > 64 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "a name is 1 to 64 characters")
+		name, err := hostName(*req.Name)
+		if err != nil {
+			return nil, err
 		}
 		changes["name"] = name
 	}
@@ -700,8 +711,10 @@ func (s *Server) UpdateHost(ctx context.Context, req *inabav1.UpdateHostRequest)
 	}
 	if req.Image != nil {
 		// Only a picture, and a small one: it is shown to everyone the host is shown to.
-		if *req.Image != "" && (len(*req.Image) > maxHostImage*4/3+64 || !validImage.MatchString(*req.Image)) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "a picture is a PNG, JPEG or WebP image of at most 256 KiB")
+		if *req.Image != "" {
+			if _, _, err := rpc.Picture("a picture", *req.Image, maxHostImage, false); err != nil {
+				return nil, err
+			}
 		}
 		changes["image"] = *req.Image
 	}

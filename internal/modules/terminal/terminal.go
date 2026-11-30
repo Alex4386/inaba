@@ -83,7 +83,7 @@ func (s *service) stop() {
 
 // size is a viewer's terminal size, or zero for the default.
 func size(cols, rows uint32) (uint16, uint16) {
-	if cols > 0 && rows > 0 && cols <= 1000 && rows <= 1000 {
+	if ptyterm.ValidSize(cols, rows) {
 		return uint16(cols), uint16(rows)
 	}
 	return 0, 0
@@ -203,7 +203,7 @@ func (s *service) ResizeHostTerminal(ctx context.Context, req *inabav1.ResizeHos
 	}
 	cols, rows := size(req.Cols, req.Rows)
 	if cols == 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "cols and rows must be between 1 and 1000")
+		return nil, connect.NewError(connect.CodeInvalidArgument, ptyterm.BadSize)
 	}
 	e, err := s.get(ctx, req.Id)
 	if err != nil {

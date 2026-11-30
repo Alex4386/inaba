@@ -19,7 +19,7 @@ import type { Host } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { poll } from "@/lib/poll";
 import { type Translate, useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, maxName } from "@/lib/utils";
 import { toast } from "sonner";
 
 const maxImage = 256 << 10;
@@ -254,7 +254,7 @@ export function HostAbout({
               if (name.trim() && name !== host.name) void update({ name: name.trim() });
             }}
           >
-            <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required disabled={!canRename} />
+            <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required disabled={!canRename} />
             <Button type="submit" variant="outline" disabled={!canRename || !name.trim() || name === host.name || saving === "name"}>
               {saving === "name" && <Spinner data-icon="inline-start" />}
               {t("common.save")}

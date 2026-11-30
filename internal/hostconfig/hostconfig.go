@@ -358,12 +358,9 @@ func (s *Service) CheckProviders(ctx context.Context, _ *inabav1.CheckProvidersR
 	return s.list(f), nil
 }
 
-var (
-	validID   = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
-	validIcon = regexp.MustCompile(`^data:image/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$`)
-)
+var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
-const maxIcon = 128 << 10 * 4 / 3
+const maxIcon = 128 << 10
 
 func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProviderConfigRequest) (*inabav1.ProviderConfig, error) {
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
@@ -374,8 +371,10 @@ func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProvi
 		return nil, connect.NewError(connect.CodeInvalidArgument, "an id is lowercase letters, digits, - and _, starting with a letter or digit")
 	}
 	// A picture only, small enough to travel with every list of providers.
-	if c.Icon != "" && (len(c.Icon) > maxIcon || !validIcon.MatchString(c.Icon)) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "an icon is a PNG, JPEG, WebP or SVG image of at most 128 KiB, as a data: URL")
+	if c.Icon != "" {
+		if _, _, err := rpc.Picture("an icon", c.Icon, maxIcon, true); err != nil {
+			return nil, err
+		}
 	}
 	p := Provider{DisplayName: c.DisplayName, Disabled: !c.Enabled, Icon: c.Icon}
 	if c.Id != shellID {

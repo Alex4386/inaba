@@ -88,10 +88,8 @@ func (l *Lib) Start(config_ []byte) error {
 		}
 		os.Setenv(name, value)
 	}
-	if cfg.Server != "" {
-		if u, err := url.Parse(cfg.Server); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("server %q is not an http(s) URL", cfg.Server)
-		}
+	if err := hostrun.CheckServer(cfg.Server); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return err

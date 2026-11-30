@@ -2,21 +2,20 @@ package server
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"connectrpc.com/connect/v2"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
 // maxAvatar bounds an account's picture; it is shown to everyone signed in.
 const maxAvatar = 256 << 10
-
-var avatarTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
 
 func (s *Server) UpdateProfile(ctx context.Context, req *inabav1.UpdateProfileRequest) (*inabav1.User, error) {
 	p := currentUser(ctx)
@@ -28,15 +27,9 @@ func (s *Server) UpdateProfile(ctx context.Context, req *inabav1.UpdateProfileRe
 		var contentType string
 		var data []byte
 		if *req.Avatar != "" {
-			head, payload, ok := strings.Cut(*req.Avatar, ";base64,")
-			contentType = strings.TrimPrefix(head, "data:")
 			var err error
-			data, err = base64.StdEncoding.DecodeString(payload)
-			if !ok || !strings.HasPrefix(head, "data:") || !avatarTypes[contentType] || err != nil || len(data) == 0 {
-				return nil, connect.NewError(connect.CodeInvalidArgument, "a picture is a PNG, JPEG or WebP image, as a data: URL")
-			}
-			if len(data) > maxAvatar {
-				return nil, connect.NewError(connect.CodeInvalidArgument, "a picture is at most 256 KiB")
+			if contentType, data, err = rpc.Picture("a picture", *req.Avatar, maxAvatar, false); err != nil {
+				return nil, err
 			}
 		}
 		var err error
@@ -55,8 +48,8 @@ func (s *Server) UpdateProfile(ctx context.Context, req *inabav1.UpdateProfileRe
 	}
 	if req.DisplayName != nil {
 		name := strings.TrimSpace(*req.DisplayName)
-		if len(name) > 64 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "a display name is at most 64 characters")
+		if rpc.LongName(name) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a display name is at most %d characters", rpc.MaxName))
 		}
 		var err error
 		if u, err = s.store.UpdateUser(u.ID, map[string]any{"display_name": name}); err != nil {

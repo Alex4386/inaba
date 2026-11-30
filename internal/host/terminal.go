@@ -192,7 +192,7 @@ func (h *Host) Attach(ctx context.Context, req *inabav1.AttachRequest, stream in
 	if err != nil {
 		return err
 	}
-	if validSize(req.Cols, req.Rows) {
+	if ptyterm.ValidSize(req.Cols, req.Rows) {
 		_ = term.Resize(uint16(req.Cols), uint16(req.Rows))
 	}
 	return term.Stream(ctx, func(data []byte, cols, rows uint16) error {
@@ -216,21 +216,11 @@ func (h *Host) Resize(_ context.Context, req *inabav1.ResizeRequest) (*inabav1.R
 	if err != nil {
 		return nil, err
 	}
-	if err := checkSize(req.Cols, req.Rows); err != nil {
-		return nil, err
+	if !ptyterm.ValidSize(req.Cols, req.Rows) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, ptyterm.BadSize)
 	}
 	if err := term.Resize(uint16(req.Cols), uint16(req.Rows)); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
 	return &inabav1.ResizeResponse{}, nil
 }
-
-func checkSize(cols, rows uint32) error {
-	if cols == 0 || rows == 0 || cols > 1000 || rows > 1000 {
-		return connect.NewError(connect.CodeInvalidArgument, "cols and rows must be between 1 and 1000")
-	}
-	return nil
-}
-
-// validSize reports whether a viewer's terminal size is one to apply.
-func validSize(cols, rows uint32) bool { return cols > 0 && rows > 0 && cols <= 1000 && rows <= 1000 }

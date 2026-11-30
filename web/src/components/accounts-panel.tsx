@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Permission, type User } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
+import { minPassword } from "@/lib/utils";
 
 /** A permission's label, which has a matching `...Help` key saying what it allows. */
 type GrantLabel = { [K in MessageKey]: `${K}Help` extends MessageKey ? K : never }[MessageKey];
@@ -44,7 +45,7 @@ function PasswordField({ id, value, onChange }: { id: string; value: string; onC
       <FieldLabel htmlFor={id}>{t("accounts.password")}</FieldLabel>
       <InputGroup>
         {/* Shown, not masked: the administrator passes it on to its owner. */}
-        <InputGroupInput id={id} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" required />
+        <InputGroupInput id={id} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" minLength={minPassword} required />
         <InputGroupAddon align="inline-end">
           <InputGroupButton size="xs" onClick={() => onChange(randomPassword())}>
             <WandSparklesIcon />

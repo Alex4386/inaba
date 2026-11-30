@@ -110,8 +110,11 @@ func (a admin) CreateUser(ctx context.Context, req *inabav1.CreateUserRequest) (
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	if req.Name == "" || req.Password == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name and password are required")
+	if req.Name == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name is required")
+	}
+	if err := checkPassword(req.Password); err != nil {
+		return nil, err
 	}
 	permissions, err := permissionList(req.Permissions)
 	if err != nil {
@@ -131,8 +134,8 @@ func (a admin) SetPassword(ctx context.Context, req *inabav1.SetPasswordRequest)
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	if req.Password == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "password is required")
+	if err := checkPassword(req.Password); err != nil {
+		return nil, err
 	}
 	err := a.s.store.SetPassword(req.User, req.Password)
 	if errors.Is(err, store.ErrNotFound) {

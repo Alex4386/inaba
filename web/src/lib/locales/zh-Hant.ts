@@ -15,7 +15,7 @@ export const zhHant: Record<MessageKey, string> = {
   "signIn.needsOnboarding": "此伺服器還沒有帳號。請開啟伺服器啟動時印出的設定連結，建立第一個帳號。",
   "onboarding.title": "設定 inaba",
   "onboarding.description": "建立第一個帳號。之後可用它新增主機和其他帳號。",
-  "onboarding.password": "密碼（至少 8 個字元）",
+  "onboarding.password": "密碼（至少 {count} 個字元）",
   "onboarding.submit": "建立帳號",
   "onboarding.noToken": "此頁面需透過伺服器啟動時印出的設定連結開啟，請改開那個連結。",
   "host.choose": "選擇主機",

@@ -152,7 +152,7 @@ func (s *service) CloseShell(_ context.Context, req *inabav1.CloseShellRequest) 
 
 func (s *service) AttachShell(ctx context.Context, req *inabav1.AttachShellRequest, stream inabav1connect.ShellServiceAttachShellServerStream) error {
 	var cols, rows uint16
-	if req.Cols > 0 && req.Rows > 0 && req.Cols <= 1000 && req.Rows <= 1000 {
+	if ptyterm.ValidSize(req.Cols, req.Rows) {
 		cols, rows = uint16(req.Cols), uint16(req.Rows)
 	}
 	t, err := s.open(req.ThreadId, req.ShellId, cols, rows)
@@ -176,8 +176,8 @@ func (s *service) WriteShell(_ context.Context, req *inabav1.WriteShellRequest) 
 }
 
 func (s *service) ResizeShell(_ context.Context, req *inabav1.ResizeShellRequest) (*inabav1.ResizeShellResponse, error) {
-	if req.Cols == 0 || req.Rows == 0 || req.Cols > 1000 || req.Rows > 1000 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "cols and rows must be between 1 and 1000")
+	if !ptyterm.ValidSize(req.Cols, req.Rows) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, ptyterm.BadSize)
 	}
 	t, err := s.running(req.ThreadId, req.ShellId)
 	if err != nil {

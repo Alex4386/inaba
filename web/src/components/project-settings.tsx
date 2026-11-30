@@ -17,6 +17,7 @@ import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
 import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { maxName } from "@/lib/utils";
 
 /** One project's own settings: its name, how it is shown, and what its new threads start with. */
 function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string; project: Project; onChanged: () => unknown; onBack: () => void }) {
@@ -60,7 +61,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
               if (name.trim() && name !== project.name) void update({ name: name.trim() });
             }}
           >
-            <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
+            <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required />
             <Button type="submit" variant="outline" disabled={!name.trim() || name === project.name || saving === "name"}>
               {saving === "name" && <Spinner data-icon="inline-start" />}
               {t("common.save")}

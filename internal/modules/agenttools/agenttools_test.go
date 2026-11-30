@@ -3,7 +3,9 @@ package agenttools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -161,5 +163,14 @@ func TestAgentsHandWorkToSessions(t *testing.T) {
 	}
 	if msg := depth.call("start_thread", map[string]any{"message": "go"}, nil); !strings.Contains(msg, "deep") {
 		t.Fatalf("past the depth limit: %q", msg)
+	}
+}
+
+// The schema text is a struct tag, which cannot name the constants; this keeps it honest.
+func TestWaitSchemaNamesTheLimits(t *testing.T) {
+	f, _ := reflect.TypeFor[waitIn]().FieldByName("Seconds")
+	want := fmt.Sprintf("%d when left out, %d at most", int(defaultWait.Seconds()), int(maxWait.Seconds()))
+	if !strings.Contains(f.Tag.Get("jsonschema"), want) {
+		t.Fatalf("wait_for_thread's schema says %q, want it to say %q", f.Tag.Get("jsonschema"), want)
 	}
 }

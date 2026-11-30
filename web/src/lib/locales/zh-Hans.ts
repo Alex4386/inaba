@@ -15,7 +15,7 @@ export const zhHans: Record<MessageKey, string> = {
   "signIn.needsOnboarding": "此服务器还没有账号。打开服务器启动时输出的设置链接来创建第一个账号。",
   "onboarding.title": "设置 inaba",
   "onboarding.description": "创建第一个账号。之后可以用它添加主机和更多账号。",
-  "onboarding.password": "密码（至少 8 个字符）",
+  "onboarding.password": "密码（至少 {count} 个字符）",
   "onboarding.submit": "创建账号",
   "onboarding.noToken": "此页面需要通过服务器启动时输出的设置链接打开。请改为打开那个链接。",
   "host.choose": "选择主机",

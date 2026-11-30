@@ -67,20 +67,24 @@ func TestAdminOverControlSocket(t *testing.T) {
 	client := connect.NewClient(transport)
 	users := inabav1connect.NewAdminServiceClient(client)
 
-	u, err := users.CreateUser(ctx, &inabav1.CreateUserRequest{Name: "ann", Password: "pw"})
+	u, err := users.CreateUser(ctx, &inabav1.CreateUserRequest{Name: "ann", Password: "long-enough"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := users.CreateUser(ctx, &inabav1.CreateUserRequest{Name: "ann", Password: "x"}); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err := users.CreateUser(ctx, &inabav1.CreateUserRequest{Name: "ann", Password: "long-enough"}); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate account: %v", err)
 	}
+	// An administrator holds to the same minimum as everyone choosing their own.
+	if _, err := users.SetPassword(ctx, &inabav1.SetPasswordRequest{User: "ann", Password: "short"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("short password: %v", err)
+	}
 	// What the CLI prints for that failure.
-	_, err = users.SetPassword(ctx, &inabav1.SetPasswordRequest{User: "nobody", Password: "x"})
+	_, err = users.SetPassword(ctx, &inabav1.SetPasswordRequest{User: "nobody", Password: "long-enough"})
 	if got := control.Plain(err).Error(); got != "no password account nobody" {
 		t.Fatalf("plain error = %q", got)
 	}
 	// The account made over the socket signs in through the public API.
-	if _, err := s.Login(ctx, &inabav1.LoginRequest{Username: "ann", Password: "pw"}); err != nil {
+	if _, err := s.Login(ctx, &inabav1.LoginRequest{Username: "ann", Password: "long-enough"}); err != nil {
 		t.Fatalf("login: %v", err)
 	}
 	created, err := users.CreateUserToken(ctx, &inabav1.CreateUserTokenRequest{User: "ann", Name: "ci"})
@@ -333,11 +337,11 @@ func TestCreateUserWithAccessAndServerHousekeeping(t *testing.T) {
 	a := admin{s}
 	trusted := context.WithValue(context.Background(), trustedKey{}, true)
 
-	u, err := a.CreateUser(trusted, &inabav1.CreateUserRequest{Name: "ops", Password: "pw", Permissions: []inabav1.Permission{inabav1.Permission_PERMISSION_MANAGE_HOSTS}})
+	u, err := a.CreateUser(trusted, &inabav1.CreateUserRequest{Name: "ops", Password: "long-enough", Permissions: []inabav1.Permission{inabav1.Permission_PERMISSION_MANAGE_HOSTS}})
 	if err != nil || u.Admin || len(u.Permissions) != 1 {
 		t.Fatalf("user with a permission: %v %v", u, err)
 	}
-	if u, err := a.CreateUser(trusted, &inabav1.CreateUserRequest{Name: "boss", Password: "pw", Admin: true}); err != nil || !u.Admin {
+	if u, err := a.CreateUser(trusted, &inabav1.CreateUserRequest{Name: "boss", Password: "long-enough", Admin: true}); err != nil || !u.Admin {
 		t.Fatalf("administrator: %v %v", u, err)
 	}
 
