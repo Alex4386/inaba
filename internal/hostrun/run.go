@@ -236,9 +236,14 @@ func keepConnected(ctx context.Context, serverURL string, tokens func(context.Co
 		if ctx.Err() != nil {
 			return
 		}
-		slog.Warn("not connected to the server; retrying", "error", err)
+		wait := 3 * time.Second
+		if errors.Is(err, tunnel.ErrInUse) {
+			// Not a dropped link: it stays refused until the other machine lets go.
+			wait = time.Minute
+		}
+		slog.Warn("not connected to the server; retrying", "error", err, "in", wait)
 		select {
-		case <-time.After(3 * time.Second):
+		case <-time.After(wait):
 		case <-ctx.Done():
 		}
 	}

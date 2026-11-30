@@ -781,6 +781,13 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("could not record the host's platform", "host", hostID, "error", err)
 		}
 	}
+	// One link a host: while the one it has answers, another machine signed in as the same host
+	// is refused, so the two do not take the host from each other in turn. One that no longer
+	// answers is replaced, as for a host back from a dropped network before its old link is seen gone.
+	if s.answers(hostID) {
+		writeError(w, http.StatusConflict, "already_connected", tunnel.ErrInUse.Error())
+		return
+	}
 	session, err := tunnel.Accept(w, r)
 	if err != nil {
 		return
@@ -837,6 +844,27 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	slog.Info("host disconnected", "host", hostID)
+}
+
+// pingTimeout is how long a host's link gets to answer before another may take its place.
+const pingTimeout = 3 * time.Second
+
+// answers reports whether the host's link, if it has one, still answers.
+func (s *Server) answers(hostID string) bool {
+	s.mu.Lock()
+	l := s.links[hostID]
+	s.mu.Unlock()
+	if l == nil {
+		return false
+	}
+	done := make(chan error, 1)
+	go func() { _, err := l.session.Ping(); done <- err }()
+	select {
+	case err := <-done:
+		return err == nil
+	case <-time.After(pingTimeout):
+		return false
+	}
 }
 
 // serveHost forwards a request to the host named in its path, as hostPath on the host.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -168,6 +169,10 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 		if online && (res.Hosts[0].Os != runtime.GOOS || res.Hosts[0].Arch != runtime.GOARCH) {
 			t.Fatalf("platform: %q %q", res.Hosts[0].Os, res.Hosts[0].Arch)
 		}
+	}
+	// Another machine signed in as the same host is refused while this one answers.
+	if _, err := tunnel.Dial(ctx, srv.URL, hostSecret); !errors.Is(err, tunnel.ErrInUse) {
+		t.Fatalf("a second link of the same host: %v", err)
 	}
 	// What it runs on is asked once it connects, and kept, with when it was here, for while it is away.
 	for i := 0; ; i++ {

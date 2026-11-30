@@ -5,6 +5,7 @@ package tunnel
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -21,12 +22,19 @@ const Path = "/tunnel"
 // UI can tell machines apart.
 const PlatformHeader = "X-Inaba-Platform"
 
+// ErrInUse is the server's refusal of a host that is connected already, from another machine
+// signed in as the same host.
+var ErrInUse = errors.New("this host is already connected from another machine: stop inaba there, or sign this machine in as a host of its own")
+
 // Dial connects a host to the server. Serve HTTP on the returned listener.
 func Dial(ctx context.Context, serverURL, token string) (net.Listener, error) {
 	url := "ws" + strings.TrimPrefix(strings.TrimSuffix(serverURL, "/"), "http") + Path
-	c, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{
+	c, res, err := websocket.Dial(ctx, url, &websocket.DialOptions{
 		HTTPHeader: http.Header{"Authorization": {"Bearer " + token}, PlatformHeader: {runtime.GOOS + "/" + runtime.GOARCH}},
 	})
+	if res != nil && res.StatusCode == http.StatusConflict {
+		return nil, ErrInUse
+	}
 	if err != nil {
 		return nil, err
 	}
