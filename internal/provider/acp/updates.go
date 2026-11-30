@@ -17,7 +17,7 @@ import (
 // cut the agent off past that: a long session's replay, read from a file, comes faster than it
 // decodes. Here a slow update holds the agent's writing back instead, and every update before an
 // answer is handled before the SDK sees the answer, as it would have done.
-func (s *session) updatesOut(r io.Reader) io.Reader {
+func (s *session) updatesOut(r io.Reader) *io.PipeReader {
 	pr, pw := io.Pipe()
 	go func() {
 		br := bufio.NewReader(r)

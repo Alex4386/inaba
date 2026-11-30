@@ -91,7 +91,8 @@ func (s *service) inside(threadID, rel string) (string, error) {
 		return "", connect.NewError(connect.CodeNotFound, rel+" does not exist in the thread's folder")
 	}
 	realRoot, _ := filepath.EvalSymlinks(root)
-	if real != realRoot && !strings.HasPrefix(real, realRoot+string(filepath.Separator)) {
+	// Rel, not a prefix test, so a root of / or C:\ still holds its own files.
+	if r, err := filepath.Rel(realRoot, real); err != nil || (r != "." && !filepath.IsLocal(r)) {
 		return "", connect.NewError(connect.CodeInvalidArgument, rel+" leads outside the thread's folder")
 	}
 	return real, nil
@@ -135,15 +136,11 @@ func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*in
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(path)
+	f, info, err := openFile(path, req.Path)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that file")
+		return nil, err
 	}
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || info.IsDir() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, req.Path+" is a folder")
-	}
 	data, err := io.ReadAll(io.LimitReader(f, maxReadBytes))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that file")
@@ -161,17 +158,12 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
 	}
-	f, err := os.Open(path)
+	f, info, err := openFile(path, rel)
 	if err != nil {
-		http.Error(w, "the host cannot read that file", http.StatusForbidden)
+		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
 	}
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || info.IsDir() {
-		http.Error(w, rel+" is a folder", http.StatusBadRequest)
-		return
-	}
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	kind := http.DetectContentType(head[:n])
@@ -188,6 +180,27 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	http.ServeContent(w, r, "", info.ModTime(), f)
+}
+
+// openFile opens a regular file to read; anything else, a FIFO above all, could block the open forever.
+func openFile(path, rel string) (*os.File, os.FileInfo, error) {
+	if info, err := os.Stat(path); err != nil {
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that file")
+	} else if info.IsDir() {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, rel+" is a folder")
+	} else if !info.Mode().IsRegular() {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, rel+" is not a regular file")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that file")
+	}
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		f.Close()
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, rel+" is not a regular file")
+	}
+	return f, info, nil
 }
 
 // rasterImage is whether a detected type is a picture a browser shows without running anything; SVG is not one.
@@ -235,12 +248,18 @@ func (s *service) WriteFile(_ context.Context, req *inabav1.WriteFileRequest) (*
 		}
 	}
 	// Written beside it and moved over, so a reader never sees half a file.
-	tmp := path + ".inaba-save"
-	if err := os.WriteFile(tmp, req.Data, mode); err != nil {
+	// CreateTemp makes a new file, so a link planted at the name cannot send the write elsewhere.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".inaba-save-*")
+	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot write there")
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+	_, err = tmp.Write(req.Data)
+	err = errors.Join(err, tmp.Chmod(mode), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot write there")
 	}
 	return &inabav1.WriteFileResponse{Version: version(req.Data)}, nil
@@ -502,10 +521,19 @@ func (g *grep) git(ctx context.Context, dir string, req *inabav1.GrepFilesReques
 		return nil // nothing matched
 	}
 	// git's POSIX syntax refuses some of Go's, such as (?:x); outside git it would search ignored files.
-	if msg := stderr.String(); req.Regex && strings.Contains(msg, "regular expression") {
+	// Its wording differs (Apple's git never says "regular expression"), and exit 128 is also "not a
+	// repository", so a 128 in a work tree is taken for the pattern.
+	if msg := stderr.String(); req.Regex && (strings.Contains(msg, "regular expression") || errors.As(err, &exit) && exit.ExitCode() == 128 && inWorkTree(ctx, dir)) {
 		return &badPattern{strings.TrimSpace(strings.TrimPrefix(msg, "fatal: "))}
 	}
 	return err
+}
+
+func inWorkTree(ctx context.Context, dir string) bool {
+	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--is-inside-work-tree")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
 
 // walk searches the folder outside git, skipping hidden folders, dependencies, links,

@@ -38,28 +38,52 @@ export const millis = (event: Event) => (event.time ? Number(event.time.seconds)
  * shortcut: the own turn shows as done while the agent still works, as nothing says when it stops;
  * have the host mark these turns if the agent ever reports their end.
  */
-function continueTurn(items: Item[], at: number, seq: bigint) {
-  const i = items.findLastIndex((it) => it.type === "turn");
-  const turn = items[i] as Extract<Item, { type: "turn" }> | undefined;
+function continueTurn(f: Fold, at: number, seq: bigint) {
+  const turn = f.items[f.turn] as Extract<Item, { type: "turn" }> | undefined;
   if (turn?.endedAt === undefined) return;
-  if (turn.own) items[i] = { ...turn, endedAt: at };
-  else items.push({ type: "turn", seq, startedAt: at, endedAt: at, own: true });
+  if (turn.own) f.items[f.turn] = { ...turn, endedAt: at };
+  else f.turn = f.items.push({ type: "turn", seq, startedAt: at, endedAt: at, own: true }) - 1;
 }
 
 // partial: the log begins after the thread's first event, as a long one opens at its last turns.
 // suggestions: what the agent offers the person to say next, until they say something.
 export type Log = { items: Item[]; lastSeq: bigint; partial?: boolean; suggestions?: string[] };
 
+// A log being folded, on its own copy of the items. tools has where each tool call, or the form
+// standing in for it, is, and turn where the last turn is, so a long thread folds without scans.
+type Fold = Log & { tools: Map<string, number>; turn: number };
+
+function locate(f: Fold) {
+  f.tools.clear();
+  f.turn = -1;
+  f.items.forEach((it, i) => {
+    if (it.type === "tool") f.tools.set(it.id, i);
+    else if (it.type === "form" && it.toolId) f.tools.set(it.toolId, i);
+    else if (it.type === "turn") f.turn = i;
+  });
+}
+
 /** Folds one event into the transcript. Events at or before lastSeq were already applied. */
-export function apply(log: Log, event: Event): Log {
-  if (event.seq <= log.lastSeq) return log;
-  const partial = log.lastSeq === 0n ? event.seq > 1n : log.partial;
-  const items = [...log.items];
-  let suggestions = log.suggestions;
+export const apply = (log: Log, event: Event): Log => applyAll(log, [event]);
+
+/** Folds events that arrived together, for one render for the lot rather than one each. */
+export function applyAll(log: Log, events: Event[]): Log {
+  if (!events.some((e) => e.seq > log.lastSeq)) return log;
+  const f: Fold = { ...log, items: [...log.items], tools: new Map(), turn: -1 };
+  locate(f);
+  for (const e of events) fold(f, e);
+  return { items: f.items, lastSeq: f.lastSeq, partial: f.partial, suggestions: f.suggestions };
+}
+
+function fold(f: Fold, event: Event) {
+  if (event.seq <= f.lastSeq) return;
+  if (f.lastSeq === 0n) f.partial = event.seq > 1n;
+  f.lastSeq = event.seq;
+  const { items, partial } = f;
   const p = event.payload;
   switch (p.case) {
     case "userMessage":
-      suggestions = undefined;
+      f.suggestions = undefined;
       if (p.value.resume) items.push({ type: "restarted", at: millis(event) });
       else items.push({ type: "user", text: p.value.text, at: millis(event), seq: event.seq, attachments: p.value.attachments });
       break;
@@ -72,13 +96,16 @@ export function apply(log: Log, event: Event): Log {
       // One note for rewinds in a row, and none when no conversation is left above it.
       while (items.at(-1)?.type === "note" && (items.at(-1) as { key: MessageKey }).key === "chat.rewound") items.pop();
       if (items.some((it) => it.type === "user")) items.push({ type: "note", key: "chat.rewound" });
+      // What the dead turn offered to say next went with it.
+      f.suggestions = undefined;
+      locate(f);
       break;
     }
     case "providerChanged":
       items.push({ type: "note", key: "chat.providerChanged", values: { from: p.value.from, to: p.value.provider } });
       break;
     case "textDelta": {
-      continueTurn(items, millis(event), event.seq);
+      continueTurn(f, millis(event), event.seq);
       const type = p.value.kind === TextDelta_Kind.THOUGHT ? "thought" : "assistant";
       const last = items.at(-1);
       // Consecutive chunks of the same kind are one message.
@@ -87,14 +114,14 @@ export function apply(log: Log, event: Event): Log {
       break;
     }
     case "toolCall": {
+      const found = items[f.tools.get(p.value.id) ?? -1];
       // A tool that asks through a form, such as AskUserQuestion, shows as the form alone.
-      if (items.some((it) => it.type === "form" && it.toolId === p.value.id)) break;
+      if (found?.type === "form") break;
+      const old = found?.type === "tool" ? found : undefined;
       // A late update to a tool whose call is above where the log begins: it shows once that is read in.
-      if (partial && !p.value.title && !items.some((it) => it.type === "tool" && it.id === p.value.id)) break;
+      if (partial && !p.value.title && !old) break;
       // Late updates to a tool from an ended turn stay with it; only a new tool continues.
-      if (!items.some((it) => it.type === "tool" && it.id === p.value.id)) continueTurn(items, millis(event), event.seq);
-      const i = items.findIndex((it) => it.type === "tool" && it.id === p.value.id);
-      const old = i >= 0 ? (items[i] as Extract<Item, { type: "tool" }>) : undefined;
+      if (!old) continueTurn(f, millis(event), event.seq);
       // Updates carry only what changed.
       const next = {
         type: "tool" as const,
@@ -106,8 +133,8 @@ export function apply(log: Log, event: Event): Log {
         output: p.value.output || old?.output || "",
         agents: p.value.agents.length ? p.value.agents : (old?.agents ?? []),
       };
-      if (i >= 0) items[i] = next;
-      else items.push(next);
+      if (old) items[f.tools.get(p.value.id)!] = next;
+      else f.tools.set(p.value.id, items.push(next) - 1);
       break;
     }
     case "permissionRequest":
@@ -123,8 +150,9 @@ export function apply(log: Log, event: Event): Log {
         ...(p.value.toolCallId ? { toolId: p.value.toolCallId } : {}),
       };
       // In place of the tool that asks, so the question is shown once, where it was asked.
-      const i = p.value.toolCallId ? items.findIndex((it) => it.type === "tool" && it.id === p.value.toolCallId) : -1;
-      if (i >= 0) items[i] = form;
+      const i = p.value.toolCallId ? (f.tools.get(p.value.toolCallId) ?? -1) : -1;
+      if (items[i]?.type === "tool") items[i] = form;
+      else if (p.value.toolCallId) f.tools.set(p.value.toolCallId, items.push(form) - 1);
       else items.push(form);
       break;
     }
@@ -136,10 +164,10 @@ export function apply(log: Log, event: Event): Log {
       break;
     }
     case "turnStarted":
-      items.push({ type: "turn", seq: event.seq, startedAt: millis(event) });
+      f.turn = items.push({ type: "turn", seq: event.seq, startedAt: millis(event) }) - 1;
       break;
     case "turnEnded": {
-      const i = items.findLastIndex((it) => it.type === "turn");
+      const i = f.turn;
       if (i >= 0) items[i] = { ...(items[i] as Extract<Item, { type: "turn" }>), endedAt: millis(event) };
       if (p.value.error) items.push({ type: "error", text: p.value.error, at: millis(event) });
       // Cut short by the host's restart and going on: the next turn says so. The reasons are
@@ -153,7 +181,10 @@ export function apply(log: Log, event: Event): Log {
       const i = items.findLastIndex((it) => it.type === "plan" && it.id === p.value.id);
       const plan: Item = { type: "plan", id: p.value.id, entries: p.value.entries, markdown: p.value.markdown || undefined };
       if (p.value.removed) {
-        if (i > turn) items.splice(i, 1);
+        if (i > turn) {
+          items.splice(i, 1);
+          locate(f);
+        }
       } else if (i > turn) items[i] = plan;
       else items.push(plan);
       break;
@@ -162,7 +193,7 @@ export function apply(log: Log, event: Event): Log {
       items.push({ type: "notice", severity: p.value.severity, title: p.value.title, description: p.value.description });
       break;
     case "promptSuggestions":
-      suggestions = p.value.suggestions.length ? p.value.suggestions : undefined;
+      f.suggestions = p.value.suggestions.length ? p.value.suggestions : undefined;
       break;
     case "turnChanges":
       items.push({ type: "changes", before: p.value.before, after: p.value.after, files: p.value.files, additions: p.value.additions, deletions: p.value.deletions });
@@ -174,11 +205,7 @@ export function apply(log: Log, event: Event): Log {
       items.push({ type: "raw", method: p.value.method, json: p.value.params ? JSON.stringify(toJson(ValueSchema, p.value.params), null, 2) : "" });
       break;
   }
-  return { items, lastSeq: event.seq, partial, suggestions };
 }
-
-/** Folds events that arrived together, for one render for the lot rather than one each. */
-export const applyAll = (log: Log, events: Event[]) => events.reduce(apply, log);
 
 export type Turn = Extract<Item, { type: "turn" }>;
 export type Block = Item | { turn: Turn; work: Item[] };
@@ -208,7 +235,8 @@ export function blocks(items: Item[]): Block[] {
     if (work.some(isWork) || item.endedAt === undefined) out.push({ turn: item, work });
     else work.length = 0;
     // What is not folded stays in its original order.
-    out.push(...rest.filter((it, j) => j === answer || !work.includes(it)));
+    const folded = new Set(work);
+    out.push(...rest.filter((it, j) => j === answer || !folded.has(it)));
     i = end - 1;
   }
   return out;

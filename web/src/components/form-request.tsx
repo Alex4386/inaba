@@ -62,6 +62,9 @@ export function hostOf(url: string) {
   }
 }
 
+/** Only a web page is opened: the URL is the agent's, and javascript: or file: ones are not followed. */
+const isWeb = (url: string) => URL.canParse(url) && ["http:", "https:"].includes(new URL(url).protocol);
+
 const shown = (v: JsonValue | undefined) => (Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v));
 
 // The free-text "Other" box Claude's AskUserQuestion puts after each question, question_<n>_custom.
@@ -114,19 +117,21 @@ export function FormRequestView({
             <span className="ml-2 text-xs">· {item.answer === "accept" ? t("form.opened") : item.answer === "decline" ? t("form.skipped") : t("chat.cancelled")}</span>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5 py-1.5">
-              <Button
-                size="sm"
-                disabled={!respond || sending !== undefined}
-                title={item.url}
-                onClick={() => {
-                  // Opened by the person's own click, so the browser lets it through; the page goes on from there.
-                  window.open(item.url, "_blank", "noopener,noreferrer");
-                  send("accept");
-                }}
-              >
-                <ExternalLinkIcon data-icon="inline-start" />
-                {t("form.opens", { host: hostOf(item.url) })}
-              </Button>
+              {isWeb(item.url) && (
+                <Button
+                  size="sm"
+                  disabled={!respond || sending !== undefined}
+                  title={item.url}
+                  onClick={() => {
+                    // Opened by the person's own click, so the browser lets it through; the page goes on from there.
+                    window.open(item.url, "_blank", "noopener,noreferrer");
+                    send("accept");
+                  }}
+                >
+                  <ExternalLinkIcon data-icon="inline-start" />
+                  {t("form.opens", { host: hostOf(item.url) })}
+                </Button>
+              )}
               <Button size="sm" variant="outline" disabled={!respond || sending !== undefined} onClick={() => send("decline")}>
                 {t("form.skip")}
               </Button>

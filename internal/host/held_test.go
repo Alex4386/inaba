@@ -28,3 +28,15 @@ func TestHeldMessagesLeaveOutWhatNeverReachedTheAgent(t *testing.T) {
 		t.Fatalf("held %d, want 2", got)
 	}
 }
+
+// A fork's agent session starts fresh, holding none of the turns copied in from the original.
+func TestHeldMessagesLeaveOutAForksCopiedTurns(t *testing.T) {
+	user := &inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: "hi"}}}
+	started := &inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}}
+	copied := &inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Copied: true}}}
+	ended := &inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}}
+	events := []*inabav1.Event{user, started, copied, user, started, copied, user, started, ended}
+	if got := heldMessages(events); got != 1 {
+		t.Fatalf("held %d, want 1", got)
+	}
+}

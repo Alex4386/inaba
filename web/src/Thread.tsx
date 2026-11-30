@@ -1900,6 +1900,7 @@ function Chat({
     }
     return out;
   }, [log.items, whole, first]);
+  const laidOut = useMemo(() => blocks(log.items), [log.items]);
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -1984,7 +1985,7 @@ function Chat({
                 <span className="sr-only">{t("chat.loading")}</span>
               </div>
             )}
-            {keyed(blocks(log.items)).map(([key, block]) =>
+            {keyed(laidOut).map(([key, block]) =>
               "work" in block ? (
                 <WorkLog key={key} turn={block.turn} work={block.work} replaying={log.lastSeq < opened.current} />
               ) : (

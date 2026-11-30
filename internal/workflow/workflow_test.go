@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -124,5 +125,26 @@ func TestTranscript(t *testing.T) {
 	}
 	if _, err := Transcript(dir, "../a1"); err == nil {
 		t.Error("an agent id naming another folder was read")
+	}
+}
+
+// A line past the limit is skipped, and the lines after it are still read.
+func TestOverlongLinesAreSkipped(t *testing.T) {
+	var got []string
+	err := eachLine(strings.NewReader("ab\n"+strings.Repeat("x", 200<<10)+"\ncd\nlast"), 10, func(l []byte) { got = append(got, string(l)) })
+	if err != nil || strings.Join(got, "|") != "ab\n|cd\n|last" {
+		t.Fatalf("lines %q, %v", got, err)
+	}
+
+	dir := t.TempDir()
+	long := `{"type":"result","agentId":"a1","result":"` + strings.Repeat("x", 5<<20) + `"}`
+	write(t, dir, "journal.jsonl", `{"type":"started","agentId":"a1"}`+"\n"+long+"\n"+`{"type":"started","agentId":"a2"}`+"\n")
+	if agents := Agents(dir); len(agents) != 2 || agents[1].Id != "a2" {
+		t.Fatalf("agents after a long line = %v", agents)
+	}
+	huge := `{"type":"user","message":{"content":"` + strings.Repeat("x", 17<<20) + `"}}`
+	write(t, dir, "agent-a1.jsonl", huge+"\n"+`{"type":"assistant","message":{"content":[{"type":"text","text":"after"}]}}`+"\n")
+	if steps, err := Transcript(dir, "a1"); err != nil || len(steps) != 1 || steps[0].Text != "after" {
+		t.Fatalf("transcript after a long line = %v, %v", steps, err)
 	}
 }

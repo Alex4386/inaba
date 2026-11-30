@@ -161,7 +161,10 @@ func (h *Host) OpenData(path string) error {
 			t.events = append(t.events, e)
 		}
 		// The log is the truth about how far the thread got.
-		meta.LastSeq = uint64(len(t.events))
+		meta.LastSeq = 0
+		if n := len(t.events); n > 0 {
+			meta.LastSeq = t.events[n-1].Seq
+		}
 		// Also for activity, which threads saved before activity_seq existed lack: the newest
 		// conversation event gives both it and when the thread was last active.
 		meta.ActivitySeq = 0

@@ -1277,3 +1277,87 @@ func TestBackgroundAgentsKeepAThreadWorking(t *testing.T) {
 		t.Fatalf("after the workflow ended, running agents = %d", n)
 	}
 }
+
+// What a turn's agent still says as its thread is deleted is not saved: the thread stays gone after a restart.
+func TestDeletedThreadStaysGoneAfterARestart(t *testing.T) {
+	path := filepath.Join(testdir.New(t), "inaba.db")
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "hang"}); err != nil {
+		t.Fatal(err)
+	}
+	dying, _ := h.thread(th.Id)
+	if _, err := h.DeleteThread(ctx, &inabav1.DeleteThreadRequest{ThreadId: th.Id}); err != nil {
+		t.Fatal(err)
+	}
+	// The dying turn's agent says one more thing.
+	dying.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "late"}}})
+	h.Close()
+
+	h = New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("deleted thread after restart: %v", err)
+	}
+}
+
+// A save that failed leaves a gap in the log's numbers: after a restart, reads go by number and new events
+// number on from the last one, not from how many there are.
+func TestLogWithAGapAfterARestart(t *testing.T) {
+	path := filepath.Join(testdir.New(t), "inaba.db")
+	ctx := Trusted(context.Background())
+	h := New(fakeProvider{})
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	att := &inabav1.Attachment{Name: "a.png", MimeType: "image/png", Data: []byte("png")}
+	if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "first", Attachments: []*inabav1.Attachment{att}}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id}); got.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
+			break
+		} else if i == 300 {
+			t.Fatal("turn did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	all, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	user := all.Events[slices.IndexFunc(all.Events, func(e *inabav1.Event) bool { return e.GetUserMessage() != nil })].Seq
+	last := all.Events[len(all.Events)-1].Seq
+	// The save of the event before the user's message failed.
+	if err := h.save.db.Where("thread_id = ? AND seq = ?", th.Id, user-1).Delete(&eventRow{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	h.Close()
+
+	h = New(fakeProvider{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id}); got.LastSeq != last {
+		t.Fatalf("last seq %d, want %d", got.LastSeq, last)
+	}
+	if evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id, AfterSeq: user - 1}); len(evs.Events) == 0 || evs.Events[0].Seq != user {
+		t.Fatalf("events after %d: %v", user-1, evs.Events)
+	}
+	if evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id, BeforeSeq: user + 1}); len(evs.Events) == 0 || evs.Events[len(evs.Events)-1].Seq != user {
+		t.Fatalf("events before %d: %v", user+1, evs.Events)
+	}
+	if got, err := h.GetAttachment(ctx, &inabav1.GetAttachmentRequest{ThreadId: th.Id, Seq: user}); err != nil || got.Name != "a.png" {
+		t.Fatalf("attachment after the gap: %v %v", got, err)
+	}
+	h.SetLayout(ctx, &inabav1.SetLayoutRequest{ThreadId: th.Id, Layout: "{}"})
+	if got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id}); got.LastSeq != last+1 {
+		t.Fatalf("next event numbered %d, want %d", got.LastSeq, last+1)
+	}
+}

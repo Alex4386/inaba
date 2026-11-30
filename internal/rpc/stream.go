@@ -38,14 +38,16 @@ func serveStream(server *connect.Server, s Stream) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		events := strings.Contains(r.Header.Get("Accept"), "text/event-stream")
 		req := s.Request()
-		values := map[string][]string{}
-		for k, v := range r.URL.Query() {
-			values[k] = v
-		}
+		path := map[string][]string{}
 		for _, n := range names {
-			values[n[1]] = []string{r.PathValue(n[1])}
+			path[n[1]] = []string{r.PathValue(n[1])}
 		}
-		if err := fill(req, values); err != nil {
+		// The path is filled last, so it wins over the query naming the same field another way.
+		err := fill(req, r.URL.Query())
+		if err == nil {
+			err = fill(req, path)
+		}
+		if err != nil {
 			writeError(w, connect.NewError(connect.CodeInvalidArgument, err.Error()))
 			return
 		}
@@ -59,7 +61,7 @@ func serveStream(server *connect.Server, s Stream) http.Handler {
 			info.RequestHeader().SetValues(k, v)
 		}
 		st := &restStream{w: w, req: req, events: events}
-		err := server.Call(r.Context(), s.Procedure, info, st)
+		err = server.Call(r.Context(), s.Procedure, info, st)
 		switch {
 		case !st.started && err != nil:
 			writeError(w, err)

@@ -222,6 +222,10 @@ func (s *service) checkAutomation(ctx context.Context, a *inabav1.Automation) er
 		if w.EveryMinutes == 0 {
 			return bad("a schedule runs at most every minute")
 		}
+		// Far larger overflows time.Duration, putting the next run in the past and looping.
+		if w.EveryMinutes > 525600 {
+			return bad("a schedule runs at least once a year")
+		}
 	case *inabav1.Schedule_Daily:
 		if _, _, ok := parseClock(w.Daily.At); !ok {
 			return bad("the time of day is HH:MM, as 09:30")

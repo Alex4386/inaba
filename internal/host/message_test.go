@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -613,6 +614,31 @@ func TestResumeOrAnew(t *testing.T) {
 	}
 	if out := run([]string{"sh", "-c", "it's; exit 1", "x"}); !strings.Contains(out, "fresh") {
 		t.Fatalf("quoting: %q", out)
+	}
+}
+
+// Leaving the terminal hangs up the CLI and waits for it to finish saving its session, rather than leaving
+// it writing under the wrapper as the chat takes the session up.
+func TestLeavingTheTerminalLetsTheCLISave(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("by sh")
+	}
+	dir := t.TempDir()
+	cli := []string{"sh", "-c", `trap 'sleep 0.3; echo saved > saved; exit 1' HUP; : > started; while :; do sleep 0.05; done`}
+	term, err := ptyterm.Start(resumeOrAnew(cli, []string{"true"}), dir, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "started")); err == nil {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatal("the CLI did not start")
+		}
+	}
+	term.Close()
+	if _, err := os.Stat(filepath.Join(dir, "saved")); err != nil {
+		t.Fatal("Close returned before the CLI saved:", err)
 	}
 }
 

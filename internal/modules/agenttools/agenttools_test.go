@@ -174,3 +174,15 @@ func TestWaitSchemaNamesTheLimits(t *testing.T) {
 		t.Fatalf("wait_for_thread's schema says %q, want it to say %q", f.Tag.Get("jsonschema"), want)
 	}
 }
+
+// Threads outside a project see themselves and their children, not every other projectless thread.
+func TestVisibleOutsideProjects(t *testing.T) {
+	me := &inabav1.Thread{Id: "me"}
+	child := &inabav1.Thread{Id: "c", Labels: map[string]string{parentLabel: "me"}}
+	if !visible(me, me) || !visible(me, child) || visible(me, &inabav1.Thread{Id: "other"}) {
+		t.Fatal("wrong visibility outside projects")
+	}
+	if !visible(&inabav1.Thread{Id: "a", ProjectId: "p"}, &inabav1.Thread{Id: "b", ProjectId: "p"}) {
+		t.Fatal("a project's threads should see each other")
+	}
+}

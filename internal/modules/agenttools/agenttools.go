@@ -118,9 +118,10 @@ func (t *tools) get(id string) (*inabav1.Thread, *inabav1.Thread, error) {
 	return me, th, nil
 }
 
-// visible is whether a thread may see another: one in its own project, or its own children.
+// visible is whether a thread may see another: itself, one in its own project, or its own children.
+// Threads outside any project share no project, so "" matches nothing.
 func visible(me, th *inabav1.Thread) bool {
-	return th.ProjectId == me.ProjectId || th.Labels[parentLabel] == me.Id
+	return th.Id == me.Id || (me.ProjectId != "" && th.ProjectId == me.ProjectId) || th.Labels[parentLabel] == me.Id
 }
 
 // mine finds a thread the caller started.

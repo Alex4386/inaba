@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -74,7 +76,16 @@ func (h *Host) ForkThread(ctx context.Context, req *inabav1.ForkThreadRequest) (
 		if ended := c.GetTurnEnded(); ended != nil {
 			ended.Usage, ended.Copied = nil, true
 		}
-		t.emit(&inabav1.Event{Payload: c.Payload, Time: c.Time})
+		copied := &inabav1.Event{Payload: c.Payload, Time: c.Time}
+		t.emit(copied)
+		// The turn's snapshots go along under the fork's own number, so rewinding or forking the fork finds them.
+		if c.GetUserMessage() != nil {
+			for _, side := range []string{"-before", "-after"} {
+				if commit, err := git(ctx, meta.Cwd, "rev-parse", "--verify", "-q", turnRef(meta.Id, e.Seq)+side); err == nil {
+					_, _ = git(ctx, meta.Cwd, "update-ref", turnRef(fork.Id, copied.Seq)+side, strings.TrimSpace(commit))
+				}
+			}
+		}
 	}
 	t.mu.Lock()
 	t.copying = false
@@ -174,18 +185,24 @@ func (h *Host) WatchWorkflowAgent(ctx context.Context, req *inabav1.GetWorkflowA
 		return err
 	}
 	var last *inabav1.GetWorkflowAgentResponse
+	var seen os.FileInfo
 	for {
 		// Done is read before the transcript, so the last one sent holds everything.
 		done := slices.ContainsFunc(workflow.Agents(dir), func(a *inabav1.WorkflowAgent) bool { return a.Id == req.AgentId && a.Done })
-		res, err := agentTranscript(dir, req.AgentId)
-		if err != nil {
-			return err
-		}
-		if !proto.Equal(res, last) {
-			if err := stream.Send(res); err != nil {
+		// A transcript of the same size and time as at the last poll has nothing new to read.
+		st, statErr := os.Stat(filepath.Join(dir, "agent-"+req.AgentId+".jsonl"))
+		if statErr != nil || seen == nil || st.Size() != seen.Size() || !st.ModTime().Equal(seen.ModTime()) {
+			res, err := agentTranscript(dir, req.AgentId)
+			if err != nil {
 				return err
 			}
-			last = res
+			if !proto.Equal(res, last) {
+				if err := stream.Send(res); err != nil {
+					return err
+				}
+				last = res
+			}
+			seen = st
 		}
 		if done {
 			return nil

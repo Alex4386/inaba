@@ -273,6 +273,8 @@ func latestRelease(ctx context.Context, pre bool, kind string) (*Build, error) {
 		return nil, fmt.Errorf("release %s has no %s build for %s/%s", r.Tag, prefix, runtime.GOOS, runtime.GOARCH)
 	}
 	b := &Build{Version: r.Tag, Archive: name}
+	// shortcut: SHA256SUMS is unsigned and comes from the same release, so this catches a corrupt
+	// download, not a tampered release; upgrade by signing SHA256SUMS (minisign/cosign) with an embedded key.
 	b.fetch = func(ctx context.Context, dir string) error {
 		if sums == "" {
 			return fmt.Errorf("release %s has no SHA256SUMS to check the download against", r.Tag)
@@ -323,16 +325,20 @@ type artifact struct {
 	Expired bool      `json:"expired"`
 	Created time.Time `json:"created_at"`
 	Run     struct {
-		ID     int64  `json:"id"`
-		Branch string `json:"head_branch"`
-		SHA    string `json:"head_sha"`
+		ID       int64  `json:"id"`
+		Repo     int64  `json:"repository_id"`
+		HeadRepo int64  `json:"head_repository_id"`
+		Branch   string `json:"head_branch"`
+		SHA      string `json:"head_sha"`
 	} `json:"workflow_run"`
 }
 
-// pickArtifact is the newest artifact still there that was built from the default
-// branch: the nightly workflow also builds pull requests that touch it.
+// pickArtifact is the newest artifact still there that was built from this repo's main:
+// a fork's main has the same branch name, so the run's head repository must be this one.
 func pickArtifact(list []artifact, name string) *artifact {
-	list = slices.DeleteFunc(slices.Clone(list), func(a artifact) bool { return a.Name != name || a.Expired || a.Run.Branch != "main" })
+	list = slices.DeleteFunc(slices.Clone(list), func(a artifact) bool {
+		return a.Name != name || a.Expired || a.Run.Branch != "main" || a.Run.HeadRepo == 0 || a.Run.HeadRepo != a.Run.Repo
+	})
 	if len(list) == 0 {
 		return nil
 	}

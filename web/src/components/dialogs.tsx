@@ -11,8 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { writeClipboard } from "@/lib/clipboard";
@@ -36,73 +35,6 @@ export function Secret({ value }: { value: string }) {
         {copied ? <CheckIcon /> : <CopyIcon />}
       </Button>
     </div>
-  );
-}
-
-/** Asks for one name, then shows the secret the server made for it, once. */
-export function CreateSecretDialog({
-  open,
-  onClose,
-  title,
-  description,
-  create,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  description: string;
-  /** Creates the thing and returns the text to show, such as a command holding its secret. */
-  create: (name: string) => Promise<string>;
-}) {
-  const { t } = useI18n();
-  const [secret, setSecret] = useState("");
-  const [busy, setBusy] = useState(false);
-  const close = () => {
-    setSecret("");
-    onClose();
-  };
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    try {
-      setSecret(await create(String(new FormData(event.currentTarget).get("name"))));
-    } catch (e) {
-      showError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{secret ? t("common.secretOnce") : description}</DialogDescription>
-        </DialogHeader>
-        {secret ? (
-          <>
-            <Secret value={secret} />
-            <DialogFooter>
-              <Button onClick={close}>{t("common.done")}</Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <form onSubmit={submit} className="grid gap-4">
-            <Field>
-              <FieldLabel htmlFor="create-name">{t("common.name")}</FieldLabel>
-              <Input id="create-name" name="name" autoFocus required />
-            </Field>
-            <DialogFooter>
-              <Button type="submit" disabled={busy}>
-                {busy && <Spinner data-icon="inline-start" />}
-                {t("common.create")}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

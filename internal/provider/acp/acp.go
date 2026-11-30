@@ -158,7 +158,10 @@ func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
 		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
 	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
-	s.conn = sdk.NewClientSideConnection(client{s}, stdin, s.updatesOut(stdout))
+	out := s.updatesOut(stdout)
+	s.conn = sdk.NewClientSideConnection(client{s}, stdin, out)
+	// The SDK stops reading for good on a line too long for it; the relay must not block writing to it.
+	go func() { <-s.conn.Done(); out.CloseWithError(io.ErrClosedPipe) }()
 	return s, nil
 }
 
@@ -215,7 +218,9 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 		s.mu.Unlock()
 		s.flushSaid()
 		if err == nil {
+			s.mu.Lock()
 			s.id = sdk.SessionId(cfg.NativeSessionID)
+			s.mu.Unlock()
 			s.setup(loaded.ConfigOptions, loaded.Modes)
 			return nil
 		}
@@ -230,7 +235,10 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 	if err != nil {
 		return fmt.Errorf("acp: session/new: %w", err)
 	}
+	// Under mu: onUpdate, on the relay's goroutine, reads it.
+	s.mu.Lock()
 	s.id = created.SessionId
+	s.mu.Unlock()
 	s.setup(created.ConfigOptions, created.Modes)
 	return nil
 }
@@ -477,7 +485,7 @@ func describesSession(u sdk.SessionUpdate) bool {
 
 func (s *session) onUpdate(u sdk.SessionUpdate) {
 	s.mu.Lock()
-	replaying, importing := s.replaying, s.importing
+	replaying, importing, id := s.replaying, s.importing, s.id
 	if importing && u.UserMessageChunk != nil {
 		if !s.inSaid {
 			s.inSaid = true
@@ -590,7 +598,7 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		}
 	default:
 		// Anything inaba has no event for still reaches clients.
-		s.emit(&inabav1.Event{Payload: &inabav1.Event_Raw{Raw: &inabav1.RawEvent{Method: "session/update", Params: rawValue(map[string]any{"sessionId": s.id, "update": u})}}})
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_Raw{Raw: &inabav1.RawEvent{Method: "session/update", Params: rawValue(map[string]any{"sessionId": id, "update": u})}}})
 	}
 }
 
@@ -615,8 +623,16 @@ func (s *session) await() (string, chan answer) {
 	return id, ch
 }
 
+// withdraw forgets a request once its handler returns, answered or not, so a late answer finds none.
+func (s *session) withdraw(id string) {
+	s.mu.Lock()
+	delete(s.pending, id)
+	s.mu.Unlock()
+}
+
 func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionRequest) sdk.RequestPermissionResponse {
 	id, ch := s.await()
+	defer s.withdraw(id)
 
 	title, _ := req.ToolCall.Title.Value()
 	ev := &inabav1.PermissionRequest{RequestId: id, Title: title, Raw: rawValue(req)}
@@ -641,6 +657,7 @@ func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionReq
 // onForm shows the agent's form to the person, as a FormRequest, and returns what they answered.
 func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.CreateElicitationResponse, error) {
 	id, ch := s.await()
+	defer s.withdraw(id)
 	schema, err := structOf(f.RequestedSchema)
 	if err != nil {
 		return sdk.CreateElicitationResponse{}, err
@@ -701,6 +718,7 @@ func (s *session) onURL(ctx context.Context, u sdk.CreateElicitationUrl) (sdk.Cr
 		return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only http and https pages are opened")
 	}
 	id, ch := s.await()
+	defer s.withdraw(id)
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: u.Message, Url: u.Url, ToolCallId: scopedCall(u.Session)}}})
 	var a answer
 	select {

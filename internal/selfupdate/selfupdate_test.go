@@ -64,10 +64,12 @@ func TestPickRelease(t *testing.T) {
 func TestPickArtifact(t *testing.T) {
 	mk := func(branch string, expired bool, d int, sha string) artifact {
 		a := artifact{Name: "inaba_nightly_linux_amd64", Expired: expired, Created: time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC)}
-		a.Run.Branch, a.Run.SHA = branch, sha
+		a.Run.Branch, a.Run.SHA, a.Run.Repo, a.Run.HeadRepo = branch, sha, 1, 1
 		return a
 	}
-	list := []artifact{mk("main", false, 20, "old"), mk("ci-tweak", false, 25, "pr"), mk("main", true, 24, "gone"), mk("main", false, 22, "new")}
+	fork := mk("main", false, 26, "fork")
+	fork.Run.HeadRepo = 2
+	list := []artifact{mk("main", false, 20, "old"), mk("ci-tweak", false, 25, "pr"), mk("main", true, 24, "gone"), mk("main", false, 22, "new"), fork}
 	if a := pickArtifact(list, "inaba_nightly_linux_amd64"); a == nil || a.Run.SHA != "new" {
 		t.Errorf("picked %+v", a)
 	}

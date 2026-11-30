@@ -81,3 +81,32 @@ describe("plans, notices and suggestions", () => {
     expect(apply(log, ev(9n, { case: "userMessage", value: { text: "ok" } })).suggestions).toBeUndefined();
   });
 });
+
+describe("rewinds", () => {
+  const ev = (seq: bigint, payload: MessageInitShape<typeof EventSchema>["payload"]) => create(EventSchema, { seq, time, payload });
+  const two = [
+    ev(1n, { case: "userMessage", value: { text: "one" } }),
+    ev(2n, { case: "textDelta", value: { text: "a" } }),
+    ev(3n, { case: "userMessage", value: { text: "two" } }),
+    ev(4n, { case: "textDelta", value: { text: "b" } }),
+    ev(5n, { case: "promptSuggestions", value: { suggestions: ["more"] } }),
+  ];
+  const rewind = (seq: bigint, toSeq: bigint) => ev(seq, { case: "rewound", value: { toSeq } });
+  const types = (log: Log) => log.items.map((it) => it.type);
+
+  it("cuts at the message rewound to, notes it once for rewinds in a row, and drops the dead turn's suggestions", () => {
+    const log = applyAll(empty, [...two, rewind(6n, 3n)]);
+    expect(types(log)).toEqual(["user", "assistant", "note"]);
+    expect(log.suggestions).toBeUndefined();
+    // Not found in a log read from the start: nothing more to cut, still one note.
+    expect(types(apply(log, rewind(7n, 99n)))).toEqual(["user", "assistant", "note"]);
+  });
+
+  it("leaves no note when no message of the person's is left", () => {
+    expect(applyAll(empty, [...two, rewind(6n, 1n)]).items).toEqual([]);
+  });
+
+  it("clears a partial log when the message rewound to was not read in", () => {
+    expect(applyAll(empty, [...two.slice(2), rewind(6n, 1n)]).items).toEqual([]);
+  });
+});

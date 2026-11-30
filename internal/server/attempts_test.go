@@ -258,3 +258,54 @@ func TestCeremoniesAreCapped(t *testing.T) {
 		t.Fatalf("over the cap: %v", err)
 	}
 }
+
+// Calls without an account that leave the server holding something draw on the client's budget,
+// so one address cannot fill the shared lists; a few sign-ins are well within it.
+func TestPendingListsArePacedPerClient(t *testing.T) {
+	s, _ := newHTTPServer(t)
+	s.cfg.PublicURL = "https://inaba.example"
+	s.ipGuesses.every = time.Hour
+	from := func(ip string) context.Context {
+		return context.WithValue(context.Background(), clientIPKey{}, netip.MustParseAddr(ip))
+	}
+	ctx := from("192.0.2.1")
+	for i := range s.ipGuesses.burst / 2 {
+		if _, err := s.StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: "m"}); err != nil {
+			t.Fatalf("host login %d: %v", i, err)
+		}
+		if _, err := s.BeginPasskeyLogin(ctx, &inabav1.BeginPasskeyRequest{}); err != nil {
+			t.Fatalf("passkey prompt %d: %v", i, err)
+		}
+	}
+	if _, err := s.StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: "m"}); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("host login over budget: %v", err)
+	}
+	if _, err := s.BeginPasskeyLogin(ctx, &inabav1.BeginPasskeyRequest{}); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("passkey prompt over budget: %v", err)
+	}
+	if _, err := s.BeginPasskeyLogin(from("192.0.2.2"), &inabav1.BeginPasskeyRequest{}); err != nil {
+		t.Fatalf("another client: %v", err)
+	}
+}
+
+// Checking the current password from a signed-in session is paced as a sign-in is.
+func TestChangePasswordGuessesAreLimited(t *testing.T) {
+	s, _ := newHTTPServer(t)
+	u, err := s.store.AddLocalUser("cy", "right-password", false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.accountGuesses.every = time.Hour
+	change := func(current string) error {
+		_, err := s.ChangePassword(as(u), &inabav1.ChangePasswordRequest{CurrentPassword: current, NewPassword: "new-password"})
+		return err
+	}
+	for i := range s.accountGuesses.burst {
+		if err := change("wrong"); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("guess %d: %v", i, err)
+		}
+	}
+	if err := change("right-password"); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("over budget: %v", err)
+	}
+}

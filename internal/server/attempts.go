@@ -152,6 +152,18 @@ func accountKey(account string) string {
 // counts only failures. Taking the account's try up front, not after a failure, keeps
 // parallel requests from all slipping through before the first failure is recorded.
 func (s *Server) allowGuess(ctx context.Context, account string) error {
+	if err := s.allowClient(ctx); err != nil {
+		return err
+	}
+	if !s.accountGuesses.allow(accountKey(account)) {
+		return tooManyAttempts()
+	}
+	return nil
+}
+
+// allowClient takes one try from the client's budget alone: for a guess, and for calls without
+// an account that leave something for the server to hold.
+func (s *Server) allowClient(ctx context.Context) error {
 	if ip := callerIP(ctx); ip.IsValid() {
 		key := ip.String()
 		if ip.Is6() {
@@ -161,9 +173,6 @@ func (s *Server) allowGuess(ctx context.Context, account string) error {
 		if !s.ipGuesses.allow(key) {
 			return tooManyAttempts()
 		}
-	}
-	if !s.accountGuesses.allow(accountKey(account)) {
-		return tooManyAttempts()
 	}
 	return nil
 }

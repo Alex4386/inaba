@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
@@ -75,17 +77,17 @@ func (h *Host) archiveQuiet(now time.Time) int {
 		return 0
 	}
 	cutoff := now.Add(-time.Duration(days) * 24 * time.Hour)
+	// Copied out first: t.mu is never taken under h.mu, as emit takes h.mu under t.mu.
 	h.mu.Lock()
-	var quiet []string
-	for id, t := range h.threads {
-		t.mu.Lock()
-		m := t.meta
-		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
-			quiet = append(quiet, id)
-		}
-		t.mu.Unlock()
-	}
+	threads := slices.Collect(maps.Values(h.threads))
 	h.mu.Unlock()
+	var quiet []string
+	for _, t := range threads {
+		m := t.snapshot()
+		if m.Labels["archived"] == "" && m.Labels["pinned"] == "" && m.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && m.UpdatedAt != nil && m.UpdatedAt.AsTime().Before(cutoff) {
+			quiet = append(quiet, m.Id)
+		}
+	}
 	for _, id := range quiet {
 		if err := h.SetLabel(id, "archived", "1"); err != nil {
 			slog.Warn("could not archive a quiet thread", "thread", id, "error", err)

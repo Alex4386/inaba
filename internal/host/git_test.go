@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -398,6 +399,10 @@ func TestTurnSnapshotsDiffAndRestore(t *testing.T) {
 	if c := turn("hello"); c != nil {
 		t.Fatalf("a turn that changed nothing reported changes: %v", c)
 	}
+	// The thread is idle only once the turn's files are snapshotted, so a next turn's edits cannot leak into them.
+	hevs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	hello := hevs.Events[slices.IndexFunc(hevs.Events, func(e *inabav1.Event) bool { return e.GetUserMessage().GetText() == "hello" })].Seq
+	must(dir, "rev-parse", "--verify", turnRef(th.Id, hello)+"-after")
 	c := turn("edit")
 	if c == nil || c.Files != 3 || c.Additions != 2 || c.Deletions != 2 {
 		t.Fatalf("turn changes = %v", c)
@@ -429,6 +434,31 @@ func TestTurnSnapshotsDiffAndRestore(t *testing.T) {
 	}
 	if fork.Cwd == wt || inFork("a.txt") != "one\nCHANGED\n" || inFork("new.txt") != "fresh\n" || inFork("b.txt") != "<missing>" {
 		t.Fatalf("fork's files: a=%q new=%q b=%q", inFork("a.txt"), inFork("new.txt"), inFork("b.txt"))
+	}
+	// The fork carries the turns' snapshots under its own numbers: a fork of it gets the files too,
+	// and rewinding that one puts back the files from before the message.
+	fevs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: fork.Id})
+	fork2, err := h.ForkThread(ctx, &inabav1.ForkThreadRequest{ThreadId: fork.Id, Seq: fevs.Events[len(fevs.Events)-1].Seq})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inFork2 := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(fork2.Cwd, name))
+		if err != nil {
+			return "<missing>"
+		}
+		return string(b)
+	}
+	if inFork2("a.txt") != "one\nCHANGED\n" || inFork2("new.txt") != "fresh\n" {
+		t.Fatalf("fork of a fork's files: a=%q new=%q", inFork2("a.txt"), inFork2("new.txt"))
+	}
+	f2evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: fork2.Id})
+	edit := f2evs.Events[slices.IndexFunc(f2evs.Events, func(e *inabav1.Event) bool { return e.GetUserMessage().GetText() == "edit" })].Seq
+	if _, err := h.Rewind(ctx, &inabav1.RewindRequest{ThreadId: fork2.Id, Seq: edit, RestoreFiles: true}); err != nil {
+		t.Fatal(err)
+	}
+	if inFork2("a.txt") != "one\ntwo\n" || inFork2("new.txt") != "<missing>" || inFork2("b.txt") != "bee\n" {
+		t.Fatalf("fork of a fork rewound: a=%q new=%q b=%q", inFork2("a.txt"), inFork2("new.txt"), inFork2("b.txt"))
 	}
 
 	// Back to before the turn: the change undone, the new file gone, the removed one back.

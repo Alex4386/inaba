@@ -24,7 +24,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/hashicorp/yamux"
-	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/time/rate"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -111,6 +110,9 @@ type Server struct {
 	alertLimits map[string]*rate.Limiter
 	// ipGuesses and accountGuesses pace password and one-time-code checks.
 	ipGuesses, accountGuesses *attempts
+	// totpSteps is the last time step whose code each user signed in with, by user id, under mu.
+	// shortcut: in memory, so a restart lets a code seen just before it be used once more; store it if that matters.
+	totpSteps map[string]int64
 	// frameHeaders are the headers the web UI is served with to say who may frame it.
 	frameHeaders map[string]string
 }
@@ -119,8 +121,6 @@ type Server struct {
 type link struct {
 	session *yamux.Session
 	proxy   *httputil.ReverseProxy
-	// owner is the user a personal host serves, "" for a shared one.
-	owner string
 }
 
 func New(ctx context.Context, cfg Config) (*Server, error) {
@@ -488,7 +488,7 @@ func (s *Server) Login(ctx context.Context, req *inabav1.LoginRequest) (*inabav1
 		if req.TotpCode == "" {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "enter the code from your authenticator app")
 		}
-		if !totp.Validate(strings.TrimSpace(req.TotpCode), u.TOTPSecret) {
+		if !s.checkTotp(u.ID, u.TOTPSecret, req.TotpCode) {
 			return nil, connect.NewError(connect.CodeUnauthenticated, "that code does not match")
 		}
 	}
@@ -792,7 +792,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	l := &link{session: session, owner: host.Owner, proxy: &httputil.ReverseProxy{
+	l := &link{session: session, proxy: &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme, pr.Out.URL.Host = "http", "host"
 			// serveHost already set the path the host should see on the incoming request.
@@ -816,6 +816,15 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 		},
 		Transport: &http.Transport{
 			DialContext: func(context.Context, string, string) (net.Conn, error) { return session.Open() },
+		},
+		// The host's answer is served from the app's own origin, where the session cookie lives:
+		// it may set no cookies and never run as a page, whatever type it claims.
+		ModifyResponse: func(res *http.Response) error {
+			res.Header.Del("Set-Cookie")
+			res.Header.Del("Clear-Site-Data")
+			res.Header.Set("X-Content-Type-Options", "nosniff")
+			res.Header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+			return nil
 		},
 		// Streams must reach the client as they are produced.
 		FlushInterval: -1,
@@ -877,10 +886,10 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 	s.mu.Lock()
 	l := s.links[r.PathValue("id")]
 	s.mu.Unlock()
-	// Someone else's personal host is answered as missing. A webhook call, which has
-	// no account, is let through: the host checks the automation's own secret.
+	// Someone else's personal host, or one that cannot be looked up, is answered as missing.
+	// A webhook call, which has no account, is let through: the host checks the automation's own secret.
 	h, err := s.store.Host(r.PathValue("id"))
-	if err == nil && !strings.HasPrefix(hostPath, "/hooks/") && s.placeOf(r.Context(), h) == "" {
+	if !strings.HasPrefix(hostPath, "/hooks/") && (err != nil || s.placeOf(r.Context(), h) == "") {
 		writeError(w, http.StatusNotFound, "not_found", "no host "+r.PathValue("id"))
 		return
 	}

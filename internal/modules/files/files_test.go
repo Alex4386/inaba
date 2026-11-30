@@ -72,7 +72,17 @@ func TestFilesStayInsideTheThreadsFolder(t *testing.T) {
 		}
 	}
 
-	// Saving: from the version read, refused once the file changed meanwhile, never outside.
+	// A FIFO is refused rather than opened, which would wait for a writer forever.
+	if exec.Command("mkfifo", filepath.Join(dir, "fifo")).Run() == nil {
+		if _, err := s.ReadFile(ctx, &inabav1.ReadFileRequest{ThreadId: th.Id, Path: "fifo"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("reading a fifo: %v", err)
+		}
+	}
+
+	// Saving: from the version read, refused once the file changed meanwhile, never outside,
+	// even through a link planted where the temporary file used to be.
+	realMain, _ := filepath.EvalSymlinks(filepath.Join(dir, "src", "main.go"))
+	os.Symlink(filepath.Join(outside, "secret"), realMain+".inaba-save")
 	saved, err := s.WriteFile(ctx, &inabav1.WriteFileRequest{ThreadId: th.Id, Path: "src/main.go", Data: []byte("package main\n\nfunc main() {}\n"), BaseVersion: f.Version})
 	if err != nil || saved.Version == f.Version {
 		t.Fatalf("save: %v %v", saved, err)
@@ -245,5 +255,23 @@ func TestRawFiles(t *testing.T) {
 		if w := get("path=" + url.QueryEscape(path)); w.Code == 200 {
 			t.Errorf("%q was sent", path)
 		}
+	}
+}
+
+// A thread in / still reads its own files: the folder test is not a prefix test.
+func TestFilesInsideRoot(t *testing.T) {
+	if _, err := os.Stat("/etc/hosts"); err != nil {
+		t.Skip("no /etc/hosts")
+	}
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	s := &service{threads: h}
+	ctx := rpc.Trusted(context.Background())
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "idle", Cwd: "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReadFile(ctx, &inabav1.ReadFileRequest{ThreadId: th.Id, Path: "etc/hosts"}); err != nil {
+		t.Fatalf("reading etc/hosts in /: %v", err)
 	}
 }

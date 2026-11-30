@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -133,6 +134,11 @@ func (a *fakeAgentImpl) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.
 		// Stands in for an agent changing files; it runs in the session's folder.
 		_ = os.WriteFile("written-by-agent.txt", []byte("the agent was here\n"), 0o644)
 		a.update(sdk.UpdateAgentMessageText("Wrote a file."))
+		return done, nil
+	case "flood":
+		// A line longer than the SDK reads, and one after it for the client's relay to pass on.
+		_, _ = os.Stdout.Write(append(bytes.Repeat([]byte("x"), 11<<20), '\n'))
+		_, _ = os.Stdout.Write([]byte("{}\n"))
 		return done, nil
 	case "hang":
 		<-a.cancelled

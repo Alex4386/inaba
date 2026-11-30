@@ -48,6 +48,11 @@ func TestAutomationOutsideProjectsNeedsThreadsAnywhere(t *testing.T) {
 	if _, err := client.CreateAutomation(context.Background(), a); err != nil {
 		t.Fatalf("create in a folder with threads-anywhere: %v", err)
 	}
+	// A huge interval would overflow time.Duration into a next run in the past.
+	a.Schedule = &inabav1.Schedule{When: &inabav1.Schedule_EveryMinutes{EveryMinutes: 1 << 31}}
+	if _, err := client.CreateAutomation(context.Background(), a); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("create with a %d-minute schedule: %v", 1<<31, err)
+	}
 }
 
 func TestNextRun(t *testing.T) {

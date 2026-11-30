@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -88,10 +90,13 @@ func (h *Host) knownThreads() map[string]*inabav1.Thread {
 			}
 		}
 	}
+	// Copied out first: t.mu is never taken under h.mu, as emit takes h.mu under t.mu.
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	for id, t := range h.threads {
-		known[id] = t.snapshot()
+	threads := slices.Collect(maps.Values(h.threads))
+	h.mu.Unlock()
+	for _, t := range threads {
+		m := t.snapshot()
+		known[m.Id] = m
 	}
 	return known
 }

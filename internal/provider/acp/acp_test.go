@@ -597,3 +597,64 @@ func TestPromptSuggestions(t *testing.T) {
 		t.Fatal("took another update")
 	}
 }
+
+// A line too long for the SDK ends the connection, and the relay feeding it does not stay blocked.
+func TestOverlongLineDoesNotStrandTheRelay(t *testing.T) {
+	ctx := context.Background()
+	sess, err := fakeProvider(t).Open(ctx, providerConfig(t, ""), func(*inabav1.Event) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := sess.Prompt(ctx, provider.Prompt{Text: "flood"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("the turn ended cleanly over a broken connection")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the turn did not end")
+	}
+	sess.Close()
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		buf := make([]byte, 1<<20)
+		if !bytes.Contains(buf[:runtime.Stack(buf, true)], []byte("updatesOut.func")) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the relay goroutine is still running")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// A request withdrawn because its call ended is gone: a late answer finds nothing to answer.
+func TestWithdrawnRequestTakesNoAnswer(t *testing.T) {
+	var id string
+	s := &session{pending: map[string]chan answer{}, emit: func(e *inabav1.Event) {
+		if r := e.GetPermissionRequest(); r != nil {
+			id = r.RequestId
+		}
+		if r := e.GetFormRequest(); r != nil {
+			id = r.RequestId
+		}
+	}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.onPermission(ctx, sdk.RequestPermissionRequest{})
+	if err := s.Respond(ctx, id, "yes"); err == nil || !strings.Contains(err.Error(), "no pending request") {
+		t.Fatalf("late answer to a permission: %v", err)
+	}
+	if _, err := s.onForm(ctx, sdk.CreateElicitationForm{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Respond(ctx, id, "accept"); err == nil || !strings.Contains(err.Error(), "no pending request") {
+		t.Fatalf("late answer to a form: %v", err)
+	}
+	if len(s.pending) != 0 {
+		t.Fatalf("pending left: %v", s.pending)
+	}
+}

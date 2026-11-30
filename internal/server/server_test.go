@@ -132,6 +132,10 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	if code, _ := postJSON(t, plain, srv.URL+"/v1/hosts/"+hostID+"/threads", apiToken, nil); code != http.StatusServiceUnavailable {
 		t.Fatalf("relay to an offline host: %d", code)
 	}
+	// A host the server does not know is missing, not merely offline.
+	if code, _ := postJSON(t, plain, srv.URL+"/v1/hosts/nohost/threads", apiToken, nil); code != http.StatusNotFound {
+		t.Fatalf("relay to an unknown host: %d", code)
+	}
 	// Said apart from an error of the host's own, so the web waits for the host rather than show it.
 	offline, _ := http.NewRequest("POST", srv.URL+"/v1/hosts/"+hostID+"/threads", nil)
 	offline.Header.Set("Authorization", "Bearer "+apiToken)
@@ -160,6 +164,8 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 		leakedMu.Lock()
 		leaked += r.Header.Get("Authorization") + r.Header.Get("Cookie")
 		leakedMu.Unlock()
+		// A host's answer must not set cookies on the server's origin.
+		w.Header().Set("Set-Cookie", sessionCookie+"=planted")
 		hostHandler.ServeHTTP(w, r)
 	}))
 	for online := false; !online; time.Sleep(10 * time.Millisecond) {
@@ -206,6 +212,9 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	} else if b, _ := io.ReadAll(res.Body); res.StatusCode != 200 || string(b) != "raw" {
 		res.Body.Close()
 		t.Fatalf("raw file through the relay: %d %q", res.StatusCode, b)
+	} else if res.Header.Get("Set-Cookie") != "" || res.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		res.Body.Close()
+		t.Fatalf("relayed answer's headers: %v", res.Header)
 	} else {
 		res.Body.Close()
 	}

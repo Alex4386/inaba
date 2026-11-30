@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -54,9 +55,14 @@ func (s *Server) ChangePassword(ctx context.Context, req *inabav1.ChangePassword
 	if p.user.PasswordHash == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "this account signs in through its identity provider, which keeps its password")
 	}
+	// A stolen session must not get to guess the password freely.
+	if err := s.allowGuess(ctx, totpKey(p.user)); err != nil {
+		return nil, err
+	}
 	if bcrypt.CompareHashAndPassword([]byte(p.user.PasswordHash), []byte(req.CurrentPassword)) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "the current password is wrong")
 	}
+	s.guessed(totpKey(p.user))
 	if err := checkPassword(req.NewPassword); err != nil {
 		return nil, err
 	}
@@ -70,10 +76,19 @@ func (s *Server) ChangePassword(ctx context.Context, req *inabav1.ChangePassword
 	return &inabav1.ChangePasswordResponse{}, nil
 }
 
+// totpOn refuses setting two-step sign-in up again over itself: replacing the secret would
+// skip the current code that turning it off asks for.
+func totpOn() error {
+	return connect.NewError(connect.CodeFailedPrecondition, "two-step sign-in is on; turn it off with a code first")
+}
+
 func (s *Server) BeginTotp(ctx context.Context, _ *inabav1.BeginTotpRequest) (*inabav1.BeginTotpResponse, error) {
 	p, err := signedIn(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if p.user.TOTPSecret != "" {
+		return nil, totpOn()
 	}
 	key, err := totp.Generate(totp.GenerateOpts{Issuer: "inaba", AccountName: p.user.Name})
 	if err != nil {
@@ -98,13 +113,16 @@ func (s *Server) EnableTotp(ctx context.Context, req *inabav1.EnableTotpRequest)
 	if err != nil {
 		return nil, err
 	}
+	if p.user.TOTPSecret != "" {
+		return nil, totpOn()
+	}
 	if p.user.TOTPPending == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "start setting up two-step sign-in first")
 	}
 	if err := s.allowGuess(ctx, totpKey(p.user)); err != nil {
 		return nil, err
 	}
-	if !totp.Validate(strings.TrimSpace(req.Code), p.user.TOTPPending) {
+	if !s.checkTotp(p.user.ID, p.user.TOTPPending, req.Code) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "that code does not match; check the app's clock and try the next one")
 	}
 	s.guessed(totpKey(p.user))
@@ -127,7 +145,7 @@ func (s *Server) DisableTotp(ctx context.Context, req *inabav1.DisableTotpReques
 	if err := s.allowGuess(ctx, totpKey(p.user)); err != nil {
 		return nil, err
 	}
-	if !totp.Validate(strings.TrimSpace(req.Code), p.user.TOTPSecret) {
+	if !s.checkTotp(p.user.ID, p.user.TOTPSecret, req.Code) {
 		return nil, connect.NewError(connect.CodePermissionDenied, "that code does not match")
 	}
 	s.guessed(totpKey(p.user))
@@ -394,6 +412,10 @@ func (s *Server) DeletePasskey(ctx context.Context, req *inabav1.DeletePasskeyRe
 }
 
 func (s *Server) BeginPasskeyLogin(ctx context.Context, _ *inabav1.BeginPasskeyRequest) (*inabav1.BeginPasskeyResponse, error) {
+	// Anyone may open a prompt, so each client's share of the open ones is paced.
+	if err := s.allowClient(ctx); err != nil {
+		return nil, err
+	}
 	wa, origin, err := s.relyingParty(ctx)
 	if err != nil {
 		return nil, err
@@ -464,8 +486,38 @@ func (s *Server) signIn(ctx context.Context, u *store.User) (*inabav1.User, erro
 	return userMessage(u), nil
 }
 
-// totpKey is the budget a signed-in account's own TOTP changes draw on. It is keyed by the
+// totpKey is the budget a signed-in account's own password and TOTP changes draw on. It is keyed by the
 // account's id, not its name: names are not unique (an OIDC account takes whatever name the
 // IdP gives), so a success here must never reset the budget a password sign-in to another
 // account of the same name uses.
 func totpKey(u *store.User) string { return "id:" + u.ID }
+
+// checkTotp reports whether code is one of secret's codes for now and newer than any the user
+// was let in with before, so a code seen over a shoulder or in a log is spent once used. The one
+// check behind signing in and turning two-step sign-in on and off.
+func (s *Server) checkTotp(userID, secret, code string) bool {
+	code = strings.TrimSpace(code)
+	now := time.Now()
+	// totp.Validate's own window, one step either side, tried a step at a time to learn which matched.
+	for d := -1; d <= 1; d++ {
+		at := now.Add(time.Duration(d) * totpPeriod * time.Second)
+		if ok, _ := totp.ValidateCustom(code, secret, at, totp.ValidateOpts{Period: totpPeriod, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1}); !ok {
+			continue
+		}
+		step := at.Unix() / totpPeriod
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if step <= s.totpSteps[userID] {
+			return false
+		}
+		if s.totpSteps == nil {
+			s.totpSteps = map[string]int64{}
+		}
+		s.totpSteps[userID] = step
+		return true
+	}
+	return false
+}
+
+// totpPeriod is the seconds each code lasts, as authenticator apps and totp.Generate make them.
+const totpPeriod = 30

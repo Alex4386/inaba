@@ -345,13 +345,17 @@ func (t *thread) countBackground(toolCallID string, agents []*inabav1.WorkflowAg
 func (t *thread) after(seq uint64, limit int) ([]*inabav1.Event, <-chan struct{}) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	// Sequence numbers start at 1 without gaps, so seq is also the slice offset.
-	start := min(seq, uint64(len(t.events)))
-	evs := t.events[start:]
+	evs := t.events[t.index(seq):]
 	if limit > 0 && len(evs) > limit {
 		evs = evs[:limit]
 	}
 	return evs, t.changed
+}
+
+// index is where the first event past seq is in the log, found by number: a save that
+// failed leaves a gap, so seq is not the slice offset. Called with t.mu held.
+func (t *thread) index(seq uint64) int {
+	return sort.Search(len(t.events), func(i int) bool { return t.events[i].Seq > seq })
 }
 
 // turnStart is where reading n events back from before (0: the end) starts, as the seq to read
@@ -361,9 +365,16 @@ func (t *thread) after(seq uint64, limit int) ([]*inabav1.Event, <-chan struct{}
 func (t *thread) turnStart(before uint64, n int) uint64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	// Worked out as an offset in the log, answered as the seq of the event before it.
+	seqBefore := func(i uint64) uint64 {
+		if i == 0 {
+			return 0
+		}
+		return t.events[i-1].Seq
+	}
 	end := uint64(len(t.events))
 	if before > 0 {
-		end = min(end, before-1)
+		end = uint64(t.index(before - 1))
 	}
 	if end <= uint64(n) {
 		return 0
@@ -371,13 +382,13 @@ func (t *thread) turnStart(before uint64, n int) uint64 {
 	start := end - uint64(n)
 	for i := start; i+uint64(n) >= start; i-- {
 		if t.events[i].GetUserMessage() != nil {
-			return i
+			return seqBefore(i)
 		}
 		if i == 0 {
 			return 0
 		}
 	}
-	return t.messageStart(start)
+	return seqBefore(t.messageStart(start))
 }
 
 // validLanguage is whether a thread's language is empty or looks like a BCP 47 tag: what a
@@ -926,6 +937,10 @@ func (h *Host) DeleteThread(ctx context.Context, req *inabav1.DeleteThreadReques
 	t.op.Lock()
 	t.deleted = true
 	t.op.Unlock()
+	// Closed first: what the dying turn still says would otherwise be saved after the delete, bringing the thread back.
+	t.mu.Lock()
+	t.closed = true
+	t.mu.Unlock()
 	t.closeSession()
 	t.closeTerminal()
 	t.save.delete(req.ThreadId)
@@ -1029,11 +1044,12 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 		sess, _ = t.structured()
 	}
 	prompt := t.prompt(msg)
-	t.emit(&inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: msg}})
+	user := &inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: msg}}
+	t.emit(user)
 	t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
-	// Taken now, before the agent can add events: Rewind finds the turn's snapshot by this number.
+	// Rewind finds the turn's snapshot by the user message's own number, whatever was emitted around it.
 	meta := t.snapshot()
-	turn := turnRef(meta.Id, meta.LastSeq-1)
+	turn := turnRef(meta.Id, user.Seq)
 	go func() {
 		// What the folder holds before the agent touches it, to tell afterwards what the turn changed.
 		before, _ := snapshot(context.Background(), meta.Cwd, turn+"-before")
@@ -1058,18 +1074,20 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 				t.closeSession()
 			}
 		}
-		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: ended}})
 		t.op.Lock()
 		defer t.op.Unlock()
 		if t.deleted {
 			return
 		}
-		// Under the lock, so the next turn does not start changing files mid-snapshot.
+		// Snapshot before TurnEnded makes the thread idle, so no next turn's edits land in this one's changes.
+		var changes *inabav1.TurnChanges
 		if before != "" {
 			after, _ := snapshot(context.Background(), meta.Cwd, turn+"-after")
-			if changes := turnChanges(context.Background(), meta.Cwd, before, after); changes != nil {
-				t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnChanges{TurnChanges: changes}})
-			}
+			changes = turnChanges(context.Background(), meta.Cwd, before, after)
+		}
+		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: ended}})
+		if changes != nil {
+			t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnChanges{TurnChanges: changes}})
 		}
 		t.runNext()
 	}()
@@ -1535,10 +1553,10 @@ func (h *Host) ListEvents(_ context.Context, req *inabav1.ListEventsRequest) (*i
 	}
 	if req.BeforeSeq > 0 {
 		from := t.turnStart(req.BeforeSeq, limit)
-		if from+1 >= req.BeforeSeq {
-			return &inabav1.ListEventsResponse{}, nil
-		}
-		evs, _ := t.after(from, int(req.BeforeSeq-1-from))
+		evs, _ := t.after(from, 0)
+		// Cut by number, not by count: seqs can have gaps.
+		n, _ := slices.BinarySearchFunc(evs, req.BeforeSeq, func(e *inabav1.Event, seq uint64) int { return cmp.Compare(e.Seq, seq) })
+		evs = evs[:n]
 		res := &inabav1.ListEventsResponse{Events: make([]*inabav1.Event, len(evs))}
 		for i, e := range evs {
 			res.Events[i] = light(e)
@@ -1615,7 +1633,7 @@ func (h *Host) GetAttachment(_ context.Context, req *inabav1.GetAttachmentReques
 		return nil, err
 	}
 	if req.Seq > 0 {
-		if evs, _ := t.after(req.Seq-1, 1); len(evs) == 1 {
+		if evs, _ := t.after(req.Seq-1, 1); len(evs) == 1 && evs[0].Seq == req.Seq {
 			if as := evs[0].GetUserMessage().GetAttachments(); int(req.Index) < len(as) {
 				return as[req.Index], nil
 			}

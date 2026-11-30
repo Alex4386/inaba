@@ -70,7 +70,9 @@ func resumeOrAnew(resume, fresh []string) []string {
 		}
 		return strings.Join(out, " ")
 	}
-	return []string{"sh", "-c", `started=$(date +%s); ` + quote(resume) + ` && exit 0; ` +
+	// On hang-up sh would die at once and leave the CLI still writing its session as the chat takes it up:
+	// a trap (not an ignore, which the CLI would inherit) holds sh until the CLI has ended.
+	return []string{"sh", "-c", `trap 'exit 1' HUP; started=$(date +%s); ` + quote(resume) + ` && exit 0; ` +
 		`[ $(( $(date +%s) - started )) -lt 5 ] || exit 1; ` +
 		`printf '\r\n[no conversation to resume: starting a new one]\r\n'; exec ` + quote(fresh)}
 }
@@ -157,6 +159,11 @@ func heldMessages(events []*inabav1.Event) int {
 			}
 		case *inabav1.Event_Rewound, *inabav1.Event_ProviderChanged:
 			n = 0
+		case *inabav1.Event_TurnEnded:
+			// A fork's copied turns are another thread's session's; its own began after the last of them.
+			if e.GetTurnEnded().Copied {
+				n = 0
+			}
 		}
 	}
 	return n

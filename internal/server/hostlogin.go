@@ -76,6 +76,10 @@ func (s *Server) pruneLogins(now time.Time) {
 }
 
 func (s *Server) StartHostLogin(ctx context.Context, req *inabav1.StartHostLoginRequest) (*inabav1.StartHostLoginResponse, error) {
+	// Anyone may start one, so each client's share of the waiting ones is paced.
+	if err := s.allowClient(ctx); err != nil {
+		return nil, err
+	}
 	name := strings.TrimSpace(req.Name)
 	if rpc.LongName(name) {
 		name = string([]rune(name)[:rpc.MaxName])

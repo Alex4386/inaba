@@ -134,9 +134,13 @@ export function Composer({
   const token = typing && `${typing.kind}:${typing.start}:${typing.query}`;
   useEffect(() => {
     if (typing?.kind !== "file") return;
-    // Wait for a pause in typing before asking the host.
-    const timer = setTimeout(() => link.files.searchFiles({ threadId: thread.id, query: typing.query }).then((r) => setFiles(r.paths), showError), 120);
-    return () => clearTimeout(timer);
+    // Wait for a pause in typing before asking the host; a reply to an older query is dropped.
+    let live = true;
+    const timer = setTimeout(() => link.files.searchFiles({ threadId: thread.id, query: typing.query }).then((r) => live && setFiles(r.paths), showError), 120);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [link, thread.id, typing?.kind, typing?.query]);
 
   // Ours win a name clash with the agent's: the thread view hands /compact on to the agent when it has one.

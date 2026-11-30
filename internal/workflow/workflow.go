@@ -54,9 +54,7 @@ func Agents(dir string) []*inabav1.WorkflowAgent {
 	defer f.Close()
 	var agents []*inabav1.WorkflowAgent
 	byID := map[string]*inabav1.WorkflowAgent{}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 4<<20)
-	for sc.Scan() {
+	_ = eachLine(f, 4<<20, func(raw []byte) {
 		var line struct {
 			Type    string          `json:"type"`
 			AgentID string          `json:"agentId"`
@@ -64,8 +62,8 @@ func Agents(dir string) []*inabav1.WorkflowAgent {
 			Phase   string          `json:"phase"`
 			Result  json.RawMessage `json:"result"`
 		}
-		if json.Unmarshal(sc.Bytes(), &line) != nil || line.AgentID == "" {
-			continue
+		if json.Unmarshal(raw, &line) != nil || line.AgentID == "" {
+			return
 		}
 		a := byID[line.AgentID]
 		if a == nil {
@@ -79,7 +77,7 @@ func Agents(dir string) []*inabav1.WorkflowAgent {
 		case "result":
 			a.Done, a.Result = true, oneLine(resultText(line.Result), 300)
 		}
-	}
+	})
 	for _, a := range agents {
 		if !validID(a.Id) {
 			continue
@@ -264,12 +262,10 @@ func Transcript(dir, agentID string) ([]*inabav1.WorkflowStep, error) {
 	}
 	defer f.Close()
 	tr := transcript{tools: map[string]*inabav1.WorkflowStep{}}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
+	err = eachLine(f, 16<<20, func(line []byte) {
 		var e entry
-		if json.Unmarshal(sc.Bytes(), &e) != nil {
-			continue
+		if json.Unmarshal(line, &e) != nil {
+			return
 		}
 		// Other entries (attachments, API bookkeeping) are not the conversation.
 		switch e.Type {
@@ -278,12 +274,40 @@ func Transcript(dir, agentID string) ([]*inabav1.WorkflowStep, error) {
 		case "assistant":
 			tr.assistant(e.blocks())
 		}
-	}
+	})
 	steps := tr.steps
 	if len(steps) > maxSteps {
 		steps = steps[len(steps)-maxSteps:]
 	}
-	return steps, sc.Err()
+	return steps, err
+}
+
+// eachLine calls fn with each line of r, which fn must not keep. A line longer than max is
+// skipped, read past without being held whole, so one huge entry does not end the read.
+func eachLine(r io.Reader, max int, fn func([]byte)) error {
+	br := bufio.NewReaderSize(r, 64<<10)
+	var line []byte
+	long := false
+	for {
+		chunk, err := br.ReadSlice('\n')
+		if !long {
+			line = append(line, chunk...)
+			long = len(line) > max
+		}
+		if errors.Is(err, bufio.ErrBufferFull) {
+			continue
+		}
+		if !long && len(line) > 0 {
+			fn(line)
+		}
+		line, long = line[:0], false
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 // transcript builds an agent's steps, entry by entry.

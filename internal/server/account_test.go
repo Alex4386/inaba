@@ -67,8 +67,20 @@ func TestAccountSecurity(t *testing.T) {
 	if code, _ := login("old-password", "123456"); code != http.StatusUnauthorized {
 		t.Fatalf("login with a wrong code: %d", code)
 	}
-	if code, _ := login("old-password", now); code != 200 {
+	// A code is spent once accepted: the one that turned it on does not sign in, the next one does.
+	if code, _ := login("old-password", now); code != http.StatusUnauthorized {
+		t.Fatalf("login with a used code: %d", code)
+	}
+	next, _ := totp.GenerateCode(secret, time.Now().Add(30*time.Second))
+	if code, _ := login("old-password", next); code != 200 {
 		t.Fatalf("login with the code: %d", code)
+	}
+	if code, _ := login("old-password", next); code != http.StatusUnauthorized {
+		t.Fatalf("login with the same code again: %d", code)
+	}
+	// While it is on it cannot be set up over itself.
+	if code, _ := postJSON(t, http.DefaultClient, srv.URL+"/v1/me/totp", session, map[string]any{}); code != http.StatusPreconditionFailed && code != http.StatusBadRequest {
+		t.Fatalf("begin while on: %d", code)
 	}
 
 	// Sign-ins are listed with their browser; changing the password ends the others.
