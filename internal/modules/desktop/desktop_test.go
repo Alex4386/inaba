@@ -206,11 +206,17 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := stream.Receive()
-		if err != nil || f.Format != inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_JPEG || len(f.Data) == 0 || f.Width != 64 {
-			t.Fatalf("first frame: %v %v", f, err)
+		for {
+			f, err := stream.Receive()
+			if err == nil && len(f.Data) == 0 {
+				continue // a beat, which a slow runner can send before the first frame
+			}
+			if err != nil || f.Format != inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_JPEG || f.Width != 64 {
+				cancel() // an open stream would hold srv.Close until the test times out
+				t.Fatalf("first frame: %v %v", f, err)
+			}
+			return cancel
 		}
-		return cancel
 	}
 	// A still screen still beats, so a viewer can tell it from a dead connection.
 	defer func(was time.Duration) { heartbeat = was }(heartbeat)
