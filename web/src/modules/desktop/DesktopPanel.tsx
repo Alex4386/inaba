@@ -1,4 +1,4 @@
-import { BotIcon, CoffeeIcon, HandIcon, MonitorIcon } from "lucide-react";
+import { BotIcon, CoffeeIcon, HandIcon, MonitorIcon, MousePointer2Icon } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 import { type HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
@@ -147,6 +147,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
   if (!state.available || !shown) return <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{state.detail || t("desktop.none")}</p>;
   const agent = state.control === DesktopControl.AGENT;
   const mine = state.control === DesktopControl.USER;
+  const pointer = agent && state.agentPointer?.displayId === shown.id ? state.agentPointer : undefined;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
@@ -207,6 +208,20 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
           />
         )}
         {dropped && <ReconnectCard onReconnect={reconnect} />}
+        {/* Where the agent last acted on this display, placed over the picture as the picture is scaled. */}
+        {pointer && image && img.current && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute z-10 transition-[left,top] duration-150 ease-out"
+            style={{
+              left: img.current.offsetLeft + (pointer.x / shown.width) * img.current.clientWidth,
+              top: img.current.offsetTop + (pointer.y / shown.height) * img.current.clientHeight,
+            }}
+          >
+            {pointer.action !== "move" && <span key={String(pointer.seq)} className="bg-primary/30 absolute -top-3 -left-3 size-6 animate-ping rounded-full" />}
+            <MousePointer2Icon className="fill-primary text-primary-foreground size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow" />
+          </div>
+        )}
       </div>
     </div>
   );
