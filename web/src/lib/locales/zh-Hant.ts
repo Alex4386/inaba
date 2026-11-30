@@ -896,6 +896,7 @@ export const zhHant: Record<MessageKey, string> = {
   "chat.forceStop": "強制停止",
   "chat.forceStopHelp": "代理程式尚未停止。再按一次即可結束其處理程序，對話會保留。",
   "chat.placeholderBusy": "這個輪次結束後要傳送的訊息",
+  "chat.placeholderPredicted": "{prompt}  按 → 填入",
   "chat.queue": "加入佇列",
   "chat.queueHelp": "Enter 會加入佇列。{keys} 會停止這個輪次並立即傳送。",
   "queue.title": "佇列中的訊息",

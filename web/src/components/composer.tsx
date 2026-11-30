@@ -205,12 +205,13 @@ export function Composer({
 
   // Only while nothing is typed: once the person writes their own, the prediction is in the way.
   const offered = !text.trim() && images.length === 0 && predicted?.length ? predicted : undefined;
-  const send = (interrupt: boolean) => {
+  // The keyboard fills the prediction in with ArrowRight rather than sending it on Enter, so a stray Enter sends nothing.
+  const send = (interrupt: boolean, takePrediction = false) => {
     if (reading > 0) return;
     const builtin = parseBuiltin(text, builtins);
     if (builtin) return runCommand(builtin.command, builtin.arg);
-    // Send on an empty box sends what the agent predicted, as the person would most likely type it.
-    const message = text.trim() || (images.length === 0 ? (offered?.[0] ?? "") : "");
+    // The Send button on an empty box sends what the agent predicted, as the person would most likely type it.
+    const message = text.trim() || (takePrediction ? (offered?.[0] ?? "") : "");
     if (!message && images.length === 0) return;
     if (message.length > maxPromptChars) {
       toast.error(t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }));
@@ -247,6 +248,14 @@ export function Composer({
         setDismissed(token);
         return;
       }
+    }
+    // ArrowRight on an empty box takes the prediction its placeholder shows.
+    if (e.key === "ArrowRight" && offered && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      setText(offered[0]);
+      setCaret(offered[0].length);
+      requestAnimationFrame(() => box.current?.setSelectionRange(offered[0].length, offered[0].length));
+      return;
     }
     // Storage is read only when recall can happen, not on every caret move through long text.
     if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && (text === "" || recalled !== undefined)) {
@@ -358,7 +367,7 @@ export function Composer({
           ref={box}
           name="text"
           value={text}
-          placeholder={busy ? t("chat.placeholderBusy") : t("chat.placeholder")}
+          placeholder={offered ? t("chat.placeholderPredicted", { prompt: offered[0] }) : busy ? t("chat.placeholderBusy") : t("chat.placeholder")}
           aria-label={t("chat.message")}
           rows={1}
           className="max-h-48 min-h-9 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
@@ -420,7 +429,7 @@ export function Composer({
               disabled={tooLong || reading > 0}
               aria-label={tooLong ? t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }) : busy ? t("chat.queue") : t("chat.send")}
               title={tooLong ? t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }) : busy ? t("chat.queueHelp", { keys: formatBinding(bindingOf("interrupt")) }) : t("chat.send")}
-              onClick={() => send(false)}
+              onClick={() => send(false, true)}
             >
               <ArrowUpIcon />
             </Button>

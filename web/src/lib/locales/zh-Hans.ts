@@ -896,6 +896,7 @@ export const zhHans: Record<MessageKey, string> = {
   "chat.forceStop": "强制停止",
   "chat.forceStopHelp": "智能体尚未停止。再按一次将结束其进程，对话会保留。",
   "chat.placeholderBusy": "本轮次结束后发送的消息",
+  "chat.placeholderPredicted": "{prompt}  按 → 填入",
   "chat.queue": "加入队列",
   "chat.queueHelp": "Enter 加入队列。{keys} 停止本轮次并立即发送。",
   "queue.title": "队列中的消息",

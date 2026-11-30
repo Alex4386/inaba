@@ -896,6 +896,7 @@ export const ja: Record<MessageKey, string> = {
   "chat.forceStop": "強制停止",
   "chat.forceStopHelp": "エージェントはまだ停止していません。もう一度押すとプロセスを終了します。会話は保持されます。",
   "chat.placeholderBusy": "このターンが終わったら送るメッセージ",
+  "chat.placeholderPredicted": "{prompt}  → で入力",
   "chat.queue": "キューに追加",
   "chat.queueHelp": "Enter でキューに追加します。{keys} でこのターンを止めてすぐに送信します。",
   "queue.title": "キュー内のメッセージ",
