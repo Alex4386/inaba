@@ -71,18 +71,14 @@ struct StateLabel: View {
     }
 }
 
-/// inaba's mark, as an app icon would draw it.
+/// inaba's icon, the app's own (Inaba.icon).
 struct AppMark: View {
     var size: CGFloat = 72
 
     var body: some View {
-        Image(systemName: "hare.fill")
-            .font(.system(size: size * 0.48, weight: .semibold))
-            .foregroundStyle(.white)
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
             .frame(width: size, height: size)
-            .background(LinearGradient(colors: [Color(red: 0.98, green: 0.45, blue: 0.62), Color(red: 0.62, green: 0.36, blue: 0.95)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: .rect(cornerRadius: size * 0.22, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
             .accessibilityLabel("inaba")
     }
 }

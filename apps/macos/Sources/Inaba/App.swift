@@ -17,7 +17,7 @@ struct InabaApp: App {
         MenuBarExtra {
             MenuPanel().environment(host).environment(access)
         } label: {
-            Image(systemName: host.status.connected ? "hare.fill" : "hare")
+            Image.ears(filled: host.status.connected)
         }
         .menuBarExtraStyle(.window)
 
@@ -76,7 +76,7 @@ extension Inaba_V1_EmbedStatus {
 extension Badge {
     /// The host's badge, as the menu bar and Settings show it.
     init(host st: Inaba_V1_EmbedStatus, size: CGFloat) {
-        self.init(symbol: st.connected ? "hare.fill" : "hare", on: st.state == .running, tint: st.tint, size: size)
+        self.init(image: .ears(filled: st.connected, size: size * 0.5), on: st.state == .running, tint: st.tint, size: size)
     }
 }
 
@@ -117,13 +117,21 @@ extension View {
 
 /// A round symbol filled with its colour when on, as Control Center draws its modules.
 struct Badge: View {
-    let symbol: String
+    let image: Image
     let on: Bool
     var tint: Color = .accentColor
     var size: CGFloat = 30
 
+    init(image: Image, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
+        (self.image, self.on, self.tint, self.size) = (image, on, tint, size)
+    }
+
+    init(symbol: String, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
+        self.init(image: Image(systemName: symbol), on: on, tint: tint, size: size)
+    }
+
     var body: some View {
-        Image(systemName: symbol)
+        image
             .font(.system(size: size * 0.45, weight: .semibold))
             .foregroundStyle(on ? .white : .secondary)
             .frame(width: size, height: size)

@@ -331,7 +331,7 @@ struct HostForm<Content: View>: View {
 
     var body: some View {
         if host.status.state != .running {
-            ContentUnavailableView("The host is not running", systemImage: "hare", description: Text("Its settings show once it runs."))
+            ContentUnavailableView("The host is not running", systemImage: "power", description: Text("Its settings show once it runs."))
                 .padding(40)
         } else {
             // Long, as the modules are: it scrolls in a window of a settings window's size.

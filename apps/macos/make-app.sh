@@ -22,6 +22,10 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
 cp "$here/.build/release/Inaba" "$app/Contents/MacOS/Inaba"
 cp "$root/build/inaba-cli" "$app/Contents/Helpers/inaba"
+# The icon, from Icon Composer's Inaba.icon: Assets.car for Liquid Glass, Inaba.icns for older macOS.
+mkdir -p "$app/Contents/Resources"
+xcrun actool "$here/Inaba.icon" --compile "$app/Contents/Resources" --platform macosx \
+  --minimum-deployment-target "$macos_min" --app-icon Inaba --output-partial-info-plist "$root/build/icon.plist" > /dev/null
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,6 +34,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>inaba</string>
   <key>CFBundleDisplayName</key><string>inaba</string>
   <key>CFBundleExecutable</key><string>Inaba</string>
+  <key>CFBundleIconFile</key><string>Inaba</string>
+  <key>CFBundleIconName</key><string>Inaba</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version:-0.0.0}</string>
   <key>CFBundleVersion</key><string>1</string>
