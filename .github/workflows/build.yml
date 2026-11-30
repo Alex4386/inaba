@@ -139,7 +139,8 @@ jobs:
       matrix:
         include:
           - { arch: amd64, runner: macos-15-intel }
-          - { arch: arm64, runner: macos-15 }
+          # Icon Composer's .icon crashed actool on macos-15 with Xcode 26; the macOS 26 image compiles it.
+          - { arch: arm64, runner: macos-26 }
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ inputs.version }}
@@ -202,12 +203,24 @@ jobs:
           # Notarized and stapled, a downloaded app opens without Gatekeeper's warning, offline too.
           if [ "$SIGN_IDENTITY" != "-" ] && [ -n "$NOTARY_KEY" ]; then
             echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-            xcrun notarytool submit "out/$NAME.zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
+            auth=(--key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+            # A team's first submissions can take Apple hours: past 20 minutes it ships signed, and Gatekeeper
+            # finds the ticket online once Apple is done.
+            res=$(xcrun notarytool submit "out/$NAME.zip" "${auth[@]}" --wait --timeout 20m --output-format json || true)
+            echo "$res"
+            status=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read() or "{}").get("status", ""))' <<< "$res" || true)
+            case $status in
+            Accepted)
+              xcrun stapler staple build/inaba.app
+              spctl --assess --type execute -vv build/inaba.app
+              rm "out/$NAME.zip"
+              ditto -c -k --keepParent build/inaba.app "out/$NAME.zip" ;;
+            Invalid)
+              xcrun notarytool log "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$res")" "${auth[@]}"
+              exit 1 ;;
+            *) echo "::warning::not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
+            esac
             rm "$RUNNER_TEMP/notary.p8"
-            xcrun stapler staple build/inaba.app
-            spctl --assess --type execute -vv build/inaba.app
-            rm "out/$NAME.zip"
-            ditto -c -k --keepParent build/inaba.app "out/$NAME.zip"
           fi
       - uses: actions/upload-artifact@v4
         with:
