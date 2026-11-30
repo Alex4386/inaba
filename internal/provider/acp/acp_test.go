@@ -392,7 +392,7 @@ func TestImportingALongSession(t *testing.T) {
 	s := &session{emit: func(*inabav1.Event) { n.Add(1) }, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
 	toAgent, fromClient := io.Pipe()
 	fromAgent, toClient := io.Pipe()
-	s.conn = sdk.NewClientSideConnection(client{s}, fromClient, s.tasksOut(fromAgent))
+	s.conn = sdk.NewClientSideConnection(client{s}, fromClient, s.updatesOut(fromAgent))
 	large := strings.Repeat("x", 16<<10)
 	go func() {
 		in := bufio.NewReader(toAgent)

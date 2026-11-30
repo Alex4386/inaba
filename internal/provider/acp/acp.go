@@ -94,8 +94,6 @@ type session struct {
 	turnUsage *inabav1.TurnUsage
 	// The tool calls whose background workflow is being watched.
 	watching map[string]bool
-	// The commands it sent to the background, in the order they started.
-	tasks []*asyncTask
 
 	// closed is closed with the session, ending what watches for it.
 	closed    chan struct{}
@@ -156,7 +154,7 @@ func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
 		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
 	s := &session{cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
-	s.conn = sdk.NewClientSideConnection(client{s}, stdin, s.tasksOut(stdout))
+	s.conn = sdk.NewClientSideConnection(client{s}, stdin, s.updatesOut(stdout))
 	return s, nil
 }
 
@@ -177,7 +175,6 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 			Elicitation: &sdk.ElicitationCapabilities{Form: &sdk.ElicitationFormCapabilities{}, Url: &sdk.ElicitationUrlCapabilities{}},
 			// Several plans by id, such as each subagent's checklist and the approved plan.
 			Plan: &sdk.PlanCapabilities{},
-			Meta: airCapabilities,
 		},
 		ClientInfo: &sdk.Implementation{Name: "inaba", Version: "0"},
 	})
@@ -452,7 +449,7 @@ func (s *session) Raw(ctx context.Context, method string, params json.RawMessage
 }
 
 func (s *session) Close() error {
-	s.closeOnce.Do(func() { close(s.closed); s.stopTasks() })
+	s.closeOnce.Do(func() { close(s.closed) })
 	s.group.Ask(s.stdin)
 	defer time.AfterFunc(3*time.Second, s.group.Kill).Stop()
 	_ = s.cmd.Wait()
