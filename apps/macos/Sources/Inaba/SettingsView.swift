@@ -1,25 +1,40 @@
 import ServiceManagement
 import SwiftUI
 
-/// ⌘, : the standard settings window, a tab each for the host, the desktop and the log.
+/// ⌘, : macOS's own settings window, a tab per part. How the host is doing is the dashboard's.
 struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
             Tab("Desktop", systemImage: "display") { DesktopSettings() }
-            Tab("Tools", systemImage: "shippingbox") {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("What agents and the browser run on. inaba installs what is missing into its own folder; what this Mac has already is used as it is.")
-                            .font(.callout).foregroundStyle(.secondary)
-                        ToolsList()
+            Tab("Tools", systemImage: "shippingbox") { ToolsSettings() }
+        }
+        .frame(width: 520)
+        .frame(minHeight: 360)
+    }
+}
+
+struct ToolsSettings: View {
+    @Environment(Tools.self) private var tools
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(tools.items) { ToolRow(item: $0) }
+            } footer: {
+                Text("What agents and the browser run on. inaba installs what is missing into its own folder; what this Mac has already is used as it is.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if tools.needsRestart {
+                Section {
+                    LabeledContent("Restart the host to use what was installed") {
+                        Button("Restart") { tools.restartHost() }
                     }
-                    .padding(20)
                 }
             }
-            Tab("Log", systemImage: "text.alignleft") { LogSettings() }
         }
-        .frame(width: 540, height: 440)
+        .formStyle(.grouped)
+        .task { await tools.watch() }
     }
 }
 
@@ -31,21 +46,6 @@ struct GeneralSettings: View {
     var body: some View {
         let st = host.status
         Form {
-            Section {
-                HStack(spacing: 12) {
-                    Badge(host: st, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(st.title).font(.headline)
-                        if !st.detail.isEmpty { Text(st.detail).font(.callout).foregroundStyle(.secondary) }
-                    }
-                    Spacer()
-                    HostToggle()
-                }
-                if !st.failure.isEmpty {
-                    Label(st.failure, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                }
-            }
             Section("Server") {
                 LabeledContent("Server", value: st.server.isEmpty ? "Not signed in" : st.server)
                 if !st.hostName.isEmpty { LabeledContent("This Mac", value: st.hostName) }
@@ -80,6 +80,7 @@ struct DesktopSettings: View {
             Section {
                 row("Screen Recording", "rectangle.inset.filled.on.rectangle", "Shows this Mac's screen in the web UI.", access.capture, access.askCapture)
                 row("Accessibility", "cursorarrow.rays", "Clicks and types on this Mac from the web UI.", access.input, access.askInput)
+                row("Full Disk Access (optional)", "internaldrive.fill", "Lets agents read folders macOS guards, such as Desktop, Documents and Mail.", access.disk, access.askDisk)
             } footer: {
                 Text("Allowed in System Settings but still off here? That entry is for an older build: remove inaba there with − and allow it again.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -108,38 +109,6 @@ struct DesktopSettings: View {
             } else {
                 Button("Allow…", action: ask)
             }
-        }
-    }
-}
-
-struct LogSettings: View {
-    @Environment(Host.self) private var host
-
-    var body: some View {
-        if host.logs.isEmpty {
-            ContentUnavailableView("No log yet", systemImage: "text.alignleft", description: Text("The host's log shows here once it starts."))
-        } else {
-            ScrollViewReader { proxy in
-                List(Array(host.logs.suffix(300).enumerated()), id: \.offset) { i, line in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Circle().fill(color(line.level)).frame(width: 6, height: 6)
-                        Text("\(line.message) \(line.attrs.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " "))")
-                            .font(.caption.monospaced()).textSelection(.enabled)
-                    }
-                    .id(i)
-                }
-                .onAppear { proxy.scrollTo(min(host.logs.count, 300) - 1, anchor: .bottom) }
-                .onChange(of: host.logs.count) { proxy.scrollTo(min(host.logs.count, 300) - 1, anchor: .bottom) }
-            }
-        }
-    }
-
-    private func color(_ level: String) -> Color {
-        switch level {
-        case "ERROR": return .red
-        case "WARN": return .orange
-        case "DEBUG": return .gray
-        default: return .blue
         }
     }
 }

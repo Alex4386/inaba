@@ -10,7 +10,7 @@ enum Setup {
         set { UserDefaults.standard.set(newValue, forKey: "setup.done") }
     }
 
-    enum Step: Hashable { case welcome, signIn, screen, control, tools, finish }
+    enum Step: Hashable { case welcome, signIn, screen, control, disk, tools, finish }
 
     /// What is left to do: steps already done drop out, so a relaunch (as macOS makes after
     /// Screen Recording is allowed) picks up where the setup was.
@@ -19,6 +19,7 @@ enum Setup {
         if host.status.signedOut { s.append(.signIn) }
         if !access.capture { s.append(.screen) }
         if !access.input { s.append(.control) }
+        if !access.disk, !UserDefaults.standard.bool(forKey: "setup.disk") { s.append(.disk) }
         Tools.shared.refresh()
         if Tools.shared.missing, !UserDefaults.standard.bool(forKey: "setup.tools") { s.append(.tools) }
         return s + [.finish]
@@ -30,6 +31,7 @@ struct SetupView: View {
     @Environment(Access.self) private var access
     @Environment(Tools.self) private var tools
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
     @State private var steps: [Setup.Step] = []
     @State private var at = 0
     @State private var server = Host.shared.serverURL
@@ -52,6 +54,11 @@ struct SetupView: View {
                     "Let inaba use the mouse and keyboard", "cursorarrow.rays",
                     "So you, and agents you allow, can click and type on this Mac from the web UI. Turn inaba on under Accessibility.",
                     done: access.input, ask: access.askInput, note: nil)
+                case .disk: permission(
+                    "Full Disk Access (Optional)", "internaldrive.fill",
+                    "Lets agents work in folders macOS guards, such as Desktop, Documents and Mail. Turn inaba on under Full Disk Access, or add it with +.",
+                    done: access.disk, ask: access.askDisk,
+                    note: "Optional: without it, macOS asks each time an agent opens one of those folders.")
                 case .tools: toolsStep
                 case .finish: finish
                 }
@@ -71,6 +78,7 @@ struct SetupView: View {
         // Each step moves on by itself once macOS says it is done.
         .onChange(of: access.capture) { if access.capture, step == .screen { advance(after: 0.8) } }
         .onChange(of: access.input) { if access.input, step == .control { advance(after: 0.8) } }
+        .onChange(of: access.disk) { if access.disk, step == .disk { advance(after: 0.8) } }
         .onChange(of: host.status.signedOut) {
             if !host.status.signedOut, step == .signIn { advance(after: 0.8) }
             // The host says it is signed out only once it has tried, maybe after the setup opened.
@@ -153,7 +161,7 @@ struct SetupView: View {
 
     private var finish: some View {
         page(symbol: "checkmark.seal.fill", tint: .green, title: "inaba is ready",
-             text: "It lives in the menu bar. Settings are under ⌘, whenever you need them.") {
+             text: "Its dashboard shows how it is doing, and the menu bar keeps it running. Settings are under ⌘,.") {
             VStack(spacing: 14) {
                 glassGroup {
                     HStack(spacing: 8) {
@@ -224,6 +232,8 @@ struct SetupView: View {
 
     private func advance(after delay: Double = 0) {
         if step == .welcome { UserDefaults.standard.set(true, forKey: "setup.welcomed") }
+        // Optional: asked once, skipped or not.
+        if step == .disk { UserDefaults.standard.set(true, forKey: "setup.disk") }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             withAnimation(.smooth) { at = min(at + 1, steps.count - 1) }
         }
@@ -232,5 +242,6 @@ struct SetupView: View {
     private func close() {
         Setup.done = true
         dismissWindow(id: Setup.windowID)
+        openWindow(id: DashboardView.windowID)
     }
 }

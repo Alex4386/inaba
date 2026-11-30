@@ -78,6 +78,15 @@ final class Tools {
 
     // MARK: What the Mac has
 
+    /// Looks again every two seconds while a view shows the tools: installed elsewhere meanwhile
+    /// (Homebrew, Apple's installer), it shows.
+    func watch() async {
+        while !Task.isCancelled {
+            refresh()
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
     func refresh() {
         let path = (getenv("PATH").map { String(cString: $0) } ?? "").split(separator: ":").map(String.init)
         let node = (path + [ourNode.path]).map { "\($0)/node" }.first { FileManager.default.isExecutableFile(atPath: $0) }
@@ -263,16 +272,22 @@ struct ToolsList: View {
                 .glass(tint: .blue, in: .rect(cornerRadius: 14))
             }
         }
-        .task {
-            // Installed elsewhere meanwhile (Homebrew, Apple's installer): notice it.
-            while !Task.isCancelled {
-                tools.refresh()
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
+        .task { await tools.watch() }
     }
 
     private func row(_ item: Tools.Item) -> some View {
+        ToolRow(item: item)
+            .padding(10)
+            .glass(in: .rect(cornerRadius: 14))
+    }
+}
+
+/// One tool: what it is for, and installed or a button that installs it.
+struct ToolRow: View {
+    @Environment(Tools.self) private var tools
+    let item: Tools.Item
+
+    var body: some View {
         HStack(spacing: 12) {
             Badge(symbol: item.symbol, on: item.path != nil, tint: .green, size: 34)
             VStack(alignment: .leading, spacing: 2) {
@@ -297,7 +312,5 @@ struct ToolsList: View {
                 Button("Install") { tools.install(item.id) }.prominentGlassButton()
             }
         }
-        .padding(10)
-        .glass(in: .rect(cornerRadius: 14))
     }
 }

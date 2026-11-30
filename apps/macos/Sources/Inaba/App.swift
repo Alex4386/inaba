@@ -21,6 +21,13 @@ struct InabaApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        // The app's window, opened with the app; the menu bar keeps it running once it is closed.
+        // shortcut: opens at login too, as SwiftUI does not say how the app was launched; close it, or turn off Open at login.
+        Window("inaba", id: DashboardView.windowID) {
+            DashboardView().environment(host).environment(access).environment(tools)
+        }
+        .defaultLaunchBehavior(Setup.done ? .presented : .suppressed)
+
         // The first launch walks through signing in and the desktop's access, once.
         Window("Welcome to inaba", id: Setup.windowID) {
             SetupView().environment(host).environment(access).environment(tools)
@@ -171,6 +178,8 @@ struct MenuPanel: View {
                 Button { host.openWebUI() } label: { Label("Open inaba", systemImage: "safari").frame(maxWidth: .infinity) }
                     .prominentGlassButton().controlSize(.large)
             }
+            Button { show(DashboardView.windowID) } label: { Label("Dashboard", systemImage: "rectangle.split.2x1").frame(maxWidth: .infinity) }
+                .glassButton().controlSize(.large)
 
             HStack {
                 Button("Settings…") {
@@ -227,6 +236,7 @@ final class Access {
 
     private(set) var capture = CGPreflightScreenCaptureAccess()
     private(set) var input = AXIsProcessTrusted()
+    private(set) var disk = Access.fullDisk()
 
     private init() {
         // Granted in System Settings while inaba runs: no notification says so, so look again.
@@ -236,9 +246,10 @@ final class Access {
     }
 
     func refresh() {
-        let c = CGPreflightScreenCaptureAccess(), i = AXIsProcessTrusted()
+        let c = CGPreflightScreenCaptureAccess(), i = AXIsProcessTrusted(), d = Access.fullDisk()
         if c != capture { capture = c }
         if i != input { input = i }
+        if d != disk { disk = d }
     }
 
     /// The first time, macOS's own prompt puts inaba in the Screen Recording list and offers the
@@ -254,6 +265,14 @@ final class Access {
     func askInput() {
         if asked("input") { open("Privacy_Accessibility"); return }
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    }
+
+    /// Full Disk Access has no prompt: the settings open, where inaba is turned on, or added with +.
+    func askDisk() { open("Privacy_AllFiles") }
+
+    /// Whether this app may read what only Full Disk Access opens: the user's TCC database is one such file.
+    private static func fullDisk() -> Bool {
+        FileHandle(forReadingAtPath: NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db") != nil
     }
 
     /// Whether macOS's prompt was shown before, marking it shown.
