@@ -3010,7 +3010,8 @@ func (*TurnStarted) Descriptor() ([]byte, []int) {
 
 type TurnEnded struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The provider's own stop reason, such as end_turn or cancelled.
+	// The provider's own stop reason, such as end_turn or cancelled, or host_restarted, the
+	// host's own for a turn its restart cut short (internal/host's hostRestarted).
 	StopReason string `protobuf:"bytes,1,opt,name=stop_reason,json=stopReason,proto3" json:"stop_reason,omitempty"`
 	// Set when the turn failed.
 	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
@@ -8844,7 +8845,10 @@ type SystemInfo struct {
 	Threads        int32 `protobuf:"varint,16,opt,name=threads,proto3" json:"threads,omitempty"`
 	ThreadsRunning int32 `protobuf:"varint,17,opt,name=threads_running,json=threadsRunning,proto3" json:"threads_running,omitempty"`
 	// The version of inaba the host runs.
-	InabaVersion  string `protobuf:"bytes,18,opt,name=inaba_version,json=inabaVersion,proto3" json:"inaba_version,omitempty"`
+	InabaVersion string `protobuf:"bytes,18,opt,name=inaba_version,json=inabaVersion,proto3" json:"inaba_version,omitempty"`
+	// The update channel that version came from, as UpgradeHostRequest names it; the host
+	// reads its own version, so no client has to know how.
+	UpdateChannel string `protobuf:"bytes,19,opt,name=update_channel,json=updateChannel,proto3" json:"update_channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9001,6 +9005,13 @@ func (x *SystemInfo) GetThreadsRunning() int32 {
 func (x *SystemInfo) GetInabaVersion() string {
 	if x != nil {
 		return x.InabaVersion
+	}
+	return ""
+}
+
+func (x *SystemInfo) GetUpdateChannel() string {
+	if x != nil {
+		return x.UpdateChannel
 	}
 	return ""
 }
@@ -10794,7 +10805,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\acurrent\x18\x01 \x01(\tR\acurrent\x12\x16\n" +
 	"\x06latest\x18\x02 \x01(\tR\x06latest\x12\x1c\n" +
 	"\tavailable\x18\x03 \x01(\bR\tavailable\x12\x18\n" +
-	"\achannel\x18\x04 \x01(\tR\achannel\"\x9e\x04\n" +
+	"\achannel\x18\x04 \x01(\tR\achannel\"\xc5\x04\n" +
 	"\n" +
 	"SystemInfo\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x1a\n" +
@@ -10818,7 +10829,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x0euptime_seconds\x18\x0f \x01(\x04R\ruptimeSeconds\x12\x18\n" +
 	"\athreads\x18\x10 \x01(\x05R\athreads\x12'\n" +
 	"\x0fthreads_running\x18\x11 \x01(\x05R\x0ethreadsRunning\x12#\n" +
-	"\rinaba_version\x18\x12 \x01(\tR\finabaVersion\"t\n" +
+	"\rinaba_version\x18\x12 \x01(\tR\finabaVersion\x12%\n" +
+	"\x0eupdate_channel\x18\x13 \x01(\tR\rupdateChannel\"t\n" +
 	"\x16GetUsageSummaryRequest\x12.\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\xc1\x02\n" +

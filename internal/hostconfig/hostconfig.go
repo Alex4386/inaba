@@ -58,8 +58,6 @@ type File struct {
 	Providers map[string]Provider `json:"providers"`
 }
 
-const shellID = "shell"
-
 // Load reads the providers from files, lowest first, skipping missing ones. A provider
 // in a later file replaces the one with its id in an earlier file, and a removed one
 // takes it away.
@@ -165,7 +163,7 @@ func (f File) build(registry []*inabav1.AcpAgent) ([]provider.Provider, map[stri
 	info := map[string]host.ProviderInfo{}
 	for id, p := range f.Providers {
 		info[id] = host.ProviderInfo{DisplayName: p.DisplayName, Disabled: p.Disabled, HiddenModels: p.HiddenModels, Icon: cmp.Or(p.Icon, iconFor(id, p.Command, registry))}
-		if id == shellID {
+		if id == shell.ID {
 			continue
 		}
 		a := &acp.Provider{Name: id, Command: p.Command, Terminal: p.Terminal, TerminalResume: p.TerminalResume}
@@ -272,7 +270,7 @@ func packageName(command []string) string {
 
 func message(id string, p Provider) *inabav1.ProviderConfig {
 	return &inabav1.ProviderConfig{
-		Id: id, DisplayName: p.DisplayName, Enabled: !p.Disabled, Builtin: id == shellID,
+		Id: id, DisplayName: p.DisplayName, Enabled: !p.Disabled, Builtin: id == shell.ID,
 		Command: p.Command, Terminal: p.Terminal, TerminalResume: p.TerminalResume, Env: p.Env, HiddenModels: p.HiddenModels, Icon: p.Icon,
 	}
 }
@@ -304,9 +302,9 @@ func (s *Service) ListProviderConfigs(ctx context.Context, _ *inabav1.ListProvid
 
 // list answers ListProviderConfigs. The caller holds mu.
 func (s *Service) list(f File) *inabav1.ListProviderConfigsResponse {
-	res := &inabav1.ListProviderConfigsResponse{Path: s.Path, Configs: []*inabav1.ProviderConfig{message(shellID, f.Providers[shellID])}}
+	res := &inabav1.ListProviderConfigsResponse{Path: s.Path, Configs: []*inabav1.ProviderConfig{message(shell.ID, f.Providers[shell.ID])}}
 	for _, id := range slices.Sorted(maps.Keys(f.Providers)) {
-		if id != shellID {
+		if id != shell.ID {
 			res.Configs = append(res.Configs, s.describe(message(id, f.Providers[id])))
 		}
 	}
@@ -377,7 +375,7 @@ func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProvi
 		}
 	}
 	p := Provider{DisplayName: c.DisplayName, Disabled: !c.Enabled, Icon: c.Icon}
-	if c.Id != shellID {
+	if c.Id != shell.ID {
 		if len(c.Command) == 0 || c.Command[0] == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a provider needs the command that starts its agent")
 		}
@@ -408,7 +406,7 @@ func (s *Service) DeleteProviderConfig(ctx context.Context, req *inabav1.DeleteP
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
 	}
-	if req.Id == shellID {
+	if req.Id == shell.ID {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the shell is built in; turn it off instead")
 	}
 	s.mu.Lock()

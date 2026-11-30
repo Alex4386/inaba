@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,6 +75,28 @@ See docs/EZMODE.md.`,
 	}
 	cmd.AddCommand(installCommand(spec), uninstallCommand(spec))
 	return cmd
+}
+
+// logFileFlag is what the Windows task passes Sub its log with.
+const logFileFlag = "log-file"
+
+// LogFileFlag gives Sub the --log-file the Windows task passes it. Call what it returns
+// first in Sub's RunE: it sends the log to that file, when one was given.
+func LogFileFlag(cmd *cobra.Command) func() error {
+	var path string
+	cmd.Flags().StringVar(&path, logFileFlag, "", "append the log to this file instead of writing it to the terminal, for where there is none to see it")
+	return func() error {
+		if path == "" {
+			return nil
+		}
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return fmt.Errorf("log file: %w", err)
+		}
+		// slog's default handler writes through the log package.
+		log.SetOutput(f)
+		return nil
+	}
 }
 
 func installCommand(spec func() Spec) *cobra.Command {

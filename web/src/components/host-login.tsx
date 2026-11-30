@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Host, HostLogin } from "@/gen/inaba/v1/server_pb";
 import { errorText } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, repository } from "@/lib/utils";
 
 /** Where a code waits while its user signs in, which may leave the page for an identity provider. */
 export const DEVICE_CODE_KEY = "inaba.deviceCode";
@@ -175,9 +175,6 @@ export function DeviceApproval({ code: initial, canShare, onDone }: { code: stri
   );
 }
 
-/** Where hosts get inaba. */
-const RELEASES = "https://github.com/Alex4386/inaba/releases";
-
 /** One numbered step of a guide. */
 function Step({ n, title, optional, children }: { n: number; title: string; optional?: boolean; children?: ReactNode }) {
   const { t } = useI18n();
@@ -216,7 +213,7 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
         <ol className="flex flex-col gap-5">
           <Step n={1} title={t("addHost.download")}>
             <p className="text-muted-foreground text-sm">{t("addHost.downloadHelp")}</p>
-            <a href={RELEASES} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
+            <a href={`${repository}/releases`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
               {t("addHost.releases")}
               <ExternalLinkIcon className="size-3.5" />
             </a>

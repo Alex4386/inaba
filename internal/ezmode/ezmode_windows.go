@@ -59,7 +59,7 @@ func taskText(s Spec, exe string, args []string, account, dir, log string) strin
 		return b.String()
 	}
 	line := []string{"--headless", syscall.EscapeArg(exe)}
-	for _, a := range append(args, "--log-file", log) {
+	for _, a := range append(args, "--"+logFileFlag, log) {
 		line = append(line, syscall.EscapeArg(a))
 	}
 	conhost := filepath.Join(os.Getenv("SystemRoot"), "System32", "conhost.exe")

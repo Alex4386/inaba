@@ -12,9 +12,12 @@ import (
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
+// ID is the plain shell's provider id, the one every host has.
+const ID = "shell"
+
 type Provider struct{}
 
-func (Provider) ID() string    { return "shell" }
+func (Provider) ID() string    { return ID }
 func (Provider) TerminalOnly() {}
 
 func (Provider) TerminalCommand(string) []string {

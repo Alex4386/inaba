@@ -447,7 +447,8 @@ message FormRequest {
 message TurnStarted {}
 
 message TurnEnded {
-  // The provider's own stop reason, such as end_turn or cancelled.
+  // The provider's own stop reason, such as end_turn or cancelled, or host_restarted, the
+  // host's own for a turn its restart cut short (internal/host's hostRestarted).
   string stop_reason = 1;
   // Set when the turn failed.
   string error = 2;
@@ -1560,6 +1561,9 @@ message SystemInfo {
   int32 threads_running = 17;
   // The version of inaba the host runs.
   string inaba_version = 18;
+  // The update channel that version came from, as UpgradeHostRequest names it; the host
+  // reads its own version, so no client has to know how.
+  string update_channel = 19;
 }
 
 // What the host's agents have used, from the events the host keeps. Anyone who can use

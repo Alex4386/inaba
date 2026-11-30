@@ -64,6 +64,10 @@ type Threads interface {
 	SetLabel(threadID, key, value string) error
 }
 
+// AutomationLabel marks a thread an automation started, with the automation's id; the
+// host reads it to tell automation threads apart in alerts.
+const AutomationLabel = "automation"
+
 // ThreadEvent is an event of a thread, with the thread as it was right after it.
 type ThreadEvent struct {
 	Thread *inabav1.Thread

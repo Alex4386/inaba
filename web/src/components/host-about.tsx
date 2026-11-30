@@ -135,14 +135,9 @@ function LastKnownSystem({ host }: { host: Host }) {
   );
 }
 
-type Channel = "release" | "pre-release" | "nightly";
-
-/** The channel a build came from, as inaba update reads its version: nightly-…, a tag with a dash, or a release. */
-export function channelOf(version: string | undefined): Channel {
-  if (version?.startsWith("nightly-")) return "nightly";
-  if (version?.startsWith("v") && version.includes("-")) return "pre-release";
-  return "release";
-}
+/** The update channels a host takes (selfupdate.Channels), each with a hostAbout.channel.<name> label. */
+const channels = ["release", "pre-release", "nightly"] as const;
+type Channel = (typeof channels)[number];
 
 /** A host's name, how it is shown, what it runs on, and how it connects. */
 export function HostAbout({
@@ -162,7 +157,10 @@ export function HostAbout({
   const { t } = useI18n();
   const [name, setName] = useState(host.name);
   const [restarting, setRestarting] = useState(false);
-  const [channel, setChannel] = useState<Channel>(() => channelOf(host.system?.inabaVersion));
+  const [channel, setChannel] = useState<Channel>(
+    // The host says which channel it runs; one too old to say is offered releases.
+    () => channels.find((c) => c === host.system?.updateChannel) ?? "release",
+  );
   // Checking first, then updating: the newest build found for the channel shown, until it changes.
   const [checked, setChecked] = useState<CheckUpgradeResponse>();
   const [askGh, setAskGh] = useState(false);
@@ -318,7 +316,7 @@ export function HostAbout({
                   onChange={pickChannel}
                   label={t("hostAbout.channel")}
                   className="w-36"
-                  options={(["release", "pre-release", "nightly"] as const).map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
+                  options={channels.map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
                 />
                 {checked?.available ? (
                   <Button type="button" disabled={!host.online || !!busy} onClick={() => setUpgrading(true)}>

@@ -10,11 +10,8 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/pkg/module"
+	"github.com/Alex4386/inaba/pkg/provider"
 )
-
-// automationLabel is the label the automation module puts on threads it starts; the
-// module's own constant, repeated so the host need not import a module.
-const automationLabel = "automation"
 
 // alertBacklog is how many alerts may wait for a slow server before some are dropped.
 const alertBacklog = 64
@@ -71,7 +68,7 @@ func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, 
 // alertFor is the alert a thread event makes, nil for one that makes none.
 func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 	th := te.Thread
-	al := &inabav1.Alert{ThreadId: th.GetId(), ProjectId: th.GetProjectId(), ThreadTitle: th.GetTitle(), Automation: th.GetLabels()[automationLabel] != "", At: timestamppb.Now()}
+	al := &inabav1.Alert{ThreadId: th.GetId(), ProjectId: th.GetProjectId(), ThreadTitle: th.GetTitle(), Automation: th.GetLabels()[module.AutomationLabel] != "", At: timestamppb.Now()}
 	switch {
 	case te.Event.GetTurnEnded() != nil:
 		ended := te.Event.GetTurnEnded()
@@ -79,7 +76,7 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 		switch {
 		case al.Error != "":
 			al.Event = rpc.EventTurnFailed
-		case ended.StopReason == "cancelled":
+		case ended.StopReason == provider.StopCancelled:
 			// Someone stopped it on purpose; telling everyone it finished is only noise.
 			return nil
 		case ended.StopReason == hostRestarted:

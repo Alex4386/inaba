@@ -379,13 +379,8 @@ func (s *Store) DeleteUser(ref string) error {
 		if err := tx.Where("user_id = ?", id).Delete(&Channel{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ? OR host_id IN (?)", id, tx.Model(&Host{}).Select("id").Where("owner = ?", id)).Delete(&Snooze{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("user_id = ? OR host_id IN (?)", id, tx.Model(&Host{}).Select("id").Where("owner = ?", id)).Delete(&ThreadSeen{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("user_id = ? OR host_id IN (?)", id, tx.Model(&Host{}).Select("id").Where("owner = ?", id)).Delete(&HostMember{}).Error; err != nil {
+		owned := tx.Model(&Host{}).Select("id").Where("owner = ?", id)
+		if err := deleteHostUserRows(tx, "user_id = ? OR host_id IN (?)", id, owned); err != nil {
 			return err
 		}
 		res := tx.Where("id = ?", id).Delete(&User{})
@@ -399,7 +394,6 @@ func (s *Store) DeleteUser(ref string) error {
 			return err
 		}
 		// Their personal hosts go with them, secrets included, so none can connect again.
-		owned := tx.Model(&Host{}).Select("id").Where("owner = ?", id)
 		if err := tx.Where("kind IN ? AND owner IN (?)", hostKinds, owned).Delete(&Token{}).Error; err != nil {
 			return err
 		}
@@ -571,11 +565,21 @@ func (s *Store) RemoveMember(hostID, userID string) error {
 			return ErrNotFound
 		}
 		// Their snoozes and read marks there mean nothing once they are out.
-		if err := tx.Where("host_id = ? AND user_id = ?", hostID, userID).Delete(&Snooze{}).Error; err != nil {
+		return deleteHostUserRows(tx, "host_id = ? AND user_id = ?", hostID, userID)
+	})
+}
+
+// hostUserRows are the tables of a user's rows on a host: their membership, and their
+// snoozes and read marks there. Whatever removes a user, a member or a host clears all.
+var hostUserRows = []any{&HostMember{}, &Snooze{}, &ThreadSeen{}}
+
+func deleteHostUserRows(tx *gorm.DB, query string, args ...any) error {
+	for _, table := range hostUserRows {
+		if err := tx.Where(query, args...).Delete(table).Error; err != nil {
 			return err
 		}
-		return tx.Where("host_id = ? AND user_id = ?", hostID, userID).Delete(&ThreadSeen{}).Error
-	})
+	}
+	return nil
 }
 
 func (s *Store) Host(id string) (*Host, error) {
@@ -620,13 +624,7 @@ func (s *Store) DeleteHost(id string) error {
 		if res.RowsAffected == 0 {
 			return ErrNotFound
 		}
-		if err := tx.Where("host_id = ?", id).Delete(&HostMember{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("host_id = ?", id).Delete(&Snooze{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("host_id = ?", id).Delete(&ThreadSeen{}).Error; err != nil {
+		if err := deleteHostUserRows(tx, "host_id = ?", id); err != nil {
 			return err
 		}
 		return tx.Where("kind IN ? AND owner = ?", hostKinds, id).Delete(&Token{}).Error

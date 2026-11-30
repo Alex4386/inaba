@@ -105,12 +105,9 @@ func (s *Server) hostGrants(ctx context.Context, h *store.Host, u *store.User) [
 // ownHost returns a host whose members and invites the caller looks after: as its owner, its
 // manager, or an administrator. One they cannot reach is answered as missing.
 func (s *Server) ownHost(ctx context.Context, id string) (*store.Host, error) {
-	h, err := s.store.Host(id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && s.placeOf(ctx, h) == "") {
-		return nil, connect.NewError(connect.CodeNotFound, "no host "+id)
-	}
+	h, err := s.reachable(ctx, id)
 	if err != nil {
-		return nil, internal("could not read the host", err)
+		return nil, err
 	}
 	switch s.placeOf(ctx, h) {
 	case placeOwner, placeAdmin, store.RoleManager:

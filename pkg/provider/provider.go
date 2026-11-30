@@ -105,6 +105,9 @@ type Image struct {
 	Data     []byte
 }
 
+// StopCancelled is the stop reason of a turn someone stopped on purpose, as ACP names it.
+const StopCancelled = "cancelled"
+
 type Session interface {
 	NativeSessionID() string
 	// Prompt runs one turn and returns when it ends, with the agent's stop reason.

@@ -3,7 +3,10 @@ package hostrun
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +58,43 @@ func SaveCredentials(dataPath string, c *Credentials) error {
 // HostService is the server's API for hosts signing in.
 func HostService(server string) inabav1connect.HostServiceClient {
 	return inabav1connect.NewHostServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, strings.TrimSuffix(server, "/"))))
+}
+
+// BeginLogin starts signing a host called name in at server, and answers with the
+// page to open beside the start: the CLI and the app both show the same link.
+func BeginLogin(ctx context.Context, server, name string) (*inabav1.StartHostLoginResponse, string, error) {
+	start, err := HostService(server).StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: name})
+	if err != nil {
+		return nil, "", fmt.Errorf("starting the sign-in at %s: %w", server, err)
+	}
+	// Without a public URL configured, the server names the page by its path alone.
+	link := start.VerificationUriComplete
+	if base, err := url.Parse(server); err == nil {
+		if ref, err := url.Parse(link); err == nil {
+			link = base.ResolveReference(ref).String()
+		}
+	}
+	return start, link, nil
+}
+
+// ErrSlowDown is PollLogin asked too soon: still pending, and the next ask should wait longer.
+var ErrSlowDown = errors.New("the sign-in was polled too soon")
+
+// PollLogin asks once whether the sign-in begun at server with deviceCode was approved,
+// and saves an approved one beside dataPath. A Pending answer is still waiting.
+func PollLogin(ctx context.Context, server, deviceCode, dataPath string) (*inabav1.PollHostLoginResponse, error) {
+	res, err := HostService(server).PollHostLogin(ctx, &inabav1.PollHostLoginRequest{DeviceCode: deviceCode})
+	if connect.CodeOf(err) == connect.CodeResourceExhausted {
+		return nil, ErrSlowDown
+	}
+	if err != nil || res.Pending {
+		return res, err
+	}
+	c := &Credentials{Server: server, HostID: res.Host.Id, HostName: res.Host.Name, RefreshToken: res.RefreshToken}
+	if err := SaveCredentials(dataPath, c); err != nil {
+		return nil, fmt.Errorf("saving the sign-in: %w", err)
+	}
+	return res, nil
 }
 
 // accessTokens trades the saved refresh token for access tokens, a new one shortly

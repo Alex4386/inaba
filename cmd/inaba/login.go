@@ -4,17 +4,14 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect/v2"
 	"github.com/spf13/cobra"
 
-	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/hostrun"
 )
 
@@ -68,17 +65,9 @@ func loginCommand() *cobra.Command {
 				name, _ = os.Hostname()
 			}
 			ctx := cmd.Context()
-			hosts := hostrun.HostService(server)
-			start, err := hosts.StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: name})
+			start, link, err := hostrun.BeginLogin(ctx, server, name)
 			if err != nil {
-				return fmt.Errorf("starting the sign-in at %s: %w", server, err)
-			}
-			// Without a public URL configured, the server names the page by its path alone.
-			link := start.VerificationUriComplete
-			if base, err := url.Parse(server); err == nil {
-				if ref, err := url.Parse(link); err == nil {
-					link = base.ResolveReference(ref).String()
-				}
+				return err
 			}
 			tty := isTerminal(os.Stdout)
 			st := style(tty)
@@ -124,22 +113,17 @@ func loginCommand() *cobra.Command {
 					return ctx.Err()
 				case <-time.After(interval):
 				}
-				res, err := hosts.PollHostLogin(ctx, &inabav1.PollHostLoginRequest{DeviceCode: start.DeviceCode})
-				if connect.CodeOf(err) == connect.CodeResourceExhausted {
+				res, err := hostrun.PollLogin(ctx, server, start.DeviceCode, dataPath)
+				if errors.Is(err, hostrun.ErrSlowDown) {
 					interval += time.Second
 					continue
 				}
-				if err != nil {
-					stop()
-					return err
-				}
-				if res.Pending {
+				if err == nil && res.Pending {
 					continue
 				}
 				stop()
-				c := &hostrun.Credentials{Server: server, HostID: res.Host.Id, HostName: res.Host.Name, RefreshToken: res.RefreshToken}
-				if err := hostrun.SaveCredentials(dataPath, c); err != nil {
-					return fmt.Errorf("saving the sign-in: %w", err)
+				if err != nil {
+					return err
 				}
 				kind := "yours"
 				if res.Host.Shared {

@@ -4,6 +4,8 @@ export { cn } from "cn"
 export const minPassword = 8;
 /** The most characters a host's, project's or display name has: rpc.MaxName on the Go side. */
 export const maxName = 64;
+/** Where inaba's source and releases are (selfupdate.Repo on GitHub). */
+export const repository = "https://github.com/Alex4386/inaba";
 
 /** The names a host's path goes through, whichever slashes its system writes. */
 export function pathNames(path: string): string[] {

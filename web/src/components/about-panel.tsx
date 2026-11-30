@@ -6,8 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Spinner } from "@/components/ui/spinner";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-
-const repository = "https://github.com/Alex4386/inaba";
+import { repository } from "@/lib/utils";
 
 /** What this inaba is: its version, where it comes from, its license, and the work of others it carries. */
 export function AboutPanel({ version }: { version?: string }) {

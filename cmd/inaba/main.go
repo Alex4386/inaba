@@ -5,8 +5,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
-	"log"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -121,19 +119,14 @@ func ezmodeCommand() *cobra.Command {
 }
 
 func connectCommand() *cobra.Command {
-	var logFile string
+	var logTo func() error
 	cmd := &cobra.Command{
 		Use:   "connect",
 		Short: "Connect this machine to an inaba-server and run its threads",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			if logFile != "" {
-				f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-				if err != nil {
-					return fmt.Errorf("log file: %w", err)
-				}
-				// slog's default handler writes through the log package.
-				log.SetOutput(f)
+			if err := logTo(); err != nil {
+				return err
 			}
 			slog.Info("settings", "files", settingsRead)
 			o := hostrun.Options{
@@ -161,7 +154,7 @@ func connectCommand() *cobra.Command {
 	f.String("server", "", "inaba-server URL, such as https://inaba.example.com (default: $INABA_SERVER, else the one signed in to)")
 	f.String("token", "", "this host's secret, from `inaba-server host add`; prefer $INABA_TOKEN, since others can see flags; without it, the sign-in from `inaba login` is used")
 	f.String("listen", "", "also serve the API here with every permission and no sign-in, for local development; loopback addresses only, such as 127.0.0.1:8081")
-	f.StringVar(&logFile, "log-file", "", "append the log to this file instead of writing it to the terminal, for where there is none to see it")
+	logTo = ezmode.LogFileFlag(cmd)
 	return cmd
 }
 

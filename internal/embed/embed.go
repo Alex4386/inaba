@@ -9,14 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -44,7 +42,7 @@ type login struct{ server, dataDir string }
 // lockPath is the machine's host lock; tests hold their own instead.
 var lockPath = config.Host.LockPath
 
-func dataPath(dir string) string { return filepath.Join(dir, "inaba.db") }
+func dataPath(dir string) string { return filepath.Join(dir, config.Host.DB) }
 
 func (l *Lib) set(change func(*inabav1.EmbedStatus)) {
 	l.mu.Lock()
@@ -196,16 +194,9 @@ func (l *Lib) LoginBegin(ctx context.Context, request []byte) ([]byte, error) {
 	if name == "" {
 		name, _ = os.Hostname()
 	}
-	start, err := hostrun.HostService(req.Server).StartHostLogin(ctx, &inabav1.StartHostLoginRequest{Name: name})
+	start, link, err := hostrun.BeginLogin(ctx, req.Server, name)
 	if err != nil {
-		return nil, fmt.Errorf("starting the sign-in at %s: %w", req.Server, err)
-	}
-	// Without a public URL configured, the server names the page by its path alone.
-	link := start.VerificationUriComplete
-	if base, err := url.Parse(req.Server); err == nil {
-		if ref, err := url.Parse(link); err == nil {
-			link = base.ResolveReference(ref).String()
-		}
+		return nil, err
 	}
 	l.mu.Lock()
 	if l.logins == nil {
@@ -228,20 +219,13 @@ func (l *Lib) LoginPoll(ctx context.Context, deviceCode string) ([]byte, error) 
 	if !ok {
 		return nil, errors.New("no sign-in under way with that code; begin one first")
 	}
-	res, err := hostrun.HostService(lg.server).PollHostLogin(ctx, &inabav1.PollHostLoginRequest{DeviceCode: deviceCode})
+	res, err := hostrun.PollLogin(ctx, lg.server, deviceCode, dataPath(lg.dataDir))
 	// Asked too soon: still waiting.
-	if connect.CodeOf(err) == connect.CodeResourceExhausted || err == nil && res.Pending {
+	if errors.Is(err, hostrun.ErrSlowDown) || err == nil && res.Pending {
 		return proto.Marshal(&inabav1.EmbedLoginResult{Pending: true})
 	}
 	if err != nil {
 		return nil, err
-	}
-	if err := os.MkdirAll(lg.dataDir, 0o700); err != nil {
-		return nil, err
-	}
-	c := &hostrun.Credentials{Server: lg.server, HostID: res.Host.Id, HostName: res.Host.Name, RefreshToken: res.RefreshToken}
-	if err := hostrun.SaveCredentials(dataPath(lg.dataDir), c); err != nil {
-		return nil, fmt.Errorf("saving the sign-in: %w", err)
 	}
 	l.mu.Lock()
 	delete(l.logins, deviceCode)

@@ -8303,6 +8303,11 @@ components:
                 inaba_version:
                     type: string
                     description: The version of inaba the host runs.
+                update_channel:
+                    type: string
+                    description: |-
+                        The update channel that version came from, as UpgradeHostRequest names it; the host
+                         reads its own version, so no client has to know how.
         TelegramChannel:
             type: object
             properties:
@@ -8538,7 +8543,9 @@ components:
             properties:
                 stop_reason:
                     type: string
-                    description: The provider's own stop reason, such as end_turn or cancelled.
+                    description: |-
+                        The provider's own stop reason, such as end_turn or cancelled, or host_restarted, the
+                         host's own for a turn its restart cut short (internal/host's hostRestarted).
                 error:
                     type: string
                     description: Set when the turn failed.

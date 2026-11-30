@@ -75,9 +75,6 @@ func (s *service) start() { go s.schedule() }
 
 func (s *service) stop() { s.close() }
 
-// automationLabel marks a thread an automation started, with the automation's id.
-const automationLabel = "automation"
-
 func randomID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
@@ -412,7 +409,7 @@ func (s *service) runAutomation(id, trigger string, payload []byte) (*inabav1.Au
 		var th *inabav1.Thread
 		if th, err = s.threads.CreateThread(ctx, create); err == nil {
 			run.ThreadId = th.Id
-			err = s.threads.SetLabel(th.Id, automationLabel, a.Id)
+			err = s.threads.SetLabel(th.Id, module.AutomationLabel, a.Id)
 		}
 	}
 	if err == nil {

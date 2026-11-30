@@ -128,7 +128,8 @@ export function apply(log: Log, event: Event): Log {
       const i = items.findLastIndex((it) => it.type === "turn");
       if (i >= 0) items[i] = { ...(items[i] as Extract<Item, { type: "turn" }>), endedAt: millis(event) };
       if (p.value.error) items.push({ type: "error", text: p.value.error, at: millis(event) });
-      // Cut short by the host's restart and going on: the next turn says so.
+      // Cut short by the host's restart and going on: the next turn says so. The reasons are
+      // the ones TurnEnded.stopReason documents.
       else if (p.value.stopReason && p.value.stopReason !== "end_turn" && p.value.stopReason !== "host_restarted") items.push({ type: "note", key: "chat.turnEnded", values: { reason: p.value.stopReason } });
       break;
     }

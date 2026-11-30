@@ -47,9 +47,8 @@ func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (
 	}
 	// Only a host the caller can use: someone else's personal host shows no one, and takes no one.
 	if req.HostId != "" {
-		h, err := s.store.Host(req.HostId)
-		if err != nil || s.placeOf(ctx, h) == "" {
-			return nil, connect.NewError(connect.CodeNotFound, "no host "+req.HostId)
+		if _, err := s.reachable(ctx, req.HostId); err != nil {
+			return nil, err
 		}
 	}
 	now := time.Now()

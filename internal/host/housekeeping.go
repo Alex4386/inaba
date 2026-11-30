@@ -145,10 +145,8 @@ func (h *Host) housekeeping(ctx context.Context) *inabav1.Housekeeping {
 		}
 		seen[strings.TrimSpace(common)] = true
 		s := &inabav1.Housekeeping_Snapshots{Repository: dir}
-		out, _ := git(ctx, dir, "for-each-ref", "--format=%(refname)", checkpointRefs)
-		for _, ref := range strings.Fields(out) {
+		for _, id := range snapshotRefThreads(ctx, dir) {
 			s.Refs++
-			id, _, _ := strings.Cut(strings.TrimPrefix(ref, checkpointRefs), "/")
 			if byID[id] == nil {
 				s.LeftoverRefs++
 			}
@@ -160,13 +158,23 @@ func (h *Host) housekeeping(ctx context.Context) *inabav1.Housekeeping {
 	return res
 }
 
-// snapshotThreads lists the threads a repository keeps snapshots for.
-func snapshotThreads(ctx context.Context, dir string) []string {
+// snapshotRefThreads names the thread of each snapshot ref a repository keeps, one per
+// ref, so the panel's count and CleanUp read the ref layout the same way.
+func snapshotRefThreads(ctx context.Context, dir string) []string {
 	out, _ := git(ctx, dir, "for-each-ref", "--format=%(refname)", checkpointRefs)
-	seen := map[string]bool{}
 	var ids []string
 	for _, ref := range strings.Fields(out) {
 		id, _, _ := strings.Cut(strings.TrimPrefix(ref, checkpointRefs), "/")
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// snapshotThreads lists the threads a repository keeps snapshots for.
+func snapshotThreads(ctx context.Context, dir string) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, id := range snapshotRefThreads(ctx, dir) {
 		if !seen[id] {
 			seen[id] = true
 			ids = append(ids, id)

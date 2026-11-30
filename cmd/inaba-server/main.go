@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -113,12 +112,17 @@ var (
 
 func socketPath() string { return socketFile }
 
+// defaults are the settings nothing else gives; serve's flags show them as theirs.
+var defaults = func() settings {
+	d := settings{Listen: ":8080", STUNListen: ":3478"}
+	d.OIDC.Name = "SSO"
+	d.OIDC.EmailVerifiedRequired = true
+	return d
+}()
+
 // loadSettings fills cfg, dataPath and socketFile: defaults < file < systemd
 // credential < INABA_ environment < flags given on the command line.
 func loadSettings(cmd *cobra.Command) error {
-	defaults := settings{Listen: ":8080", STUNListen: ":3478"}
-	defaults.OIDC.Name = "SSO"
-	defaults.OIDC.EmailVerifiedRequired = true
 	files, err := config.Server.Files(configFlag)
 	if err != nil {
 		return err
@@ -208,19 +212,14 @@ func ezmodeCommand() *cobra.Command {
 }
 
 func serveCommand() *cobra.Command {
-	var logFile string
+	var logTo func() error
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the web UI and API, and accept hosts",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if logFile != "" {
-				f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-				if err != nil {
-					return fmt.Errorf("log file: %w", err)
-				}
-				// slog's default handler writes through the log package.
-				log.SetOutput(f)
+			if err := logTo(); err != nil {
+				return err
 			}
 			listen, stunListen := cfg.Listen, cfg.STUNListen
 			if !cfg.STUNEnable {
@@ -301,25 +300,25 @@ func serveCommand() *cobra.Command {
 			return nil
 		},
 	}
-	// The defaults shown match loadSettings'; only flags actually given override the file and environment.
+	// The defaults shown are loadSettings'; only flags actually given override the file and environment.
 	f := cmd.Flags()
-	f.String("listen", ":8080", "address to serve on")
-	f.StringVar(&logFile, "log-file", "", "append the log to this file instead of writing it to the terminal, for where there is none to see it")
+	f.String("listen", defaults.Listen, "address to serve on")
+	logTo = ezmode.LogFileFlag(cmd)
 	f.String("public-url", "", "URL browsers use to reach this server, such as https://inaba.example.com")
 	f.StringSlice("ice-url", nil, "STUN URL for direct connections, such as stun:stun.example.com:3478; repeatable")
 	f.Bool("stun-enable", false, "run the built-in STUN server and offer it to browsers and hosts; its UDP port must be reachable from outside")
-	f.String("stun-listen", ":3478", "UDP address of the built-in STUN server, with --stun-enable")
+	f.String("stun-listen", defaults.STUNListen, "UDP address of the built-in STUN server, with --stun-enable")
 	f.String("oidc-issuer", "", "OIDC issuer URL; enables OIDC sign-in. Anyone the identity provider accepts gets an account, and shared hosts are open to every account unless made members-only, so limit who the provider lets in")
 	f.String("oidc-client-id", "", "OIDC client id")
 	f.String("oidc-client-secret", "", "OIDC client secret; prefer $INABA_OIDC__CLIENT_SECRET or a systemd credential, since others can see flags")
-	f.String("oidc-name", "SSO", "what the sign-in button calls the OIDC provider")
+	f.String("oidc-name", defaults.OIDC.Name, "what the sign-in button calls the OIDC provider")
 	f.StringSlice("oidc-scope", nil, "OIDC scope to ask for besides openid (default: profile, email); repeatable")
 	f.StringToString("oidc-extra-param", nil, "extra parameter for the provider's sign-in URL, such as hd=example.com; repeatable")
 	f.StringSlice("oidc-allowed-domain", nil, "email domain that may sign in through OIDC; repeatable")
 	f.StringSlice("oidc-allowed-user", nil, "email address that may sign in through OIDC; repeatable")
 	f.StringSlice("oidc-allowed-group", nil, "group whose members may sign in through OIDC; repeatable")
 	f.String("oidc-groups-claim", "", "ID token claim listing the user's groups (default: groups)")
-	f.Bool("oidc-email-verified-required", true, "email rules match only addresses the provider marked verified")
+	f.Bool("oidc-email-verified-required", defaults.OIDC.EmailVerifiedRequired, "email rules match only addresses the provider marked verified")
 	f.StringSlice("oidc-admin-group", nil, "group whose members are administrators; when set, the provider decides who is one; repeatable")
 	f.StringSlice("trusted-proxy", nil, "reverse proxy, as a CIDR or address, whose X-Forwarded-For says who the client is; repeatable")
 	f.StringSlice("frame-ancestor", nil, "page allowed to show the UI in a frame, as a CSP frame-ancestors source (default: 'self'); repeatable")
