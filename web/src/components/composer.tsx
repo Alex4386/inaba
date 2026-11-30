@@ -310,9 +310,10 @@ export function Composer({
 
   return (
     <div className="relative" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-      {offered && (
+      {/* The first is the placeholder already; the others, if any, are offered here. */}
+      {offered && offered.length > 1 && (
         <div className="flex flex-wrap gap-1.5 px-1 pb-2" aria-label={t("chat.suggestions")}>
-          {offered.map((p) => (
+          {offered.slice(1).map((p) => (
             <Button
               key={p}
               type="button"
