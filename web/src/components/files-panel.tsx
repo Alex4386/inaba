@@ -22,9 +22,8 @@ import { cn } from "@/lib/utils";
 const TREE_KEY = "inaba.files.tree";
 
 /** A file of the thread's folder whole, through the server: saved as a download, or a picture shown with inline. */
-// The server relays a host's REST routes under /v1/hosts/{id}/, as the host's /v1/.
 const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) =>
-  `/v1/hosts/${link.hostId}/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`;
+  link.relayed(`/v1/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`);
 // Pictures the host's raw route shows inline, by name; it still checks the bytes before it does.
 const RASTER = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
 const loadCodeEditor = () => import("@/components/code-editor");

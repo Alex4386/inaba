@@ -50,7 +50,7 @@ import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
 import { useMarkSeen } from "@/lib/seen";
-import type { HostLink } from "./api";
+import { type HostLink, presence } from "./api";
 import {
   type Attachment,
   type Event,
@@ -77,9 +77,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 import { WhereCard } from "@/components/where-card";
 import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
-import { type Host, PresenceService } from "./gen/inaba/v1/server_pb";
-import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
+import type { Host } from "./gen/inaba/v1/server_pb";
 import { FilesPanel } from "@/components/files-panel";
 import { BrowserPanel } from "@/modules/browser/BrowserPanel";
 import { DesktopPanel } from "@/modules/desktop/DesktopPanel";
@@ -1228,8 +1226,6 @@ function SidePanel({
   );
 }
 
-const presenceRpc = createClient(PresenceService, createConnectTransport({ baseUrl: location.origin }));
-
 /**
  * Whether the side chat holds the driver seat of its own thread. It is there under a client id of its own, so
  * presence sees the pane like any browser on the fork: whoever else opens the fork finds it there and watches.
@@ -1242,7 +1238,7 @@ function useSideSeat(hostId: string, threadId: string, stealth: boolean) {
     // Read at each beat: a duplicated tab may take a new CLIENT just after start.
     const client = () => `${CLIENT}.side`;
     const beat = (ask: { take?: boolean; release?: boolean } = {}) =>
-      presenceRpc.heartbeat({ clientId: client(), hostId, threadId, projectId: "", visible: document.visibilityState === "visible", ...ask });
+      presence.heartbeat({ clientId: client(), hostId, threadId, projectId: "", visible: document.visibilityState === "visible", ...ask });
     const tick = () =>
       beat()
         .then(async (r) => {

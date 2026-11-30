@@ -2,7 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { BotIcon, LoaderCircleIcon, SquareTerminalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { HostLink } from "@/api";
-import { ProjectIcon, threadName, threadState, threadWorking, timeAgo } from "@/components/project-tree";
+import { newest, ProjectIcon, threadName, threadState, threadWorking, timeAgo } from "@/components/project-tree";
 import { ProjectSchema, type Thread, ThreadMode, ThreadSchema, ThreadStatus } from "@/gen/inaba/v1/host_pb";
 import { cached } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
@@ -21,10 +21,7 @@ export function RecentThreads({ link, onOpen, projectId, className }: { link: Ho
   // Read again now and then, while it is shown, so a thread at work elsewhere moves up.
   useEffect(() => poll(() => link.threads.listThreads({}).then((r) => setThreads(r.threads)), 15_000), [link]);
   const when = (th: Thread) => (th.updatedAt ? timestampDate(th.updatedAt).getTime() : 0);
-  const recent = threads
-    .filter((th) => !th.labels.archived && (projectId === undefined || th.projectId === projectId))
-    .toSorted((a, b) => when(b) - when(a))
-    .slice(0, SHOWN);
+  const recent = newest(threads.filter((th) => !th.labels.archived && (projectId === undefined || th.projectId === projectId))).slice(0, SHOWN);
   if (recent.length === 0) return null;
   return (
     <section className={cn("w-full max-w-md text-left", className)}>

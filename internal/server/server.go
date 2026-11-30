@@ -3,6 +3,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -26,7 +27,10 @@ import (
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/time/rate"
+	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -285,15 +289,32 @@ const (
 
 // Paths that work without signing in. Everything else under an API prefix needs it;
 // the web UI's own files do not, since the sign-in page is one of them.
-var public = []string{
-	"/v1/config", "/v1/auth/login", "/v1/auth/onboard",
+var public = withREST(
 	inabav1connect.AuthServiceGetConfigProcedure, inabav1connect.AuthServiceLoginProcedure, inabav1connect.AuthServiceOnboardProcedure,
 	// A machine signing in as a host has no account; it holds a device code or a refresh token.
-	"/v1/host-logins", "/v1/host-logins/poll", "/v1/host-tokens",
 	inabav1connect.HostServiceStartHostLoginProcedure, inabav1connect.HostServicePollHostLoginProcedure, inabav1connect.HostServiceRefreshHostTokenProcedure,
 	// Signing in with a passkey starts without an account.
-	"/v1/auth/passkey/begin", "/v1/auth/passkey",
 	inabav1connect.AuthServiceBeginPasskeyLoginProcedure, inabav1connect.AuthServiceFinishPasskeyLoginProcedure,
+)
+
+// withREST adds each Connect procedure's REST path, read from its google.api.http option, so a
+// path changed in the proto moves the REST route and its way past sign-in together.
+func withREST(procedures ...string) []string {
+	paths := slices.Clone(procedures)
+	for _, p := range procedures {
+		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", ".")))
+		if err != nil {
+			panic(fmt.Sprintf("public procedure %s: %v", p, err))
+		}
+		rule, _ := proto.GetExtension(d.(protoreflect.MethodDescriptor).Options(), annotations.E_Http).(*annotations.HttpRule)
+		path := cmp.Or(rule.GetGet(), rule.GetPost(), rule.GetPut(), rule.GetPatch(), rule.GetDelete())
+		// public matches whole paths, so a templated one could never match.
+		if path == "" || strings.Contains(path, "{") {
+			panic(fmt.Sprintf("public procedure %s has no fixed REST path", p))
+		}
+		paths = append(paths, path)
+	}
+	return paths
 }
 
 // isAPI reports whether a path belongs to the server's own API, REST or Connect.

@@ -2,7 +2,7 @@ import { ArchiveIcon, BotIcon, CircleAlertIcon, MoreHorizontalIcon, PinIcon, Plu
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { HostLink } from "@/api";
 import { ProjectMenuItems, ThreadMenuItems, useProjectDialogs, useThreadDialogs } from "@/components/entity-menus";
-import { ProjectIcon, SnoozedMark, threadFailed, threadName, threadState, timeAgo } from "@/components/project-tree";
+import { newest, pinnedFirst, ProjectIcon, SnoozedMark, threadFailed, threadName, threadState, timeAgo } from "@/components/project-tree";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -207,10 +207,8 @@ export function ProjectThreadsPage({
   const [filter, setFilter] = useState("");
   const project = projects?.find((p) => p.id === projectId);
   const q = filter.trim().toLowerCase();
-  const listed = threads
-    .filter((th) => th.projectId === projectId && (!q || threadName(th).toLowerCase().includes(q)))
-    // Pinned first, as in the sidebar; then newest first.
-    .sort((a, b) => Number(Boolean(b.labels.pinned)) - Number(Boolean(a.labels.pinned)) || Number((b.updatedAt?.seconds ?? 0n) - (a.updatedAt?.seconds ?? 0n)));
+  // Pinned first, then newest first, as in the sidebar.
+  const listed = pinnedFirst(newest(threads.filter((th) => th.projectId === projectId && (!q || threadName(th).toLowerCase().includes(q)))));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader>

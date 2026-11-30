@@ -59,10 +59,13 @@ export function landed<D extends DescMessage>(hostId: string, key: string, schem
 const ms = (ts?: { seconds: bigint; nanos: number }) => (ts ? Number(ts.seconds) * 1000 + ts.nanos / 1e6 : 0);
 
 /**
- * Threads last active first, by id where that was the same moment: the host lists them from a
- * map, so without this the cached list and the live one draw in different orders.
+ * Threads last active first, by id where that was the same moment: every thread list and the
+ * cached one use this, so they all draw in one order; the host lists them by when they were made.
  */
 export const newest = (threads: Thread[]) => threads.toSorted((a, b) => ms(b.updatedAt ?? b.createdAt) - ms(a.updatedAt ?? a.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+/** Pinned threads first, for everyone, each part keeping the order it came in. */
+export const pinnedFirst = (threads: Thread[]) => [...threads.filter((th) => th.labels.pinned), ...threads.filter((th) => !th.labels.pinned)];
 
 export type ProjectSort = "recent" | "name" | "created";
 const SORT_KEY = "inaba.projectSort";
@@ -468,8 +471,7 @@ export function ProjectTree({
                   {/* Indented on the left only, so a thread keeps the full width to the right. */}
                   <SidebarMenuSub className="mr-0 pr-0">
                     {listedThreads.length === 0 && <li className="text-muted-foreground px-2 py-1 text-xs">{t("project.noThreads")}</li>}
-                    {/* Pinned threads first, for everyone; otherwise as the host lists them. */}
-                    {[...listedThreads.filter((th) => th.labels.pinned), ...listedThreads.filter((th) => !th.labels.pinned)].map((th) => (
+                    {pinnedFirst(listedThreads).map((th) => (
                       <ThreadRow
                         key={th.id}
                         thread={th}

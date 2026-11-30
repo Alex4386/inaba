@@ -55,6 +55,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
   event.waitUntil(
     (event.newSubscription ? Promise.resolve(event.newSubscription) : self.registration.pushManager.subscribe(options)).then((sub) => {
       const json = sub.toJSON();
+      // Typed out: the worker is served as is, outside the bundle, so the generated NotificationService is out of reach.
       return fetch("/inaba.v1.NotificationService/RegisterDevice", {
         method: "POST",
         credentials: "include",

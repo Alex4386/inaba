@@ -1,24 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { createClient } from "@connectrpc/connect";
+import { create, toJsonString } from "@bufbuild/protobuf";
 import { EyeIcon } from "lucide-react";
-import { createConnectTransport } from "@connectrpc/connect-web";
+import { presence } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { type Presence, PresenceService } from "@/gen/inaba/v1/server_pb";
+import { HeartbeatRequestSchema, type Presence, PresenceService } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
 import { closeNotifications } from "@/lib/push";
 import { cn } from "@/lib/utils";
 
-const presence = createClient(PresenceService, createConnectTransport({ baseUrl: location.origin }));
+// The hidden-tab heartbeat goes out by hand with keepalive, which the Connect client cannot ask for.
+const HEARTBEAT_PATH = `/${PresenceService.typeName}/${PresenceService.method.heartbeat.name}`;
+
+// The tab id's sessionStorage key, and the channel duplicated tabs settle it on.
+const CLIENT_KEY = "inaba.client";
 
 /** This tab's own id, so one person in two tabs counts as two places; kept across reloads, so a reloaded tab keeps its driver seat. */
 function clientId() {
   try {
-    let id = sessionStorage.getItem("inaba.client");
+    let id = sessionStorage.getItem(CLIENT_KEY);
     if (!id) {
       id = crypto.randomUUID();
-      sessionStorage.setItem("inaba.client", id);
+      sessionStorage.setItem(CLIENT_KEY, id);
     }
     return id;
   } catch {
@@ -35,13 +39,13 @@ const PROBE_MS = 150;
 const ready = new Promise<void>((resolve) => {
   let probing = true;
   try {
-    const channel = new BroadcastChannel("inaba.client");
+    const channel = new BroadcastChannel(CLIENT_KEY);
     channel.onmessage = (e: MessageEvent<{ ask?: string; mine?: string }>) => {
       if (e.data.ask === CLIENT) channel.postMessage({ mine: CLIENT });
       else if (probing && e.data.mine === CLIENT) {
         CLIENT = crypto.randomUUID();
         try {
-          sessionStorage.setItem("inaba.client", CLIENT);
+          sessionStorage.setItem(CLIENT_KEY, CLIENT);
         } catch {
           // This tab keeps the new id for as long as it is open.
         }
@@ -95,10 +99,11 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
       return;
     }
     let live = true;
+    // Where this tab is, as both the beat and the hidden-tab notice say it; read at each call, as CLIENT may change after start.
+    const place = (visible: boolean) => ({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", visible });
     const beat = (ask: Ask = {}) => {
       const sentAt = performance.now();
-      const visible = document.visibilityState === "visible";
-      return presence.heartbeat({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", visible, ...ask }).then(
+      return presence.heartbeat({ ...place(document.visibilityState === "visible"), ...ask }).then(
         (r) => {
           if (!live) return undefined;
           const next = { driver: r.driver, sentAt };
@@ -125,8 +130,8 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
         if (threadId) void closeNotifications(threadId).catch(() => {});
         return;
       }
-      const body = JSON.stringify({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", visible: false });
-      void fetch("/inaba.v1.PresenceService/Heartbeat", { method: "POST", keepalive: true, credentials: "include", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
+      const body = toJsonString(HeartbeatRequestSchema, create(HeartbeatRequestSchema, place(false)));
+      void fetch(HEARTBEAT_PATH, { method: "POST", keepalive: true, credentials: "include", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
     };
     if (threadId && document.visibilityState === "visible") void closeNotifications(threadId).catch(() => {});
     document.addEventListener("visibilitychange", shown);

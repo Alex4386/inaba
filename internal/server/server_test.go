@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -271,5 +272,14 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	}
 	if code, _ := postJSON(t, browser, srv.URL+"/v1/tokens", "", map[string]string{"name": "x"}); code != http.StatusUnauthorized {
 		t.Fatalf("session still valid after logout: %d", code)
+	}
+}
+
+// The REST paths that skip sign-in come from the proto; these are the ones it gives today.
+func TestPublicHasRESTPaths(t *testing.T) {
+	for _, p := range []string{"/v1/config", "/v1/auth/login", "/v1/auth/onboard", "/v1/host-logins", "/v1/host-logins/poll", "/v1/host-tokens", "/v1/auth/passkey/begin", "/v1/auth/passkey"} {
+		if !slices.Contains(public, p) {
+			t.Errorf("public lacks %s: %v", p, public)
+		}
 	}
 }

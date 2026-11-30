@@ -1,14 +1,10 @@
-import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Thread } from "@/gen/inaba/v1/host_pb";
-import { PresenceService } from "@/gen/inaba/v1/server_pb";
+import { presence } from "@/api";
 
 // What the user last saw of each thread, as the seq of the newest event on screen. The server keeps
 // the marks per account; this module loads them once per host and keeps them current locally, so the
 // sidebar and the open thread share one copy.
-
-const presence = createClient(PresenceService, createConnectTransport({ baseUrl: location.origin }));
 
 // Host id to thread id to seq. A host is missing until its marks have loaded.
 const marks = new Map<string, Map<string, bigint>>();

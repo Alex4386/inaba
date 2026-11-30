@@ -10,13 +10,14 @@ import { FileService } from "./gen/inaba/v1/files_pb";
 import { ShellService } from "./gen/inaba/v1/shell_pb";
 import { HostTerminalService } from "./gen/inaba/v1/terminal_pb";
 import { GitService, HousekeepingService, ModuleService, PeerService, ProjectService, TerminalService, ThreadService } from "./gen/inaba/v1/host_pb";
-import { AdminService, AuthService, HostService, NotificationService } from "./gen/inaba/v1/server_pb";
+import { AdminService, AuthService, HostService, NotificationService, PresenceService } from "./gen/inaba/v1/server_pb";
 
 const serverTransport = createConnectTransport({ baseUrl: location.origin });
 export const auth = createClient(AuthService, serverTransport);
 export const hosts = createClient(HostService, serverTransport);
 export const admin = createClient(AdminService, serverTransport);
 export const notifications = createClient(NotificationService, serverTransport);
+export const presence = createClient(PresenceService, serverTransport);
 
 /** A service of any host, through the server's relay: the admin panel and host settings reach hosts other than the one in use. */
 export const onHost = <T extends DescService>(hostId: string, service: T) =>
@@ -302,7 +303,8 @@ export class HostLink {
     return ws as HostSocket;
   }
 
-  private relayed(path: string) {
+  /** The relay's URL for one of the host's own paths, for what must be a plain URL (a download link, a picture). */
+  relayed(path: string) {
     return `/v1/hosts/${this.hostId}/${path.replace(/^\/v1\//, "")}`;
   }
 

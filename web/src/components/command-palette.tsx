@@ -3,7 +3,7 @@ import { ArrowLeftIcon, BotIcon, CornerLeftUpIcon, FolderGit2Icon, FolderIcon, F
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
-import { ProjectIcon, landed, threadName, threadState } from "@/components/project-tree";
+import { ProjectIcon, landed, newest, threadName, threadState } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { HostAvatar, hostSubtitle } from "@/components/host-icon";
@@ -85,7 +85,7 @@ export function CommandPalette({
     // What the sidebar last had shows at once; each list is replaced as the host answers.
     setThreads(cached(link.hostId, "threads", ThreadSchema) ?? []);
     setProjects(cached(link.hostId, "projects", ProjectSchema) ?? []);
-    link.threads.listThreads({}).then((r) => setThreads(landed(link.hostId, "threads", ThreadSchema, r.threads)), showError);
+    link.threads.listThreads({}).then((r) => setThreads(landed(link.hostId, "threads", ThreadSchema, newest(r.threads))), showError);
     link.projects.listProjects({}).then((r) => setProjects(landed(link.hostId, "projects", ProjectSchema, r.projects)), showError);
     setTerminals([]);
     if (terminalsOn) link.hostTerminals.listHostTerminals({}).then((r) => setTerminals(r.terminals), () => {});
