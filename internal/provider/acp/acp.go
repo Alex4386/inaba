@@ -641,7 +641,7 @@ func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.
 	if err != nil {
 		return sdk.CreateElicitationResponse{}, err
 	}
-	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: f.Message, Schema: schema}}})
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: f.Message, Schema: schema, ToolCallId: scopedCall(f.Session)}}})
 	var a answer
 	select {
 	case a = <-ch:
@@ -674,13 +674,21 @@ func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.
 	return res, nil
 }
 
+// scopedCall is the tool call an elicitation belongs to, or "".
+func scopedCall(scope *sdk.ElicitationSessionScope) string {
+	if scope == nil || scope.ToolCallId == nil {
+		return ""
+	}
+	return string(*scope.ToolCallId)
+}
+
 // onURL asks the person to open a page, as a FormRequest with its URL; accepting is their opening it.
 func (s *session) onURL(ctx context.Context, u sdk.CreateElicitationUrl) (sdk.CreateElicitationResponse, error) {
 	if p, err := url.Parse(u.Url); err != nil || (p.Scheme != "https" && p.Scheme != "http") {
 		return sdk.CreateElicitationResponse{}, sdk.NewInvalidParams("only http and https pages are opened")
 	}
 	id, ch := s.await()
-	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: u.Message, Url: u.Url}}})
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{RequestId: id, Message: u.Message, Url: u.Url, ToolCallId: scopedCall(u.Session)}}})
 	var a answer
 	select {
 	case a = <-ch:

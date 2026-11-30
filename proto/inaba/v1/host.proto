@@ -442,6 +442,8 @@ message FormRequest {
   // Instead of a form, a page to open, such as an MCP server's sign-in; accepting means
   // the person opens it, and the page carries on from there.
   string url = 4;
+  // The tool call that asks, such as Claude's AskUserQuestion, which the form stands in for.
+  string tool_call_id = 5;
 }
 
 message TurnStarted {}

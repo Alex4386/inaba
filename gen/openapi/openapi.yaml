@@ -6425,6 +6425,9 @@ components:
                     description: |-
                         Instead of a form, a page to open, such as an MCP server's sign-in; accepting means
                          the person opens it, and the page carries on from there.
+                tool_call_id:
+                    type: string
+                    description: The tool call that asks, such as Claude's AskUserQuestion, which the form stands in for.
             description: |-
                 The agent asks the person to fill in a form, such as its questions with options to pick
                  (an ACP form elicitation). Answered with Respond: option_id accept with content, decline,

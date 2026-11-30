@@ -21,7 +21,7 @@ export type Item =
   | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[] }
   | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string }
   /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled. */
-  | { type: "form"; requestId: string; message: string; schema: JsonObject; url?: string; answer?: string; content?: JsonObject }
+  | { type: "form"; requestId: string; message: string; schema: JsonObject; url?: string; answer?: string; content?: JsonObject; toolId?: string }
   | { type: "raw"; method: string; json: string }
   // What a turn changed in the folder, as the two snapshots around it.
   | { type: "changes"; before: string; after: string; files: number; additions: number; deletions: number }
@@ -87,6 +87,8 @@ export function apply(log: Log, event: Event): Log {
       break;
     }
     case "toolCall": {
+      // A tool that asks through a form, such as AskUserQuestion, shows as the form alone.
+      if (items.some((it) => it.type === "form" && it.toolId === p.value.id)) break;
       // A late update to a tool whose call is above where the log begins: it shows once that is read in.
       if (partial && !p.value.title && !items.some((it) => it.type === "tool" && it.id === p.value.id)) break;
       // Late updates to a tool from an ended turn stay with it; only a new tool continues.
@@ -111,9 +113,21 @@ export function apply(log: Log, event: Event): Log {
     case "permissionRequest":
       items.push({ type: "permission", requestId: p.value.requestId, title: p.value.title, options: p.value.options });
       break;
-    case "formRequest":
-      items.push({ type: "form", requestId: p.value.requestId, message: p.value.message, schema: p.value.schema ?? {}, url: p.value.url || undefined });
+    case "formRequest": {
+      const form: Item = {
+        type: "form",
+        requestId: p.value.requestId,
+        message: p.value.message,
+        schema: p.value.schema ?? {},
+        url: p.value.url || undefined,
+        ...(p.value.toolCallId ? { toolId: p.value.toolCallId } : {}),
+      };
+      // In place of the tool that asks, so the question is shown once, where it was asked.
+      const i = p.value.toolCallId ? items.findIndex((it) => it.type === "tool" && it.id === p.value.toolCallId) : -1;
+      if (i >= 0) items[i] = form;
+      else items.push(form);
       break;
+    }
     case "permissionResolved": {
       const i = items.findIndex((it) => (it.type === "permission" || it.type === "form") && it.requestId === p.value.requestId);
       const it = items[i];

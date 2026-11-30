@@ -64,6 +64,25 @@ export function hostOf(url: string) {
 
 const shown = (v: JsonValue | undefined) => (Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v));
 
+// The free-text "Other" box Claude's AskUserQuestion puts after each question, question_<n>_custom.
+const customSuffix = "_custom";
+
+/**
+ * Each question of an answered form with what was answered to it. A question's own "Other" box
+ * counts toward its answer, not as a question; a lone question is the form's message, as the agent
+ * sends it, and one of several is its description when it is a pick (the header is its title).
+ */
+export function answeredPairs(message: string, fields: Prop[], content: JsonObject | undefined): { question: string; answer: string }[] {
+  const keys = new Set(fields.map((f) => f.key));
+  const asked = fields.filter((f) => !(f.key.endsWith(customSuffix) && keys.has(f.key.slice(0, -customSuffix.length))));
+  return asked.flatMap((f) => {
+    const answer = [shown(content?.[f.key]), shown(content?.[f.key + customSuffix])].filter(Boolean).join(", ");
+    if (!answer) return [];
+    const question = (asked.length === 1 && message) || (f.choices && f.description) || f.title || f.description || f.key;
+    return [{ question, answer }];
+  });
+}
+
 /** A form the agent asks the person to fill in, such as Claude's AskUserQuestion; once answered, what was answered. */
 export function FormRequestView({
   item,
@@ -89,7 +108,7 @@ export function FormRequestView({
         <MessageCircleQuestionIcon />
       </span>
       <div className="min-w-0 flex-1">
-        <span className="wrap-anywhere">{item.message}</span>
+        {!(answered && item.answer === "accept" && item.url === undefined) && <span className="wrap-anywhere">{item.message}</span>}
         {item.url !== undefined ? (
           answered ? (
             <span className="ml-2 text-xs">· {item.answer === "accept" ? t("form.opened") : item.answer === "decline" ? t("form.skipped") : t("chat.cancelled")}</span>
@@ -115,16 +134,7 @@ export function FormRequestView({
           )
         ) : answered ? (
           item.answer === "accept" ? (
-            <ul className="mt-0.5 text-xs">
-              {fields.map((f) => {
-                const v = shown(item.content?.[f.key]);
-                return v ? (
-                  <li key={f.key} className="wrap-anywhere">
-                    {f.title ?? f.description ?? f.key}: <span className="text-foreground">{v}</span>
-                  </li>
-                ) : null;
-              })}
-            </ul>
+            <AnsweredForm pairs={answeredPairs(item.message, fields, item.content)} fallback={item.message} />
           ) : (
             <span className="ml-2 text-xs">· {item.answer === "decline" ? t("form.skipped") : t("chat.cancelled")}</span>
           )
@@ -219,5 +229,32 @@ export function FormRequestView({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * An answered form, as one line of the questions and what was answered, that opens to each question
+ * with its answer under it.
+ */
+function AnsweredForm({ pairs, fallback }: { pairs: { question: string; answer: string }[]; fallback: string }) {
+  const [open, setOpen] = useState(false);
+  if (pairs.length === 0) return <span className="wrap-anywhere">{fallback}</span>;
+  return (
+    <>
+      <button type="button" aria-expanded={open} className="flex w-full min-w-0 items-baseline gap-2 text-left" onClick={() => setOpen((o) => !o)}>
+        <span className="min-w-0 shrink truncate">{pairs.map((p) => p.question).join(" · ")}</span>
+        <span className="text-foreground min-w-0 shrink-[2] truncate">{pairs.map((p) => p.answer).join(" · ")}</span>
+      </button>
+      {open && (
+        <div className="mt-1 mb-1 flex flex-col gap-2">
+          {pairs.map((p, i) => (
+            <div key={i} className="flex flex-col gap-0.5">
+              <p className="wrap-anywhere whitespace-pre-wrap">{p.question}</p>
+              <p className="text-foreground wrap-anywhere ms-3 whitespace-pre-wrap">{p.answer}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

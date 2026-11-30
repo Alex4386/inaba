@@ -49,6 +49,14 @@ describe("forms", () => {
     ]);
     expect(log.items).toEqual([{ type: "form", requestId: "r", message: "Which?", schema, answer: "accept", content: { question_0: "A" } }]);
   });
+  it("stands in for the tool that asks, there and for its later updates", () => {
+    const log = applyAll(empty, [
+      create(EventSchema, { seq: 1n, time, payload: { case: "toolCall", value: { id: "t", title: "Which?" } } }),
+      create(EventSchema, { seq: 2n, time, payload: { case: "formRequest", value: { requestId: "r", message: "Which?", toolCallId: "t" } } }),
+      create(EventSchema, { seq: 3n, time, payload: { case: "toolCall", value: { id: "t", status: "completed" } } }),
+    ]);
+    expect(log.items.filter((it) => it.type !== "turn").map((it) => it.type)).toEqual(["form"]);
+  });
 });
 
 describe("plans, notices and suggestions", () => {

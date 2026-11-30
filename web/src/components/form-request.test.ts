@@ -1,6 +1,6 @@
 import type { JsonObject } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { answersOf, fieldsOf, hostOf } from "./form-request";
+import { answeredPairs, answersOf, fieldsOf, hostOf } from "./form-request";
 
 // As the Claude adapter renders AskUserQuestion: a pick, several picks, and each one's own answer.
 const schema: JsonObject = {
@@ -34,5 +34,34 @@ describe("hostOf", () => {
   it("names where a page takes the person", () => {
     expect(hostOf("https://auth.example.com/login?x=1")).toBe("auth.example.com");
     expect(hostOf("not a url")).toBe("not a url");
+  });
+});
+
+describe("answeredPairs", () => {
+  // As claude-agent-acp asks AskUserQuestion: a pick per question, each with its own Other box.
+  const one = fieldsOf({
+    type: "object",
+    properties: {
+      question_0: { type: "string", title: "Lock", oneOf: [{ const: "Deploys", title: "Deploys" }] },
+      question_0_custom: { type: "string", title: "Other" },
+    },
+  });
+  it("puts a lone question as the message, its pick and its Other as one answer", () => {
+    expect(answeredPairs("What should it stop?", one, { question_0_custom: "two clients?" })).toEqual([{ question: "What should it stop?", answer: "two clients?" }]);
+    expect(answeredPairs("What should it stop?", one, { question_0: "Deploys", question_0_custom: "and restarts" })).toEqual([
+      { question: "What should it stop?", answer: "Deploys, and restarts" },
+    ]);
+  });
+  it("puts each of several questions as its own text, and leaves out what was not answered", () => {
+    const two = fieldsOf({
+      type: "object",
+      properties: {
+        question_0: { type: "string", title: "A", description: "First?", oneOf: [{ const: "x", title: "x" }] },
+        question_0_custom: { type: "string", title: "Other" },
+        question_1: { type: "array", title: "B", description: "Second?", items: { anyOf: [{ const: "y", title: "y" }, { const: "z", title: "z" }] } },
+        question_1_custom: { type: "string", title: "Other" },
+      },
+    });
+    expect(answeredPairs("Please answer the following questions.", two, { question_1: ["y", "z"] })).toEqual([{ question: "Second?", answer: "y, z" }]);
   });
 });
