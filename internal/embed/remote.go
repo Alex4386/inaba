@@ -13,7 +13,8 @@ import (
 	"github.com/Alex4386/inaba/internal/desktop"
 )
 
-// The operations a desktop provider is called with; part of libinaba's ABI.
+// The operations a desktop provider is called with: libinaba.h's INABA_OP_ values, which
+// cmd/libinaba checks these against when it compiles.
 const (
 	OpDisplays     int32 = 1 // no request; answers DesktopDisplays
 	OpPermissions  int32 = 2 // no request; answers DesktopPermissions

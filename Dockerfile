@@ -3,7 +3,8 @@
 #   docker build --target host   -t inaba .          a host that runs agents and terminals
 
 # The web UI is plain files, so it is built once on the build machine whatever the target.
-FROM --platform=$BUILDPLATFORM node:24-alpine AS web
+# Node as web/package.json's engines say.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
 WORKDIR /src/web
 RUN npm install -g pnpm@12
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
@@ -24,11 +25,12 @@ COPY cmd/ cmd/
 COPY internal/ internal/
 COPY pkg/ pkg/
 COPY gen/ gen/
+COPY scripts/release-build.sh scripts/
 COPY --from=web /src/internal/webui/dist/ internal/webui/dist/
 ARG TARGETOS TARGETARCH
 # The build has no .git to read the version from, so it is passed in.
 ARG VERSION=
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/Alex4386/inaba/internal/version.version=$VERSION" -o /out/ ./cmd/inaba-server ./cmd/inaba
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH sh scripts/release-build.sh -o /out/ ./cmd/inaba-server ./cmd/inaba
 
 FROM gcr.io/distroless/static-debian12:nonroot AS server
 COPY --from=build /out/inaba-server /usr/local/bin/inaba-server

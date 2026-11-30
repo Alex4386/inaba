@@ -2,6 +2,7 @@
 #   buf generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto
 version: v2
 plugins:
+  # The same version as apps/macos/Package.swift's swift-protobuf, the runtime this code needs.
   - remote: buf.build/apple/swift:v1.31.0
     out: apps/macos/Sources/Inaba/Generated
     opt: Visibility=Public

@@ -16,13 +16,18 @@ final class Host {
 
     @ObservationIgnored let desktop = Desktop()
 
-    /// Where the host keeps its database, worktrees and sign-in: the CLI's own folder, so the
-    /// app and `inaba` share projects and threads (one at a time).
+    /// Where the host keeps its database, worktrees and sign-in: the CLI's own folder, as the
+    /// library says, so the app and `inaba` share projects and threads (one at a time).
     /// `--data DIR` keeps a development copy apart from the machine's own host.
     @ObservationIgnored let dataDir: URL = {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--data"), i + 1 < args.count { return URL(fileURLWithPath: args[i + 1]) }
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("inaba")
+        var out: UnsafeMutablePointer<UInt8>? = nil
+        var n = 0
+        _ = inaba_status(&out, &n)
+        defer { inaba_free(out) }
+        let st = (try? Inaba_V1_EmbedStatus(serializedBytes: out.map { Data(bytes: $0, count: n) } ?? Data())) ?? .init()
+        return URL(fileURLWithPath: st.defaultDataDir, isDirectory: true)
     }()
 
     var serverURL: String {

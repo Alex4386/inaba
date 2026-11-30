@@ -61,6 +61,27 @@ extension Inaba_V1_EmbedStatus {
         default: return .gray
         }
     }
+
+    /// What stopped the host, when it is more than not being signed in (which has its own button).
+    var failure: String { state == .failed && !signedOut ? error : "" }
+}
+
+extension Badge {
+    /// The host's badge, as the menu bar and Settings show it.
+    init(host st: Inaba_V1_EmbedStatus, size: CGFloat) {
+        self.init(symbol: st.connected ? "hare.fill" : "hare", on: st.state == .running, tint: st.tint, size: size)
+    }
+}
+
+/// The switch that starts and stops the host; there is nothing to start before signing in.
+struct HostToggle: View {
+    @Environment(Host.self) private var host
+
+    var body: some View {
+        Toggle("Host", isOn: Binding(get: { host.running }, set: { $0 ? host.start() : host.stop() }))
+            .toggleStyle(.switch).labelsHidden()
+            .disabled(host.status.signedOut)
+    }
 }
 
 // MARK: - Liquid Glass, with a material where macOS has no glass yet
@@ -118,15 +139,13 @@ struct MenuPanel: View {
             glassGroup {
                 VStack(spacing: 8) {
                     HStack(spacing: 10) {
-                        Badge(symbol: st.connected ? "hare.fill" : "hare", on: st.state == .running, tint: st.tint, size: 34)
+                        Badge(host: st, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(st.title).font(.headline)
                             if !st.detail.isEmpty { Text(st.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         Spacer(minLength: 4)
-                        Toggle("Host", isOn: Binding(get: { host.running }, set: { $0 ? host.start() : host.stop() }))
-                            .toggleStyle(.switch).labelsHidden()
-                            .disabled(st.signedOut)
+                        HostToggle()
                     }
                     .padding(10)
                     .glass(in: .rect(cornerRadius: 16))
@@ -138,8 +157,8 @@ struct MenuPanel: View {
                 }
             }
 
-            if st.state == .failed, !st.signedOut, !st.error.isEmpty {
-                Label(st.error, systemImage: "exclamationmark.triangle.fill")
+            if !st.failure.isEmpty {
+                Label(st.failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.red).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

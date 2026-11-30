@@ -56,9 +56,10 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 12
+      # Node as web/package.json's engines say.
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version-file: web/package.json
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
@@ -77,6 +78,6 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # Regenerates protobuf, Connect and OpenAPI code; a diff means proto/ changed without `make gen`.
+      # Regenerates protobuf (Go, TypeScript, Swift), Connect and OpenAPI code; a diff means proto/ changed without `make gen`.
       - run: make gen
-      - run: git diff --exit-code -- gen web/src/gen buf.lock
+      - run: git diff --exit-code -- gen web/src/gen apps/macos/Sources/Inaba/Generated buf.lock

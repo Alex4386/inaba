@@ -31,6 +31,16 @@ import (
 // A c-archive has no main to run.
 func main() {}
 
+// libinaba.h numbers the desktop operations; embed's copy must match it, or this does not compile.
+var (
+	_ = [1]struct{}{}[embed.OpDisplays-C.INABA_OP_DISPLAYS]
+	_ = [1]struct{}{}[embed.OpPermissions-C.INABA_OP_PERMISSIONS]
+	_ = [1]struct{}{}[embed.OpScreenshot-C.INABA_OP_SCREENSHOT]
+	_ = [1]struct{}{}[embed.OpCaptureStart-C.INABA_OP_CAPTURE_START]
+	_ = [1]struct{}{}[embed.OpCaptureStop-C.INABA_OP_CAPTURE_STOP]
+	_ = [1]struct{}{}[embed.OpInput-C.INABA_OP_INPUT]
+)
+
 var (
 	lib = &embed.Lib{}
 	// remote is the app's desktop, while it offers one.

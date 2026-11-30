@@ -33,17 +33,16 @@ struct GeneralSettings: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    Badge(symbol: st.connected ? "hare.fill" : "hare", on: st.state == .running, tint: st.tint, size: 40)
+                    Badge(host: st, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(st.title).font(.headline)
                         if !st.detail.isEmpty { Text(st.detail).font(.callout).foregroundStyle(.secondary) }
                     }
                     Spacer()
-                    Toggle("Host", isOn: Binding(get: { host.running }, set: { $0 ? host.start() : host.stop() }))
-                        .toggleStyle(.switch).labelsHidden().disabled(st.signedOut)
+                    HostToggle()
                 }
-                if st.state == .failed, !st.signedOut, !st.error.isEmpty {
-                    Label(st.error, systemImage: "exclamationmark.triangle.fill")
+                if !st.failure.isEmpty {
+                    Label(st.failure, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 }
             }

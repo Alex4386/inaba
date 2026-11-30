@@ -13,10 +13,6 @@ import UniformTypeIdentifiers
 // The host calls in from its own threads; each call is answered with inaba_desktop_reply,
 // at once or once ScreenCaptureKit answers.
 
-enum Op: Int32 {
-    case displays = 1, permissions, screenshot, captureStart, captureStop, input
-}
-
 func reply(_ call: UInt64, _ data: Data = Data(), error: String? = nil) {
     data.withUnsafeBytes { raw in
         let p = raw.bindMemory(to: UInt8.self).baseAddress
@@ -99,14 +95,15 @@ final class Desktop: NSObject, SCStreamOutput {
 
     func handle(call: UInt64, op: Int32, request: Data) {
         do {
-            switch Op(rawValue: op) {
-            case .displays: reply(call, displaysMessage())
-            case .permissions: reply(call, permissionsMessage())
-            case .screenshot: screenshot(call, try Inaba_V1_DesktopScreenshot(serializedBytes: request))
-            case .captureStart: start(call, try Inaba_V1_DesktopCaptureStart(serializedBytes: request))
-            case .captureStop: stop(try Inaba_V1_DesktopCaptureStop(serializedBytes: request).displayID); reply(call)
-            case .input: try input(try Inaba_V1_DesktopInput(serializedBytes: request)); reply(call)
-            case nil: reply(call, error: "no operation \(op)")
+            // The numbers are libinaba.h's INABA_OP_ values.
+            switch op {
+            case Int32(INABA_OP_DISPLAYS): reply(call, displaysMessage())
+            case Int32(INABA_OP_PERMISSIONS): reply(call, permissionsMessage())
+            case Int32(INABA_OP_SCREENSHOT): screenshot(call, try Inaba_V1_DesktopScreenshot(serializedBytes: request))
+            case Int32(INABA_OP_CAPTURE_START): start(call, try Inaba_V1_DesktopCaptureStart(serializedBytes: request))
+            case Int32(INABA_OP_CAPTURE_STOP): stop(try Inaba_V1_DesktopCaptureStop(serializedBytes: request).displayID); reply(call)
+            case Int32(INABA_OP_INPUT): try input(try Inaba_V1_DesktopInput(serializedBytes: request)); reply(call)
+            default: reply(call, error: "no operation \(op)")
             }
         } catch {
             reply(call, error: "\(error)")

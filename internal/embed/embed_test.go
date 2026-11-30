@@ -110,7 +110,7 @@ func TestStartStopAndRestart(t *testing.T) {
 
 func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	l := &Lib{}
-	for _, cfg := range []*inabav1.EmbedConfig{{}, {DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}, {DataDir: t.TempDir(), Environment: []string{"NOEQUALS"}}} {
+	for _, cfg := range []*inabav1.EmbedConfig{{DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}, {DataDir: t.TempDir(), Environment: []string{"NOEQUALS"}}} {
 		b, _ := proto.Marshal(cfg)
 		if err := l.Start(b); err == nil {
 			t.Errorf("%v started", cfg)
@@ -130,7 +130,8 @@ func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	if got := os.Getenv("INABA_EMBED_TEST"); got != "/opt/homebrew/bin:/usr/bin" {
 		t.Fatalf("environment: %q", got)
 	}
-	if st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_FAILED); !st.SignedOut {
+	// The app learns the CLI's folder from the library, not by working it out again.
+	if st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_FAILED); !st.SignedOut || st.DefaultDataDir != filepath.Dir(config.Host.DataPath()) {
 		t.Fatalf("status: %v", st)
 	}
 }

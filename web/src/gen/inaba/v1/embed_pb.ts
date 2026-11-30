@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/embed.proto.
  */
 export const file_inaba_v1_embed: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSKcAQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCCJDChFFbWJlZExvZ2luUmVxdWVzdBIOCgZzZXJ2ZXIYASABKAkSDAoEbmFtZRgCIAEoCRIQCghkYXRhX2RpchgDIAEoCSJ8CgpFbWJlZExvZ2luEhgKEHZlcmlmaWNhdGlvbl91cmkYASABKAkSEQoJdXNlcl9jb2RlGAIgASgJEhgKEGludGVydmFsX3NlY29uZHMYAyABKA0SEgoKZXhwaXJlc19hdBgEIAEoAxITCgtkZXZpY2VfY29kZRgFIAEoCSJGChBFbWJlZExvZ2luUmVzdWx0Eg8KB3BlbmRpbmcYASABKAgSEQoJaG9zdF9uYW1lGAIgASgJEg4KBnNoYXJlZBgDIAEoCCKcAQoIRW1iZWRMb2cSDQoFbGV2ZWwYASABKAkSDwoHbWVzc2FnZRgCIAEoCRIsCgVhdHRycxgDIAMoCzIdLmluYWJhLnYxLkVtYmVkTG9nLkF0dHJzRW50cnkSFAoMdGltZV91bml4X21zGAQgASgDGiwKCkF0dHJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIdCgpFbWJlZEVycm9yEg8KB21lc3NhZ2UYASABKAkqiQEKCkVtYmVkU3RhdGUSFwoTRU1CRURfU1RBVEVfU1RPUFBFRBAAEhgKFEVNQkVEX1NUQVRFX1NUQVJUSU5HEAESFwoTRU1CRURfU1RBVEVfUlVOTklORxACEhYKEkVNQkVEX1NUQVRFX0ZBSUxFRBADEhcKE0VNQkVEX1NUQVRFX1JFU1RBUlQQBEKLAQoMY29tLmluYWJhLnYxQgpFbWJlZFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw");
+  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSK2AQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCBIYChBkZWZhdWx0X2RhdGFfZGlyGAggASgJIkMKEUVtYmVkTG9naW5SZXF1ZXN0Eg4KBnNlcnZlchgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGRhdGFfZGlyGAMgASgJInwKCkVtYmVkTG9naW4SGAoQdmVyaWZpY2F0aW9uX3VyaRgBIAEoCRIRCgl1c2VyX2NvZGUYAiABKAkSGAoQaW50ZXJ2YWxfc2Vjb25kcxgDIAEoDRISCgpleHBpcmVzX2F0GAQgASgDEhMKC2RldmljZV9jb2RlGAUgASgJIkYKEEVtYmVkTG9naW5SZXN1bHQSDwoHcGVuZGluZxgBIAEoCBIRCglob3N0X25hbWUYAiABKAkSDgoGc2hhcmVkGAMgASgIIpwBCghFbWJlZExvZxINCgVsZXZlbBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEiwKBWF0dHJzGAMgAygLMh0uaW5hYmEudjEuRW1iZWRMb2cuQXR0cnNFbnRyeRIUCgx0aW1lX3VuaXhfbXMYBCABKAMaLAoKQXR0cnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh0KCkVtYmVkRXJyb3ISDwoHbWVzc2FnZRgBIAEoCSqJAQoKRW1iZWRTdGF0ZRIXChNFTUJFRF9TVEFURV9TVE9QUEVEEAASGAoURU1CRURfU1RBVEVfU1RBUlRJTkcQARIXChNFTUJFRF9TVEFURV9SVU5OSU5HEAISFgoSRU1CRURfU1RBVEVfRkFJTEVEEAMSFwoTRU1CRURfU1RBVEVfUkVTVEFSVBAEQosBCgxjb20uaW5hYmEudjFCCkVtYmVkUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z");
 
 /**
  * How the host is to run: inaba_start's argument.
@@ -36,8 +36,9 @@ export type EmbedConfig = Message<"inaba.v1.EmbedConfig"> & {
   token: string;
 
   /**
-   * The folder for the host's database, worktrees, sign-in and control socket. Required: an
-   * app keeps its own, apart from a CLI host's on the same machine.
+   * The folder for the host's database, worktrees, sign-in and control socket. Empty uses the
+   * inaba CLI's own (EmbedStatus.default_data_dir), so the app and the CLI share projects and
+   * threads; they take the same lock, so one runs at a time.
    *
    * @generated from field: string data_dir = 3;
    */
@@ -132,6 +133,13 @@ export type EmbedStatus = Message<"inaba.v1.EmbedStatus"> & {
    * @generated from field: bool signed_out = 7;
    */
   signedOut: boolean;
+
+  /**
+   * The folder an empty data_dir stands for: the inaba CLI's own.
+   *
+   * @generated from field: string default_data_dir = 8;
+   */
+  defaultDataDir: string;
 };
 
 /**
@@ -160,7 +168,7 @@ export type EmbedLoginRequest = Message<"inaba.v1.EmbedLoginRequest"> & {
   name: string;
 
   /**
-   * As in EmbedConfig: where the sign-in is saved.
+   * As in EmbedConfig: where the sign-in is saved; empty for the CLI's own folder.
    *
    * @generated from field: string data_dir = 3;
    */

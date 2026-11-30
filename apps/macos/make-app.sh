@@ -11,7 +11,12 @@ root=$(cd "$here/../.." && pwd)
 version=${VERSION:-}
 swift build -c release --package-path "$here"
 # The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released.
-(cd "$root" && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/Alex4386/inaba/internal/version.version=$version" -o build/inaba-cli ./cmd/inaba)
+(cd "$root" && VERSION=$version sh scripts/release-build.sh -o build/inaba-cli ./cmd/inaba)
+# The bundle id is selfupdate.AppID, which inaba update checks an app build by; the minimum
+# macOS is the Makefile's, which libinaba is built for.
+id=$(sed -n 's/^const AppID = "\(.*\)"$/\1/p' "$root/internal/selfupdate/selfupdate.go")
+macos_min=$(sed -n 's/^MACOS_MIN = //p' "$root/Makefile")
+: "${id:?no AppID in internal/selfupdate/selfupdate.go}" "${macos_min:?no MACOS_MIN in the Makefile}"
 app="$root/build/inaba.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers"
@@ -21,14 +26,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>me.alex4386.inaba</string>
+  <key>CFBundleIdentifier</key><string>$id</string>
   <key>CFBundleName</key><string>inaba</string>
   <key>CFBundleDisplayName</key><string>inaba</string>
   <key>CFBundleExecutable</key><string>Inaba</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version:-0.0.0}</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>LSMinimumSystemVersion</key><string>$macos_min</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
@@ -37,6 +42,6 @@ PLIST
 identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)}
 identity=${identity:--}
 echo "signing as: $identity"
-codesign --force --sign "$identity" --identifier me.alex4386.inaba.cli "$app/Contents/Helpers/inaba"
-codesign --force --sign "$identity" --identifier me.alex4386.inaba "$app"
+codesign --force --sign "$identity" --identifier "$id.cli" "$app/Contents/Helpers/inaba"
+codesign --force --sign "$identity" --identifier "$id" "$app"
 echo "$app"

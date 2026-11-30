@@ -10,8 +10,9 @@ message EmbedConfig {
   string server = 1;
   // A static host secret; empty uses the sign-in saved by inaba_login_poll.
   string token = 2;
-  // The folder for the host's database, worktrees, sign-in and control socket. Required: an
-  // app keeps its own, apart from a CLI host's on the same machine.
+  // The folder for the host's database, worktrees, sign-in and control socket. Empty uses the
+  // inaba CLI's own (EmbedStatus.default_data_dir), so the app and the CLI share projects and
+  // threads; they take the same lock, so one runs at a time.
   string data_dir = 3;
   // Settings files providers are read from, lowest first; the last is the one the web UI's
   // host settings write to. Empty reads the ones the inaba CLI does (/etc/inaba, then the
@@ -55,6 +56,8 @@ message EmbedStatus {
   string host_name = 6;
   // No token and no saved sign-in: run the login first.
   bool signed_out = 7;
+  // The folder an empty data_dir stands for: the inaba CLI's own.
+  string default_data_dir = 8;
 }
 
 // inaba_login_begin's argument.
@@ -62,7 +65,7 @@ message EmbedLoginRequest {
   string server = 1;
   // What to call this host; empty for the machine's hostname.
   string name = 2;
-  // As in EmbedConfig: where the sign-in is saved.
+  // As in EmbedConfig: where the sign-in is saved; empty for the CLI's own folder.
   string data_dir = 3;
 }
 

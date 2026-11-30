@@ -44,13 +44,17 @@ var lockPath = config.Host.LockPath
 
 func dataPath(dir string) string { return filepath.Join(dir, config.Host.DB) }
 
+// defaultDataDir is what an empty data_dir means: the CLI's own folder, so the app and
+// `inaba` share projects, threads and sign-in.
+func defaultDataDir() string { return filepath.Dir(config.Host.DataPath()) }
+
 func (l *Lib) set(change func(*inabav1.EmbedStatus)) {
 	l.mu.Lock()
 	if l.status == nil {
 		l.status = &inabav1.EmbedStatus{}
 	}
 	change(l.status)
-	l.status.Version = version.String()
+	l.status.Version, l.status.DefaultDataDir = version.String(), defaultDataDir()
 	b, _ := proto.Marshal(l.status)
 	notify := l.OnState
 	l.mu.Unlock()
@@ -64,7 +68,7 @@ func (l *Lib) Status() []byte {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	st := cmp.Or(l.status, &inabav1.EmbedStatus{})
-	st.Version = version.String()
+	st.Version, st.DefaultDataDir = version.String(), defaultDataDir()
 	b, _ := proto.Marshal(st)
 	return b
 }
@@ -76,6 +80,7 @@ func (l *Lib) Start(config_ []byte) error {
 	if err := proto.Unmarshal(config_, cfg); err != nil {
 		return fmt.Errorf("the configuration is not an EmbedConfig: %w", err)
 	}
+	cfg.DataDir = cmp.Or(cfg.DataDir, defaultDataDir())
 	if !filepath.IsAbs(cfg.DataDir) {
 		return errors.New("data_dir must be an absolute path")
 	}
@@ -187,6 +192,7 @@ func (l *Lib) LoginBegin(ctx context.Context, request []byte) ([]byte, error) {
 	if err := proto.Unmarshal(request, req); err != nil {
 		return nil, fmt.Errorf("the request is not an EmbedLoginRequest: %w", err)
 	}
+	req.DataDir = cmp.Or(req.DataDir, defaultDataDir())
 	if req.Server == "" || !filepath.IsAbs(req.DataDir) {
 		return nil, errors.New("server and an absolute data_dir are required")
 	}

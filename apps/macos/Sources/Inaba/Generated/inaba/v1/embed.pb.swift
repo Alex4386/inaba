@@ -87,8 +87,9 @@ public struct Inaba_V1_EmbedConfig: Sendable {
   /// A static host secret; empty uses the sign-in saved by inaba_login_poll.
   public var token: String = String()
 
-  /// The folder for the host's database, worktrees, sign-in and control socket. Required: an
-  /// app keeps its own, apart from a CLI host's on the same machine.
+  /// The folder for the host's database, worktrees, sign-in and control socket. Empty uses the
+  /// inaba CLI's own (EmbedStatus.default_data_dir), so the app and the CLI share projects and
+  /// threads; they take the same lock, so one runs at a time.
   public var dataDir: String = String()
 
   /// Settings files providers are read from, lowest first; the last is the one the web UI's
@@ -138,6 +139,9 @@ public struct Inaba_V1_EmbedStatus: Sendable {
   /// No token and no saved sign-in: run the login first.
   public var signedOut: Bool = false
 
+  /// The folder an empty data_dir stands for: the inaba CLI's own.
+  public var defaultDataDir: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -154,7 +158,7 @@ public struct Inaba_V1_EmbedLoginRequest: Sendable {
   /// What to call this host; empty for the machine's hostname.
   public var name: String = String()
 
-  /// As in EmbedConfig: where the sign-in is saved.
+  /// As in EmbedConfig: where the sign-in is saved; empty for the CLI's own folder.
   public var dataDir: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -309,7 +313,7 @@ extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
 
 extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".EmbedStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}connected\0\u{1}error\0\u{1}version\0\u{1}server\0\u{3}host_name\0\u{3}signed_out\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}connected\0\u{1}error\0\u{1}version\0\u{1}server\0\u{3}host_name\0\u{3}signed_out\0\u{3}default_data_dir\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -324,6 +328,7 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 5: try { try decoder.decodeSingularStringField(value: &self.server) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.hostName) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.signedOut) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.defaultDataDir) }()
       default: break
       }
     }
@@ -351,6 +356,9 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if self.signedOut != false {
       try visitor.visitSingularBoolField(value: self.signedOut, fieldNumber: 7)
     }
+    if !self.defaultDataDir.isEmpty {
+      try visitor.visitSingularStringField(value: self.defaultDataDir, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -362,6 +370,7 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.server != rhs.server {return false}
     if lhs.hostName != rhs.hostName {return false}
     if lhs.signedOut != rhs.signedOut {return false}
+    if lhs.defaultDataDir != rhs.defaultDataDir {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

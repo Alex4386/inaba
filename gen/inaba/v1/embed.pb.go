@@ -91,8 +91,9 @@ type EmbedConfig struct {
 	Server string `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
 	// A static host secret; empty uses the sign-in saved by inaba_login_poll.
 	Token string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
-	// The folder for the host's database, worktrees, sign-in and control socket. Required: an
-	// app keeps its own, apart from a CLI host's on the same machine.
+	// The folder for the host's database, worktrees, sign-in and control socket. Empty uses the
+	// inaba CLI's own (EmbedStatus.default_data_dir), so the app and the CLI share projects and
+	// threads; they take the same lock, so one runs at a time.
 	DataDir string `protobuf:"bytes,3,opt,name=data_dir,json=dataDir,proto3" json:"data_dir,omitempty"`
 	// Settings files providers are read from, lowest first; the last is the one the web UI's
 	// host settings write to. Empty reads the ones the inaba CLI does (/etc/inaba, then the
@@ -204,9 +205,11 @@ type EmbedStatus struct {
 	Server   string `protobuf:"bytes,5,opt,name=server,proto3" json:"server,omitempty"`
 	HostName string `protobuf:"bytes,6,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
 	// No token and no saved sign-in: run the login first.
-	SignedOut     bool `protobuf:"varint,7,opt,name=signed_out,json=signedOut,proto3" json:"signed_out,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SignedOut bool `protobuf:"varint,7,opt,name=signed_out,json=signedOut,proto3" json:"signed_out,omitempty"`
+	// The folder an empty data_dir stands for: the inaba CLI's own.
+	DefaultDataDir string `protobuf:"bytes,8,opt,name=default_data_dir,json=defaultDataDir,proto3" json:"default_data_dir,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EmbedStatus) Reset() {
@@ -288,13 +291,20 @@ func (x *EmbedStatus) GetSignedOut() bool {
 	return false
 }
 
+func (x *EmbedStatus) GetDefaultDataDir() string {
+	if x != nil {
+		return x.DefaultDataDir
+	}
+	return ""
+}
+
 // inaba_login_begin's argument.
 type EmbedLoginRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Server string                 `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
 	// What to call this host; empty for the machine's hostname.
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// As in EmbedConfig: where the sign-in is saved.
+	// As in EmbedConfig: where the sign-in is saved; empty for the CLI's own folder.
 	DataDir       string `protobuf:"bytes,3,opt,name=data_dir,json=dataDir,proto3" json:"data_dir,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -623,7 +633,7 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\n" +
 	"mcp_bridge\x18\x05 \x03(\tR\tmcpBridge\x12\x16\n" +
 	"\x06listen\x18\x06 \x01(\tR\x06listen\x12 \n" +
-	"\venvironment\x18\a \x03(\tR\venvironment\"\xdb\x01\n" +
+	"\venvironment\x18\a \x03(\tR\venvironment\"\x85\x02\n" +
 	"\vEmbedStatus\x12*\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x14.inaba.v1.EmbedStateR\x05state\x12\x1c\n" +
 	"\tconnected\x18\x02 \x01(\bR\tconnected\x12\x14\n" +
@@ -632,7 +642,8 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\x06server\x18\x05 \x01(\tR\x06server\x12\x1b\n" +
 	"\thost_name\x18\x06 \x01(\tR\bhostName\x12\x1d\n" +
 	"\n" +
-	"signed_out\x18\a \x01(\bR\tsignedOut\"Z\n" +
+	"signed_out\x18\a \x01(\bR\tsignedOut\x12(\n" +
+	"\x10default_data_dir\x18\b \x01(\tR\x0edefaultDataDir\"Z\n" +
 	"\x11EmbedLoginRequest\x12\x16\n" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
