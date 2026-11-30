@@ -369,9 +369,72 @@ struct AboutSettings: View {
                 .font(.callout)
             }
             Text("Coding agents on this Mac, from anywhere.").font(.callout).foregroundStyle(.secondary)
+            Updates()
         }
         .padding(32)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Checks for a newer build and installs it, as inaba update does: the host replaces the app and
+/// asks for a restart, which the app carries out.
+private struct Updates: View {
+    @Environment(Host.self) private var host
+    @State private var channel = ""
+    @State private var found: Inaba_V1_CheckUpgradeResponse?
+    @State private var said = ""
+    @State private var busy = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Picker("Channel", selection: $channel) {
+                    Text("Release").tag("release")
+                    Text("Pre-release").tag("pre-release")
+                    Text("Nightly").tag("nightly")
+                }
+                .fixedSize()
+                if let found, found.available {
+                    Button("Update to \(found.latest)") { run(upgrade: true) }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("Check for Updates") { run(upgrade: false) }
+                }
+            }
+            .disabled(busy || !host.running)
+            Text(busy ? "Working…" : said).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        .onAppear { if channel.isEmpty { channel = Self.channel(of: host.status.version) } }
+        .onChange(of: channel) { found = nil; said = "" }
+    }
+
+    /// The channel a version came from, as selfupdate.ChannelOf says; a build of one's own follows nightly.
+    static func channel(of v: String) -> String {
+        if v.hasPrefix("nightly-") || v.isEmpty || v.hasPrefix("0.0.0") || v.hasPrefix("(devel)") { return "nightly" }
+        return v.hasPrefix("v") && v.contains("-") ? "pre-release" : "release"
+    }
+
+    private func run(upgrade: Bool) {
+        var req = Inaba_V1_UpgradeHostRequest()
+        req.channel = channel
+        // Nightlies are Actions artifacts, fetched with the gh CLI signed in on this Mac.
+        req.useGh = channel == "nightly"
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                if upgrade {
+                    let r = try await host.rpc("/inaba.v1.SystemService/UpgradeHost", req, as: Inaba_V1_UpgradeHostResponse.self)
+                    said = r.updated ? "Updated to \(r.to); restarting…" : "\(r.to) is the newest."
+                    found = nil
+                } else {
+                    let r = try await host.rpc("/inaba.v1.SystemService/CheckUpgrade", req, as: Inaba_V1_CheckUpgradeResponse.self)
+                    found = r
+                    said = r.available ? "\(r.latest) is out; this is \(r.current.isEmpty ? "a build of your own" : r.current)." : "\(r.current) is the newest."
+                }
+            } catch {
+                said = error.localizedDescription
+            }
+        }
     }
 }
 
