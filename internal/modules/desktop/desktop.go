@@ -25,7 +25,7 @@ import (
 var Module = module.Module{
 	Name:        "desktop",
 	Title:       "Desktop",
-	Description: "This machine's own screen, to watch and use from the web. Needs something to provide the desktop: on a Mac, the inaba app, allowed Screen Recording and Accessibility.",
+	Description: "This machine's own screen, to watch and use from the web. Needs something to provide the desktop: on a Mac, the inaba app, allowed Screen Recording and Accessibility; on Windows, a host run signed in, not as a service.",
 	// Off: it shows and drives the whole machine, which a host should be asked about.
 	Default: false,
 	Option: fx.Options(
