@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"regexp"
 	"slices"
 	"strings"
@@ -73,7 +74,8 @@ func TestFilesStayInsideTheThreadsFolder(t *testing.T) {
 	}
 
 	// A FIFO is refused rather than opened, which would wait for a writer forever.
-	if exec.Command("mkfifo", filepath.Join(dir, "fifo")).Run() == nil {
+	// Windows has no FIFOs: Git for Windows' mkfifo there "succeeds" without making one.
+	if runtime.GOOS != "windows" && exec.Command("mkfifo", filepath.Join(dir, "fifo")).Run() == nil {
 		if _, err := s.ReadFile(ctx, &inabav1.ReadFileRequest{ThreadId: th.Id, Path: "fifo"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("reading a fifo: %v", err)
 		}
