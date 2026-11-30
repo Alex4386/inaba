@@ -30,8 +30,11 @@ jobs:
       # The server embeds the web UI from internal/webui/dist; its placeholder is enough to build and test.
       - name: build
         run: go build ./...
+      # Under Xvfb, so the X11 desktop is tested on a real display; 24 bits, as Xvfb's default is 8.
       - name: test
-        run: go test -race -timeout 10m ./...
+        run: |
+          command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+          xvfb-run -a -s "-screen 0 1280x720x24" go test -race -timeout 10m ./...
 
   windows:
     name: Windows

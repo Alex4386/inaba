@@ -10,14 +10,6 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
 
-func TestScaled(t *testing.T) {
-	for _, c := range [][5]int{{3840, 2160, 1568, 1568, 882}, {1920, 1080, 0, 1920, 1080}, {800, 600, 1920, 800, 600}} {
-		if w, h := scaled(c[0], c[1], c[2]); w != c[3] || h != c[4] {
-			t.Fatalf("scaled(%d, %d, %d) = %d, %d", c[0], c[1], c[2], w, h)
-		}
-	}
-}
-
 // SendInput refuses an INPUT of the wrong size.
 func TestInputIsWindowsSize(t *testing.T) {
 	want := uintptr(40)

@@ -161,16 +161,6 @@ func (gdi) Permissions(context.Context) (*inabav1.DesktopPermissions, error) {
 	return &inabav1.DesktopPermissions{Capture: inabav1.DesktopPermission_DESKTOP_PERMISSION_GRANTED, Input: inabav1.DesktopPermission_DESKTOP_PERMISSION_GRANTED}, nil
 }
 
-// scaled is w by h with its long side at most limit, which zero leaves as it is.
-func scaled(w, h, limit int) (int, int) {
-	long := max(w, h)
-	if limit <= 0 || long <= limit {
-		return w, h
-	}
-	k := float64(limit) / float64(long)
-	return max(1, int(math.Round(float64(w)*k))), max(1, int(math.Round(float64(h)*k)))
-}
-
 type bitmapInfoHeader struct {
 	Size                        uint32
 	Width, Height               int32
