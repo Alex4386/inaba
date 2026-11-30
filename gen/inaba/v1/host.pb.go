@@ -8078,9 +8078,12 @@ type ProviderConfig struct {
 	Models []*SessionOption_Choice `protobuf:"bytes,11,rep,name=models,proto3" json:"models,omitempty"`
 	// A picture chosen for it, as a data: URL of an image of at most 128 KiB; empty
 	// shows the ACP registry's icon for the agent it runs.
-	Icon          string `protobuf:"bytes,12,opt,name=icon,proto3" json:"icon,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Icon string `protobuf:"bytes,12,opt,name=icon,proto3" json:"icon,omitempty"`
+	// Asks the agent not to predict the person's next prompt, which costs it a request a turn.
+	// Off by default, so the prediction is offered; a thread takes the change when its agent next starts.
+	NoPromptSuggestions bool `protobuf:"varint,13,opt,name=no_prompt_suggestions,json=noPromptSuggestions,proto3" json:"no_prompt_suggestions,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ProviderConfig) Reset() {
@@ -8195,6 +8198,13 @@ func (x *ProviderConfig) GetIcon() string {
 		return x.Icon
 	}
 	return ""
+}
+
+func (x *ProviderConfig) GetNoPromptSuggestions() bool {
+	if x != nil {
+		return x.NoPromptSuggestions
+	}
+	return false
 }
 
 // Whether a provider's agent starts, from the last check.
@@ -10766,7 +10776,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x03env\x18\b \x03(\v2\x1b.inaba.v1.AcpAgent.EnvEntryR\x03env\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9a\x04\n" +
 	"\x0eProviderConfig\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
@@ -10780,7 +10790,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x06status\x18\n" +
 	" \x01(\v2\x18.inaba.v1.ProviderStatusR\x06status\x126\n" +
 	"\x06models\x18\v \x03(\v2\x1e.inaba.v1.SessionOption.ChoiceR\x06models\x12\x12\n" +
-	"\x04icon\x18\f \x01(\tR\x04icon\x1a6\n" +
+	"\x04icon\x18\f \x01(\tR\x04icon\x122\n" +
+	"\x15no_prompt_suggestions\x18\r \x01(\bR\x13noPromptSuggestions\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9f\x01\n" +

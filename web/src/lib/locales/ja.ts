@@ -256,6 +256,8 @@ export const ja: Record<MessageKey, string> = {
   "providers.checking": "確認中…",
   "providers.checkedAgo": "{ago}前に確認",
   "providers.models": "モデル",
+  "providers.suggestions": "次のプロンプトを予測",
+  "providers.suggestionsHelp": "エージェントが次に送る内容を予測して入力欄の上に表示し、入力欄が空のまま送信するとそれを送ります。予測ごとにターンあたり 1 回のリクエストがかかります。スレッドはエージェントが次に起動したときから変更を反映します。",
   "providers.modelsHelp": "このホストで前回実行したときにエージェントが提供したモデルです。オフにしたモデルは選択肢に表示されません。",
   "providers.noModels": "このプロバイダーでスレッドを開始すると、モデルがここに表示されます。",
   "providers.filterModels": "モデルを絞り込む",

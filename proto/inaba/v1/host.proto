@@ -1443,6 +1443,9 @@ message ProviderConfig {
   // A picture chosen for it, as a data: URL of an image of at most 128 KiB; empty
   // shows the ACP registry's icon for the agent it runs.
   string icon = 12;
+  // Asks the agent not to predict the person's next prompt, which costs it a request a turn.
+  // Off by default, so the prediction is offered; a thread takes the change when its agent next starts.
+  bool no_prompt_suggestions = 13;
 }
 
 // Whether a provider's agent starts, from the last check.

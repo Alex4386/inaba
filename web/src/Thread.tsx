@@ -2065,21 +2065,13 @@ function Chat({
         />
         </fieldset>
         <fieldset ref={composer} disabled={locked && !pending} className="contents">
-        {log.suggestions && !busy && !locked && (
-          <div className="flex flex-wrap gap-1.5 px-1 pb-2" aria-label={t("chat.suggestions")}>
-            {log.suggestions.map((text) => (
-              <Button key={text} size="xs" variant="outline" className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal" onClick={() => setDraft({ text })}>
-                {text}
-              </Button>
-            ))}
-          </div>
-        )}
         <Composer
           link={link}
           thread={thread}
           busy={busy}
           draft={draft}
           onSend={submit}
+          predicted={!busy && !locked ? log.suggestions : undefined}
           onStop={(force) => run(link.threads.interrupt({ threadId, force }))}
           onSetOption={(optionId, value) => run(link.threads.setOption({ threadId, optionId, value }))}
           mentions={mentions}

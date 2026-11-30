@@ -42,6 +42,7 @@ export function Composer({
   busy,
   draft,
   onSend,
+  predicted,
   onStop,
   onSetOption,
   mentions = true,
@@ -71,6 +72,8 @@ export function Composer({
   /** Replaces what the composer holds when it changes, as after a rewind. */
   draft?: Draft;
   onSend: (text: string, attachments: Attachment[], interrupt: boolean) => void;
+  /** The prompts the agent predicts the person sends next: shown while nothing is typed, and the first is what Send sends then. */
+  predicted?: string[];
   /** Resolves once the host has the stop. */
   onStop: (force: boolean) => Promise<unknown>;
   onSetOption: (optionId: string, value: string) => unknown;
@@ -200,11 +203,14 @@ export function Composer({
     }
   };
 
+  // Only while nothing is typed: once the person writes their own, the prediction is in the way.
+  const offered = !text.trim() && images.length === 0 && predicted?.length ? predicted : undefined;
   const send = (interrupt: boolean) => {
     if (reading > 0) return;
     const builtin = parseBuiltin(text, builtins);
     if (builtin) return runCommand(builtin.command, builtin.arg);
-    const message = text.trim();
+    // Send on an empty box sends what the agent predicted, as the person would most likely type it.
+    const message = text.trim() || (images.length === 0 ? (offered?.[0] ?? "") : "");
     if (!message && images.length === 0) return;
     if (message.length > maxPromptChars) {
       toast.error(t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }));
@@ -295,6 +301,25 @@ export function Composer({
 
   return (
     <div className="relative" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+      {offered && (
+        <div className="flex flex-wrap gap-1.5 px-1 pb-2" aria-label={t("chat.suggestions")}>
+          {offered.map((p) => (
+            <Button
+              key={p}
+              type="button"
+              size="xs"
+              variant="outline"
+              className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal"
+              onClick={() => {
+                setText(p);
+                box.current?.focus();
+              }}
+            >
+              {p}
+            </Button>
+          ))}
+        </div>
+      )}
       {shown && (
         <Command className="absolute inset-x-0 bottom-full z-10 mb-2 h-auto rounded-xl border shadow-md" value={active} onValueChange={setActive} shouldFilter={false}>
           <CommandList className="max-h-64">

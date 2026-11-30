@@ -46,6 +46,8 @@ type Provider struct {
 	HiddenModels []string `json:"hiddenModels,omitempty"`
 	// Icon is a picture chosen for it, as a data: URL; empty shows the registry's.
 	Icon string `json:"icon,omitempty"`
+	// NoPromptSuggestions keeps the agent from predicting the next prompt.
+	NoPromptSuggestions bool `json:"noPromptSuggestions,omitempty"`
 	// Removed hides the provider of this id that a lower file defines. The host settings
 	// page writes it on delete, since it never edits the lower file itself.
 	Removed bool `json:"removed,omitempty"`
@@ -166,7 +168,7 @@ func (f File) build(registry []*inabav1.AcpAgent) ([]provider.Provider, map[stri
 		if id == shell.ID {
 			continue
 		}
-		a := &acp.Provider{Name: id, Command: p.Command, Terminal: p.Terminal, TerminalResume: p.TerminalResume}
+		a := &acp.Provider{Name: id, Command: p.Command, Terminal: p.Terminal, TerminalResume: p.TerminalResume, NoPromptSuggestions: p.NoPromptSuggestions}
 		for _, k := range slices.Sorted(maps.Keys(p.Env)) {
 			a.Env = append(a.Env, k+"="+expandHome(p.Env[k]))
 		}
@@ -272,6 +274,7 @@ func message(id string, p Provider) *inabav1.ProviderConfig {
 	return &inabav1.ProviderConfig{
 		Id: id, DisplayName: p.DisplayName, Enabled: !p.Disabled, Builtin: id == shell.ID,
 		Command: p.Command, Terminal: p.Terminal, TerminalResume: p.TerminalResume, Env: p.Env, HiddenModels: p.HiddenModels, Icon: p.Icon,
+		NoPromptSuggestions: p.NoPromptSuggestions,
 	}
 }
 
@@ -379,7 +382,7 @@ func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProvi
 		if len(c.Command) == 0 || c.Command[0] == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a provider needs the command that starts its agent")
 		}
-		p.Command, p.Terminal, p.TerminalResume, p.HiddenModels = c.Command, c.Terminal, c.TerminalResume, c.HiddenModels
+		p.Command, p.Terminal, p.TerminalResume, p.HiddenModels, p.NoPromptSuggestions = c.Command, c.Terminal, c.TerminalResume, c.HiddenModels, c.NoPromptSuggestions
 		if len(c.Env) > 0 {
 			p.Env = c.Env
 		}

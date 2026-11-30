@@ -46,6 +46,8 @@ type Provider struct {
 	// the native session id. Falls back to Terminal when empty.
 	TerminalResume []string
 	Env            []string
+	// NoPromptSuggestions leaves the prompt suggestions capability out, so the agent predicts no next prompt.
+	NoPromptSuggestions bool
 }
 
 func (p *Provider) ID() string { return p.Name }
@@ -64,12 +66,14 @@ func (p *Provider) TerminalCommand(nativeSessionID string) []string {
 }
 
 type session struct {
-	cmd   *exec.Cmd
-	group *proc.Group
-	stdin io.Closer
-	conn  *sdk.ClientSideConnection
-	emit  provider.Emit
-	id    sdk.SessionId
+	// noSuggestions is the provider's NoPromptSuggestions, for initialize.
+	noSuggestions bool
+	cmd           *exec.Cmd
+	group         *proc.Group
+	stdin         io.Closer
+	conn          *sdk.ClientSideConnection
+	emit          provider.Emit
+	id            sdk.SessionId
 
 	mu sync.Mutex
 	// Loading a session replays its history as updates the event log already holds.
@@ -153,7 +157,7 @@ func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
-	s := &session{cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
+	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
 	s.conn = sdk.NewClientSideConnection(client{s}, stdin, s.updatesOut(stdout))
 	return s, nil
 }
@@ -168,7 +172,7 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 			Session: &sdk.ClientSessionCapabilities{
 				ConfigOptions:     &sdk.SessionConfigOptionsCapabilities{Boolean: &sdk.BooleanConfigOptionCapabilities{}},
 				Notices:           &sdk.NoticeCapabilities{},
-				PromptSuggestions: &sdk.PromptSuggestionsCapabilities{},
+				PromptSuggestions: suggestionsCapability(s.noSuggestions),
 			},
 			// Forms the agent asks the person to fill in, such as Claude's AskUserQuestion, and
 			// pages to open, such as an MCP server's sign-in.
@@ -672,6 +676,15 @@ func (s *session) onForm(ctx context.Context, f sdk.CreateElicitationForm) (sdk.
 	}
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: resolved}})
 	return res, nil
+}
+
+// suggestionsCapability says the client takes prompt suggestions, unless the provider turned
+// them off: an agent predicts only for a client that does, and each costs it a request.
+func suggestionsCapability(off bool) *sdk.PromptSuggestionsCapabilities {
+	if off {
+		return nil
+	}
+	return &sdk.PromptSuggestionsCapabilities{}
 }
 
 // scopedCall is the tool call an elicitation belongs to, or "".

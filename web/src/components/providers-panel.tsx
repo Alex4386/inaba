@@ -79,6 +79,9 @@ export function RuntimeFields({ draft, onDraft }: { draft: ProviderConfig; onDra
       <Setting title={t("providers.resume")} help={t("providers.resumeHelp", { session: "{session}" })}>
         <Input value={draft.terminalResume.join(" ")} onChange={(e) => onDraft({ ...draft, terminalResume: words(e.target.value) })} placeholder="claude --resume {session}" />
       </Setting>
+      <Setting title={t("providers.suggestions")} help={t("providers.suggestionsHelp")}>
+        <Switch checked={!draft.noPromptSuggestions} aria-label={t("providers.suggestions")} onCheckedChange={(on) => onDraft({ ...draft, noPromptSuggestions: !on })} />
+      </Setting>
       <h4 className="pt-5 pb-1 text-sm font-semibold">{t("providers.environment")}</h4>
       <EnvRows key={draft.id} value={draft.env} onChange={(env) => onDraft({ ...draft, env })} />
     </>

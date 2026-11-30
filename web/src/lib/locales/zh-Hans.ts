@@ -256,6 +256,8 @@ export const zhHans: Record<MessageKey, string> = {
   "providers.checking": "正在检查…",
   "providers.checkedAgo": "{ago}前已检查",
   "providers.models": "模型",
+  "providers.suggestions": "预测下一条提示",
+  "providers.suggestionsHelp": "智能体会预测你接下来要发送的内容，显示在输入框上方；输入框为空时点击发送即发送该预测。每次预测每轮会多消耗一次请求。线程会在其智能体下次启动时应用更改。",
   "providers.modelsHelp": "智能体上次在此运行时提供的模型。关闭后，该模型不会出现在选择器中。",
   "providers.noModels": "使用此提供方启动对话后，模型会显示在这里。",
   "providers.filterModels": "筛选模型",

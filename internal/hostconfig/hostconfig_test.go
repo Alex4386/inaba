@@ -43,8 +43,15 @@ func TestSaveAppliesAndPersists(t *testing.T) {
 		t.Fatalf("without a file: %v", got)
 	}
 
-	if _, err := s.SaveProviderConfig(ctx, &inabav1.SaveProviderConfigRequest{Config: &inabav1.ProviderConfig{Id: "claude", DisplayName: "Claude", Enabled: true, Command: []string{"claude-acp"}, Env: map[string]string{"KEY": "v"}}}); err != nil {
+	if _, err := s.SaveProviderConfig(ctx, &inabav1.SaveProviderConfigRequest{Config: &inabav1.ProviderConfig{Id: "claude", DisplayName: "Claude", Enabled: true, Command: []string{"claude-acp"}, Env: map[string]string{"KEY": "v"}, NoPromptSuggestions: true}}); err != nil {
 		t.Fatal(err)
+	}
+	// Turning the prediction off is kept, and reaches the agent's provider.
+	if got, _ := s.ListProviderConfigs(ctx, &inabav1.ListProviderConfigsRequest{}); !slices.ContainsFunc(got.GetConfigs(), func(c *inabav1.ProviderConfig) bool { return c.Id == "claude" && c.NoPromptSuggestions }) {
+		t.Fatalf("no prompt suggestions not kept: %v", got)
+	}
+	if f, err := readLayer(path); err != nil || !f.Providers["claude"].NoPromptSuggestions {
+		t.Fatalf("no prompt suggestions not saved: %v %v", f, err)
 	}
 	if _, err := s.SaveProviderConfig(ctx, &inabav1.SaveProviderConfigRequest{Config: &inabav1.ProviderConfig{Id: "shell", DisplayName: "Shell", Enabled: false}}); err != nil {
 		t.Fatal(err)

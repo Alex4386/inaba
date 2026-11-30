@@ -256,6 +256,8 @@ export const zhHant: Record<MessageKey, string> = {
   "providers.checking": "檢查中…",
   "providers.checkedAgo": "{ago}前檢查",
   "providers.models": "模型",
+  "providers.suggestions": "預測下一則提示",
+  "providers.suggestionsHelp": "代理會預測你接下來要傳送的內容，顯示在輸入框上方；輸入框為空時按傳送即傳送該預測。每次預測每輪會多耗一次請求。執行緒會在其代理下次啟動時套用變更。",
   "providers.modelsHelp": "代理程式上次在此執行時提供的模型。關閉的模型不會出現在選擇器中。",
   "providers.noModels": "使用此供應商開始對話後，模型就會出現在這裡。",
   "providers.filterModels": "篩選模型",
