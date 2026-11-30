@@ -340,11 +340,22 @@ func TestAttachesToARunningHost(t *testing.T) {
 		t.Fatalf("the host stopped with the one attached: %v", err)
 	}
 
-	// One gone is told as stopped.
+	// One gone is taken over: the host runs here instead.
 	attachCheck = 50 * time.Millisecond
 	if err := l.Start(cfg); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(l.Stop)
 	owner.Stop()
-	waitState(t, l, inabav1.EmbedState_EMBED_STATE_STOPPED)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		st := status(t, l.Status())
+		if st.State == inabav1.EmbedState_EMBED_STATE_RUNNING && !st.Attached {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not taken over: %v", st)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }

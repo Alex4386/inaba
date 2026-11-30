@@ -129,7 +129,7 @@ func (l *Lib) Start(config_ []byte) error {
 	}
 	// One the CLI runs already holds the lock: control that one instead.
 	if control.Dial(o.SocketPath) != nil {
-		return l.attach(o.SocketPath, data)
+		return l.attach(o.SocketPath, data, config_)
 	}
 	l.mu.Lock()
 	if l.done != nil {
@@ -227,8 +227,10 @@ func (l *Lib) Call(ctx context.Context, procedure string, request []byte) ([]byt
 	return body, nil
 }
 
-// attach controls a host that runs already, through its control socket, until it goes or Stop lets it go.
-func (l *Lib) attach(socket, data string) error {
+// attach controls a host that runs already, through its control socket, until Stop lets it go. One that goes
+// is taken over: the host runs here, as Start would have run it. An app that restarts by opening itself again
+// starts while the old one still runs; it attaches to that, then runs the host once the old one has quit.
+func (l *Lib) attach(socket, data string, config_ []byte) error {
 	l.mu.Lock()
 	if l.done != nil {
 		l.mu.Unlock()
@@ -248,6 +250,7 @@ func (l *Lib) attach(socket, data string) error {
 	go func() {
 		t := time.NewTicker(attachCheck)
 		defer t.Stop()
+		gone := false
 	watch:
 		for {
 			select {
@@ -255,6 +258,7 @@ func (l *Lib) attach(socket, data string) error {
 				break watch
 			case <-t.C:
 				if control.Dial(socket) == nil {
+					gone = true
 					break watch
 				}
 			}
@@ -265,11 +269,16 @@ func (l *Lib) attach(socket, data string) error {
 		l.mu.Unlock()
 		l.set(func(s *inabav1.EmbedStatus) { s.State, s.Attached = inabav1.EmbedState_EMBED_STATE_STOPPED, false })
 		close(done)
+		if gone {
+			if err := l.Start(config_); err != nil {
+				l.set(func(s *inabav1.EmbedStatus) { s.State, s.Error = inabav1.EmbedState_EMBED_STATE_FAILED, err.Error() })
+			}
+		}
 	}()
 	return nil
 }
 
-// attachCheck is how often an attached host is looked for: one gone is told as stopped.
+// attachCheck is how often an attached host is looked for: one gone is taken over.
 var attachCheck = 2 * time.Second
 
 // startGrace is how long a host runs before it is said to be running.

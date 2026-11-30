@@ -136,13 +136,10 @@ final class Tools {
         }
     }
 
+    /// Quit and reopen, as every restart of the app is: a new process is what sees the new PATH and grants.
     func restartHost() {
         needsRestart = false
-        Host.shared.stop()
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            Host.shared.start()
-        }
+        Host.shared.relaunch()
     }
 
     // The installs below run off the main actor: they download and unpack hundreds of megabytes.
