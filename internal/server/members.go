@@ -97,7 +97,7 @@ func (s *Server) hostGrants(ctx context.Context, h *store.Host, u *store.User) [
 	// A member can use the host's terminal anyway, so holding back any part of the host from them
 	// would protect nothing; a manager differs only in looking after members and invites (ownHost).
 	if place == store.RoleManager || place == store.RoleMember {
-		add(store.PermProjects, store.PermThreadsAnywhere, store.PermAutomations, store.PermHostSettings, store.PermHousekeeping)
+		add(rpc.HostPermissions...)
 	}
 	return granted
 }
@@ -369,5 +369,15 @@ func (s *Server) hostFor(ctx context.Context, h *store.Host) *inabav1.Host {
 		m.Role = ""
 	}
 	m.Invited = h.Owner != "" && (m.Role == store.RoleMember || m.Role == store.RoleManager)
+	if p := currentUser(ctx); p != nil && p.user != nil {
+		granted := s.grantsOn(ctx, h, p.user)
+		for permission, name := range permissionNames {
+			if slices.Contains(granted, name) {
+				m.Grants = append(m.Grants, permission)
+			}
+		}
+		slices.Sort(m.Grants)
+		m.Removable = slices.Contains(granted, rpc.PermRestart)
+	}
 	return m
 }

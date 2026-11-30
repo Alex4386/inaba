@@ -82,7 +82,11 @@ const (
 )
 
 // AllPermissions is every permission there is, which is what an administrator has.
-var AllPermissions = []string{PermSharedHosts, PermProjects, PermThreadsAnywhere, PermAutomations, PermHostSettings, PermHousekeeping}
+var AllPermissions = append([]string{PermSharedHosts}, rpc.HostPermissions...)
+
+// LegacyHosts is what the old "hosts" permission (rpc.PermHosts) covered before it was split,
+// fixed as it was so an old saved list, or an old command, still means what it did.
+var LegacyHosts = []string{PermSharedHosts, PermHostSettings, PermHousekeeping}
 
 // granularMark ends every permission list saved since the permissions were split, so one
 // saved before it (where "hosts" and "projects" each covered several) can be told apart.
@@ -110,7 +114,7 @@ func (u *User) Granted() []string {
 	for _, p := range stored {
 		switch p {
 		case rpc.PermHosts:
-			granted = append(granted, PermSharedHosts, PermHostSettings, PermHousekeeping)
+			granted = append(granted, LegacyHosts...)
 		case PermProjects:
 			granted = append(granted, PermProjects, PermThreadsAnywhere, PermAutomations)
 		default:

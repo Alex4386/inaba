@@ -112,7 +112,7 @@ func (s *fakeSession) Close() error {
 // it, told as inaba-server tells it, the old name for settings and housekeeping included.
 func asServer(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Set(rpc.PermissionsHeader, strings.Join([]string{rpc.PermProjects, rpc.PermThreadsAnywhere, rpc.PermAutomations, rpc.PermHostSettings, rpc.PermHousekeeping, rpc.PermHosts}, ","))
+		r.Header.Set(rpc.PermissionsHeader, strings.Join(append(slices.Clone(rpc.HostPermissions), rpc.PermHosts), ","))
 		h.ServeHTTP(w, r)
 	})
 }

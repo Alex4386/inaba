@@ -17,42 +17,23 @@ import { Switch } from "@/components/ui/switch";
 import type { HostAccess, Permission, UserDetail } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
+import { givenRoles, isGiven, Role } from "@/lib/roles";
 
 /** The access an account has to a host, as the picker offers it: none, member or manager. */
 export function AccessPicker({ access, onChange }: { access: Pick<HostAccess, "role"> & { host?: { shared: boolean; restricted: boolean } }; onChange: (role: string) => void }) {
   const { t } = useI18n();
-  if (access.role === "owner") return <span className="text-muted-foreground text-sm">{t("hostAccess.owner")}</span>;
+  if (access.role === Role.owner) return <span className="text-muted-foreground text-sm">{t("hostAccess.owner")}</span>;
   // An open shared host is everyone's already; no role there means that.
   const open = access.host?.shared && !access.host.restricted;
   return (
     <Picker
       size="sm"
       label={t("hostAccess.role")}
-      value={access.role === "member" || access.role === "manager" ? access.role : "none"}
+      value={isGiven(access.role) ? access.role : "none"}
       onChange={onChange}
-      options={[
-        { value: "none", label: t(open ? "hostAccess.everyone" : "hostAccess.none") },
-        { value: "member", label: t("hostAccess.member") },
-        { value: "manager", label: t("hostAccess.manager") },
-      ]}
+      options={[{ value: "none", label: t(open ? "hostAccess.everyone" : "hostAccess.none") }, ...givenRoles(t)]}
     />
   );
-}
-
-/** What an account's place on a host is called. */
-export function accessLabel(a: HostAccess): MessageKey {
-  switch (a.role) {
-    case "owner":
-      return "hostAccess.owner";
-    case "manager":
-      return "hostAccess.manager";
-    case "member":
-      return "hostAccess.member";
-    case "everyone":
-      return "hostAccess.everyone";
-    default:
-      return "hostAccess.none";
-  }
 }
 
 type SecurityRow = { id: string; label: MessageKey; status: string; action?: { label: string; icon: typeof KeyRoundIcon; run: () => void; disabled?: boolean } };
@@ -102,7 +83,7 @@ export function AccountDetail({
   };
   const setRole = (hostId: string, role: string) => hostsApi.setHostMember({ hostId, userId: user.id, role }).then(load, showError);
   const count = (role: string) => detail.hosts.filter((a) => a.role === role).length;
-  const owned = count("owner");
+  const owned = count(Role.owner);
   const usable = detail.hosts.length - count("");
   const signIn = t(user.oidc ? "accounts.oidc" : "accounts.password");
 
@@ -184,10 +165,10 @@ export function AccountDetail({
                   <h3 className="text-sm font-medium">{t("accountDetail.accessAcross")}</h3>
                   <SplitBar
                     parts={[
-                      { label: t("hostAccess.owner"), value: count("owner"), tone: "bg-chart-1" },
-                      { label: t("hostAccess.manager"), value: count("manager"), tone: "bg-chart-2" },
-                      { label: t("hostAccess.member"), value: count("member"), tone: "bg-chart-3" },
-                      { label: t("hostAccess.everyone"), value: count("everyone"), tone: "bg-chart-4" },
+                      { label: t("hostAccess.owner"), value: count(Role.owner), tone: "bg-chart-1" },
+                      { label: t("hostAccess.manager"), value: count(Role.manager), tone: "bg-chart-2" },
+                      { label: t("hostAccess.member"), value: count(Role.member), tone: "bg-chart-3" },
+                      { label: t("hostAccess.everyone"), value: count(Role.everyone), tone: "bg-chart-4" },
                       { label: t("hostAccess.none"), value: count(""), tone: "bg-muted-foreground/30" },
                     ]}
                   />
@@ -266,7 +247,7 @@ export function AccountDetail({
                 ]}
                 rowActions={[
                   { label: t("adminHosts.details"), icon: ArrowRightIcon, onSelect: (a) => onOpenHost(a.host!.id) },
-                  { label: t("hostAccess.removeAccess"), icon: Trash2Icon, destructive: true, separatorBefore: true, hidden: (a) => a.role !== "member" && a.role !== "manager", onSelect: (a) => void setRole(a.host!.id, "none") },
+                  { label: t("hostAccess.removeAccess"), icon: Trash2Icon, destructive: true, separatorBefore: true, hidden: (a) => !isGiven(a.role), onSelect: (a) => void setRole(a.host!.id, "none") },
                 ]}
               />
             ),

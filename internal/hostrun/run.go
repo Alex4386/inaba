@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -180,7 +181,7 @@ func localOnly(listen string, handler http.Handler) (http.Handler, error) {
 			return
 		}
 		// With no server to say who is calling, local development gets every permission.
-		r.Header.Set(rpc.PermissionsHeader, rpc.PermProjects+","+rpc.PermThreadsAnywhere+","+rpc.PermAutomations+","+rpc.PermHostSettings+","+rpc.PermHousekeeping)
+		r.Header.Set(rpc.PermissionsHeader, strings.Join(append(slices.Clone(rpc.HostPermissions), rpc.PermRestart), ","))
 		r.Header.Set(rpc.UserHeader, "")
 		handler.ServeHTTP(w, r)
 	})

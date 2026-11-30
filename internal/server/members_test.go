@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
@@ -275,6 +276,17 @@ func TestInvitedPermissions(t *testing.T) {
 	_ = s.store.SetMember(h.ID, bobID, store.RoleManager)
 	if got := granted(bob); got != member {
 		t.Errorf("a manager: %q", got)
+	}
+	// The host's listing says the same, for the web to show only what is allowed.
+	as := func(id string) *inabav1.Host {
+		u, _ := s.store.User(id)
+		return s.hostFor(context.WithValue(ctx, ctxKey{}, &principal{user: u}), h)
+	}
+	if m := as(bobID); len(m.Grants) != len(rpc.HostPermissions) || slices.Contains(m.Grants, inabav1.Permission_PERMISSION_MANAGE_HOSTS) || m.Removable {
+		t.Errorf("a manager's listing: %v, removable %v", m.Grants, m.Removable)
+	}
+	if m := as(aliceID); len(m.Grants) != len(store.AllPermissions) || !m.Removable {
+		t.Errorf("the owner's listing: %v, removable %v", m.Grants, m.Removable)
 	}
 }
 

@@ -55,6 +55,11 @@ const (
 	PermHosts = "hosts"
 )
 
+// HostPermissions are the permissions an account can be granted that a host enforces, which a
+// member of a host holds there in full. Restarting is not among them: the server adds it from
+// where the caller stands on the host.
+var HostPermissions = []string{PermProjects, PermThreadsAnywhere, PermAutomations, PermHostSettings, PermHousekeeping}
+
 type trustedKey struct{}
 
 // Trusted marks a context as a call from the machine's own administrator: a local

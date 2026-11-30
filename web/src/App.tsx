@@ -369,21 +369,12 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const [picked, setPicked] = useState<Project>();
   const [looked, setLooked] = useState<Project>();
   const draft = draftId ? ([picked, looked].find((p) => p?.id === draftId)) : undefined;
-  const canManageHosts = user.admin || user.permissions.includes(Permission.MANAGE_HOSTS);
-  // What the caller may do on a host, as the server tells it (see grantsOn): an owner or an
-  // administrator anything, a member or manager everything on the host itself (adding shared
-  // hosts is not about one host), and on a shared host the account's own permissions too.
-  const canOn = (h: Host | undefined, permission: Permission) => {
-    if (user.admin || h?.role === "owner") return true;
-    if (!h) return false;
-    if ((h.role === "manager" || h.role === "member") && permission !== Permission.MANAGE_HOSTS) return true;
-    return h.shared && user.permissions.includes(permission);
-  };
+  // What the caller may do on a host, as the server lists it with the host (see grantsOn).
+  const canOn = (h: Host | undefined, permission: Permission) => (h ? h.grants.includes(permission) : user.admin);
   // A host's settings are for whoever may change them (the server's manageable).
   const mayManage = (h: Host) => canOn(h, Permission.HOST_SETTINGS);
-  // Renaming or removing a host is its owner's, or for a shared host whoever may add shared
-  // hosts (the server's removable); a member or manager of someone's host does not.
-  const mayRemove = (h: Host) => user.admin || h.role === "owner" || (h.shared && canManageHosts);
+  // Renaming or removing a host is for whom the server says may (its removable).
+  const mayRemove = (h: Host) => h.removable;
   // Bumped when the link switches between relay and direct, to re-render.
   const [, setLinkVersion] = useState(0);
 

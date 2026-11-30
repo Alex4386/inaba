@@ -19,6 +19,7 @@ import type { Host, ListHostMembersResponse, User } from "@/gen/inaba/v1/server_
 import { showError } from "@/lib/errors";
 import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
+import { givenRoles, Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 /** The host's live readings every two seconds, with the last minute of CPU use. */
@@ -182,7 +183,7 @@ export function AdminHostAccess({
           label: t("hostAccess.members"),
           content: (
             <div className="flex flex-col gap-4">
-              <UserPickerDialog open={adding} onOpenChange={setAdding} users={addable} title={t("hostAccess.add")} onPick={(u) => setRole(u.id, "member")} />
+              <UserPickerDialog open={adding} onOpenChange={setAdding} users={addable} title={t("hostAccess.add")} onPick={(u) => setRole(u.id, Role.member)} />
               {host.shared && (
                 <div className="bg-card flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
                   <div className="grid gap-0.5">
@@ -226,10 +227,7 @@ export function AdminHostAccess({
                         label={t("hostAccess.role")}
                         value={m.role}
                         onChange={(role) => void setRole(m.userId, role)}
-                        options={[
-                          { value: "member", label: t("hostAccess.member") },
-                          { value: "manager", label: t("hostAccess.manager") },
-                        ]}
+                        options={givenRoles(t)}
                       />
                     ),
                   },

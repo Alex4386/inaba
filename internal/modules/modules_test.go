@@ -43,7 +43,7 @@ func TestModulesTurnOnAndOffWhileTheHostRuns(t *testing.T) {
 		}
 		// Everyone may manage everything here; permissions are the host's own tests' business.
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			r.Header.Set(rpc.PermissionsHeader, rpc.PermProjects+","+rpc.PermThreadsAnywhere+","+rpc.PermAutomations+","+rpc.PermHostSettings+","+rpc.PermHousekeeping)
+			r.Header.Set(rpc.PermissionsHeader, strings.Join(rpc.HostPermissions, ","))
 			handler.ServeHTTP(w, r)
 		}))
 		t.Cleanup(func() {

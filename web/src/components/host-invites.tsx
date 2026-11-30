@@ -14,8 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Host, PendingHostInvite } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
-
-type Role = "member" | "manager";
+import { type GivenRole, givenRoles, Role, roleLabel } from "@/lib/roles";
 
 /** A host's invite links: making one with a role, and the ones still pending, to end one by one or all. */
 export function HostInvites({ host }: { host: Host }) {
@@ -55,8 +54,8 @@ export function HostInvites({ host }: { host: Host }) {
             header: t("hostAccess.role"),
             sortBy: (i) => i.role,
             cell: (i) => (
-              <Badge size="sm" variant={i.role === "manager" ? "primary-light" : "outline"}>
-                {t(i.role === "manager" ? "hostAccess.manager" : "hostAccess.member")}
+              <Badge size="sm" variant={i.role === Role.manager ? "primary-light" : "outline"}>
+                {t(roleLabel(i.role === Role.manager ? Role.manager : Role.member))}
               </Badge>
             ),
           },
@@ -86,12 +85,12 @@ function InviteCreateDialog({ host, open, onClose, onCreated }: { host: Host; op
   const { t } = useI18n();
   // Everyone uses an open shared host already, so what an invite adds there is mostly a manager.
   const openShared = host.shared && !host.restricted;
-  const [role, setRole] = useState<Role>(openShared ? "manager" : "member");
+  const [role, setRole] = useState<GivenRole>(openShared ? Role.manager : Role.member);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const close = () => {
     setLink("");
-    setRole(openShared ? "manager" : "member");
+    setRole(openShared ? Role.manager : Role.member);
     onClose();
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -129,10 +128,7 @@ function InviteCreateDialog({ host, open, onClose, onCreated }: { host: Host; op
                 label={t("hostAccess.role")}
                 value={role}
                 onChange={setRole}
-                options={[
-                  { value: "member", label: t("hostAccess.member") },
-                  { value: "manager", label: t("hostAccess.manager") },
-                ]}
+                options={givenRoles(t)}
               />
             </Field>
             <Field>

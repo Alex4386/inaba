@@ -11,6 +11,7 @@ import { SectionDialog } from "@/components/section-dialog";
 import type { Module } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
+import { Role } from "@/lib/roles";
 
 export type HostSection = "about" | "usage" | "sharing" | "projects" | "providers" | "modules";
 
@@ -62,7 +63,7 @@ export function HostSettingsDialog({
         ["usage", t("usage.title"), <ChartColumnIcon />],
         // A personal host is its owner's alone until they share it.
         // Who may invite: a personal host's owner, or any host's manager; administrators use the admin page.
-        ...(host && (host.role === "owner" || host.role === "manager") ? ([["sharing", t("sharing.title"), <UsersIcon />]] as [HostSection, string, ReactNode][]) : []),
+        ...(host && (host.role === Role.owner || host.role === Role.manager) ? ([["sharing", t("sharing.title"), <UsersIcon />]] as [HostSection, string, ReactNode][]) : []),
         ["projects", t("projectSettings.title"), <FolderIcon />],
         ["providers", t("providers.title"), <BotIcon />],
         ["modules", t("modules.title"), <PuzzleIcon />],

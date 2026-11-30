@@ -17,6 +17,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/control"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/server"
 	"github.com/Alex4386/inaba/internal/store"
 )
@@ -88,19 +89,17 @@ type permissionWord struct {
 }
 
 var permissionWords = []permissionWord{
-	{"shared-hosts", "add shared hosts", inabav1.Permission_PERMISSION_MANAGE_HOSTS},
-	{"projects", "manage projects", inabav1.Permission_PERMISSION_MANAGE_PROJECTS},
-	{"threads-anywhere", "start threads outside projects", inabav1.Permission_PERMISSION_THREADS_ANYWHERE},
-	{"automations", "set up automations", inabav1.Permission_PERMISSION_AUTOMATIONS},
-	{"host-settings", "change host settings", inabav1.Permission_PERMISSION_HOST_SETTINGS},
-	{"housekeeping", "clean up hosts", inabav1.Permission_PERMISSION_HOUSEKEEPING},
+	{store.PermSharedHosts, "add shared hosts", inabav1.Permission_PERMISSION_MANAGE_HOSTS},
+	{store.PermProjects, "manage projects", inabav1.Permission_PERMISSION_MANAGE_PROJECTS},
+	{store.PermThreadsAnywhere, "start threads outside projects", inabav1.Permission_PERMISSION_THREADS_ANYWHERE},
+	{store.PermAutomations, "set up automations", inabav1.Permission_PERMISSION_AUTOMATIONS},
+	{store.PermHostSettings, "change host settings", inabav1.Permission_PERMISSION_HOST_SETTINGS},
+	{store.PermHousekeeping, "clean up hosts", inabav1.Permission_PERMISSION_HOUSEKEEPING},
 }
 
 // hostsWord is the word that granted everything about hosts before they were split, and still
 // grants and revokes all of it, so an old command does not quietly do less.
-const hostsWord = "hosts"
-
-var hostsWords = []string{"shared-hosts", "host-settings", "housekeeping"}
+const hostsWord = rpc.PermHosts
 
 // access says in words what an account may do.
 func access(u *inabav1.User) string {
@@ -181,7 +180,7 @@ func userCommand() *cobra.Command {
 				var words []string
 				for _, word := range args[1:] {
 					if word == hostsWord {
-						words = append(words, hostsWords...)
+						words = append(words, store.LegacyHosts...)
 					} else {
 						words = append(words, word)
 					}

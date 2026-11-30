@@ -498,6 +498,13 @@ message Host {
   google.protobuf.Timestamp last_seen = 15;
   // What it said of itself when it last connected, kept for while it is not.
   SystemInfo system = 16;
+  // What the caller may do on it, as the server tells the host on each call, so a client
+  // shows what it allows without working that out again from role. Like role, it is set
+  // only where the host is described to the caller as theirs to use (ListHosts, AcceptHostInvite).
+  repeated Permission grants = 17;
+  // The caller may rename, remove and restart it: its owner, an administrator, and on a
+  // shared host those who may add shared hosts.
+  bool removable = 18;
 }
 
 message CreateHostInviteRequest {
