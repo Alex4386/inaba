@@ -14,6 +14,18 @@ on:
         description: The part of the archive names between inaba_ and the platform.
         type: string
         required: true
+    # Without these (a fork's pull request) inaba.app is signed ad hoc and not notarized.
+    secrets:
+      MACOS_CERT_P12:
+        description: The Developer ID Application certificate and its key, a .p12 in base64.
+      MACOS_CERT_PASSWORD:
+        description: The .p12's password.
+      NOTARY_KEY:
+        description: An App Store Connect API key (.p8) in base64, for notarytool.
+      NOTARY_KEY_ID:
+        description: That key's id.
+      NOTARY_ISSUER:
+        description: That key's issuer id.
 
 permissions:
   contents: read
@@ -147,6 +159,25 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+      # The Developer ID into a keychain of this run's own, which make-app.sh signs with.
+      - name: certificate
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then echo "no certificate: signing ad hoc"; echo "SIGN_IDENTITY=-" >> "$GITHUB_ENV"; exit 0; fi
+          kc="$RUNNER_TEMP/sign.keychain-db" pass=$(uuidgen)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$pass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$pass" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          test -n "$id"
+          echo "SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
       - name: build
         run: |
           test "$(go env GOARCH)" = "${{ matrix.arch }}"
@@ -161,9 +192,23 @@ jobs:
           id=$(plutil -extract CFBundleIdentifier raw build/inaba.app/Contents/Info.plist)
           grep -qxF "const AppID = \"$id\"" internal/selfupdate/selfupdate.go
       - name: package
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
           mkdir -p out
           ditto -c -k --keepParent build/inaba.app "out/$NAME.zip"
+          # Notarized and stapled, a downloaded app opens without Gatekeeper's warning, offline too.
+          if [ "$SIGN_IDENTITY" != "-" ] && [ -n "$NOTARY_KEY" ]; then
+            echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+            xcrun notarytool submit "out/$NAME.zip" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
+            rm "$RUNNER_TEMP/notary.p8"
+            xcrun stapler staple build/inaba.app
+            spctl --assess --type execute -vv build/inaba.app
+            rm "out/$NAME.zip"
+            ditto -c -k --keepParent build/inaba.app "out/$NAME.zip"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}

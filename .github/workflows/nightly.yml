@@ -30,3 +30,4 @@ jobs:
     with:
       version: ${{ needs.plan.outputs.version }}
       label: nightly
+    secrets: inherit

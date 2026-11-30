@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
 # so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
-# SIGN_IDENTITY picks the certificate (default: the first Apple Development one in the
-# keychain; - signs ad hoc, as CI does).
+# SIGN_IDENTITY picks the certificate (default: the keychain's Developer ID Application, else its
+# Apple Development; - signs ad hoc, as CI does without the certificate's secrets).
 #   apps/macos/make-app.sh && open build/inaba.app
 # VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
 set -eu
@@ -39,9 +39,18 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 # TCC remembers an app by its signature: signed by a certificate, the grants outlive rebuilds;
 # ad hoc, each build is a new app and asks again.
-identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)}
+# A Developer ID, when the keychain has one, is what Gatekeeper lets others open; Apple Development
+# runs only here.
+ids=$(security find-identity -v -p codesigning 2>/dev/null)
+identity=${SIGN_IDENTITY:-$(printf '%s\n' "$ids" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+identity=${identity:-$(printf '%s\n' "$ids" | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)}
 identity=${identity:--}
 echo "signing as: $identity"
-codesign --force --sign "$identity" --identifier "$id.cli" "$app/Contents/Helpers/inaba"
-codesign --force --sign "$identity" --identifier "$id" "$app"
+# Notarization wants the hardened runtime and a secure timestamp.
+case $identity in
+"Developer ID Application:"*) set -- --options runtime --timestamp ;;
+*) set -- ;;
+esac
+codesign --force "$@" --sign "$identity" --identifier "$id.cli" "$app/Contents/Helpers/inaba"
+codesign --force "$@" --sign "$identity" --identifier "$id" "$app"
 echo "$app"

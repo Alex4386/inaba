@@ -20,6 +20,7 @@ jobs:
     with:
       version: ${{ github.ref_type == 'tag' && github.ref_name || format('test-{0}', github.sha) }}
       label: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
+    secrets: inherit
 
   publish:
     name: Publish
