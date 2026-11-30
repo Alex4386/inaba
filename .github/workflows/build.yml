@@ -206,9 +206,13 @@ jobs:
             auth=(--key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
             # A team's first submissions can take Apple hours: past 20 minutes it ships signed, and Gatekeeper
             # finds the ticket online once Apple is done.
-            res=$(xcrun notarytool submit "out/$NAME.zip" "${auth[@]}" --wait --timeout 20m --output-format json || true)
+            field() { python3 -c 'import json,sys; print(json.loads(sys.stdin.read().strip() or "{}").get(sys.argv[1], ""))' "$1" || true; }
+            # Submitted first, then waited on, so the log has the submission's id even when the wait runs out.
+            id=$(xcrun notarytool submit "out/$NAME.zip" "${auth[@]}" --output-format json | field id)
+            echo "submission: ${id:-none}"
+            res=$( [ -n "$id" ] && xcrun notarytool wait "$id" "${auth[@]}" --timeout 20m --output-format json || true)
             echo "$res"
-            status=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read() or "{}").get("status", ""))' <<< "$res" || true)
+            status=$(field status <<< "$res")
             case $status in
             Accepted)
               xcrun stapler staple build/inaba.app
@@ -216,7 +220,7 @@ jobs:
               rm "out/$NAME.zip"
               ditto -c -k --keepParent build/inaba.app "out/$NAME.zip" ;;
             Invalid)
-              xcrun notarytool log "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$res")" "${auth[@]}"
+              xcrun notarytool log "$id" "${auth[@]}"
               exit 1 ;;
             *) echo "::warning::not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
             esac
