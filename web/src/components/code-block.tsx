@@ -2,6 +2,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { writeClipboard } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
@@ -52,7 +53,7 @@ export function CodeBlock({ code, lang }: { code: string; lang: string }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const copy = () => navigator.clipboard.writeText(code).then(() => setCopied(true), showError);
+  const copy = () => writeClipboard(code).then(() => setCopied(true), showError);
 
   return (
     <div className="not-prose my-3 overflow-hidden rounded-md border bg-muted">

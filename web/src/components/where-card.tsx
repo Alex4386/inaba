@@ -1,13 +1,12 @@
 import { BotIcon, CheckIcon, ChevronsUpDownIcon, CopyIcon, FolderIcon, GitBranchIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { LineCounts } from "@/components/changes-panel";
 import { HostAvatar } from "@/components/host-icon";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import type { GitStatus } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
-import { showError } from "@/lib/errors";
+import { copyText } from "@/lib/clipboard";
 import { useI18n } from "@/lib/i18n";
 import { cn, shortPath } from "@/lib/utils";
 
@@ -63,7 +62,7 @@ export function WhereCard({
           type="button"
           className="hover:bg-muted group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left"
           title={cwd}
-          onClick={() => navigator.clipboard.writeText(cwd).then(() => toast.success(t("common.copied")), showError)}
+          onClick={() => copyText(cwd)}
         >
           <FolderIcon className="text-muted-foreground size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{shortPath(cwd)}</span>

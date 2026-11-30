@@ -8,13 +8,13 @@ import { FilePreview, previewKind } from "@/components/file-preview";
 import { bytes } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Reveal } from "@/components/code-editor";
 import type { GrepFilesResponse_Match, ListFolderResponse_Entry, ReadFileResponse } from "@/gen/inaba/v1/files_pb";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { copyText } from "@/lib/clipboard";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -220,7 +220,7 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
               <DownloadIcon />
               {t("files.download")}
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={active === undefined} onClick={() => active && navigator.clipboard.writeText(active).then(() => toast.success(t("common.copied")), showError)}>
+            <DropdownMenuItem disabled={active === undefined} onClick={() => active && copyText(active)}>
               <CopyIcon />
               {t("files.copyPath")}
             </DropdownMenuItem>

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { writeClipboard } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
@@ -23,7 +24,7 @@ export function Secret({ value }: { value: string }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const copy = () =>
-    navigator.clipboard.writeText(value).then(() => {
+    writeClipboard(value).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     }, showError);

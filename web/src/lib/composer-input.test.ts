@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { attachmentProblem, builtinCommands, formatBytes, maxFileBytes, maxAttachments, maxImageBytes, maxTotalBytes, parseBuiltin } from "./composer-input";
+import type { Attachment } from "@/gen/inaba/v1/host_pb";
+import type { Translate } from "@/lib/i18n";
+import { acceptAttachments, attachmentProblem, builtinCommands, formatBytes, maxFileBytes, maxAttachments, maxImageBytes, maxTotalBytes, parseBuiltin } from "./composer-input";
 
 describe("parseBuiltin", () => {
   it("reads a built-in command and its text", () => {
@@ -32,5 +34,17 @@ describe("formatBytes", () => {
   it("picks a readable unit", () => {
     expect(formatBytes(820, "en")).toBe("820 B");
     expect(formatBytes(3_400_000, "en")).toBe("3.4 MB");
+  });
+});
+
+describe("acceptAttachments", () => {
+  it("counts what is held and what it accepts, and names the cap it refuses for", () => {
+    const said: string[] = [];
+    const t = ((key: string, values?: Record<string, string>) => (said.push(`${key} ${values?.max}`), key)) as Translate;
+    // A kept upload the host wrote out has no data, only its size.
+    const kept = { $typeName: "inaba.v1.Attachment", name: "kept", mimeType: "text/plain", data: new Uint8Array(), path: "", size: BigInt(maxTotalBytes - 2) } as Attachment;
+    const file = (name: string, size: number) => new File([new Uint8Array(size)], name, { type: "text/plain" });
+    expect(acceptAttachments([file("a", 1), file("b", 1), file("c", 1)], [kept], t).map((f) => f.name)).toEqual(["a", "b"]);
+    expect(said).toEqual(["composer.totalTooLarge 20 MiB"]);
   });
 });

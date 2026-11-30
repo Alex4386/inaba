@@ -9,7 +9,7 @@ import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Attachment, Thread, Usage } from "@/gen/inaba/v1/host_pb";
-import { attachmentProblem, type BuiltinCommand, builtinCommands, commandTakesText, formatBytes, parseBuiltin } from "@/lib/composer-input";
+import { acceptAttachments, type BuiltinCommand, builtinCommands, commandTakesText, formatBytes, maxPromptChars, parseBuiltin, readAttachment } from "@/lib/composer-input";
 import { loadDraft, loadHistory, pushHistory, recallList, recallStep, saveDraft } from "@/lib/drafts";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -17,8 +17,6 @@ import { bindingOf, formatBinding, matches } from "@/lib/keybindings";
 import { cn } from "@/lib/utils";
 
 const noBuiltins: readonly BuiltinCommand[] = [];
-// shortcut: the host sets no limit on message text, so this is a guess at what agents take in one prompt; use the host's limit once it has one.
-const maxPromptChars = 200_000;
 // Past this the length is shown, so a paste that went wrong is noticed before it is sent.
 const warnPromptChars = 50_000;
 
@@ -189,27 +187,13 @@ export function Composer({
   // Files still being read in; sending waits for them, or a screenshot pasted just before Enter would be left behind.
   const [reading, setReading] = useState(0);
   const addFiles = async (list: FileList | File[]) => {
-    // Counted as files are accepted, since state set in this loop is not visible until it ends.
     // shortcut: two pastes/drops in flight both count from the same `images`, so together they can pass the caps; the host still refuses at send. Serialize addFiles if that bites.
-    const held = { count: images.length, bytes: images.reduce((n, a) => n + a.data.length, 0) };
+    const files = acceptAttachments(list, images, t);
     setReading((n) => n + 1);
     try {
-      for (const file of Array.from(list)) {
-        const problem = attachmentProblem(file, held);
-        if (problem) {
-          toast.error(t(`composer.${problem}`, { name: file.name }));
-          continue;
-        }
-        held.count++;
-        held.bytes += file.size;
-        try {
-          const data = new Uint8Array(await file.arrayBuffer());
-          // The host tells images from other files by the type, so an unknown type must not be left empty.
-          const mimeType = file.type || "application/octet-stream";
-          setImages((now) => [...now, { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data, path: "" }]);
-        } catch (e) {
-          showError(e);
-        }
+      for (const file of files) {
+        const attachment = await readAttachment(file);
+        if (attachment) setImages((now) => [...now, attachment]);
       }
     } finally {
       setReading((n) => n - 1);

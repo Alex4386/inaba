@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { LineCounts } from "@/components/changes-panel";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { copyText } from "@/lib/clipboard";
 import { isTestPath } from "@/lib/diff-files";
-import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -153,7 +153,7 @@ export default function DiffView({
                   </button>
                 )}
                 renderHeaderMetadata={() => (
-                  <Button size="icon-xs" variant="ghost" aria-label={t("git.copyPath")} title={t("git.copyPath")} onClick={() => navigator.clipboard.writeText(file.name).then(() => toast.success(t("common.copied")), showError)}>
+                  <Button size="icon-xs" variant="ghost" aria-label={t("git.copyPath")} title={t("git.copyPath")} onClick={() => copyText(file.name)}>
                     <CopyIcon />
                   </Button>
                 )}

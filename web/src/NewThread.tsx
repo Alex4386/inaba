@@ -32,7 +32,7 @@ import { OptionsBar } from "@/components/options-bar";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { attachmentProblem } from "@/lib/composer-input";
+import { acceptAttachments, maxPromptChars, readAttachment } from "@/lib/composer-input";
 import { showError } from "@/lib/errors";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
@@ -130,34 +130,23 @@ export function NewThreadView({
   // Until the providers are in, the message box is offered as for an agent: typing need not wait, only sending does.
   const structured = (provider?.structured ?? true) && !(terminalMode && provider?.terminal);
 
-  // As the thread's composer adds them, checked against the same limits.
+  // As the thread's composer adds them, checked against the same limits; one placeholder per file being read.
   const addFiles = async (list: FileList) => {
-    const held = { count: images.length, bytes: images.reduce((n, a) => n + a.data.length, 0) };
-    const files = Array.from(list);
+    const files = acceptAttachments(list, images, t);
     setReading((n) => n + files.length);
     for (const file of files) {
-      const problem = attachmentProblem(file, held);
-      if (problem) {
-        toast.error(t(`composer.${problem}`, { name: file.name }));
-        setReading((n) => n - 1);
-        continue;
-      }
-      held.count++;
-      held.bytes += file.size;
-      try {
-        const data = new Uint8Array(await file.arrayBuffer());
-        const mimeType = file.type || "application/octet-stream";
-        setImages((now) => [...now, { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data, path: "" }]);
-      } catch (e) {
-        showError(e);
-      } finally {
-        setReading((n) => n - 1);
-      }
+      const attachment = await readAttachment(file);
+      if (attachment) setImages((now) => [...now, attachment]);
+      setReading((n) => n - 1);
     }
   };
 
   const start = async (text: string) => {
     if (!provider || starting || reading > 0 || (worktree && branchInvalid)) return;
+    if (text.trim().length > maxPromptChars) {
+      toast.error(t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }));
+      return;
+    }
     setStarting(true);
     let thread;
     try {

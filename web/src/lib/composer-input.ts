@@ -1,6 +1,14 @@
 // What the composer checks before anything leaves the browser: inaba's own slash commands,
 // and the attachment caps the host enforces, so a refused upload is caught before it is sent.
 
+import { toast } from "sonner";
+import type { Attachment } from "@/gen/inaba/v1/host_pb";
+import { showError } from "@/lib/errors";
+import type { Translate } from "@/lib/i18n";
+
+// shortcut: the host sets no limit on message text, so this is a guess at what agents take in one prompt; use the host's limit once it has one.
+export const maxPromptChars = 200_000;
+
 /** inaba's own slash commands, handled by the thread view instead of the agent. */
 export const builtinCommands = ["side", "btw", "clear", "model", "compact"] as const;
 export type BuiltinCommand = (typeof builtinCommands)[number];
@@ -33,6 +41,38 @@ export function attachmentProblem(file: { size: number; type: string }, held: { 
   if (image && file.size > maxImageBytes) return "imageTooLarge";
   if (!image && file.size > maxFileBytes) return "fileTooLarge";
   if (held.bytes + file.size > maxTotalBytes) return "totalTooLarge";
+}
+
+const mib = (bytes: number) => `${bytes / (1 << 20)} MiB`;
+// The cap each refusal names, so the messages carry the numbers above and not their own copies.
+const problemMax = { empty: "", tooMany: String(maxAttachments), imageTooLarge: mib(maxImageBytes), fileTooLarge: mib(maxFileBytes), totalTooLarge: mib(maxTotalBytes) };
+
+/** The files that fit beside the attachments held, in order; each one refused is said in a toast. */
+export function acceptAttachments(list: FileList | File[], held: readonly Attachment[], t: Translate): File[] {
+  // An uploaded file the host wrote out keeps its size, not its data.
+  const count = { count: held.length, bytes: held.reduce((n, a) => n + a.data.length + Number(a.size ?? 0n), 0) };
+  return Array.from(list).filter((file) => {
+    const problem = attachmentProblem(file, count);
+    if (problem) {
+      toast.error(t(`composer.${problem}`, { name: file.name, max: problemMax[problem] }));
+      return false;
+    }
+    count.count++;
+    count.bytes += file.size;
+    return true;
+  });
+}
+
+/** A file read in as an attachment to send, or undefined, with the error shown, when it cannot be read. */
+export async function readAttachment(file: File): Promise<Attachment | undefined> {
+  try {
+    const data = new Uint8Array(await file.arrayBuffer());
+    // The host tells images from other files by the type, so an unknown type must not be left empty.
+    const mimeType = file.type || "application/octet-stream";
+    return { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data, path: "" };
+  } catch (e) {
+    showError(e);
+  }
 }
 
 /** A file size as people read it: "820 B", "12 kB", "3.4 MB". */

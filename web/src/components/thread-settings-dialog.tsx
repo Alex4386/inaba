@@ -1,13 +1,13 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CopyIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import type { HostLink } from "@/api";
 import { Picker } from "@/components/picker";
 import { Card, Row, SectionDialog } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { threadWorking } from "@/components/project-tree";
 import { type Thread, ThreadMode } from "@/gen/inaba/v1/host_pb";
+import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
 import { quoted } from "@/lib/utils";
@@ -22,7 +22,7 @@ function Copyable({ value }: { value: string }) {
       <code className="bg-muted min-w-0 truncate rounded px-1.5 py-0.5 text-xs" title={value}>
         {value}
       </code>
-      <Button size="icon-xs" variant="ghost" aria-label={t("common.copy")} title={t("common.copy")} onClick={() => navigator.clipboard.writeText(value).then(() => toast.success(t("common.copied")), showError)}>
+      <Button size="icon-xs" variant="ghost" aria-label={t("common.copy")} title={t("common.copy")} onClick={() => copyText(value)}>
         <CopyIcon />
       </Button>
     </div>

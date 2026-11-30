@@ -48,6 +48,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 import { useMarkSeen } from "@/lib/seen";
 import type { HostLink } from "./api";
 import {
@@ -2211,7 +2212,7 @@ function MessageActions({ text, at, onRewind, onFork }: { text: string; at: numb
         variant="ghost"
         aria-label={t("chat.copy")}
         title={t("chat.copy")}
-        onClick={() => navigator.clipboard.writeText(text).then(() => toast.success(t("common.copied")), showError)}
+        onClick={() => copyText(text)}
       >
         <CopyIcon />
       </Button>
@@ -2622,8 +2623,7 @@ function PlanCard({ entries }: { entries: Plan_Entry[] }) {
           variant="ghost"
           aria-label={t("plan.copy")}
           title={t("plan.copy")}
-          // Inside a promise so a missing navigator.clipboard (plain-http hosts) is reported, not thrown.
-          onClick={() => Promise.resolve().then(() => navigator.clipboard.writeText(planMarkdown(entries))).then(() => toast.success(t("common.copied")), showError)}
+          onClick={() => copyText(planMarkdown(entries))}
         >
           <CopyIcon />
         </Button>

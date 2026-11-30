@@ -1,7 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { ChevronRightIcon, CopyIcon, ImageIcon } from "lucide-react";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
@@ -15,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { HousekeepingService, NewThreadDefaultsSchema, type Project, ProjectService, type Provider, ThreadService } from "@/gen/inaba/v1/host_pb";
 import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
+import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
@@ -86,7 +86,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
           <Switch checked={pending.pinned ?? project.pinned} aria-label={t("projectSettings.pin")} onCheckedChange={(pinned) => void update({ pinned })} />
         </Row>
         <Row title={t("projectSettings.folder")} description={project.cwd}>
-          <Button variant="outline" onClick={() => navigator.clipboard.writeText(project.cwd).then(() => toast.success(t("common.copied")), showError)}>
+          <Button variant="outline" onClick={() => copyText(project.cwd)}>
             <CopyIcon data-icon="inline-start" />
             {t("projectSettings.copyPath")}
           </Button>

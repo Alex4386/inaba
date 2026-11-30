@@ -26,6 +26,9 @@ const (
 	maxAttachmentBytes = 20 << 20
 )
 
+// mib names a cap in the errors, so they say the constants above and not their own copies.
+func mib(bytes int) string { return strconv.Itoa(bytes>>20) + " MiB" }
+
 // checkAttachments reports why a message's attachments cannot be sent. kept are ones the
 // message already holds, checked when they came: they count toward the caps only.
 func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error {
@@ -52,10 +55,10 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 		case len(a.Data) > 0:
 			if isImage(a) {
 				if len(a.Data) > maxImageBytes {
-					return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than 5 MiB")
+					return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(maxImageBytes))
 				}
 			} else if len(a.Data) > maxFileBytes {
-				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than 10 MiB")
+				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(maxFileBytes))
 			}
 			total += len(a.Data)
 		default:
@@ -63,7 +66,7 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 		}
 	}
 	if total > maxAttachmentBytes {
-		return connect.NewError(connect.CodeInvalidArgument, "the attached files come to more than 20 MiB")
+		return connect.NewError(connect.CodeInvalidArgument, "the attached files come to more than "+mib(maxAttachmentBytes))
 	}
 	return nil
 }

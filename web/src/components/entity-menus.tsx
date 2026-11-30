@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Project, Thread } from "@/gen/inaba/v1/host_pb";
 import { SnoozeKind } from "@/gen/inaba/v1/server_pb";
+import { copyText } from "@/lib/clipboard";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { useSeen } from "@/lib/seen";
@@ -104,11 +105,6 @@ function SnoozeItems({
     </DropdownMenuSub>
   );
 }
-
-const copy = (text: string, done: string) =>
-  navigator.clipboard
-    .writeText(text)
-    .then(() => toast.success(done), showError);
 
 /** Renaming and ending threads, asked in dialogs: one pair for every thread a place lists. */
 export function useThreadDialogs({
@@ -271,17 +267,17 @@ export function ThreadMenuItems({
           {t("common.copy")}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent>
-          <DropdownMenuItem onClick={() => copy(thread.id, t("common.copied"))}>
+          <DropdownMenuItem onClick={() => copyText(thread.id)}>
             {t("thread.copyId")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => copy(thread.cwd, t("common.copied"))}
+            onClick={() => copyText(thread.cwd)}
           >
             {t("thread.copyPath")}
           </DropdownMenuItem>
           {thread.nativeSessionId && (
             <DropdownMenuItem
-              onClick={() => copy(thread.nativeSessionId, t("common.copied"))}
+              onClick={() => copyText(thread.nativeSessionId)}
             >
               {t("thread.copyNative")}
             </DropdownMenuItem>

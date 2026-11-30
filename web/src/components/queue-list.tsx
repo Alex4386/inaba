@@ -6,7 +6,7 @@ import { AttachmentImage } from "@/components/composer";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { attachmentProblem, formatBytes } from "@/lib/composer-input";
+import { acceptAttachments, formatBytes, maxPromptChars, readAttachment } from "@/lib/composer-input";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -65,6 +65,10 @@ export function QueueList({
   const save = (queued: QueuedMessage) => {
     // The host refuses a message left with nothing in it; say so here instead of round-tripping.
     if (saving || reading > 0 || empty) return;
+    if (text.trim().length > maxPromptChars) {
+      toast.error(t("composer.tooLong", { max: maxPromptChars.toLocaleString(locale) }));
+      return;
+    }
     const changed = added.length > 0 || kept.length !== base.length;
     setSaving(true);
     onEdit(queued.id, text, changed ? { keep: kept, add: added, seen: base.map((a) => a.name) } : undefined)
@@ -73,27 +77,14 @@ export function QueueList({
   };
   // As the composer adds them, checked against the same limits, counting what the message keeps.
   const addFiles = async (list: FileList | File[]) => {
-    const held = [...kept.map((k) => base[k]), ...added];
     const mine = session.current;
-    const count = { count: held.length, bytes: held.reduce((n, a) => n + a.data.length + Number(a.size ?? 0n), 0) };
+    const files = acceptAttachments(list, [...kept.map((k) => base[k]), ...added], t);
     setReading((n) => n + 1);
     try {
-      for (const file of Array.from(list)) {
-        const problem = attachmentProblem(file, count);
-        if (problem) {
-          toast.error(t(`composer.${problem}`, { name: file.name }));
-          continue;
-        }
-        count.count++;
-        count.bytes += file.size;
-        try {
-          const data = new Uint8Array(await file.arrayBuffer());
-          const mimeType = file.type || "application/octet-stream";
-          if (session.current !== mine) return;
-          setAdded((now) => [...now, { $typeName: "inaba.v1.Attachment", name: file.name, mimeType, data, path: "" }]);
-        } catch (e) {
-          showError(e);
-        }
+      for (const file of files) {
+        const attachment = await readAttachment(file);
+        if (session.current !== mine) return;
+        if (attachment) setAdded((now) => [...now, attachment]);
       }
     } finally {
       setReading((n) => n - 1);

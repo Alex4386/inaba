@@ -22,6 +22,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { cached } from "@/lib/host-cache";
 import { type MessageKey, useI18n } from "@/lib/i18n";
@@ -166,7 +167,7 @@ export function AutomationsView({ link, onOpenThread }: { link: HostLink; onOpen
                         </DropdownMenuItem>
                         {a.webhook && (
                           <>
-                            <DropdownMenuItem onClick={() => navigator.clipboard.writeText(hookUrl(link.hostId, a.id)).then(() => toast.success(t("common.copied")), showError)}>
+                            <DropdownMenuItem onClick={() => copyText(hookUrl(link.hostId, a.id))}>
                               <CopyIcon />
                               {t("auto.copyUrl")}
                             </DropdownMenuItem>
