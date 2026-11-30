@@ -1,11 +1,12 @@
 import { ArrowLeftIcon, ArrowRightIcon, BotIcon, HandIcon, MonitorIcon, MoreHorizontalIcon, MousePointer2Icon, RotateCwIcon } from "lucide-react";
 import { type MouseEvent, type TouchEvent, type WheelEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
+import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { type AgentCursor, BrowserControl, type BrowserPage } from "@/gen/inaba/v1/browser_pb";
+import { type AgentCursor, BrowserControl, type BrowserPage, type PageDialog } from "@/gen/inaba/v1/browser_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { type Heard, modifierBits, translator } from "./ime";
@@ -79,6 +80,8 @@ export function BrowserPanel({
   const agentHas = control === BrowserControl.AGENT;
   // Where the agent last put the mouse, in the page's CSS pixels, shown over the picture while it works.
   const [agentCursor, setAgentCursor] = useState<AgentCursor>();
+  // The page's own dialog, which the headless browser cannot show: answered here instead.
+  const [dialog, setDialog] = useState<PageDialog>();
   const [handing, setHanding] = useState(false);
   const hand = (to: BrowserControl) => {
     setHanding(true);
@@ -176,6 +179,7 @@ export function BrowserPanel({
   }, []);
 
   // Watch the chosen page at the window size wanted, coming back after the stream breaks.
+  const { attempt, dropped, setDropped, reconnect } = useReconnect();
   useEffect(() => {
     // Only while the panel is shown: behind another tab it has no size, and the picture is the costly part.
     if (!pageId || !area?.width) return;
@@ -184,15 +188,19 @@ export function BrowserPanel({
     let shown: string | undefined;
     void (async () => {
       while (!abort.signal.aborted) {
+        const guard = stallGuard(abort.signal);
         try {
           const stream = link.browser.watchPage(
             // A watcher leaves the window at the driver's size, and everyone leaves it at the agent's while it works.
             { threadId, pageId, windowWidth: driving && !agentHas ? size.width : 0, windowHeight: driving && !agentHas ? size.height : 0, maxWidth: Math.round(area.width * devicePixelRatio) },
-            { signal: abort.signal },
+            { signal: guard.signal },
           );
           for await (const frame of stream) {
+            guard.heard();
+            setDropped(false);
             setControl(frame.control);
             setAgentCursor(frame.agentCursor);
+            setDialog(frame.dialog);
             // One without a picture only says who has the browser now.
             if (frame.jpeg.length === 0) continue;
             viewport.current = { width: frame.viewportWidth, height: frame.viewportHeight };
@@ -204,8 +212,11 @@ export function BrowserPanel({
           }
         } catch {
           // Retried below.
+        } finally {
+          guard.stop();
         }
         if (abort.signal.aborted) break;
+        setDropped(true);
         await link.settle(abort.signal);
         if (abort.signal.aborted) break;
         await refresh();
@@ -214,8 +225,9 @@ export function BrowserPanel({
     return () => {
       abort.abort();
       if (shown) URL.revokeObjectURL(shown);
+      setDropped(false);
     };
-  }, [link, threadId, pageId, refresh, fit, area, driving, agentHas]);
+  }, [link, threadId, pageId, refresh, fit, area, driving, agentHas, attempt, setDropped]);
 
   // Inputs are separate calls; chained, they reach the page in the order they were made.
   const line = useRef<(event: PageInput) => Promise<unknown>>(undefined);
@@ -458,6 +470,15 @@ export function BrowserPanel({
             <MousePointer2Icon className="fill-primary text-primary-foreground size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow" />
           </div>
         )}
+        {dropped && !error && <ReconnectCard onReconnect={reconnect} />}
+        {dialog && (
+          <PageDialogCard
+            key={`${dialog.type}:${dialog.message}`}
+            dialog={dialog}
+            disabled={agentHas}
+            answer={(accept, promptText) => link.browser.answerDialog({ threadId, pageId, accept, promptText }).then(() => setDialog(undefined), showError)}
+          />
+        )}
         <textarea
           ref={catcher}
           aria-label={t("browser.keyboard")}
@@ -490,6 +511,49 @@ export function BrowserPanel({
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** A page's alert, confirm, prompt or leave-the-page question, over its picture, as the browser would show it. */
+function PageDialogCard({ dialog, disabled, answer }: { dialog: PageDialog; disabled: boolean; answer: (accept: boolean, promptText: string) => Promise<unknown> }) {
+  const { t } = useI18n();
+  const [text, setText] = useState(dialog.defaultPrompt);
+  const [busy, setBusy] = useState(false);
+  const reply = (accept: boolean) => {
+    setBusy(true);
+    void answer(accept, text).finally(() => setBusy(false));
+  };
+  const leaving = dialog.type === "beforeunload";
+  // A passkey request the browser would ask about, which nothing shows headless: the one way out is to cancel.
+  const passkey = dialog.type === "passkey";
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/30 p-4">
+      <form
+        role="alertdialog"
+        aria-label={t("browser.dialogTitle")}
+        className="bg-popover text-popover-foreground grid w-full max-w-sm gap-3 rounded-xl border p-4 shadow-lg"
+        onSubmit={(e) => {
+          e.preventDefault();
+          reply(true);
+        }}
+      >
+        <p className="text-muted-foreground text-xs font-medium">{t("browser.dialogTitle")}</p>
+        {passkey && <p className="text-sm">{t("browser.dialogPasskey")}</p>}
+        {dialog.message && <p className="max-h-60 overflow-y-auto text-sm whitespace-pre-wrap">{dialog.message}</p>}
+        {dialog.type === "prompt" && <Input autoFocus value={text} onChange={(e) => setText(e.target.value)} />}
+        <div className="flex justify-end gap-2">
+          {dialog.type !== "alert" && !passkey && (
+            <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => reply(false)}>
+              {t(leaving ? "browser.dialogStay" : "browser.dialogCancel")}
+            </Button>
+          )}
+          <Button type="submit" autoFocus={dialog.type !== "prompt"} disabled={disabled || busy}>
+            {busy && <Spinner data-icon="inline-start" />}
+            {t(leaving ? "browser.dialogLeave" : passkey ? "browser.dialogCancel" : "browser.dialogOk")}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

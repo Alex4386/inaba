@@ -40,12 +40,18 @@ const (
 	// BrowserServiceSetBrowserControlProcedure is the procedure name of the BrowserService's
 	// SetBrowserControl RPC.
 	BrowserServiceSetBrowserControlProcedure = "/inaba.v1.BrowserService/SetBrowserControl"
+	// BrowserServiceAnswerDialogProcedure is the procedure name of the BrowserService's AnswerDialog
+	// RPC.
+	BrowserServiceAnswerDialogProcedure = "/inaba.v1.BrowserService/AnswerDialog"
 	// BrowserServiceGetBrowserSettingsProcedure is the procedure name of the BrowserService's
 	// GetBrowserSettings RPC.
 	BrowserServiceGetBrowserSettingsProcedure = "/inaba.v1.BrowserService/GetBrowserSettings"
 	// BrowserServiceSaveBrowserSettingsProcedure is the procedure name of the BrowserService's
 	// SaveBrowserSettings RPC.
 	BrowserServiceSaveBrowserSettingsProcedure = "/inaba.v1.BrowserService/SaveBrowserSettings"
+	// BrowserServiceDeleteBrowserProfileProcedure is the procedure name of the BrowserService's
+	// DeleteBrowserProfile RPC.
+	BrowserServiceDeleteBrowserProfileProcedure = "/inaba.v1.BrowserService/DeleteBrowserProfile"
 )
 
 var (
@@ -91,6 +97,13 @@ var (
 			Procedure:  BrowserServiceSetBrowserControlProcedure,
 		}
 	})
+	browserServiceAnswerDialogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_browser_proto.Services().ByName("BrowserService").Methods().ByName("AnswerDialog"),
+			Procedure:  BrowserServiceAnswerDialogProcedure,
+		}
+	})
 	browserServiceGetBrowserSettingsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -105,6 +118,13 @@ var (
 			Procedure:  BrowserServiceSaveBrowserSettingsProcedure,
 		}
 	})
+	browserServiceDeleteBrowserProfileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_browser_proto.Services().ByName("BrowserService").Methods().ByName("DeleteBrowserProfile"),
+			Procedure:  BrowserServiceDeleteBrowserProfileProcedure,
+		}
+	})
 )
 
 // BrowserServiceClient is a client for the inaba.v1.BrowserService service.
@@ -114,7 +134,8 @@ type BrowserServiceClient interface {
 	// Stops the thread's browser. Its profile stays.
 	CloseBrowser(context.Context, *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error)
 	// Sends a page's picture whenever it changes, until the call ends or the page
-	// closes. One watcher per page: a new one takes over from the last.
+	// closes. One watcher per page: a new one takes over from the last. A frame without a picture
+	// comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
 	WatchPage(context.Context, *v1.WatchPageRequest) (BrowserServiceWatchPageClientStream, error)
 	// Clicks, scrolls and types into a page, as a person would.
 	Input(context.Context, *v1.BrowserInputRequest) (*v1.BrowserInputResponse, error)
@@ -123,11 +144,18 @@ type BrowserServiceClient interface {
 	// Takes the browser from the agent, which then waits, or gives it back. Only BROWSER_CONTROL_USER
 	// and BROWSER_CONTROL_UNSPECIFIED, for no one, are asked for; the agent takes the browser by using it.
 	SetBrowserControl(context.Context, *v1.SetBrowserControlRequest) (*v1.BrowserState, error)
+	// Answers the dialog a page shows (alert, confirm, prompt, leaving the page), which holds the page
+	// until it is answered. Refused while the agent has the browser, as input is.
+	AnswerDialog(context.Context, *v1.AnswerDialogRequest) (*v1.BrowserInputResponse, error)
 	// The host's browser settings. Needs the hosts permission.
 	GetBrowserSettings(context.Context, *v1.GetBrowserSettingsRequest) (*v1.BrowserSettings, error)
 	// Replaces the host's browser settings; browsers started from then on take them.
 	// Needs the hosts permission.
 	SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error)
+	// Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
+	// storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
+	// project's own. Needs the hosts permission.
+	DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error)
 }
 
 // NewBrowserServiceClient constructs a client for the inaba.v1.BrowserService service. Multiple
@@ -163,7 +191,8 @@ type BrowserServiceHandler interface {
 	// Stops the thread's browser. Its profile stays.
 	CloseBrowser(context.Context, *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error)
 	// Sends a page's picture whenever it changes, until the call ends or the page
-	// closes. One watcher per page: a new one takes over from the last.
+	// closes. One watcher per page: a new one takes over from the last. A frame without a picture
+	// comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
 	WatchPage(context.Context, *v1.WatchPageRequest, BrowserServiceWatchPageServerStream) error
 	// Clicks, scrolls and types into a page, as a person would.
 	Input(context.Context, *v1.BrowserInputRequest) (*v1.BrowserInputResponse, error)
@@ -172,11 +201,18 @@ type BrowserServiceHandler interface {
 	// Takes the browser from the agent, which then waits, or gives it back. Only BROWSER_CONTROL_USER
 	// and BROWSER_CONTROL_UNSPECIFIED, for no one, are asked for; the agent takes the browser by using it.
 	SetBrowserControl(context.Context, *v1.SetBrowserControlRequest) (*v1.BrowserState, error)
+	// Answers the dialog a page shows (alert, confirm, prompt, leaving the page), which holds the page
+	// until it is answered. Refused while the agent has the browser, as input is.
+	AnswerDialog(context.Context, *v1.AnswerDialogRequest) (*v1.BrowserInputResponse, error)
 	// The host's browser settings. Needs the hosts permission.
 	GetBrowserSettings(context.Context, *v1.GetBrowserSettingsRequest) (*v1.BrowserSettings, error)
 	// Replaces the host's browser settings; browsers started from then on take them.
 	// Needs the hosts permission.
 	SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error)
+	// Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
+	// storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
+	// project's own. Needs the hosts permission.
+	DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error)
 }
 
 // RegisterBrowserServiceHandler registers svc as the inaba.v1.BrowserService implementation on
@@ -190,8 +226,10 @@ func RegisterBrowserServiceHandler(server *connect.Server, svc BrowserServiceHan
 		connect.Method{Spec: browserServiceInputSpec(), Handler: adapter.input},
 		connect.Method{Spec: browserServiceNavigateSpec(), Handler: adapter.navigate},
 		connect.Method{Spec: browserServiceSetBrowserControlSpec(), Handler: adapter.setBrowserControl},
+		connect.Method{Spec: browserServiceAnswerDialogSpec(), Handler: adapter.answerDialog},
 		connect.Method{Spec: browserServiceGetBrowserSettingsSpec(), Handler: adapter.getBrowserSettings},
 		connect.Method{Spec: browserServiceSaveBrowserSettingsSpec(), Handler: adapter.saveBrowserSettings},
+		connect.Method{Spec: browserServiceDeleteBrowserProfileSpec(), Handler: adapter.deleteBrowserProfile},
 	)
 }
 
@@ -237,12 +275,20 @@ func (UnimplementedBrowserServiceHandler) SetBrowserControl(context.Context, *v1
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.SetBrowserControl is not implemented")
 }
 
+func (UnimplementedBrowserServiceHandler) AnswerDialog(context.Context, *v1.AnswerDialogRequest) (*v1.BrowserInputResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.AnswerDialog is not implemented")
+}
+
 func (UnimplementedBrowserServiceHandler) GetBrowserSettings(context.Context, *v1.GetBrowserSettingsRequest) (*v1.BrowserSettings, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.GetBrowserSettings is not implemented")
 }
 
 func (UnimplementedBrowserServiceHandler) SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.SaveBrowserSettings is not implemented")
+}
+
+func (UnimplementedBrowserServiceHandler) DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.DeleteBrowserProfile is not implemented")
 }
 
 type browserServiceClient struct {
@@ -297,6 +343,14 @@ func (c *browserServiceClient) SetBrowserControl(ctx context.Context, req *v1.Se
 	return &res, nil
 }
 
+func (c *browserServiceClient) AnswerDialog(ctx context.Context, req *v1.AnswerDialogRequest) (*v1.BrowserInputResponse, error) {
+	var res v1.BrowserInputResponse
+	if err := c.client.CallUnary(ctx, browserServiceAnswerDialogSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *browserServiceClient) GetBrowserSettings(ctx context.Context, req *v1.GetBrowserSettingsRequest) (*v1.BrowserSettings, error) {
 	var res v1.BrowserSettings
 	if err := c.client.CallUnary(ctx, browserServiceGetBrowserSettingsSpec(), req, &res); err != nil {
@@ -308,6 +362,14 @@ func (c *browserServiceClient) GetBrowserSettings(ctx context.Context, req *v1.G
 func (c *browserServiceClient) SaveBrowserSettings(ctx context.Context, req *v1.BrowserSettings) (*v1.BrowserSettings, error) {
 	var res v1.BrowserSettings
 	if err := c.client.CallUnary(ctx, browserServiceSaveBrowserSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *browserServiceClient) DeleteBrowserProfile(ctx context.Context, req *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error) {
+	var res v1.BrowserSettings
+	if err := c.client.CallUnary(ctx, browserServiceDeleteBrowserProfileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -383,6 +445,18 @@ func (h browserServiceHandler) setBrowserControl(ctx context.Context, _ connect.
 	return stream.Send(res)
 }
 
+func (h browserServiceHandler) answerDialog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AnswerDialogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AnswerDialog(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h browserServiceHandler) getBrowserSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.GetBrowserSettingsRequest
 	if err := stream.Receive(&req); err != nil {
@@ -401,6 +475,18 @@ func (h browserServiceHandler) saveBrowserSettings(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.SaveBrowserSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h browserServiceHandler) deleteBrowserProfile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteBrowserProfileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteBrowserProfile(ctx, &req)
 	if err != nil {
 		return err
 	}

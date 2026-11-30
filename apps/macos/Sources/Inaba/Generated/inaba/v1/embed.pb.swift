@@ -142,6 +142,11 @@ public struct Inaba_V1_EmbedStatus: Sendable {
   /// The folder an empty data_dir stands for: the inaba CLI's own.
   public var defaultDataDir: String = String()
 
+  /// The host was running already, started by the inaba CLI: this program controls it through its
+  /// control socket instead of running one of its own, and provides it no desktop. Stopping only
+  /// lets go of it.
+  public var attached: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -313,7 +318,7 @@ extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
 
 extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".EmbedStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}connected\0\u{1}error\0\u{1}version\0\u{1}server\0\u{3}host_name\0\u{3}signed_out\0\u{3}default_data_dir\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}connected\0\u{1}error\0\u{1}version\0\u{1}server\0\u{3}host_name\0\u{3}signed_out\0\u{3}default_data_dir\0\u{1}attached\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -329,6 +334,7 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 6: try { try decoder.decodeSingularStringField(value: &self.hostName) }()
       case 7: try { try decoder.decodeSingularBoolField(value: &self.signedOut) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.defaultDataDir) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.attached) }()
       default: break
       }
     }
@@ -359,6 +365,9 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if !self.defaultDataDir.isEmpty {
       try visitor.visitSingularStringField(value: self.defaultDataDir, fieldNumber: 8)
     }
+    if self.attached != false {
+      try visitor.visitSingularBoolField(value: self.attached, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -371,6 +380,7 @@ extension Inaba_V1_EmbedStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.hostName != rhs.hostName {return false}
     if lhs.signedOut != rhs.signedOut {return false}
     if lhs.defaultDataDir != rhs.defaultDataDir {return false}
+    if lhs.attached != rhs.attached {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

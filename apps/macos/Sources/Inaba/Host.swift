@@ -139,6 +139,23 @@ final class Host {
         if let url = URL(string: server.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/ui/") { NSWorkspace.shared.open(url) }
     }
 
+    /// One of the running host's RPCs, as "/inaba.v1.Service/Method": the settings read and write the
+    /// host with these, whether it runs here or the CLI runs it. Off the main thread, as it waits on the host.
+    nonisolated func rpc<Res: SwiftProtobuf.Message>(_ procedure: String, _ req: some SwiftProtobuf.Message, as _: Res.Type = Res.self) async throws -> Res {
+        let data = try req.serializedData()
+        let res: (data: Data, error: String?) = await Task.detached {
+            var out: UnsafeMutablePointer<UInt8>? = nil
+            var n = 0
+            let code = data.withUnsafeBytes { inaba_call(procedure, $0.bindMemory(to: UInt8.self).baseAddress, data.count, &out, &n) }
+            defer { inaba_free(out) }
+            let bytes = out.map { Data(bytes: $0, count: n) } ?? Data()
+            if code == 0 { return (bytes, nil) }
+            return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: bytes))?.message ?? "the call failed")
+        }.value
+        if let error = res.error { throw HostError(message: error) }
+        return try Res(serializedBytes: res.data)
+    }
+
     /// A library call's answer, or what went wrong.
     private func call(_ f: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int>) -> Int32) -> (data: Data, error: String?) {
         var out: UnsafeMutablePointer<UInt8>? = nil
@@ -149,4 +166,10 @@ final class Host {
         if code == 0 { return (data, nil) }
         return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: data))?.message ?? "the call failed")
     }
+}
+
+/// What the host said went wrong, to show as it is.
+struct HostError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
 }

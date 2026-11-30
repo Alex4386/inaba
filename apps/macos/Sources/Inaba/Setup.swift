@@ -40,36 +40,22 @@ struct SetupView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            dots.padding(.top, 18)
-            Group {
-                switch step {
-                case .welcome: welcome
-                case .signIn: signIn
-                case .screen: permission(
-                    "Share this Mac's screen", "rectangle.inset.filled.on.rectangle",
-                    "inaba shows your screen in the web UI only while you look at it there. Turn inaba on under Screen Recording.",
-                    done: access.capture, ask: access.askCapture,
-                    note: "Once it is on, macOS asks to reopen inaba: choose Quit & Reopen, and this setup carries on.")
-                case .control: permission(
-                    "Let inaba use the mouse and keyboard", "cursorarrow.rays",
-                    "So you, and agents you allow, can click and type on this Mac from the web UI. Turn inaba on under Accessibility.",
-                    done: access.input, ask: access.askInput, note: nil)
-                case .disk: permission(
-                    "Full Disk Access (Optional)", "internaldrive.fill",
-                    "Lets agents work in folders macOS guards, such as Desktop, Documents and Mail. Turn inaba on under Full Disk Access, or add it with +.",
-                    done: access.disk, ask: access.askDisk,
-                    note: "Optional: without it, macOS asks each time an agent opens one of those folders.")
-                case .tools: toolsStep
-                case .finish: finish
+            // Centred in the window while it fits, scrolled once it does not.
+            GeometryReader { g in
+                ScrollView {
+                    content
+                        .padding(.horizontal, 60)
+                        .padding(.vertical, 28)
+                        .frame(maxWidth: .infinity, minHeight: g.size.height)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, 44)
             .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
             .id(step)
+            footer
         }
-        .frame(width: 540, height: 460)
-        .background(.windowBackground)
+        .frame(width: 680, height: 600)
+        .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             steps = Setup.steps(host, access)
             at = 0
@@ -88,146 +74,260 @@ struct SetupView: View {
 
     // MARK: Steps
 
+    @ViewBuilder private var content: some View {
+        switch step {
+        case .welcome: welcome
+        case .signIn: signIn
+        case .screen, .control, .disk: permission(step)
+        case .tools: toolsStep
+        case .finish: finish
+        }
+    }
+
     private var welcome: some View {
-        page(symbol: "hare.fill", tint: .accentColor, title: "Welcome to inaba",
-             text: "Run coding agents on this Mac and reach it from anywhere. A few steps get it ready.") {
-            Button { advance() } label: { Text("Get started").frame(width: 200) }
-                .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
+        VStack(spacing: 22) {
+            AppMark(size: 88)
+            header("Welcome to inaba", "Run coding agents on this Mac, and reach them from anywhere: your browser, your phone, your other Macs.", big: true)
+            Panel {
+                let ahead = steps.filter { $0 != .welcome && $0 != .finish }
+                ForEach(Array(ahead.enumerated()), id: \.element) { i, s in
+                    if i > 0 { PanelDivider() }
+                    let (symbol, title, line) = Self.about(s)
+                    PanelRow(symbol: symbol, title: title, subtitle: line) {
+                        if s == .disk || s == .tools { Text("Optional").font(.caption).foregroundStyle(.tertiary) }
+                    }
+                }
+            }
+            hint("Takes a minute. All of it can be changed later in Settings.")
         }
     }
 
     private var signIn: some View {
-        page(symbol: "person.crop.circle.badge.checkmark", tint: .blue, title: "Connect to your server",
-             text: "This Mac signs in to your inaba server, which you approve in the browser.") {
-            VStack(spacing: 14) {
-                if let login = host.login {
-                    Text(login.userCode)
-                        .font(.system(size: 30, weight: .semibold, design: .monospaced)).kerning(4)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 22).padding(.vertical, 10)
-                        .glass(in: .capsule)
-                    waiting("Approve this code in the page that opened")
-                } else {
+        VStack(spacing: 22) {
+            AppMark(size: 64)
+            header("Connect to your server", "This Mac signs in to your inaba server. You approve it there, in the browser.")
+            Panel {
+                PanelRow(symbol: "server.rack", title: "Server", subtitle: "Where you open inaba.") {
                     TextField("Server", text: $server, prompt: Text("https://inaba.example.com"))
-                        .textFieldStyle(.roundedBorder).frame(width: 300)
+                        .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 240)
+                        .disabled(host.login != nil)
                         .onChange(of: server) { host.serverURL = server }
                         .onSubmit { if !server.isEmpty { host.signIn() } }
-                    if !host.lastError.isEmpty {
-                        Text(host.lastError).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
-                    }
-                    Button { host.signIn() } label: { Text("Sign in").frame(width: 200) }
-                        .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
-                        .disabled(server.isEmpty)
                 }
-                skip
+                if let login = host.login {
+                    PanelDivider()
+                    PanelRow(symbol: "number", title: "Code", subtitle: "Check it matches the one in the page that opened.") {
+                        Text(login.userCode).font(.system(size: 20, weight: .semibold, design: .monospaced)).kerning(3).textSelection(.enabled)
+                    }
+                    PanelDivider()
+                    PanelRow(symbol: "hourglass", title: "Waiting for approval", subtitle: "This moves on by itself once you approve.") {
+                        ProgressView().controlSize(.small)
+                    }
+                }
             }
+            hint("Your server's address is the one you open inaba at.")
         }
     }
 
-    private func permission(_ title: String, _ symbol: String, _ text: String, done: Bool, ask: @escaping () -> Void, note: String?) -> some View {
-        page(symbol: done ? "checkmark" : symbol, tint: done ? .green : .blue, title: title, text: text) {
-            VStack(spacing: 14) {
-                if done {
-                    Label("Allowed", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green)
-                } else {
-                    Button { ask() } label: { Text("Open System Settings").frame(width: 220) }
-                        .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
-                    waiting("Waiting for inaba to be turned on")
-                    if let note { Text(note).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+    private func permission(_ s: Setup.Step) -> some View {
+        let (symbol, _, line) = Self.about(s)
+        let (heading, text, pane, note) = Self.permission(s)
+        let done = allowed(s)
+        return VStack(spacing: 22) {
+            AppMark(size: 64)
+            header(heading, text)
+            Panel {
+                PanelRow(symbol: done ? "checkmark.circle.fill" : symbol, title: pane, subtitle: line, tint: done ? .green : .secondary) {
+                    if done {
+                        StateLabel(on: true, onText: "Allowed")
+                    } else {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Waiting").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
                 }
-                skip
             }
+            .animation(.smooth, value: done)
+            hint(note)
         }
     }
 
     private var toolsStep: some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 0)
-            VStack(spacing: 6) {
-                Text("Install what agents run on").font(.title.weight(.bold))
-                Text("Optional. inaba puts them in its own folder; what this Mac has already is used as it is.")
-                    .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        VStack(spacing: 22) {
+            AppMark(size: 64)
+            header("Install what agents run on", "Optional. inaba puts them in its own folder; what this Mac has already is used as it is.")
+            Panel {
+                ForEach(Array(tools.items.enumerated()), id: \.element.id) { i, item in
+                    if i > 0 { PanelDivider() }
+                    ToolRow(item: item).padding(.horizontal, 16).padding(.vertical, 12)
+                }
+                if tools.needsRestart {
+                    PanelDivider()
+                    PanelRow(symbol: "arrow.clockwise", title: "Restart the host", subtitle: "To use what was installed.") {
+                        Button("Restart") { tools.restartHost() }
+                    }
+                }
             }
-            ToolsList()
-            Spacer(minLength: 0)
-            Button {
-                UserDefaults.standard.set(true, forKey: "setup.tools")
-                advance()
-            } label: { Text("Continue").frame(width: 200) }
-                .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
+            .task { await tools.watch() }
         }
-        .padding(.bottom, 18)
     }
 
     private var finish: some View {
-        page(symbol: "checkmark.seal.fill", tint: .green, title: "inaba is ready",
-             text: "Its dashboard shows how it is doing, and the menu bar keeps it running. Settings are under ⌘,.") {
-            VStack(spacing: 14) {
-                glassGroup {
-                    HStack(spacing: 8) {
-                        summary("Server", "server.rack", !host.status.signedOut)
-                        summary("Screen", "rectangle.inset.filled.on.rectangle", access.capture)
-                        summary("Control", "cursorarrow.rays", access.input)
-                        summary("Tools", "shippingbox.fill", !tools.missing)
-                    }
+        VStack(spacing: 22) {
+            AppMark(size: 64)
+            header("inaba is ready", "The dashboard shows how it is doing, and the menu bar keeps it running. Settings are under ⌘,.")
+            Panel {
+                PanelRow(symbol: "power", title: "Open at login", subtitle: "So this Mac is there whenever you reach for it.") {
+                    OpenAtLoginToggle().labelsHidden().toggleStyle(.switch)
                 }
-                Button { close() } label: { Text("Done").frame(width: 200) }
-                    .prominentGlassButton().controlSize(.extraLarge).keyboardShortcut(.defaultAction)
+                PanelDivider()
+                PanelRow(symbol: "server.rack", title: "Server", subtitle: host.status.detail) { StateLabel(on: !host.status.signedOut) }
+                PanelDivider()
+                PanelRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen Recording", subtitle: "") { StateLabel(on: access.capture) }
+                PanelDivider()
+                PanelRow(symbol: "cursorarrow.rays", title: "Accessibility", subtitle: "") { StateLabel(on: access.input) }
+                PanelDivider()
+                PanelRow(symbol: "internaldrive", title: "Full Disk Access", subtitle: "") { StateLabel(on: access.disk) }
+                PanelDivider()
+                PanelRow(symbol: "shippingbox", title: "Tools", subtitle: "") { StateLabel(on: !tools.missing) }
             }
         }
     }
 
     // MARK: Pieces
 
-    private func page(symbol: String, tint: Color, title: String, text: String, @ViewBuilder actions: () -> some View) -> some View {
-        VStack(spacing: 18) {
-            Spacer(minLength: 0)
-            Image(systemName: symbol)
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(tint)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 92, height: 92)
-                .glass(tint: tint, in: .circle)
-            VStack(spacing: 8) {
-                Text(title).font(.title.weight(.bold))
-                Text(text).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+    private func header(_ title: String, _ text: String, big: Bool = false) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.system(size: big ? 30 : 24, weight: .semibold))
+            Text(text).font(.body).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 480)
+        }
+    }
+
+    @ViewBuilder private func hint(_ text: String?) -> some View {
+        if let text { Text(text).font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center) }
+    }
+
+    /// Back or not now on the left, where the setup is in the middle, the way on at the right.
+    private var footer: some View {
+        HStack(spacing: 16) {
+            HStack {
+                if [.signIn, .screen, .control, .disk].contains(step) {
+                    Button("Not now") { advance() }
+                } else if at > 0, step != .finish {
+                    Button { withAnimation(.smooth) { at -= 1 } } label: { Label("Back", systemImage: "chevron.left") }
+                }
             }
-            Spacer(minLength: 0)
-            actions()
-            Spacer(minLength: 0)
+            .buttonStyle(.borderless)
+            .frame(width: 150, alignment: .leading)
+            Spacer()
+            dots
+            Spacer()
+            HStack(spacing: 10) {
+                if step == .signIn, !host.lastError.isEmpty {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).help(host.lastError)
+                }
+                primary
+            }
+            .frame(width: 150, alignment: .trailing)
         }
-        .padding(.bottom, 18)
+        .padding(.horizontal, 24)
+        .frame(height: 64)
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.7))
+        .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: .separatorColor).opacity(0.5)).frame(height: 0.5) }
     }
 
-    private func waiting(_ text: String) -> some View {
-        HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
-            Text(text).font(.callout).foregroundStyle(.secondary)
+    @ViewBuilder private var primary: some View {
+        switch step {
+        case .welcome: cta("Get Started", "arrow.right") { advance() }
+        case .signIn:
+            if host.login != nil {
+                cta("Waiting…", nil, busy: true) {}.disabled(true)
+            } else {
+                cta("Sign In", "arrow.right") { host.signIn() }.disabled(server.isEmpty)
+            }
+        case .screen, .control, .disk:
+            if allowed(step) {
+                cta("Continue", "arrow.right") { advance() }
+            } else {
+                cta("Open Settings", "arrow.up.right") { ask(step) }
+            }
+        case .tools:
+            cta("Continue", "arrow.right") {
+                UserDefaults.standard.set(true, forKey: "setup.tools")
+                advance()
+            }
+        case .finish: cta("Done", nil) { close() }
         }
     }
 
-    private var skip: some View {
-        Button("Not now") { advance() }.buttonStyle(.link).font(.callout)
-    }
-
-    private func summary(_ title: String, _ symbol: String, _ on: Bool) -> some View {
-        VStack(spacing: 6) {
-            Badge(symbol: symbol, on: on, tint: on ? .green : .orange, size: 36)
-            Text(title).font(.caption.weight(.semibold))
-            Text(on ? "Ready" : "Skipped").font(.caption2).foregroundStyle(.secondary)
+    private func cta(_ title: String, _ symbol: String?, busy: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if busy { ProgressView().controlSize(.mini) }
+                Text(title)
+                if let symbol { Image(systemName: symbol).font(.caption.weight(.semibold)) }
+            }
+            .frame(minWidth: 96)
         }
-        .frame(width: 96).padding(.vertical, 10)
-        .glass(in: .rect(cornerRadius: 16))
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .keyboardShortcut(.defaultAction)
     }
 
     private var dots: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             ForEach(steps.indices, id: \.self) { i in
-                Capsule().fill(i == at ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
-                    .frame(width: i == at ? 18 : 6, height: 6)
+                Circle().fill(i == at ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)).frame(width: 7, height: 7)
             }
         }
         .animation(.snappy, value: at)
+    }
+
+    // MARK: What each step is
+
+    private static func about(_ s: Setup.Step) -> (symbol: String, title: String, line: String) {
+        switch s {
+        case .signIn: return ("server.rack", "Connect to your server", "Sign this Mac in to your inaba server.")
+        case .screen: return ("rectangle.inset.filled.on.rectangle", "Share the screen", "Shown in the web UI only while you look at it.")
+        case .control: return ("cursorarrow.rays", "Mouse and keyboard", "So you, and agents you allow, can click and type.")
+        case .disk: return ("internaldrive", "Full Disk Access", "For folders macOS guards, such as Desktop and Documents.")
+        case .tools: return ("shippingbox", "Tools", "What agents run on: Node, Git and the like.")
+        case .welcome, .finish: return ("hare", "", "")
+        }
+    }
+
+    private static func permission(_ s: Setup.Step) -> (heading: String, text: String, pane: String, note: String?) {
+        switch s {
+        case .screen: return ("Share this Mac's screen",
+                              "inaba shows your screen in the web UI only while you look at it there. Turn inaba on under Screen Recording.",
+                              "Screen Recording", "Once it is on, macOS asks to reopen inaba: choose Quit & Reopen, and this setup carries on.")
+        case .control: return ("Let inaba use the mouse and keyboard",
+                               "So you, and agents you allow, can click and type on this Mac from the web UI. Turn inaba on under Accessibility.",
+                               "Accessibility", nil)
+        default: return ("Full Disk Access (Optional)",
+                         "Lets agents work in folders macOS guards, such as Desktop, Documents and Mail. Turn inaba on under Full Disk Access, or add it with +.",
+                         "Full Disk Access", "Optional: without it, macOS asks each time an agent opens one of those folders.")
+        }
+    }
+
+    private func allowed(_ s: Setup.Step) -> Bool {
+        switch s {
+        case .screen: return access.capture
+        case .control: return access.input
+        default: return access.disk
+        }
+    }
+
+    private func ask(_ s: Setup.Step) {
+        switch s {
+        case .screen: access.askCapture()
+        case .control: access.askInput()
+        default: access.askDisk()
+        }
     }
 
     private func advance(after delay: Double = 0) {

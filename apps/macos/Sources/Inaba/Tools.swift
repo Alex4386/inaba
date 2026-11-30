@@ -254,33 +254,7 @@ func run(_ exe: String, _ args: [String], timeout: TimeInterval) -> String? {
     return p.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
 }
 
-// MARK: - The list, in the setup and in Settings
-
-struct ToolsList: View {
-    @Environment(Tools.self) private var tools
-
-    var body: some View {
-        VStack(spacing: 8) {
-            ForEach(tools.items) { item in row(item) }
-            if tools.needsRestart {
-                HStack {
-                    Label("Restart the host to use what was installed", systemImage: "arrow.clockwise.circle.fill").font(.callout)
-                    Spacer()
-                    Button("Restart") { tools.restartHost() }.glassButton()
-                }
-                .padding(10)
-                .glass(tint: .blue, in: .rect(cornerRadius: 14))
-            }
-        }
-        .task { await tools.watch() }
-    }
-
-    private func row(_ item: Tools.Item) -> some View {
-        ToolRow(item: item)
-            .padding(10)
-            .glass(in: .rect(cornerRadius: 14))
-    }
-}
+// MARK: - One tool, in the setup and in Settings
 
 /// One tool: what it is for, and installed or a button that installs it.
 struct ToolRow: View {
@@ -288,18 +262,21 @@ struct ToolRow: View {
     let item: Tools.Item
 
     var body: some View {
-        HStack(spacing: 12) {
-            Badge(symbol: item.symbol, on: item.path != nil, tint: .green, size: 34)
+        HStack(spacing: 14) {
+            Image(systemName: item.symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(item.path != nil ? Color.green : Color.secondary)
+                .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.title).font(.headline)
+                    Text(item.title).font(.body.weight(.medium))
                     if item.ours {
                         Text("installed by inaba").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
                             .background(.quaternary, in: .capsule)
                     }
                 }
                 Text(tools.errors[item.id] ?? item.purpose)
-                    .font(.caption).foregroundStyle(tools.errors[item.id] == nil ? Color.secondary : Color.red)
+                    .font(.system(size: 11.5)).foregroundStyle(tools.errors[item.id] == nil ? Color.secondary : Color.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -309,7 +286,7 @@ struct ToolRow: View {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
                     .help(item.path ?? "")
             } else {
-                Button("Install") { tools.install(item.id) }.prominentGlassButton()
+                Button("Install") { tools.install(item.id) }
             }
         }
     }

@@ -212,6 +212,24 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 		}
 		return cancel
 	}
+	// A still screen still beats, so a viewer can tell it from a dead connection.
+	defer func(was time.Duration) { heartbeat = was }(heartbeat)
+	heartbeat = 20 * time.Millisecond
+	beatCtx, stopBeat := context.WithCancel(context.Background())
+	beats, err := client.WatchDisplay(beatCtx, &inabav1.DesktopCaptureStart{DisplayId: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		f, err := beats.Receive()
+		if err != nil {
+			t.Fatal("no beat:", err)
+		}
+		if len(f.Data) == 0 && f.DisplayId == 7 {
+			break
+		}
+	}
+	stopBeat()
 	stopA, stopB := open(), open()
 	s.mu.Lock()
 	casts := len(s.casts)

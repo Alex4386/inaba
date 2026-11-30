@@ -180,6 +180,9 @@ func limit(n uint32, fallback, most uint32) uint32 {
 	return min(n, most)
 }
 
+// heartbeat is how often a viewer hears from a stream that has nothing new to show.
+var heartbeat = 5 * time.Second
+
 // WatchDisplay sends a display's picture until the viewer leaves. Watching needs only to
 // reach the host, as for a thread's browser and devices.
 func (s *service) WatchDisplay(ctx context.Context, req *inabav1.DesktopCaptureStart, stream inabav1connect.DesktopServiceWatchDisplayServerStream) error {
@@ -194,6 +197,9 @@ func (s *service) WatchDisplay(ctx context.Context, req *inabav1.DesktopCaptureS
 	defer s.view(-1)
 	defer s.leave(c)
 	var sent uint64
+	// A frame without a picture now and then, so a viewer can tell a still screen from a dead connection.
+	beat := time.NewTicker(heartbeat)
+	defer beat.Stop()
 	for {
 		c.mu.Lock()
 		frame, seq, fresh, w, h := c.jpeg, c.seq, c.fresh, c.width, c.height
@@ -207,6 +213,10 @@ func (s *service) WatchDisplay(ctx context.Context, req *inabav1.DesktopCaptureS
 		}
 		select {
 		case <-fresh:
+		case <-beat.C:
+			if err := stream.Send(&inabav1.DesktopFrame{DisplayId: req.DisplayId}); err != nil {
+				return err
+			}
 		case <-c.done:
 			c.mu.Lock()
 			err := c.err

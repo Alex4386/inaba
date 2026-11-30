@@ -107,7 +107,8 @@ var (
 type DesktopServiceClient interface {
 	// Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
 	// as a thread's browser is watched, over a direct connection when there is one. Viewers
-	// of a display share one capture; the first one's size and rate are its.
+	// of a display share one capture; the first one's size and rate are its. A frame without
+	// data comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
 	WatchDisplay(context.Context, *v1.DesktopCaptureStart) (DesktopServiceWatchDisplayClientStream, error)
 	// Sends the desktop's state now and whenever it changes, until the call ends.
 	WatchDesktopState(context.Context, *v1.WatchDesktopStateRequest) (DesktopServiceWatchDesktopStateClientStream, error)
@@ -172,7 +173,8 @@ func (s DesktopServiceWatchDesktopStateClientStream) Close() error {
 type DesktopServiceHandler interface {
 	// Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
 	// as a thread's browser is watched, over a direct connection when there is one. Viewers
-	// of a display share one capture; the first one's size and rate are its.
+	// of a display share one capture; the first one's size and rate are its. A frame without
+	// data comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
 	WatchDisplay(context.Context, *v1.DesktopCaptureStart, DesktopServiceWatchDisplayServerStream) error
 	// Sends the desktop's state now and whenever it changes, until the call ends.
 	WatchDesktopState(context.Context, *v1.WatchDesktopStateRequest, DesktopServiceWatchDesktopStateServerStream) error

@@ -372,7 +372,7 @@ export function Composer({
           ref={box}
           name="text"
           value={text}
-          placeholder={offered ? t("chat.placeholderPredicted", { prompt: offered[0] }) : busy ? t("chat.placeholderBusy") : t("chat.placeholder")}
+          placeholder={offered ? offered[0] : busy ? t("chat.placeholderBusy") : t("chat.placeholder")}
           aria-label={t("chat.message")}
           rows={1}
           className="max-h-48 min-h-9 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
@@ -391,6 +391,8 @@ export function Composer({
           <Button type="button" size="icon-sm" variant="ghost" aria-label={t("composer.attach")} title={t("composer.attach")} onClick={() => picker.current?.click()}>
             <PaperclipIcon />
           </Button>
+          {/* How to take the suggestion, small under it rather than in it. */}
+          {offered && <span className="text-muted-foreground truncate text-xs">{t("chat.fillHint")}</span>}
           {/* The model and its settings sit by the send button, where the eye ends up before sending. */}
           <div className="ml-auto flex min-w-0 items-center gap-1.5">
             {/* Another provider takes over only between turns; mid-turn the picker keeps to the thread's own. */}

@@ -1,5 +1,5 @@
-# The Swift side of libinaba's boundary, for the macOS app: only the messages that cross it.
-#   buf generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto
+# The Swift side of libinaba's boundary, for the macOS app: the messages that cross it, and those of the host settings it shows.
+#   buf generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto --path proto/inaba/v1/host.proto --path proto/inaba/v1/browser.proto --path proto/inaba/v1/devices.proto
 version: v2
 plugins:
   # The same version as apps/macos/Package.swift's swift-protobuf, the runtime this code needs.

@@ -168,6 +168,31 @@ func (in *instance) unemulate(pageID string) {
 	}
 }
 
+// dialogOf is the dialog a page shows and waits on, if any.
+func (in *instance) dialogOf(pageID string) *inabav1.PageDialog {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return in.dialogs[pageID]
+}
+
+// setDialog notes the dialog a page opened, or that it closed (nil), for those watching it to see.
+func (in *instance) setDialog(pageID string, d *inabav1.PageDialog) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if d == nil {
+		delete(in.dialogs, pageID)
+	} else {
+		if in.dialogs == nil {
+			in.dialogs = map[string]*inabav1.PageDialog{}
+		}
+		in.dialogs[pageID] = d
+	}
+	if in.changed != nil {
+		close(in.changed)
+	}
+	in.changed = make(chan struct{})
+}
+
 // agentMouse notes the agent's mouse on a page, for those watching it to see.
 func (in *instance) agentMouse(pageID, kind string, x, y float64) {
 	in.mu.Lock()

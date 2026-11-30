@@ -1,6 +1,7 @@
 import { BotIcon, CoffeeIcon, HandIcon, MonitorIcon } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 import { type HostLink } from "@/api";
+import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { DesktopButton, DesktopControl, DesktopKey_Action, type DesktopSettings, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
@@ -46,14 +47,20 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
   // The display's picture, frame by frame, as a thread's browser's is; back after the stream breaks.
   const [image, setImage] = useState<string>();
   const shownId = shown?.id;
+  const { attempt, dropped, setDropped, reconnect } = useReconnect();
   useEffect(() => {
     if (shownId === undefined) return;
     const abort = new AbortController();
     let current: string | undefined;
     void (async () => {
       while (!abort.signal.aborted) {
+        const guard = stallGuard(abort.signal);
         try {
-          for await (const f of desktop.watchDisplay({ displayId: shownId }, { signal: abort.signal })) {
+          for await (const f of desktop.watchDisplay({ displayId: shownId }, { signal: guard.signal })) {
+            guard.heard();
+            setDropped(false);
+            // One without a picture only says the stream is alive.
+            if (f.data.length === 0) continue;
             const next = URL.createObjectURL(new Blob([f.data as BlobPart], { type: "image/jpeg" }));
             setImage(next);
             if (current) URL.revokeObjectURL(current);
@@ -61,8 +68,11 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
           }
         } catch {
           // Retried below.
+        } finally {
+          guard.stop();
         }
         if (abort.signal.aborted) break;
+        setDropped(true);
         await link.settle(abort.signal);
       }
     })();
@@ -70,8 +80,9 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
       abort.abort();
       if (current) URL.revokeObjectURL(current);
       setImage(undefined);
+      setDropped(false);
     };
-  }, [desktop, link, shownId]);
+  }, [desktop, link, shownId, attempt, setDropped]);
 
   const send = (input: { event: SendEvent }) => {
     // Only while it is ours: given back, the desktop is the agents', and the host refuses the rest.
@@ -175,7 +186,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
         </Button>
       </header>
       {state.permissions?.hint && <p className="bg-muted/60 border-b px-3 py-2 text-xs">{state.permissions.hint}</p>}
-      <div className="bg-muted/40 flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
+      <div className="bg-muted/40 relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2">
         {/* The picture is the input surface: its box is the display, so positions scale straight to its pixels. */}
         {!image ? (
           <Spinner />
@@ -195,6 +206,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
             onKeyDown={onKeyDown}
           />
         )}
+        {dropped && <ReconnectCard onReconnect={reconnect} />}
       </div>
     </div>
   );

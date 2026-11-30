@@ -976,7 +976,8 @@ export const DesktopService: GenService<{
   /**
    * Sends a display's picture, as JPEG frames, whenever it changes, until the call ends:
    * as a thread's browser is watched, over a direct connection when there is one. Viewers
-   * of a display share one capture; the first one's size and rate are its.
+   * of a display share one capture; the first one's size and rate are its. A frame without
+   * data comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
    *
    * @generated from rpc inaba.v1.DesktopService.WatchDisplay
    */

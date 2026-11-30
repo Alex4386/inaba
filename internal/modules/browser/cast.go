@@ -41,7 +41,7 @@ func (s *service) watch(in *instance, p *rod.Page) (frames <-chan *inabav1.PageF
 	// One who joins sees the page at once, with who has it now rather than when the picture was taken.
 	if c.last != nil {
 		f := gproto.Clone(c.last).(*inabav1.PageFrame)
-		f.Control, f.AgentCursor = in.controlNow(), in.cursorOf(id)
+		f.Control, f.AgentCursor, f.Dialog = in.controlNow(), in.cursorOf(id), in.dialogOf(id)
 		sub <- f
 	}
 	s.mu.Unlock()
@@ -79,7 +79,7 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	p = p.Context(ctx)
 	start := proto.PageStartScreencast{Format: proto.PageStartScreencastFormatJpeg, Quality: ptr(70)}
 	wait := p.EachEvent(func(f *proto.PageScreencastFrame) bool {
-		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id)}
+		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id), Dialog: in.dialogOf(id)}
 		if m := f.Metadata; m != nil {
 			frame.ViewportWidth, frame.ViewportHeight = m.DeviceWidth, m.DeviceHeight
 		}
@@ -100,9 +100,20 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 		// Chrome sends the next frame once this one is acknowledged.
 		_ = proto.PageScreencastFrameAck{SessionID: f.SessionID}.Call(p)
 		return false
+	}, func(e *proto.PageJavascriptDialogOpening) bool {
+		// Headless, nothing shows it: the page waits on whoever watches it to answer.
+		in.setDialog(id, &inabav1.PageDialog{Type: string(e.Type), Message: e.Message, DefaultPrompt: e.DefaultPrompt})
+		return false
+	}, func(*proto.PageJavascriptDialogClosed) bool {
+		in.endDialog(id)
+		return false
 	}, func(e *proto.TargetTargetDestroyed) bool {
 		return e.TargetID == p.TargetID
 	})
+	// Its dialogs come with the Page domain; one already open is told again as it is enabled, and one
+	// answered while no one watched is forgotten.
+	in.endDialog(id)
+	_ = proto.PageEnable{}.Call(p)
 	if err := start.Call(p); err != nil {
 		s.mu.Lock()
 		c.err = err

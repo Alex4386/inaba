@@ -55,6 +55,10 @@ int32_t inaba_login_begin(const uint8_t *request, size_t len, uint8_t **out, siz
 // EmbedLoginResult. An approved sign-in is saved for inaba_start.
 int32_t inaba_login_poll(const char *device_code, uint8_t **out, size_t *out_len);
 
+// Makes one RPC of the running host, procedure as "/inaba.v1.Service/Method", with a serialized
+// request; answers the serialized response. Blocks until the host answers.
+int32_t inaba_call(const char *procedure, const uint8_t *request, size_t len, uint8_t **out, size_t *out_len);
+
 // Offers this machine's desktop to the host: fn is called for each desktop operation.
 // A null fn takes the desktop away.
 void inaba_register_desktop(inaba_desktop_fn fn, void *ctx);

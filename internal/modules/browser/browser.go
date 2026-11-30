@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -66,6 +67,8 @@ const (
 type instance struct {
 	launcher *launcher.Launcher
 	browser  *rod.Browser
+	// profile is its user data folder, where its session cookies are kept while it is stopped.
+	profile string
 	// debug is Chrome's DevTools address, host:port.
 	debug string
 
@@ -81,6 +84,10 @@ type instance struct {
 	changed chan struct{}
 	// Where the agent last put the mouse, by page (target) id.
 	cursors map[string]*inabav1.AgentCursor
+	// The dialog each page shows and waits on, by page id.
+	dialogs map[string]*inabav1.PageDialog
+	// followed are the pages whose native prompts are caught.
+	followed map[proto.TargetTargetID]bool
 	// unwatched gives back a taken browser once no one has watched it for a while; restarted by each who leaves.
 	unwatched *time.Timer
 	// emulated undoes, by page and then by the agent's session, a viewport its Playwright set in place of the window's.
@@ -101,6 +108,7 @@ func (in *instance) idle() bool {
 }
 
 func (in *instance) close() {
+	in.saveSessions()
 	_ = in.browser.Close()
 	in.launcher.Kill()
 }
@@ -322,7 +330,9 @@ func (s *service) launch(p plan) (*instance, error) {
 		l.Kill()
 		return nil, connect.NewError(connect.CodeUnavailable, "could not reach the browser: "+err.Error())
 	}
-	in := &instance{launcher: l, browser: b, debug: hostOf(u), lastUsed: time.Now()}
+	in := &instance{launcher: l, browser: b, profile: profile, debug: hostOf(u), lastUsed: time.Now()}
+	in.restoreSessions()
+	in.follow()
 	if pages, err := b.Pages(); err == nil && len(pages) == 0 {
 		_, _ = b.Page(proto.TargetCreateTarget{URL: "about:blank"})
 	}
@@ -356,7 +366,7 @@ func (s *service) reapOnce() {
 		// A project's shared browser outlives any one thread; only being idle stops it.
 		// shortcut: a deleted project's shared profile stays on disk; remove it with the project when that matters.
 		gone := false
-		if !strings.HasPrefix(id, projectKey) {
+		if !strings.HasPrefix(id, projectKey) && !strings.HasPrefix(id, profileKey) {
 			_, err := s.threads.GetThread(rpc.Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: id})
 			gone = connect.CodeOf(err) == connect.CodeNotFound
 		}
@@ -419,6 +429,50 @@ func state(in *instance) (*inabav1.BrowserState, error) {
 		res.Pages = append(res.Pages, &inabav1.BrowserPage{Id: string(info.TargetID), Url: info.URL, Title: info.Title})
 	}
 	return res, nil
+}
+
+// sessionCookies is the file, in a profile, its session cookies are kept in while its browser is
+// stopped: Chrome drops them on the way out, and with them most sites' logins.
+const sessionCookies = "inaba-session-cookies.json"
+
+// saveSessions keeps the browser's session cookies in its profile, to be put back when it starts again.
+func (in *instance) saveSessions() {
+	if in.profile == "" {
+		return
+	}
+	cookies, err := in.browser.GetCookies()
+	if err != nil {
+		return
+	}
+	var keep []*proto.NetworkCookie
+	for _, c := range cookies {
+		if c.Session {
+			keep = append(keep, c)
+		}
+	}
+	b, err := json.Marshal(keep)
+	if err == nil {
+		_ = os.WriteFile(filepath.Join(in.profile, sessionCookies), b, 0o600)
+	}
+}
+
+// restoreSessions puts back the session cookies saveSessions kept.
+func (in *instance) restoreSessions() {
+	b, err := os.ReadFile(filepath.Join(in.profile, sessionCookies))
+	if err != nil {
+		return
+	}
+	var kept []*proto.NetworkCookie
+	if json.Unmarshal(b, &kept) != nil {
+		return
+	}
+	params := proto.CookiesToParams(kept)
+	for _, p := range params {
+		p.Expires = 0 // still a session cookie
+	}
+	if err := in.browser.SetCookies(params); err != nil {
+		slog.Warn("could not put a browser's session cookies back", "error", err)
+	}
 }
 
 // clearStaleLock removes a profile's lock left by a browser that is gone, as after a

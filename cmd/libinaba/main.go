@@ -126,6 +126,15 @@ func inaba_login_poll(deviceCode *C.char, out **C.uint8_t, outLen *C.size_t) C.i
 	return answer(b, err, out, outLen)
 }
 
+// inaba_call makes one RPC of the running host, as "/inaba.v1.Service/Method", with a serialized request:
+// the app's settings use it. It blocks until the host answers.
+//
+//export inaba_call
+func inaba_call(procedure *C.char, request *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := lib.Call(context.Background(), C.GoString(procedure), view(request, n))
+	return answer(b, err, out, outLen)
+}
+
 //export inaba_register_desktop
 func inaba_register_desktop(fn C.inaba_desktop_fn, ctx unsafe.Pointer) {
 	mu.Lock()

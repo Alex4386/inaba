@@ -4,11 +4,16 @@
 package embed
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +24,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/config"
+	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/hostrun"
 	"github.com/Alex4386/inaba/internal/version"
 )
@@ -35,6 +41,8 @@ type Lib struct {
 	done chan struct{}
 	// logins are the sign-ins under way, by device code.
 	logins map[string]login
+	// socket is the running host's control socket, which Call talks to.
+	socket string
 }
 
 type login struct{ server, dataDir string }
@@ -119,6 +127,10 @@ func (l *Lib) Start(config_ []byte) error {
 		Lock:      lockPath(),
 		Connected: func(up bool) { l.set(func(s *inabav1.EmbedStatus) { s.Connected = up }) },
 	}
+	// One the CLI runs already holds the lock: control that one instead.
+	if control.Dial(o.SocketPath) != nil {
+		return l.attach(o.SocketPath, data)
+	}
 	l.mu.Lock()
 	if l.done != nil {
 		l.mu.Unlock()
@@ -126,7 +138,7 @@ func (l *Lib) Start(config_ []byte) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	l.cancel, l.done = cancel, done
+	l.cancel, l.done, l.socket = cancel, done, o.SocketPath
 	l.mu.Unlock()
 
 	creds, _ := hostrun.LoadCredentials(data)
@@ -169,6 +181,96 @@ func (l *Lib) Start(config_ []byte) error {
 	}()
 	return nil
 }
+
+// Call makes one of the running host's RPCs over its control socket, trusted, as its own CLI does: the
+// program that carries it sets the host up with it. procedure is "/inaba.v1.Service/Method"; request and
+// the answer are the messages, serialized.
+func (l *Lib) Call(ctx context.Context, procedure string, request []byte) ([]byte, error) {
+	if !strings.HasPrefix(procedure, "/inaba.v1.") {
+		return nil, fmt.Errorf("%q is not an inaba RPC", procedure)
+	}
+	l.mu.Lock()
+	socket, running := l.socket, l.done != nil
+	l.mu.Unlock()
+	if !running {
+		return nil, errors.New("the host is not running")
+	}
+	client := &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", socket)
+		},
+	}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://inaba"+procedure, bytes.NewReader(request))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/proto")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		// A Connect error is JSON with what went wrong.
+		var e struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(body, &e)
+		return nil, errors.New(cmp.Or(e.Message, res.Status))
+	}
+	return body, nil
+}
+
+// attach controls a host that runs already, through its control socket, until it goes or Stop lets it go.
+func (l *Lib) attach(socket, data string) error {
+	l.mu.Lock()
+	if l.done != nil {
+		l.mu.Unlock()
+		return errors.New("the host is running already")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	l.cancel, l.done, l.socket = cancel, done, socket
+	l.mu.Unlock()
+	creds, _ := hostrun.LoadCredentials(data)
+	l.set(func(s *inabav1.EmbedStatus) {
+		*s = inabav1.EmbedStatus{State: inabav1.EmbedState_EMBED_STATE_RUNNING, Attached: true}
+		if creds != nil {
+			s.Server, s.HostName = creds.Server, creds.HostName
+		}
+	})
+	go func() {
+		t := time.NewTicker(attachCheck)
+		defer t.Stop()
+	watch:
+		for {
+			select {
+			case <-ctx.Done():
+				break watch
+			case <-t.C:
+				if control.Dial(socket) == nil {
+					break watch
+				}
+			}
+		}
+		cancel()
+		l.mu.Lock()
+		l.cancel, l.done = nil, nil
+		l.mu.Unlock()
+		l.set(func(s *inabav1.EmbedStatus) { s.State, s.Attached = inabav1.EmbedState_EMBED_STATE_STOPPED, false })
+		close(done)
+	}()
+	return nil
+}
+
+// attachCheck is how often an attached host is looked for: one gone is told as stopped.
+var attachCheck = 2 * time.Second
 
 // startGrace is how long a host runs before it is said to be running.
 var startGrace = 300 * time.Millisecond

@@ -70,19 +70,24 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 	// Who has the browser, now and whenever that changes, so the viewer knows whether it may act.
 	control, changed := in.watchControl()
 	pageID := string(p.TargetID)
-	if err := send(&inabav1.PageFrame{PageId: pageID, Control: control, AgentCursor: in.cursorOf(pageID)}); err != nil {
+	if err := send(&inabav1.PageFrame{PageId: pageID, Control: control, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID)}); err != nil {
 		return err
 	}
 	go func(changed <-chan struct{}) {
+		// A frame now and then even when nothing changes, so a viewer can tell a quiet page from a dead connection.
+		beat := time.NewTicker(heartbeat)
+		defer beat.Stop()
 		for {
+			now := control
 			select {
 			case <-changed:
+				now, changed = in.watchControl()
+			case <-beat.C:
+				now = in.controlNow()
 			case <-ctx.Done():
 				return
 			}
-			var now inabav1.BrowserControl
-			now, changed = in.watchControl()
-			if send(&inabav1.PageFrame{PageId: pageID, Control: now, AgentCursor: in.cursorOf(pageID)}) != nil {
+			if send(&inabav1.PageFrame{PageId: pageID, Control: now, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID)}) != nil {
 				return
 			}
 		}
@@ -115,7 +120,32 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 	}
 }
 
+func (s *service) AnswerDialog(ctx context.Context, req *inabav1.AnswerDialogRequest) (*inabav1.BrowserInputResponse, error) {
+	in, p, err := s.page(ctx, req.ThreadId, req.PageId)
+	if err != nil {
+		return nil, err
+	}
+	in.touch(0)
+	if err := in.personMay(); err != nil {
+		return nil, err
+	}
+	if d := in.dialogOf(string(p.TargetID)); d != nil && d.Type == passkeyDialog {
+		// Nothing to accept: the only way out the browser would offer is to cancel.
+		if _, err := p.Eval(`() => window.__inabaCancelPasskeys?.()`); err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, "could not cancel the passkey request: "+err.Error())
+		}
+		return &inabav1.BrowserInputResponse{}, nil
+	}
+	if err := (proto.PageHandleJavaScriptDialog{Accept: req.Accept, PromptText: req.PromptText}).Call(p); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the page shows no dialog")
+	}
+	return &inabav1.BrowserInputResponse{}, nil
+}
+
 func ptr[T any](v T) *T { return &v }
+
+// heartbeat is how often a viewer hears from a page that has nothing new to show.
+var heartbeat = 5 * time.Second
 
 // The smallest window the browser is made, so a page still lays itself out sensibly.
 const minWindowWidth, minWindowHeight = 320, 240

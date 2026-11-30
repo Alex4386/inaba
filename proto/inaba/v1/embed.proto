@@ -58,6 +58,10 @@ message EmbedStatus {
   bool signed_out = 7;
   // The folder an empty data_dir stands for: the inaba CLI's own.
   string default_data_dir = 8;
+  // The host was running already, started by the inaba CLI: this program controls it through its
+  // control socket instead of running one of its own, and provides it no desktop. Stopping only
+  // lets go of it.
+  bool attached = 9;
 }
 
 // inaba_login_begin's argument.

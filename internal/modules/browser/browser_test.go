@@ -79,7 +79,17 @@ func TestABrowserForEachThread(t *testing.T) {
 	api := httptest.NewServer(handler)
 	t.Cleanup(api.Close)
 	client := inabav1connect.NewBrowserServiceClient(connect.NewClient(connecthttp.NewTransport(api.Client(), api.URL)))
-	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(testPage)) }))
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RawQuery == "passkey" {
+			w.Write([]byte(`<title>start</title><script>setTimeout(() => navigator.credentials.get({publicKey: {challenge: new Uint8Array(16), timeout: 600000}}).then(() => document.title = "signed", e => document.title = "passkey:" + e.name), 300)</script>`))
+			return
+		}
+		if r.URL.RawQuery == "dialog" {
+			w.Write([]byte(`<title>start</title><script>setTimeout(() => { document.title = "typed:" + prompt("name?", "x") }, 300)</script>`))
+			return
+		}
+		w.Write([]byte(testPage))
+	}))
 	t.Cleanup(site.Close)
 
 	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "idle", Cwd: t.TempDir()})
@@ -138,6 +148,67 @@ func TestABrowserForEachThread(t *testing.T) {
 	if _, err := picture(frames.Receive); err != nil {
 		t.Fatalf("no frame after the change: %v", err)
 	}
+
+	// A page's own dialog, which nothing shows headless: its watchers are told, and answer it.
+	if _, err := client.Navigate(ctx, &inabav1.NavigateRequest{ThreadId: th.Id, PageId: page, Url: site.URL + "/?dialog"}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		f, err := frames.Receive()
+		if err != nil {
+			t.Fatal("no dialog came:", err)
+		}
+		if d := f.Dialog; d != nil {
+			if d.Type != "prompt" || d.Message != "name?" || d.DefaultPrompt != "x" {
+				t.Fatalf("dialog: %v", d)
+			}
+			break
+		}
+	}
+	if _, err := client.AnswerDialog(ctx, &inabav1.AnswerDialogRequest{ThreadId: th.Id, PageId: page, Accept: true, PromptText: "inaba"}); err != nil {
+		t.Fatal(err)
+	}
+	titled("typed:inaba")
+	if _, err := client.AnswerDialog(ctx, &inabav1.AnswerDialogRequest{ThreadId: th.Id, PageId: page, Accept: true}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("answering no dialog: %v", err)
+	}
+	// A passkey request the browser would ask about, unseen: told as the page's dialog, and cancelled as a
+	// person would. WebAuthn takes a domain, not an address.
+	if _, err := client.Navigate(ctx, &inabav1.NavigateRequest{ThreadId: th.Id, PageId: page, Url: strings.Replace(site.URL, "127.0.0.1", "localhost", 1) + "/?passkey"}); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		f, err := frames.Receive()
+		if err != nil {
+			t.Fatal("no passkey request came:", err)
+		}
+		if f.Dialog.GetType() == passkeyDialog {
+			break
+		}
+	}
+	if _, err := client.AnswerDialog(ctx, &inabav1.AnswerDialogRequest{ThreadId: th.Id, PageId: page}); err != nil {
+		t.Fatal(err)
+	}
+	titled("passkey:NotAllowedError")
+	for {
+		f, err := frames.Receive()
+		if err != nil {
+			t.Fatal("the passkey request stayed:", err)
+		}
+		if f.Dialog == nil {
+			break
+		}
+	}
+	// Back as it was, for what follows.
+	if _, err := client.Navigate(ctx, &inabav1.NavigateRequest{ThreadId: th.Id, PageId: page, Url: site.URL}); err != nil {
+		t.Fatal(err)
+	}
+	titled("start")
+	click(50, 220)
+	if _, err := client.Input(ctx, &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: page, Event: &inabav1.BrowserInputRequest_Text{Text: "hi"}}); err != nil {
+		t.Fatal(err)
+	}
+	titled("typed:hi")
 	stopWatching()
 
 	// Hangul, as an input method composes it: shown in place, then committed.
@@ -530,5 +601,61 @@ func picture(receive func() (*inabav1.PageFrame, error)) (*inabav1.PageFrame, er
 		if err != nil || len(f.Jpeg) > 0 {
 			return f, err
 		}
+	}
+}
+
+// A login kept in a session cookie outlives its browser stopping, and a reset signs the profile out.
+func TestProfilesKeepLoginsUntilReset(t *testing.T) {
+	if _, ok := launcher.LookPath(); !ok && os.Getenv("INABA_BROWSER") == "" {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "kept", Path: "/"}) // no expiry: a session cookie
+		}
+		w.Write([]byte("<title>ok</title>"))
+	}))
+	t.Cleanup(site.Close)
+	s := &service{dir: t.TempDir(), settings: &inabav1.BrowserSettings{}, browsers: map[string]*instance{}, keyOf: map[string]string{}, starting: map[string]chan struct{}{}}
+	p := plan{key: profileKey + "main"}
+	cookie := func(in *instance) string {
+		t.Helper()
+		cookies, err := in.browser.GetCookies()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range cookies {
+			if c.Name == "sid" {
+				return c.Value
+			}
+		}
+		return ""
+	}
+	in, err := s.launch(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.browser.MustPage(site.URL + "/login").MustWaitLoad()
+	in.close()
+	if in, err = s.launch(p); err != nil {
+		t.Fatal(err)
+	}
+	if got := cookie(in); got != "kept" {
+		in.close()
+		t.Fatalf("the session cookie after a restart: %q", got)
+	}
+	s.browsers[p.key] = in
+	if _, err := s.DeleteBrowserProfile(rpc.Trusted(context.Background()), &inabav1.DeleteBrowserProfileRequest{Profile: "main"}); err != nil {
+		t.Fatal(err)
+	}
+	if s.browsers[p.key] != nil {
+		t.Fatal("the reset profile's browser still runs")
+	}
+	if in, err = s.launch(p); err != nil {
+		t.Fatal(err)
+	}
+	defer in.close()
+	if got := cookie(in); got != "" {
+		t.Fatalf("the cookie after a reset: %q", got)
 	}
 }

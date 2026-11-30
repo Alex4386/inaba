@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -95,6 +96,18 @@ func TestStartStopAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, l, inabav1.EmbedState_EMBED_STATE_RUNNING)
+	// The program that carries it sets the host up through Call; a wrong one is told why.
+	b, err := l.Call(context.Background(), "/inaba.v1.ModuleService/ListModules", nil)
+	modules := &inabav1.ListModulesResponse{}
+	if err != nil || proto.Unmarshal(b, modules) != nil {
+		t.Fatalf("call: %v", err)
+	}
+	if _, err := l.Call(context.Background(), "/inaba.v1.ModuleService/SetModule", mustMarshal(&inabav1.SetModuleRequest{Name: "nope"})); err == nil || strings.Contains(err.Error(), "404") {
+		t.Fatalf("a bad call: %v", err)
+	}
+	if _, err := l.Call(context.Background(), "/other.Service/Method", nil); err == nil {
+		t.Fatal("a call outside inaba went through")
+	}
 	socket := config.SocketPath(filepath.Join(dir, "inaba.db"))
 	system := inabav1connect.NewSystemServiceClient(connect.NewClient(control.Dial(socket)))
 	if _, err := system.RestartHost(context.Background(), &inabav1.RestartHostRequest{}); err != nil {
@@ -287,4 +300,51 @@ func TestRemoteDesktop(t *testing.T) {
 	if _, err := silent.Displays(ctx); err == nil {
 		t.Fatal("a call with no answer returned")
 	}
+}
+
+func mustMarshal(m proto.Message) []byte {
+	b, err := proto.Marshal(m)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// A host that runs already, as the CLI's, is controlled rather than started again: calls reach it,
+// and stopping lets go of it while it runs on.
+func TestAttachesToARunningHost(t *testing.T) {
+	dir := testdir.New(t)
+	cfg := config_(t, dir)
+	owner := &Lib{}
+	if err := owner.Start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(owner.Stop)
+	waitState(t, owner, inabav1.EmbedState_EMBED_STATE_RUNNING)
+
+	l := &Lib{}
+	if err := l.Start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if st := status(t, l.Status()); st.State != inabav1.EmbedState_EMBED_STATE_RUNNING || !st.Attached {
+		t.Fatalf("attached: %v", st)
+	}
+	if _, err := l.Call(context.Background(), "/inaba.v1.ModuleService/ListModules", nil); err != nil {
+		t.Fatal(err)
+	}
+	l.Stop()
+	if st := status(t, l.Status()); st.State != inabav1.EmbedState_EMBED_STATE_STOPPED || st.Attached {
+		t.Fatalf("let go: %v", st)
+	}
+	if _, err := owner.Call(context.Background(), "/inaba.v1.ModuleService/ListModules", nil); err != nil {
+		t.Fatalf("the host stopped with the one attached: %v", err)
+	}
+
+	// One gone is told as stopped.
+	attachCheck = 50 * time.Millisecond
+	if err := l.Start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	owner.Stop()
+	waitState(t, l, inabav1.EmbedState_EMBED_STATE_STOPPED)
 }

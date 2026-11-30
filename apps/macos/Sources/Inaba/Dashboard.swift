@@ -30,12 +30,12 @@ struct DashboardView: View {
     private var overview: some View {
         let st = host.status
         return ScrollView {
-            VStack(spacing: 12) {
-                VStack(spacing: 10) {
+            VStack(spacing: 18) {
+                VStack(spacing: 12) {
                     Badge(host: st, size: 64)
-                    VStack(spacing: 2) {
-                        Text(st.title).font(.title2.weight(.semibold))
-                        if !st.detail.isEmpty { Text(st.detail).font(.callout).foregroundStyle(.secondary) }
+                    VStack(spacing: 3) {
+                        Text(st.title).font(.system(size: 22, weight: .semibold))
+                        if !st.detail.isEmpty { Text(st.detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     }
                     if !st.failure.isEmpty {
                         Label(st.failure, systemImage: "exclamationmark.triangle.fill")
@@ -43,41 +43,41 @@ struct DashboardView: View {
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     if st.signedOut {
-                        Button { show(Setup.windowID) } label: { Text("Sign in…").frame(width: 160) }
-                            .prominentGlassButton().controlSize(.large)
+                        Button { show(Setup.windowID) } label: { Text("Sign In…").frame(minWidth: 120) }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
-                .glass(in: .rect(cornerRadius: 20))
+                .padding(.top, 12)
 
-                glassGroup {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        tile("Screen", access.capture ? "Shared" : "Not allowed", "rectangle.inset.filled.on.rectangle", access.capture)
-                        tile("Control", access.input ? "Allowed" : "Not allowed", "cursorarrow.rays", access.input)
-                        tile("Files", access.disk ? "Full Disk Access" : "Optional", "internaldrive.fill", access.disk, optional: true)
-                        tile("Tools", tools.missing ? "Some missing" : "Ready", "shippingbox.fill", !tools.missing, optional: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("This Mac").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+                    Panel {
+                        row("Screen Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed")
+                        PanelDivider()
+                        row("Accessibility", "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed")
+                        PanelDivider()
+                        row("Full Disk Access", "internaldrive", access.disk, on: "Allowed", off: "Optional", optional: true)
+                        PanelDivider()
+                        row("Tools", "shippingbox", !tools.missing, on: "Ready", off: "Some missing", optional: true)
                     }
                 }
             }
-            .padding(14)
+            .padding(20)
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    /// One thing the host relies on; one not set up opens Settings, where it is.
-    private func tile(_ title: String, _ detail: String, _ symbol: String, _ on: Bool, optional: Bool = false) -> some View {
+    /// One thing the host relies on; any of them opens Settings, where it is set.
+    private func row(_ title: String, _ symbol: String, _ ok: Bool, on: String, off: String, optional: Bool = false) -> some View {
         SettingsLink {
-            HStack(spacing: 10) {
-                Badge(symbol: symbol, on: on, tint: .blue, size: 32)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.callout.weight(.semibold))
-                    Text(detail).font(.caption).foregroundStyle(on || optional ? Color.secondary : Color.orange)
+            PanelRow(symbol: symbol, title: title, subtitle: "", tint: ok ? .green : .secondary) {
+                HStack(spacing: 6) {
+                    Text(ok ? on : off).font(.callout).foregroundStyle(ok || optional ? Color.secondary : Color.orange)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(10)
             .contentShape(.rect)
-            .glass(in: .rect(cornerRadius: 14))
         }
         .buttonStyle(.plain)
     }

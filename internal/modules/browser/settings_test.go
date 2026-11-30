@@ -1,6 +1,8 @@
 package browser
 
 import (
+	"connectrpc.com/connect/v2"
+
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,11 +32,31 @@ func TestPlanFor(t *testing.T) {
 	if got.key != "project-p" || !slices.Equal(got.flags, []string{"disable-gpu", "lang=ko"}) {
 		t.Fatalf("a sharing project's thread: %+v", got)
 	}
-	if got := s.planFor(&inabav1.Thread{Id: "t2", ProjectId: "q"}); got.key != "t2" || !slices.Equal(got.flags, []string{"lang=en", "disable-gpu"}) {
+	// Unset, a project's threads share its browser, so logins are kept.
+	if got := s.planFor(&inabav1.Thread{Id: "t2", ProjectId: "q"}); got.key != "project-q" || !slices.Equal(got.flags, []string{"lang=en", "disable-gpu"}) {
 		t.Fatalf("another project's thread: %+v", got)
 	}
 	if got := s.planFor(&inabav1.Thread{Id: "t3"}); got.key != "t3" {
 		t.Fatalf("a thread outside projects: %+v", got)
+	}
+
+	// A named profile: a project's own first, else the host's, for every thread; per thread stays per thread.
+	s.settings.Defaults.Profile = "main"
+	s.settings.Projects["w"] = &inabav1.BrowserProfile{Profile: "work"}
+	s.settings.Projects["solo"] = &inabav1.BrowserProfile{Sharing: inabav1.BrowserSharing_BROWSER_SHARING_THREAD}
+	for _, c := range []struct{ thread, project, key string }{
+		{"t4", "w", "profile-work"},
+		{"t5", "q", "profile-main"},
+		{"t6", "", "profile-main"},
+		{"t7", "solo", "t7"},
+		{"t8", "p", "project-p"},
+	} {
+		if got := s.planFor(&inabav1.Thread{Id: c.thread, ProjectId: c.project}); got.key != c.key {
+			t.Errorf("%s in %q: %s, want %s", c.thread, c.project, got.key, c.key)
+		}
+	}
+	if err := cleanProfile(&inabav1.BrowserProfile{Profile: "../x"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a profile name out of the folder: %v", err)
 	}
 }
 

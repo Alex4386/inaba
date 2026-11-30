@@ -208,8 +208,12 @@ type EmbedStatus struct {
 	SignedOut bool `protobuf:"varint,7,opt,name=signed_out,json=signedOut,proto3" json:"signed_out,omitempty"`
 	// The folder an empty data_dir stands for: the inaba CLI's own.
 	DefaultDataDir string `protobuf:"bytes,8,opt,name=default_data_dir,json=defaultDataDir,proto3" json:"default_data_dir,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The host was running already, started by the inaba CLI: this program controls it through its
+	// control socket instead of running one of its own, and provides it no desktop. Stopping only
+	// lets go of it.
+	Attached      bool `protobuf:"varint,9,opt,name=attached,proto3" json:"attached,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EmbedStatus) Reset() {
@@ -296,6 +300,13 @@ func (x *EmbedStatus) GetDefaultDataDir() string {
 		return x.DefaultDataDir
 	}
 	return ""
+}
+
+func (x *EmbedStatus) GetAttached() bool {
+	if x != nil {
+		return x.Attached
+	}
+	return false
 }
 
 // inaba_login_begin's argument.
@@ -633,7 +644,7 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\n" +
 	"mcp_bridge\x18\x05 \x03(\tR\tmcpBridge\x12\x16\n" +
 	"\x06listen\x18\x06 \x01(\tR\x06listen\x12 \n" +
-	"\venvironment\x18\a \x03(\tR\venvironment\"\x85\x02\n" +
+	"\venvironment\x18\a \x03(\tR\venvironment\"\xa1\x02\n" +
 	"\vEmbedStatus\x12*\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x14.inaba.v1.EmbedStateR\x05state\x12\x1c\n" +
 	"\tconnected\x18\x02 \x01(\bR\tconnected\x12\x14\n" +
@@ -643,7 +654,8 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\thost_name\x18\x06 \x01(\tR\bhostName\x12\x1d\n" +
 	"\n" +
 	"signed_out\x18\a \x01(\bR\tsignedOut\x12(\n" +
-	"\x10default_data_dir\x18\b \x01(\tR\x0edefaultDataDir\"Z\n" +
+	"\x10default_data_dir\x18\b \x01(\tR\x0edefaultDataDir\x12\x1a\n" +
+	"\battached\x18\t \x01(\bR\battached\"Z\n" +
 	"\x11EmbedLoginRequest\x12\x16\n" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +

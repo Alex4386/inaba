@@ -2,10 +2,13 @@ package browser
 
 import (
 	"context"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -30,7 +33,11 @@ const (
 	maxProjects = 256
 	// projectKey prefixes the key of a browser a project's threads share; thread keys are thread ids.
 	projectKey = "project-"
+	// profileKey prefixes the key of a named profile's browser, which projects naming it share.
+	profileKey = "profile-"
 )
+
+var profileName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
 var flagName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
@@ -53,6 +60,7 @@ func (s *service) GetBrowserSettings(ctx context.Context, _ *inabav1.GetBrowserS
 	set := proto.Clone(s.settings).(*inabav1.BrowserSettings)
 	s.mu.Unlock()
 	set.ChromeInUse, _ = s.chrome()
+	set.Profiles = s.profiles(set)
 	return set, nil
 }
 
@@ -82,7 +90,7 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 			return nil, err
 		}
 		// A project left with nothing of its own takes the host's settings; no need to keep it.
-		if len(p.Flags) == 0 && p.Sharing == inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED {
+		if len(p.Flags) == 0 && p.Sharing == inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED && p.Profile == "" {
 			delete(set.Projects, id)
 		}
 	}
@@ -95,7 +103,62 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 	s.mu.Unlock()
 	out := proto.Clone(set).(*inabav1.BrowserSettings)
 	out.ChromeInUse, _ = s.chrome()
+	out.Profiles = s.profiles(out)
 	return out, nil
+}
+
+// profiles are the named profiles kept on disk and those the settings name.
+func (s *service) profiles(set *inabav1.BrowserSettings) []string {
+	names := map[string]bool{}
+	if entries, err := os.ReadDir(s.dir); err == nil {
+		for _, e := range entries {
+			if name, ok := strings.CutPrefix(e.Name(), profileKey); ok && e.IsDir() {
+				names[name] = true
+			}
+		}
+	}
+	for _, p := range append([]*inabav1.BrowserProfile{set.GetDefaults()}, slices.Collect(maps.Values(set.GetProjects()))...) {
+		if p.GetProfile() != "" {
+			names[p.GetProfile()] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+func (s *service) DeleteBrowserProfile(ctx context.Context, req *inabav1.DeleteBrowserProfileRequest) (*inabav1.BrowserSettings, error) {
+	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
+		return nil, err
+	}
+	var key string
+	switch {
+	case req.ProjectId != "" && req.Profile == "" && len(req.ProjectId) <= 64 && filepath.IsLocal(req.ProjectId):
+		key = projectKey + req.ProjectId
+	case req.ProjectId == "" && profileName.MatchString(req.Profile):
+		key = profileKey + req.Profile
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name one project or one profile")
+	}
+	s.mu.Lock()
+	if s.starting[key] != nil {
+		s.mu.Unlock()
+		return nil, connect.NewError(connect.CodeUnavailable, "its browser is starting; try again in a moment")
+	}
+	in := s.browsers[key]
+	delete(s.browsers, key)
+	for thread, k := range s.keyOf {
+		if k == key {
+			delete(s.keyOf, thread)
+		}
+	}
+	s.mu.Unlock()
+	if in != nil {
+		in.close()
+	}
+	if err := os.RemoveAll(filepath.Join(s.dir, key)); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "could not delete the profile: "+err.Error())
+	}
+	slog.Info("browser profile deleted", "browser", key)
+	return s.GetBrowserSettings(ctx, &inabav1.GetBrowserSettingsRequest{})
 }
 
 // checkChrome makes sure a browser set by path is a program that is there, before any browser tries to start it.
@@ -115,8 +178,11 @@ func checkChrome(set *inabav1.BrowserSettings) error {
 	return nil
 }
 
-// cleanProfile checks a profile's flags and writes them the one way: no leading dashes, no blanks.
+// cleanProfile checks a profile's name and flags, and writes the flags the one way: no leading dashes, no blanks.
 func cleanProfile(p *inabav1.BrowserProfile) error {
+	if p.Profile = strings.TrimSpace(p.Profile); p.Profile != "" && !profileName.MatchString(p.Profile) {
+		return connect.NewError(connect.CodeInvalidArgument, "a profile's name is lowercase letters, digits, - and _, up to 40: "+p.Profile)
+	}
 	var out []string
 	for _, f := range p.Flags {
 		f = strings.TrimLeft(strings.TrimSpace(f), "-")
@@ -159,7 +225,14 @@ func (s *service) planFor(t *inabav1.Thread) plan {
 		sharing = proj.GetSharing()
 	}
 	p := plan{key: t.Id, flags: mergeFlags(def.GetFlags(), proj.GetFlags())}
-	if sharing == inabav1.BrowserSharing_BROWSER_SHARING_PROJECT && t.ProjectId != "" {
+	switch {
+	// A project's own choice first, then the host's: a named profile, else its sharing.
+	case proj.GetProfile() != "":
+		p.key = profileKey + proj.GetProfile()
+	case proj.GetSharing() == inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED && def.GetProfile() != "":
+		p.key = profileKey + def.GetProfile()
+	// Unset, a project's threads share its browser, so a login made in one is there for the next.
+	case sharing != inabav1.BrowserSharing_BROWSER_SHARING_THREAD && t.ProjectId != "":
 		p.key = projectKey + t.ProjectId
 	}
 	return p

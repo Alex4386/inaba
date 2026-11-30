@@ -23,7 +23,8 @@ service BrowserService {
     option (google.api.http) = {delete: "/v1/threads/{thread_id}/browser"};
   }
   // Sends a page's picture whenever it changes, until the call ends or the page
-  // closes. One watcher per page: a new one takes over from the last.
+  // closes. One watcher per page: a new one takes over from the last. A frame without a picture
+  // comes every few seconds when nothing changes, so a viewer can tell the connection is alive.
   rpc WatchPage(WatchPageRequest) returns (stream PageFrame);
   // Clicks, scrolls and types into a page, as a person would.
   rpc Input(BrowserInputRequest) returns (BrowserInputResponse);
@@ -42,6 +43,14 @@ service BrowserService {
       body: "*"
     };
   }
+  // Answers the dialog a page shows (alert, confirm, prompt, leaving the page), which holds the page
+  // until it is answered. Refused while the agent has the browser, as input is.
+  rpc AnswerDialog(AnswerDialogRequest) returns (BrowserInputResponse) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/browser/dialog"
+      body: "*"
+    };
+  }
   // The host's browser settings. Needs the hosts permission.
   rpc GetBrowserSettings(GetBrowserSettingsRequest) returns (BrowserSettings) {
     option (google.api.http) = {get: "/v1/browser/settings"};
@@ -54,11 +63,20 @@ service BrowserService {
       body: "*"
     };
   }
+  // Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
+  // storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
+  // project's own. Needs the hosts permission.
+  rpc DeleteBrowserProfile(DeleteBrowserProfileRequest) returns (BrowserSettings) {
+    option (google.api.http) = {
+      delete: "/v1/browser/profiles/{profile}"
+      additional_bindings {delete: "/v1/projects/{project_id}/browser/profile"}
+    };
+  }
 }
 
 // Which sessions share a browser, and with it its profile: cookies, logins, storage.
 enum BrowserSharing {
-  // Takes the host's setting; for the host itself, the same as SESSION.
+  // Takes the host's setting; for the host itself, the same as PROJECT.
   BROWSER_SHARING_UNSPECIFIED = 0;
   // Each thread has a browser and profile of its own.
   BROWSER_SHARING_THREAD = 1;
@@ -73,6 +91,10 @@ message BrowserProfile {
   // browser (user-data-dir, remote-debugging-*) are refused.
   repeated string flags = 1;
   BrowserSharing sharing = 2;
+  // A named profile, kept under this name and shared by every project that names it, so a login
+  // carries over between them. Set, it is used in place of sharing; for the host's defaults it is
+  // every thread's. Lowercase letters, digits, - and _, up to 40.
+  string profile = 3;
 }
 
 message GetBrowserSettingsRequest {}
@@ -87,6 +109,14 @@ message BrowserSettings {
   string chrome_path = 3;
   // The browser that runs now, as found; empty when there is none. Only read: a save ignores it.
   string chrome_in_use = 4;
+  // The named profiles on the host, sorted: those kept on disk and those the settings name. Only read.
+  repeated string profiles = 5;
+}
+
+// Exactly one of the two: a project's own profile, or a named one.
+message DeleteBrowserProfileRequest {
+  string project_id = 1;
+  string profile = 2;
 }
 
 message BrowserPage {
@@ -153,6 +183,27 @@ message PageFrame {
   BrowserControl control = 7;
   // Where the agent last put the mouse on this page, for a viewer to see it act; unset until it has.
   AgentCursor agent_cursor = 8;
+  // The dialog the page shows and waits on, as of this frame; unset when there is none.
+  PageDialog dialog = 9;
+}
+
+// A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
+message PageDialog {
+  // alert, confirm, prompt or beforeunload.
+  string type = 1;
+  string message = 2;
+  // A prompt's text to start from.
+  string default_prompt = 3;
+}
+
+message AnswerDialogRequest {
+  string thread_id = 1;
+  // Empty for the newest page.
+  string page_id = 2;
+  // OK, or Cancel; an alert has only OK.
+  bool accept = 3;
+  // A prompt's answer.
+  string prompt_text = 4;
 }
 
 // The agent's mouse on a page, in the viewport's CSS pixels, as the page's input coordinates are.

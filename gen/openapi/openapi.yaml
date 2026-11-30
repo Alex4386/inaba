@@ -360,6 +360,44 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/browser/profiles/{profile}:
+        delete:
+            tags:
+                - BrowserService
+            description: |-
+                Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
+                 storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
+                 project's own. Needs the hosts permission.
+            operationId: BrowserService_DeleteBrowserProfile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: profile
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: project_id
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BrowserSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/browser/settings:
         get:
             tags:
@@ -2373,6 +2411,44 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/projects/{project_id}/browser/profile:
+        delete:
+            tags:
+                - BrowserService
+            description: |-
+                Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
+                 storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
+                 project's own. Needs the hosts permission.
+            operationId: BrowserService_DeleteBrowserProfile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: profile
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BrowserSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/projects/{project_id}/git/branches:
         get:
             tags:
@@ -3475,6 +3551,45 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/BrowserState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/browser/dialog:
+        post:
+            tags:
+                - BrowserService
+            description: |-
+                Answers the dialog a page shows (alert, confirm, prompt, leaving the page), which holds the page
+                 until it is answered. Refused while the agent has the browser, as input is.
+            operationId: BrowserService_AnswerDialog
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AnswerDialogRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BrowserInputResponse'
                 default:
                     description: Default error response
                     content:
@@ -5470,6 +5585,20 @@ components:
                     type: string
                     description: Counts up with each touch, so a second touch of the same spot shows too.
             description: A touch of the agent's on a device, as agent-device reports it, for those watching to see.
+        AnswerDialogRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                page_id:
+                    type: string
+                    description: Empty for the newest page.
+                accept:
+                    type: boolean
+                    description: OK, or Cancel; an alert has only OK.
+                prompt_text:
+                    type: string
+                    description: A prompt's answer.
         ApproveHostLoginRequest:
             type: object
             properties:
@@ -5600,6 +5729,9 @@ components:
                     type: string
                 qr_code:
                     type: string
+        BrowserInputResponse:
+            type: object
+            properties: {}
         BrowserPage:
             type: object
             properties:
@@ -5623,6 +5755,12 @@ components:
                 sharing:
                     type: integer
                     format: enum
+                profile:
+                    type: string
+                    description: |-
+                        A named profile, kept under this name and shared by every project that names it, so a login
+                         carries over between them. Set, it is used in place of sharing; for the host's defaults it is
+                         every thread's. Lowercase letters, digits, - and _, up to 40.
         BrowserSettings:
             type: object
             properties:
@@ -5643,6 +5781,11 @@ components:
                 chrome_in_use:
                     type: string
                     description: 'The browser that runs now, as found; empty when there is none. Only read: a save ignores it.'
+                profiles:
+                    type: array
+                    items:
+                        type: string
+                    description: 'The named profiles on the host, sorted: those kept on disk and those the settings name. Only read.'
         BrowserState:
             type: object
             properties:

@@ -47,7 +47,7 @@ struct InabaApp: App {
 extension Inaba_V1_EmbedStatus {
     var title: String {
         switch state {
-        case .running: return connected ? "Connected" : "Connecting…"
+        case .running: return attached ? "Run by another inaba" : connected ? "Connected" : "Connecting…"
         case .starting: return "Starting…"
         case .failed: return signedOut ? "Not signed in" : "Stopped"
         case .restart: return "Restarting…"
@@ -62,7 +62,7 @@ extension Inaba_V1_EmbedStatus {
 
     var tint: Color {
         switch state {
-        case .running: return connected ? .green : .orange
+        case .running: return connected || attached ? .green : .orange
         case .starting, .restart: return .yellow
         case .failed: return signedOut ? .gray : .red
         default: return .gray
