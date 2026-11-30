@@ -63,7 +63,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
             <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
             <Button type="submit" variant="outline" disabled={!name.trim() || name === project.name || saving === "name"}>
               {saving === "name" && <Spinner data-icon="inline-start" />}
-              {t("providers.save")}
+              {t("common.save")}
             </Button>
           </form>
         </Row>

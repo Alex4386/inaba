@@ -40,8 +40,8 @@ createRoot(document.getElementById("root")!).render(
   <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
     <I18nProvider>
       <TooltipProvider>
-        {/* The UI is served under /ui; its own addresses are below that. */}
-        <Router base="/ui">
+        {/* The UI is served under vite.config's base (/ui/); its own addresses are below that. */}
+        <Router base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <App />
         </Router>
         <Toaster />

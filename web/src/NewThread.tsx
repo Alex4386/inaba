@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Picker } from "@/components/picker";
 import { OptionsBar } from "@/components/options-bar";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { acceptAttachments, maxPromptChars, readAttachment } from "@/lib/composer-input";
@@ -194,8 +194,7 @@ export function NewThreadView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <SidebarTrigger />
+      <PageHeader>
         <ProjectIcon project={project} />
         <span className="text-muted-foreground truncate text-sm">
           {project.name}
@@ -234,7 +233,7 @@ export function NewThreadView({
         >
           <PanelTopIcon />
         </Button>
-      </header>
+      </PageHeader>
       {importing && provider && (
         <ImportSessionDialog
           link={link}

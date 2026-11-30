@@ -1,6 +1,9 @@
 // inaba's service worker: it only shows push notifications and opens the thread one points at.
 // Plain JavaScript in public/, so Vite copies it to /ui/sw.js unchanged.
 
+// The UI's base, /ui/: push.ts registers this worker with it as its scope.
+const base = new URL(self.registration.scope).pathname;
+
 self.addEventListener("push", (event) => {
   let m = {};
   try {
@@ -17,15 +20,15 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(m.tag),
       // A question waits for its answer, so it stays on screen until handled.
       requireInteraction: Boolean(m.high),
-      icon: "/ui/favicon.svg",
-      data: { url: m.url || "/ui/" },
+      icon: `${base}favicon.svg`,
+      data: { url: m.url || base },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || "/ui/";
+  const url = event.notification.data?.url || base;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((tabs) => {
       // An open app tab moves to the thread itself, so its state and connection are kept; the
@@ -33,7 +36,7 @@ self.addEventListener("notificationclick", (event) => {
       // shortcut: a tab still on the sign-in screen drops the move, as only the workspace listens; have it ack and fall back to openWindow if that bites.
       const tab = tabs.find((c) => {
         const path = new URL(c.url).pathname;
-        return path.startsWith("/ui/") && !path.startsWith("/ui/docs");
+        return path.startsWith(base) && !path.startsWith(`${base}docs`);
       });
       if (!tab) return self.clients.openWindow(url);
       tab.postMessage({ navigate: url });

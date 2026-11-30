@@ -5,22 +5,17 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { DevicesService, type DevicesSettings } from "@/gen/inaba/v1/devices_pb";
-import { showError } from "@/lib/errors";
+import { DevicesService } from "@/gen/inaba/v1/devices_pb";
 import { useI18n } from "@/lib/i18n";
+import { useModuleSettings } from "@/modules/module-settings";
 
 /** The host's device settings: whether agents may use its devices, and where its Android SDK is. */
 export function DevicesSettingsPanel({ hostId }: { hostId: string }) {
   const { t } = useI18n();
   const devices = useMemo(() => onHost(hostId, DevicesService), [hostId]);
-  // Undefined while loading; null where the host has no devices module on.
-  const [settings, setSettings] = useState<DevicesSettings | null>();
+  const { settings, saving, save } = useModuleSettings(devices, (d) => d.getDevicesSettings({}));
   const [agentAccess, setAgentAccess] = useState(false);
   const [sdk, setSdk] = useState("");
-  const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    devices.getDevicesSettings({}).then(setSettings, () => setSettings(null));
-  }, [devices]);
   useEffect(() => {
     if (!settings) return;
     setAgentAccess(settings.agentAccess);
@@ -30,11 +25,7 @@ export function DevicesSettingsPanel({ hostId }: { hostId: string }) {
   if (settings === null) return null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    devices
-      .saveDevicesSettings({ ...settings, agentAccess, androidSdkPath: sdk.trim() })
-      .then(setSettings, showError)
-      .finally(() => setSaving(false));
+    void save(devices.saveDevicesSettings({ ...settings, agentAccess, androidSdkPath: sdk.trim() }));
   };
   return (
     <form onSubmit={submit} className="grid gap-4">
@@ -53,7 +44,7 @@ export function DevicesSettingsPanel({ hostId }: { hostId: string }) {
       <div>
         <Button type="submit" disabled={saving}>
           {saving && <Spinner data-icon="inline-start" />}
-          {t("devicesSettings.save")}
+          {t("common.save")}
         </Button>
       </div>
     </form>

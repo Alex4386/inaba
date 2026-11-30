@@ -16,13 +16,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
+import { themeOptions } from "@/lib/settings";
 
 /** The signed-in user: the way into settings, administration, the API reference, and signing out. */
 export function UserMenu({ id, avatarUrl, name, onSettings, onAutomations, onAdmin, onSignOut }: { id: string; avatarUrl?: string; name: string; onSettings: () => void; /** Absent when the automations module is off or the account may not manage projects. */ onAutomations?: () => void; /** Absent for an account that is not an administrator. */ onAdmin?: () => void; onSignOut: () => void }) {
   const { isMobile } = useSidebar();
   const { t, locale, setLocale } = useI18n();
   const { theme = "system", setTheme } = useTheme();
-  const themes = { system: t("user.themeSystem"), light: t("user.themeLight"), dark: t("user.themeDark") };
+  const themes = themeOptions(t);
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -62,11 +63,11 @@ export function UserMenu({ id, avatarUrl, name, onSettings, onAutomations, onAdm
                 <DropdownMenuSubTrigger>
                   <SunMoonIcon />
                   {t("user.theme")}
-                  <span className="text-muted-foreground ml-auto pl-2 text-xs">{themes[theme as keyof typeof themes]}</span>
+                  <span className="text-muted-foreground ml-auto pl-2 text-xs">{themes.find((o) => o.value === theme)?.label}</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-                    {Object.entries(themes).map(([value, label]) => (
+                    {themes.map(({ value, label }) => (
                       <DropdownMenuRadioItem key={value} value={value}>
                         {label}
                       </DropdownMenuRadioItem>

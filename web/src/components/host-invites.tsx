@@ -102,7 +102,7 @@ function InviteCreateDialog({ host, open, onClose, onCreated }: { host: Host; op
     hostsApi
       .createHostInvite({ hostId: host.id, role, note })
       .then((r) => {
-        setLink(`${location.origin}/ui/invite/${r.token}`);
+        setLink(`${location.origin}${import.meta.env.BASE_URL}invite/${r.token}`);
         onCreated();
       }, showError)
       .finally(() => setBusy(false));

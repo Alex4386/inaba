@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { accentLowContrast, codeFontStack, contrastRatio, defaultTheme, loadCodeFont, luminance, parseHex, readableForeground, setThemePrefs, themePrefs } from "@/lib/settings";
+import { accentLowContrast, codeFontStack, contrastRatio, defaultTheme, loadCodeFont, luminance, parseHex, notifyEnabled, readableForeground, setNotify, setThemePrefs, themePrefs } from "@/lib/settings";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,6 +27,16 @@ test("theme changes hold in memory while storage is blocked", () => {
   expect(themePrefs()).toEqual({ ...defaultTheme, preset: "cool", radius: 1 });
   setThemePrefs();
   expect(themePrefs()).toEqual(defaultTheme);
+});
+
+test("a toggle neither throws nor forgets while storage is blocked", () => {
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
+  expect(notifyEnabled()).toBe(true);
+  setNotify(false);
+  expect(notifyEnabled()).toBe(false);
 });
 
 test("accentLowContrast flags accents lost on either background", () => {

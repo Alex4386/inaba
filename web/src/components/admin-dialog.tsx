@@ -6,9 +6,10 @@ import { AdminHostAccess } from "@/components/admin-host-access";
 import { AdminHostsPanel } from "@/components/admin-hosts-panel";
 import { AdminOverview } from "@/components/admin-overview";
 import { HousekeepingPanel } from "@/components/housekeeping-panel";
-import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { type MessageKey, useI18n } from "@/lib/i18n";
+import { PageHeader } from "@/components/page-header";
 
 // A host's modules are in that host's own settings.
 export type AdminSection = "overview" | "accounts" | "hosts" | "housekeeping";
@@ -86,8 +87,7 @@ export function AdminPage({
   const onName = useCallback((name: string) => item && setNamed({ id: item, name }), [item]);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <SidebarTrigger />
+      <PageHeader>
         <span className="text-muted-foreground text-sm">{t("admin.title")}</span>
         <span className="text-muted-foreground">/</span>
         {item ? (
@@ -101,7 +101,7 @@ export function AdminPage({
         ) : (
           <h1 className="text-sm font-medium">{t(label)}</h1>
         )}
-      </header>
+      </PageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">{section === "overview" ? (
             <AdminOverview onSection={(s) => onItem(s)} onHost={(id) => onItem("hosts", id)} />

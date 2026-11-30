@@ -7,7 +7,7 @@ import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Project, type Thread, ThreadMode } from "@/gen/inaba/v1/host_pb";
@@ -70,15 +70,6 @@ function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
         {t("common.retry")}
       </Button>
     </div>
-  );
-}
-
-function PageHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-      <SidebarTrigger />
-      {children}
-    </header>
   );
 }
 

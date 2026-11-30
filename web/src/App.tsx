@@ -39,6 +39,7 @@ import { poll } from "@/lib/poll";
 import { disablePush, syncPush } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
+import { themeOptions } from "@/lib/settings";
 import { useTheme } from "next-themes";
 import { Picker } from "@/components/picker";
 import { toast } from "sonner";
@@ -58,9 +59,9 @@ export function App() {
   if (bootError) return <BootError error={bootError} onRetry={boot} />;
   if (!config || user === undefined) return null;
   // A machine's sign-in link: the code waits through signing in, which may leave the page.
-  if (location.pathname === "/ui/device") {
+  if (location.pathname === `${import.meta.env.BASE_URL}device`) {
     sessionStorage.setItem(DEVICE_CODE_KEY, new URLSearchParams(location.search).get("code") ?? "");
-    history.replaceState(null, "", "/ui/");
+    history.replaceState(null, "", import.meta.env.BASE_URL);
   }
   const deviceCode = sessionStorage.getItem(DEVICE_CODE_KEY);
   if (user && deviceCode !== null) {
@@ -76,12 +77,12 @@ export function App() {
       />
     );
   }
-  if (user === null && location.pathname === "/ui/onboarding") {
+  if (user === null && location.pathname === `${import.meta.env.BASE_URL}onboarding`) {
     return (
       <Onboarding
         onDone={(created) => {
           // Leave the setup address, and its token, out of the history.
-          history.replaceState(null, "", "/ui/");
+          history.replaceState(null, "", import.meta.env.BASE_URL);
           setUser(created);
         }}
       />
@@ -235,11 +236,7 @@ function AuthPrefs() {
           label={t("user.theme")}
           value={theme}
           onChange={setTheme}
-          options={[
-            { value: "system", label: t("user.themeSystem") },
-            { value: "light", label: t("user.themeLight") },
-            { value: "dark", label: t("user.themeDark") },
-          ]}
+          options={themeOptions(t)}
         />
       </div>
     </div>
@@ -298,6 +295,14 @@ function Onboarding({ onDone }: { onDone: (user: User) => void }) {
 
 const HOST_KEY = "inaba.host";
 
+// The addresses Workspace's routes match, for what moves to them. The server links a push notification to a
+// thread's too, with the router's base in front (internal/server/notify.go).
+const paths = {
+  thread: (host: string | undefined, thread: string) => `/hosts/${host}/threads/${thread}`,
+  projectThreads: (host: string | undefined, project: string) => `/hosts/${host}/projects/${project}/threads`,
+  terminal: (host: string | undefined, terminal: string) => `/hosts/${host}/terminals/${terminal}`,
+};
+
 function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigResponse; user: User; onUser: (user: User) => void; onSignedOut: () => void }) {
   const { t } = useI18n();
   // The hosts as this account last saw them, so the switcher and the sidebar show before the server
@@ -332,12 +337,13 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const [removingHost, setRemovingHost] = useState<Host>();
   const [settings, setSettings] = useState<SettingsSection>();
   const [palette, setPalette] = useState<PalettePage>();
-  // A clicked push notification moves this tab to its thread; the router's base is /ui.
+  // A clicked push notification moves this tab to its thread; the URL carries the router's base, the address doesn't.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (e: MessageEvent) => {
       const url = e.data?.navigate;
-      if (typeof url === "string" && url.startsWith("/ui/")) navigate(url.slice(3));
+      const base = import.meta.env.BASE_URL;
+      if (typeof url === "string" && url.startsWith(base)) navigate(url.slice(base.length - 1));
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
@@ -449,8 +455,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     if (!onThread && !onProject && !onAutomations && !onProjects && !onTerminal && !onProjectThreads && !onHost && !onAdmin && !onInvite) navigate(`/hosts/${shownHost}`, { replace: true });
   }, [shownHost, hostList, onThread, onProject, onAutomations, onProjects, onTerminal, onProjectThreads, onHost, onAdmin, onInvite, navigate]);
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
-  const openThread = (id: string) => navigate(`/hosts/${shownHost}/threads/${id}`);
-  const threadSettings = (id: string) => navigate(`/hosts/${shownHost}/threads/${id}?settings`);
+  const openThread = (id: string) => navigate(paths.thread(shownHost, id));
+  const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
   const projectSettings = host && mayManage(host) ? (p: Project) => setHostSettings({ host, section: "projects", project: p.id }) : undefined;
   const openProject = (project: Project) => {
     setPicked(project);
@@ -509,7 +515,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarContent>
           {link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal") && (
             // Not the host's id alone, which the project tree beside it is keyed by: two children with one key are not told apart, and each host change left another of these behind.
-            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => navigate(`/hosts/${shownHost}/terminals/${id}`)} />
+            <TerminalTree key={`terminals:${activeId}`} link={link} selected={onTerminal?.terminal} onOpen={(id) => navigate(paths.terminal(shownHost, id))} />
           )}
           {link && <ProjectTree
               key={activeId}
@@ -521,7 +527,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               onNewThread={openProject}
               onAddProject={() => setPalette("folder")}
               onAllProjects={() => navigate(`/hosts/${shownHost}/projects`)}
-              onProjectThreads={(p) => navigate(`/hosts/${shownHost}/projects/${p.id}/threads`)}
+              onProjectThreads={(p) => navigate(paths.projectThreads(shownHost, p.id))}
               onProjectSettings={projectSettings}
               canManage={canOn(host, Permission.MANAGE_PROJECTS)}
             />}</SidebarContent>
@@ -579,7 +585,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         ) : link && onProjects ? (
           <ProjectsPage
             link={link}
-            onOpen={(p) => navigate(`/hosts/${shownHost}/projects/${p.id}/threads`)}
+            onOpen={(p) => navigate(paths.projectThreads(shownHost, p.id))}
             onAddProject={canOn(host, Permission.MANAGE_PROJECTS) ? () => setPalette("folder") : undefined}
             onNewThread={openProject}
             onProjectSettings={projectSettings}
@@ -613,7 +619,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             onOpenThread={openThread}
           />
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(`/hosts/${shownHost}/projects/${p.id}/threads`)} modules={modulesOn} admin={user.admin} stealth={user.admin && user.stealth} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} admin={user.admin} stealth={user.admin && user.stealth} />
         ) : (
           <>
             <header className="flex h-12 shrink-0 items-center px-3">
@@ -673,7 +679,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onNewThread={openProject}
         onSettings={() => setSettings("profile")}
         terminals={!!link && canOn(host, Permission.THREADS_ANYWHERE) && modulesOn.has("terminal")}
-        onOpenTerminal={(id) => navigate(`/hosts/${shownHost}/terminals/${id}`)}
+        onOpenTerminal={(id) => navigate(paths.terminal(shownHost, id))}
       />
       <SettingsDialog
         section={settings}
@@ -698,7 +704,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onOpenThread={(id) => {
           const h = hostSettings?.host.id;
           setHostSettings(undefined);
-          if (h) navigate(`/hosts/${h}/threads/${id}`);
+          if (h) navigate(paths.thread(h, id));
         }}
       />
       <ConfirmDialog

@@ -32,13 +32,13 @@ function bytes(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-const registration = () => navigator.serviceWorker.register("/ui/sw.js", { scope: "/ui/" });
+const registration = () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL });
 
 // No support check: a subscription made before notifications were blocked still exists, and
 // sign-out has to end it.
 async function subscription(): Promise<PushSubscription | null> {
   if (!window.isSecureContext || !("serviceWorker" in navigator)) return null;
-  const reg = await navigator.serviceWorker.getRegistration("/ui/");
+  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
@@ -130,7 +130,7 @@ export async function syncPush(userId: string) {
  */
 export async function closeNotifications(threadId: string) {
   if (!threadId || !window.isSecureContext || !("serviceWorker" in navigator)) return;
-  const reg = await navigator.serviceWorker.getRegistration("/ui/");
+  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
   // Tags are "<thread>/<event>", as the server makes them.
   for (const n of (await reg?.getNotifications()) ?? []) if (n.tag.startsWith(`${threadId}/`)) n.close();
 }

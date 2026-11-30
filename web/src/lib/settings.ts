@@ -1,125 +1,102 @@
 import { useSyncExternalStore } from "react";
+import type { Translate } from "@/lib/i18n";
 
 // Preferences of this browser, not of the account: they stay on the device.
-const NOTIFY_KEY = "inaba.notify";
-const listeners = new Set<() => void>();
 
-export function setNotify(on: boolean) {
-  localStorage.setItem(NOTIFY_KEY, on ? "on" : "off");
-  for (const listener of listeners) listener();
+/** One saved preference: its raw value, a setter, and listeners for the hooks that show it. */
+// shortcut: no "storage" event listener, so other open tabs keep their look, fonts and toggles until reload (keybindings listens itself); listen here if that bites.
+export function localPref(key: string) {
+  const listeners = new Set<() => void>();
+  // What was set while storage is blocked (cookies off, some private windows), so it applies until the page reloads.
+  let blocked: string | null = null;
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+  /** Saves without telling the hooks, for a caller that tells them itself once the change is in. */
+  const write = (value: string | null) => {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch {
+      blocked = value;
+    }
+  };
+  return {
+    get(): string | null {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return blocked;
+      }
+    },
+    write,
+    set(value: string | null) {
+      write(value);
+      changed();
+    },
+    changed,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
+const notify = localPref("inaba.notify");
+export const setNotify = (on: boolean) => notify.set(on ? "on" : "off");
 /** Whether to show a toast when a thread other than the open one finishes or asks. On unless turned off. */
-export const notifyEnabled = () => localStorage.getItem(NOTIFY_KEY) !== "off";
-
-export function useNotify(): boolean {
-  return useSyncExternalStore((listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, notifyEnabled);
-}
+export const notifyEnabled = () => notify.get() !== "off";
+export const useNotify = () => useSyncExternalStore(notify.subscribe, notifyEnabled);
 
 // The column of ticks beside a thread's chat, one per message of the user's. On unless turned off.
-const CHAT_MAP_KEY = "inaba.chatMap";
-const chatMapListeners = new Set<() => void>();
-
-export function setChatMap(on: boolean) {
-  localStorage.setItem(CHAT_MAP_KEY, on ? "on" : "off");
-  for (const listener of chatMapListeners) listener();
-}
-
-export const chatMapEnabled = () => localStorage.getItem(CHAT_MAP_KEY) !== "off";
-
-export function useChatMap(): boolean {
-  return useSyncExternalStore((listener) => {
-    chatMapListeners.add(listener);
-    return () => chatMapListeners.delete(listener);
-  }, chatMapEnabled);
-}
+const chatMap = localPref("inaba.chatMap");
+export const setChatMap = (on: boolean) => chatMap.set(on ? "on" : "off");
+export const chatMapEnabled = () => chatMap.get() !== "off";
+export const useChatMap = () => useSyncExternalStore(chatMap.subscribe, chatMapEnabled);
 
 // The language new threads' agents talk in: the app's own by default, whatever one writes in with "auto",
 // or one picked. A BCP 47 tag, as the host takes it.
-const AGENT_LANGUAGE_KEY = "inaba.agentLanguage";
-const agentLanguageListeners = new Set<() => void>();
-
-export function setAgentLanguage(choice: string) {
-  localStorage.setItem(AGENT_LANGUAGE_KEY, choice);
-  for (const listener of agentLanguageListeners) listener();
-}
-
+const agentLanguage = localPref("inaba.agentLanguage");
+export const setAgentLanguage = (choice: string) => agentLanguage.set(choice);
 /** The choice as saved: "interface" (the default), "auto", or a language's tag. */
-export const agentLanguageChoice = () => localStorage.getItem(AGENT_LANGUAGE_KEY) || "interface";
-
-export function useAgentLanguage(): string {
-  return useSyncExternalStore((listener) => {
-    agentLanguageListeners.add(listener);
-    return () => agentLanguageListeners.delete(listener);
-  }, agentLanguageChoice);
-}
+export const agentLanguageChoice = () => agentLanguage.get() || "interface";
+export const useAgentLanguage = () => useSyncExternalStore(agentLanguage.subscribe, agentLanguageChoice);
 
 /** The tag a new thread is made with for a choice, given the app's language; empty leaves it to the agent. */
 export const agentLanguageTag = (choice: string, locale: string) => (choice === "interface" ? locale : choice === "auto" ? "" : choice);
 
 // The terminals' text size, in pixels.
-const TERMINAL_SIZE_KEY = "inaba.terminalFontSize";
+const terminalSize = localPref("inaba.terminalFontSize");
 export const terminalFontSizes = [10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24];
-const terminalSizeListeners = new Set<() => void>();
 
 export function terminalFontSize(): number {
-  const size = Number(localStorage.getItem(TERMINAL_SIZE_KEY));
+  const size = Number(terminalSize.get());
   return terminalFontSizes.includes(size) ? size : 13;
 }
 
-export function setTerminalFontSize(size: number) {
-  localStorage.setItem(TERMINAL_SIZE_KEY, String(size));
-  for (const listener of terminalSizeListeners) listener();
-}
-
-export function useTerminalFontSize(): number {
-  return useSyncExternalStore((listener) => {
-    terminalSizeListeners.add(listener);
-    return () => terminalSizeListeners.delete(listener);
-  }, terminalFontSize);
-}
+export const setTerminalFontSize = (size: number) => terminalSize.set(String(size));
+export const useTerminalFontSize = () => useSyncExternalStore(terminalSize.subscribe, terminalFontSize);
 
 // Whether the file editor wraps long lines. Off unless turned on.
-const WRAP_KEY = "inaba.files.wrap";
-const wrapListeners = new Set<() => void>();
-
-export function setWordWrap(on: boolean) {
-  localStorage.setItem(WRAP_KEY, on ? "on" : "off");
-  for (const listener of wrapListeners) listener();
-}
-
-export function useWordWrap(): boolean {
-  return useSyncExternalStore((listener) => {
-    wrapListeners.add(listener);
-    return () => wrapListeners.delete(listener);
-  }, () => localStorage.getItem(WRAP_KEY) === "on");
-}
+const wrap = localPref("inaba.files.wrap");
+export const setWordWrap = (on: boolean) => wrap.set(on ? "on" : "off");
+export const useWordWrap = () => useSyncExternalStore(wrap.subscribe, () => wrap.get() === "on");
 
 // The font code is shown in: the editor, terminals, diffs and code in messages. Empty is JetBrains Mono, which inaba carries.
-const CODE_FONT_KEY = "inaba.codeFont";
+const codeFontPref = localPref("inaba.codeFont");
 // Hangul is in no code font here: it falls to Pretendard rather than the generic monospace, GulimChe in Korean Windows.
 const codeFallback = '"JetBrains Mono Variable", "Pretendard Variable", monospace';
 export const builtInCodeFonts = [
   { family: "", label: "JetBrains Mono" },
   { family: "monospace", label: "" },
 ] as const;
-const fontListeners = new Set<() => void>();
 // While the code font is still being fetched its stack ends in a spare monospace, so the stack
 // changes once it is in: Monaco and the terminal measure their cells again only when their font
 // changes, and the page draws without waiting for the font.
 let fontLoads = 0;
 
 /** The chosen code font's family: "" for JetBrains Mono, "monospace" for the system's own. */
-export function codeFont(): string {
-  try {
-    return localStorage.getItem(CODE_FONT_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
+export const codeFont = () => codeFontPref.get() ?? "";
 
 /** The CSS font stack for code: the chosen family first, the bundled ones after it for anything it lacks. */
 export function codeFontStack(family = codeFont()): string {
@@ -133,7 +110,7 @@ export function loadCodeFont(): Promise<void> {
   const done = () => {
     fontLoads--;
     applyCodeFont();
-    for (const listener of fontListeners) listener();
+    codeFontPref.changed();
   };
   return document.fonts.load(`13px ${codeFontStack()}`).then(done, done);
 }
@@ -146,25 +123,17 @@ export function applyCodeFont() {
 }
 
 export function setCodeFont(family: string) {
-  try {
-    localStorage.setItem(CODE_FONT_KEY, family);
-  } catch {
-    // Applies until the page reloads.
-  }
+  // The hooks hear of it once the font is in (loadCodeFont), so Monaco and the terminal measure the new one.
+  codeFontPref.write(family);
   void loadCodeFont();
   applyCodeFont();
 }
 
 /** The code font stack, following changes, for what sets its font in code: Monaco and the terminal. */
-export function useCodeFont(): string {
-  return useSyncExternalStore((listener) => {
-    fontListeners.add(listener);
-    return () => fontListeners.delete(listener);
-  }, codeFontStack);
-}
+export const useCodeFont = () => useSyncExternalStore(codeFontPref.subscribe, codeFontStack);
 
 // The font of the rest of the UI. Empty is Pretendard, which inaba carries itself.
-const UI_FONT_KEY = "inaba.uiFont";
+const uiFontPref = localPref("inaba.uiFont");
 export const builtInUiFonts = [
   { family: "", label: "Pretendard" },
   { family: "Geist Variable", label: "Geist" },
@@ -174,13 +143,7 @@ export const builtInUiFonts = [
 const uiFallback = "var(--cjk-font), system-ui, -apple-system, sans-serif";
 
 /** The chosen UI font's family: "" for Pretendard, "system-ui" for the system's own. */
-export function uiFont(): string {
-  try {
-    return localStorage.getItem(UI_FONT_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
+export const uiFont = () => uiFontPref.get() ?? "";
 
 /** The CSS font stack for the UI: the chosen family first, the system's after it for anything it lacks. */
 export function uiFontStack(family = uiFont()): string {
@@ -194,32 +157,29 @@ export function applyUiFont() {
 }
 
 export function setUiFont(family: string) {
-  try {
-    localStorage.setItem(UI_FONT_KEY, family);
-  } catch {
-    // Applies until the page reloads.
-  }
+  uiFontPref.write(family);
   applyUiFont();
-  for (const listener of fontListeners) listener();
+  uiFontPref.changed();
 }
 
 /** The UI font stack, following changes. */
-export function useUiFont(): string {
-  return useSyncExternalStore((listener) => {
-    fontListeners.add(listener);
-    return () => fontListeners.delete(listener);
-  }, uiFontStack);
-}
+export const useUiFont = () => useSyncExternalStore(uiFontPref.subscribe, uiFontStack);
+
+/** The light/dark choices next-themes takes, as the pickers offer them. */
+export const themeOptions = (t: Translate) => [
+  { value: "system", label: t("user.themeSystem") },
+  { value: "light", label: t("user.themeLight") },
+  { value: "dark", label: t("user.themeDark") },
+];
 
 // The look of this browser's UI: a preset of neutral tones, an accent color and how round corners are.
-const THEME_KEY = "inaba.theme";
+const theme = localPref("inaba.theme");
 export const themePresets = ["neutral", "cool", "warm", "contrast"] as const;
 export type ThemePreset = (typeof themePresets)[number];
 /** accent is "" for the preset's own primary; radius is in rem, as --radius is. */
 export type ThemePrefs = { preset: ThemePreset; accent: string; radius: number };
 export const defaultTheme: ThemePrefs = { preset: "neutral", accent: "", radius: 0.625 };
 export const radiusRange = { min: 0, max: 1.25, step: 0.125 };
-const themeListeners = new Set<() => void>();
 
 /** A "#rrggbb" color in lower case, or undefined for anything else. The leading # is optional. */
 export function parseHex(text: string): string | undefined {
@@ -256,17 +216,10 @@ export function accentLowContrast(accent: string): boolean {
 }
 
 let themeCache: { raw: string | null; prefs: ThemePrefs } | undefined;
-// The look while storage is blocked, so changes still apply until reload as the code font's do.
-let blockedTheme: string | null = null;
 
 /** The saved look, each field checked since storage can hold anything; a bad field falls back to its default. */
 export function themePrefs(): ThemePrefs {
-  let raw: string | null;
-  try {
-    raw = localStorage.getItem(THEME_KEY);
-  } catch {
-    raw = blockedTheme;
-  }
+  const raw = theme.get();
   // The same object while nothing changed, as useSyncExternalStore needs.
   if (themeCache?.raw === raw) return themeCache.prefs;
   let saved: Partial<Record<keyof ThemePrefs, unknown>> = {};
@@ -305,24 +258,12 @@ export function applyTheme() {
 
 /** Saves part of the look, or all of it back to the defaults with no argument. */
 export function setThemePrefs(change?: Partial<ThemePrefs>) {
-  const raw = change ? JSON.stringify({ ...themePrefs(), ...change }) : null;
-  try {
-    if (raw) localStorage.setItem(THEME_KEY, raw);
-    else localStorage.removeItem(THEME_KEY);
-  } catch {
-    blockedTheme = raw;
-  }
+  theme.write(change ? JSON.stringify({ ...themePrefs(), ...change }) : null);
   applyTheme();
-  for (const listener of themeListeners) listener();
+  theme.changed();
 }
 
-// shortcut: no "storage" event listener, so other open tabs keep their look until reload, like notify and the code font; listen if that bites.
-export function useThemePrefs(): ThemePrefs {
-  return useSyncExternalStore((listener) => {
-    themeListeners.add(listener);
-    return () => themeListeners.delete(listener);
-  }, themePrefs);
-}
+export const useThemePrefs = () => useSyncExternalStore(theme.subscribe, themePrefs);
 
 // main.tsx imports this module before it renders, so the saved look is on before anything draws.
 if (typeof document !== "undefined") applyTheme();

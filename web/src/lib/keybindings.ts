@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { MessageKey } from "@/lib/i18n";
+import { localPref } from "@/lib/settings";
+import type { Surface } from "@/lib/tabs";
 
 // Every keyboard shortcut of the UI, so the handlers and Settings › Keyboard read the same bindings.
 // A binding is modifiers then a key, joined by "+": "mod+k", "shift+alt+f", "b". "mod" is Cmd on a
@@ -24,18 +26,23 @@ export interface Shortcut {
   scope: Scope;
 }
 
+// Every surface gets a "dock.<surface>" shortcut that opens it from an empty dock; a Record so a new surface cannot miss one.
+const dockKeys: Record<Surface, [binding: string, label: MessageKey]> = {
+  browser: ["b", "keys.dockBrowser"],
+  shell: ["t", "keys.dockShell"],
+  devices: ["v", "keys.dockDevices"],
+  desktop: ["k", "keys.dockDesktop"],
+  files: ["f", "keys.dockFiles"],
+  changes: ["d", "keys.dockChanges"],
+};
+
 export const shortcuts: Shortcut[] = [
   { id: "palette", binding: "mod+k", label: "keys.palette", scope: "global" },
   { id: "sidebar", binding: "mod+b", label: "keys.sidebar", scope: "global" },
   { id: "find", binding: "mod+f", label: "keys.find", scope: "thread" },
   { id: "interrupt", binding: "mod+enter", label: "keys.interrupt", scope: "composer" },
   ...[1, 2, 3, 4].map((n): Shortcut => ({ id: `model.${n}`, binding: `mod+${n}`, label: "keys.model", values: { n: String(n) }, scope: "picker" })),
-  { id: "dock.browser", binding: "b", label: "keys.dockBrowser", scope: "dock" },
-  { id: "dock.shell", binding: "t", label: "keys.dockShell", scope: "dock" },
-  { id: "dock.devices", binding: "v", label: "keys.dockDevices", scope: "dock" },
-  { id: "dock.desktop", binding: "k", label: "keys.dockDesktop", scope: "dock" },
-  { id: "dock.files", binding: "f", label: "keys.dockFiles", scope: "dock" },
-  { id: "dock.changes", binding: "d", label: "keys.dockChanges", scope: "dock" },
+  ...Object.entries(dockKeys).map(([surface, [binding, label]]): Shortcut => ({ id: `dock.${surface}`, binding, label, scope: "dock" })),
 ];
 
 // shortcut: navigator.platform is deprecated but still set in every browser; switch to userAgentData once Safari and Firefox ship it.
@@ -43,11 +50,11 @@ export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(
 
 const MODS = ["ctrl", "alt", "shift", "meta"] as const;
 const KEY = "inaba.keybindings";
-const listeners = new Set<() => void>();
+const pref = localPref(KEY);
 
 function load(): Record<string, string> {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    const v = JSON.parse(pref.get() ?? "{}");
     // Only string bindings survive, so a hand-edited or stale value cannot break the handlers.
     return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, b]) => typeof b === "string" && b)) as Record<string, string> : {};
   } catch {
@@ -63,19 +70,14 @@ if (typeof window !== "undefined") {
     if (e.key !== KEY && e.key !== null) return;
     overrides = load();
     snapshot = { ...overrides };
-    for (const l of listeners) l();
+    pref.changed();
   });
 }
 
 function save(next: Record<string, string>) {
   overrides = next;
   snapshot = { ...next };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Applies until the page reloads.
-  }
-  for (const l of listeners) l();
+  pref.set(JSON.stringify(next));
 }
 
 /** The binding in effect for a shortcut: the user's own, else the default. */
@@ -92,10 +94,7 @@ export const resetAllBindings = () => save({});
 
 /** The user's overrides, following changes, so labels and the settings table re-render. */
 export function useKeybindings(): Record<string, string> {
-  return useSyncExternalStore((l) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  }, () => snapshot);
+  return useSyncExternalStore(pref.subscribe, () => snapshot);
 }
 
 /** A binding with "mod" spelled out for this platform and modifiers in a fixed order, for comparing. */

@@ -306,7 +306,7 @@ export function ProvidersPanel({ hostId }: { hostId: string }) {
             <div className="flex justify-end py-3">
               <Button type="submit" disabled={saving || !changed}>
                 {saving && <Spinner data-icon="inline-start" />}
-                {t("providers.save")}
+                {t("common.save")}
               </Button>
             </div>
             {!saved.builtin && (

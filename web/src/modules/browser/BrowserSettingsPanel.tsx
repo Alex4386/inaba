@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { onHost } from "@/api";
 import { Picker } from "@/components/picker";
 import { Card, Row } from "@/components/section-dialog";
@@ -9,10 +9,10 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { type BrowserProfile, BrowserProfileSchema, BrowserService, type BrowserSettings, BrowserSharing } from "@/gen/inaba/v1/browser_pb";
-import { showError } from "@/lib/errors";
+import { type BrowserProfile, BrowserProfileSchema, BrowserService, BrowserSharing } from "@/gen/inaba/v1/browser_pb";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useModuleSettings } from "@/modules/module-settings";
 
 const sharingLabel: Record<BrowserSharing, MessageKey> = {
   [BrowserSharing.UNSPECIFIED]: "browserSettings.perThread",
@@ -31,23 +31,16 @@ const showFlags = (flags: string[]) => flags.map((f) => `--${f}`).join("\n");
 /** The host's browser settings, read once, and a way to save a change to them. */
 function useBrowserSettings(hostId: string) {
   const browser = useMemo(() => onHost(hostId, BrowserService), [hostId]);
-  // Undefined while loading; null where the host has no browser module on.
-  const [settings, setSettings] = useState<BrowserSettings | null>();
-  useEffect(() => {
-    browser.getBrowserSettings({}).then(setSettings, () => setSettings(null));
-  }, [browser]);
-  const save = useCallback((next: BrowserSettings) => browser.saveBrowserSettings(next).then(setSettings), [browser]);
-  return { settings, save };
+  return { browser, ...useModuleSettings(browser, (b) => b.getBrowserSettings({})) };
 }
 
 /** How the host's browsers start by default: whether a project's threads share one, and Chrome's switches. */
 export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
   const { t } = useI18n();
-  const { settings, save } = useBrowserSettings(hostId);
+  const { browser, settings, saving, save } = useBrowserSettings(hostId);
   const [sharing, setSharing] = useState(BrowserSharing.UNSPECIFIED);
   const [flags, setFlags] = useState("");
   const [chrome, setChrome] = useState("");
-  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!settings) return;
     setChrome(settings.chromePath);
@@ -58,10 +51,7 @@ export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
   if (settings === null) return null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    save({ ...settings, chromePath: chrome.trim(), defaults: create(BrowserProfileSchema, { sharing, flags: readFlags(flags) }) })
-      .catch(showError)
-      .finally(() => setSaving(false));
+    void save(browser.saveBrowserSettings({ ...settings, chromePath: chrome.trim(), defaults: create(BrowserProfileSchema, { sharing, flags: readFlags(flags) }) }));
   };
   return (
     <form onSubmit={submit} className="grid gap-4">
@@ -91,7 +81,7 @@ export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
       <div>
         <Button type="submit" disabled={saving}>
           {saving && <Spinner data-icon="inline-start" />}
-          {t("browserSettings.save")}
+          {t("common.save")}
         </Button>
       </div>
     </form>
@@ -104,9 +94,8 @@ export function BrowserSettingsPanel({ hostId }: { hostId: string }) {
  */
 export function ProjectBrowser({ hostId, projectId }: { hostId: string; projectId: string }) {
   const { t } = useI18n();
-  const { settings, save } = useBrowserSettings(hostId);
+  const { browser, settings, saving, save } = useBrowserSettings(hostId);
   const [flags, setFlags] = useState("");
-  const [saving, setSaving] = useState(false);
   const own = settings?.projects[projectId];
   useEffect(() => setFlags(showFlags(own?.flags ?? [])), [own]);
   // No browser module on this host: nothing to set.
@@ -116,10 +105,7 @@ export function ProjectBrowser({ hostId, projectId }: { hostId: string; projectI
     const projects = { ...settings.projects };
     if (profile) projects[projectId] = profile;
     else delete projects[projectId];
-    setSaving(true);
-    return save({ ...settings, projects })
-      .catch(showError)
-      .finally(() => setSaving(false));
+    return save(browser.saveBrowserSettings({ ...settings, projects }));
   };
   return (
     <>
@@ -149,7 +135,7 @@ export function ProjectBrowser({ hostId, projectId }: { hostId: string; projectI
             <div>
               <Button type="submit" variant="outline" disabled={saving}>
                 {saving && <Spinner data-icon="inline-start" />}
-                {t("browserSettings.save")}
+                {t("common.save")}
               </Button>
             </div>
           </form>

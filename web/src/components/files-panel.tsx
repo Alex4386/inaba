@@ -421,7 +421,7 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
           <span className="text-muted-foreground flex-1">{dirty ? t("files.unsaved") : t("files.saved")}</span>
           <Button size="xs" variant={dirty ? "default" : "ghost"} disabled={!dirty || saving || file.truncated} onClick={save} title="⌘S">
             {saving && <Spinner data-icon="inline-start" />}
-            {t("providers.save")}
+            {t("common.save")}
           </Button>
         </div>
       )}

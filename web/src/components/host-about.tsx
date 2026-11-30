@@ -257,7 +257,7 @@ export function HostAbout({
             <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required disabled={!canRename} />
             <Button type="submit" variant="outline" disabled={!canRename || !name.trim() || name === host.name || saving === "name"}>
               {saving === "name" && <Spinner data-icon="inline-start" />}
-              {t("providers.save")}
+              {t("common.save")}
             </Button>
           </form>
         </Row>

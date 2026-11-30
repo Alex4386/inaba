@@ -234,7 +234,7 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
           </Step>
         </ol>
         <DialogFooter>
-          <Button onClick={onClose}>{t("device.done")}</Button>
+          <Button onClick={onClose}>{t("common.done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

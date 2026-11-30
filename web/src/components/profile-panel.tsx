@@ -246,7 +246,7 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
             <Input className="w-48 min-w-0 shrink" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={user.name} />
             <Button type="submit" variant="outline" disabled={busy || name.trim() === user.displayName}>
               {busy && <Spinner data-icon="inline-start" />}
-              {t("providers.save")}
+              {t("common.save")}
             </Button>
           </form>
         </Row>

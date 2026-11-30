@@ -23,7 +23,7 @@ import { ThemeEditor } from "@/components/theme-editor";
 import { type Locale, type MessageKey, localeNames, useI18n } from "@/lib/i18n";
 import { showError } from "@/lib/errors";
 import { disablePush, enablePush, pushSupport, usePushDevices } from "@/lib/push";
-import { setAgentLanguage, setChatMap, setNotify, setTerminalFontSize, terminalFontSizes, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize } from "@/lib/settings";
+import { setAgentLanguage, setChatMap, setNotify, setTerminalFontSize, terminalFontSizes, themeOptions, useAgentLanguage, useChatMap, useNotify, useTerminalFontSize } from "@/lib/settings";
 
 // Hosts, and what each one offers, are set in each host's own settings, from the host switcher.
 export type SettingsSection = "profile" | "general" | "notifications" | "appearance" | "keyboard" | "tokens" | "about";
@@ -134,11 +134,7 @@ export function SettingsDialog({
                   label={t("user.theme")}
                   value={theme}
                   onChange={setTheme}
-                  options={[
-                    { value: "system", label: t("user.themeSystem") },
-                    { value: "light", label: t("user.themeLight") },
-                    { value: "dark", label: t("user.themeDark") },
-                  ]}
+                  options={themeOptions(t)}
                 />
               </Row>
               <Row title={t("uiFont.title")} description={t("uiFont.help")}>

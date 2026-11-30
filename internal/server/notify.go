@@ -253,6 +253,7 @@ func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 	}
 	// One tag per thread and kind of event: a later "Finished" must not take the place of a
 	// question still waiting on screen, or of one still queued at the push service.
+	// The web UI's thread route (paths.thread in web/src/App.tsx) under its /ui base.
 	m := push.Message{Title: title, Tag: al.ThreadId + "/" + al.Event, URL: "/ui/hosts/" + url.PathEscape(hostID) + "/threads/" + url.PathEscape(al.ThreadId)}
 	switch al.Event {
 	case "input.needed":

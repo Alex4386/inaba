@@ -8,7 +8,7 @@ import { CLIENT, usePresent, WatchingBanner } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { SidebarGroup, SidebarGroupAction, SidebarGroupLabel, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarGroup, SidebarGroupAction, SidebarGroupLabel, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import type { HostTerminal } from "@/gen/inaba/v1/terminal_pb";
 import { errorText, showError, unreachable } from "@/lib/errors";
@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n";
 import { poll } from "@/lib/poll";
 import { cn } from "@/lib/utils";
 import { type TerminalIO, TerminalView } from "@/Terminal";
+import { PageHeader } from "@/components/page-header";
 
 type Listing = { terminals?: HostTerminal[]; error: "off" | string; askedAt: number };
 type Shared = { now: Listing; subs: Set<() => void>; load: () => Promise<void>; stop?: () => void };
@@ -69,15 +70,6 @@ function useTerminals(link: HostLink) {
 
 /** What a terminal is called: the name someone gave it, else the title its shell set, else its folder. */
 const terminalName = (term: HostTerminal, title = term.title) => term.name || title || term.cwd;
-
-function Header({ children }: { children: React.ReactNode }) {
-  return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-      <SidebarTrigger />
-      {children}
-    </header>
-  );
-}
 
 /** Asks before ending a terminal whose shell still runs; an exited one closes at once. */
 function useClose(link: HostLink, onClosed: () => void) {
@@ -243,7 +235,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* Only the owner's own tabs share a terminal's seat, so it is always theirs to take. */}
       {seat && !driving && term && <WatchingBanner driver={driver} onTake={askToTake} />}
-      <Header>
+      <PageHeader>
         <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />
         <h1 className="min-w-0 truncate text-sm font-medium" title={term?.cwd}>
           {title}
@@ -261,7 +253,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
             </Button>
           )}
         </div>
-      </Header>
+      </PageHeader>
       {/* The terminal attaches by its id at once; the list only names it, and says when it is gone. */}
       {error === "off" || gone ? (
         <p className="text-muted-foreground p-6 text-sm">{error === "off" ? t("terminals.moduleOff") : t("terminals.notFound")}</p>

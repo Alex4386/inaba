@@ -75,7 +75,7 @@ import { TerminalView } from "./Terminal";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, type TabId, withoutTab } from "@/lib/tabs";
+import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import { type Host, PresenceService } from "./gen/inaba/v1/server_pb";
 import { createClient } from "@connectrpc/connect";
@@ -100,7 +100,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -661,8 +661,7 @@ export function ThreadView({
         )}
         {/* Watching rather than driving: said over the conversation, with the way in when there is one. */}
         {seat && !driving && <WatchingBanner driver={driver} holder={holder} onTake={mayTake ? () => void askToTake(driver ?? "") : undefined} />}
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger />
+        <PageHeader>
           {/* Where the thread sits, as the project's own pages show it: project / thread. */}
           {project && (
             <>
@@ -825,7 +824,7 @@ export function ThreadView({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        </header>
+        </PageHeader>
         {/* The sidebar's copy is shown, but the host keeps failing to say more. */}
         {!fresh && failures > 1 && loadError && (
           <div className="bg-destructive/10 flex items-center gap-2 border-b px-3 py-1.5 text-sm" role="alert">
@@ -994,8 +993,6 @@ const fileRoot = (thread: Thread, project?: string) => {
 const tabNumber = (tab: TabId) => tab.split("-")[1];
 const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", devices: "devices.title", desktop: "desktop.title", shell: "shell.title" } as const;
 const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, devices: SmartphoneIcon, desktop: MonitorIcon, shell: SquareTerminalIcon };
-// Every surface a dock can show, in the order offered; the "dock.<surface>" shortcut opens it from an empty dock.
-const surfaces: Surface[] = ["browser", "devices", "desktop", "shell", "files", "changes"];
 // What a dragged tab carries, so the other dock can take it.
 const TAB_DRAG = "application/x-inaba-tab";
 
