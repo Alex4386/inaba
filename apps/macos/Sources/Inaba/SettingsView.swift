@@ -108,6 +108,12 @@ final class HostSettings {
         await run { self.browser = try await self.host.rpc("/inaba.v1.BrowserService/SaveBrowserSettings", s) }
     }
 
+    func resetProfile(_ name: String) async {
+        var req = Inaba_V1_DeleteBrowserProfileRequest()
+        req.profile = name
+        await run { self.browser = try await self.host.rpc("/inaba.v1.BrowserService/DeleteBrowserProfile", req) }
+    }
+
     func save(_ s: Inaba_V1_DevicesSettings) async {
         await run { self.devices = try await self.host.rpc("/inaba.v1.DevicesService/SaveDevicesSettings", s) }
     }
@@ -517,8 +523,7 @@ struct AgentEditor: View {
 /// smaller switches, under it, as the HIG has a grouped form's subordinate settings.
 struct ModulesSettings: View {
     @Environment(HostSettings.self) private var settings
-    @State private var chromePath = ""
-    @State private var sdkPath = ""
+    @State private var resetting: String?
 
     var body: some View {
         HostForm {
@@ -533,6 +538,11 @@ struct ModulesSettings: View {
                     if m.enabled { options(m.name) }
                 }
             }
+        }
+        .confirmationDialog("Reset the profile \(resetting ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } })) {
+            Button("Reset", role: .destructive) { if let n = resetting { Task { await settings.resetProfile(n) } } }
+        } message: {
+            Text("Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.")
         }
     }
 
@@ -563,19 +573,31 @@ struct ModulesSettings: View {
                     Text(b.defaults.profile.isEmpty || b.defaults.profile == "shared" ? "One for everything" : "One for everything (\(b.defaults.profile))").tag("profile")
                 } label: {
                     Text("Browser profiles")
-                    Text("Where the browser keeps logins and cookies; they stay until reset in the web UI.")
+                    Text("Where the browser keeps logins and cookies, until reset below.")
                 }
-                TextField("Chrome", text: $chromePath, prompt: Text(b.chromeInUse.isEmpty ? "Found on this Mac" : URL(fileURLWithPath: b.chromeInUse).lastPathComponent))
-                    .help(b.chromeInUse)
-                    .onSubmit { var s = b; s.chromePath = chromePath; Task { await settings.save(s) } }
-                    .onAppear { chromePath = b.chromePath }
+                CommitField(title: "Chrome", detail: "Leave empty for the one found on this Mac.", value: b.chromePath,
+                            prompt: b.chromeInUse.isEmpty ? "Found on this Mac" : b.chromeInUse) { v in var s = b; s.chromePath = v; await settings.save(s) }
+                CommitField(title: "Chrome switches", detail: "One per line, like --lang=ko. inaba sets --user-data-dir and --remote-debugging-* itself.",
+                            value: b.defaults.flags.joined(separator: "\n"), prompt: "--lang=ko", lines: true) { v in
+                    var s = b
+                    s.defaults.flags = v.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                    await settings.save(s)
+                }
+                ForEach(b.profiles, id: \.self) { name in
+                    LabeledContent {
+                        Button("Reset…") { resetting = name }
+                    } label: {
+                        Text("Profile \(name)")
+                        Text("Shared by every project that uses it.")
+                    }
+                }
             }
         case "devices":
             if let d = settings.devices {
                 sub("Agents may use devices", "Phones and simulators, when a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
-                TextField("Android SDK", text: $sdkPath, prompt: Text("Found on this Mac"))
-                    .onSubmit { var s = d; s.androidSdkPath = sdkPath; Task { await settings.save(s) } }
-                    .onAppear { sdkPath = d.androidSdkPath }
+                CommitField(title: "Android SDK", detail: "Leave empty for the one found on this Mac.", value: d.androidSdkPath, prompt: "Found on this Mac") { v in
+                    var s = d; s.androidSdkPath = v; await settings.save(s)
+                }
             }
         default:
             EmptyView()
@@ -598,6 +620,37 @@ struct ModulesSettings: View {
         case "devices": return "iphone"
         default: return "puzzlepiece.extension"
         }
+    }
+}
+
+/// A text setting saved when it is left (Return, Tab or a click elsewhere), not on each key, and not only on Return.
+struct CommitField: View {
+    let title: String
+    let detail: String
+    let value: String
+    var prompt = ""
+    var lines = false
+    let save: (String) async -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(text: $text, prompt: Text(prompt), axis: lines ? .vertical : .horizontal) {
+            Text(title)
+            Text(detail)
+        }
+        .lineLimit(lines ? 2...6 : 1...1)
+        .focused($focused)
+        .onAppear { text = value }
+        .onChange(of: value) { if !focused { text = value } }
+        .onChange(of: focused) { if !focused { commit() } }
+        .onSubmit { if !lines { commit() } }
+        .onDisappear { commit() }
+    }
+
+    private func commit() {
+        guard text != value else { return }
+        Task { await save(text) }
     }
 }
 
