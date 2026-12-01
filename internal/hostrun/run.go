@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +26,7 @@ import (
 	"github.com/Alex4386/inaba/internal/modules"
 	"github.com/Alex4386/inaba/internal/provider/acp"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/tunnel"
 )
 
@@ -37,16 +37,14 @@ var ErrRestart = errors.New("the host stopped to be started again")
 // ErrNotSignedIn is Run's error when it has neither a token nor a saved sign-in.
 var ErrNotSignedIn = errors.New("this machine is not signed in: run inaba login --server URL first")
 
-// CheckServer fails unless server, as Options.Server takes it, is an http(s) URL or empty.
-// The CLI and the app check it with this before they run, so both take the same values.
-func CheckServer(server string) error {
+// ServerURL is server as Options.Server takes it, from the address given (rules.ServerURL); empty
+// stays empty, for the saved sign-in's. The CLI and the app read it with this before they run, so
+// both take the same values, and the same as yoke.
+func ServerURL(server string) (string, error) {
 	if server == "" {
-		return nil
+		return "", nil
 	}
-	if u, err := url.Parse(server); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("server %q is not an http(s) URL", server)
-	}
-	return nil
+	return rules.ServerURL(server)
 }
 
 // Options are what a host runs with. Run reads no flags, environment or settings of its own.

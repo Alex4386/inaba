@@ -123,7 +123,7 @@ func TestStartStopAndRestart(t *testing.T) {
 
 func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	l := &Lib{}
-	for _, cfg := range []*inabav1.EmbedConfig{{DataDir: "relative"}, {DataDir: t.TempDir(), Server: "inaba.example.com"}, {DataDir: t.TempDir(), Environment: []string{"NOEQUALS"}}} {
+	for _, cfg := range []*inabav1.EmbedConfig{{DataDir: "relative"}, {DataDir: t.TempDir(), Server: "ftp://inaba.example.com"}, {DataDir: t.TempDir(), Environment: []string{"NOEQUALS"}}} {
 		b, _ := proto.Marshal(cfg)
 		if err := l.Start(b); err == nil {
 			t.Errorf("%v started", cfg)
@@ -178,7 +178,8 @@ func TestLoginSavesTheSignIn(t *testing.T) {
 	dir := t.TempDir()
 	l := &Lib{}
 	ctx := context.Background()
-	req, _ := proto.Marshal(&inabav1.EmbedLoginRequest{Server: srv.URL, DataDir: dir, Name: "mini"})
+	// A web UI page's address, pasted, signs in at its server.
+	req, _ := proto.Marshal(&inabav1.EmbedLoginRequest{Server: srv.URL + "/ui/hosts?x=1", DataDir: dir, Name: "mini"})
 	b, err := l.LoginBegin(ctx, req)
 	if err != nil {
 		t.Fatal(err)

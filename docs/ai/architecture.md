@@ -8,7 +8,8 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   `internal/host` is the core; `internal/hostrun` starts it; `libinaba` (`cmd/libinaba`) is the
   same host as a C library for the Mac app (`apps/apple/InabaClient`, Swift). Built with `-tags yoke`
   it is only the business routines yoke shares with the host (`libinaba.yoke.h`, no host), for yoke
-  and its notification extension (`make libinaba-yoke`).
+  and its notification extension (`make libinaba-yoke`). The rules every side applies alike, which
+  that subset exports, are in `internal/rules`, free of the network, the store and the host.
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`.

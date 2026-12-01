@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import Security
 import InabaProto
+import LibinabaYoke
 
 /// An inaba server, as one user: its own services, and any host's through the server's relay at
 /// /hosts/{id}, as the web UI reaches them. Signed in by an API token sent as a Bearer token.
@@ -25,20 +26,11 @@ public struct Inaba: Sendable {
         (self.server, self.token, self.tokenID, self.http) = (server, token, tokenID, http)
     }
 
-    /// The server's address from what was typed or pasted: https:// when no scheme is given, and only
-    /// what is before the web UI's /ui (a page's whole address works), without a query or fragment.
-    /// nil when it is not an http(s) address.
+    /// The server's address from what was typed or pasted, as the CLI and the Mac app sign in with it
+    /// (libinaba's inaba_server_url): a page's whole address works. nil when it is not an http(s) address.
     public static func serverURL(_ typed: String) -> URL? {
-        var s = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !s.contains("://") { s = "https://" + s }
-        guard var u = URLComponents(string: s), u.scheme == "https" || u.scheme == "http", u.host?.isEmpty == false else { return nil }
-        (u.query, u.fragment) = (nil, nil)
-        var path = u.path
-        if let ui = path.range(of: "/ui/") { path = String(path[..<ui.lowerBound]) }
-        if path.hasSuffix("/ui") { path.removeLast(3) }
-        while path.hasSuffix("/") { path.removeLast() }
-        u.path = path
-        return u.url
+        guard let s = try? libinaba(Data(typed.utf8), inaba_server_url) else { return nil }
+        return URL(string: String(decoding: s, as: UTF8.self))
     }
 
     /// Revokes the token signing in made, if it did; the caller forgets it either way.

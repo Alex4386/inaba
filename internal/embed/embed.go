@@ -26,6 +26,7 @@ import (
 	"github.com/Alex4386/inaba/internal/config"
 	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/hostrun"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/version"
 )
 
@@ -96,7 +97,8 @@ func (l *Lib) Start(config_ []byte) error {
 		}
 		os.Setenv(name, value)
 	}
-	if err := hostrun.CheckServer(cfg.Server); err != nil {
+	var err error
+	if cfg.Server, err = hostrun.ServerURL(cfg.Server); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
@@ -302,6 +304,10 @@ func (l *Lib) LoginBegin(ctx context.Context, request []byte) ([]byte, error) {
 	req.DataDir = cmp.Or(req.DataDir, defaultDataDir())
 	if req.Server == "" || !filepath.IsAbs(req.DataDir) {
 		return nil, errors.New("server and an absolute data_dir are required")
+	}
+	var err error
+	if req.Server, err = rules.ServerURL(req.Server); err != nil {
+		return nil, err
 	}
 	name := req.Name
 	if name == "" {

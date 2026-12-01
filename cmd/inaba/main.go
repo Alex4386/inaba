@@ -90,7 +90,7 @@ func loadSettings(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := hostrun.CheckServer(cfg.Server); err != nil {
+	if cfg.Server, err = hostrun.ServerURL(cfg.Server); err != nil {
 		return err
 	}
 	dataPath = cmp.Or(cfg.Data, config.Host.DataPath())

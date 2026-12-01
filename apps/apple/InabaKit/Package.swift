@@ -29,7 +29,7 @@ let package = Package(
         // Every message of proto/inaba, generated: the one Swift copy of them.
         .target(name: "InabaProto", dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]),
         // The Connect clients, generated, and Inaba: a server's and its hosts' services, signed in.
-        .target(name: "InabaAPI", dependencies: ["InabaProto", .product(name: "Connect", package: "connect-swift")]),
+        .target(name: "InabaAPI", dependencies: ["InabaProto", "LibinabaYoke", .product(name: "Connect", package: "connect-swift")]),
         // SwiftUI views drawn the same in both apps.
         .target(name: "InabaUI"),
         // libinaba's C API (Sources/InabaBridge/module.modulemap); macOS only, after `make libinaba`.

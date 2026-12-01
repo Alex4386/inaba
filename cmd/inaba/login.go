@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Alex4386/inaba/internal/hostrun"
+	"github.com/Alex4386/inaba/internal/rules"
 )
 
 // style dresses text for a terminal and leaves it plain for a pipe or a log.
@@ -60,6 +61,10 @@ func loginCommand() *cobra.Command {
 			server = cmp.Or(server, cfg.Server)
 			if server == "" {
 				return errors.New("pass --server, the address you open inaba at, such as https://inaba.example.com")
+			}
+			var err error
+			if server, err = rules.ServerURL(server); err != nil {
+				return err
 			}
 			if name == "" {
 				name, _ = os.Hostname()
