@@ -20,6 +20,9 @@ const MaxDevices = 20
 type PushDevice struct {
 	ID     string `gorm:"primaryKey"`
 	UserID string `gorm:"index"`
+	// TokenID is the sign-in that registered it, which it goes with; "" for one registered
+	// before devices kept it, which goes only with its account.
+	TokenID string `gorm:"index;default:''"`
 	// Platform is "web", or "apns" for the iOS app (through the push relay).
 	Platform string
 	// Endpoint is the web push service URL, or the app's handle at the push relay.
@@ -146,13 +149,16 @@ func (s *Store) RegisterDevice(d *PushDevice) error {
 			return tx.Create(d).Error
 		}
 		d.ID, d.CreatedAt, d.LastUsedAt = old.ID, old.CreatedAt, old.LastUsedAt
-		return tx.Model(old).Select("user_id", "platform", "p256dh", "auth", "label", "relay").Updates(d).Error
+		return tx.Model(old).Select("user_id", "token_id", "platform", "p256dh", "auth", "label", "relay").Updates(d).Error
 	})
 }
 
+// Devices lists a user's devices, but for those whose sign-in has run out and is not yet
+// cleaned up: they go with it.
 func (s *Store) Devices(userID string) ([]PushDevice, error) {
 	var ds []PushDevice
-	return ds, s.db.Where("user_id = ?", userID).Order("created_at").Find(&ds).Error
+	live := s.db.Model(&Token{}).Select("id").Where("expires_at IS NULL OR expires_at > ?", time.Now())
+	return ds, s.db.Where("user_id = ? AND (token_id = '' OR token_id IS NULL OR token_id IN (?))", userID, live).Order("created_at").Find(&ds).Error
 }
 
 func (s *Store) Device(userID, id string) (*PushDevice, error) {

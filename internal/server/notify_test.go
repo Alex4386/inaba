@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -172,6 +173,18 @@ func TestNotificationValidation(t *testing.T) {
 	}
 	if err := register("https://web.push.apple.com/x", key, secret, "Safari"); err != nil {
 		t.Fatalf("good: %v", err)
+	}
+	// A device goes with the sign-in that registered it.
+	session, _, _ := s.store.NewToken(store.KindSession, ann.ID, "", time.Hour)
+	d, err := n.RegisterDevice(context.WithValue(context.Background(), ctxKey{}, &principal{user: ann, token: session}), &inabav1.RegisterDeviceRequest{Platform: inabav1.PushPlatform_PUSH_PLATFORM_WEB, Endpoint: "https://web.push.apple.com/y", P256Dh: key, Auth: secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RevokeToken(as(ann), &inabav1.RevokeTokenRequest{Id: session.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.Device(ann.ID, d.Id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("the device of a revoked sign-in: %v", err)
 	}
 
 	// Bob's personal host is not Ann's to snooze, and is answered as missing.

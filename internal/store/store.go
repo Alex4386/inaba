@@ -223,9 +223,13 @@ func (s *Store) Upkeep() (Upkeep, error) {
 	return u, s.db.Where("until IS NOT NULL AND until <= ?", now).Delete(&Snooze{}).Error
 }
 
-// DeleteExpiredTokens removes sign-ins and tokens past their expiry, which no longer work.
+// DeleteExpiredTokens removes sign-ins and tokens past their expiry, which no longer work, and
+// the devices they registered.
 func (s *Store) DeleteExpiredTokens() error {
-	return s.db.Where("expires_at IS NOT NULL AND expires_at <= ?", time.Now()).Delete(&Token{}).Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		_, err := deleteTokens(tx, "expires_at IS NOT NULL AND expires_at <= ?", time.Now())
+		return err
+	})
 }
 
 func (s *Store) Compact() error { return db.Compact(s.db) }
@@ -440,11 +444,14 @@ func (s *Store) Token(id string) (*Token, error) {
 	return first[Token](s.db.Where("id = ?", id))
 }
 
-// deleteTokens removes the tokens matching a query and answers their ids, for what has to
-// end with them.
+// deleteTokens removes the tokens matching a query, with the push devices they registered, and
+// answers their ids, for what else has to end with them.
 func deleteTokens(tx *gorm.DB, query string, args ...any) ([]string, error) {
 	var ids []string
 	if err := tx.Model(&Token{}).Where(query, args...).Pluck("id", &ids).Error; err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	if err := tx.Where("token_id IN ?", ids).Delete(&PushDevice{}).Error; err != nil {
 		return nil, err
 	}
 	return ids, tx.Where("id IN ?", ids).Delete(&Token{}).Error
@@ -468,15 +475,17 @@ func (s *Store) Tokens(kind, owner string) ([]Token, error) {
 
 // DeleteToken removes a user's token. An empty owner removes it whoever owns it.
 func (s *Store) DeleteToken(id, owner string) error {
-	q := s.db.Where("id = ? AND kind NOT IN ?", id, hostKinds)
-	if owner != "" {
-		q = q.Where("owner = ?", owner)
-	}
-	res := q.Delete(&Token{})
-	if res.Error == nil && res.RowsAffected == 0 {
-		return ErrNotFound
-	}
-	return res.Error
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		query, args := "id = ? AND kind NOT IN ?", []any{id, hostKinds}
+		if owner != "" {
+			query, args = query+" AND owner = ?", append(args, owner)
+		}
+		ids, err := deleteTokens(tx, query, args...)
+		if err == nil && len(ids) == 0 {
+			return ErrNotFound
+		}
+		return err
+	})
 }
 
 // NewInvite makes an invite link into a host, by a user, that grants a role; see NewToken.

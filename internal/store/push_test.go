@@ -149,3 +149,81 @@ func TestVAPIDKeysAreMadeOnce(t *testing.T) {
 		t.Fatal("keys changed")
 	}
 }
+
+// A device goes with the sign-in that registered it: revoked, ended by a new password, run out
+// or cleaned up. One from before devices kept their sign-in goes only with its account.
+func TestDevicesGoWithTheirSignIn(t *testing.T) {
+	s := openTest(t)
+	ann, _ := s.AddLocalUser("ann", "pw", false, nil)
+	device := func(token string) string {
+		t.Helper()
+		d := &PushDevice{UserID: ann.ID, TokenID: token, Platform: "web", Endpoint: "https://push.example/" + newID()}
+		if err := s.RegisterDevice(d); err != nil {
+			t.Fatal(err)
+		}
+		return d.ID
+	}
+	sessions := func() *Token {
+		t.Helper()
+		tok, _, err := s.NewToken(KindSession, ann.ID, "", time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	devices := func() []string {
+		t.Helper()
+		ds, err := s.Devices(ann.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, d := range ds {
+			ids = append(ids, d.ID)
+		}
+		slices.Sort(ids)
+		return ids
+	}
+
+	old := device("")
+	revoked, kept := sessions(), sessions()
+	revokedDevice, keptDevice := device(revoked.ID), device(kept.ID)
+	if err := s.DeleteToken(revoked.ID, ann.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Device(ann.ID, revokedDevice); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a revoked sign-in's device: %v", err)
+	}
+	// Someone else's token is not revoked, and takes no device with it.
+	if err := s.DeleteToken(kept.ID, "someone"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("revoking another's token: %v", err)
+	}
+
+	ended := sessions()
+	endedDevice := device(ended.ID)
+	if _, err := s.ChangePassword(ann.ID, "pw2", kept.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Device(ann.ID, endedDevice); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the device of a sign-in a new password ended: %v", err)
+	}
+
+	// One whose sign-in ran out is not pushed to, and goes as the sign-in is cleaned up.
+	short, _, _ := s.NewToken(KindSession, ann.ID, "", time.Millisecond)
+	shortDevice := device(short.ID)
+	time.Sleep(5 * time.Millisecond)
+	want := []string{old, keptDevice}
+	slices.Sort(want)
+	if got := devices(); !slices.Equal(got, want) {
+		t.Fatalf("devices with an expired sign-in: %v, want %v", got, want)
+	}
+	if err := s.DeleteExpiredTokens(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Device(ann.ID, shortDevice); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a cleaned-up sign-in's device: %v", err)
+	}
+	if got := devices(); !slices.Equal(got, want) {
+		t.Fatalf("devices after cleaning up: %v, want %v", got, want)
+	}
+}

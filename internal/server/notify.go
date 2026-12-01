@@ -402,8 +402,11 @@ func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.Register
 	if utf8.RuneCountInString(label) > maxLabel || !utf8.ValidString(label) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a label is at most 64 characters")
 	}
-	// shortcut: a device belongs to the account, not the session, so revoking a session or letting it expire keeps pushing to that browser until the device is removed in Settings; tie devices to sessions if lost devices matter.
 	d := &store.PushDevice{UserID: uid, Platform: platform, Endpoint: req.Endpoint, P256dh: req.P256Dh, Auth: req.Auth, Label: label}
+	// It goes with the sign-in that registered it: a revoked or expired sign-in stops its pushes.
+	if p := currentUser(ctx); p.token != nil {
+		d.TokenID = p.token.ID
+	}
 	if platform != "web" {
 		d.Relay = req.RelayUrl
 	}
