@@ -1,33 +1,51 @@
 import InabaAPI
 import SwiftUI
 
-/// What a thread is doing, in a word and a colour.
+/// What a thread is doing: a word, with the colour on its symbol only, so the word stays readable.
 struct ThreadStatusLabel: View {
     let status: Inaba_V1_ThreadStatus
 
     var body: some View {
         switch status {
-        case .running: Label("Working", systemImage: "circle.fill").foregroundStyle(.blue)
-        case .waiting: Label("Needs you", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
-        default: Label("Idle", systemImage: "circle").foregroundStyle(.secondary)
+        case .running: label("Working", "circle.fill", .blue)
+        case .waiting: label("Needs you", "exclamationmark.circle.fill", .orange)
+        default: label("Idle", "circle", .secondary)
         }
+    }
+
+    private func label(_ text: LocalizedStringKey, _ symbol: String, _ tint: Color) -> some View {
+        Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(tint) }
     }
 }
 
-/// One thread. shortcut: its title and state only; the conversation (ThreadService.Subscribe) is yoke's next part.
+/// A thread's title as it was given, or "New thread" in the reader's language before it has one.
+struct ThreadTitle: View {
+    let thread: Inaba_V1_Thread
+
+    var body: some View {
+        if thread.title.isEmpty { Text("New thread") } else { Text(verbatim: thread.title) }
+    }
+}
+
+/// One thread. shortcut: its title and state only; the conversation (ThreadService.Subscribe) is yoke's next part,
+/// and the App Store needs it before submission.
 struct ThreadView: View {
     let host: Inaba_V1_Host
     let thread: Inaba_V1_Thread
 
     var body: some View {
         ContentUnavailableView {
-            Label(thread.title.isEmpty ? "New thread" : thread.title, systemImage: "bubble.left.and.text.bubble.right")
+            Label { ThreadTitle(thread: thread) } icon: { Image(systemName: "bubble.left.and.text.bubble.right") }
         } description: {
-            Text("\(thread.provider) on \(host.name)\n\(thread.cwd)")
+            VStack(spacing: 4) {
+                Text("\(thread.provider) on \(host.name)")
+                // A path reads left to right in every language.
+                Text(verbatim: thread.cwd).font(.footnote.monospaced()).environment(\.layoutDirection, .leftToRight)
+            }
         } actions: {
             ThreadStatusLabel(status: thread.status)
         }
-        .navigationTitle(thread.title.isEmpty ? "New thread" : thread.title)
+        .navigationTitle(thread.title.isEmpty ? String(localized: "New thread") : thread.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

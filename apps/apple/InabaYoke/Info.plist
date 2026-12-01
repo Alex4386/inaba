@@ -9,7 +9,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- HTTPS and the system's own crypto only: exempt from export documentation. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To reach an inaba server on your network.</string>
+	<string>yoke connects to the inaba server you enter when it is on your local network.</string>
 </dict>
 </plist>

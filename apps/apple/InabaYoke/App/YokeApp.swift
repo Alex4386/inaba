@@ -18,5 +18,6 @@ struct YokeApp: App {
             .environment(session)
             .animation(.smooth, value: session.inaba == nil)
         }
+        .commands { YokeCommands() }
     }
 }

@@ -6,6 +6,8 @@ public struct Badge: View {
     let on: Bool
     var tint: Color
     var size: CGFloat
+    /// Grows with the reader's text size, as the label beside it does.
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     public init(image: Image, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
         (self.image, self.on, self.tint, self.size) = (image, on, tint, size)
@@ -17,9 +19,9 @@ public struct Badge: View {
 
     public var body: some View {
         image
-            .font(.system(size: size * 0.45, weight: .semibold))
+            .font(.system(size: size * scale * 0.45, weight: .semibold))
             .foregroundStyle(on ? .white : .secondary)
-            .frame(width: size, height: size)
+            .frame(width: size * scale, height: size * scale)
             .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .circle)
             .contentTransition(.symbolEffect(.replace))
     }

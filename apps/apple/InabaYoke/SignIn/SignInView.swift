@@ -19,24 +19,29 @@ struct SignInView: View {
     @State private var token = ""
     @State private var busy = false
     @State private var error = ""
+    @State private var width: CGFloat = 0
     @FocusState private var field: Field?
 
-    enum Method: String, CaseIterable, Identifiable {
-        case password = "Password", token = "API Token"
+    enum Method: CaseIterable, Identifiable {
+        case password, token
         var id: Self { self }
+        var title: LocalizedStringKey { self == .password ? "Password" : "API Token" }
     }
 
     enum Field { case server, username, password, code, token }
 
+    /// A form a phone's width at most, centred on a wide screen, as Settings draws its own.
+    private static let formWidth: CGFloat = 560
+
     private var ready: Bool {
-        !server.isEmpty && (method == .password ? !username.isEmpty && !password.isEmpty && (!needsCode || totp.count >= 6) : !token.isEmpty)
+        !server.isEmpty && (method == .password ? !username.isEmpty && !password.isEmpty && (!needsCode || totp.count == 6) : !token.isEmpty)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Server", text: $server, prompt: Text("inaba.example.com"))
+                    TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
                         .textContentType(.URL)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -66,7 +71,7 @@ struct SignInView: View {
 
                 Section {
                     Picker("Sign in with", selection: $method) {
-                        ForEach(Method.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(Method.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
@@ -90,16 +95,24 @@ struct SignInView: View {
                         if needsCode {
                             TextField("Verification code", text: $totp)
                                 .textContentType(.oneTimeCode)
-                                .keyboardType(.numberPad)
+                                .keyboardType(.asciiCapableNumberPad)
                                 .focused($field, equals: .code)
+                                // A number pad has no return key: a whole code signs in, as the system's own sign-ins do.
+                                .onChange(of: totp) { if totp.count == 6 { go() } }
                         }
                     } footer: {
-                        Text(needsCode ? "The code from your authenticator app." : "yoke keeps an API token for this device, not your password. It is listed under API tokens in the web UI, where it can be revoked.")
+                        if needsCode {
+                            Text("The code from your authenticator app.")
+                        } else {
+                            Text("yoke keeps an API token for this device, not your password. It is listed under API tokens in the web UI, where it can be revoked.")
+                        }
                     }
                 } else {
                     Section {
+                        // Not a password: AutoFill is not asked to keep it as one.
                         SecureField("API token", text: $token)
-                            .textContentType(.password)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
                             .focused($field, equals: .token)
                             .submitLabel(.go)
                             .onSubmit(go)
@@ -119,26 +132,40 @@ struct SignInView: View {
                         }
                     }
                     .disabled(!ready || busy)
+                    .accessibilityLabel(busy ? Text("Signing In") : Text("Sign In"))
                 } footer: {
-                    if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !error.isEmpty {
+                            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        }
+                        Link("Privacy Policy", destination: Links.privacy).font(.footnote)
+                    }
                 }
             }
+            .contentMargins(.horizontal, max(20, (width - Self.formWidth) / 2), for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Sign In")
             .onAppear {
                 server = session.lastServer
                 field = server.isEmpty ? .server : .username
             }
+            .onChange(of: method) { error = ""; forgetCode() }
+            .onChange(of: username) { forgetCode() }
             // Asked again as the address is typed, a moment after it stops changing.
             .task(id: server) {
                 forgetCode()
-                // A moment after typing stops; a newer address cancels this one, which then says nothing.
+                // A newer address cancels this one, which then says nothing.
                 guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
                 let config = await session.config(server: server)
                 guard !Task.isCancelled else { return }
-                sso = config?.oidcEnabled == true ? (config!.oidcName.isEmpty ? "Single Sign-On" : config!.oidcName) : nil
+                sso = config?.oidcEnabled == true ? (config!.oidcName.isEmpty ? String(localized: "Single Sign-On") : config!.oidcName) : nil
             }
-            .onChange(of: method) { error = ""; forgetCode() }
-            .onChange(of: username) { forgetCode() }
+            .onChange(of: error) {
+                guard !error.isEmpty else { return }
+                AccessibilityNotification.Announcement(error).post()
+            }
+            .sensoryFeedback(.error, trigger: error) { _, new in !new.isEmpty }
         }
     }
 
@@ -158,10 +185,8 @@ struct SignInView: View {
                 }
             } catch ASWebAuthenticationSessionError.canceledLogin {
                 // Closing the sign-in sheet is a choice, not a failure.
-            } catch let e as ConnectError {
-                error = e.message ?? e.localizedDescription
             } catch {
-                self.error = error.localizedDescription
+                self.error = Problem.describe(error)
             }
         }
     }
@@ -182,10 +207,8 @@ struct SignInView: View {
                 // Two-step sign-in is on: the server asks for the code.
                 needsCode = true
                 field = .code
-            } catch let e as ConnectError {
-                error = e.message ?? e.localizedDescription
             } catch {
-                self.error = error.localizedDescription
+                self.error = Problem.describe(error)
             }
         }
     }

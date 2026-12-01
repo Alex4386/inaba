@@ -23,6 +23,11 @@ final class Session {
     }
 
     init() {
+        // The Keychain outlives the app; a token from before it was deleted is not signed in again.
+        if !UserDefaults.standard.bool(forKey: "launched") {
+            Keychain.removeAll()
+            UserDefaults.standard.set(true, forKey: "launched")
+        }
         if let url = URL(string: lastServer), let token = Keychain.token(for: lastServer) {
             // Shown signed in at once; who it is comes when the server answers.
             inaba = Inaba(server: url, token: token, tokenID: tokenID)
@@ -57,8 +62,11 @@ final class Session {
         return try? await Inaba.config(server: url)
     }
 
-    /// The name this device's API token is listed by in the web UI.
-    static var device: String { "yoke on \(UIDevice.current.name)" }
+    /// The name this device's API token is listed by in the web UI. iOS gives apps the model, not the
+    /// name the person gave the device, so the day it was made tells two iPhones apart.
+    static var device: String {
+        String(localized: "yoke on \(UIDevice.current.model), \(Date.now.formatted(date: .abbreviated, time: .omitted))")
+    }
 
     /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.
     func signOut() {
@@ -101,5 +109,5 @@ final class Session {
 
 enum SignInError: LocalizedError {
     case badAddress
-    var errorDescription: String? { "That is not a server address. It is the one inaba opens at in the browser." }
+    var errorDescription: String? { String(localized: "That is not a server address. It is the one inaba opens at in the browser.") }
 }

@@ -12,6 +12,11 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Every token yoke kept: what deleting the app leaves behind in the Keychain, cleared on its next first launch.
+    static func removeAll() {
+        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
+    }
+
     static func setToken(_ token: String?, for server: String) {
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server]
         SecItemDelete(q as CFDictionary)

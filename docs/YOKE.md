@@ -43,6 +43,35 @@ See `apps/apple/README.md`: open `apps/apple/Inaba.xcodeproj`, pick the InabaYok
 `InabaYoke` is laid out by feature, as an Android app would be by package: `App` (the app, its session and
 Keychain), `SignIn`, `Hosts`, `Threads`, `Account`.
 
+## App Store
+
+yoke ships on the App Store; `apps/apple/InabaYoke` is kept ready for it.
+
+In the app already: a privacy manifest (`PrivacyInfo.xcprivacy`: no tracking, nothing collected, UserDefaults
+for CA92.1), `ITSAppUsesNonExemptEncryption` false (HTTPS and the system's crypto only), the privacy
+policy (`docs/YOKE-PRIVACY.md`) and support links under Account and on the sign-in, English, Korean,
+Japanese and Chinese (both scripts), Dynamic Type, VoiceOver, and the iPad's keyboard (⌘R, ⌘,),
+windows and every orientation.
+
+Before submitting, outside the code:
+
+1. **The conversation.** The thread screen must read and answer a thread: a placeholder is rejected as
+   incomplete (guideline 2.1, 4.2).
+2. **Signing**: the team on the InabaYoke target, the bundle id `me.alex4386.inaba.yoke` registered, and
+   its App Store Connect record. Each upload needs a higher build number (CURRENT_PROJECT_VERSION).
+3. **A demo server for review**: public HTTPS, up for the whole review, with a password account (no
+   two-step code) that has a host always online and a few threads.
+4. **App Store Connect**: privacy policy URL (`docs/YOKE-PRIVACY.md` on GitHub), support URL (the
+   issues), App Privacy "Data Not Collected", screenshots for iPhone 6.9" and iPad 13" taken signed in to
+   the demo server, a Store name (such as "yoke for inaba"; the home screen says yoke).
+5. **Review notes**, along these lines:
+
+   > yoke is a client for inaba, a self-hosted server that runs coding agents on the user's own
+   > computers (as Home Assistant or Nextcloud apps are for theirs). Accounts belong to that server; the
+   > app creates none. A server's administrator may set up single sign-on with their own identity
+   > provider, which is what "Sign In with …" opens; it is not a social login the app offers.
+   > Demo: server `https://…`, username `…`, password `…`. Pick the host, then a thread.
+
 ## Android (`apps/android`)
 
 Not yet. It follows the contract above: Kotlin generated from `proto/inaba` by a `buf.gen` template of

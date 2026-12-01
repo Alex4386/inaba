@@ -1,36 +1,59 @@
 import InabaAPI
 import SwiftUI
 
-/// Who is signed in where, and signing out.
+/// Who is signed in where, signing out, and about yoke: its version, privacy policy and support.
 struct AccountView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
 
+    private var server: String { session.inaba?.server.host() ?? "" }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Name", value: session.user.map { $0.displayName.isEmpty ? $0.name : $0.displayName } ?? "…")
-                    LabeledContent("Server", value: session.inaba?.server.host() ?? "")
+                    LabeledContent("Name") {
+                        if let u = session.user { Text(verbatim: u.displayName.isEmpty ? u.name : u.displayName) } else { ProgressView() }
+                    }
+                    LabeledContent("Server") { Text(verbatim: server) }
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirm = true }
+                        .confirmationDialog("Sign out of \(server)?", isPresented: $confirm, titleVisibility: .visible) {
+                            Button("Sign Out", role: .destructive) {
+                                dismiss()
+                                session.signOut()
+                            }
+                        } message: {
+                            footer
+                        }
                 } footer: {
-                    Text(session.inaba?.tokenID == nil ? "The API token you signed in with stays; revoke it in the web UI." : "This device's API token is revoked.")
+                    footer
+                }
+                Section("About yoke") {
+                    LabeledContent("Version") { Text(verbatim: Links.version) }
+                    Link("Privacy Policy", destination: Links.privacy)
+                    Link("Support", destination: Links.support)
                 }
             }
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .confirmationDialog("Sign out of \(session.inaba?.server.host() ?? "the server")?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Sign Out", role: .destructive) {
-                    dismiss()
-                    session.signOut()
+                ToolbarItem(placement: .confirmationAction) {
+                    if #available(iOS 26.0, *) {
+                        Button(role: .close) { dismiss() }
+                    } else {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
         }
+    }
+
+    private var footer: Text {
+        session.inaba?.tokenID == nil
+            ? Text("The API token you signed in with stays; revoke it in the web UI.")
+            : Text("This device's API token is revoked.")
     }
 }
