@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// The signed-in person's own settings: profile, security, tokens, sessions, notifications, language.
@@ -40,16 +41,21 @@ struct SettingsView: View {
                 NavigationLink { MutedView() } label: { Label("Muted", systemImage: "bell.slash") }
             }
             Section {
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                } label: {
-                    LabeledContent {
-                        Text(verbatim: Locale.current.localizedString(forIdentifier: AgentLanguageSetting.interface) ?? AgentLanguageSetting.interface)
+                // The Mac has no Settings app page for an app to open, so yoke there chooses as the Mac app does.
+                if ProcessInfo.processInfo.isMacCatalystApp {
+                    LanguagePicker()
+                } else {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     } label: {
-                        Label("Language", systemImage: "globe")
+                        LabeledContent {
+                            Text(verbatim: Locale.current.localizedString(forIdentifier: AgentLanguageSetting.interface) ?? AgentLanguageSetting.interface)
+                        } label: {
+                            Label("Language", systemImage: "globe")
+                        }
                     }
+                    .foregroundStyle(.primary)
                 }
-                .foregroundStyle(.primary)
                 Picker(selection: $agentLanguage) {
                     Text("Same as Inaba Yoke").tag("interface")
                     Text("Whatever I Write In").tag("auto")
@@ -60,11 +66,38 @@ struct SettingsView: View {
             } header: {
                 Text("Language")
             } footer: {
-                Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+                if ProcessInfo.processInfo.isMacCatalystApp {
+                    Text("The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+                } else {
+                    Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+                }
             }
         }
         .navigationTitle("Settings")
         .task { await session.refreshUser() }
+    }
+}
+
+/// yoke's own language on the Mac, chosen as System Settings › Language & Region › Applications
+/// chooses it. Mac Catalyst has no way for an app to relaunch itself, so it says when it applies.
+private struct LanguagePicker: View {
+    @State private var choice = AppLanguage.chosen() ?? ""
+    @State private var told = false
+
+    var body: some View {
+        Picker(selection: $choice) {
+            Text("System Default").tag("")
+            ForEach(AppLanguage.localizations(), id: \.self) { Text(verbatim: AppLanguage.name($0)).tag($0) }
+        } label: {
+            Label("Language", systemImage: "globe")
+        }
+        .onChange(of: choice) {
+            AppLanguage.choose(choice.isEmpty ? nil : choice)
+            told = true
+        }
+        .alert("Inaba Yoke will not use the new language until relaunched.", isPresented: $told) {
+            Button("OK") {}
+        }
     }
 }
 

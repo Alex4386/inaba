@@ -11443,6 +11443,34 @@
         }
       }
     },
+    "Inaba Yoke will not use the new language until relaunched.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動するまで、新しい言語はInaba Yokeで使用されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke는 재실행되기 전까지 새로운 언어를 사용하지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重启后，Inaba Yoke 将使用新语言。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須在重新啟動後 Inaba Yoke 才會使用新的語言。"
+          }
+        }
+      }
+    },
     "Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.": {
       "localizations": {
         "ja": {
@@ -23651,6 +23679,34 @@
         }
       }
     },
+    "System Default": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムデフォルト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 기본"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统默认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統預設值"
+          }
+        }
+      }
+    },
     "Tap New Thread and say what you want done.": {
       "localizations": {
         "ja": {
@@ -23983,6 +24039,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "代理程式尚未停止。"
+          }
+        }
+      }
+    },
+    "The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの言語は、新しいスレッドのエージェントが返答、プラン、タイトルで使う言語です。コードとコミットメッセージはプロジェクトに従います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 언어는 새 스레드의 에이전트가 나에게 쓰는 언어로, 답변, 계획, 제목에 쓰입니다. 코드와 커밋 메시지는 프로젝트를 따릅니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体语言是新线程的智能体与你交流使用的语言：用于回复、计划和标题。代码和提交信息遵循项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理程式語言是新執行緒的代理程式與你交流使用的語言：用於回覆、計畫和標題。程式碼和提交訊息遵循專案。"
           }
         }
       }
