@@ -1,101 +1,485 @@
 import InabaAPI
 import SwiftUI
 
-/// A host's threads, the latest first.
+/// A host's projects, each with its threads, then the threads outside any project: read again every few
+/// seconds while the window is up, as the web UI's sidebar is. Searching looks through threads, the
+/// messages in them, and projects.
 struct ThreadsList: View {
-    @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     let host: Inaba_V1_Host
+    let workspace: HostWorkspace
     @Binding var selectedID: String
-    @Binding var selected: Inaba_V1_Thread?
     let reload: Int
-    @State private var threads: [Inaba_V1_Thread]?
-    /// What each agent is called on this host, by provider id.
-    @State private var agents: [String: String] = [:]
-    @State private var error = ""
+    /// A project to start a thread in, as a link asks; taken and cleared here.
+    @Binding var openProject: String?
+    @AppStorage("projectSort") private var sort = ProjectSort.recent
+    /// Projects opened or folded by hand; the others open while a thread of theirs works, asks, or is open.
+    @State private var toggled: [String: Bool] = [:]
+    @State private var query = ""
+    @FocusState private var searching: Bool
+    @State private var hits: [Inaba_V1_SearchHit] = []
+    @State private var composing: Compose?
+    @State private var addingProject = false
+    @State private var allProjects = false
+    @State private var hostSettings = false
+    /// What to open once the sheet in the way has gone.
+    @State private var next: Compose?
+    @AppStorage("welcomeDismissed") private var dismissedWelcome = ""
+
+    private var threads: [Inaba_V1_Thread] { workspace.threads ?? [] }
+    private var mayManage: Bool { host.may(.manageProjects) }
 
     var body: some View {
-        List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { pick($0 ?? "") })) {
-            ForEach(threads ?? [], id: \.id) { t in
-                NavigationLink(value: t.id) { ThreadRow(thread: t, agent: agents[t.provider] ?? t.provider) }
-                    // The line between rows starts under the title, where the row does.
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
+            if !query.isEmpty {
+                searchResults
+            } else if let projects = workspace.projects {
+                if projects.isEmpty, workspace.threads != nil, !dismissedWelcome.split(separator: " ").contains(Substring(host.id)) {
+                    WelcomeSections(host: host, workspace: workspace, onAddProject: { addingProject = true }, onProviders: host.may(.hostSettings) ? { hostSettings = true } : nil) {
+                        dismissedWelcome += " \(host.id)"
+                    }
+                }
+                tree(projects)
             }
         }
-        .overlay {
-            if let threads, threads.isEmpty {
-                ContentUnavailableView("No Threads", systemImage: "bubble.left.and.text.bubble.right")
-            } else if threads == nil, !error.isEmpty {
-                ContentUnavailableView {
-                    if host.online {
-                        Label("Can't Reach \(host.name)", systemImage: "exclamationmark.triangle")
-                    } else {
-                        Label("\(host.name) Is Offline", systemImage: "moon.zzz")
-                    }
-                } description: {
-                    if host.online { Text(verbatim: error) } else { Text("Its threads show once it is back.") }
-                } actions: {
-                    Button("Try Again") { Task { await load() } }
-                }
-            } else if threads == nil {
-                ProgressView()
-            }
+        .listStyle(.sidebar)
+        .overlay { overlay }
+        .safeAreaInset(edge: .top) {
+            if !host.online, workspace.threads != nil { ReconnectingBanner(name: host.name) }
         }
         .safeAreaInset(edge: .bottom) {
-            if threads != nil, !error.isEmpty { ProblemBanner(text: error) }
+            if host.online, workspace.threads != nil, !workspace.error.isEmpty { ProblemBanner(text: workspace.error) }
         }
         .navigationTitle(host.name)
-        .refreshable { await load() }
-        .task(id: "\(host.id) \(reload)") { await load() }
-        .onChange(of: host.id) { (threads, agents) = (nil, [:]) }
-    }
-
-    private func pick(_ id: String) {
-        selectedID = id
-        selected = threads?.first { $0.id == id }
-    }
-
-    private func load() async {
-        // Asked even when the host looked offline: it may be back since the list was read.
-        guard let inaba = session.inaba else { return }
-        let service = inaba.host(host.id).threads
-        if agents.isEmpty, let r = try? await service.listProviders(request: Inaba_V1_ListProvidersRequest()).value() {
-            agents = Dictionary(r.providers.map { ($0.id, $0.displayName.isEmpty ? $0.id : $0.displayName) }, uniquingKeysWith: { a, _ in a })
+        .searchable(text: $query, prompt: Text("Threads, Messages and Projects"))
+        .searchFocused($searching)
+        .background {
+            // ⌘K, as the web UI's palette: focuses the search field.
+            Button("Search") { searching = true }
+                .keyboardShortcut("k")
+                .opacity(0)
+                .accessibilityHidden(true)
         }
-        switch await service.listThreads(request: Inaba_V1_ListThreadsRequest()).result {
-        case .success(let r):
-            threads = r.threads.sorted { $0.updatedAt.date > $1.updatedAt.date }
-            error = ""
-            // The picked thread as just read (or as the window last had it).
-            selected = threads?.first { $0.id == selectedID }
-        case .failure(let e):
-            error = Problem.describe(e)
+        .toolbar { toolbar }
+        .refreshable { await workspace.refresh() }
+        .task(id: "\(workspace.hostID) \(reload) \(scenePhase != .background)") { await live() }
+        .task(id: query) { await search() }
+        .onChange(of: openProject, initial: true) { _, id in
+            guard let id else { return }
+            composing = Compose(projectID: id)
+            openProject = nil
+        }
+        .sheet(item: $composing) { c in
+            NewThreadView(host: host, projectID: c.projectID) { t in
+                composing = nil
+                selectedID = t.id
+                Task { await workspace.refresh() }
+            }
+        }
+        .sheet(isPresented: $addingProject, onDismiss: openNext) {
+            AddProjectView(host: host) { p in
+                next = Compose(projectID: p.id)
+                addingProject = false
+                Task { await workspace.refresh() }
+            }
+        }
+        .sheet(isPresented: $allProjects, onDismiss: openNext) {
+            ProjectsView(host: host, workspace: workspace, onOpen: { id in
+                selectedID = id
+                allProjects = false
+            }, onNewThread: { id in
+                next = Compose(projectID: id)
+                allProjects = false
+            })
+        }
+        .sheet(isPresented: $hostSettings) { HostSettingsView(host: host) }
+        .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects) { t in
+            if t.id == selectedID { selectedID = "" }
+        })
+    }
+
+    @ViewBuilder private func tree(_ projects: [Inaba_V1_Project]) -> some View {
+        ForEach(sortProjects(projects.filter { !$0.archived }, threads: threads, by: sort), id: \.id) { p in
+            let list = pinnedFirst(threads.filter { $0.projectID == p.id && !$0.isArchived })
+            let auto = list.contains { $0.id == selectedID || $0.isWorking || $0.status == .waiting }
+            Section(isExpanded: Binding(get: { toggled[p.id] ?? auto }, set: { toggled[p.id] = $0 })) {
+                if list.isEmpty {
+                    Text("No threads yet").font(.subheadline).foregroundStyle(.secondary)
+                }
+                ForEach(list, id: \.id) { row($0) }
+            } header: {
+                ProjectHeader(project: p, working: list.contains(where: \.isWorking), muted: workspace.snoozes.project(p.id),
+                              people: workspace.people.filter { $0.projectID == p.id && $0.threadID.isEmpty }) {
+                    composing = Compose(projectID: p.id)
+                }
+                .contextMenu {
+                    ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
+                                onThreads: { allProjects = true }, onSettings: { hostSettings = true })
+                }
+            }
+        }
+        let known = Set(projects.map(\.id))
+        let floating = threads.filter { !known.contains($0.projectID) && !$0.isArchived }
+        if !floating.isEmpty {
+            Section("Other Threads") { ForEach(floating, id: \.id) { row($0) } }
+        }
+        Section {
+            Button { allProjects = true } label: { Label("All Projects", systemImage: "folder") }
+        }
+    }
+
+    private func row(_ t: Inaba_V1_Thread, project: Bool = false) -> some View {
+        NavigationLink(value: t.id) {
+            ThreadRow(thread: t, agent: workspace.agentName(t.provider),
+                      unread: t.id != selectedID && t.isUnread(marks: workspace.marks),
+                      muted: workspace.snoozes.thread(t.id),
+                      people: workspace.people.filter { $0.threadID == t.id },
+                      project: project ? workspace.project(t.projectID)?.name : nil)
+        }
+        .modifier(ThreadActions(workspace: workspace, thread: t, shown: t.id == selectedID, onOpen: { selectedID = $0 },
+                                onNewThread: { composing = Compose(projectID: $0) }))
+    }
+
+    /// Threads whose title, agent or project says what was typed.
+    private var found: [Inaba_V1_Thread] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return threads.filter { t in
+            !t.isArchived && [t.title, workspace.agentName(t.provider), workspace.project(t.projectID)?.name ?? ""]
+                .contains { $0.localizedStandardContains(q) }
+        }
+    }
+
+    private var foundProjects: [Inaba_V1_Project] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return (workspace.projects ?? []).filter { !$0.archived && $0.name.localizedStandardContains(q) }
+    }
+
+    @ViewBuilder private var searchResults: some View {
+        let found = found
+        if !found.isEmpty {
+            Section("Threads") { ForEach(found, id: \.id) { row($0, project: true) } }
+        }
+        if !hits.isEmpty {
+            Section("Messages") {
+                ForEach(hits, id: \.self) { hit in
+                    NavigationLink(value: hit.threadID) {
+                        SearchHitRow(hit: hit, thread: threads.first { $0.id == hit.threadID })
+                    }
+                }
+            }
+        }
+        let projects = foundProjects
+        if !projects.isEmpty {
+            Section("Projects") {
+                ForEach(projects, id: \.id) { p in
+                    Button { composing = Compose(projectID: p.id) } label: {
+                        Label { Text("New Thread in \(p.name)") } icon: { ProjectIcon(project: p) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var overlay: some View {
+        if !query.isEmpty {
+            if hits.isEmpty, found.isEmpty, foundProjects.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        } else if workspace.threads == nil, !workspace.error.isEmpty {
+            ContentUnavailableView {
+                if host.online {
+                    Label("Can't Reach \(host.name)", systemImage: "exclamationmark.triangle")
+                } else {
+                    Label("\(host.name) Is Offline", systemImage: "moon.zzz")
+                }
+            } description: {
+                if host.online { Text(verbatim: workspace.error) } else { Text("Its threads show once it is back.") }
+            } actions: {
+                Button("Try Again") { Task { await workspace.refresh() } }
+            }
+        } else if workspace.threads == nil || workspace.projects == nil {
+            ProgressView()
+        } else if workspace.projects?.isEmpty == true, threads.isEmpty, dismissedWelcome.split(separator: " ").contains(Substring(host.id)) {
+            ContentUnavailableView {
+                Label("No Projects", systemImage: "folder")
+            } description: {
+                mayManage ? Text("Add a folder on this host for agents to work in.") : Text("Ask an administrator to add one, or to allow you to.")
+            } actions: {
+                if mayManage { Button("Add Project") { addingProject = true } }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
+                .keyboardShortcut("n")
+                .disabled(workspace.projects?.contains { !$0.archived } != true)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu("More", systemImage: "ellipsis.circle") {
+                Picker(selection: $sort) {
+                    Text("Most Recent").tag(ProjectSort.recent)
+                    Text("Name").tag(ProjectSort.name)
+                    Text("Date Added").tag(ProjectSort.created)
+                } label: {
+                    Label("Sort Projects", systemImage: "arrow.up.arrow.down")
+                }
+                .pickerStyle(.menu)
+                if mayManage {
+                    Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
+                }
+                Button("All Projects", systemImage: "folder") { allProjects = true }
+            }
+        }
+    }
+
+    /// Reads the lists every few seconds while the window is up; the account's marks and snoozes each time it comes back.
+    private func live() async {
+        guard scenePhase != .background else { return }
+        async let account: Void = workspace.refreshAccount()
+        while !Task.isCancelled {
+            await workspace.refresh()
+            try? await Task.sleep(for: .seconds(3))
+        }
+        await account
+    }
+
+    /// Messages that say what was typed, asked once typing pauses.
+    private func search() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return hits = [] }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        if let r = try? await workspace.inaba.host(workspace.hostID).threads.searchThreads(request: .with { $0.query = q }).value() {
+            hits = r.hits
+        }
+    }
+
+    private func openNext() {
+        composing = next
+        next = nil
+    }
+}
+
+/// A new thread to start, in a project or in one to pick.
+struct Compose: Identifiable {
+    let projectID: String?
+    var id: String { projectID ?? "" }
+}
+
+/// A project's heading in the threads column: its picture, name and marks, and starting a thread in it.
+struct ProjectHeader: View {
+    let project: Inaba_V1_Project
+    let working: Bool
+    let muted: Muted?
+    let people: [Inaba_V1_Presence]
+    let onNewThread: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProjectIcon(project: project)
+            Text(verbatim: project.name).lineLimit(1)
+            if project.pinned {
+                Image(systemName: "pin.fill").imageScale(.small).foregroundStyle(.secondary).accessibilityLabel("Pinned")
+            }
+            if let muted { MutedMark(muted: muted) }
+            Spacer(minLength: 4)
+            PeopleStack(people: people)
+            if working { ProgressView().controlSize(.small).accessibilityLabel("Working") }
+            Button("New Thread in \(project.name)", systemImage: "plus", action: onNewThread)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
         }
     }
 }
 
-/// One thread in the list: its title and when it last moved, then what it is doing and its agent.
-/// At the largest text sizes the date goes under the title rather than squeeze it.
+/// One thread: what it is doing at a glance, its title, when it last moved, then what it is doing in
+/// words and its agent. At the largest text sizes the date goes under the title rather than squeeze it.
 struct ThreadRow: View {
     let thread: Inaba_V1_Thread
     let agent: String
+    var unread = false
+    var muted: Muted?
+    var people: [Inaba_V1_Presence] = []
+    /// The project's name, where the list mixes projects.
+    var project: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
-            layout {
-                ThreadTitle(thread: thread).lineLimit(2)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                if thread.hasUpdatedAt {
-                    Text(thread.updatedAt.date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Mail's unread dot, in the margin before the row's symbol.
+            Circle().fill(unread ? Color.accentColor : .clear).frame(width: 8, height: 8).accessibilityHidden(true)
+            ThreadGlyph(thread: thread)
+            VStack(alignment: .leading, spacing: 3) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+                layout {
+                    HStack(spacing: 4) {
+                        ThreadTitle(thread: thread).lineLimit(2).fontWeight(unread ? .semibold : nil)
+                        if thread.isPinned { mark("pin.fill") }
+                        if thread.isArchived { mark("archivebox") }
+                        if let muted { MutedMark(muted: muted) }
+                    }
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                    PeopleStack(people: people)
+                    Text(thread.lastActive, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    ThreadStateText(state: thread.state)
+                    Text(verbatim: "·").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Text(verbatim: project ?? agent).foregroundStyle(.secondary)
+                }
+                .font(.caption)
+                .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(accessibility)
+    }
+
+    private func mark(_ symbol: String) -> some View {
+        Image(systemName: symbol).imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true)
+    }
+
+    /// What the marks say, for VoiceOver.
+    private var accessibility: String {
+        [unread ? String(localized: "Unread") : nil,
+         thread.isPinned ? String(localized: "Pinned") : nil,
+         thread.isArchived ? String(localized: "Archived") : nil,
+         muted != nil ? String(localized: "Muted") : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// What a thread is at a glance: working, asking, failed, or its kind.
+struct ThreadGlyph: View {
+    let thread: Inaba_V1_Thread
+
+    var body: some View {
+        Group {
+            if thread.isWorking {
+                ProgressView().controlSize(.small)
+            } else if thread.status == .waiting {
+                Image(systemName: "questionmark.circle.fill").foregroundStyle(.blue)
+            } else if thread.hasFailed {
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
+            } else if thread.mode == .terminal {
+                Image(systemName: "apple.terminal").foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            }
+        }
+        .imageScale(.medium)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A thread's state in words: asking and failing in their colours, the rest quiet.
+struct ThreadStateText: View {
+    let state: ThreadState
+
+    var body: some View {
+        switch state {
+        case .asks: Text("Needs you").foregroundStyle(.blue).fontWeight(.medium)
+        case .working(let what): what.isEmpty ? Text("Working…").foregroundStyle(.secondary) : Text(verbatim: what).foregroundStyle(.secondary)
+        case .background(let n): Text("\(Int(n)) background agents").foregroundStyle(.secondary)
+        case .failed: Text("Failed").foregroundStyle(.red)
+        case .inTerminal: Text("In the terminal").foregroundStyle(.secondary)
+        case .done: Text("Done").foregroundStyle(.secondary)
+        case .notStarted: Text("Not started").foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A muted bell after a snoozed name, saying until when to VoiceOver.
+struct MutedMark: View {
+    let muted: Muted
+
+    var body: some View {
+        Image(systemName: "bell.slash.fill")
+            .imageScale(.small)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(muted.until.map { Text("Muted until \(wakeTime($0))") } ?? Text("Muted"))
+    }
+}
+
+/// When a snooze wakes: a weekday and time, and the date once it is more than a day away.
+func wakeTime(_ date: Date) -> String {
+    date.timeIntervalSinceNow > 86_400
+        ? date.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).hour().minute())
+        : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+}
+
+/// A message that matched the search: who wrote it, the thread, and the words around the match.
+struct SearchHitRow: View {
+    let hit: Inaba_V1_SearchHit
+    let thread: Inaba_V1_Thread?
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                if let thread { ThreadTitle(thread: thread).font(.subheadline.weight(.medium)) }
+                Text(snippet).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        } icon: {
+            Image(systemName: hit.kind == "user" ? "person" : "sparkles")
+                .accessibilityLabel(hit.kind == "user" ? Text("You") : Text("Agent"))
+        }
+    }
+
+    /// The match in bold; its place is counted in UTF-16, as the server says it.
+    private var snippet: AttributedString {
+        var a = AttributedString(hit.snippet)
+        let range = NSRange(location: Int(hit.matchStart), length: Int(hit.matchEnd) - Int(hit.matchStart))
+        if hit.matchEnd > hit.matchStart, let r = Range(range, in: a) {
+            a[r].inlinePresentationIntent = .stronglyEmphasized
+            a[r].foregroundColor = .primary
+        }
+        return a
+    }
+}
+
+/// Who else is here: up to three initials, then how many more.
+struct PeopleStack: View {
+    let people: [Inaba_V1_Presence]
+    @ScaledMetric(relativeTo: .caption) private var size = 18.0
+
+    var body: some View {
+        // One circle a person, however many tabs they have open.
+        let unique = people.reduce(into: [Inaba_V1_Presence]()) { all, p in if !all.contains(where: { $0.userID == p.userID }) { all.append(p) } }
+        if !unique.isEmpty {
+            HStack(spacing: -size / 3) {
+                // shortcut: initials only; avatar_url needs the token, which AsyncImage cannot send. Load it through the session when pictures matter.
+                ForEach(unique.prefix(3), id: \.userID) { p in
+                    Text(verbatim: String(p.name.prefix(1)).uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: size, height: size)
+                        .background(Color.stable(p.userID), in: .circle)
+                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 1.5))
+                }
+                if unique.count > 3 {
+                    Text(verbatim: "+\(unique.count - 3)").font(.caption2).foregroundStyle(.secondary).padding(.leading, size / 2)
                 }
             }
-            HStack(spacing: 6) {
-                ThreadStatusLabel(status: thread.status)
-                Text(verbatim: "·").foregroundStyle(.tertiary).accessibilityHidden(true)
-                Text(verbatim: agent).foregroundStyle(.secondary)
-            }
-            .font(.caption)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Here: \(unique.map(\.name).formatted(.list(type: .and)))"))
         }
+    }
+}
+
+/// The host dropped while open: what is on screen stays, and this says it is coming back.
+struct ReconnectingBanner: View {
+    let name: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Reconnecting to \(name)…").font(.footnote)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: .capsule)
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
     }
 }

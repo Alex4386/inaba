@@ -1,0 +1,104 @@
+import Foundation
+@testable import InabaAPI
+import XCTest
+
+final class WorkspaceTests: XCTestCase {
+    private func thread(_ id: String, project: String = "", at seconds: TimeInterval, pinned: Bool = false) -> Inaba_V1_Thread {
+        var t = Inaba_V1_Thread()
+        (t.id, t.projectID, t.updatedAt) = (id, project, .init(date: Date(timeIntervalSince1970: seconds)))
+        if pinned { t.labels["pinned"] = "true" }
+        return t
+    }
+
+    private func project(_ id: String, _ name: String, added seconds: TimeInterval, pinned: Bool = false) -> Inaba_V1_Project {
+        var p = Inaba_V1_Project()
+        (p.id, p.name, p.createdAt, p.pinned) = (id, name, .init(date: Date(timeIntervalSince1970: seconds)), pinned)
+        return p
+    }
+
+    func testThreadStateFollowsTheWebUI() {
+        var t = Inaba_V1_Thread()
+        t.status = .idle
+        XCTAssertEqual(t.state, .notStarted)
+        t.activitySeq = 3
+        XCTAssertEqual(t.state, .done)
+        t.mode = .terminal
+        XCTAssertEqual(t.state, .inTerminal)
+        t.lastTurnFailed = true
+        XCTAssertEqual(t.state, .failed)
+        t.backgroundAgents = 2
+        XCTAssertEqual(t.state, .background(2))
+        XCTAssertTrue(t.isWorking)
+        t.status = .running
+        t.activity = "Bash"
+        XCTAssertEqual(t.state, .working("Bash"))
+        XCTAssertFalse(t.hasFailed)
+        t.status = .waiting
+        XCTAssertEqual(t.state, .asks)
+    }
+
+    func testUnreadNeedsTheMarks() {
+        var t = thread("a", at: 0)
+        t.activitySeq = 5
+        XCTAssertFalse(t.isUnread(marks: nil))
+        XCTAssertTrue(t.isUnread(marks: [:]))
+        XCTAssertTrue(t.isUnread(marks: ["a": 4]))
+        XCTAssertFalse(t.isUnread(marks: ["a": 5]))
+    }
+
+    func testThreadsNewestThenPinnedFirst() {
+        let list = newest([thread("old", at: 1), thread("b", at: 5), thread("a", at: 5), thread("pin", at: 0, pinned: true)])
+        XCTAssertEqual(list.map(\.id), ["a", "b", "old", "pin"])
+        XCTAssertEqual(pinnedFirst(list).map(\.id), ["pin", "a", "b", "old"])
+    }
+
+    func testProjectsSortPinnedFirst() {
+        let ps = [project("x", "Zeta", added: 10), project("y", "alpha", added: 20), project("z", "Mid", added: 1, pinned: true)]
+        let ts = [thread("t", project: "x", at: 100)]
+        XCTAssertEqual(sortProjects(ps, threads: ts, by: .recent).map(\.id), ["z", "x", "y"])
+        XCTAssertEqual(sortProjects(ps, threads: ts, by: .name).map(\.id), ["z", "y", "x"])
+        XCTAssertEqual(sortProjects(ps, threads: ts, by: .created).map(\.id), ["z", "y", "x"])
+    }
+
+    func testSnoozePresetsAndWaking() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23, minute: 30))!
+        XCTAssertEqual(SnoozePreset.tomorrow.until(from: now, calendar: cal), cal.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 9)))
+        XCTAssertEqual(SnoozePreset.hour.until(from: now), now.addingTimeInterval(3600))
+        XCTAssertNil(SnoozePreset.forever.until(from: now))
+
+        var past = Inaba_V1_Snooze()
+        (past.kind, past.targetID, past.until) = (.thread, "a", .init(date: .now.addingTimeInterval(-60)))
+        var ever = Inaba_V1_Snooze()
+        (ever.kind, ever.targetID) = (.project, "p")
+        let s = Snoozes([past, ever])
+        XCTAssertNil(s.thread("a"))
+        XCTAssertEqual(s.project("p"), Muted(until: nil))
+    }
+
+    func testBranchNames() {
+        for ok in ["main", "feat/x", "a.b", "fix-1"] { XCTAssertTrue(validBranchName(ok), ok) }
+        for bad in ["", "@", "a b", "a..b", "-x", "x/", "x.lock", "a~1", "a:b", "x//y", "a/.b", "a@{b", "a\\b"] {
+            XCTAssertFalse(validBranchName(bad), bad)
+        }
+    }
+
+    func testAttachmentLimits() {
+        XCTAssertEqual(AttachmentLimit.problem(size: 0, image: true, heldCount: 0, heldBytes: 0), .empty)
+        XCTAssertEqual(AttachmentLimit.problem(size: 1, image: true, heldCount: 20, heldBytes: 0), .tooMany)
+        XCTAssertEqual(AttachmentLimit.problem(size: 6 << 20, image: true, heldCount: 0, heldBytes: 0), .imageTooLarge)
+        XCTAssertNil(AttachmentLimit.problem(size: 6 << 20, image: false, heldCount: 0, heldBytes: 0))
+        XCTAssertEqual(AttachmentLimit.problem(size: 6 << 20, image: false, heldCount: 1, heldBytes: 15 << 20), .totalTooLarge)
+    }
+
+    func testRoutes() {
+        let t = WorkspaceRoute(URL(string: "https://s.example/ui/hosts/h1/threads/t1")!)
+        XCTAssertEqual(t?.host, "h1")
+        XCTAssertEqual(t?.thread, "t1")
+        XCTAssertEqual(WorkspaceRoute(URL(string: "https://s.example/ui/hosts/h1/projects/p1/threads")!)?.project, "p1")
+        XCTAssertNil(WorkspaceRoute(URL(string: "https://s.example/ui/admin")!))
+        XCTAssertEqual(WorkspaceRoute(URL(string: "inaba-yoke://hosts/h2/threads/t2")!)?.thread, "t2")
+        XCTAssertNil(WorkspaceRoute(URL(string: "inaba-yoke://signed-in?code=x")!))
+    }
+}

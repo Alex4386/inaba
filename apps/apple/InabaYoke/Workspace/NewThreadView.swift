@@ -1,5 +1,7 @@
 import InabaAPI
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Starting a thread on a host: its project, agent, model and options, worktree, and first message.
 /// Owned by the Workspace work; the threads list presents it, and onCreated opens the new thread.
@@ -8,7 +10,483 @@ struct NewThreadView: View {
     var projectID: String?
     var onCreated: (Inaba_V1_Thread) -> Void = { _ in }
 
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var projects: [Inaba_V1_Project]?
+    @State private var pickedProject = ""
+    @State private var providers: [Inaba_V1_Provider]?
+    @State private var providerID = ""
+    /// Option values changed here, by option id, for the agent picked.
+    @State private var chosen: [String: String] = [:]
+    @State private var terminalMode = false
+    @State private var text = ""
+    @State private var attachments: [Inaba_V1_Attachment] = []
+    /// Files still being read: a message sent now would go without them.
+    @State private var reading = 0
+    @State private var git: Inaba_V1_GitStatus?
+    @State private var worktree = false
+    @State private var branch = ""
+    @State private var base = ""
+    @State private var branches: [String] = []
+    @State private var starting = false
+    /// The thread a send made before its first message failed, so sending again uses it rather than making another.
+    @State private var made: Inaba_V1_Thread?
+    @State private var problem: String?
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var pickingFiles = false
+    @State private var importing = false
+    @State private var info = false
+    @FocusState private var focused: Bool
+
+    private var project: Inaba_V1_Project? { projects?.first { $0.id == pickedProject } }
+    private var provider: Inaba_V1_Provider? {
+        guard let providers else { return nil }
+        return providers.first { $0.id == providerID } ?? providers.first(where: \.structured) ?? providers.first
+    }
+    /// A chat rather than a terminal; offered as one until the agents are in, so typing need not wait.
+    private var structured: Bool { (provider?.structured ?? true) && !(terminalMode && provider?.terminal == true) }
+    private var branchInvalid: Bool {
+        let b = branch.trimmingCharacters(in: .whitespaces)
+        return !b.isEmpty && !validBranchName(b)
+    }
+    private var canStart: Bool {
+        project != nil && provider != nil && !starting && reading == 0 && !(worktree && branchInvalid)
+            && (!structured || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+    }
+    private var service: InabaHost? { session.inaba?.host(host.id) }
+
     var body: some View {
-        ContentUnavailableView("New Thread", systemImage: "square.and.pencil")
+        NavigationStack {
+            Form {
+                if projectID == nil, let projects {
+                    Picker("Project", selection: $pickedProject) {
+                        ForEach(projects.filter { !$0.archived }, id: \.id) { p in Text(verbatim: p.name).tag(p.id) }
+                    }
+                }
+                message
+                Section("Agent") {
+                    if let providers, !providers.isEmpty {
+                        AgentOptions(providers: providers, providerID: $providerID, chosen: $chosen, terminalMode: $terminalMode,
+                                     provider: provider, inTerminal: !structured)
+                    } else if providers != nil {
+                        Text("This host has no agents. Add one in the host's settings.").foregroundStyle(.secondary)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                if git?.repository == true { worktreeSection }
+            }
+            .navigationTitle("New Thread")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .task { await load() }
+            .task(id: pickedProject) { await readProject() }
+            .task(id: worktree && git?.repository == true) { await readBranches() }
+            .onChange(of: photos) { _, items in
+                photos = []
+                Task { await add(items) }
+            }
+            .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { Task { await add(urls) } }
+            }
+            .sheet(isPresented: $importing) {
+                if let provider, let project {
+                    ImportSessionsView(host: host, provider: provider, project: project) { t in
+                        importing = false
+                        onCreated(t)
+                    }
+                }
+            }
+            .alert("Can't Start the Thread", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
+                Button("OK") {}
+            } message: { Text(verbatim: $0) }
+        }
+        .interactiveDismissDisabled(!text.isEmpty || !attachments.isEmpty)
+    }
+
+    private var message: some View {
+        Section {
+            if structured {
+                TextField("Message", text: $text, prompt: Text("Ask for anything"), axis: .vertical)
+                    .lineLimit(4...12)
+                    .focused($focused)
+                    .disabled(starting)
+                if !attachments.isEmpty || reading > 0 {
+                    AttachmentStrip(attachments: $attachments, reading: reading, disabled: starting)
+                }
+                HStack(spacing: 16) {
+                    PhotosPicker(selection: $photos, maxSelectionCount: AttachmentLimit.maxCount, matching: .images) {
+                        Label("Photos", systemImage: "photo.on.rectangle")
+                    }
+                    Button("Files", systemImage: "paperclip") { pickingFiles = true }
+                    PasteButton(supportedContentTypes: [.image, .fileURL]) { items in Task { await paste(items) } }
+                        .labelStyle(.iconOnly)
+                    Spacer()
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .disabled(starting)
+            } else {
+                Text("The agent starts in its own terminal in the project folder, and keeps running when you close it.")
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            if let project {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("What should we work on in \(project.name)?").font(.headline).foregroundStyle(.primary)
+                    Text(verbatim: project.cwd).font(.caption.monospaced()).lineLimit(1).truncationMode(.head)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                .textCase(nil)
+                .padding(.bottom, 4)
+            }
+        }
+    }
+
+    private var worktreeSection: some View {
+        Section {
+            Toggle("New Worktree", isOn: $worktree)
+            if worktree {
+                TextField("Branch", text: $branch, prompt: Text("Branch name (optional)"))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                if !branches.isEmpty {
+                    Picker("From", selection: $base) {
+                        ForEach(branches.contains(base) ? branches : [base] + branches, id: \.self) { b in Text(verbatim: b).tag(b) }
+                    }
+                }
+            }
+        } footer: {
+            if worktree && branchInvalid {
+                Text("Git does not allow this branch name: avoid spaces, \"..\", ~ ^ : ? * [ \\, and a leading \"-\" or trailing \"/\", \".\" or \".lock\".")
+                    .foregroundStyle(.red)
+            } else {
+                Text("A folder and branch of its own, so its changes stay apart from other threads'.")
+            }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button {
+                Task { await start() }
+            } label: {
+                if starting {
+                    ProgressView()
+                } else if structured {
+                    Label("Start", systemImage: "arrow.up.circle.fill")
+                } else {
+                    Label("Open Terminal", systemImage: "apple.terminal")
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(!canStart)
+        }
+        ToolbarItemGroup(placement: .secondaryAction) {
+            Button("Import a Session…", systemImage: "clock.arrow.circlepath") { importing = true }
+                .disabled(provider?.structured != true || project == nil)
+            Button("Where It Runs", systemImage: "info.circle") { info = true }
+                .disabled(project == nil)
+                .popover(isPresented: $info) {
+                    if let project {
+                        WhereCard(host: host, cwd: project.cwd, git: git)
+                            .frame(minWidth: 320, minHeight: 280)
+                            .presentationDetents([.medium])
+                    }
+                }
+        }
+    }
+
+    // MARK: Reading
+
+    private func load() async {
+        guard let service else { return }
+        async let p = service.projects.listProjects(request: .init()).result
+        async let a = service.threads.listProviders(request: .init()).result
+        switch await p {
+        case .success(let r):
+            projects = r.projects
+            if pickedProject.isEmpty { pickedProject = projectID ?? r.projects.first { !$0.archived }?.id ?? "" }
+        case .failure(let e): problem = Problem.describe(e)
+        }
+        switch await a {
+        case .success(let r): providers = r.providers
+        case .failure(let e):
+            providers = []
+            problem = Problem.describe(e)
+        }
+        focused = true
+    }
+
+    /// The project's defaults, then whether it is a git repository.
+    private func readProject() async {
+        guard let project, let service else { return }
+        let defaults = project.newThread
+        (providerID, chosen, worktree, made) = (defaults.provider, defaults.options, defaults.worktree, nil)
+        git = try? await service.git.getStatus(request: .with { $0.projectID = project.id }).value()
+    }
+
+    /// Read once a worktree is wanted; the current branch is the base unless another is picked.
+    private func readBranches() async {
+        guard worktree, git?.repository == true, let project, let service else { return }
+        guard let r = try? await service.git.listBranches(request: .with { $0.projectID = project.id }).value() else { return branches = [] }
+        branches = r.branches
+        // A detached HEAD has no current branch; HEAD names that commit to git.
+        if base.isEmpty { base = r.current.isEmpty ? "HEAD" : r.current }
+    }
+
+    // MARK: Starting
+
+    private func start() async {
+        guard canStart, let project, let provider, let service else { return }
+        let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if message.count > AttachmentLimit.maxPromptChars {
+            problem = String(localized: "The message is too long: at most \(AttachmentLimit.maxPromptChars) characters.")
+            return
+        }
+        starting = true
+        defer { starting = false }
+        do {
+            let thread: Inaba_V1_Thread
+            if let made {
+                thread = made
+            } else {
+                var req = Inaba_V1_CreateThreadRequest()
+                (req.provider, req.projectID, req.mode) = (provider.id, project.id, structured ? .structured : .terminal)
+                // What the form shows is what the thread starts with: the values offered, as changed here.
+                req.options = Dictionary(provider.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }).merging(chosen) { _, new in new }
+                if worktree {
+                    req.worktree = .with { ($0.branch, $0.base) = (branch.trimmingCharacters(in: .whitespaces), base) }
+                }
+                req.language = Bundle.main.preferredLocalizations.first ?? ""
+                thread = try await service.threads.createThread(request: req).value()
+                made = thread
+            }
+            if structured, !message.isEmpty || !attachments.isEmpty {
+                var turn = Inaba_V1_StartTurnRequest()
+                (turn.threadID, turn.text, turn.attachments) = (thread.id, message, attachments)
+                _ = try await service.threads.startTurn(request: turn).value()
+            }
+            onCreated(thread)
+        } catch {
+            problem = Problem.describe(error)
+        }
+    }
+
+    // MARK: Attachments
+
+    private func add(_ items: [PhotosPickerItem]) async {
+        reading += items.count
+        for item in items {
+            defer { reading -= 1 }
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }) ?? .jpeg
+            take(data, name: "image.\(type.preferredFilenameExtension ?? "jpg")", type: type)
+        }
+    }
+
+    private func add(_ urls: [URL]) async {
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            take(data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension) ?? .data)
+        }
+    }
+
+    private func paste(_ items: [NSItemProvider]) async {
+        for item in items {
+            if item.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+               let url = try? await item.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? URL {
+                await add([url])
+            } else if let type = item.registeredContentTypes.first(where: { $0.conforms(to: .image) }) {
+                let data: Data? = await withCheckedContinuation { done in
+                    _ = item.loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }
+                }
+                if let data { take(data, name: "image.\(type.preferredFilenameExtension ?? "png")", type: type) }
+            }
+        }
+    }
+
+    /// Takes a file when it fits the host's caps beside those held, or says why not.
+    private func take(_ data: Data, name: String, type: UTType) {
+        let image = type.conforms(to: .image)
+        let held = attachments.reduce(0) { $0 + $1.data.count + Int($1.size) }
+        switch AttachmentLimit.problem(size: data.count, image: image, heldCount: attachments.count, heldBytes: held) {
+        case .empty?: problem = String(localized: "\(name) is empty.")
+        case .tooMany?: problem = String(localized: "At most \(AttachmentLimit.maxCount) files go with one message.")
+        case .imageTooLarge?: problem = String(localized: "\(name) is larger than 5 MiB, the most an image may be.")
+        case .fileTooLarge?: problem = String(localized: "\(name) is larger than 10 MiB, the most a file may be.")
+        case .totalTooLarge?: problem = String(localized: "With \(name), the files would be larger than 20 MiB together.")
+        case nil:
+            var a = Inaba_V1_Attachment()
+            (a.name, a.mimeType, a.data) = (name, type.preferredMIMEType ?? "application/octet-stream", data)
+            attachments.append(a)
+        }
+    }
+}
+
+/// The files going with the first message: images as thumbnails, other files by name, each removable.
+struct AttachmentStrip: View {
+    @Binding var attachments: [Inaba_V1_Attachment]
+    let reading: Int
+    let disabled: Bool
+    @ScaledMetric(relativeTo: .body) private var size = 56.0
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(Array(attachments.enumerated()), id: \.offset) { i, a in
+                    preview(a)
+                        .frame(width: size, height: size)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .overlay(alignment: .topTrailing) {
+                            Button("Remove \(a.name)", systemImage: "xmark.circle.fill") { attachments.remove(at: i) }
+                                .labelStyle(.iconOnly)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .black.opacity(0.6))
+                                .buttonStyle(.borderless)
+                                .disabled(disabled)
+                                .offset(x: 6, y: -6)
+                        }
+                }
+                ForEach(0..<reading, id: \.self) { _ in
+                    ProgressView().frame(width: size, height: size).background(.quaternary, in: .rect(cornerRadius: 10))
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    @ViewBuilder private func preview(_ a: Inaba_V1_Attachment) -> some View {
+        if a.mimeType.hasPrefix("image/"), let image = UIImage(data: a.data) {
+            Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(Text(verbatim: a.name))
+        } else {
+            VStack(spacing: 2) {
+                Image(systemName: "doc")
+                Text(verbatim: a.name).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.quaternary)
+        }
+    }
+}
+
+/// Where a thread here would run: the host, the folder, and its git branch and changes.
+struct WhereCard: View {
+    let host: Inaba_V1_Host
+    let cwd: String
+    let git: Inaba_V1_GitStatus?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                LabeledContent("Host") { Text(verbatim: host.name) }
+                LabeledContent("Folder") {
+                    Text(verbatim: cwd).font(.callout.monospaced()).textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
+                }
+                if let git, git.repository {
+                    LabeledContent("Branch") { Text(verbatim: git.branch) }
+                    LabeledContent("Changes") {
+                        git.files.isEmpty ? Text("No changes") : Text("\(git.files.count) changed files")
+                    }
+                } else if git != nil {
+                    LabeledContent("Branch") { Text("Not a git repository") }
+                }
+            }
+            .navigationTitle("Where It Runs")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// The sessions an agent keeps for the project's folder, as ones started at a terminal outside inaba:
+/// taking one up makes a thread of it; one a thread already goes on with opens that thread.
+struct ImportSessionsView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let host: Inaba_V1_Host
+    let provider: Inaba_V1_Provider
+    let project: Inaba_V1_Project
+    let onThread: (Inaba_V1_Thread) -> Void
+    @State private var sessions: [Inaba_V1_ProviderSession]?
+    @State private var error = ""
+    @State private var taking: String?
+
+    private var name: String { provider.displayName.isEmpty ? provider.id : provider.displayName }
+    private var service: InabaHost? { session.inaba?.host(host.id) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(sessions ?? [], id: \.id) { s in
+                        LabeledContent {
+                            if s.threadID.isEmpty {
+                                Button("Import") { Task { await take(s) } }
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(taking != nil)
+                            } else {
+                                Button("Open") { Task { await open(s.threadID) } }.buttonStyle(.bordered)
+                            }
+                        } label: {
+                            Text(verbatim: s.title.isEmpty ? s.id : s.title)
+                            Text(verbatim: "\(s.updatedAt.date.formatted(date: .abbreviated, time: .shortened)) · \(s.id)")
+                                .font(.caption.monospaced())
+                        }
+                    }
+                } footer: {
+                    Text("Sessions \(name) keeps for this project's folder, as ones started at a terminal. Importing one brings its conversation into a new thread, which goes on with it.")
+                }
+            }
+            .overlay {
+                if !error.isEmpty {
+                    ContentUnavailableView("Can't List Sessions", systemImage: "clock.badge.exclamationmark", description: Text(verbatim: error))
+                } else if sessions == nil {
+                    ProgressView()
+                } else if sessions?.isEmpty == true {
+                    ContentUnavailableView("No Sessions", systemImage: "clock.arrow.circlepath")
+                }
+            }
+            .navigationTitle("Import a Session")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .task { await load() }
+        }
+    }
+
+    private func load() async {
+        guard let service else { return }
+        switch await service.threads.listProviderSessions(request: .with { ($0.provider, $0.projectID) = (provider.id, project.id) }).result {
+        case .success(let r): sessions = r.sessions
+        case .failure(let e): error = e.code == .unimplemented ? String(localized: "\(name) does not list its sessions.") : Problem.describe(e)
+        }
+    }
+
+    private func take(_ s: Inaba_V1_ProviderSession) async {
+        guard let service else { return }
+        taking = s.id
+        defer { taking = nil }
+        var req = Inaba_V1_CreateThreadRequest()
+        (req.provider, req.projectID, req.nativeSessionID, req.title) = (provider.id, project.id, s.id, s.title)
+        req.language = Bundle.main.preferredLocalizations.first ?? ""
+        switch await service.threads.createThread(request: req).result {
+        case .success(let t): onThread(t)
+        case .failure(let e): error = Problem.describe(e)
+        }
+    }
+
+    private func open(_ id: String) async {
+        guard let service else { return }
+        switch await service.threads.getThread(request: .with { $0.threadID = id }).result {
+        case .success(let t): onThread(t)
+        case .failure(let e): error = Problem.describe(e)
+        }
     }
 }

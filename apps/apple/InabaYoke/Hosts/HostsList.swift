@@ -2,14 +2,21 @@ import InabaAPI
 import InabaUI
 import SwiftUI
 
-/// The server's hosts, those online first.
+/// The server's hosts, those online first, read again every few seconds while the window is up. The
+/// last host used opens again, and a lone host opens by itself.
 struct HostsList: View {
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     @Binding var selectedID: String
     @Binding var selected: Inaba_V1_Host?
     let reload: Int
     @State private var hosts: [Inaba_V1_Host]?
     @State private var error = ""
+    /// Hosts the last read said were online: one counts as offline only once two reads say so.
+    @State private var wasOnline: Set<String> = []
+    @State private var adding = false
+    @State private var settingsFor: Inaba_V1_Host?
+    @AppStorage("lastHost") private var lastHost = ""
 
     var body: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { pick($0 ?? "") })) {
@@ -25,6 +32,8 @@ struct HostsList: View {
                     }
                 }
                 .accessibilityValue(h.online ? Text("Online") : Text("Offline"))
+                .contextMenu { actions(h) }
+                .swipeActions(edge: .trailing) { actions(h) }
             }
         }
         .overlay {
@@ -34,6 +43,7 @@ struct HostsList: View {
                 } description: {
                     Text("Run `inaba login` on a computer to add it as a host.")
                 } actions: {
+                    Button("Add Host") { adding = true }.buttonStyle(.borderedProminent)
                     Button("Refresh") { Task { await load() } }
                 }
             } else if hosts == nil, !error.isEmpty {
@@ -52,8 +62,29 @@ struct HostsList: View {
             if hosts != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
         .navigationTitle("Hosts")
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Add Host", systemImage: "plus") { adding = true }
+            }
+        }
         .refreshable { await load() }
-        .task(id: reload) { await load() }
+        .task(id: "\(reload) \(scenePhase != .background)") {
+            guard scenePhase != .background else { return }
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .sheet(isPresented: $adding) { AddHostView() }
+        .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
+            if let h = settingsFor { HostSettingsView(host: h) }
+        }
+    }
+
+    @ViewBuilder private func actions(_ h: Inaba_V1_Host) -> some View {
+        if h.may(.hostSettings) {
+            Button("Host Settings", systemImage: "gearshape") { settingsFor = h }
+        }
     }
 
     /// Where it runs and whose it is; an offline host says so in words, not by colour alone.
@@ -79,16 +110,25 @@ struct HostsList: View {
     private func pick(_ id: String) {
         selectedID = id
         selected = hosts?.first { $0.id == id }
+        if !id.isEmpty { lastHost = id }
     }
 
     private func load() async {
         guard let inaba = session.inaba else { return }
         switch await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).result {
         case .success(let r):
-            hosts = r.hosts.sorted { ($0.online ? 0 : 1, $0.name.localizedLowercase) < ($1.online ? 0 : 1, $1.name.localizedLowercase) }
+            var list = r.hosts
+            for i in list.indices where !list[i].online && wasOnline.contains(list[i].id) { list[i].online = true }
+            wasOnline = Set(r.hosts.filter(\.online).map(\.id))
+            list.sort { ($0.online ? 0 : 1, $0.name.localizedLowercase) < ($1.online ? 0 : 1, $1.name.localizedLowercase) }
+            if list != hosts { hosts = list }
             error = ""
+            if selectedID.isEmpty, let open = list.first(where: { $0.id == lastHost })?.id ?? (list.count == 1 ? list[0].id : nil) {
+                pick(open)
+            }
             // The picked host as just read (or as the window last had it), so its state is current.
-            selected = hosts?.first { $0.id == selectedID }
+            let now = list.first { $0.id == selectedID }
+            if now != selected { selected = now }
         case .failure(let e):
             error = Problem.describe(e)
             if e.code == .unauthenticated { await session.refreshUser() }

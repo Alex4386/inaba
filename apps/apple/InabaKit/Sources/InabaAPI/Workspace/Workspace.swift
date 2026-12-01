@@ -1,0 +1,164 @@
+import Foundation
+import InabaProto
+
+/// What a thread is doing now, or how it was left: the web UI's threadState, for a row's second line.
+public enum ThreadState: Equatable, Sendable {
+    case asks
+    /// In a turn: what the agent is doing, empty when it does not say.
+    case working(String)
+    case background(UInt32)
+    case failed
+    case inTerminal
+    case done
+    case notStarted
+}
+
+extension Inaba_V1_Thread {
+    /// In a turn, or with agents of a background workflow still running after it.
+    public var isWorking: Bool { status == .running || backgroundAgents > 0 }
+    /// The last turn ended in an error; a new turn clears it.
+    public var hasFailed: Bool { status == .idle && lastTurnFailed }
+    // Labels are on when set to anything, as the web UI reads them.
+    public var isPinned: Bool { !(labels["pinned"] ?? "").isEmpty }
+    public var isArchived: Bool { !(labels["archived"] ?? "").isEmpty }
+    /// When the conversation last moved, or when the thread was made.
+    public var lastActive: Date { hasUpdatedAt ? updatedAt.date : createdAt.date }
+
+    public var state: ThreadState {
+        if status == .waiting { return .asks }
+        if status == .running { return .working(activity) }
+        if backgroundAgents > 0 { return .background(backgroundAgents) }
+        if hasFailed { return .failed }
+        if mode == .terminal { return .inTerminal }
+        return activitySeq > 0 ? .done : .notStarted
+    }
+
+    /// Unread when the conversation moved past the mark; a thread never opened is unread once it has any.
+    /// Without the marks (nil, not read yet) nothing is unread, rather than everything.
+    public func isUnread(marks: [String: UInt64]?) -> Bool {
+        guard let marks else { return false }
+        return activitySeq > (marks[id] ?? 0)
+    }
+}
+
+/// Threads last active first, by id where that was the same moment, as every list of the web UI draws them.
+public func newest(_ threads: [Inaba_V1_Thread]) -> [Inaba_V1_Thread] {
+    threads.sorted { ($0.lastActive, $1.id) > ($1.lastActive, $0.id) }
+}
+
+/// Pinned threads first, each part keeping its order.
+public func pinnedFirst(_ threads: [Inaba_V1_Thread]) -> [Inaba_V1_Thread] {
+    threads.filter(\.isPinned) + threads.filter { !$0.isPinned }
+}
+
+public enum ProjectSort: String, CaseIterable, Sendable {
+    case recent, name, created
+}
+
+/// Projects pinned first, then by the order chosen: recent puts the one whose threads were last active
+/// first, a project with none by when it was added.
+public func sortProjects(_ projects: [Inaba_V1_Project], threads: [Inaba_V1_Thread], by sort: ProjectSort) -> [Inaba_V1_Project] {
+    var last: [String: Date] = [:]
+    if sort == .recent {
+        for t in threads { last[t.projectID] = max(last[t.projectID] ?? .distantPast, t.lastActive) }
+    }
+    let key = { (p: Inaba_V1_Project) in sort == .recent ? (last[p.id] ?? p.createdAt.date) : p.createdAt.date }
+    return projects.sorted { a, b in
+        if a.pinned != b.pinned { return a.pinned }
+        if sort == .name {
+            let c = a.name.localizedStandardCompare(b.name)
+            if c != .orderedSame { return c == .orderedAscending }
+        } else if key(a) != key(b) {
+            return key(a) > key(b)
+        }
+        return a.name.localizedStandardCompare(b.name) == .orderedAscending
+    }
+}
+
+/// How long a snooze lasts, as the web UI offers it.
+public enum SnoozePreset: CaseIterable, Sendable {
+    case hour, tomorrow, week, forever
+
+    /// When it wakes, from now, in local time; nil for never.
+    public func until(from now: Date = .now, calendar: Calendar = .current) -> Date? {
+        switch self {
+        case .hour: return now.addingTimeInterval(3600)
+        // The next calendar day at 09:00 on the wall clock, across DST too.
+        case .tomorrow:
+            let day = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+            return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day)
+        case .week: return calendar.date(byAdding: .day, value: 7, to: now)
+        case .forever: return nil
+        }
+    }
+}
+
+/// A snooze in force: when it wakes, nil for never.
+public struct Muted: Equatable, Sendable {
+    public let until: Date?
+}
+
+/// The account's snoozes on a host: a snoozed thread or project stays quiet about finished turns.
+public struct Snoozes: Sendable {
+    public let list: [Inaba_V1_Snooze]
+
+    public init(_ list: [Inaba_V1_Snooze] = []) { self.list = list }
+
+    public func find(_ kind: Inaba_V1_SnoozeKind, _ id: String, now: Date = .now) -> Muted? {
+        guard let s = list.first(where: { $0.kind == kind && $0.targetID == id && !($0.hasUntil && $0.until.date <= now) }) else { return nil }
+        return Muted(until: s.hasUntil ? s.until.date : nil)
+    }
+
+    public func thread(_ id: String) -> Muted? { find(.thread, id) }
+    public func project(_ id: String) -> Muted? { find(.project, id) }
+}
+
+/// Whether git would take a branch name, so a typo shows before the thread starts.
+/// shortcut: a simplified `git check-ref-format --branch`, as the web UI's; the host has the final say.
+public func validBranchName(_ name: String) -> Bool {
+    name != "" && name != "@"
+        && name.range(of: #"[\s~^:?*\[\\\x{00}-\x{1f}\x{7f}]"#, options: .regularExpression) == nil
+        && name.range(of: #"\.\.|@\{|//|/\.|^[-./]|[./]$|\.lock$|\.lock/"#, options: .regularExpression) == nil
+}
+
+/// The host's caps on a message's files (internal/host/message.go), kept equal so a refusal shows before the upload.
+public enum AttachmentLimit: Equatable, Sendable {
+    case empty, tooMany, imageTooLarge, fileTooLarge, totalTooLarge
+
+    public static let maxCount = 20
+    public static let maxImageBytes = 5 << 20
+    public static let maxFileBytes = 10 << 20
+    public static let maxTotalBytes = 20 << 20
+    public static let maxPromptChars = 200_000
+
+    /// Why a file cannot join those held (their count and bytes), or nil when it can.
+    public static func problem(size: Int, image: Bool, heldCount: Int, heldBytes: Int) -> AttachmentLimit? {
+        if size == 0 { return .empty }
+        if heldCount >= maxCount { return .tooMany }
+        if image && size > maxImageBytes { return .imageTooLarge }
+        if !image && size > maxFileBytes { return .fileTooLarge }
+        if heldBytes + size > maxTotalBytes { return .totalTooLarge }
+        return nil
+    }
+}
+
+/// A web UI address in the app: …/hosts/{host}[/threads/{thread} | /projects/{project}…], the server's
+/// own or yoke's (inaba-yoke://hosts/…).
+public struct WorkspaceRoute: Equatable, Sendable {
+    public let host: String
+    public var thread: String?
+    public var project: String?
+
+    public init?(_ url: URL) {
+        let parts = ([url.host()].compactMap { $0 } + url.pathComponents).filter { $0 != "/" }
+        guard let h = parts.firstIndex(of: "hosts"), parts.count > h + 1 else { return nil }
+        host = parts[h + 1]
+        if parts.count > h + 3 {
+            switch parts[h + 2] {
+            case "threads": thread = parts[h + 3]
+            case "projects": project = parts[h + 3]
+            default: break
+            }
+        }
+    }
+}

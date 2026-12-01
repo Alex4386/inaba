@@ -1,0 +1,178 @@
+import Foundation
+import InabaAPI
+
+/// One host's projects and threads, with what the account keeps about them (read marks, snoozes) and
+/// who else is there: one copy for the threads column, the project pages and the open thread, so a
+/// change made in one shows in all. Changes show at once; the next read puts back what the host has.
+@MainActor @Observable
+final class HostWorkspace {
+    let inaba: Inaba
+    let hostID: String
+    private(set) var threads: [Inaba_V1_Thread]?
+    private(set) var projects: [Inaba_V1_Project]?
+    /// The host's agents; nil until read.
+    private(set) var providers: [Inaba_V1_Provider]?
+    /// Seen up to which event, by thread; nil until read.
+    private(set) var marks: [String: UInt64]?
+    private(set) var snoozes = Snoozes()
+    /// Others on this host, from the window's heartbeat.
+    var people: [Inaba_V1_Presence] = []
+    /// Why the last read failed; empty when it did not.
+    private(set) var error = ""
+    /// Why an action failed, said once in an alert.
+    var problem: String?
+    // What the list-wide dialogs are about.
+    var renaming: Inaba_V1_Thread?
+    var ending: Inaba_V1_Thread?
+    var removing: Inaba_V1_Project?
+    private(set) var forking = false
+
+    init(inaba: Inaba, hostID: String) {
+        (self.inaba, self.hostID) = (inaba, hostID)
+    }
+
+    private var host: InabaHost { inaba.host(hostID) }
+
+    func project(_ id: String) -> Inaba_V1_Project? { projects?.first { $0.id == id } }
+
+    // MARK: Reading
+
+    /// The threads and projects, each as it lands.
+    func refresh() async {
+        async let t = host.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result
+        async let p = host.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).result
+        switch await t {
+        case .success(let r):
+            let list = newest(r.threads)
+            if list != threads { threads = list }
+            error = ""
+        case .failure(let e): error = Problem.describe(e)
+        }
+        if case .success(let r) = await p, r.projects != projects { projects = r.projects }
+    }
+
+    /// The account's marks and snoozes, and the host's agents: read when the window comes back.
+    func refreshAccount() async {
+        async let seen = inaba.presence.listThreadSeen(request: .with { $0.hostID = hostID }).result
+        async let snoozed = inaba.notifications.listSnoozes(request: .with { $0.hostID = hostID }).result
+        async let agents = host.threads.listProviders(request: Inaba_V1_ListProvidersRequest()).result
+        if case .success(let r) = await seen {
+            var m = marks ?? [:]
+            // A mark made here while the list was on its way is kept when newer.
+            for s in r.threads where s.seq > (m[s.threadID] ?? 0) { m[s.threadID] = s.seq }
+            marks = m
+        }
+        if case .success(let r) = await snoozed { snoozes = Snoozes(r.snoozes) }
+        if case .success(let r) = await agents { providers = r.providers }
+    }
+
+    func agentName(_ provider: String) -> String {
+        guard let p = providers?.first(where: { $0.id == provider }), !p.displayName.isEmpty else { return provider }
+        return p.displayName
+    }
+
+    // MARK: Threads
+
+    func setPinned(_ t: Inaba_V1_Thread, _ on: Bool) async {
+        relabel(t.id, "pinned", on)
+        await update(t) { $0.pinned = on }
+    }
+
+    func setArchived(_ t: Inaba_V1_Thread, _ on: Bool) async {
+        relabel(t.id, "archived", on)
+        await update(t) { $0.archived = on }
+    }
+
+    func rename(_ t: Inaba_V1_Thread, to title: String) async {
+        await update(t) { $0.title = title }
+    }
+
+    private func update(_ t: Inaba_V1_Thread, _ change: (inout Inaba_V1_UpdateThreadRequest) -> Void) async {
+        var req = Inaba_V1_UpdateThreadRequest()
+        req.threadID = t.id
+        change(&req)
+        await act { _ = try await self.host.threads.updateThread(request: req).value() }
+    }
+
+    private func relabel(_ id: String, _ label: String, _ on: Bool) {
+        guard let i = threads?.firstIndex(where: { $0.id == id }) else { return }
+        threads?[i].labels[label] = on ? "true" : nil
+    }
+
+    func end(_ t: Inaba_V1_Thread) async {
+        threads?.removeAll { $0.id == t.id }
+        await act { _ = try await self.host.threads.deleteThread(request: .with { $0.threadID = t.id }).value() }
+    }
+
+    /// A copy at its latest event, as a new thread; nil when it failed or another fork is on its way.
+    func fork(_ t: Inaba_V1_Thread) async -> Inaba_V1_Thread? {
+        guard !forking else { return nil }
+        forking = true
+        defer { forking = false }
+        var made: Inaba_V1_Thread?
+        await act {
+            made = try await self.host.threads.forkThread(request: .with { ($0.threadID, $0.seq) = (t.id, t.lastSeq) }).value()
+        }
+        return made
+    }
+
+    func markSeen(_ t: Inaba_V1_Thread) async {
+        let seq = t.activitySeq
+        guard seq > 0, (marks?[t.id] ?? 0) < seq else { return }
+        marks?[t.id] = seq
+        _ = await inaba.presence.markThreadSeen(request: .with { ($0.hostID, $0.threadID, $0.seq) = (hostID, t.id, seq) })
+    }
+
+    // shortcut: kept in this window only, as the web UI's: the server's marks only move forward. Add a server reset when unread should last.
+    func markUnread(_ t: Inaba_V1_Thread) {
+        guard marks != nil, t.activitySeq > 0 else { return }
+        marks?[t.id] = t.activitySeq - 1
+    }
+
+    // MARK: Snoozes
+
+    func snooze(_ kind: Inaba_V1_SnoozeKind, _ id: String, _ preset: SnoozePreset) async {
+        var s = Inaba_V1_Snooze()
+        (s.hostID, s.kind, s.targetID) = (hostID, kind, id)
+        if let until = preset.until() { s.until = .init(date: until) }
+        await act { _ = try await self.inaba.notifications.setSnooze(request: s).value() }
+        await refreshAccount()
+    }
+
+    func unsnooze(_ kind: Inaba_V1_SnoozeKind, _ id: String) async {
+        await act { _ = try await self.inaba.notifications.clearSnooze(request: .with { ($0.hostID, $0.kind, $0.targetID) = (self.hostID, kind, id) }).value() }
+        await refreshAccount()
+    }
+
+    // MARK: Projects
+
+    func setPinned(_ p: Inaba_V1_Project, _ on: Bool) async {
+        repatch(p.id) { $0.pinned = on }
+        await act { _ = try await self.host.projects.updateProject(request: .with { ($0.projectID, $0.pinned) = (p.id, on) }).value() }
+    }
+
+    func setArchived(_ p: Inaba_V1_Project, _ on: Bool) async {
+        repatch(p.id) { $0.archived = on }
+        await act { _ = try await self.host.projects.updateProject(request: .with { ($0.projectID, $0.archived) = (p.id, on) }).value() }
+    }
+
+    func remove(_ p: Inaba_V1_Project) async {
+        projects?.removeAll { $0.id == p.id }
+        await act { _ = try await self.host.projects.deleteProject(request: .with { $0.projectID = p.id }).value() }
+    }
+
+    private func repatch(_ id: String, _ change: (inout Inaba_V1_Project) -> Void) {
+        guard let i = projects?.firstIndex(where: { $0.id == id }) else { return }
+        change(&projects![i])
+    }
+
+    /// Runs a change, says why it failed, and reads the lists again either way.
+    private func act(_ body: () async throws -> Void) async {
+        do { try await body() } catch { problem = Problem.describe(error) }
+        await refresh()
+    }
+}
+
+extension Inaba_V1_Host {
+    func may(_ p: Inaba_V1_Permission) -> Bool { grants.contains(p) }
+}
