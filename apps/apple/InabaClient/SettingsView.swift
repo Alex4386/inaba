@@ -6,14 +6,15 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Host.self) private var host
     @State private var settings = HostSettings()
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.account
 
     var body: some View {
-        TabView {
-            Tab("Account", systemImage: "person.crop.circle") { AccountSettings() }
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("Agents", systemImage: "sparkles") { AgentsSettings() }
-            Tab("Modules", systemImage: "square.grid.2x2") { ModulesSettings() }
-            Tab("Developers", systemImage: "hammer") { DevelopersSettings() }
+        TabView(selection: $tab) {
+            Tab("Account", systemImage: "person.crop.circle", value: .account) { AccountSettings() }
+            Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
+            Tab("Agents", systemImage: "sparkles", value: .agents) { AgentsSettings() }
+            Tab("Modules", systemImage: "square.grid.2x2", value: .modules) { ModulesSettings() }
+            Tab("Developers", systemImage: "hammer", value: .developers) { DevelopersSettings() }
         }
         .frame(width: 620)
         .environment(settings)
@@ -22,6 +23,12 @@ struct SettingsView: View {
         // Open with the setup or the dashboard, it keeps the app in the Dock after they close: until it closes too.
         .onDisappear { leaveDock() }
     }
+}
+
+/// The Settings window's tabs, kept as the one last open; what opens Settings for one thing sets it first.
+enum SettingsTab: String {
+    case account, general, agents, modules, developers
+    static let key = "settings.tab"
 }
 
 // MARK: - The host's own settings, through its API
@@ -562,7 +569,7 @@ struct ModulesSettings: View {
         switch module {
         case "desktop":
             PermissionRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen & System Audio Recording", detail: "Shows this Mac's screen in the web UI.", on: access.capture, ask: access.askCapture)
-            PermissionRow(symbol: "cursorarrow.rays", title: "Accessibility", detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
+            PermissionRow(symbol: "cursorarrow.rays", title: "Device Control and Data Access", detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
             if let d = settings.desktop {
                 sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
                 sub("Keep this Mac awake", "While someone watches or an agent drives the screen.", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) }
