@@ -53,6 +53,11 @@ struct RootView: View {
                 ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
             }
         }
+        // A host removed from its settings or its row: this window leaves it if it was on it.
+        .environment(\.hostRemoved) { id in
+            if hostID == id { hostID = "" }
+            reload += 1
+        }
         .onChange(of: hostID, initial: true) { old, new in
             // Another host: its own threads, none picked yet.
             if old != new, !old.isEmpty { threadID = "" }

@@ -4,6 +4,8 @@ import SwiftUI
 /// One host's settings: about, usage, sharing, agents, modules, automations, and removing it.
 /// Pushed in a stack, or shown in SheetStack; onChanged tells the hosts list its name or look changed.
 struct HostSettingsView: View {
+    /// The host as the caller last read it; `host` is this screen's copy, which About edits.
+    private let given: Inaba_V1_Host
     @State private var host: Inaba_V1_Host
     var onChanged: () -> Void = {}
     var onRemoved: () -> Void = {}
@@ -11,7 +13,7 @@ struct HostSettingsView: View {
     @State private var removing: Inaba_V1_Host?
 
     init(host: Inaba_V1_Host, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
-        _host = State(initialValue: host)
+        (given, _host) = (host, State(initialValue: host))
         (self.onChanged, self.onRemoved, self.onOpenThread) = (onChanged, onRemoved, onOpenThread)
     }
 
@@ -58,7 +60,14 @@ struct HostSettingsView: View {
         .navigationTitle("Host Settings")
         .navigationBarTitleDisplayMode(.inline)
         .removeHostDialog($removing) { _ in onRemoved() }
+        // The caller reads its hosts again every few seconds: one coming online opens its settings.
+        .onChange(of: given) { _, h in host = h }
     }
+}
+
+extension EnvironmentValues {
+    /// Told the id of a host just removed, so the window showing it leaves it.
+    @Entry var hostRemoved: (String) -> Void = { _ in }
 }
 
 extension View {
@@ -70,6 +79,7 @@ extension View {
 
 private struct RemoveHostDialog: ViewModifier {
     @Environment(Session.self) private var session
+    @Environment(\.hostRemoved) private var hostRemoved
     @Binding var host: Inaba_V1_Host?
     let onRemoved: (Inaba_V1_Host) -> Void
     @State private var problem: String?
@@ -98,6 +108,7 @@ private struct RemoveHostDialog: ViewModifier {
         do {
             _ = try await inaba.hosts.deleteHost(request: req).value()
             onRemoved(h)
+            hostRemoved(h.id)
         } catch {
             problem = Problem.describe(error)
         }

@@ -92,7 +92,7 @@ struct ThreadsList: View {
                 allProjects = false
             })
         }
-        .sheet(isPresented: $hostSettings) { SheetStack { HostSettingsView(host: host) } }
+        .sheet(isPresented: $hostSettings) { SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) } }
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects) { t in
             if t.id == selectedID { selectedID = "" }
         })

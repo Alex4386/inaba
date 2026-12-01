@@ -79,10 +79,13 @@ struct HostsList: View {
         .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
             if let h = settingsFor {
                 SheetStack {
-                    HostSettingsView(host: h, onChanged: { Task { await load() } }, onRemoved: {
+                    HostSettingsView(host: hosts?.first { $0.id == h.id } ?? h, onChanged: { Task { await load() } }, onRemoved: {
                         settingsFor = nil
                         if selectedID == h.id { selectedID = "" }
                         Task { await load() }
+                    }, onOpenThread: { id in
+                        settingsFor = nil
+                        Pusher.shared.opened = ThreadLink("/hosts/\(h.id)/threads/\(id)")
                     })
                 }
             }

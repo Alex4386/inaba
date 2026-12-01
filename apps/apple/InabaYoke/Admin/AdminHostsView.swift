@@ -76,6 +76,8 @@ struct AdminHostsView: View {
 /// One host, for an administrator: how it is doing, what it is, who may use it, and its invites.
 struct AdminHostDetailView: View {
     @Environment(Session.self) private var session
+    /// The host as the list last read it; `host` is this screen's copy, which Members Only changes.
+    private let given: Inaba_V1_Host
     @State private var host: Inaba_V1_Host
     var onOpenHost: (Inaba_V1_Host) -> Void
     @State private var info: Inaba_V1_SystemInfo?
@@ -85,7 +87,7 @@ struct AdminHostDetailView: View {
     @State private var problem: String?
 
     init(host: Inaba_V1_Host, onOpenHost: @escaping (Inaba_V1_Host) -> Void = { _ in }) {
-        _host = State(initialValue: host)
+        (given, _host) = (host, State(initialValue: host))
         self.onOpenHost = onOpenHost
     }
 
@@ -113,6 +115,7 @@ struct AdminHostDetailView: View {
         .navigationTitle(Text(verbatim: host.name))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: host.online) { await poll() }
+        .onChange(of: given) { _, h in host = h }
         .task { await loadMembers() }
         .sheet(isPresented: $adding, onDismiss: { Task { await loadMembers() } }) {
             SheetStack { AddMemberView(host: host, taken: Set(members?.map(\.userID) ?? []).union([host.ownerID])) }
