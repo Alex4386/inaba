@@ -16,6 +16,8 @@ struct AccountDetailView: View {
     @State private var removing: Inaba_V1_User?
     @State private var notice: String?
     @State private var problem: String?
+    /// While access is being saved: each save sends the whole set, so a second one waits for the first.
+    @State private var saving = false
 
     private var you: Bool { userID == session.user?.id }
 
@@ -48,7 +50,7 @@ struct AccountDetailView: View {
                             Text(p.1)
                             Text(p.2)
                         }
-                        .disabled(u.admin)
+                        .disabled(u.admin || saving)
                     }
                 } header: {
                     Text("Permissions")
@@ -79,6 +81,7 @@ struct AccountDetailView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Menu("Actions", systemImage: "ellipsis.circle") {
                         Button(u.admin ? "Revoke Administrator" : "Make Administrator", systemImage: "person.badge.shield.checkmark") { Task { await setAdmin(!u.admin) } }
+                            .disabled(saving)
                         Button("Remove Account", systemImage: "person.badge.minus", role: .destructive) { removing = u }
                     }
                 }
@@ -136,6 +139,8 @@ struct AccountDetailView: View {
     }
 
     private func setAccess(admin: Bool, permissions: [Inaba_V1_Permission]) async {
+        saving = true
+        defer { saving = false }
         await act { inaba, id in
             var r = Inaba_V1_SetAccessRequest()
             (r.user, r.admin, r.permissions) = (id, admin, permissions)
@@ -181,11 +186,12 @@ private struct AccountHostsView: View {
                         Text(a.host.shared ? (a.host.restricted ? "Shared, members only" : "Shared") : "Personal").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if a.role == "owner" || (a.role == "everyone" && !a.host.restricted) {
+                    if a.role == "owner" {
                         Text(HostRole.label(a.role)).foregroundStyle(.secondary)
                     } else {
                         Picker("Access", selection: Binding(get: { a.role.isEmpty || a.role == "everyone" ? "none" : a.role }, set: { r in Task { await set(a.host, r) } })) {
-                            Text("No Access").tag("none")
+                            // On an open shared host, no place of its own still lets it in.
+                            Text(HostRole.label(a.host.shared && !a.host.restricted ? "everyone" : "")).tag("none")
                             Text("Member").tag("member")
                             Text("Manager").tag("manager")
                         }
