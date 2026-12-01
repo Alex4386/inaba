@@ -219,7 +219,8 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
             </a>
           </Step>
           <Step n={2} title={t("addHost.login")}>
-            <Secret value={`inaba login --server ${location.origin}`} />
+            {/* The server's address is where the UI is served from, less its ui/, so one under a path prefix keeps it. */}
+            <Secret value={`inaba login --server ${(location.origin + import.meta.env.BASE_URL).replace(/\/ui\/$/, "")}`} />
           </Step>
           <Step n={3} title={t("addHost.approve")}>
             <p className="text-muted-foreground text-sm">{t("addHost.approveHelp")}</p>
