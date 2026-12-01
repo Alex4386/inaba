@@ -120,7 +120,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
             view.getTerminal().resetToInitialState()
             attached = false
             let now = (cols: view.getTerminal().cols, rows: view.getTerminal().rows)
-            sent = now
+            // A watcher gives no size, so one that takes over before output flows still gives the process its own.
+            sent = watching ? nil : now
             var ended = false
             var cancel: () -> Void = {}
             do {
@@ -134,7 +135,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                         if watching, out.cols > 0, out.rows > 0 { view.getTerminal().resize(cols: Int(out.cols), rows: Int(out.rows)) }
                         view.feed(byteArray: ArraySlice(out.data))
                         // Laid out again while attaching: the process takes the size as it is now.
-                        if !attached, let size, sent.map({ $0 != size }) ?? true {
+                        if !attached, !watching, let size, sent.map({ $0 != size }) ?? true {
                             sent = size
                             enqueue(.size(cols: size.cols, rows: size.rows))
                         }
