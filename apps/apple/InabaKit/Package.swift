@@ -1,0 +1,35 @@
+// swift-tools-version:6.0
+// What the Apple apps share, written once: inaba's API as Swift (generated from proto/ by `make gen`,
+// buf.gen.swift.yaml), the client that calls a server and its hosts, the views both apps draw alike,
+// and the bridge to libinaba that only the macOS app carries. Inaba.xcodeproj's InabaClient (macOS)
+// and InabaYoke (iOS) depend on it; `swift test` runs its tests on their own.
+import PackageDescription
+
+let package = Package(
+    name: "InabaKit",
+    // macOS: the Makefile's MACOS_MIN, as InabaClient is built for. iOS: InabaYoke's deployment target.
+    platforms: [.macOS(.v15), .iOS(.v18)],
+    products: [
+        .library(name: "InabaProto", targets: ["InabaProto"]),
+        .library(name: "InabaAPI", targets: ["InabaAPI"]),
+        .library(name: "InabaUI", targets: ["InabaUI"]),
+        .library(name: "InabaBridge", targets: ["InabaBridge"]),
+    ],
+    dependencies: [
+        // The runtimes for the code buf.gen.swift.yaml's plugins generate: each moves with its plugin.
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.31.0"),
+        .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
+    ],
+    targets: [
+        // Every message of proto/inaba, generated: the one Swift copy of them.
+        .target(name: "InabaProto", dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]),
+        // The Connect clients, generated, and Inaba: a server's and its hosts' services, signed in.
+        .target(name: "InabaAPI", dependencies: ["InabaProto", .product(name: "Connect", package: "connect-swift")]),
+        // SwiftUI views drawn the same in both apps.
+        .target(name: "InabaUI"),
+        // libinaba's C API (Sources/InabaBridge/module.modulemap); macOS only, after `make libinaba`.
+        .systemLibrary(name: "InabaBridge"),
+        .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"]),
+    ],
+    swiftLanguageModes: [.v5]
+)

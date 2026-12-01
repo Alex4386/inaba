@@ -1,0 +1,16 @@
+// libinaba, the Go host built as a C library (make libinaba), for the macOS app to carry it. Its header and
+// archive are the build folder's; what it links with is said here, once. The app gives the archive's folder
+// (LIBRARY_SEARCH_PATHS = the repository's build).
+module InabaBridge [system] {
+    header "../../../../../build/libinaba.h"
+    link "inaba"
+    link "resolv"
+    link framework "CoreFoundation"
+    link framework "Security"
+    link framework "IOKit"
+    link framework "ScreenCaptureKit"
+    link framework "CoreMedia"
+    link framework "CoreVideo"
+    link framework "ApplicationServices"
+    export *
+}

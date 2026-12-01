@@ -1,15 +1,15 @@
-# The Swift side of inaba's API, for the Apple apps (apps/macos, apps/inaba-yoke/ios), in apps/InabaKit:
-# every message once, in InabaProto, and the Connect clients over them, in InabaClient.
+# The Swift side of inaba's API, for the Apple apps (apps/apple), in apps/apple/InabaKit: every message
+# once, in InabaProto, and the Connect clients over them, in InabaAPI.
 #   buf generate --template buf.gen.swift.yaml --path proto/inaba
 version: v2
 plugins:
-  # The same version as apps/InabaKit/Package.swift's swift-protobuf, the runtime this code needs.
+  # The same version as apps/apple/InabaKit/Package.swift's swift-protobuf, the runtime this code needs.
   - remote: buf.build/apple/swift:v1.31.0
-    out: apps/InabaKit/Sources/InabaProto/Generated
+    out: apps/apple/InabaKit/Sources/InabaProto/Generated
     opt: Visibility=Public
-  # The same version as apps/InabaKit/Package.swift's connect-swift.
+  # The same version as apps/apple/InabaKit/Package.swift's connect-swift.
   - remote: buf.build/connectrpc/swift:v1.2.3
-    out: apps/InabaKit/Sources/InabaClient/Generated
+    out: apps/apple/InabaKit/Sources/InabaAPI/Generated
     opt:
       - Visibility=Public
       - ExtraModuleImports=InabaProto

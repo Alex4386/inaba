@@ -1,0 +1,45 @@
+#!/bin/sh
+# Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
+# so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
+# SIGN_IDENTITY picks the certificate (default: the keychain's Developer ID Application, else its
+# Apple Development; - signs ad hoc, as CI does without the certificate's secrets).
+#   apps/apple/InabaClient/make-app.sh && open build/inaba.app
+# VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+version=${VERSION:-}
+# The bundle id is selfupdate.AppID, which inaba update checks an app build by; the minimum
+# macOS is the Makefile's, which libinaba is built for. Both are given to Xcode from there.
+id=$(sed -n 's/^const AppID = "\(.*\)"$/\1/p' "$root/internal/selfupdate/selfupdate.go")
+macos_min=$(sed -n 's/^MACOS_MIN = //p' "$root/Makefile")
+: "${id:?no AppID in internal/selfupdate/selfupdate.go}" "${macos_min:?no MACOS_MIN in the Makefile}"
+# Unsigned from Xcode, for this Mac's architecture only, as libinaba is; signed below.
+xcodebuild -project "$here/../Inaba.xcodeproj" -scheme InabaClient -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath "$root/build/xcode" -quiet \
+  ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
+  PRODUCT_BUNDLE_IDENTIFIER="$id" MACOSX_DEPLOYMENT_TARGET="$macos_min" MARKETING_VERSION="${version:-0.0.0}" build
+# The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released.
+(cd "$root" && VERSION=$version sh scripts/release-build.sh -o build/inaba-cli ./cmd/inaba)
+app="$root/build/inaba.app"
+rm -rf "$app"
+ditto "$root/build/xcode/Build/Products/Release/inaba.app" "$app"
+mkdir -p "$app/Contents/Helpers"
+cp "$root/build/inaba-cli" "$app/Contents/Helpers/inaba"
+# TCC remembers an app by its signature: signed by a certificate, the grants outlive rebuilds;
+# ad hoc, each build is a new app and asks again.
+# A Developer ID, when the keychain has one, is what Gatekeeper lets others open; Apple Development
+# runs only here.
+ids=$(security find-identity -v -p codesigning 2>/dev/null)
+identity=${SIGN_IDENTITY:-$(printf '%s\n' "$ids" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)}
+identity=${identity:-$(printf '%s\n' "$ids" | sed -n 's/.*"\(Apple Development: .*\)"/\1/p' | head -1)}
+identity=${identity:--}
+echo "signing as: $identity"
+# Notarization wants the hardened runtime and a secure timestamp.
+case $identity in
+"Developer ID Application:"*) set -- --options runtime --timestamp ;;
+*) set -- ;;
+esac
+codesign --force "$@" --sign "$identity" --identifier "$id.cli" "$app/Contents/Helpers/inaba"
+codesign --force "$@" --sign "$identity" --identifier "$id" "$app"
+echo "$app"

@@ -183,7 +183,7 @@ jobs:
         run: |
           test "$(go env GOARCH)" = "${{ matrix.arch }}"
           make libinaba
-          apps/macos/make-app.sh
+          apps/apple/InabaClient/make-app.sh
       - name: run what was built
         run: |
           said=$(build/inaba.app/Contents/Helpers/inaba --version)

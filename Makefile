@@ -13,7 +13,7 @@ gen:
 	$(OPENAPI)
 	go run ./internal/tools/openapihost gen/openapi/openapi.yaml
 	# Swift: cleared first, so a proto removed takes its file with it.
-	rm -rf apps/InabaKit/Sources/InabaProto/Generated apps/InabaKit/Sources/InabaClient/Generated
+	rm -rf apps/apple/InabaKit/Sources/InabaProto/Generated apps/apple/InabaKit/Sources/InabaAPI/Generated
 	$(BUF) generate --template buf.gen.swift.yaml --path proto/inaba
 
 web:
@@ -24,30 +24,30 @@ build:
 
 # The host as a C library, for an app that carries it (see cmd/libinaba/libinaba.h). Only this
 # needs cgo; the binaries above are built without it. MACOS_MIN is the app's minimum macOS too
-# (make-app.sh reads it; Package.swift's platforms must say the same).
+# (make-app.sh gives it to Xcode; InabaKit's Package.swift platforms must say the same).
 MACOS_MIN = 15.0
 libinaba:
 	mkdir -p build
 	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
 	cp cmd/libinaba/libinaba.h build/libinaba.h
 
-# inaba.app, built and signed (apps/macos/make-app.sh), then put in /Applications in place of the one there.
+# inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
 app: libinaba
-	apps/macos/make-app.sh
+	apps/apple/InabaClient/make-app.sh
 install-app: app
 	rm -rf /Applications/inaba.app
 	ditto build/inaba.app /Applications/inaba.app
 
-# yoke (apps/inaba-yoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it compiles.
-# Run and sign it from Xcode (open apps/inaba-yoke/ios/InabaYoke.xcodeproj).
+# yoke (apps/apple, target InabaYoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it
+# compiles. Run and sign it, and inaba.app (InabaClient), from Xcode: open apps/apple/Inaba.xcodeproj.
 yoke:
-	xcodebuild -project apps/inaba-yoke/ios/InabaYoke.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
-		-derivedDataPath build/yoke CODE_SIGNING_ALLOWED=NO -quiet build
+	xcodebuild -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO -quiet build
 
 # InabaKit's tests; INABA_TEST_SERVER, INABA_TEST_USER and INABA_TEST_PASSWORD add one against a throwaway server.
 kit-test:
-	swift test --package-path apps/InabaKit
+	swift test --package-path apps/apple/InabaKit
 
 # Starts and stops the library's host from a C program, with a desktop that answers.
 LIBINABA_LDFLAGS = $(if $(filter Darwin,$(shell uname)),-framework CoreFoundation -framework Security -framework IOKit -lresolv,-lpthread)
