@@ -518,7 +518,7 @@ export function ThreadView({
             running={thread.status !== ThreadStatus.IDLE}
           />;
       case "files":
-        return <FilesPanel link={link} threadId={threadId} root={fileRoot(thread, projectName)} onClose={() => closeTab(tab)} onDirty={(d) => void (d ? unsaved.current.add(tab) : unsaved.current.delete(tab))} onActive={(path) => setFileOf((f) => (f[tab] === path ? f : { ...f, [tab]: path }))} readOnly={!driving} />;
+        return <FilesPanel link={link} threadId={threadId} root={fileRoot(thread, projectName)} cwd={thread.cwd} onClose={() => closeTab(tab)} onDirty={(d) => void (d ? unsaved.current.add(tab) : unsaved.current.delete(tab))} onActive={(path) => setFileOf((f) => (f[tab] === path ? f : { ...f, [tab]: path }))} readOnly={!driving} />;
       case "browser":
         return (
           <BrowserPanel

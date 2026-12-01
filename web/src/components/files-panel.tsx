@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilesIcon, FolderIcon, MoreHorizontalIcon, RefreshCwIcon, RegexIcon, SearchIcon, WholeWordIcon, XIcon } from "lucide-react";
+import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, RefreshCwIcon, RegexIcon, SearchIcon, WholeWordIcon, XIcon } from "lucide-react";
 import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -7,6 +7,7 @@ import type { HostLink } from "@/api";
 import { FilePreview, previewKind } from "@/components/file-preview";
 import { bytes } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Spinner } from "@/components/ui/spinner";
@@ -31,7 +32,7 @@ const loadCodeEditor = () => import("@/components/code-editor");
 const NARROW = 480;
 
 /** The files of a thread's folder: a tree beside them, and the files open in tabs, each kept as it was left. */
-export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty, onActive, readOnly = false }: { link: HostLink; threadId: string; /** What the path's first step is called: the project, or the folder. */ root: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean }) {
+export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyDirty, onActive, readOnly = false }: { link: HostLink; threadId: string; /** What the path's first step is called: the project, or the folder. */ root: string; /** The thread's folder on the host, for copying a full path. */ cwd: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean }) {
   const { t } = useI18n();
   // Each folder's entries once read, or why it could not be; "" is the root.
   const [folders, setFolders] = useState<Record<string, ListFolderResponse_Entry[] | string>>({});
@@ -89,9 +90,10 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
     setFolders({});
     void loadFolder("");
   }, [loadFolder]);
-  const refresh = () => {
+  // Lists a folder again, with the folders open under it; "" is the whole tree.
+  const refresh = (under = "") => {
     setRefreshing(true);
-    void Promise.all(["", ...expanded].map(loadFolder)).finally(() => setRefreshing(false));
+    void Promise.all(["", ...expanded].filter((p) => !under || p === under || p.startsWith(`${under}/`)).map(loadFolder)).finally(() => setRefreshing(false));
   };
   const toggleFolder = (path: string) => {
     const next = new Set(expanded);
@@ -149,13 +151,65 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
     else go();
   };
 
+  // What was right-clicked in the tree: a file, a folder, or the tree's background, the root.
+  const [target, setTarget] = useState({ path: "", folder: true });
+  const targetFolder = target.folder ? target.path : target.path.split("/").slice(0, -1).join("/");
+  // A name being typed for a new file or folder, in the folder it goes in, as VS Code does.
+  const [creating, setCreating] = useState<{ in: string; folder: boolean }>();
+  // The menu hands the focus back once closed, unless it closed for a name to be typed.
+  const naming = useRef(false);
+  const startCreate = (folder: boolean) => {
+    naming.current = true;
+    if (targetFolder && !expanded.has(targetFolder)) toggleFolder(targetFolder);
+    setCreating({ in: targetFolder, folder });
+  };
+  const create = (name: string) => {
+    if (!creating) return Promise.resolve(false);
+    const path = creating.in ? `${creating.in}/${name}` : name;
+    return link.files.createFile({ threadId, path, folder: creating.folder }).then(
+      () => {
+        setCreating(undefined);
+        // Every folder it went in or made is read again and opened, down to the new one.
+        const steps = path.split("/").map((_, i, a) => a.slice(0, i).join("/"));
+        const shown = creating.folder ? [...steps, path] : steps;
+        setExpanded((s) => new Set([...s, ...shown.filter(Boolean)]));
+        for (const f of shown) void loadFolder(f);
+        if (!creating.folder) open(path);
+        return true;
+      },
+      (e) => (showError(e), false),
+    );
+  };
+  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
+  const fullPath = (path: string) => (path ? `${cwd.replace(/[\\/]+$/, "")}${sep}${path.replaceAll("/", sep)}` : cwd);
+
   const rows = (folder: string, depth: number): ReactNode => {
     const list = folders[folder];
     const pad = { paddingLeft: 8 + depth * 12 };
-    if (list === undefined) return <Spinner className="my-1" style={{ marginLeft: pad.paddingLeft + 20 }} />;
-    if (typeof list === "string") return <p className="text-destructive px-3 py-1 text-xs" style={pad}>{list}</p>;
-    if (list.length === 0) return <p className="text-muted-foreground py-1 text-xs" style={{ paddingLeft: pad.paddingLeft + 20 }}>{t("files.empty")}</p>;
-    return list.map((e) => {
+    const draft = creating?.in === folder && <NewEntry folder={creating.folder} style={pad} onCreate={create} onCancel={() => setCreating(undefined)} />;
+    return (
+      <>
+        {draft}
+        {list === undefined ? (
+          <Spinner className="my-1" style={{ marginLeft: pad.paddingLeft + 20 }} />
+        ) : typeof list === "string" ? (
+          <p className="text-destructive px-3 py-1 text-xs" style={pad}>
+            {list}
+          </p>
+        ) : list.length === 0 ? (
+          !draft && (
+            <p className="text-muted-foreground py-1 text-xs" style={{ paddingLeft: pad.paddingLeft + 20 }}>
+              {t("files.empty")}
+            </p>
+          )
+        ) : (
+          entries(list, folder, depth, pad)
+        )}
+      </>
+    );
+  };
+  const entries = (list: ListFolderResponse_Entry[], folder: string, depth: number, pad: { paddingLeft: number }) =>
+    list.map((e) => {
       const path = folder ? `${folder}/${e.name}` : e.name;
       const isOpen = e.folder && expanded.has(path);
       return (
@@ -165,6 +219,8 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
             className={cn("hover:bg-sidebar-accent/60 flex w-full items-center gap-1 py-0.5 pr-2 text-left", path === active && "bg-sidebar-accent text-sidebar-accent-foreground font-medium")}
             style={pad}
             title={path}
+            data-path={path}
+            data-folder={e.folder || undefined}
             aria-expanded={e.folder ? isOpen : undefined}
             aria-current={path === active || undefined}
             onClick={() => (e.folder ? toggleFolder(path) : open(path))}
@@ -177,11 +233,69 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
         </Fragment>
       );
     });
-  };
   const tree = (
-    <nav className="bg-sidebar text-sidebar-foreground h-full overflow-y-auto py-1 text-sm" aria-label={t("files.title")}>
-      {rows("", 0)}
-    </nav>
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={<nav />}
+        className="bg-sidebar text-sidebar-foreground h-full overflow-y-auto py-1 text-sm"
+        aria-label={t("files.title")}
+        onContextMenu={(e) => {
+          const row = (e.target as Element).closest<HTMLElement>("[data-path]");
+          setTarget(row ? { path: row.dataset.path!, folder: row.dataset.folder !== undefined } : { path: "", folder: true });
+        }}
+      >
+        {rows("", 0)}
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        className="w-auto whitespace-nowrap"
+        finalFocus={() => {
+          const back = !naming.current;
+          naming.current = false;
+          return back;
+        }}
+      >
+        {!target.folder && (
+          <>
+            <ContextMenuItem onClick={() => open(target.path)}>
+              <FileIcon />
+              {t("files.open")}
+            </ContextMenuItem>
+            <ContextMenuItem render={<a href={rawUrl(link, threadId, target.path)} download />}>
+              <DownloadIcon />
+              {t("files.download")}
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
+        {!readOnly && (
+          <>
+            <ContextMenuItem onClick={() => startCreate(false)}>
+              <FilePlusIcon />
+              {t("files.newFile")}
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => startCreate(true)}>
+              <FolderPlusIcon />
+              {t("files.newFolder")}
+            </ContextMenuItem>
+          </>
+        )}
+        <ContextMenuItem onClick={() => refresh(targetFolder)}>
+          <RefreshCwIcon />
+          {t("git.refresh")}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => copyText(fullPath(target.path))}>
+          <CopyIcon />
+          {t("files.copyPath")}
+        </ContextMenuItem>
+        {target.path && (
+          <ContextMenuItem onClick={() => copyText(target.path)}>
+            <CopyIcon />
+            {t("files.copyRelativePath")}
+          </ContextMenuItem>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 
   return (
@@ -207,7 +321,7 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
           {root || t("files.root")}
           {active !== undefined && <span className="text-muted-foreground font-normal"> / {active}</span>}
         </span>
-        <Button size="icon-sm" variant="ghost" aria-label={t("git.refresh")} title={t("git.refresh")} disabled={refreshing} onClick={refresh}>
+        <Button size="icon-sm" variant="ghost" aria-label={t("git.refresh")} title={t("git.refresh")} disabled={refreshing} onClick={() => refresh()}>
           {refreshing ? <Spinner /> : <RefreshCwIcon />}
         </Button>
         <DropdownMenu>
@@ -221,7 +335,7 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
             </DropdownMenuItem>
             <DropdownMenuItem disabled={active === undefined} onClick={() => active && copyText(active)}>
               <CopyIcon />
-              {t("files.copyPath")}
+              {t("files.copyRelativePath")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -296,6 +410,43 @@ export function FilesPanel({ link, threadId, root, onClose, onDirty: onAnyDirty,
           leaving?.();
           setLeaving(undefined);
         }}
+      />
+    </div>
+  );
+}
+
+/** The name of a new file or folder, typed in the tree where it goes: Enter or leaving makes it, Escape lets it go. */
+function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; style: { paddingLeft: number }; /** Makes it; false when that failed, to leave the name to fix. */ onCreate: (name: string) => Promise<boolean>; onCancel: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState("");
+  const busy = useRef(false);
+  const submit = () => {
+    const n = name.trim();
+    if (!n) return onCancel();
+    if (busy.current) return;
+    busy.current = true;
+    void onCreate(n).finally(() => (busy.current = false));
+  };
+  return (
+    <div className="flex items-center gap-1 py-0.5 pr-2" style={style}>
+      <span className="size-4 shrink-0" />
+      {folder ? <FolderIcon className="text-muted-foreground size-4 shrink-0" /> : <FileIcon className="text-muted-foreground size-4 shrink-0" />}
+      <input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={submit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submit();
+          } else if (e.key === "Escape") {
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+        aria-label={folder ? t("files.newFolderName") : t("files.newFileName")}
+        className="bg-background focus-visible:ring-ring min-w-0 flex-1 rounded-sm border px-1 outline-none focus-visible:ring-1"
       />
     </div>
   );
