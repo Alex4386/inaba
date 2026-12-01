@@ -104,6 +104,12 @@ public struct Inaba: Sendable {
         try await Inaba(server: server, token: nil).auth.getConfig(request: Inaba_V1_GetConfigRequest()).value()
     }
 
+    /// Whether the server signs apps in on its own page (AppSignIn). Neither GetConfig nor its version says,
+    /// so it is asked: a server from before ExchangeAppCode answers unimplemented, a newer one turns the empty code down.
+    public static func signsInApps(server: URL) async -> Bool {
+        await Inaba(server: server, token: nil).auth.exchangeAppCode(request: Inaba_V1_ExchangeAppCodeRequest()).code != .unimplemented
+    }
+
     /// Signs in with an API token made in the web UI: for a server that signs in by passkey.
     public static func signIn(server: URL, token: String) async throws -> (Inaba, Inaba_V1_User) {
         try await signIn(server: server, token: token, tokenID: nil)

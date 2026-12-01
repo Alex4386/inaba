@@ -107,6 +107,10 @@ struct SignInView: View {
         Task {
             defer { busy = false }
             do {
+                if let why = try await session.whyNot(server: server) {
+                    error = why
+                    return
+                }
                 try await session.signIn(server: server) { url, scheme in
                     try await webAuthenticationSession.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .shared)
                 }

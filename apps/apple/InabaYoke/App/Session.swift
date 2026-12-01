@@ -52,6 +52,15 @@ final class Session {
         return try? await Inaba.config(server: url)
     }
 
+    /// Why yoke cannot sign in to the server yet, before its sign-in page opens; nil when it can.
+    func whyNot(server: String) async throws -> String? {
+        let url = try Self.serverURL(server)
+        guard let config = await config(server: server) else { return String(localized: "Can't reach that server.") }
+        guard await Inaba.signsInApps(server: url) else { return String(localized: "This server is too old for yoke. Update it first.") }
+        if config.needsOnboarding { return String(localized: "This server has no account yet. Open the setup link in its log to create the first one.") }
+        return nil
+    }
+
     /// The name this device's API token is listed by in the web UI. iOS gives apps the model, not the
     /// name the person gave the device, so the day it was made tells two iPhones apart.
     static var device: String {
