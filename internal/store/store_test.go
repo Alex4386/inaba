@@ -45,7 +45,7 @@ func TestChangesFromAnotherProcessAreSeen(t *testing.T) {
 	}
 
 	// A password change signs the account out but keeps its API tokens.
-	if err := cli.SetPassword("ann", "pw2"); err != nil {
+	if _, err := cli.SetPassword("ann", "pw2"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := server.LookupToken(session); !errors.Is(err, ErrNotFound) {

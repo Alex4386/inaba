@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -9,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
+	"github.com/Alex4386/inaba/internal/tunnel"
 )
 
 func newSignInServer(t *testing.T) (*Server, *httptest.Server, *store.User) {
@@ -110,5 +113,157 @@ func TestSignInsSlideWhileInUse(t *testing.T) {
 	time.Sleep(5 * time.Millisecond)
 	if code, _ := whoAmI(t, srv, gone, true); code != http.StatusUnauthorized {
 		t.Fatalf("an expired sign-in: %d", code)
+	}
+}
+
+// connectFakeHost connects a shared host whose every call streams until the caller goes, and
+// answers its id.
+func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) string {
+	t.Helper()
+	h, secret, err := s.store.AddHost("h", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := tunnel.Dial(context.Background(), srv.URL, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	for !s.answers(h.ID) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return h.ID
+}
+
+// openStream starts a call through the relay and answers a channel closed once it ends.
+func openStream(t *testing.T, srv *httptest.Server, hostID, secret string) <-chan struct{} {
+	t.Helper()
+	req, _ := http.NewRequest("POST", srv.URL+"/hosts/"+hostID+"/inaba.v1.ThreadService/Subscribe", strings.NewReader("{}"))
+	req.Header.Set("Authorization", "Bearer "+secret)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 {
+		t.Fatalf("open a stream: %v %v", res, err)
+	}
+	ended := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+		close(ended)
+	}()
+	return ended
+}
+
+func ends(t *testing.T, ended <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("%s: the open stream went on", what)
+	}
+}
+
+func goesOn(t *testing.T, ended <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-ended:
+		t.Fatalf("%s: a stream of another sign-in ended", what)
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+var trusted = context.WithValue(context.Background(), trustedKey{}, true)
+
+// Streams through the relay are signed in once, as they open; revoking their token, signing out,
+// a new password or deleting the account ends them then, not when they next reconnect.
+func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
+	s, srv, u := newSignInServer(t)
+	hostID := connectFakeHost(t, s, srv)
+	newToken := func(kind, owner string) (*store.Token, string) {
+		tok, secret, err := s.store.NewToken(kind, owner, "t", time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok, secret
+	}
+
+	// Revoking a token ends its streams and only its.
+	revoked, revokedSecret := newToken(store.KindAPI, u.ID)
+	_, otherSecret := newToken(store.KindAPI, u.ID)
+	gone, other := openStream(t, srv, hostID, revokedSecret), openStream(t, srv, hostID, otherSecret)
+	if _, err := s.RevokeToken(as(u), &inabav1.RevokeTokenRequest{Id: revoked.ID}); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, gone, "a revoked token")
+	goesOn(t, other, "a revoked token")
+
+	// Signing out ends the browser's.
+	_, session := newToken(store.KindSession, u.ID)
+	signedIn := openStream(t, srv, hostID, session)
+	if code, _ := postJSON(t, http.DefaultClient, srv.URL+"/v1/auth/logout", session, nil); code != 200 {
+		t.Fatalf("logout: %d", code)
+	}
+	ends(t, signedIn, "signing out")
+
+	// A new password, set by the account or an administrator, ends its browser sign-ins.
+	for _, c := range []struct {
+		what   string
+		change func() error
+	}{
+		{"a new password", func() error {
+			_, err := s.ChangePassword(as(u), &inabav1.ChangePasswordRequest{CurrentPassword: "pw", NewPassword: "new-password"})
+			return err
+		}},
+		{"a password an administrator set", func() error {
+			_, err := (admin{s}).SetPassword(trusted, &inabav1.SetPasswordRequest{User: "erin", Password: "newer-password"})
+			return err
+		}},
+	} {
+		what, change := c.what, c.change
+		_, session := newToken(store.KindSession, u.ID)
+		elsewhere := openStream(t, srv, hostID, session)
+		if err := change(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		ends(t, elsewhere, what)
+	}
+	goesOn(t, other, "a new password")
+
+	// Deleting the account ends every one of its streams, and no one else's.
+	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
+	_, annSecret := newToken(store.KindAPI, ann.ID)
+	annStream := openStream(t, srv, hostID, annSecret)
+	if _, err := (admin{s}).DeleteUser(trusted, &inabav1.DeleteUserRequest{User: "erin"}); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, other, "a deleted account")
+	goesOn(t, annStream, "a deleted account")
+}
+
+// A call is cut as its sign-in runs out, unless the sign-in slid on in the meantime.
+func TestAnExpiringSignInEndsItsCalls(t *testing.T) {
+	s, _, u := newSignInServer(t)
+	tok, _, err := s.store.NewToken(store.KindSession, u.ID, "", 200*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer s.track(ctx, tok, cancel)()
+	// Used elsewhere meanwhile: the call goes on past the expiry it started with.
+	if _, err := s.store.ExtendToken(tok.ID, 600*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if ctx.Err() != nil {
+		t.Fatal("a call was cut although its sign-in slid on")
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("a call went on past its sign-in's expiry")
 	}
 }

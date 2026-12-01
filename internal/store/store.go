@@ -320,25 +320,28 @@ func (s *Store) SetAccess(ref string, admin bool, permissions []string) (*User, 
 	})
 }
 
-// SetPassword changes a password account's password and signs it out everywhere.
-func (s *Store) SetPassword(ref, password string) error {
+// SetPassword changes a password account's password and signs it out everywhere, answering
+// the sign-ins it ended.
+func (s *Store) SetPassword(ref, password string) (ended []string, err error) {
 	u, err := s.FindUser(ref)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if u.PasswordHash == "" {
-		return ErrNotFound
+		return nil, ErrNotFound
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(u).Update("password_hash", string(hash)).Error; err != nil {
 			return err
 		}
-		return tx.Where("kind = ? AND owner = ?", KindSession, u.ID).Delete(&Token{}).Error
+		ended, err = deleteTokens(tx, "kind = ? AND owner = ?", KindSession, u.ID)
+		return err
 	})
+	return ended, err
 }
 
 // OIDCUser returns the account for an OIDC identity, creating it on first sign-in.
@@ -430,6 +433,21 @@ func (s *Store) LookupToken(secret string) (*Token, error) {
 		return nil, ErrNotFound
 	}
 	return first[Token](s.db.Where("hash = ? AND (expires_at IS NULL OR expires_at > ?)", hashSecret(secret), time.Now()))
+}
+
+// Token returns the token with an id, expired or not.
+func (s *Store) Token(id string) (*Token, error) {
+	return first[Token](s.db.Where("id = ?", id))
+}
+
+// deleteTokens removes the tokens matching a query and answers their ids, for what has to
+// end with them.
+func deleteTokens(tx *gorm.DB, query string, args ...any) ([]string, error) {
+	var ids []string
+	if err := tx.Model(&Token{}).Where(query, args...).Pluck("id", &ids).Error; err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return ids, tx.Where("id IN ?", ids).Delete(&Token{}).Error
 }
 
 // ExtendToken moves a token's expiry to ttl from now and returns it.
@@ -679,18 +697,20 @@ func (s *Store) UpdateUser(id string, changes map[string]any) (*User, error) {
 }
 
 // ChangePassword sets a new password and ends every other browser sign-in of the
-// account, keeping the one given.
-func (s *Store) ChangePassword(userID, password, keepTokenID string) error {
+// account, keeping the one given; it answers the sign-ins it ended.
+func (s *Store) ChangePassword(userID, password, keepTokenID string) (ended []string, err error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&User{}).Where("id = ?", userID).Update("password_hash", string(hash)).Error; err != nil {
 			return err
 		}
-		return tx.Where("kind = ? AND owner = ? AND id <> ?", KindSession, userID, keepTokenID).Delete(&Token{}).Error
+		ended, err = deleteTokens(tx, "kind = ? AND owner = ? AND id <> ?", KindSession, userID, keepTokenID)
+		return err
 	})
+	return ended, err
 }
 
 func (s *Store) Passkeys(userID string) ([]Passkey, error) {

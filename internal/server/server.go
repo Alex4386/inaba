@@ -129,6 +129,9 @@ type Server struct {
 	totpSteps map[string]int64
 	// frameHeaders are the headers the web UI is served with to say who may frame it.
 	frameHeaders map[string]string
+	// calls are the signed-in requests under way, so ending a sign-in ends them too.
+	callsMu sync.Mutex
+	calls   map[*openCall]struct{}
 }
 
 // link is a connected host.
@@ -416,7 +419,9 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 				}
 			}
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, &principal{user: u, token: t})))
+		ctx, cancel := context.WithCancel(r.Context())
+		defer s.track(ctx, t, cancel)()
+		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, ctxKey{}, &principal{user: u, token: t})))
 	})
 }
 
@@ -587,6 +592,7 @@ func (s *Server) deleteToken(id, owner string) error {
 	if err != nil {
 		return internal("could not save the change", err)
 	}
+	s.endSignIns("", id)
 	return nil
 }
 

@@ -137,13 +137,14 @@ func (a admin) SetPassword(ctx context.Context, req *inabav1.SetPasswordRequest)
 	if err := checkPassword(req.Password); err != nil {
 		return nil, err
 	}
-	err := a.s.store.SetPassword(req.User, req.Password)
+	ended, err := a.s.store.SetPassword(req.User, req.Password)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, "no password account "+req.User)
 	}
 	if err != nil {
 		return nil, internal("could not save the password", err)
 	}
+	a.s.endSignIns("", ended...)
 	return &inabav1.SetPasswordResponse{}, nil
 }
 
@@ -151,9 +152,14 @@ func (a admin) DeleteUser(ctx context.Context, req *inabav1.DeleteUserRequest) (
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	if err := a.s.store.DeleteUser(req.User); err != nil {
+	u, err := a.s.store.FindUser(req.User)
+	if err != nil {
 		return nil, accountError(err, req.User)
 	}
+	if err := a.s.store.DeleteUser(u.ID); err != nil {
+		return nil, accountError(err, req.User)
+	}
+	a.s.endSignIns(u.ID)
 	return &inabav1.DeleteUserResponse{}, nil
 }
 

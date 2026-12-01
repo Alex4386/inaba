@@ -71,6 +71,7 @@ func (a admin) EndUserSessions(ctx context.Context, req *inabav1.EndUserSessions
 		if err := a.s.store.DeleteToken(t.ID, u.ID); err != nil {
 			return nil, internal("could not sign the account out", err)
 		}
+		a.s.endSignIns("", t.ID)
 	}
 	return &inabav1.EndUserSessionsResponse{}, nil
 }
