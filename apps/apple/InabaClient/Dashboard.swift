@@ -23,7 +23,7 @@ struct DashboardView: View {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
         }
-        .onDisappear { NSApp.setActivationPolicy(.accessory) }
+        .onDisappear { leaveDock() }
         .task { await tools.watch() }
         .task { await host.loadModules() }
     }
@@ -108,6 +108,14 @@ struct DashboardView: View {
     private func show(_ id: String) {
         openWindow(id: id)
         NSApp.activate()
+    }
+}
+
+/// The menu bar alone once the last of the app's windows closes; one still open (the setup, the
+/// dashboard, Settings) keeps it in the Dock. Looked at once the closing window has gone.
+@MainActor func leaveDock() {
+    DispatchQueue.main.async {
+        if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) { NSApp.setActivationPolicy(.accessory) }
     }
 }
 

@@ -19,6 +19,8 @@ struct SettingsView: View {
         .environment(settings)
         // What the host has set, read again whenever it comes up: here or the CLI's.
         .task(id: host.status.state == .running) { await settings.load() }
+        // Open with the setup or the dashboard, it keeps the app in the Dock after they close: until it closes too.
+        .onDisappear { leaveDock() }
     }
 }
 

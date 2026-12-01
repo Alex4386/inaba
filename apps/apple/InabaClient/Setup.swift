@@ -52,11 +52,18 @@ struct SetupView: View {
         }
         .frame(width: 680, height: 600)
         .background(Color(nsColor: .windowBackgroundColor))
+        // A window to switch back to, as the dashboard is: in the Dock and ⌘-Tab while it is open.
         .onAppear {
             steps = Setup.steps(host)
             at = 0
             host.signInAgain = false
+            NSApp.setActivationPolicy(.regular)
             NSApp.activate()
+        }
+        // Closed is dismissed, as Done is: it does not open by itself again.
+        .onDisappear {
+            Setup.done = true
+            leaveDock()
         }
         // Asked from Settings while the setup is open already: it starts over at signing in.
         .onChange(of: host.signInAgain) {
@@ -65,7 +72,11 @@ struct SetupView: View {
             at = 0
             host.signInAgain = false
         }
-        .onChange(of: host.signIns) { if step == .signIn { advance(after: 0.8) } }
+        .onChange(of: host.signIns) {
+            // Approved on the server, maybe from another device: back in front to carry on.
+            NSApp.activate()
+            if step == .signIn { advance(after: 0.8) }
+        }
         .onChange(of: host.status.signedOut) {
             // The host says it is signed out only once it has tried, maybe after the setup opened.
             if host.status.signedOut, !steps.contains(.signIn) { steps.insert(.signIn, at: min(at + 1, steps.count - 1)) }
