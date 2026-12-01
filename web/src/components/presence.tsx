@@ -195,7 +195,7 @@ export function WatchingBanner({ driver, holder, onTake }: { driver?: string; /*
     <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3">
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-100/95 py-1 pr-1 pl-3 text-sm text-amber-950 shadow-sm dark:bg-amber-950/90 dark:text-amber-100">
         <EyeIcon className="size-4 shrink-0" />
-        <span className="py-0.5">{!driver ? t("drive.bannerFree") : holder ? t("drive.bannerOther", { name: holder.name }) : t("drive.bannerOwnTab")}</span>
+        <span className="py-0.5">{!driver ? t("drive.bannerFree") : holder ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
         {onTake && (
           <Button size="xs" variant="outline" className="border-amber-500/50 bg-transparent" onClick={onTake}>
             {t(driver ? "drive.take" : "drive.claim")}
