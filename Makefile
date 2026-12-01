@@ -38,17 +38,22 @@ libinaba:
 
 # libinaba's yoke subset (cmd/libinaba/libinaba.yoke.h, built with -tags yoke), for yoke and its notification
 # extension: build/LibinabaYoke.xcframework, for iPhone and iPad, the Simulator, Mac Catalyst, and this Mac for
-# InabaKit's tests. arm64 only: yoke's targets leave the Simulator's x86_64 out. IOS_MIN is InabaYoke's
+# InabaKit's tests. Mac Catalyst is arm64 and x86_64, as an archive for the Mac App Store is built for both;
+# the rest arm64 only: yoke's targets leave the Simulator's x86_64 out. IOS_MIN is InabaYoke's
 # deployment target, and Package.swift's iOS platform.
 IOS_MIN = 18.0
-# yoke_slice builds one: its folder, GOOS (Catalyst runs on macOS's kernel, so darwin), the SDK, clang's target.
-yoke_slice = CGO_ENABLED=1 GOOS=$(2) GOARCH=arm64 CC="$$(xcrun --sdk $(3) -f clang) -isysroot $$(xcrun --sdk $(3) --show-sdk-path) -target $(4)" \
+# yoke_slice builds one: its folder, GOOS (Catalyst runs on macOS's kernel, so darwin), the SDK, clang's target,
+# and GOARCH (arm64 unless given).
+yoke_slice = CGO_ENABLED=1 GOOS=$(2) GOARCH=$(or $(5),arm64) CC="$$(xcrun --sdk $(3) -f clang) -isysroot $$(xcrun --sdk $(3) --show-sdk-path) -target $(4)" \
 	go build -tags yoke -trimpath -buildmode=c-archive -o build/yoke/$(1)/libinaba-yoke.a ./cmd/libinaba
 libinaba-yoke:
 	rm -rf build/yoke build/LibinabaYoke.xcframework
 	$(call yoke_slice,ios,ios,iphoneos,arm64-apple-ios$(IOS_MIN))
 	$(call yoke_slice,simulator,ios,iphonesimulator,arm64-apple-ios$(IOS_MIN)-simulator)
-	$(call yoke_slice,catalyst,darwin,macosx,arm64-apple-ios$(IOS_MIN)-macabi)
+	$(call yoke_slice,catalyst-arm64,darwin,macosx,arm64-apple-ios$(IOS_MIN)-macabi)
+	$(call yoke_slice,catalyst-x86_64,darwin,macosx,x86_64-apple-ios$(IOS_MIN)-macabi,amd64)
+	mkdir -p build/yoke/catalyst
+	lipo -create build/yoke/catalyst-arm64/libinaba-yoke.a build/yoke/catalyst-x86_64/libinaba-yoke.a -output build/yoke/catalyst/libinaba-yoke.a
 	$(call yoke_slice,macos,darwin,macosx,arm64-apple-macos$(MACOS_MIN))
 	mkdir -p build/yoke/include
 	cp cmd/libinaba/libinaba.yoke.h build/yoke/include/
