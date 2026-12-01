@@ -340,10 +340,38 @@ func (s *service) entry(threadID, rel string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(parent, filepath.Base(rel))
-	if underGit(rel, path) {
+	if underGit(rel, path) || isGit(parent, filepath.Base(rel)) {
 		return "", connect.NewError(connect.CodeInvalidArgument, "files under .git are not changed from here")
 	}
 	return path, nil
+}
+
+// isGit is whether name in folder is .git by another name: Windows drops a trailing dot or
+// space, so .git. is .git there, and takes a short name such as GIT~1 for it.
+func isGit(folder, name string) bool {
+	if strings.EqualFold(strings.TrimRight(name, ". "), ".git") {
+		return true
+	}
+	git, err := os.Lstat(filepath.Join(folder, ".git"))
+	if err != nil {
+		return false
+	}
+	it, err := os.Lstat(filepath.Join(folder, name))
+	return err == nil && os.SameFile(git, it)
+}
+
+// holdsGit is whether a folder has a .git somewhere in it, a repository's history that may
+// not be anywhere else. WalkDir does not follow links, so only what is in the folder counts.
+func holdsGit(dir string) bool {
+	found := false
+	filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && strings.EqualFold(d.Name(), ".git") {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) (*inabav1.DeleteFileResponse, error) {
@@ -351,8 +379,13 @@ func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.Lstat(path); err != nil {
+	info, err := os.Lstat(path)
+	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, req.Path+" does not exist in the thread's folder")
+	}
+	// ListFolder hides .git, so nothing would warn that a nested clone or submodule goes with it.
+	if info.IsDir() && holdsGit(path) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, req.Path+" holds a git repository, which is not deleted from here")
 	}
 	// RemoveAll removes a link itself, and never goes through links inside a folder.
 	if err := os.RemoveAll(path); err != nil {
@@ -389,9 +422,11 @@ func (s *service) RenameFile(_ context.Context, req *inabav1.RenameFileRequest) 
 	return &inabav1.RenameFileResponse{}, nil
 }
 
-// renameChecked is renameNoReplace where the system has no rename that refuses to replace.
-// shortcut: something made at to between the check and the rename is replaced; on Windows,
-// MoveFileEx without MOVEFILE_REPLACE_EXISTING would close that, if it comes to matter.
+// renameChecked is renameNoReplace where the system or file system has no rename that refuses
+// to replace: Windows, and on macOS or Linux a file system without one, such as a network share.
+// shortcut: something made at to between the check and the rename is replaced; MoveFileEx without
+// MOVEFILE_REPLACE_EXISTING on Windows, or os.Link then os.Remove for a file elsewhere, would close
+// that, if it comes to matter.
 func renameChecked(from, to string) error {
 	if _, err := os.Lstat(to); err == nil {
 		return fs.ErrExist

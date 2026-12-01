@@ -46,7 +46,8 @@ public protocol Inaba_V1_FileServiceClientInterface: Sendable {
 
     /// Deletes a file, or a folder with everything in it, from the thread's folder, for
     /// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
-    /// points at. Never the thread's folder itself, nor anything under .git.
+    /// points at. Never the thread's folder itself, nor anything under .git, nor a folder
+    /// holding a .git, such as a clone or a submodule (FAILED_PRECONDITION).
     @available(iOS 13, *)
     func `deleteFile`(request: Inaba_V1_DeleteFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteFileResponse>
 

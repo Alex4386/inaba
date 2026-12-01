@@ -172,7 +172,11 @@ func TestDeleteAndRenameStayInsideTheThreadsFolder(t *testing.T) {
 		return os.IsNotExist(err)
 	}
 
-	refused := []string{"", ".", "box/..", "src/.git", "src/.GIT/HEAD", "../" + filepath.Base(outside) + "/secret", filepath.Join(outside, "secret"), "away/secret"}
+	refused := []string{"", ".", "box/..", "src/.git", "src/.GIT/HEAD", "src/.git.", "src/.git ", "../" + filepath.Base(outside) + "/secret", filepath.Join(outside, "secret"), "away/secret"}
+	if runtime.GOOS == "windows" {
+		// .git's short name, where the volume makes short names.
+		refused = append(refused, "src/GIT~1")
+	}
 	for _, path := range refused {
 		if err := del(path); err == nil {
 			t.Errorf("deleted %s", path)
@@ -226,6 +230,9 @@ func TestDeleteAndRenameStayInsideTheThreadsFolder(t *testing.T) {
 	}
 	if err := del("box"); err != nil || !gone("box") {
 		t.Fatalf("delete a folder: %v", err)
+	}
+	if err := del("src"); connect.CodeOf(err) != connect.CodeFailedPrecondition || gone("src/.git/HEAD") {
+		t.Fatalf("deleting a folder holding a repository: %v", err)
 	}
 	if err := del("box"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deleting what is not there: %v", err)
