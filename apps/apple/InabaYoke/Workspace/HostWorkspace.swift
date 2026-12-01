@@ -57,9 +57,10 @@ final class HostWorkspace {
     /// tab does. Answers nil when presence could not be reached.
     @discardableResult
     func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, ask: Ask? = nil) async -> Inaba_V1_HeartbeatResponse? {
-        last = (client, me, stealth)
-        // An answer to a beat sent before the latest take or hand-over is older than that one's, and would undo it.
-        if ask != nil { asks += 1 }
+        // An answer to a beat sent before the latest take or hand-over, or before the window moved to another thread,
+        // is older than that one's, and would undo it.
+        if ask != nil || thread != last?.thread { asks += 1 }
+        last = (client, thread, me, stealth)
         let asked = asks
         let from = seat?.thread == thread ? seat?.driver ?? "" : ""
         guard let r = await heartbeat(client: client, thread: thread, visible: visible, stealth: stealth, ask: ask, from: from) else { return nil }
@@ -95,8 +96,8 @@ final class HostWorkspace {
     }
 
     /// The window's last heartbeat, for asking of the seat of its thread.
-    private var last: (client: String, me: String?, stealth: Bool)?
-    /// Counts takes and hand-overs, so an answer to a beat sent before one is not applied after it.
+    private var last: (client: String, thread: String, me: String?, stealth: Bool)?
+    /// Counts takes, hand-overs and moves to another thread, so an answer to a beat sent before one is not applied after it.
     private var asks = 0
 
     /// Asks of the seat of the thread the window is on, as ask says; a take only where that is allowed
