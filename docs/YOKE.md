@@ -62,8 +62,17 @@ Before submitting, outside the code:
 3. **A demo server for review**: public HTTPS, up for the whole review, with a password account (no
    two-step code) that has a host always online and a few threads.
 4. **App Store Connect**: privacy policy URL (`docs/YOKE-PRIVACY.md` on GitHub), support URL (the
-   issues), App Privacy "Data Not Collected", screenshots for iPhone 6.9" and iPad 13" taken signed in to
+   issues), App Privacy "Data Not Collected" (see below), screenshots for iPhone 6.9" and iPad 13" taken signed in to
    the demo server, a Store name (such as "yoke for inaba"; the home screen says yoke).
+   **Why "Data Not Collected" holds, and when it stops holding.** Apple counts data as collected when it
+   leaves the device so that the developer (or a partner) can reach it beyond answering the request.
+   yoke's data does leave the device, but only for the server the user enters, which the user or their
+   organization runs on their own machines; the developer has no server in the path and cannot reach it.
+   That stops being true the day the developer runs an inaba server people sign in to (a hosted one, or
+   anything yoke sends to by default, crash reporting or analytics included): then the labels must list
+   what that server keeps, at least Name and Email Address (from single sign-on), User ID, and User
+   Content (prompts, code, files), and the privacy manifest's NSPrivacyCollectedDataTypes with them. The
+   demo server for review does not count: it holds only the reviewer's demo account.
 5. **Review notes**, along these lines:
 
    > yoke is a client for inaba, a self-hosted server that runs coding agents on the user's own

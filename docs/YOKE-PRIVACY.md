@@ -11,8 +11,10 @@ Its developer receives nothing from it.
 ## What yoke sends, and where
 
 Only to the inaba server whose address you enter, and only what using it takes: your sign-in, and the
-requests that show and drive your hosts and threads there. That server is yours or your organization's.
-What it keeps, and for how long, is up to whoever runs it.
+requests that show and drive your hosts and threads there, including what you write to your agents and
+what they answer. That server is run by you or your organization, on your own machines; yoke's developer
+does not run it and cannot see what it holds. What it keeps, and for how long, is up to whoever runs it:
+ask them for their own policy.
 
 ## What yoke keeps on your device
 
