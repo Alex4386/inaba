@@ -146,6 +146,10 @@ struct ThoughtRow: View {
         }
         .contentShape(.rect)
         .onTapGesture { open.toggle() }
+        // Opened when what is found is in it, so a match past the fourth line is not counted unseen.
+        .onChange(of: find, initial: true) { _, q in
+            if !ThreadText.matches(of: q.trimmingCharacters(in: .whitespaces), in: text).isEmpty { open = true }
+        }
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(open ? Text("Shows less") : Text("Shows all of it"))
     }

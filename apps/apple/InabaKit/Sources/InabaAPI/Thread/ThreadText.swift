@@ -28,12 +28,13 @@ public enum ThreadText {
         return out
     }
 
-    /// The text of an item a reader can find: what was said, and what the tools did.
+    /// The text of an item a reader can find: what was said, and what the tools did. A tool's input and output
+    /// are left out, as its row keeps them folded away; as on the web, only what is drawn is counted.
     public static func searchable(_ item: ThreadLog.Item) -> [String] {
         switch item {
         case .user(let u): [u.text]
         case .assistant(let text, _, _), .thought(let text, _), .error(let text, _): [text]
-        case .tool(let t): [t.title, t.input, t.output]
+        case .tool(let t): [t.title]
         case .notice(_, let title, let description): [title, description]
         case .permission(let p): [p.title]
         case .form(let f): [f.message]
