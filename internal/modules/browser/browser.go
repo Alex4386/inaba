@@ -307,7 +307,7 @@ func (s *service) chrome() (string, error) {
 	if bin := cmp.Or(set, os.Getenv("INABA_BROWSER")); bin != "" {
 		return bin, nil
 	}
-	if bin, ok := launcher.LookPath(); ok {
+	if bin, ok := LookPath(); ok {
 		return bin, nil
 	}
 	return "", connect.NewError(connect.CodeFailedPrecondition, "no Chrome or Chromium found on this host; install one, or set its path in the browser module's settings")

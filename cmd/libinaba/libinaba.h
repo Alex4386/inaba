@@ -61,6 +61,10 @@ void inaba_desktop_reply(uint64_t call, const uint8_t *data, size_t len, const c
 // The bytes are read before this returns and not kept. timestamp_ns is the capture time.
 void inaba_desktop_frame(uint32_t display_id, const uint8_t *data, size_t len, uint32_t width, uint32_t height, uint32_t stride, uint64_t timestamp_ns);
 
+// The browser the host runs when none is set, found as the host finds it; answers its path as
+// UTF-8 (no message), empty when there is none. It does not need the host running.
+int32_t inaba_browser(uint8_t **out, size_t *out_len);
+
 #endif // LIBINABA_BUILDING
 
 #ifdef __cplusplus

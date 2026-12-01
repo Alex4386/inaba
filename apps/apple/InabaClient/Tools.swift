@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import InabaBridge
 import SwiftUI
 
 /// What the host's agents and modules run on, which the app sets up when the Mac lacks it:
@@ -82,6 +83,12 @@ final class Tools {
     /// (Homebrew, Apple's installer), it shows.
     func watch() async {
         while !Task.isCancelled {
+            // Once it runs, the host says which browser it uses; with its browser module off it serves no answer.
+            let host = Host.shared
+            hostChrome = host.status.state == .running
+                ? (try? await host.rpc("/inaba.v1.BrowserService/GetBrowserSettings", Inaba_V1_GetBrowserSettingsRequest(), as: Inaba_V1_BrowserSettings.self))
+                    .flatMap { $0.chromeInUse.isEmpty ? nil : $0.chromeInUse }
+                : nil
             refresh()
             try? await Task.sleep(for: .seconds(2))
         }
@@ -90,7 +97,7 @@ final class Tools {
     func refresh() {
         let path = (getenv("PATH").map { String(cString: $0) } ?? "").split(separator: ":").map(String.init)
         let node = (path + [ourNode.path]).map { "\($0)/node" }.first { FileManager.default.isExecutableFile(atPath: $0) }
-        let chrome = systemChrome() ?? (FileManager.default.isExecutableFile(atPath: ourChrome.path) ? ourChrome.path : nil)
+        let chrome = hostChrome ?? systemChrome() ?? (FileManager.default.isExecutableFile(atPath: ourChrome.path) ? ourChrome.path : nil)
         // /usr/bin/git is there either way: a stub that asks for the tools until they are installed.
         let git = run("/usr/bin/xcode-select", ["-p"], timeout: 5).map { _ in "/usr/bin/git" }
         let next = [
@@ -104,11 +111,16 @@ final class Tools {
         if next.map(\.path) != items.map(\.path) || items.isEmpty { items = next }
     }
 
+    /// The browser the running host uses, a path set in its settings included; nil while it does not say.
+    @ObservationIgnored private var hostChrome: String?
+
+    /// The Mac's own browser, as the host looks for it (libinaba), so the two never disagree.
     private func systemChrome() -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let apps = ["Google Chrome.app/Contents/MacOS/Google Chrome", "Chromium.app/Contents/MacOS/Chromium",
-                    "Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary"]
-        return apps.flatMap { ["/Applications/\($0)", "\(home)/Applications/\($0)"] }.first { FileManager.default.isExecutableFile(atPath: $0) }
+        var out: UnsafeMutablePointer<UInt8>? = nil
+        var n = 0
+        _ = inaba_browser(&out, &n)
+        defer { inaba_free(out) }
+        return out.map { String(decoding: UnsafeBufferPointer(start: $0, count: n), as: UTF8.self) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     // MARK: Installing
