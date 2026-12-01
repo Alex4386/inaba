@@ -1,0 +1,102 @@
+# yoke: notes for whoever works on it
+
+How yoke behaves and what shipping it takes, as it was when this was written. **It may be out of
+date: the source comes first** (`apps/apple/InabaYoke`, `apps/apple/InabaKit`, and the server's
+`proto/inaba`). If you find it wrong, or your change makes it wrong, fix it here. The page for
+people is [docs/YOKE.md](../YOKE.md).
+
+Swift doesn't run on Android, so an Android yoke can't share the Swift code. What every yoke shares
+is the rules below, so they behave the same and nobody reverse-engineers the other one.
+
+## The rules
+
+The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
+
+- **API**: everything comes from `proto/inaba`. Each platform generates its code with `make gen`
+  (Swift lands in `apps/apple/InabaKit`). Calls are Connect in the binary format, as the web UI's:
+  the server's own services at its address, a host's at `/hosts/{host_id}`.
+- **Credential**: one API token per device, sent as `Authorization: Bearer <secret>`, kept in the
+  platform's safe (iOS: the Keychain). Never the password. It's named like
+  `yoke on iPhone, Dec 1, 2026` (`Session.device`), so it can be found and revoked under API tokens
+  in the web UI. If the server stops knowing it (`unauthenticated`), the app signs out.
+- **Signing in**, depending on what the server's `GetConfig` says it has:
+  - **Name and password**: `Login`, then `CreateToken`, then `Logout`, so the password's session
+    doesn't outlive the token's creation. `failed_precondition` means the account has two-step
+    sign-in: ask for the code (`totp_code`).
+  - **Single sign-on**, when `oidc_enabled`: the native app way (RFC 8252, with PKCE). Open
+    `/auth/oidc/login?app=<base64url SHA-256 of a verifier>` in the system's sign-in browser
+    (ASWebAuthenticationSession on iOS, Custom Tabs on Android). It comes back to
+    `me.alex4386.inaba://oidc-callback` with `?code=` (good once, for two minutes) or `?error=`. The code and
+    the verifier go to `ExchangeAppCode` for a token. A caught code is worthless without the verifier.
+  - **An API token** made in the web UI, for passkey accounts.
+- **Server address**: whatever is typed or pasted. No scheme means `https://`, and anything from
+  `/ui` on is cut, so a whole page address works. Plain http only on the local network.
+- **Layout**: hosts, then a host's threads, then a thread. Three columns when the screen is wide
+  (iPad, Mac, tablets, foldables), a stack when it isn't. Each platform dresses it its own way
+  (Apple's HIG, Material 3).
+- **Notifications**: when the server forwards them (`push.relay.enable`), through the push relay the
+  build names (`YokePushRelay` in Info.plist, `internal/pushrelay`). The relay sees a sealed handle
+  and a sealed notification only; the notification extension opens it on the device.
+
+## iOS and the Mac
+
+One target, InabaYoke, for iPhone, iPad and the Mac (Mac Catalyst, sandboxed for the Mac App
+Store). The code is split by feature, as an Android app splits its packages: `App`, `SignIn`,
+`Hosts`, `Threads`, `Workspace`, `Files`, `Git`, `HostSettings`, `Settings`, `Account`, `Admin`.
+Business logic shared with the Go side should go through libinaba's yoke subset, not a Swift copy;
+the subset has not landed yet, and the copies left (`validBranchName`, the diff parsing in
+`Diff.swift`) move there once it does.
+
+## Shipping it to the App Store
+
+Already in the app:
+
+- A privacy manifest that says nothing is tracked or collected, and that it uses UserDefaults
+  (the last server, its token id, and settings).
+- "No fancy crypto" for export compliance: HTTPS and the system's own crypto.
+- The [privacy policy](../YOKE-PRIVACY.md) and support links, under Account and below the sign-in.
+- English, Korean, Japanese and Chinese (both scripts).
+- Dynamic Type, VoiceOver, and the iPad and Mac things: every orientation, windows, and the
+  system's shortcuts (⌘N a new window, ⌘, Settings, ⌘R Refresh, ⇧⌘N a new thread).
+
+What's left, mostly not code:
+
+1. **Signing and TestFlight.** Every `v*` tag uploads yoke to TestFlight (the `testflight` job in
+   [release.yml](../../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build
+   number is the run number, so it always goes up. Sending it to review is by hand, from a
+   TestFlight build. It wants, once:
+   - `me.alex4386.inaba.yoke` and `me.alex4386.inaba.yoke.notifications` registered, and an App
+     Store Connect record for the app
+   - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
+     `IOS_CERT_PASSWORD`
+   - **App Store** provisioning profiles for the app and its notification extension, in
+     `IOS_PROFILE` and `IOS_NOTIFICATIONS_PROFILE` (base64). They expire after a year
+   - the App Store Connect key (`NOTARY_*`) does the upload; the Developer role is enough
+
+   Without the certificate the job skips the upload, so forks don't try.
+2. **A demo server for the reviewer.** Public HTTPS, up for the whole review, a password account
+   without two-step sign-in, a host that stays online, and a few threads to look at.
+3. **App Store Connect.** Privacy policy URL (that doc on GitHub), support URL (the issues),
+   screenshots for iPhone 6.9" and iPad 13" taken signed in to the demo server, and a Store name.
+   "yoke" alone is surely taken, so something like "yoke for inaba"; the home screen can still say yoke.
+4. **App Privacy: "Data Not Collected".** [docs/YOKE.md](../YOKE.md) says why. It stops being true
+   the day the developer runs an inaba server people sign in to: a hosted one, or anything yoke
+   talks to by default, crash reporting and analytics included. Then the labels have to say what
+   that server keeps (at least name and email from single sign-on, user ID, and user content like
+   prompts, code and files), and the privacy manifest has to list the same. The review's demo
+   server doesn't count. The push relay the build names (`YOKE_PUSH_RELAY`,
+   inaba-relay.alex4386.me) is the developer's: check that the labels and the policy account for
+   it, even though it only forwards sealed data. The policy does not mention it yet.
+5. **Review notes**, something like:
+
+   > yoke is a client for inaba, a self-hosted server that runs coding agents on the user's own
+   > computers (think Home Assistant or Nextcloud apps). Accounts belong to that server; the app
+   > creates none. A server's admin may set up single sign-on with their own identity provider,
+   > and that's what "Sign In with …" opens. It's not a social login the app offers.
+   > Demo: server `https://…`, username `…`, password `…`. Pick the host, then a thread.
+
+## Android
+
+Not yet. When it happens, it follows the rules above: Kotlin generated from `proto/inaba` with its
+own `buf.gen` template, Connect-Kotlin for the calls, the token in the Android Keystore, Custom Tabs
+for single sign-on, and FCM through the push relay (or fetching from its own server) for notifications.

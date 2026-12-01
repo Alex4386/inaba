@@ -5,7 +5,7 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 | Folder | What it is |
 | --- | --- |
 | `InabaClient/` | `inaba.app` for the Mac (`me.alex4386.inaba.client`): the menu bar app that carries the host |
-| `InabaYoke/` | yoke for iPhone and iPad (`me.alex4386.inaba.yoke`): inaba without the browser. See [docs/YOKE.md](../../docs/YOKE.md) |
+| `InabaYoke/` | yoke for iPhone, iPad and the Mac (`me.alex4386.inaba.yoke`): inaba without the browser. See [docs/YOKE.md](../../docs/YOKE.md) |
 | `InabaKit/` | the Swift package both of them use |
 | `Inaba.icon` | the icon, also shared. It's the same bunny |
 
@@ -29,7 +29,7 @@ For a real, signed build with the CLI tucked inside, it's `make app` (that's `In
 
 ## yoke
 
-Run `make libinaba-yoke` once (and again whenever the Go side changes), then run InabaYoke from Xcode with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that yoke builds for the Simulator, no team needed.
+Run `make libinaba-yoke` once (and again whenever the Go side changes), then run InabaYoke from Xcode with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that yoke builds for the Simulator, no team needed. How it behaves and what shipping it takes: [docs/ai/yoke.md](../../docs/ai/yoke.md).
 
 ## Tests
 
