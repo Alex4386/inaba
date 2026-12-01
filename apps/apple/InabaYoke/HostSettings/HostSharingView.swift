@@ -108,7 +108,7 @@ struct InvitesSection: View {
                     Button("Revoke", role: .destructive) { revoking = i }
                 }
                 .contextMenu {
-                    Button("Revoke", systemImage: "link.badge.plus", role: .destructive) { revoking = i }
+                    Button("Revoke", systemImage: "trash", role: .destructive) { revoking = i }
                 }
             }
             Button("Invite…", systemImage: "plus") { creating = true }

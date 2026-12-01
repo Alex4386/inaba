@@ -79,7 +79,7 @@ struct HousekeepingView: View {
             }
         }
         .navigationTitle("Housekeeping")
-        .refreshable { await load() }
+        .refreshable { await load(); await loadHost() }
         .task { await load() }
         .task(id: hostID) { await loadHost() }
         .confirmationDialog("Remove leftover worktrees?", isPresented: $confirmWorktrees, titleVisibility: .visible) {
@@ -121,9 +121,9 @@ struct HousekeepingView: View {
         req.all = true
         if let r = try? await inaba.hosts.listHosts(request: req).value() {
             hosts = r.hosts.filter(\.online).sorted { $0.name.localizedLowercase < $1.name.localizedLowercase }
+            // Picking a host reads it, through the task on hostID.
             if !hosts.contains(where: { $0.id == hostID }) { hostID = hosts.first?.id ?? "" }
         }
-        await loadHost()
     }
 
     private func loadHost() async {

@@ -5,6 +5,7 @@ import SwiftUI
 /// onDone gets the approved host, to open it; nil when denied or left.
 struct ApproveMachineView: View {
     @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var code: String
     var onDone: (Inaba_V1_Host?) -> Void = { _ in }
     @State private var login: Inaba_V1_HostLogin?
@@ -125,7 +126,11 @@ struct ApproveMachineView: View {
         } description: {
             Text(host == nil ? "The machine was told no. Nothing was added." : "The machine is signed in. Run inaba connect on it to bring it online.")
         } actions: {
-            Button(host == nil ? "Done" : "Open Host") { onDone(host) }.buttonStyle(.borderedProminent)
+            Button(host == nil ? "Done" : "Open Host") {
+                onDone(host)
+                // Pushed from Add a Host, nobody else takes it away when denied.
+                if host == nil { dismiss() }
+            }.buttonStyle(.borderedProminent)
         }
     }
 

@@ -69,7 +69,10 @@ struct AdminOverviewView: View {
             for h in hosts ?? [] where h.online {
                 group.addTask { (h.id, try? await inaba.host(h.id).system.getSystemInfo(request: Inaba_V1_GetSystemInfoRequest()).value()) }
             }
-            for await (id, info) in group { systems[id] = info }
+            // Afresh, so a host gone offline drops its last reading.
+            var next: [String: Inaba_V1_SystemInfo] = [:]
+            for await (id, info) in group { next[id] = info }
+            systems = next
         }
     }
 }
