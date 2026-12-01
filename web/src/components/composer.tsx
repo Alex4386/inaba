@@ -391,8 +391,8 @@ export function Composer({
           <Button type="button" size="icon-sm" variant="ghost" aria-label={t("composer.attach")} title={t("composer.attach")} onClick={() => picker.current?.click()}>
             <PaperclipIcon />
           </Button>
-          {/* How to take the suggestion, small under it rather than in it. */}
-          {offered && <span className="text-muted-foreground truncate text-xs">{t("chat.fillHint")}</span>}
+          {/* How to take the suggestion, small under it rather than in it; not where the row is too narrow for it. */}
+          {offered && <span className="text-muted-foreground hidden truncate text-xs @md:inline">{t("chat.fillHint")}</span>}
           {/* The model and its settings sit by the send button, where the eye ends up before sending. */}
           <div className="ml-auto flex min-w-0 items-center gap-1.5">
             {/* Another provider takes over only between turns; mid-turn the picker keeps to the thread's own. */}
