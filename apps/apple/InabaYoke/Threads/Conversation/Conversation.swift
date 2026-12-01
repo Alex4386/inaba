@@ -280,7 +280,13 @@ final class Conversation {
         markSeenSoon()
     }
 
-    /// Older turns, read in when the reader nears the top. One read at a time; after one fails, none for a while.
+    /// Why older turns could not be read, said at the top of the conversation with Try Again, not over the screen:
+    /// scrolling up asked for them, not the reader. Bumping olderTries reads them again.
+    private(set) var olderError: String?
+    private(set) var olderTries = 0
+    func retryOlder() { (olderError, olderTries) = (nil, olderTries + 1) }
+
+    /// Older turns, read in when the reader nears the top. One read at a time.
     /// None while finding: matches are counted from the top, so what comes in above would move the current one.
     func loadOlder() async {
         guard !readingOlder, findQuery.isEmpty, let from = first, from > 1, lastSeq >= opened else { return }
@@ -292,12 +298,11 @@ final class Conversation {
             folded = events + folded
             first = events.first?.seq ?? 1
             if !events.isEmpty { setLog(ThreadLog().applying(folded)) }
-            readingOlder = false
+            olderError = nil
         } catch {
-            problem = Problem.describe(error)
-            try? await Task.sleep(for: .seconds(5))
-            readingOlder = false
+            olderError = Problem.describe(error)
         }
+        readingOlder = false
     }
 
     /// Opening the thread marks it read; newer events mark it as they arrive, a moment after they settle.

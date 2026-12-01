@@ -21,13 +21,20 @@ struct Transcript: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if conversation.log.items.isEmpty { empty }
-                    if conversation.moreAbove, !conversation.log.items.isEmpty {
+                    if conversation.moreAbove, !conversation.log.items.isEmpty, let why = conversation.olderError {
+                        VStack(spacing: 6) {
+                            Text("Earlier messages could not be read.").font(.footnote)
+                            Text(verbatim: why).font(.caption).foregroundStyle(.secondary)
+                            Button("Try Again") { conversation.retryOlder() }.controlSize(.small)
+                        }
+                        .frame(maxWidth: .infinity)
+                    } else if conversation.moreAbove, !conversation.log.items.isEmpty {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(Text("Loading the conversation…"))
                             // Again whenever more was read and it is still in view, so a short screen fills up,
                             // and once Find, which holds it back, is closed.
-                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty)") {
+                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries)") {
                                 let (anchor, from) = (conversation.blocks.first?.key, conversation.first)
                                 await conversation.loadOlder()
                                 if let anchor, conversation.first != from { proxy.scrollTo(anchor, anchor: .top) }
