@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0582A89D879E75CAFB5271E8 /* InabaPush in Frameworks */ = {isa = PBXBuildFile; productRef = 500E712AA3C6AEA2D4564750 /* InabaPush */; };
 		06C16B5703E1050CD376EAB8 /* InabaUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39A26C18B945F97AA7249869 /* InabaUI */; };
+		AFC5223AAFC29382436D1E6D /* HighlightSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 71929D0CA180FEA931A655C3 /* HighlightSwift */; };
 		6B282E63FDFB861832493698 /* Inaba.icon in Resources */ = {isa = PBXBuildFile; fileRef = 306443D7B5287EAB930F6226 /* Inaba.icon */; };
 		8D995B266361E236D09660C7 /* InabaProto in Frameworks */ = {isa = PBXBuildFile; productRef = D74EC3AC5C05C96A135D7404 /* InabaProto */; };
 		A9B9A3A64382CF3B17FCF3CE /* InabaBridge in Frameworks */ = {isa = PBXBuildFile; productRef = EE62653CAF52331BD8182F96 /* InabaBridge */; };
@@ -128,6 +129,7 @@
 				8D995B266361E236D09660C7 /* InabaProto in Frameworks */,
 				C86F236B020B29529074BD3D /* InabaAPI in Frameworks */,
 				06C16B5703E1050CD376EAB8 /* InabaUI in Frameworks */,
+				AFC5223AAFC29382436D1E6D /* HighlightSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,6 +183,7 @@
 				D74EC3AC5C05C96A135D7404 /* InabaProto */,
 				57AC88B8BA4E4F1F1D4B9B62 /* InabaAPI */,
 				39A26C18B945F97AA7249869 /* InabaUI */,
+				71929D0CA180FEA931A655C3 /* HighlightSwift */,
 			);
 			productName = InabaYoke;
 			productReference = 25A1BD45292083F5274CC6C3 /* InabaYoke.app */;
@@ -270,6 +273,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */,
+				79075E5159CAF72238706687 /* XCRemoteSwiftPackageReference "HighlightSwift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C5F66C27EBE8C861BB94742C /* Products */;
@@ -626,7 +630,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		79075E5159CAF72238706687 /* XCRemoteSwiftPackageReference "HighlightSwift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/appstefan/HighlightSwift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		71929D0CA180FEA931A655C3 /* HighlightSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 79075E5159CAF72238706687 /* XCRemoteSwiftPackageReference "HighlightSwift" */;
+			productName = HighlightSwift;
+		};
 		170E7DE9B52AE1805DE66DF9 /* InabaPush */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */;

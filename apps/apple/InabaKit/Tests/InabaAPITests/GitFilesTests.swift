@@ -115,6 +115,17 @@ final class FileTextTests: XCTestCase {
         XCTAssertEqual(FileText.table("a\tb\r\nc\td\r\n", separator: "\t"), [["a", "b"], ["c", "d"]])
     }
 
+    func testLinesKeepTheirAttributes() {
+        var a = AttributedString("/* one\ntwo */\n\nx")
+        a[a.range(of: "/* one\ntwo */")!].inlinePresentationIntent = .emphasized
+        let lines = FileText.lines(a)
+        XCTAssertEqual(lines.map { String($0.characters) }, ["/* one", "two */", "", "x"])
+        XCTAssertEqual(lines[1].runs.first?.inlinePresentationIntent, .emphasized)
+        XCTAssertNil(lines[3].runs.first?.inlinePresentationIntent)
+        XCTAssertEqual(FileText.lines(AttributedString("")).count, 1)
+        XCTAssertEqual(FileText.lines(AttributedString("a\n")).map { String($0.characters) }, ["a", ""])
+    }
+
     func testLinksResolveInsideTheFolderOnly() {
         XCTAssertEqual(FileText.resolve("../README.md#top", from: "docs/guide.md"), "README.md")
         XCTAssertEqual(FileText.resolve("img/a%20b.png", from: "docs/guide.md"), "docs/img/a b.png")

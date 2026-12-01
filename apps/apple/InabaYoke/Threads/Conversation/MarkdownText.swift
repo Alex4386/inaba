@@ -98,13 +98,23 @@ struct MarkdownBlocksView: View {
     }
 }
 
-/// Fenced code: monospaced, scrolling sideways rather than wrapping, with its language and a Copy button.
-/// shortcut: not syntax-highlighted, and a mermaid diagram shows as its source; draw them if people miss it.
+/// Fenced code: monospaced, coloured by its language, scrolling sideways rather than wrapping, with its language
+/// and a Copy button.
+/// shortcut: a mermaid diagram shows as its source; draw it if people miss it.
 struct CodeBlock: View {
     let language: String
     let code: String
     @Environment(\.findQuery) private var find
+    @Environment(\.colorScheme) private var scheme
     @State private var copied = false
+    /// The code coloured, with the code it was coloured from, as the code grows while an answer streams.
+    @State private var coloured: (code: String, text: AttributedString)?
+
+    /// The last colouring, with what the code grew by since then plain, so a streaming block does not flicker.
+    private var shown: AttributedString {
+        guard let c = coloured, code.hasPrefix(c.code) else { return AttributedString(code) }
+        return c.text + AttributedString(code.dropFirst(c.code.count))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -125,7 +135,7 @@ struct CodeBlock: View {
             .padding(.vertical, 6)
             Divider()
             ScrollView(.horizontal) {
-                Text(plain(code, find: find))
+                Text(marked(shown, find: find))
                     .font(.footnote.monospaced())
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -134,6 +144,15 @@ struct CodeBlock: View {
         }
         .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
         .environment(\.layoutDirection, .leftToRight)
+        .task(id: [code, language, "\(scheme)"]) {
+            // Each streamed token changes the code, and each colouring is an HTML import on the main thread, so once
+            // coloured it is coloured again only when the code pauses; a new task cancels the wait.
+            if coloured != nil {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+            }
+            if let text = await Highlighter.colour(code, language: language, dark: scheme == .dark) { coloured = (code, text) }
+        }
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))

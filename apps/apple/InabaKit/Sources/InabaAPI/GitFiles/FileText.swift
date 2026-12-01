@@ -46,6 +46,19 @@ public enum FileText {
         return rows
     }
 
+    /// A text cut at its line breaks, each line keeping its attributes: code coloured as one text (so a line keeps
+    /// the comment or string a line above opened) and drawn a line a row.
+    public static func lines(_ text: AttributedString) -> [AttributedString] {
+        var out: [AttributedString] = []
+        var start = text.startIndex
+        for i in text.characters.indices where text.characters[i] == "\n" {
+            out.append(AttributedString(text[start..<i]))
+            start = text.index(afterCharacter: i)
+        }
+        out.append(AttributedString(text[start...]))
+        return out
+    }
+
     /// The folder path a link in the file at `from` points to; nil for a web or mail link, a #fragment, or one
     /// climbing above the root. "/x" is taken from the root, as on a forge.
     public static func resolve(_ link: String, from: String) -> String? {
