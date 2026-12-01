@@ -252,10 +252,8 @@ struct AgentsSettings: View {
                     })) {
                         Label {
                             Text(p.displayName.isEmpty ? p.id : p.displayName)
-                            Text(detail(p)).foregroundStyle(p.hasStatus && !p.status.ok && !p.status.error.isEmpty ? Color.red : Color.secondary)
-                        } icon: {
-                            Circle().fill(!p.hasStatus ? Color.gray : p.status.ok ? Color.green : Color.orange).frame(width: 9, height: 9)
-                        }
+                            Text(detail(p)).foregroundStyle(failed(p) ? Color.red : Color.secondary)
+                        } icon: { mark(p) }
                     }
                 }
             } header: {
@@ -266,17 +264,36 @@ struct AgentsSettings: View {
                         Text("Kept in \(settings.providersFile). Commands and models are set in the web UI.").textSelection(.enabled)
                     }
                     Spacer()
-                    if settings.checking { ProgressView().controlSize(.small) }
-                    Button("Check Again") { Task { await settings.checkProviders() } }.disabled(settings.checking)
+                    Button(settings.checking ? "Checking…" : "Check Again") { Task { await settings.checkProviders() } }.disabled(settings.checking)
                 }
             }
+        }
+        // Checked once on its own, so each agent says whether it starts without a button press first.
+        .task(id: settings.providers.isEmpty) {
+            if settings.providers.contains(where: { checkable($0) && !$0.hasStatus }) { await settings.checkProviders() }
+        }
+    }
+
+    /// The shell is not an agent that starts: there is nothing to check.
+    private func checkable(_ p: Inaba_V1_ProviderConfig) -> Bool { p.id != "shell" && p.enabled }
+
+    private func failed(_ p: Inaba_V1_ProviderConfig) -> Bool { checkable(p) && p.hasStatus && !p.status.ok }
+
+    @ViewBuilder private func mark(_ p: Inaba_V1_ProviderConfig) -> some View {
+        if checkable(p), settings.checking, !p.hasStatus || !p.status.ok {
+            ProgressView().controlSize(.mini).frame(width: 12, height: 12)
+        } else {
+            let color: Color = !checkable(p) ? (p.enabled ? .green : .gray) : !p.hasStatus ? .gray : p.status.ok ? .green : .red
+            Circle().fill(color).frame(width: 9, height: 9).frame(width: 12, height: 12)
         }
     }
 
     private func detail(_ p: Inaba_V1_ProviderConfig) -> String {
-        guard p.hasStatus else { return p.command.joined(separator: " ") }
-        if !p.status.ok { return p.status.error.isEmpty ? "Not checked yet" : p.status.error }
-        return [p.status.name, p.status.version].filter { !$0.isEmpty }.joined(separator: " ")
+        if p.id == "shell" { return "Runs commands in a terminal, no agent." }
+        if !p.enabled { return "Off: threads cannot use it." }
+        if !p.hasStatus { return settings.checking ? "Checking that it starts… (npx may download it first)" : p.command.joined(separator: " ") }
+        if !p.status.ok { return p.status.error.isEmpty ? "Did not start." : p.status.error }
+        return "Starts: " + [p.status.name, p.status.version].filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 
