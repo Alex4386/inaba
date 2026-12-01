@@ -10,9 +10,9 @@ import Foundation
 import InabaProto
 import SwiftProtobuf
 
-/// Reading what is in a thread's folder: finding files to point an agent at with @path,
-/// and showing folders and files. Nothing here writes. Paths are relative to the
-/// thread's folder, and never lead out of it, through .. or a symbolic link.
+/// What is in a thread's folder: finding files to point an agent at with @path, showing
+/// folders and files, and saving, making, renaming and deleting them. Paths are relative
+/// to the thread's folder, and never lead out of it, through .. or a symbolic link.
 public protocol Inaba_V1_FileServiceClientInterface: Sendable {
 
     /// Files in the thread's folder whose path matches the query, for pointing the
@@ -43,6 +43,18 @@ public protocol Inaba_V1_FileServiceClientInterface: Sendable {
     /// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
     @available(iOS 13, *)
     func `createFile`(request: Inaba_V1_CreateFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateFileResponse>
+
+    /// Deletes a file, or a folder with everything in it, from the thread's folder, for
+    /// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+    /// points at. Never the thread's folder itself, nor anything under .git.
+    @available(iOS 13, *)
+    func `deleteFile`(request: Inaba_V1_DeleteFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteFileResponse>
+
+    /// Renames or moves a file or a folder to another path in the thread's folder. It never
+    /// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+    /// is moved itself. Never the thread's folder itself, nor to or from under .git.
+    @available(iOS 13, *)
+    func `renameFile`(request: Inaba_V1_RenameFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RenameFileResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_FileServiceClientInterface`.
@@ -83,6 +95,16 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
         return await self.client.unary(path: "/inaba.v1.FileService/CreateFile", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `deleteFile`(request: Inaba_V1_DeleteFileRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DeleteFileResponse> {
+        return await self.client.unary(path: "/inaba.v1.FileService/DeleteFile", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `renameFile`(request: Inaba_V1_RenameFileRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_RenameFileResponse> {
+        return await self.client.unary(path: "/inaba.v1.FileService/RenameFile", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let searchFiles = Connect.MethodSpec(name: "SearchFiles", service: "inaba.v1.FileService", type: .unary)
@@ -91,6 +113,8 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
             public static let readFile = Connect.MethodSpec(name: "ReadFile", service: "inaba.v1.FileService", type: .unary)
             public static let writeFile = Connect.MethodSpec(name: "WriteFile", service: "inaba.v1.FileService", type: .unary)
             public static let createFile = Connect.MethodSpec(name: "CreateFile", service: "inaba.v1.FileService", type: .unary)
+            public static let deleteFile = Connect.MethodSpec(name: "DeleteFile", service: "inaba.v1.FileService", type: .unary)
+            public static let renameFile = Connect.MethodSpec(name: "RenameFile", service: "inaba.v1.FileService", type: .unary)
         }
     }
 }

@@ -6,9 +6,9 @@ package inaba.v1;
 
 import "google/api/annotations.proto";
 
-// Reading what is in a thread's folder: finding files to point an agent at with @path,
-// and showing folders and files. Nothing here writes. Paths are relative to the
-// thread's folder, and never lead out of it, through .. or a symbolic link.
+// What is in a thread's folder: finding files to point an agent at with @path, showing
+// folders and files, and saving, making, renaming and deleting them. Paths are relative
+// to the thread's folder, and never lead out of it, through .. or a symbolic link.
 service FileService {
   // Files in the thread's folder whose path matches the query, for pointing the
   // agent at them with @path. Ignored files are left out in a git repository.
@@ -45,7 +45,37 @@ service FileService {
       body: "*"
     };
   }
+  // Deletes a file, or a folder with everything in it, from the thread's folder, for
+  // good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+  // points at. Never the thread's folder itself, nor anything under .git.
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse) {
+    option (google.api.http) = {delete: "/v1/threads/{thread_id}/tree"};
+  }
+  // Renames or moves a file or a folder to another path in the thread's folder. It never
+  // replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+  // is moved itself. Never the thread's folder itself, nor to or from under .git.
+  rpc RenameFile(RenameFileRequest) returns (RenameFileResponse) {
+    option (google.api.http) = {
+      patch: "/v1/threads/{thread_id}/tree"
+      body: "*"
+    };
+  }
 }
+
+message DeleteFileRequest {
+  string thread_id = 1;
+  // Relative to the thread's folder.
+  string path = 2;
+}
+message DeleteFileResponse {}
+
+message RenameFileRequest {
+  string thread_id = 1;
+  // Both relative to the thread's folder; the folder new_path goes in must be there.
+  string path = 2;
+  string new_path = 3;
+}
+message RenameFileResponse {}
 
 message CreateFileRequest {
   string thread_id = 1;

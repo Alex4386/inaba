@@ -5146,6 +5146,83 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - FileService
+            description: |-
+                Deletes a file, or a folder with everything in it, from the thread's folder, for
+                 good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+                 points at. Never the thread's folder itself, nor anything under .git.
+            operationId: FileService_DeleteFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: path
+                  in: query
+                  description: Relative to the thread's folder.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeleteFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        patch:
+            tags:
+                - FileService
+            description: |-
+                Renames or moves a file or a folder to another path in the thread's folder. It never
+                 replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+                 is moved itself. Never the thread's folder itself, nor to or from under .git.
+            operationId: FileService_RenameFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RenameFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RenameFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/turns:
         post:
             tags:
@@ -6222,6 +6299,9 @@ components:
             type: object
             properties: {}
         DeleteDeviceResponse:
+            type: object
+            properties: {}
+        DeleteFileResponse:
             type: object
             properties: {}
         DeleteHostResponse:
@@ -8159,6 +8239,19 @@ components:
         RemoveHostMemberResponse:
             type: object
             properties: {}
+        RenameFileRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                path:
+                    type: string
+                    description: Both relative to the thread's folder; the folder new_path goes in must be there.
+                new_path:
+                    type: string
+        RenameFileResponse:
+            type: object
+            properties: {}
         RenameHostTerminalRequest:
             type: object
             properties:
@@ -9391,9 +9484,9 @@ tags:
          /v1/hosts/{host_id}/device-hub/. Devices keep running when the hub or the module stops.
     - name: FileService
       description: |-
-        Reading what is in a thread's folder: finding files to point an agent at with @path,
-         and showing folders and files. Nothing here writes. Paths are relative to the
-         thread's folder, and never lead out of it, through .. or a symbolic link.
+        What is in a thread's folder: finding files to point an agent at with @path, showing
+         folders and files, and saving, making, renaming and deleting them. Paths are relative
+         to the thread's folder, and never lead out of it, through .. or a symbolic link.
     - name: GitService
       description: |-
         A git repository: what changed in its working tree, and committing it.

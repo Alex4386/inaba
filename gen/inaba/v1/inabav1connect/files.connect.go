@@ -38,6 +38,10 @@ const (
 	FileServiceWriteFileProcedure = "/inaba.v1.FileService/WriteFile"
 	// FileServiceCreateFileProcedure is the procedure name of the FileService's CreateFile RPC.
 	FileServiceCreateFileProcedure = "/inaba.v1.FileService/CreateFile"
+	// FileServiceDeleteFileProcedure is the procedure name of the FileService's DeleteFile RPC.
+	FileServiceDeleteFileProcedure = "/inaba.v1.FileService/DeleteFile"
+	// FileServiceRenameFileProcedure is the procedure name of the FileService's RenameFile RPC.
+	FileServiceRenameFileProcedure = "/inaba.v1.FileService/RenameFile"
 )
 
 var (
@@ -83,6 +87,20 @@ var (
 			Procedure:  FileServiceCreateFileProcedure,
 		}
 	})
+	fileServiceDeleteFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("DeleteFile"),
+			Procedure:  FileServiceDeleteFileProcedure,
+		}
+	})
+	fileServiceRenameFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("RenameFile"),
+			Procedure:  FileServiceRenameFileProcedure,
+		}
+	})
 )
 
 // FileServiceClient is a client for the inaba.v1.FileService service.
@@ -104,6 +122,14 @@ type FileServiceClient interface {
 	// Makes an empty file, or a folder, in the thread's folder, with any folders missing
 	// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
 	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
+	// Deletes a file, or a folder with everything in it, from the thread's folder, for
+	// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+	// points at. Never the thread's folder itself, nor anything under .git.
+	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
+	// Renames or moves a file or a folder to another path in the thread's folder. It never
+	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+	// is moved itself. Never the thread's folder itself, nor to or from under .git.
+	RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error)
 }
 
 // NewFileServiceClient constructs a client for the inaba.v1.FileService service. Multiple service
@@ -131,6 +157,14 @@ type FileServiceHandler interface {
 	// Makes an empty file, or a folder, in the thread's folder, with any folders missing
 	// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
 	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
+	// Deletes a file, or a folder with everything in it, from the thread's folder, for
+	// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
+	// points at. Never the thread's folder itself, nor anything under .git.
+	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
+	// Renames or moves a file or a folder to another path in the thread's folder. It never
+	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
+	// is moved itself. Never the thread's folder itself, nor to or from under .git.
+	RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error)
 }
 
 // RegisterFileServiceHandler registers svc as the inaba.v1.FileService implementation on server.
@@ -143,6 +177,8 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 		connect.Method{Spec: fileServiceReadFileSpec(), Handler: adapter.readFile},
 		connect.Method{Spec: fileServiceWriteFileSpec(), Handler: adapter.writeFile},
 		connect.Method{Spec: fileServiceCreateFileSpec(), Handler: adapter.createFile},
+		connect.Method{Spec: fileServiceDeleteFileSpec(), Handler: adapter.deleteFile},
+		connect.Method{Spec: fileServiceRenameFileSpec(), Handler: adapter.renameFile},
 	)
 }
 
@@ -171,6 +207,14 @@ func (UnimplementedFileServiceHandler) WriteFile(context.Context, *v1.WriteFileR
 
 func (UnimplementedFileServiceHandler) CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.CreateFile is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.DeleteFile is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.RenameFile is not implemented")
 }
 
 type fileServiceClient struct {
@@ -220,6 +264,22 @@ func (c *fileServiceClient) WriteFile(ctx context.Context, req *v1.WriteFileRequ
 func (c *fileServiceClient) CreateFile(ctx context.Context, req *v1.CreateFileRequest) (*v1.CreateFileResponse, error) {
 	var res v1.CreateFileResponse
 	if err := c.client.CallUnary(ctx, fileServiceCreateFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) DeleteFile(ctx context.Context, req *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error) {
+	var res v1.DeleteFileResponse
+	if err := c.client.CallUnary(ctx, fileServiceDeleteFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) RenameFile(ctx context.Context, req *v1.RenameFileRequest) (*v1.RenameFileResponse, error) {
+	var res v1.RenameFileResponse
+	if err := c.client.CallUnary(ctx, fileServiceRenameFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -293,6 +353,30 @@ func (h fileServiceHandler) createFile(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.CreateFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) deleteFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) renameFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RenameFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenameFile(ctx, &req)
 	if err != nil {
 		return err
 	}

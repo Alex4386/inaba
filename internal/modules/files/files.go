@@ -1,5 +1,5 @@
-// Package files is the files module: finding, listing, reading, saving and making the
-// files in a thread's folder.
+// Package files is the files module: finding, listing, reading, saving, making, renaming
+// and deleting the files in a thread's folder.
 package files
 
 import (
@@ -318,6 +318,85 @@ func (s *service) CreateFile(_ context.Context, req *inabav1.CreateFileRequest) 
 		}
 	}
 	return &inabav1.CreateFileResponse{}, nil
+}
+
+// entry is a file or folder in the thread's folder to delete or move, resolved as inside
+// resolves it but for its own name, which is taken as it is: a link there is the link,
+// never what it points at. Never the thread's folder itself, nor anything under .git.
+func (s *service) entry(threadID, rel string) (string, error) {
+	if rel == "" || !filepath.IsLocal(rel) {
+		return "", connect.NewError(connect.CodeInvalidArgument, rel+" is not a path inside the thread's folder")
+	}
+	rel = filepath.Clean(rel)
+	if rel == "." {
+		return "", connect.NewError(connect.CodeInvalidArgument, "not the thread's folder itself")
+	}
+	dir := filepath.Dir(rel)
+	if dir == "." {
+		dir = ""
+	}
+	parent, err := s.inside(threadID, dir)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(parent, filepath.Base(rel))
+	if underGit(rel, path) {
+		return "", connect.NewError(connect.CodeInvalidArgument, "files under .git are not changed from here")
+	}
+	return path, nil
+}
+
+func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) (*inabav1.DeleteFileResponse, error) {
+	path, err := s.entry(req.ThreadId, req.Path)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Lstat(path); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, req.Path+" does not exist in the thread's folder")
+	}
+	// RemoveAll removes a link itself, and never goes through links inside a folder.
+	if err := os.RemoveAll(path); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot delete all of "+req.Path)
+	}
+	return &inabav1.DeleteFileResponse{}, nil
+}
+
+func (s *service) RenameFile(_ context.Context, req *inabav1.RenameFileRequest) (*inabav1.RenameFileResponse, error) {
+	from, err := s.entry(req.ThreadId, req.Path)
+	if err != nil {
+		return nil, err
+	}
+	to, err := s.entry(req.ThreadId, req.NewPath)
+	if err != nil {
+		return nil, err
+	}
+	src, err := os.Lstat(from)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, req.Path+" does not exist in the thread's folder")
+	}
+	// Where case does not matter, a.txt to A.txt finds itself at the new path: that is a
+	// rename of the one file, not a clash.
+	if dst, e := os.Lstat(to); e == nil && strings.EqualFold(from, to) && os.SameFile(src, dst) {
+		err = os.Rename(from, to)
+	} else {
+		err = renameNoReplace(from, to)
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return nil, connect.NewError(connect.CodeAlreadyExists, req.NewPath+" already exists")
+	} else if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot move "+req.Path+" there")
+	}
+	return &inabav1.RenameFileResponse{}, nil
+}
+
+// renameChecked is renameNoReplace where the system has no rename that refuses to replace.
+// shortcut: something made at to between the check and the rename is replaced; on Windows,
+// MoveFileEx without MOVEFILE_REPLACE_EXISTING would close that, if it comes to matter.
+func renameChecked(from, to string) error {
+	if _, err := os.Lstat(to); err == nil {
+		return fs.ErrExist
+	}
+	return os.Rename(from, to)
 }
 
 func (s *service) SearchFiles(ctx context.Context, req *inabav1.SearchFilesRequest) (*inabav1.SearchFilesResponse, error) {

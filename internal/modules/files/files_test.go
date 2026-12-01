@@ -143,6 +143,109 @@ func TestFilesStayInsideTheThreadsFolder(t *testing.T) {
 	}
 }
 
+func TestDeleteAndRenameStayInsideTheThreadsFolder(t *testing.T) {
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	s := &service{threads: h}
+	ctx := rpc.Trusted(context.Background())
+	dir, outside := t.TempDir(), t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "src", ".git"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "box", "inner"), 0o755)
+	os.WriteFile(filepath.Join(dir, "box", "inner", "a.txt"), []byte("a"), 0o644)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0o644)
+	os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b"), 0o644)
+	os.WriteFile(filepath.Join(dir, "src", ".git", "HEAD"), []byte("ref"), 0o644)
+	os.WriteFile(filepath.Join(outside, "secret"), []byte("x"), 0o644)
+	links := os.Symlink(filepath.Join(outside, "secret"), filepath.Join(dir, "link")) == nil &&
+		os.Symlink(outside, filepath.Join(dir, "away")) == nil
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "idle", Cwd: dir})
+	del := func(path string) error {
+		_, err := s.DeleteFile(ctx, &inabav1.DeleteFileRequest{ThreadId: th.Id, Path: path})
+		return err
+	}
+	move := func(path, to string) error {
+		_, err := s.RenameFile(ctx, &inabav1.RenameFileRequest{ThreadId: th.Id, Path: path, NewPath: to})
+		return err
+	}
+	gone := func(path string) bool {
+		_, err := os.Lstat(filepath.Join(dir, path))
+		return os.IsNotExist(err)
+	}
+
+	refused := []string{"", ".", "box/..", "src/.git", "src/.GIT/HEAD", "../" + filepath.Base(outside) + "/secret", filepath.Join(outside, "secret"), "away/secret"}
+	for _, path := range refused {
+		if err := del(path); err == nil {
+			t.Errorf("deleted %s", path)
+		}
+		if err := move(path, "moved"); err == nil {
+			t.Errorf("moved %s", path)
+		}
+		if err := move("b.txt", path); err == nil {
+			t.Errorf("moved b.txt to %s", path)
+		}
+	}
+	if gone("src/.git/HEAD") || gone("b.txt") || gone(".") {
+		t.Fatal("a refused call changed something")
+	}
+
+	// Renaming: never over what is there, into another folder, a link as itself.
+	if err := move("a.txt", "b.txt"); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("renaming over a file: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "b.txt")); string(b) != "b" {
+		t.Fatalf("the file renamed over changed: %q", b)
+	}
+	if err := move("a.txt", "c.txt"); err != nil || !gone("a.txt") || gone("c.txt") {
+		t.Fatalf("rename: %v", err)
+	}
+	if err := move("c.txt", "box/inner/c.txt"); err != nil || !gone("c.txt") || gone("box/inner/c.txt") {
+		t.Fatalf("move across folders: %v", err)
+	}
+	// Only the case changes: where case does not matter, the new name is the file itself.
+	if err := move("box/inner/c.txt", "box/inner/C.txt"); err != nil {
+		t.Fatalf("rename to another case: %v", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(dir, "box", "inner")); len(entries) != 2 || entries[0].Name() != "C.txt" {
+		t.Fatalf("after renaming to another case: %v", entries)
+	}
+	if err := move("box", "src"); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("renaming a folder over a folder: %v", err)
+	}
+	if links {
+		if err := move("link", "link2"); err != nil || gone("link2") {
+			t.Fatalf("rename a link: %v", err)
+		}
+		if b, _ := os.ReadFile(filepath.Join(outside, "secret")); string(b) != "x" {
+			t.Fatalf("renaming a link changed what it points at: %q", b)
+		}
+	}
+
+	// Deleting: a file, a folder with all in it, and a link but never what it points at.
+	if err := del("b.txt"); err != nil || !gone("b.txt") {
+		t.Fatalf("delete a file: %v", err)
+	}
+	if err := del("box"); err != nil || !gone("box") {
+		t.Fatalf("delete a folder: %v", err)
+	}
+	if err := del("box"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("deleting what is not there: %v", err)
+	}
+	if links {
+		if err := del("link2"); err != nil || !gone("link2") {
+			t.Fatalf("delete a link: %v", err)
+		}
+		if err := del("away"); err != nil || !gone("away") {
+			t.Fatalf("delete a link to a folder: %v", err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(outside, "secret")); string(b) != "x" {
+		t.Fatalf("the file outside changed: %q", b)
+	}
+	if gone(".") || gone("src/.git/HEAD") {
+		t.Fatal("the thread's folder or .git went")
+	}
+}
+
 func TestMatchPaths(t *testing.T) {
 	paths := []string{"web/src/components/session-view.tsx", "internal/host/session.go", "docs/sessions/x.md", "README.md", "s/e/s/s.txt"}
 	got := matchPaths(paths, "Session", 10)
