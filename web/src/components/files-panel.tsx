@@ -93,7 +93,8 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   // Lists a folder again, with the folders open under it; "" is the whole tree.
   const refresh = (under = "") => {
     setRefreshing(true);
-    void Promise.all(["", ...expanded].filter((p) => !under || p === under || p.startsWith(`${under}/`)).map(loadFolder)).finally(() => setRefreshing(false));
+    // The folder itself even when closed, so Refresh on it is never a no-op.
+    void Promise.all([...new Set(["", under, ...expanded])].filter((p) => !under || p === under || p.startsWith(`${under}/`)).map(loadFolder)).finally(() => setRefreshing(false));
   };
   const toggleFolder = (path: string) => {
     const next = new Set(expanded);
@@ -170,8 +171,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
       () => {
         setCreating(undefined);
         // Every folder it went in or made is read again and opened, down to the new one.
-        const steps = path.split("/").map((_, i, a) => a.slice(0, i).join("/"));
-        const shown = creating.folder ? [...steps, path] : steps;
+        const shown = shownFolders(path, creating.folder);
         setExpanded((s) => new Set([...s, ...shown.filter(Boolean)]));
         for (const f of shown) void loadFolder(f);
         if (!creating.folder) open(path);
@@ -180,8 +180,6 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
       (e) => (showError(e), false),
     );
   };
-  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
-  const fullPath = (path: string) => (path ? `${cwd.replace(/[\\/]+$/, "")}${sep}${path.replaceAll("/", sep)}` : cwd);
 
   const rows = (folder: string, depth: number): ReactNode => {
     const list = folders[folder];
@@ -284,7 +282,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
           {t("git.refresh")}
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onClick={() => copyText(fullPath(target.path))}>
+        <ContextMenuItem onClick={() => copyText(hostPath(cwd, target.path))}>
           <CopyIcon />
           {t("files.copyPath")}
         </ContextMenuItem>
@@ -415,6 +413,19 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   );
 }
 
+/** A path in the thread's folder, as the host writes it: under cwd, with the host's separator ("\\" when cwd is a Windows path). */
+export function hostPath(cwd: string, path: string) {
+  if (!path) return cwd;
+  const sep = cwd.includes("\\") && !cwd.includes("/") ? "\\" : "/";
+  return `${cwd.replace(/[\\/]+$/, "")}${sep}${path.replaceAll("/", sep)}`;
+}
+
+/** The folders to list again and open once path is made: the root, every folder above it, and itself if it is a folder. */
+export function shownFolders(path: string, folder: boolean) {
+  const steps = path.split("/").map((_, i, a) => a.slice(0, i).join("/"));
+  return folder ? [...steps, path] : steps;
+}
+
 /** The name of a new file or folder, typed in the tree where it goes: Enter or leaving makes it, Escape lets it go. */
 function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; style: { paddingLeft: number }; /** Makes it; false when that failed, to leave the name to fix. */ onCreate: (name: string) => Promise<boolean>; onCancel: () => void }) {
   const { t } = useI18n();
@@ -435,6 +446,8 @@ function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; styl
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
+        // The browser's own menu, to cut and paste the name, not the tree's.
+        onContextMenu={(e) => e.stopPropagation()}
         onBlur={submit}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -446,7 +459,7 @@ function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; styl
           }
         }}
         aria-label={folder ? t("files.newFolderName") : t("files.newFileName")}
-        className="bg-background focus-visible:ring-ring min-w-0 flex-1 rounded-sm border px-1 outline-none focus-visible:ring-1"
+        className="bg-background focus-visible:ring-ring min-w-0 flex-1 rounded-sm select-text border px-1 outline-none focus-visible:ring-1"
       />
     </div>
   );
