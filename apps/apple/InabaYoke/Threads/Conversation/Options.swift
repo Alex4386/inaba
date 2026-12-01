@@ -52,7 +52,11 @@ struct OptionsButton: View {
                 if !conversation.pendingOptions.isEmpty || conversation.switchingProvider != nil {
                     ProgressView()
                 } else {
+                    // One line, cut short if long, at the size of the controls beside it.
                     Text(verbatim: [current ?? conversation.providerName(conversation.thread.provider), effort].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
             }
             .glassButton()
