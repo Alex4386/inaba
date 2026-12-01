@@ -69,12 +69,15 @@ public enum FormSchema {
     }
 
     /// The answers worth sending: empty strings and empty picks are left out, so the agent reads them as skipped.
-    public static func content(_ fields: [Field], _ answers: [String: Answer]) -> Google_Protobuf_Struct {
+    /// A number is read as the person's locale writes it (the decimal pad types "1,5" in many); one that does not
+    /// read as a finite number goes as the text typed, as NaN cannot be written in JSON.
+    public static func content(_ fields: [Field], _ answers: [String: Answer], locale: Locale = .current) -> Google_Protobuf_Struct {
         var out = Google_Protobuf_Struct()
         for f in fields {
             switch answers[f.key] {
             case .text(let s) where !s.isEmpty:
-                out.fields[f.key] = f.numeric ? Google_Protobuf_Value(numberValue: Double(s) ?? .nan) : Google_Protobuf_Value(stringValue: s)
+                let n = f.numeric ? (try? Double(s, format: .number.locale(locale))) ?? Double(s) : nil
+                out.fields[f.key] = if let n, n.isFinite { Google_Protobuf_Value(numberValue: n) } else { Google_Protobuf_Value(stringValue: s) }
             case .flag(let b):
                 out.fields[f.key] = Google_Protobuf_Value(boolValue: b)
             case .picks(let l) where !l.isEmpty:
