@@ -47,9 +47,6 @@ type Lib struct {
 
 type login struct{ server, dataDir string }
 
-// lockPath is the machine's host lock; tests hold their own instead.
-var lockPath = config.Host.LockPath
-
 func dataPath(dir string) string { return filepath.Join(dir, config.Host.DB) }
 
 // defaultDataDir is what an empty data_dir means: the CLI's own folder, so the app and
@@ -124,7 +121,6 @@ func (l *Lib) Start(config_ []byte) error {
 		DataPath: data, SocketPath: config.SocketPath(data),
 		SettingsFiles: files, UserFile: user,
 		MCPBridge: cfg.McpBridge,
-		Lock:      lockPath(),
 		Connected: func(up bool) { l.set(func(s *inabav1.EmbedStatus) { s.Connected = up }) },
 	}
 	// One the CLI runs already holds the lock: control that one instead.

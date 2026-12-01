@@ -133,7 +133,6 @@ func connectCommand() *cobra.Command {
 				Server: cfg.Server, Token: cfg.Token, Listen: cfg.Listen,
 				DataPath: dataPath, SocketPath: socketPath(),
 				SettingsFiles: settingsFiles, UserFile: userFile,
-				Lock: config.Host.LockPath(),
 			}
 			// Agents that cannot reach HTTP MCP servers get them through this binary.
 			if exe, err := os.Executable(); err == nil {

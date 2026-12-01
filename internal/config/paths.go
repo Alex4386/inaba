@@ -137,10 +137,6 @@ func (a App) DataPath() string {
 	return filepath.Join(dataDir(), "inaba", a.DB)
 }
 
-// LockPath is the file a running host holds, beside the default database whatever data
-// it was given, so the CLI and the app on one machine run one host between them.
-func (a App) LockPath() string { return filepath.Join(filepath.Dir(a.DataPath()), "host.lock") }
-
 // SocketPath is the control socket beside the database. It depends on nothing but the
 // database path, so every command that finds the database also finds a running server or host.
 func SocketPath(data string) string { return FitSocket(data + ".sock") }

@@ -128,8 +128,8 @@ func TestASecondHostOnTheSameDataRefusesFirst(t *testing.T) {
 	second := o
 	second.Listen = ""
 	second.Token = "x"
-	// A database path that cannot be opened: reaching it would fail differently.
-	second.DataPath = filepath.Join(o.DataPath, "not-a-folder", "inaba.db")
+	// Data of its own, so its lock is free and the socket is what it trips on.
+	second.DataPath = filepath.Join(t.TempDir(), "inaba.db")
 	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "already listening") {
 		t.Fatalf("second host: %v", err)
 	}
@@ -137,24 +137,29 @@ func TestASecondHostOnTheSameDataRefusesFirst(t *testing.T) {
 	<-done
 }
 
-// A second host on this machine refuses on other data too, while the first holds the lock.
-func TestASecondHostOnThisMachineRefuses(t *testing.T) {
+// A second host on the same data refuses while the first holds its lock; one on other data
+// (another user's, say) runs beside it.
+func TestASecondHostOnTheSameDataRefuses(t *testing.T) {
 	o := options(t)
-	o.Lock = filepath.Join(filepath.Dir(o.DataPath), "host.lock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := start(t, ctx, o)
-	second := options(t)
-	second.Lock = o.Lock
+	same := options(t)
+	same.DataPath = o.DataPath
 	// Windows keeps the locked file's pid from being read, so who holds it may go unnamed there.
-	if err := Run(context.Background(), second); err == nil || !strings.Contains(err.Error(), "another inaba host runs on this machine (") {
-		t.Fatalf("second host: %v", err)
+	if err := Run(context.Background(), same); err == nil || !strings.Contains(err.Error(), "another inaba host runs on this data (") {
+		t.Fatalf("same data: %v", err)
 	}
+	// Other data is another host: it starts while the first runs.
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	other := start(t, ctx2, options(t))
+	cancel2()
+	<-other
 	cancel()
 	<-done
-	// Once the first has stopped, the lock is free again.
-	ctx2, cancel2 := context.WithCancel(context.Background())
-	done = start(t, ctx2, second)
-	cancel2()
+	// Once the first has stopped, its lock is free again.
+	ctx3, cancel3 := context.WithCancel(context.Background())
+	done = start(t, ctx3, same)
+	cancel3()
 	<-done
 }

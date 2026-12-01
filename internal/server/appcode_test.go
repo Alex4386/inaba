@@ -26,7 +26,7 @@ func TestOIDCComesBackToThePageItLeft(t *testing.T) {
 	for next, want := range map[string]string{
 		"/ui/device?code=ABCD-EFGH": "/ui/device?code=ABCD-EFGH",
 		// Never another site, nor a page outside the web UI.
-		"//evil.example/ui/": "/ui/",
+		"//evil.example/ui/":   "/ui/",
 		"https://evil.example": "/ui/",
 		"/ui/../v1/tokens":     "/ui/",
 		"/ui\\evil":            "/ui/",

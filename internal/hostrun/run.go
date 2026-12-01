@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -70,9 +71,6 @@ type Options struct {
 	MCPBridge []string
 	// Connected, if set, is told when the link to the server comes up and goes down.
 	Connected func(bool)
-	// Lock, if set, is a file held while the host runs, so a second host on this machine
-	// refuses even on other data: config.Host.LockPath() for the CLI and the app alike.
-	Lock string
 }
 
 // Run starts the host and returns once ctx ends, with nil, or a restart was asked for, with
@@ -99,14 +97,16 @@ func Run(ctx context.Context, o Options) error {
 		tokens = (&accessTokens{creds: creds}).get
 	}
 	// First, before the database or any module is touched: a second host on the same data
-	// would otherwise start modules that clear what the running one's are using.
-	if o.Lock != "" {
-		release, err := lock(o.Lock, o.DataPath)
-		if err != nil {
-			return err
-		}
-		defer release()
+	// would otherwise start modules that clear what the running one's are using. The lock is
+	// the data folder's, so hosts on other data (another user's, a test's) run side by side.
+	if err := os.MkdirAll(filepath.Dir(o.DataPath), 0o700); err != nil {
+		return err
 	}
+	release, err := lock(LockPath(o.DataPath), o.DataPath)
+	if err != nil {
+		return err
+	}
+	defer release()
 	if err := config.PrepareSocket(o.SocketPath); err != nil {
 		return err
 	}
