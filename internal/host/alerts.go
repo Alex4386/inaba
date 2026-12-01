@@ -8,7 +8,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
-	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -46,7 +46,7 @@ func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, 
 	})
 	defer stop()
 	stopDeleted := h.OnDelete(func(threadID string) {
-		offer(&inabav1.Alert{Event: rpc.EventThreadDeleted, ThreadId: threadID, At: timestamppb.Now()})
+		offer(&inabav1.Alert{Event: rules.EventThreadDeleted, ThreadId: threadID, At: timestamppb.Now()})
 	})
 	defer stopDeleted()
 	// Answer the call now that it listens, so the caller knows nothing after this is missed.
@@ -72,10 +72,10 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 	switch {
 	case te.Event.GetTurnEnded() != nil:
 		ended := te.Event.GetTurnEnded()
-		al.Event, al.Error = rpc.EventTurnEnded, ended.Error
+		al.Event, al.Error = rules.EventTurnEnded, ended.Error
 		switch {
 		case al.Error != "":
-			al.Event = rpc.EventTurnFailed
+			al.Event = rules.EventTurnFailed
 		case ended.StopReason == provider.StopCancelled:
 			// Someone stopped it on purpose; telling everyone it finished is only noise.
 			return nil
@@ -84,7 +84,7 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 			return nil
 		}
 	case te.Event.GetPermissionRequest() != nil, te.Event.GetFormRequest() != nil:
-		al.Event = rpc.EventInputNeeded
+		al.Event = rules.EventInputNeeded
 	default:
 		return nil
 	}

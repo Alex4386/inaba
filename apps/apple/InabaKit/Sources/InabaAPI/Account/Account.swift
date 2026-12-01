@@ -1,4 +1,5 @@
 import Foundation
+import InabaProto
 import LibinabaYoke
 
 /// A password as the server takes it, by its own rule (libinaba), so a short one is caught before it is sent.
@@ -42,7 +43,8 @@ public func browserName(_ agent: String) -> String {
 
 /// The events a notification channel can hear, as the server names them.
 public enum ChannelEvents {
-    public static let all = ["turn.ended", "turn.failed", "input.needed"]
+    /// From the server's own list (libinaba), in the order they are offered.
+    public static let all = (try? Inaba_V1_ChannelEvents(serializedBytes: libinaba(Data()) { _, _, out, n in inaba_channel_events(out, n) }))?.events ?? []
 
     /// What is sent for the events chosen: all of them is none named, which also takes events added later.
     public static func wire(_ chosen: Set<String>) -> [String] {

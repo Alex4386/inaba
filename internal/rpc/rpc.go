@@ -68,16 +68,6 @@ const (
 // where the caller stands on the host.
 var HostPermissions = []string{PermProjects, PermThreadsAnywhere, PermAutomations, PermHostSettings, PermHousekeeping}
 
-// The events of an Alert, as a host sends them in Alert.event and channels store them.
-// They are stored values too, so renaming one needs a migration.
-const (
-	EventTurnEnded   = "turn.ended"
-	EventTurnFailed  = "turn.failed"
-	EventInputNeeded = "input.needed"
-	// EventThreadDeleted only tells the server to forget the thread's snoozes.
-	EventThreadDeleted = "thread.deleted"
-)
-
 type trustedKey struct{}
 
 // Trusted marks a context as a call from the machine's own administrator: a local

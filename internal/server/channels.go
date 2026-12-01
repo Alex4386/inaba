@@ -16,12 +16,9 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
-	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
 )
-
-// channelEvents are the events a channel can be sent.
-var channelEvents = []string{rpc.EventTurnEnded, rpc.EventTurnFailed, rpc.EventInputNeeded}
 
 // deliver tells one channel of an alert and records how it went.
 // shortcut: retries hold a channel slot for up to their whole backoff (about 45 seconds), so a few dead receivers slow other channels; queue deliveries if that shows up.
@@ -76,8 +73,8 @@ func checkChannel(req *inabav1.NotificationChannel) error {
 		return connect.NewError(connect.CodeInvalidArgument, "a label is at most 64 characters")
 	}
 	for _, e := range req.Events {
-		if !slices.Contains(channelEvents, e) {
-			return connect.NewError(connect.CodeInvalidArgument, "unknown event "+e+"; the events are "+strings.Join(channelEvents, ", "))
+		if !slices.Contains(rules.ChannelEvents, e) {
+			return connect.NewError(connect.CodeInvalidArgument, "unknown event "+e+"; the events are "+strings.Join(rules.ChannelEvents, ", "))
 		}
 	}
 	return nil

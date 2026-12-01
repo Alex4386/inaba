@@ -253,6 +253,8 @@ enum ChannelKind: String, CaseIterable, Identifiable {
 
     static func name(_ c: Inaba_V1_NotificationChannel) -> String { c.label.isEmpty ? ChannelKind(c).title : c.label }
 
+    /// An event's name as people read it, by the server's name for it (ChannelEvents.all); one newer than this
+    /// build shows as the server names it.
     static func event(_ e: String) -> String {
         switch e {
         case "turn.ended": String(localized: "A turn finished")

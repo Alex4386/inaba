@@ -34,6 +34,12 @@ func inaba_password_check(password *C.uint8_t, n C.size_t, out **C.uint8_t, outL
 	return answer(nil, rules.CheckPassword(string(view(password, n))), out, outLen)
 }
 
+//export inaba_channel_events
+func inaba_channel_events(out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := proto.Marshal(&inabav1.ChannelEvents{Events: rules.ChannelEvents})
+	return answer(b, err, out, outLen)
+}
+
 //export inaba_attachment_limits
 func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	b, err := proto.Marshal(&inabav1.AttachmentLimits{

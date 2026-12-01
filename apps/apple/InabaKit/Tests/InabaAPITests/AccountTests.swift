@@ -27,6 +27,8 @@ final class AccountTests: XCTestCase {
     }
 
     func testAllEventsAreSentAsNone() {
+        // The server's list, through libinaba.
+        XCTAssertEqual(ChannelEvents.all, ["turn.ended", "turn.failed", "input.needed"])
         XCTAssertEqual(ChannelEvents.wire(Set(ChannelEvents.all)), [])
         XCTAssertEqual(ChannelEvents.wire(["input.needed", "turn.ended"]), ["turn.ended", "input.needed"])
         XCTAssertEqual(ChannelEvents.chosen([]), Set(ChannelEvents.all))

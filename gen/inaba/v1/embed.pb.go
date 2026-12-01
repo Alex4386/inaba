@@ -762,6 +762,52 @@ func (x *AttachmentLimits) GetMaxTotalBytes() uint64 {
 	return 0
 }
 
+// The events a notification channel can be sent (NotificationChannel.events), in the order they
+// are offered: inaba_channel_events' answer.
+type ChannelEvents struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []string               `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelEvents) Reset() {
+	*x = ChannelEvents{}
+	mi := &file_inaba_v1_embed_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelEvents) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelEvents) ProtoMessage() {}
+
+func (x *ChannelEvents) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_embed_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelEvents.ProtoReflect.Descriptor instead.
+func (*ChannelEvents) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ChannelEvents) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 var File_inaba_v1_embed_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_embed_proto_rawDesc = "" +
@@ -821,7 +867,9 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\tmax_count\x18\x01 \x01(\rR\bmaxCount\x12&\n" +
 	"\x0fmax_image_bytes\x18\x02 \x01(\x04R\rmaxImageBytes\x12$\n" +
 	"\x0emax_file_bytes\x18\x03 \x01(\x04R\fmaxFileBytes\x12&\n" +
-	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes*\x89\x01\n" +
+	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes\"'\n" +
+	"\rChannelEvents\x12\x16\n" +
+	"\x06events\x18\x01 \x03(\tR\x06events*\x89\x01\n" +
 	"\n" +
 	"EmbedState\x12\x17\n" +
 	"\x13EMBED_STATE_STOPPED\x10\x00\x12\x18\n" +
@@ -852,7 +900,7 @@ func file_inaba_v1_embed_proto_rawDescGZIP() []byte {
 }
 
 var file_inaba_v1_embed_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_inaba_v1_embed_proto_goTypes = []any{
 	(EmbedState)(0),           // 0: inaba.v1.EmbedState
 	(AttachmentProblem)(0),    // 1: inaba.v1.AttachmentProblem
@@ -864,11 +912,12 @@ var file_inaba_v1_embed_proto_goTypes = []any{
 	(*EmbedLog)(nil),          // 7: inaba.v1.EmbedLog
 	(*EmbedError)(nil),        // 8: inaba.v1.EmbedError
 	(*AttachmentLimits)(nil),  // 9: inaba.v1.AttachmentLimits
-	nil,                       // 10: inaba.v1.EmbedLog.AttrsEntry
+	(*ChannelEvents)(nil),     // 10: inaba.v1.ChannelEvents
+	nil,                       // 11: inaba.v1.EmbedLog.AttrsEntry
 }
 var file_inaba_v1_embed_proto_depIdxs = []int32{
 	0,  // 0: inaba.v1.EmbedStatus.state:type_name -> inaba.v1.EmbedState
-	10, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
+	11, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
 	2,  // [2:2] is the sub-list for method output_type
 	2,  // [2:2] is the sub-list for method input_type
 	2,  // [2:2] is the sub-list for extension type_name
@@ -887,7 +936,7 @@ func file_inaba_v1_embed_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_embed_proto_rawDesc), len(file_inaba_v1_embed_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

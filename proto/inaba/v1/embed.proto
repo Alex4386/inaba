@@ -119,6 +119,12 @@ message AttachmentLimits {
   uint64 max_total_bytes = 4;
 }
 
+// The events a notification channel can be sent (NotificationChannel.events), in the order they
+// are offered: inaba_channel_events' answer.
+message ChannelEvents {
+  repeated string events = 1;
+}
+
 // Why a file cannot join a message's attachments: inaba_attachment_problem's answer.
 enum AttachmentProblem {
   // It can.

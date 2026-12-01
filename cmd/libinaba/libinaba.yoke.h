@@ -40,6 +40,9 @@ int32_t inaba_password_min(void);
 // Fails unless password (UTF-8) is long enough for the server.
 int32_t inaba_password_check(const uint8_t *password, size_t len, uint8_t **out, size_t *out_len);
 
+// The events a notification channel can be sent, as the server takes them: a ChannelEvents.
+int32_t inaba_channel_events(uint8_t **out, size_t *out_len);
+
 // The host's caps on a message's files (internal/rules): an AttachmentLimits.
 int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
 
