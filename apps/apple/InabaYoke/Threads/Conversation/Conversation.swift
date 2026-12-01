@@ -328,8 +328,9 @@ final class Conversation {
             (req.threadID, req.text, req.attachments, req.interrupt) = (id, text, attachments, interrupt)
             do {
                 _ = try await service.startTurn(request: req).value()
-                sending.removeAll { $0.id == sent.id }
+                // Kept until the read, so the message does not vanish before the host's copy is drawn.
                 await refresh()
+                sending.removeAll { $0.id == sent.id }
             } catch {
                 sending.removeAll { $0.id == sent.id }
                 problem = Problem.describe(error)
