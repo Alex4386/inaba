@@ -1,6 +1,6 @@
 // swift-tools-version:6.0
-// What the Apple apps share, written once: inaba's API as Swift (generated from proto/ by `make gen`,
-// buf.gen.swift.yaml), the client that calls a server and its hosts, the views both apps draw alike,
+// What the Apple apps share, written once: inaba's API as Swift (generated from proto/ by `make gen`),
+// the client that calls a server and its hosts, the views both apps draw alike,
 // and the bridge to libinaba that only the macOS app carries. Inaba.xcodeproj's InabaClient (macOS)
 // and InabaYoke (iOS) depend on it; `swift test` runs its tests on their own, after `make libinaba-yoke`.
 import Foundation
@@ -21,7 +21,9 @@ let package = Package(
         .library(name: "InabaPush", targets: ["InabaPush"]),
     ],
     dependencies: [
-        // The runtimes for the code buf.gen.swift.yaml's plugins generate: each moves with its plugin.
+        // The runtimes for the code make gen's Swift plugins generate, which it builds from these very
+        // packages (protoc-gen-swift, protoc-gen-connect-swift): each moves with its plugin, and with the
+        // version the Makefile falls back to on buf.build.
         .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.31.0"),
         .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
     ],

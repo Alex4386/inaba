@@ -1,0 +1,9 @@
+{
+  "name": "inaba-protoc-gen-es",
+  "private": true,
+  "description": "make gen's TypeScript generator, apart from the web app so it runs on the protobuf runtime of its own version.",
+  "devDependencies": {
+    "@bufbuild/protobuf": "2.2.3",
+    "@bufbuild/protoc-gen-es": "2.2.3"
+  }
+}

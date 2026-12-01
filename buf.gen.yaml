@@ -14,8 +14,3 @@ plugins:
   - local: [go, tool, protoc-gen-connect-go]
     out: gen
     opt: paths=source_relative
-  - remote: buf.build/bufbuild/es:v2.2.3
-    out: web/src/gen
-    opt: target=ts
-    # The protos import google/api/annotations.proto, which the TS output must also have.
-    include_imports: true

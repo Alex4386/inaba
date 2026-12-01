@@ -1,20 +1,46 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices libinaba libinaba-yoke libinaba-test app dmg install-app yoke kit-test
+.PHONY: all gen gen-tools deps web build test notices libinaba libinaba-yoke libinaba-test app dmg install-app yoke kit-test
 all: gen web build
 
-OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
+OPENAPI = $(BUF) generate --template '{"version":"v2",$(MANAGED),"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
 
-gen:
+# The code generators are built here, at the versions the code pins, so make gen asks buf.build for nothing but
+# the googleapis protos the first time (buf.lock pins them; ~/.cache/buf keeps them): TypeScript's from
+# tools/protoc-gen-es (pnpm; apart from the web app, whose newer protobuf runtime it cannot run on), Swift's from
+# InabaKit's Package.resolved (swift build). Without pnpm or swift, as on CI's Linux runner, buf.build runs the
+# same version instead; keep the versions named below equal to those.
+ES_LOCAL = tools/protoc-gen-es/node_modules/.bin/protoc-gen-es
+SWIFT_PLUGINS = apps/apple/InabaKit/.build/release
+plugin = $(if $(wildcard $(1)),"local":"$(1)","remote":"$(2)")
+# buf.gen.yaml's managed options, which the TypeScript carries in its descriptors as Go's do.
+MANAGED = "managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]}
+TS_TEMPLATE = '{"version":"v2",$(MANAGED),"plugins":[{$(call plugin,$(ES_LOCAL),buf.build/bufbuild/es:v2.2.3),"out":"web/src/gen","opt":"target=ts","include_imports":true}]}'
+# InabaProto holds every message once; InabaAPI the Connect clients over them.
+SWIFT_TEMPLATE = '{"version":"v2","plugins":[{$(call plugin,$(SWIFT_PLUGINS)/protoc-gen-swift,buf.build/apple/swift:v1.31.0),"out":"apps/apple/InabaKit/Sources/InabaProto/Generated","opt":"Visibility=Public"},{$(call plugin,$(SWIFT_PLUGINS)/protoc-gen-connect-swift,buf.build/connectrpc/swift:v1.2.3),"out":"apps/apple/InabaKit/Sources/InabaAPI/Generated","opt":["Visibility=Public","ExtraModuleImports=InabaProto","GenerateAsyncMethods=true","GenerateCallbackMethods=false"]}]}'
+
+# A generator that cannot be built here is left to buf.build, rather than failing make gen.
+gen-tools:
+	-if command -v pnpm >/dev/null; then cd tools/protoc-gen-es && pnpm install --frozen-lockfile --silent; fi
+	-if command -v swift >/dev/null; then \
+		swift build -c release --package-path apps/apple/InabaKit --product protoc-gen-swift && \
+		swift build -c release --package-path apps/apple/InabaKit --product protoc-gen-connect-swift; fi
+
+# The googleapis protos again, after a change to buf.yaml's deps: this one asks buf.build.
+deps:
 	$(BUF) dep update
+
+gen: gen-tools
 	$(BUF) generate
+	# TypeScript, with google/api's own as the protos import them.
+	$(BUF) generate --template $(TS_TEMPLATE)
 	# One OpenAPI document for the whole REST API, with the hosts' operations moved to
 	# where the server serves them: /v1/hosts/{host_id}/...
 	$(OPENAPI)
 	go run ./internal/tools/openapihost gen/openapi/openapi.yaml
 	# Swift: cleared first, so a proto removed takes its file with it.
 	rm -rf apps/apple/InabaKit/Sources/InabaProto/Generated apps/apple/InabaKit/Sources/InabaAPI/Generated
-	$(BUF) generate --template buf.gen.swift.yaml --path proto/inaba
+	$(BUF) generate --template $(SWIFT_TEMPLATE) --path proto/inaba
 
 web:
 	cd web && pnpm install && pnpm build

@@ -29,6 +29,7 @@
 # Downloaded by scripts/expand-banner.sh.
 /docs/fonts/
 /scripts/expand-banner/node_modules/
+/tools/protoc-gen-es/node_modules/
 /apps/apple/InabaKit/.build/
 /apps/apple/InabaKit/.swiftpm/
 xcuserdata/
