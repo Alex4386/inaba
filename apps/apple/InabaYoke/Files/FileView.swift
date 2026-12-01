@@ -1,0 +1,236 @@
+import InabaAPI
+import SwiftUI
+
+/// A file of the thread's folder, read first: text with line numbers, Markdown and tables rendered, a picture
+/// as itself, anything else described. Edit opens the text to change and save; a save the file changed under
+/// (the agent edited it meanwhile) is refused, and the file can be read again.
+struct FileView: View {
+    @Environment(Session.self) private var session
+    @Environment(FileRecents.self) private var recents: FileRecents?
+    @Environment(\.dismiss) private var dismiss
+    let host: Inaba_V1_Host
+    let threadID: String
+    let path: String
+    /// A line to show, from a search result.
+    var line: Int?
+    var readOnly = false
+
+    @State private var file: Inaba_V1_ReadFileResponse?
+    @State private var error = ""
+    /// The text as last read or saved, and the version it is at.
+    @State private var text: String?
+    @State private var version = ""
+    /// What the editor holds while editing.
+    @State private var draft: String?
+    @State private var saving = false
+    @State private var stale = false
+    @State private var source = false
+    @State private var leaving = false
+    @State private var reloading = false
+    /// A file of the folder a Markdown link opened.
+    @State private var linked: String?
+    @State private var shared: URL?
+    @State private var saveError: String?
+
+    private var preview: FileText.Preview? { FileText.preview(path) }
+    private var dirty: Bool { draft != nil && draft != text }
+    private var name: String { (path as NSString).lastPathComponent }
+
+    var body: some View {
+        content
+            .navigationTitle(name)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(dirty)
+            .toolbar { toolbar }
+            .safeAreaInset(edge: .top, spacing: 0) { banners }
+            .confirmationDialog("Leave this file without saving your changes?", isPresented: $leaving, titleVisibility: .visible) {
+                Button("Leave Without Saving", role: .destructive) { draft = nil; dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            } message: {
+                Text("What you changed here since the last save is lost.")
+            }
+            .confirmationDialog("Reload and lose your changes?", isPresented: $reloading, titleVisibility: .visible) {
+                Button("Reload", role: .destructive) { Task { await load() } }
+                Button("Keep Editing", role: .cancel) {}
+            } message: {
+                Text("What you changed here since the last save is lost.")
+            }
+            .alert("Can't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: saveError ?? "")
+            }
+            .navigationDestination(item: $linked) { p in
+                FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
+            }
+            .task(id: path) {
+                recents?.opened(path)
+                if file == nil { await load() }
+                // A search result is a line of the source.
+                if line != nil { source = true }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !error.isEmpty {
+            ContentUnavailableView {
+                Label("Can't Open the File", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(verbatim: error)
+            } actions: {
+                Button("Try Again") { Task { await load() } }
+            }
+        } else if let file {
+            if let draft {
+                TextEditor(text: Binding(get: { draft }, set: { self.draft = $0 }))
+                    .font(.body.monospaced())
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .environment(\.layoutDirection, .leftToRight)
+            } else if let text {
+                if let preview, !source {
+                    switch preview {
+                    case .markdown: MarkdownPreview(text: text, from: path) { linked = $0 }
+                    case .csv: TablePreview(rows: FileText.table(text, separator: ","))
+                    case .tsv: TablePreview(rows: FileText.table(text, separator: "\t"))
+                    }
+                } else {
+                    CodeLines(text: text, line: line)
+                }
+            } else if file.mimeType.hasPrefix("image/"), let image = UIImage(data: file.data) {
+                ZoomableImage(image: image, label: name)
+            } else {
+                ContentUnavailableView {
+                    Label("Not Shown Here", systemImage: "doc")
+                } description: {
+                    Text("\(file.mimeType), \(Int64(file.size).formatted(.byteCount(style: .file)))")
+                }
+            }
+        } else {
+            ProgressView()
+        }
+    }
+
+    @ViewBuilder
+    private var banners: some View {
+        VStack(spacing: 0) {
+            if let file, file.truncated {
+                banner(Text("Only the start is shown: the file is \(Int64(file.size).formatted(.byteCount(style: .file))) and only its first 1 MiB was read, so it can't be saved here."))
+            }
+            if stale {
+                HStack {
+                    banner(Text("The file changed since you opened it, perhaps by the agent. Reload it to see the change; your edits here would be lost."))
+                    Button("Reload") {
+                        if dirty { reloading = true } else { Task { await load() } }
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.trailing)
+                }
+                .background(Color.orange.opacity(0.15))
+            }
+        }
+    }
+
+    private func banner(_ text: Text) -> some View {
+        text.font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.bar)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if dirty {
+            ToolbarItem(placement: .navigation) {
+                Button("Back", systemImage: "chevron.backward") { leaving = true }
+            }
+        }
+        if preview != nil, text != nil, draft == nil {
+            ToolbarItem(placement: .principal) {
+                Picker("How to Show the File", selection: $source) {
+                    Text("Preview").tag(false)
+                    Text("Source").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+        }
+        if text != nil, !readOnly, file?.truncated == false {
+            if draft == nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") { draft = text }
+                }
+            } else {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        if dirty { leaving = true } else { draft = nil }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save") { Task { await save() } }
+                            .keyboardShortcut("s")
+                            .disabled(!dirty)
+                    }
+                }
+            }
+        }
+        ToolbarItem(placement: .secondaryAction) {
+            CopyPathButton(path: path)
+        }
+        if let shared {
+            ToolbarItem(placement: .secondaryAction) {
+                ShareLink(item: shared) { Label("Share", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    private func load() async {
+        guard let files = session.inaba?.host(host.id).files else { return }
+        var req = Inaba_V1_ReadFileRequest()
+        (req.threadID, req.path) = (threadID, path)
+        switch await files.readFile(request: req).result {
+        case .success(let f):
+            let mime = f.mimeType
+            let isText = mime.hasPrefix("text/") || ["json", "xml", "javascript", "yaml", "toml"].contains { mime.contains($0) }
+            (file, version, error, stale, draft) = (f, f.version, "", false, nil)
+            text = isText ? String(decoding: f.data, as: UTF8.self) : nil
+            shared = share(f.data)
+        case .failure(let e):
+            error = Problem.describe(e)
+        }
+    }
+
+    /// The bytes read, as a file to hand to the share sheet (Save to Files, AirDrop); only its first 1 MiB when large.
+    private func share(_ data: Data) -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let url = dir.appending(path: name)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: url)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    private func save() async {
+        guard let saved = draft, dirty, !saving, let files = session.inaba?.host(host.id).files else { return }
+        saving = true
+        defer { saving = false }
+        var req = Inaba_V1_WriteFileRequest()
+        (req.threadID, req.path, req.data, req.baseVersion) = (threadID, path, Data(saved.utf8), version)
+        switch await files.writeFile(request: req).result {
+        case .success(let r):
+            (version, text) = (r.version, saved)
+        case .failure(let e) where e.code == .aborted:
+            stale = true
+        case .failure(let e):
+            saveError = Problem.describe(e)
+        }
+    }
+}
