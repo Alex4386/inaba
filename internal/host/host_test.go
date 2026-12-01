@@ -366,11 +366,13 @@ func (shellProvider) Open(context.Context, provider.Config, provider.Emit) (prov
 }
 
 func TestTerminalOnlyProviderStaysInTerminal(t *testing.T) {
+	// Made before the host, so it is removed after the host has closed the terminal: Windows cannot remove a folder a process is in.
+	dir := t.TempDir()
 	h := New(shellProvider{})
 	t.Cleanup(h.Close)
 	ctx := Trusted(context.Background())
 	// Structured is the default mode, but this provider has none.
-	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "shell", Cwd: t.TempDir()})
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "shell", Cwd: dir})
 	if err != nil || th.Mode != inabav1.ThreadMode_THREAD_MODE_TERMINAL {
 		t.Fatalf("create: %v %v", th, err)
 	}
