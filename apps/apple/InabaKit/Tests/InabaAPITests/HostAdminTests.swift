@@ -1,0 +1,49 @@
+import Foundation
+@testable import InabaAPI
+import XCTest
+
+final class HostAdminTests: XCTestCase {
+    func testPairsReadAsEnvFilesAndComeBackSorted() {
+        let env = HostAdmin.pairs(" B=2 \n\nA = x=y\nFLAG\n", separator: "=")
+        XCTAssertEqual(env, ["A": "x=y", "B": "2", "FLAG": ""])
+        XCTAssertEqual(HostAdmin.lines(env, separator: "="), "A=x=y\nB=2\nFLAG=")
+        XCTAssertEqual(HostAdmin.pairs("Authorization: Bearer a:b", separator: ":"), ["Authorization": "Bearer a:b"])
+    }
+
+    func testASecondAgentGetsTheNextFreeID() {
+        XCTAssertEqual(HostAdmin.freeID("claude", taken: []), "claude")
+        XCTAssertEqual(HostAdmin.freeID("claude", taken: ["claude", "claude-2"]), "claude-3")
+    }
+
+    func testADeviceCodeNeedsItsEightLetters() {
+        XCTAssertEqual(HostAdmin.deviceCode("bcdf ghjk"), "BCDF-GHJK")
+        XCTAssertEqual(HostAdmin.deviceCode("BCDF-GHJ"), nil)
+        XCTAssertEqual(HostAdmin.deviceCode(in: URL(string: "https://x/ui/device?code=BCDF-GHJK")!), "BCDF-GHJK")
+        XCTAssertEqual(HostAdmin.deviceCode(in: URL(string: "https://x/ui/device")!), "")
+        XCTAssertNil(HostAdmin.deviceCode(in: URL(string: "https://x/ui/invite/t")!))
+    }
+
+    func testAnInviteIsTakenFromItsLinkOrAlone() {
+        XCTAssertEqual(HostAdmin.inviteToken("https://x/inaba/ui/invite/abc123"), "abc123")
+        XCTAssertEqual(HostAdmin.inviteToken(" abc123 "), "abc123")
+        XCTAssertNil(HostAdmin.inviteToken("https://x/ui/device?code=A"))
+        XCTAssertNil(HostAdmin.inviteToken("not a token"))
+        XCTAssertEqual(HostAdmin.inviteURL(server: URL(string: "https://x/inaba")!, token: "t").absoluteString, "https://x/inaba/ui/invite/t")
+    }
+
+    func testTheRegistryIconIsTheAgentTheCommandRuns() {
+        var claude = Inaba_V1_AcpAgent()
+        (claude.id, claude.command, claude.icon) = ("claude-acp", ["npx", "-y", "@agentclientprotocol/claude-agent-acp@1.2.0"], "c.svg")
+        XCTAssertEqual(HostAdmin.agentIcon(id: "mine", command: ["npx", "@agentclientprotocol/claude-agent-acp"], icon: "", registry: [claude]), "c.svg")
+        XCTAssertEqual(HostAdmin.agentIcon(id: "claude-2", command: ["x"], icon: "", registry: [claude], presets: ["claude": "claude-acp"]), "c.svg")
+        XCTAssertEqual(HostAdmin.agentIcon(id: "x", command: [], icon: "data:own", registry: [claude]), "data:own")
+        XCTAssertNil(HostAdmin.agentIcon(id: "x", command: ["y"], icon: "", registry: [claude]))
+    }
+
+    func testAGeneratedPasswordIsLongAndCopyable() {
+        let p = HostAdmin.randomPassword()
+        XCTAssertEqual(p.count, 20)
+        XCTAssertFalse(p.contains("+") || p.contains("/"))
+        XCTAssertNotEqual(p, HostAdmin.randomPassword())
+    }
+}
