@@ -12,6 +12,8 @@ struct AutomationsView: View {
     @State private var editing: Inaba_V1_Automation?
     @State private var deleting: Inaba_V1_Automation?
     @State private var secret: Secret?
+    /// A new automation's secret, shown once its editor has gone: one sheet at a time.
+    @State private var pendingSecret: Secret?
     @State private var ran: Inaba_V1_AutomationRun?
     @State private var problem: String?
 
@@ -67,7 +69,10 @@ struct AutomationsView: View {
         }
         .refreshable { await load() }
         .task { await load() }
-        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.automation })) { e in
+        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.automation }), onDismiss: {
+            secret = pendingSecret
+            pendingSecret = nil
+        }) { e in
             SheetStack { AutomationEditor(host: host, automation: e.automation, threads: threads) { try await save($0) } }
         }
         .sheet(item: $secret) { s in
@@ -126,7 +131,7 @@ struct AutomationsView: View {
         let svc = inaba.host(host.id).automation
         if a.id.isEmpty {
             let r = try await svc.createAutomation(request: a).value()
-            if !r.webhookSecret.isEmpty, let u = hookURL(r.automation) { secret = Secret(url: u, secret: r.webhookSecret) }
+            if !r.webhookSecret.isEmpty, let u = hookURL(r.automation) { pendingSecret = Secret(url: u, secret: r.webhookSecret) }
         } else {
             _ = try await svc.updateAutomation(request: a).value()
         }
@@ -217,6 +222,8 @@ private struct AutomationRow: View {
             Toggle("Turned On", isOn: $enabled).labelsHidden()
         }
         .accessibilityElement(children: .combine)
+        // Combined, the switch is not reachable on its own; activating the row opens it.
+        .accessibilityAction(named: Text(enabled ? "Turn Off" : "Turn On")) { enabled.toggle() }
     }
 }
 
@@ -362,7 +369,9 @@ private struct AutomationEditor: View {
                 }
                 switch trigger {
                 case .every:
-                    Stepper(value: $every, in: 1...10080, step: every < 60 ? 5 : 15) {
+                    let step = every < 60 ? 5 : 15
+                    // Kept on the steps' grid, so a value set elsewhere (7) still reaches 60.
+                    Stepper(value: Binding(get: { every }, set: { every = max(1, $0 / step * step) }), in: 1...10080, step: step) {
                         Text("Every \(every) min")
                     }
                 case .daily:
