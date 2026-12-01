@@ -51,7 +51,6 @@ struct TokensView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Token", systemImage: "plus") { creating = true }
-                    .keyboardShortcut("n")
             }
         }
         .sheet(isPresented: $creating, onDismiss: { Task { await load() } }) { NewTokenView() }

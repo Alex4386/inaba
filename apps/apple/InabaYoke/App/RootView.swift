@@ -96,7 +96,7 @@ struct RootView: View {
         }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         .focusedSceneValue(\.refresh) { reload += 1 }
-        .focusedSceneValue(\.showAccount) { account = true }
+        .focusedSceneValue(\.showSettings) { settings = true }
         .sheet(isPresented: $account) { SheetStack { AccountView() } }
         .sheet(isPresented: $settings) { SheetStack { SettingsView() } }
         .sheet(isPresented: $admin) { SheetStack { AdminView { h in admin = false; open(host: h.id, thread: nil) } } }

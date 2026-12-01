@@ -46,7 +46,7 @@ struct AdminHostsView: View {
         .navigationTitle("Hosts")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Host", systemImage: "plus") { adding = true }.keyboardShortcut("n")
+                Button("Add Host", systemImage: "plus") { adding = true }
             }
         }
         .refreshable { await load() }

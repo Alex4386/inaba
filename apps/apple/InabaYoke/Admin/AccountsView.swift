@@ -60,7 +60,7 @@ struct AccountsView: View {
         .navigationTitle("Accounts")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Account", systemImage: "plus") { adding = true }.keyboardShortcut("n")
+                Button("Add Account", systemImage: "plus") { adding = true }
             }
             ToolbarItem(placement: .secondaryAction) {
                 Picker("Sort By", selection: $sort) {

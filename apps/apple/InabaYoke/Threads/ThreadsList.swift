@@ -33,6 +33,8 @@ struct ThreadsList: View {
 
     private var threads: [Inaba_V1_Thread] { workspace.threads ?? [] }
     private var mayManage: Bool { host.may(.manageProjects) }
+    /// A thread is started in a project, so there has to be one.
+    private var canStart: Bool { workspace.projects?.contains { !$0.archived } == true }
 
     var body: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
@@ -66,6 +68,7 @@ struct ThreadsList: View {
                 .accessibilityHidden(true)
         }
         .toolbar { toolbar }
+        .focusedSceneValue(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
         .refreshable { await workspace.refresh() }
         .task(id: "\(workspace.hostID) \(reload) \(scenePhase != .background)") { await live() }
         .task(id: query) { await search() }
@@ -226,8 +229,7 @@ struct ThreadsList: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
-                .keyboardShortcut("n")
-                .disabled(workspace.projects?.contains { !$0.archived } != true)
+                .disabled(!canStart)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis.circle") {

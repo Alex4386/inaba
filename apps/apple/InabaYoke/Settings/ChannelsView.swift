@@ -48,7 +48,6 @@ struct ChannelsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Channel", systemImage: "plus") { editing = .create }
-                    .keyboardShortcut("n")
             }
         }
         .sheet(item: $editing, onDismiss: { Task { await load() } }) { ChannelForm(mode: $0) }

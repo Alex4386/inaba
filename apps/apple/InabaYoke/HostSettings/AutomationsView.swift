@@ -64,7 +64,7 @@ struct AutomationsView: View {
         .navigationTitle("Automations")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Automation", systemImage: "plus") { editing = Self.blank }.keyboardShortcut("n")
+                Button("New Automation", systemImage: "plus") { editing = Self.blank }
             }
         }
         .refreshable { await load() }

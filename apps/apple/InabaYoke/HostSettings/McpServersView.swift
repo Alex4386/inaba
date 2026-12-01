@@ -56,7 +56,7 @@ struct McpServersView: View {
         .navigationTitle("MCP Servers")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add MCP Server", systemImage: "plus") { editing = Self.blank }.keyboardShortcut("n")
+                Button("Add MCP Server", systemImage: "plus") { editing = Self.blank }
             }
         }
         .refreshable { await load() }

@@ -73,20 +73,29 @@ struct ProblemBanner: View {
 extension FocusedValues {
     /// Reloads what the window shows (⌘R).
     @Entry var refresh: (() -> Void)?
-    /// Opens the account sheet (⌘,).
-    @Entry var showAccount: (() -> Void)?
+    /// Opens Settings (⌘,).
+    @Entry var showSettings: (() -> Void)?
+    /// Starts a thread on the host in front (⇧⌘N); nil while it has no project to start one in.
+    @Entry var newThread: (() -> Void)?
 }
 
 /// The iPad's keyboard commands, for the window in front.
 struct YokeCommands: Commands {
     @FocusedValue(\.refresh) private var refresh
-    @FocusedValue(\.showAccount) private var showAccount
+    @FocusedValue(\.showSettings) private var showSettings
+    @FocusedValue(\.newThread) private var newThread
 
     var body: some Commands {
+        // Beside the system's New Window, which keeps ⌘N.
+        CommandGroup(after: .newItem) {
+            Button("New Thread") { newThread?() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(newThread == nil)
+        }
         CommandGroup(replacing: .appSettings) {
-            Button("Account…") { showAccount?() }
+            Button("Settings…") { showSettings?() }
                 .keyboardShortcut(",")
-                .disabled(showAccount == nil)
+                .disabled(showSettings == nil)
         }
         CommandGroup(after: .toolbar) {
             Button("Refresh") { refresh?() }

@@ -47,7 +47,7 @@ struct ProvidersView: View {
         .navigationTitle("Providers")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Provider", systemImage: "plus") { adding = true }.keyboardShortcut("n")
+                Button("Add Provider", systemImage: "plus") { adding = true }
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button("Check Now", systemImage: "arrow.clockwise") { Task { await check() } }.disabled(checking)
