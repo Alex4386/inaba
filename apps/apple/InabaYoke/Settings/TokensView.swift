@@ -88,6 +88,8 @@ struct TokensView: View {
         do {
             _ = try await inaba.auth.revokeToken(request: req).value()
             tokens?.removeAll { $0.id == t.id }
+            // Signed in with a pasted token, yoke can't tell it was this one; the server can, and signs out.
+            if inaba.tokenID == nil { await session.refreshUser() }
         } catch {
             problem = Problem.describe(error)
         }
