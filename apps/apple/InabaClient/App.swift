@@ -1,9 +1,11 @@
 import ApplicationServices
+import InabaBridge
 import ServiceManagement
 import SwiftUI
 
 @main
 struct InabaApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var host = Host.shared
     @State private var access = Access.shared
     @State private var tools = Tools.shared
@@ -40,6 +42,18 @@ struct InabaApp: App {
         Settings {
             SettingsView().environment(host).environment(access).environment(tools)
         }
+    }
+}
+
+/// Every way of quitting (⌘Q, the Dock, logging out, the panel's Quit) stops the host cleanly
+/// first, so its agents and terminals end as a stop ends them rather than with the process.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task.detached {
+            inaba_stop()
+            await MainActor.run { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
     }
 }
 
@@ -168,10 +182,7 @@ struct MenuPanel: View {
                 Spacer()
                 Text(st.version).font(.caption2).foregroundStyle(.tertiary)
                 Spacer()
-                Button("Quit") {
-                    host.stop()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
-                }
+                Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
             }
             .buttonStyle(.borderless).font(.callout)

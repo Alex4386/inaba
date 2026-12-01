@@ -71,10 +71,14 @@ final class Host {
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.createsNewApplicationInstance = true
         cfg.arguments = Array(CommandLine.arguments.dropFirst())
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, err in
-            Task { @MainActor in
-                // Not relaunched (a bare binary in development, say): start again here instead.
-                if err != nil { Host.shared.start() } else { NSApp.terminate(nil) }
+        Task {
+            // Stopped before the new one opens: it would find this host still running and only attach to it.
+            await Task.detached { inaba_stop() }.value
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, err in
+                Task { @MainActor in
+                    // Not relaunched (a bare binary in development, say): start again here instead.
+                    if err != nil { Host.shared.start() } else { NSApp.terminate(nil) }
+                }
             }
         }
     }
