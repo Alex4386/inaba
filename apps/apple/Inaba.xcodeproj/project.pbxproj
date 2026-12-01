@@ -194,6 +194,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 96160C88AD455BA70BC59C6E /* Build configuration list for PBXNativeTarget "InabaYokeNotifications" */;
 			buildPhases = (
+				5A1B0C2D3E4F5A6B7C8D9E0F /* libinaba-yoke */,
 				267E969A777719CA0996BEC9 /* Sources */,
 				177FDBCFA43A1F279D2772C9 /* Frameworks */,
 				BAC81E960872253504F2C604 /* Resources */,
@@ -312,6 +313,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		5A1B0C2D3E4F5A6B7C8D9E0F /* libinaba-yoke */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "libinaba-yoke";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# libinaba's yoke subset, which this extension and yoke link: make remakes it only when the Go side changed.\n# Run clean of Xcode's build settings, which would reach clang through go; Go from Homebrew or its installer too.\nexec env -i HOME=\"$HOME\" DEVELOPER_DIR=\"$DEVELOPER_DIR\" PATH=\"$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin\" make -C \"$SRCROOT/../..\" libinaba-yoke\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		267E969A777719CA0996BEC9 /* Sources */ = {
@@ -438,6 +461,7 @@
 		C33B9EE6B9C38A2A7BA26B8A /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_ENTITLEMENTS = InabaYokeNotifications/InabaYokeNotifications.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "InabaYokeNotifications/InabaYokeNotifications-Mac.entitlements";
 				CODE_SIGN_STYLE = Automatic;
@@ -513,6 +537,7 @@
 		F9152A7E4D92CEAB6F32C3FF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_ENTITLEMENTS = InabaYokeNotifications/InabaYokeNotifications.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "InabaYokeNotifications/InabaYokeNotifications-Mac.entitlements";
 				CODE_SIGN_STYLE = Automatic;

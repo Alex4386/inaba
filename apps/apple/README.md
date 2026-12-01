@@ -31,7 +31,7 @@ Releases carry it as `inaba-app_<version>_darwin_universal.dmg`: open it, drag I
 
 ## Inaba Yoke
 
-Run `make libinaba-yoke` once (and again whenever the Go side changes), then run InabaYoke from Xcode with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that Inaba Yoke builds for the Simulator, no team needed. How it behaves and what shipping it takes: [docs/ai/yoke.md](../../docs/ai/yoke.md).
+Run InabaYoke from Xcode (its notification extension runs `make libinaba-yoke` first, which rebuilds libinaba's yoke subset only when the Go side changed; Go must be installed) with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that Inaba Yoke builds for the Simulator, no team needed. How it behaves and what shipping it takes: [docs/ai/yoke.md](../../docs/ai/yoke.md).
 
 ## Tests
 

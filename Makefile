@@ -46,7 +46,10 @@ IOS_MIN = 18.0
 # and GOARCH (arm64 unless given).
 yoke_slice = CGO_ENABLED=1 GOOS=$(2) GOARCH=$(or $(5),arm64) CC="$$(xcrun --sdk $(3) -f clang) -isysroot $$(xcrun --sdk $(3) --show-sdk-path) -target $(4)" \
 	go build -tags yoke -trimpath -buildmode=c-archive -o build/yoke/$(1)/libinaba-yoke.a ./cmd/libinaba
-libinaba-yoke:
+# Remade only when what goes into it changed, so Xcode runs this before every build of yoke's extension.
+YOKE_SOURCES = $(shell find cmd internal gen pkg -type f ! -name '*_test.go') go.mod go.sum Makefile
+libinaba-yoke: build/LibinabaYoke.xcframework
+build/LibinabaYoke.xcframework: $(YOKE_SOURCES)
 	rm -rf build/yoke build/LibinabaYoke.xcframework
 	$(call yoke_slice,ios,ios,iphoneos,arm64-apple-ios$(IOS_MIN))
 	$(call yoke_slice,simulator,ios,iphonesimulator,arm64-apple-ios$(IOS_MIN)-simulator)
@@ -59,6 +62,7 @@ libinaba-yoke:
 	cp cmd/libinaba/libinaba.yoke.h build/yoke/include/
 	xcodebuild -create-xcframework $(foreach s,ios simulator catalyst macos,-library build/yoke/$(s)/libinaba-yoke.a -headers build/yoke/include) \
 		-output build/LibinabaYoke.xcframework
+	touch build/LibinabaYoke.xcframework
 
 # Inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
