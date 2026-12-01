@@ -72,8 +72,9 @@ struct CodeView: UIViewRepresentable {
         let theme = CodeTheme(size: size)
         if shown != coordinator.shown {
             (coordinator.shown, coordinator.size) = (shown, size)
-            // shortcut: parsed on the main thread, a moment for a file near the 1 MiB read limit; move to a
-            // background queue as Runestone suggests if that shows.
+            // shortcut: parsed on the main thread, a moment for a file near the 1 MiB read limit, and each keystroke
+            // copies and compares the whole text a few times; parse on a background queue as Runestone suggests, and
+            // keep the draft in the view rather than a String, if large files lag.
             if let language = coordinator.treeSitterLanguage(named: (path as NSString).pathExtension) {
                 view.setState(TextViewState(text: shown, theme: theme, language: language, languageProvider: coordinator))
             } else {
@@ -131,8 +132,10 @@ struct CodeView: UIViewRepresentable {
                 textView.text = shown ?? ""
                 return
             }
-            shown = textView.text
-            draft.wrappedValue = textView.text
+            // Read once: each read copies the whole text out of Runestone's storage.
+            let text = textView.text
+            shown = text
+            draft.wrappedValue = text
         }
 
         /// The language for a file extension, or for a name another language embeds (HTML's script and style,
