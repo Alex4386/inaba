@@ -27,7 +27,7 @@ import TreeSitterYAMLRunestone
 
 /// Text as it is in the file, in Runestone's code view: monospaced, numbered, highlighted for its language and
 /// scrolling sideways rather than wrapping, with the system's find. Read-only (still selectable) unless given a draft
-/// to edit; a line asked for is selected and scrolled to.
+/// to edit; a line asked for is marked and scrolled to the middle.
 struct CodeView: UIViewRepresentable {
     let text: String
     /// The file's path, whose name picks the language.
@@ -37,8 +37,8 @@ struct CodeView: UIViewRepresentable {
     // Read so a change of text size redraws the view with fonts scaled to it.
     @Environment(\.dynamicTypeSize) private var size
 
-    func makeUIView(context: Context) -> TextView {
-        let view = TextView()
+    func makeUIView(context: Context) -> CodeTextView {
+        let view = CodeTextView()
         view.backgroundColor = .systemBackground
         view.showLineNumbers = true
         view.lineSelectionDisplayType = .line
@@ -55,7 +55,7 @@ struct CodeView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: TextView, context: Context) {
+    func updateUIView(_ view: CodeTextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.draft = draft
         view.isEditable = draft != nil
@@ -74,10 +74,17 @@ struct CodeView: UIViewRepresentable {
             coordinator.size = size
             view.theme = CodeTheme()
         }
-        if let line, coordinator.line != line, draft == nil {
+        // The mark is of the file as read; an edit would move the text under it. Set only when it changes, so a
+        // redraw does not wipe the find bar's marks.
+        let mark = line.flatMap { draft == nil ? view.range(ofLine: $0 - 1) : nil }
+        if mark != coordinator.mark {
+            coordinator.mark = mark
+            view.highlightedRanges = mark.map { [HighlightedRange(range: $0, color: .systemYellow.withAlphaComponent(0.25))] } ?? []
+        }
+        if let line, mark != nil, coordinator.line != line {
             coordinator.line = line
             // After the first layout, so there are lines to scroll to.
-            DispatchQueue.main.async { view.goToLine(line - 1, select: .line) }
+            DispatchQueue.main.async { view.center(line: line - 1) }
         }
     }
 
@@ -88,6 +95,7 @@ struct CodeView: UIViewRepresentable {
         var shown: String?
         var size: DynamicTypeSize?
         var line: Int?
+        var mark: NSRange?
 
         // Runestone's isEditable only keeps the keyboard away: text selected while reading still takes typing,
         // pasting and the edit menu's Replace, so those are refused until Edit, as is editing beginning at all.
@@ -140,6 +148,33 @@ struct CodeView: UIViewRepresentable {
             default: nil
             }
         }
+    }
+}
+
+/// Runestone's text view, which finds a line by its number and brings it to the middle.
+final class CodeTextView: TextView {
+    /// The characters of a line, counted from 0, with its line break; nil past the last line.
+    func range(ofLine index: Int) -> NSRange? {
+        guard let start = location(at: TextLocation(lineNumber: index, column: 0)) else { return nil }
+        let end = location(at: TextLocation(lineNumber: index + 1, column: 0)) ?? (text as NSString).length
+        return NSRange(location: start, length: end - start)
+    }
+
+    /// Scrolls a line to the middle of the view, as far as the text reaches.
+    func center(line index: Int) {
+        guard goToLine(index), let range = range(ofLine: index), let rect = rect(of: range) else { return }
+        let inset = adjustedContentInset
+        let top = -inset.top, bottom = max(top, contentSize.height + inset.bottom - bounds.height)
+        contentOffset.y = min(max(rect.midY - (bounds.height - inset.top - inset.bottom) / 2 - inset.top, top), bottom)
+    }
+
+    /// Where a range's first line is drawn, in this view's coordinates.
+    private func rect(of range: NSRange) -> CGRect? {
+        guard let input = subviews.first(where: { $0 is UITextInput }),
+              let from = position(from: beginningOfDocument, offset: range.location),
+              let to = position(from: from, offset: range.length),
+              let textRange = textRange(from: from, to: to) else { return nil }
+        return input.convert(firstRect(for: textRange), to: self)
     }
 }
 
