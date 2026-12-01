@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices libinaba libinaba-test app install-app yoke kit-test
+.PHONY: all gen web build test notices libinaba libinaba-yoke libinaba-test app install-app yoke kit-test
 all: gen web build
 
 OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
@@ -31,6 +31,25 @@ libinaba:
 	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
 	cp cmd/libinaba/libinaba.h cmd/libinaba/libinaba.yoke.h build/
 
+# libinaba's yoke subset (cmd/libinaba/libinaba.yoke.h, built with -tags yoke), for yoke and its notification
+# extension: build/LibinabaYoke.xcframework, for iPhone and iPad, the Simulator, Mac Catalyst, and this Mac for
+# InabaKit's tests. arm64 only: yoke's targets leave the Simulator's x86_64 out. IOS_MIN is InabaYoke's
+# deployment target, and Package.swift's iOS platform.
+IOS_MIN = 18.0
+# yoke_slice builds one: its folder, GOOS (Catalyst runs on macOS's kernel, so darwin), the SDK, clang's target.
+yoke_slice = CGO_ENABLED=1 GOOS=$(2) GOARCH=arm64 CC="$$(xcrun --sdk $(3) -f clang) -isysroot $$(xcrun --sdk $(3) --show-sdk-path) -target $(4)" \
+	go build -tags yoke -trimpath -buildmode=c-archive -o build/yoke/$(1)/libinaba-yoke.a ./cmd/libinaba
+libinaba-yoke:
+	rm -rf build/yoke build/LibinabaYoke.xcframework
+	$(call yoke_slice,ios,ios,iphoneos,arm64-apple-ios$(IOS_MIN))
+	$(call yoke_slice,simulator,ios,iphonesimulator,arm64-apple-ios$(IOS_MIN)-simulator)
+	$(call yoke_slice,catalyst,darwin,macosx,arm64-apple-ios$(IOS_MIN)-macabi)
+	$(call yoke_slice,macos,darwin,macosx,arm64-apple-macos$(MACOS_MIN))
+	mkdir -p build/yoke/include
+	cp cmd/libinaba/libinaba.yoke.h build/yoke/include/
+	xcodebuild -create-xcframework $(foreach s,ios simulator catalyst macos,-library build/yoke/$(s)/libinaba-yoke.a -headers build/yoke/include) \
+		-output build/LibinabaYoke.xcframework
+
 # inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
 app: libinaba
@@ -41,12 +60,12 @@ install-app: app
 
 # yoke (apps/apple, target InabaYoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it
 # compiles. Run and sign it, and inaba.app (InabaClient), from Xcode: open apps/apple/Inaba.xcodeproj.
-yoke:
+yoke: libinaba-yoke
 	xcodebuild -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO -quiet build
 
 # InabaKit's tests; INABA_TEST_SERVER, INABA_TEST_USER and INABA_TEST_PASSWORD add one against a throwaway server.
-kit-test:
+kit-test: libinaba-yoke
 	swift test --package-path apps/apple/InabaKit
 
 # Starts and stops the library's host from a C program, with a desktop that answers.

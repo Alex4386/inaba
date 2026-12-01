@@ -1,0 +1,9 @@
+// libinaba's yoke subset (make libinaba-yoke): the Go routines yoke shares with the host, for yoke and its
+// notification extension. The header is cmd/libinaba's own, so this compiles before anything is built; the
+// archive is build/LibinabaYoke.xcframework's slice, which yoke's targets find by SDK (LIBRARY_SEARCH_PATHS)
+// and InabaKit's tests by Package.swift. The Mac app links the full libinaba instead, never this.
+module LibinabaYoke [system] {
+    header "../../../../../cmd/libinaba/libinaba.yoke.h"
+    link "inaba-yoke"
+    export *
+}

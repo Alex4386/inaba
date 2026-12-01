@@ -17,6 +17,7 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 | `InabaAPI` | the Connect clients, plus `Inaba` (a signed-in server and its hosts) and `SingleSignOn` | yoke |
 | `InabaUI` | views both draw alike: `Badge`, `StateLabel`, `StatusDot`, and Liquid Glass helpers | both |
 | `InabaBridge` | the door to libinaba, the Go host built as a C library, and everything it links | the Mac app |
+| `LibinabaYoke` | the door to libinaba's yoke subset: the Go routines yoke shares with the host, without the host | yoke |
 
 The app folders are synced with the project, so drop a file in and it's in the app. No fighting `project.pbxproj`.
 
@@ -28,8 +29,8 @@ For a real, signed build with the CLI tucked inside, it's `make app` (that's `In
 
 ## yoke
 
-Run InabaYoke from Xcode with your team set under Signing & Capabilities. `make yoke` just checks that it builds for the Simulator, no team needed.
+Run `make libinaba-yoke` once (and again whenever the Go side changes), then run InabaYoke from Xcode with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that yoke builds for the Simulator, no team needed.
 
 ## Tests
 
-`make kit-test` runs InabaKit's tests. Point `INABA_TEST_SERVER`, `INABA_TEST_USER` and `INABA_TEST_PASSWORD` at a throwaway server and it signs in for real too. Throwaway, because it makes API tokens there.
+`make kit-test` runs InabaKit's tests, after building libinaba's yoke subset they link. Point `INABA_TEST_SERVER`, `INABA_TEST_USER` and `INABA_TEST_PASSWORD` at a throwaway server and it signs in for real too. Throwaway, because it makes API tokens there.

@@ -62,11 +62,17 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - name: xcode
         run: |
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+      # libinaba's yoke subset, which yoke and its notification extension link.
+      - name: libinaba-yoke
+        run: make libinaba-yoke
       - name: archive and upload
         env:
           P12: ${{ secrets.IOS_CERT_P12 }}

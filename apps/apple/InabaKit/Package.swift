@@ -2,8 +2,12 @@
 // What the Apple apps share, written once: inaba's API as Swift (generated from proto/ by `make gen`,
 // buf.gen.swift.yaml), the client that calls a server and its hosts, the views both apps draw alike,
 // and the bridge to libinaba that only the macOS app carries. Inaba.xcodeproj's InabaClient (macOS)
-// and InabaYoke (iOS) depend on it; `swift test` runs its tests on their own.
+// and InabaYoke (iOS) depend on it; `swift test` runs its tests on their own, after `make libinaba-yoke`.
+import Foundation
 import PackageDescription
+
+// The yoke subset's archive for this Mac, which the tests link (make libinaba-yoke).
+let yokeArchive = URL(fileURLWithPath: #filePath).appending(path: "../../../../build/LibinabaYoke.xcframework/macos-arm64").standardized.path
 
 let package = Package(
     name: "InabaKit",
@@ -30,11 +34,14 @@ let package = Package(
         .target(name: "InabaUI"),
         // libinaba's C API (Sources/InabaBridge/module.modulemap); macOS only, after `make libinaba`.
         .systemLibrary(name: "InabaBridge"),
+        // libinaba's yoke subset (Sources/LibinabaYoke/module.modulemap): the business routines yoke shares with
+        // the host, in Go. For yoke and its extension only: InabaClient links the full libinaba, which has them too.
+        .systemLibrary(name: "LibinabaYoke"),
         // Opening what the server seals to a device, the device's key, and its push relay: for yoke and
         // its notification extension, which links nothing else.
         .target(name: "InabaPush"),
-        .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"]),
-        .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"]),
+        .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
+        .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
     ],
     swiftLanguageModes: [.v5]
 )
