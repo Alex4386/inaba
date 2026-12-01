@@ -9,10 +9,21 @@ struct AddProjectView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ProjectFolderPicker(host: host, path: "", go: { path.append($0) }, onAdded: onAdded)
+            ProjectFolderPicker(host: host, path: "", go: { path.append($0) }, up: up, onAdded: onAdded)
                 .navigationDestination(for: String.self) { p in
-                    ProjectFolderPicker(host: host, path: p, go: { path.append($0) }, onAdded: onAdded)
+                    ProjectFolderPicker(host: host, path: p, go: { path.append($0) }, up: up, onAdded: onAdded)
                 }
+        }
+    }
+
+    /// The enclosing folder: back to it when it was the one before, else in place of this one, so going up never deepens the stack.
+    private func up(_ parent: String) {
+        if path.dropLast().last == parent {
+            path.removeLast()
+        } else if path.isEmpty {
+            path.append(parent)
+        } else {
+            path[path.count - 1] = parent
         }
     }
 }
@@ -25,6 +36,7 @@ struct ProjectFolderPicker: View {
     /// Absolute, or ~ for the home folder; empty is the home folder.
     let path: String
     let go: (String) -> Void
+    let up: (String) -> Void
     let onAdded: (Inaba_V1_Project) -> Void
     @State private var listing: Inaba_V1_ListDirectoryResponse?
     @State private var error = ""
@@ -50,7 +62,7 @@ struct ProjectFolderPicker: View {
             if let listing {
                 Section {
                     if !listing.parent.isEmpty {
-                        Button { go(listing.parent) } label: { Label("Enclosing Folder", systemImage: "arrow.turn.left.up") }
+                        Button { up(listing.parent) } label: { Label("Enclosing Folder", systemImage: "arrow.turn.left.up") }
                     }
                     ForEach(listing.entries, id: \.name) { e in
                         Button { go(join(listing.path, e.name)) } label: {
@@ -94,7 +106,7 @@ struct ProjectFolderPicker: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         }
-        .task { await load() }
+        .task(id: path) { await load() }
         .alert("Can't Add This Folder", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in
             Button("OK") {}
         } message: { Text(verbatim: $0) }
