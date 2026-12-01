@@ -69,6 +69,7 @@ final class Conversation {
     private var readSoon: Task<Void, Never>?
     private var reading = 0
     private var readingOlder = false
+    private var starting = false
     private var draftTask: Task<Void, Never>?
     private var seenTask: Task<Void, Never>?
     private var attachmentCache: [String: Inaba_V1_Attachment] = [:]
@@ -445,7 +446,10 @@ final class Conversation {
     func command(_ name: String, _ arg: String) async {
         switch name {
         case "clear":
-            // A new thread beside this one: same project, agent and settings, none of the conversation.
+            // A new thread beside this one: same project, agent and settings, none of the conversation. One at a time.
+            guard !starting else { return }
+            starting = true
+            defer { starting = false }
             var req = Inaba_V1_CreateThreadRequest()
             (req.provider, req.projectID, req.cwd, req.language) = (thread.provider, thread.projectID, thread.projectID.isEmpty ? thread.cwd : "", thread.language)
             req.options = Dictionary(thread.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a })
