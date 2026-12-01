@@ -2341,6 +2341,9 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
   const [error, setError] = useState<string>();
   useEffect(() => {
     if (!read) return;
+    // Another agent: none of the last one's steps while its own are on their way.
+    setSteps(undefined);
+    setError(undefined);
     // The host sends the conversation again whenever it grows, and ends the stream once the agent is done.
     const abort = new AbortController();
     void (async () => {
