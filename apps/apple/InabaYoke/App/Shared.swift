@@ -82,7 +82,10 @@ struct Avatar: View {
 
     private func load() async {
         // The server gives a path under its own address, such as /v1/avatars/{id}?v=….
-        guard !url.isEmpty, let inaba = session.inaba, let full = URL(string: inaba.server.absoluteString + url) else { return }
+        guard !url.isEmpty, let inaba = session.inaba, let full = URL(string: inaba.server.absoluteString + url) else {
+            image = nil  // a removed picture goes, not only a changed one
+            return
+        }
         var req = URLRequest(url: full)
         if let token = inaba.token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let (data, _) = try? await URLSession.shared.data(for: req) { image = UIImage(data: data) }
