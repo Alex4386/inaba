@@ -89,9 +89,25 @@ struct CodeView: UIViewRepresentable {
         var size: DynamicTypeSize?
         var line: Int?
 
+        // Runestone's isEditable only keeps the keyboard away: text selected while reading still takes typing,
+        // pasting and the edit menu's Replace, so those are refused until Edit, as is editing beginning at all.
+        func textViewShouldBeginEditing(_ textView: TextView) -> Bool { draft != nil }
+
+        func textView(_ textView: TextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            draft != nil
+        }
+
+        // The find bar's Replace, which Runestone refuses unless asked.
+        func textView(_ textView: TextView, canReplaceTextIn highlightedRange: HighlightedRange) -> Bool { draft != nil }
+
         func textViewDidChange(_ textView: TextView) {
+            // The find bar's Replace All does not ask first; while reading, the file's text is put back.
+            guard let draft else {
+                textView.text = shown ?? ""
+                return
+            }
             shown = textView.text
-            draft?.wrappedValue = textView.text
+            draft.wrappedValue = textView.text
         }
 
         /// The language for a file extension, or for a name another language embeds (HTML's script and style,
