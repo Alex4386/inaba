@@ -114,6 +114,16 @@ final class HostWorkspace {
         await beat(client: last.client, thread: "", visible: false, me: last.me, stealth: last.stealth)
     }
 
+    /// Holds the seat of a side chat's fork under a client id of its own, as the web's side pane does (useSideSeat in
+    /// web/src/Thread.tsx): whoever else opens the fork finds it there and watches. Answers whether it drives the
+    /// fork, false when presence could not be reached; nil before the window has said where it is.
+    func sideSeat(fork: String, visible: Bool, release: Bool = false) async -> Bool? {
+        guard let last else { return nil }
+        let client = last.client + ".side"
+        guard let r = await heartbeat(client: client, thread: fork, visible: visible, stealth: last.stealth, ask: release ? .release : nil, from: "") else { return false }
+        return r.driver == client
+    }
+
     init(inaba: Inaba, hostID: String) {
         (self.inaba, self.hostID) = (inaba, hostID)
     }

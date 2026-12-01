@@ -53,10 +53,14 @@ struct ConversationScreen: View {
     @State private var settings = false
     @State private var finding = false
     @State private var page: WebPage?
+    /// Whether a side chat drives its fork, by its own heartbeat; nil until presence says.
+    @State private var sideDrives: Bool?
 
     /// The seat of this thread, once presence has said; a side chat's fork is not the window's thread, and has none.
     private var seat: HostWorkspace.Seat? { conversation.workspace.seat.flatMap { $0.thread == conversation.id ? $0 : nil } }
-    private var watching: Bool { seat.map { !$0.mine } ?? false }
+    /// Whether this screen drives its thread: by the window's seat, or a side chat by its own; nil until presence says.
+    private var drives: Bool? { parent == nil ? seat?.mine : sideDrives }
+    private var watching: Bool { drives == false }
 
     var body: some View {
         content
@@ -128,6 +132,7 @@ struct ConversationScreen: View {
                 }
             }
             .onChange(of: scenePhase, initial: true) { _, phase in conversation.active = phase == .active }
+            .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
     }
 
@@ -137,9 +142,9 @@ struct ConversationScreen: View {
                 // Its end, as the host closes it for the switch, is no exit to report.
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // Until presence says who drives the window's thread, its terminal watches, so it does not size one
-                // someone else drives, as the web's attaches with no size until then.
-                TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: watching || (seat == nil && parent == nil)) { conversation.terminalExited = true }
+                // Until presence says who drives, the terminal watches, so it does not size one someone else drives,
+                // as the web's attaches with no size until then.
+                TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: drives != true) { conversation.terminalExited = true }
                     .id(conversation.terminalRun)
             }
         } else {
@@ -214,6 +219,19 @@ struct ConversationScreen: View {
                 }
             }
         }
+    }
+
+    /// A side chat holds its fork's seat under a client id of its own, as the web's side pane does, and lets it go
+    /// once closed, so someone alone on the fork takes it without waiting for presence to forget the pane.
+    private func holdSideSeat() async {
+        let (workspace, fork) = (conversation.workspace, conversation.id)
+        sideDrives = nil
+        repeat {
+            let now = await workspace.sideSeat(fork: fork, visible: scenePhase == .active)
+            if let now, !Task.isCancelled { sideDrives = now }
+            try? await Task.sleep(for: .seconds(10))
+        } while !Task.isCancelled
+        Task { await workspace.sideSeat(fork: fork, visible: false, release: true) }
     }
 
     /// Who drives the thread instead, and the way in when there is one: a free seat, or one's own other tab or app;
