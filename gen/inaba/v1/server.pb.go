@@ -5664,8 +5664,15 @@ type GetPushConfigResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// base64url, as PushManager.subscribe takes it for applicationServerKey.
 	VapidPublicKey string `protobuf:"bytes,1,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Whether this server forwards the apps' notifications to their push relays (push.relay.enable):
+	// without it, RegisterDevice takes browsers only.
+	RelayEnabled bool `protobuf:"varint,2,opt,name=relay_enabled,json=relayEnabled,proto3" json:"relay_enabled,omitempty"`
+	// This server's Ed25519 public key, base64url, when relay_enabled: the app gives it to its relay
+	// with its device token, and the relay then takes notifications for that device only when this
+	// server signs them.
+	RelayKey      string `protobuf:"bytes,3,opt,name=relay_key,json=relayKey,proto3" json:"relay_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetPushConfigResponse) Reset() {
@@ -5705,6 +5712,20 @@ func (x *GetPushConfigResponse) GetVapidPublicKey() string {
 	return ""
 }
 
+func (x *GetPushConfigResponse) GetRelayEnabled() bool {
+	if x != nil {
+		return x.RelayEnabled
+	}
+	return false
+}
+
+func (x *GetPushConfigResponse) GetRelayKey() string {
+	if x != nil {
+		return x.RelayKey
+	}
+	return ""
+}
+
 type RegisterDeviceRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Platform PushPlatform           `protobuf:"varint,1,opt,name=platform,proto3,enum=inaba.v1.PushPlatform" json:"platform,omitempty"`
@@ -5714,7 +5735,14 @@ type RegisterDeviceRequest struct {
 	P256Dh string `protobuf:"bytes,3,opt,name=p256dh,proto3" json:"p256dh,omitempty"`
 	Auth   string `protobuf:"bytes,4,opt,name=auth,proto3" json:"auth,omitempty"`
 	// What to call the device, such as "Chrome on macOS"; at most 64 characters.
-	Label         string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	Label string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	// For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes):
+	// its notifications are sealed to it, so the relay and the push service carry what they cannot
+	// read. The endpoint is then the handle its push relay gave for its device token.
+	PublicKey string `protobuf:"bytes,6,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// For an app, the push relay that handle is from: the app's own, which holds its push
+	// credentials. https, outside the server's network.
+	RelayUrl      string `protobuf:"bytes,7,opt,name=relay_url,json=relayUrl,proto3" json:"relay_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5780,6 +5808,20 @@ func (x *RegisterDeviceRequest) GetAuth() string {
 func (x *RegisterDeviceRequest) GetLabel() string {
 	if x != nil {
 		return x.Label
+	}
+	return ""
+}
+
+func (x *RegisterDeviceRequest) GetPublicKey() string {
+	if x != nil {
+		return x.PublicKey
+	}
+	return ""
+}
+
+func (x *RegisterDeviceRequest) GetRelayUrl() string {
+	if x != nil {
+		return x.RelayUrl
 	}
 	return ""
 }
@@ -7562,15 +7604,20 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\aclients\x18\b \x03(\tR\aclients\x12\x1f\n" +
 	"\vterminal_id\x18\t \x01(\tR\n" +
 	"terminalIdJ\x04\b\a\x10\b\"\x16\n" +
-	"\x14GetPushConfigRequest\"A\n" +
+	"\x14GetPushConfigRequest\"\x83\x01\n" +
 	"\x15GetPushConfigResponse\x12(\n" +
-	"\x10vapid_public_key\x18\x01 \x01(\tR\x0evapidPublicKey\"\xa9\x01\n" +
+	"\x10vapid_public_key\x18\x01 \x01(\tR\x0evapidPublicKey\x12#\n" +
+	"\rrelay_enabled\x18\x02 \x01(\bR\frelayEnabled\x12\x1b\n" +
+	"\trelay_key\x18\x03 \x01(\tR\brelayKey\"\xe5\x01\n" +
 	"\x15RegisterDeviceRequest\x122\n" +
 	"\bplatform\x18\x01 \x01(\x0e2\x16.inaba.v1.PushPlatformR\bplatform\x12\x1a\n" +
 	"\bendpoint\x18\x02 \x01(\tR\bendpoint\x12\x16\n" +
 	"\x06p256dh\x18\x03 \x01(\tR\x06p256dh\x12\x12\n" +
 	"\x04auth\x18\x04 \x01(\tR\x04auth\x12\x14\n" +
-	"\x05label\x18\x05 \x01(\tR\x05label\"\xfb\x01\n" +
+	"\x05label\x18\x05 \x01(\tR\x05label\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x06 \x01(\tR\tpublicKey\x12\x1b\n" +
+	"\trelay_url\x18\a \x01(\tR\brelayUrl\"\xfb\x01\n" +
 	"\n" +
 	"PushDevice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +

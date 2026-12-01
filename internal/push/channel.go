@@ -190,6 +190,16 @@ var blockedNets = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.M
 // NewChannels makes the deliverer. allowPrivate lets channels reach the server's own
 // network, for an operator whose receivers live there.
 func NewChannels(allowPrivate bool) *Channels {
+	return &Channels{
+		client:      outbound(allowPrivate),
+		timeout:     10 * time.Second,
+		retryDelays: []time.Duration{0, 2 * time.Second, 10 * time.Second},
+	}
+}
+
+// outbound is a client for addresses someone else chose (a channel's, an app's push relay), refusing
+// the server's own network unless allowPrivate, and following no redirect past that check.
+func outbound(allowPrivate bool) *http.Client {
 	d := &net.Dialer{Timeout: 10 * time.Second}
 	if !allowPrivate {
 		// Checked at dial time, on the address actually dialled, so a name that resolves
@@ -205,14 +215,11 @@ func NewChannels(allowPrivate bool) *Channels {
 			return nil
 		}
 	}
-	return &Channels{
-		client: &http.Client{
-			// No Proxy: a proxy would dial for us, past the check.
-			Transport:     &http.Transport{DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-		timeout:     10 * time.Second,
-		retryDelays: []time.Duration{0, 2 * time.Second, 10 * time.Second},
+	return &http.Client{
+		// No Proxy: a proxy would dial for us, past the check.
+		Transport:     &http.Transport{DialContext: d.DialContext, TLSHandshakeTimeout: 10 * time.Second, ForceAttemptHTTP2: true, MaxIdleConnsPerHost: 2, IdleConnTimeout: time.Minute},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       10 * time.Second,
 	}
 }
 

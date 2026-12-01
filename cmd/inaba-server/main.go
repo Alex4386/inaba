@@ -4,6 +4,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -24,6 +25,7 @@ import (
 	"github.com/Alex4386/inaba/internal/config"
 	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/ezmode"
+	"github.com/Alex4386/inaba/internal/pushrelay"
 	"github.com/Alex4386/inaba/internal/server"
 	"github.com/Alex4386/inaba/internal/version"
 )
@@ -78,6 +80,28 @@ type settings struct {
 		EmailVerifiedRequired bool     `koanf:"email_verified_required"`
 		AdminGroups           []string `koanf:"admin_groups"`
 	} `koanf:"oidc"`
+	Push struct {
+		Relay struct {
+			// Enable forwards the apps' notifications to the push relay each device names, signed by
+			// this server; off, the apps get none.
+			Enable bool `koanf:"enable"`
+			// Serve runs a push relay here, for whoever builds the apps and holds their push credentials.
+			Serve struct {
+				Enable bool   `koanf:"enable"`
+				Listen string `koanf:"listen"`
+				// Key and Credentials are each the key itself or the path of its file.
+				APNs struct {
+					Key   string `koanf:"key"`
+					KeyID string `koanf:"key_id"`
+					Team  string `koanf:"team_id"`
+					Topic string `koanf:"topic"`
+				} `koanf:"apns"`
+				FCM struct {
+					Credentials string `koanf:"credentials"`
+				} `koanf:"fcm"`
+			} `koanf:"serve"`
+		} `koanf:"relay"`
+	} `koanf:"push"`
 }
 
 // lists are the settings the environment gives as comma-separated lists.
@@ -94,6 +118,9 @@ var flagKeys = map[string]string{
 	"oidc-scope": "oidc.scopes", "oidc-extra-param": "oidc.extra_params", "oidc-allowed-domain": "oidc.allowed_domains",
 	"oidc-allowed-user": "oidc.allowed_users", "oidc-allowed-group": "oidc.allowed_groups", "oidc-groups-claim": "oidc.groups_claim",
 	"oidc-email-verified-required": "oidc.email_verified_required", "oidc-admin-group": "oidc.admin_groups",
+	"push-relay": "push.relay.enable", "push-relay-serve": "push.relay.serve.enable", "push-relay-listen": "push.relay.serve.listen",
+	"push-apns-key": "push.relay.serve.apns.key", "push-apns-key-id": "push.relay.serve.apns.key_id", "push-apns-team-id": "push.relay.serve.apns.team_id",
+	"push-apns-topic": "push.relay.serve.apns.topic", "push-fcm-credentials": "push.relay.serve.fcm.credentials",
 }
 
 var (
@@ -115,6 +142,7 @@ func socketPath() string { return socketFile }
 // defaults are the settings nothing else gives; serve's flags show them as theirs.
 var defaults = func() settings {
 	d := settings{Listen: ":8080", STUNListen: ":3478"}
+	d.Push.Relay.Serve.Listen, d.Push.Relay.Serve.APNs.Topic = ":8081", "me.alex4386.inaba.yoke"
 	d.OIDC.Name = "SSO"
 	d.OIDC.EmailVerifiedRequired = true
 	return d
@@ -129,10 +157,10 @@ func loadSettings(cmd *cobra.Command) error {
 	}
 	settingsRead, err = config.Load(defaults, config.Options{
 		Files:       files,
-		Secrets:     []string{"oidc.client_secret"},
+		Secrets:     []string{"oidc.client_secret", "push.relay.serve.apns.key", "push.relay.serve.fcm.credentials"},
 		Lists:       lists,
 		Sections:    []string{"oidc"},
-		Credentials: map[string]string{"oidc_client_secret": "oidc.client_secret"},
+		Credentials: map[string]string{"oidc_client_secret": "oidc.client_secret", "push_apns_key": "push.relay.serve.apns.key", "push_fcm_credentials": "push.relay.serve.fcm.credentials"},
 		Overrides:   config.FlagOverrides(cmd.Flags(), flagKeys),
 	}, &cfg)
 	if err != nil {
@@ -145,6 +173,16 @@ func loadSettings(cmd *cobra.Command) error {
 	}
 	if cfg.OIDC.Issuer != "" && cfg.OIDC.ClientID == "" {
 		return errors.New("OIDC sign-in needs oidc.client_id as well as oidc.issuer")
+	}
+	if sv := cfg.Push.Relay.Serve; sv.Enable {
+		switch {
+		case sv.Listen == "":
+			return errors.New("push.relay.serve.enable needs push.relay.serve.listen")
+		case sv.APNs.Key == "" && sv.FCM.Credentials == "":
+			return errors.New("push.relay.serve.enable needs push.relay.serve.apns.key (for the iOS app) or push.relay.serve.fcm.credentials (for the Android app)")
+		case sv.APNs.Key != "" && (sv.APNs.KeyID == "" || sv.APNs.Team == "" || sv.APNs.Topic == ""):
+			return errors.New("push.relay.serve.apns.key needs its key_id, team_id and topic too")
+		}
 	}
 	if trustedProxies, err = parseProxies(cfg.TrustedProxies); err != nil {
 		return err
@@ -169,6 +207,37 @@ func parseProxies(list []string) ([]netip.Prefix, error) {
 		out = append(out, p.Masked())
 	}
 	return out, nil
+}
+
+// pushRelay makes the push relay from push.relay.serve, its key for handles kept in srv's store.
+func pushRelay(ctx context.Context, srv *server.Server) (http.Handler, error) {
+	sv := cfg.Push.Relay.Serve
+	apns, err := keyOrFile(sv.APNs.Key, "push.relay.serve.apns.key")
+	if err != nil {
+		return nil, err
+	}
+	fcm, err := keyOrFile(sv.FCM.Credentials, "push.relay.serve.fcm.credentials")
+	if err != nil {
+		return nil, err
+	}
+	secret, err := srv.PushRelaySecret()
+	if err != nil {
+		return nil, err
+	}
+	return pushrelay.New(ctx, pushrelay.Config{APNsKey: apns, KeyID: sv.APNs.KeyID, TeamID: sv.APNs.Team, Topic: sv.APNs.Topic, FCMCredentials: fcm, Secret: secret})
+}
+
+// keyOrFile is a key given as itself (a PEM block, or JSON) or as the path of its file.
+func keyOrFile(v, setting string) ([]byte, error) {
+	v = strings.TrimSpace(v)
+	if v == "" || strings.HasPrefix(v, "-----BEGIN") || strings.HasPrefix(v, "{") {
+		return []byte(v), nil
+	}
+	b, err := os.ReadFile(v)
+	if err != nil {
+		return nil, fmt.Errorf("%s is neither the key nor a file that can be read: %w", setting, err)
+	}
+	return b, nil
 }
 
 // publicSTUN is advertised when ice_urls is not set and the built-in STUN server is off.
@@ -245,6 +314,7 @@ func serveCommand() *cobra.Command {
 			if len(srvCfg.ICEURLs) == 0 {
 				slog.Warn("the built-in STUN server is on but not offered to anyone; set public_url, or ice_urls")
 			}
+			srvCfg.PushRelay = cfg.Push.Relay.Enable
 			if err := config.PrepareSocket(socketPath()); err != nil {
 				return err
 			}
@@ -293,6 +363,25 @@ func serveCommand() *cobra.Command {
 				<-ctx.Done()
 				httpServer.Close()
 			}()
+			if cfg.Push.Relay.Serve.Enable {
+				relay, err := pushRelay(ctx, srv)
+				if err != nil {
+					return err
+				}
+				// Its own port, apart from the API: what it answers is for other servers, not people.
+				relayServer := &http.Server{Addr: cfg.Push.Relay.Serve.Listen, Handler: relay, ReadHeaderTimeout: 10 * time.Second}
+				go func() {
+					<-ctx.Done()
+					relayServer.Close()
+				}()
+				go func() {
+					if err := relayServer.ListenAndServe(); err != nil && ctx.Err() == nil {
+						slog.Error("push relay stopped", "error", err)
+						stop()
+					}
+				}()
+				slog.Info("push relay listening", "address", cfg.Push.Relay.Serve.Listen)
+			}
 			slog.Info("listening", "address", listen, "data", dataPath, "socket", socketPath())
 			if err := httpServer.ListenAndServe(); err != nil && ctx.Err() == nil {
 				return err

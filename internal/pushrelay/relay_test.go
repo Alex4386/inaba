@@ -1,0 +1,224 @@
+package pushrelay
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdh"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sideshow/apns2"
+
+	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/store"
+)
+
+// fakeAPNs records what the relay pushed, and answers reason (empty: sent).
+type fakeAPNs struct {
+	got     []*apns2.Notification
+	sandbox []bool
+	reason  string
+}
+
+func (f *fakeAPNs) push(_ context.Context, n *apns2.Notification, sandbox bool) (*apns2.Response, error) {
+	f.got, f.sandbox = append(f.got, n), append(f.sandbox, sandbox)
+	if f.reason != "" {
+		return &apns2.Response{StatusCode: http.StatusGone, Reason: f.reason}, nil
+	}
+	return &apns2.Response{StatusCode: http.StatusOK}, nil
+}
+
+func newTestRelay(t *testing.T, services map[string]deliver) *httptest.Server {
+	t.Helper()
+	secret := make([]byte, 32)
+	rand.Read(secret)
+	h, err := newRelay(secret, services)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func post(t *testing.T, url, body string, header ...string) (*http.Response, map[string]any) {
+	t.Helper()
+	req, _ := http.NewRequest("POST", url, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if len(header) == 2 {
+		req.Header.Set(header[0], header[1])
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	out := map[string]any{}
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	return res, out
+}
+
+const deviceToken = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+
+func serverKey(t *testing.T) (ed25519.PrivateKey, string) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	return priv, base64.RawURLEncoding.EncodeToString(pub)
+}
+
+// register gets a handle for deviceToken, bound to the server whose public key is key.
+func register(t *testing.T, relay, platform, token, key string) string {
+	t.Helper()
+	res, out := post(t, relay+"/v1/register", `{"platform":"`+platform+`","token":"`+token+`","sandbox":true,"server_key":"`+key+`"}`)
+	h, _ := out["handle"].(string)
+	if res.StatusCode != 200 || h == "" {
+		t.Fatalf("register: %d %v", res.StatusCode, out)
+	}
+	return h
+}
+
+// signedSend sends body to the relay as a server holding key would.
+func signedSend(t *testing.T, relay string, key ed25519.PrivateKey, body string) int {
+	t.Helper()
+	res, _ := post(t, relay+"/v1/send", body, push.SignatureHeader, push.Sign(key, time.Now(), []byte(body)))
+	return res.StatusCode
+}
+
+func TestAServersNotificationReachesTheDeviceSealed(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push)})
+	priv, pub := serverKey(t)
+	handle := register(t, relay.URL, "apns", deviceToken, pub)
+	if strings.Contains(handle, deviceToken[:16]) {
+		t.Fatal("the handle shows the token")
+	}
+	// A server sends through it as push.NewRelay does, and the device opens what it gets.
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	d := store.PushDevice{Platform: "apns", Endpoint: handle, Relay: relay.URL, P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())}
+	if err := push.NewRelay(priv, true).Send(context.Background(), d, push.Message{Title: "Needs you", Body: "Allow it?", Tag: "t1", High: true}); err != nil {
+		t.Fatal(err)
+	}
+	if len(apns.got) != 1 {
+		t.Fatalf("%d pushes", len(apns.got))
+	}
+	n := apns.got[0]
+	if n.DeviceToken != deviceToken || n.Topic != "me.alex4386.inaba.yoke" || !apns.sandbox[0] || n.Priority != apns2.PriorityHigh || n.CollapseID != "t1" {
+		t.Fatalf("pushed %+v sandbox %v", n, apns.sandbox[0])
+	}
+	payload := n.Payload.([]byte)
+	if bytes.Contains(payload, []byte("Needs you")) || !bytes.Contains(payload, []byte(`"mutable-content":1`)) {
+		t.Fatalf("payload %s", payload)
+	}
+	var p struct{ S string }
+	json.Unmarshal(payload, &p)
+	sealed, _ := base64.RawURLEncoding.DecodeString(p.S)
+	if plain, err := push.Open(key, sealed); err != nil || !bytes.Contains(plain, []byte("Needs you")) {
+		t.Fatalf("the device opened %q, %v", plain, err)
+	}
+}
+
+// Anyone may speak the protocol; only the server the device chose may send to it.
+func TestOnlyTheServerTheDeviceChoseMaySend(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("t", apns.push)})
+	priv, pub := serverKey(t)
+	impostor, _ := serverKey(t)
+	handle := register(t, relay.URL, "apns", deviceToken, pub)
+	body := `{"handle":"` + handle + `","sealed":"x"}`
+
+	if res, _ := post(t, relay.URL+"/v1/send", body); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unsigned: %d", res.StatusCode)
+	}
+	if got := signedSend(t, relay.URL, impostor, body); got != http.StatusUnauthorized {
+		t.Fatalf("another server's key: %d", got)
+	}
+	// A signature is for the body it came with, and for a few minutes only.
+	sig := push.Sign(priv, time.Now(), []byte(body))
+	if res, _ := post(t, relay.URL+"/v1/send", `{"handle":"`+handle+`","sealed":"y"}`, push.SignatureHeader, sig); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("another body: %d", res.StatusCode)
+	}
+	old := push.Sign(priv, time.Now().Add(-clockSkew-time.Minute), []byte(body))
+	if res, _ := post(t, relay.URL+"/v1/send", body, push.SignatureHeader, old); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("an old signature: %d", res.StatusCode)
+	}
+	if len(apns.got) != 0 {
+		t.Fatalf("pushed for an impostor: %d", len(apns.got))
+	}
+	if got := signedSend(t, relay.URL, priv, body); got != 200 {
+		t.Fatalf("the right server: %d", got)
+	}
+}
+
+func TestTheRelayRefusesWhatIsNotItsOwn(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("t", apns.push)})
+	priv, pub := serverKey(t)
+	for name, body := range map[string]string{
+		"fcm, not set up": `{"platform":"fcm","token":"` + strings.Repeat("f", 152) + `","server_key":"` + pub + `"}`,
+		"a bad token":     `{"platform":"apns","token":"not hex","server_key":"` + pub + `"}`,
+		"no server key":   `{"platform":"apns","token":"` + deviceToken + `"}`,
+	} {
+		if res, _ := post(t, relay.URL+"/v1/register", body); res.StatusCode != 400 {
+			t.Fatalf("%s: %d", name, res.StatusCode)
+		}
+	}
+	// A handle another relay (or anyone) made is gone, as far as the server is concerned.
+	if got := signedSend(t, relay.URL, priv, `{"handle":"bm90IG91cnM","sealed":"x"}`); got != http.StatusGone {
+		t.Fatalf("foreign handle: %d", got)
+	}
+	handle := register(t, relay.URL, "apns", deviceToken, pub)
+	// APNs saying the app is gone reaches the server as gone, so it drops the device.
+	apns.reason = apns2.ReasonUnregistered
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); got != http.StatusGone {
+		t.Fatalf("unregistered: %d", got)
+	}
+	apns.reason = ""
+	// A flood to one device stops at perMinute, however many handles it has.
+	other := register(t, relay.URL, "apns", deviceToken, pub)
+	var last int
+	for i := range perMinute + 1 {
+		h := handle
+		if i%2 == 1 {
+			h = other
+		}
+		last = signedSend(t, relay.URL, priv, `{"handle":"`+h+`","sealed":"x"}`)
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("after %d: %d", perMinute+1, last)
+	}
+}
+
+func TestFCMGetsADataMessageOnly(t *testing.T) {
+	var got map[string]map[string]any
+	gone := false
+	fcm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&got)
+		if gone {
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}`))
+		}
+	}))
+	defer fcm.Close()
+	relay := newTestRelay(t, map[string]deliver{"fcm": fcmDeliver(fcm.URL, fcm.Client())})
+	priv, pub := serverKey(t)
+	token := strings.Repeat("f", 152)
+	handle := register(t, relay.URL, "fcm", token, pub)
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"c2VhbGVk","high":true,"collapse":"t1"}`); got != 200 {
+		t.Fatalf("send: %d", got)
+	}
+	m := got["message"]
+	android := m["android"].(map[string]any)
+	if m["token"] != token || m["data"].(map[string]any)["s"] != "c2VhbGVk" || m["notification"] != nil || android["priority"] != "HIGH" || android["collapse_key"] != "t1" {
+		t.Fatalf("sent %v", m)
+	}
+	gone = true
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); got != http.StatusGone {
+		t.Fatalf("unregistered: %d", got)
+	}
+}

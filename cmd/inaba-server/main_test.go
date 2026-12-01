@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +37,20 @@ func TestICEURLs(t *testing.T) {
 		if got := iceURLs(c.configured, c.publicURL, c.stunListen); !slices.Equal(got, c.want) {
 			t.Errorf("iceURLs(%v, %q, %q) = %v, want %v", c.configured, c.publicURL, c.stunListen, got, c.want)
 		}
+	}
+}
+
+func TestAKeyIsItselfOrItsFile(t *testing.T) {
+	pem := "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"
+	file := filepath.Join(t.TempDir(), "AuthKey.p8")
+	os.WriteFile(file, []byte(pem), 0o600)
+	for name, v := range map[string]string{"inline": "  " + pem + "\n", "a file": file, "json": `{"type":"service_account"}`} {
+		got, err := keyOrFile(v, "push.relay.serve.apns.key")
+		if err != nil || (name != "json" && string(got) != pem) {
+			t.Fatalf("%s: %q %v", name, got, err)
+		}
+	}
+	if _, err := keyOrFile("/no/such/AuthKey.p8", "push.relay.serve.apns.key"); err == nil || !strings.Contains(err.Error(), "push.relay.serve.apns.key") {
+		t.Fatalf("missing file: %v", err)
 	}
 }

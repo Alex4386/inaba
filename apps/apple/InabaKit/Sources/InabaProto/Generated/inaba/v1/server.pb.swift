@@ -2044,6 +2044,15 @@ public struct Inaba_V1_GetPushConfigResponse: Sendable {
   /// base64url, as PushManager.subscribe takes it for applicationServerKey.
   public var vapidPublicKey: String = String()
 
+  /// Whether this server forwards the apps' notifications to their push relays (push.relay.enable):
+  /// without it, RegisterDevice takes browsers only.
+  public var relayEnabled: Bool = false
+
+  /// This server's Ed25519 public key, base64url, when relay_enabled: the app gives it to its relay
+  /// with its device token, and the relay then takes notifications for that device only when this
+  /// server signs them.
+  public var relayKey: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2066,6 +2075,15 @@ public struct Inaba_V1_RegisterDeviceRequest: Sendable {
 
   /// What to call the device, such as "Chrome on macOS"; at most 64 characters.
   public var label: String = String()
+
+  /// For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes):
+  /// its notifications are sealed to it, so the relay and the push service carry what they cannot
+  /// read. The endpoint is then the handle its push relay gave for its device token.
+  public var publicKey: String = String()
+
+  /// For an app, the push relay that handle is from: the app's own, which holds its push
+  /// credentials. https, outside the server's network.
+  public var relayURL: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -6196,7 +6214,7 @@ extension Inaba_V1_GetPushConfigRequest: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Inaba_V1_GetPushConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetPushConfigResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}vapid_public_key\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}vapid_public_key\0\u{3}relay_enabled\0\u{3}relay_key\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6205,6 +6223,8 @@ extension Inaba_V1_GetPushConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.vapidPublicKey) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.relayEnabled) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.relayKey) }()
       default: break
       }
     }
@@ -6214,11 +6234,19 @@ extension Inaba_V1_GetPushConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.vapidPublicKey.isEmpty {
       try visitor.visitSingularStringField(value: self.vapidPublicKey, fieldNumber: 1)
     }
+    if self.relayEnabled != false {
+      try visitor.visitSingularBoolField(value: self.relayEnabled, fieldNumber: 2)
+    }
+    if !self.relayKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.relayKey, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_GetPushConfigResponse, rhs: Inaba_V1_GetPushConfigResponse) -> Bool {
     if lhs.vapidPublicKey != rhs.vapidPublicKey {return false}
+    if lhs.relayEnabled != rhs.relayEnabled {return false}
+    if lhs.relayKey != rhs.relayKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -6226,7 +6254,7 @@ extension Inaba_V1_GetPushConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._
 
 extension Inaba_V1_RegisterDeviceRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RegisterDeviceRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}platform\0\u{1}endpoint\0\u{1}p256dh\0\u{1}auth\0\u{1}label\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}platform\0\u{1}endpoint\0\u{1}p256dh\0\u{1}auth\0\u{1}label\0\u{3}public_key\0\u{3}relay_url\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6239,6 +6267,8 @@ extension Inaba_V1_RegisterDeviceRequest: SwiftProtobuf.Message, SwiftProtobuf._
       case 3: try { try decoder.decodeSingularStringField(value: &self.p256Dh) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.auth) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.label) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.publicKey) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.relayURL) }()
       default: break
       }
     }
@@ -6260,6 +6290,12 @@ extension Inaba_V1_RegisterDeviceRequest: SwiftProtobuf.Message, SwiftProtobuf._
     if !self.label.isEmpty {
       try visitor.visitSingularStringField(value: self.label, fieldNumber: 5)
     }
+    if !self.publicKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.publicKey, fieldNumber: 6)
+    }
+    if !self.relayURL.isEmpty {
+      try visitor.visitSingularStringField(value: self.relayURL, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6269,6 +6305,8 @@ extension Inaba_V1_RegisterDeviceRequest: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.p256Dh != rhs.p256Dh {return false}
     if lhs.auth != rhs.auth {return false}
     if lhs.label != rhs.label {return false}
+    if lhs.publicKey != rhs.publicKey {return false}
+    if lhs.relayURL != rhs.relayURL {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

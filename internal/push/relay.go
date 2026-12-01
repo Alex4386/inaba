@@ -1,0 +1,85 @@
+package push
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Alex4386/inaba/internal/store"
+)
+
+// RelayRequest is what a server sends a push relay (internal/pushrelay) for one app device: the
+// device's handle, which only the relay can turn back into a push token, and the notification
+// sealed to the device's key, which only the device can read.
+type RelayRequest struct {
+	Handle string `json:"handle"`
+	Sealed string `json:"sealed"`
+	High   bool   `json:"high,omitempty"`
+	// Collapse folds repeats on the device, as Message.Tag does in a browser.
+	Collapse string `json:"collapse,omitempty"`
+}
+
+type relay struct {
+	client *http.Client
+	key    ed25519.PrivateKey
+}
+
+// NewRelay sends app notifications through the push relay each device named when it registered
+// (store.PushDevice.Relay), sealed to the device's key and signed with the server's key, the one
+// the device bound its handle to. The relay's address is the app's to choose, so the server's own
+// network is refused unless allowPrivate (notify_private), as for channels.
+func NewRelay(key ed25519.PrivateKey, allowPrivate bool) Sender {
+	return &relay{client: outbound(allowPrivate), key: key}
+}
+
+// SignatureHeader carries a server's signature of what it asks a relay to send:
+// "t=<unix seconds>,s=<base64url Ed25519 signature of "<t>.<body>">".
+const SignatureHeader = "Inaba-Signature"
+
+// Sign is the SignatureHeader value for body, at t.
+func Sign(key ed25519.PrivateKey, t time.Time, body []byte) string {
+	ts := strconv.FormatInt(t.Unix(), 10)
+	return "t=" + ts + ",s=" + base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, append([]byte(ts+"."), body...)))
+}
+
+func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
+	key, err := base64.RawURLEncoding.DecodeString(d.P256dh)
+	if err != nil {
+		return fmt.Errorf("push: the device's key: %w", err)
+	}
+	m.Title, m.Body = cut(m.Title, maxTitle), cut(m.Body, maxBody)
+	plain, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	sealed, err := Seal(key, plain)
+	if err != nil {
+		return err
+	}
+	body, _ := json.Marshal(RelayRequest{Handle: d.Endpoint, Sealed: base64.RawURLEncoding.EncodeToString(sealed), High: m.High, Collapse: m.Tag})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(d.Relay, "/")+"/v1/send", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(SignatureHeader, Sign(r.key, time.Now(), body))
+	res, err := r.client.Do(req)
+	if err != nil {
+		return err
+	}
+	res.Body.Close()
+	switch {
+	case res.StatusCode == http.StatusGone:
+		return ErrGone
+	case res.StatusCode >= 300:
+		return fmt.Errorf("push relay: %s", res.Status)
+	}
+	return nil
+}

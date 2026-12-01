@@ -1,6 +1,8 @@
 package store
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"errors"
 	"time"
 
@@ -18,12 +20,15 @@ const MaxDevices = 20
 type PushDevice struct {
 	ID     string `gorm:"primaryKey"`
 	UserID string `gorm:"index"`
-	// Platform is "web" for now; "apns" and "fcm" when native apps come.
+	// Platform is "web", or "apns" for the iOS app (through the push relay).
 	Platform string
-	// Endpoint is the web push service URL, or a native device token.
+	// Endpoint is the web push service URL, or the app's handle at the push relay.
 	Endpoint string `gorm:"uniqueIndex"`
-	// P256dh and Auth are a browser subscription's keys (RFC 8291), base64url; empty for native.
+	// P256dh and Auth are a browser subscription's keys (RFC 8291), base64url; for the app, P256dh
+	// is its X25519 key, which its notifications are sealed to, and Auth is empty.
 	P256dh, Auth string
+	// Relay is the push relay the app's handle is from, as the app said; empty for the web.
+	Relay string
 	Label        string
 	CreatedAt    time.Time
 	LastUsedAt   *time.Time
@@ -74,6 +79,53 @@ func (s *Store) VAPIDKeys() (public, private string, err error) {
 	return k.Public, k.Private, nil
 }
 
+// RelaySecret is the push relay's key for its handles (internal/pushrelay), kept, so handles
+// given out stay good across restarts. Only a server that serves the relay makes one.
+type RelaySecret struct {
+	ID  int `gorm:"primaryKey"`
+	Key []byte
+}
+
+// PushRelaySecret returns the relay's 32-byte key, making it on first use.
+func (s *Store) PushRelaySecret() ([]byte, error) {
+	k := make([]byte, 32)
+	if _, err := rand.Read(k); err != nil {
+		return nil, err
+	}
+	// Two servers starting at once on one file both try; the first row wins and both read it back.
+	if err := s.db.Where(RelaySecret{ID: 1}).FirstOrCreate(&RelaySecret{ID: 1, Key: k}).Error; err != nil {
+		return nil, err
+	}
+	got, err := first[RelaySecret](s.db.Where("id = 1"))
+	if err != nil {
+		return nil, err
+	}
+	return got.Key, nil
+}
+
+// PushServerKey is the Ed25519 key this server signs what it asks push relays to send with; the
+// apps bind their relay handles to its public half.
+type PushServerKey struct {
+	ID   int `gorm:"primaryKey"`
+	Seed []byte
+}
+
+// PushSigningKey returns the server's key for push relays, making it on first use.
+func (s *Store) PushSigningKey() (ed25519.PrivateKey, error) {
+	seed := make([]byte, ed25519.SeedSize)
+	if _, err := rand.Read(seed); err != nil {
+		return nil, err
+	}
+	if err := s.db.Where(PushServerKey{ID: 1}).FirstOrCreate(&PushServerKey{ID: 1, Seed: seed}).Error; err != nil {
+		return nil, err
+	}
+	got, err := first[PushServerKey](s.db.Where("id = 1"))
+	if err != nil {
+		return nil, err
+	}
+	return ed25519.NewKeyFromSeed(got.Seed), nil
+}
+
 // RegisterDevice adds a device, or updates the one with the same endpoint and moves it to
 // d.UserID: a browser that signs in to another account takes its subscription along.
 func (s *Store) RegisterDevice(d *PushDevice) error {
@@ -94,7 +146,7 @@ func (s *Store) RegisterDevice(d *PushDevice) error {
 			return tx.Create(d).Error
 		}
 		d.ID, d.CreatedAt, d.LastUsedAt = old.ID, old.CreatedAt, old.LastUsedAt
-		return tx.Model(old).Select("user_id", "platform", "p256dh", "auth", "label").Updates(d).Error
+		return tx.Model(old).Select("user_id", "platform", "p256dh", "auth", "label", "relay").Updates(d).Error
 	})
 }
 

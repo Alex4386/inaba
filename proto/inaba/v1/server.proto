@@ -996,6 +996,13 @@ message GetPushConfigRequest {}
 message GetPushConfigResponse {
   // base64url, as PushManager.subscribe takes it for applicationServerKey.
   string vapid_public_key = 1;
+  // Whether this server forwards the apps' notifications to their push relays (push.relay.enable):
+  // without it, RegisterDevice takes browsers only.
+  bool relay_enabled = 2;
+  // This server's Ed25519 public key, base64url, when relay_enabled: the app gives it to its relay
+  // with its device token, and the relay then takes notifications for that device only when this
+  // server signs them.
+  string relay_key = 3;
 }
 
 message RegisterDeviceRequest {
@@ -1007,6 +1014,13 @@ message RegisterDeviceRequest {
   string auth = 4;
   // What to call the device, such as "Chrome on macOS"; at most 64 characters.
   string label = 5;
+  // For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes):
+  // its notifications are sealed to it, so the relay and the push service carry what they cannot
+  // read. The endpoint is then the handle its push relay gave for its device token.
+  string public_key = 6;
+  // For an app, the push relay that handle is from: the app's own, which holds its push
+  // credentials. https, outside the server's network.
+  string relay_url = 7;
 }
 
 message PushDevice {

@@ -69,6 +69,9 @@ type Config struct {
 	// NotifyPrivate lets notification channels post to addresses inside the server's
 	// network: loopback, private, link-local and the like.
 	NotifyPrivate bool
+	// PushRelay forwards the apps' notifications to the push relay each device names (internal/pushrelay),
+	// sealed to the device; off, the apps get none and cannot register for them.
+	PushRelay bool
 }
 
 type Server struct {
@@ -98,6 +101,8 @@ type Server struct {
 	// senders push to devices, by platform; vapidPublic is what browsers subscribe with.
 	senders     map[string]push.Sender
 	vapidPublic string
+	// relayKey is the server's public key for push relays, base64url, when push.relay.enable is on.
+	relayKey string
 	// channels delivers to people's notification channels.
 	channels *push.Channels
 	// pushSlots bounds the pushes on their way at once.

@@ -6657,6 +6657,17 @@ components:
                 vapid_public_key:
                     type: string
                     description: base64url, as PushManager.subscribe takes it for applicationServerKey.
+                relay_enabled:
+                    type: boolean
+                    description: |-
+                        Whether this server forwards the apps' notifications to their push relays (push.relay.enable):
+                         without it, RegisterDevice takes browsers only.
+                relay_key:
+                    type: string
+                    description: |-
+                        This server's Ed25519 public key, base64url, when relay_enabled: the app gives it to its relay
+                         with its device token, and the relay then takes notifications for that device only when this
+                         server signs them.
         GetWorkflowAgentResponse:
             type: object
             properties:
@@ -8021,6 +8032,17 @@ components:
                 label:
                     type: string
                     description: What to call the device, such as "Chrome on macOS"; at most 64 characters.
+                public_key:
+                    type: string
+                    description: |-
+                        For an app (PUSH_PLATFORM_APNS, PUSH_PLATFORM_FCM), its X25519 public key, base64url (32 bytes):
+                         its notifications are sealed to it, so the relay and the push service carry what they cannot
+                         read. The endpoint is then the handle its push relay gave for its device token.
+                relay_url:
+                    type: string
+                    description: |-
+                        For an app, the push relay that handle is from: the app's own, which holds its push
+                         credentials. https, outside the server's network.
         RemoveHostMemberResponse:
             type: object
             properties: {}

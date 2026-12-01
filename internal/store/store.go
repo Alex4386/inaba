@@ -196,7 +196,7 @@ type Store struct {
 }
 
 func Open(path string) (*Store, error) {
-	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &ThreadSeen{})
+	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{})
 	if err != nil {
 		return nil, err
 	}

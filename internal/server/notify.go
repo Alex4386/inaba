@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/ed25519"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -51,6 +52,10 @@ type notifications struct {
 	s *Server
 }
 
+// PushRelaySecret is the key the push relay seals handles with, kept in the store, for a server
+// that serves the relay (push.relay_enable).
+func (s *Server) PushRelaySecret() ([]byte, error) { return s.store.PushRelaySecret() }
+
 // setUpPush makes the senders, with the VAPID keys made on first use and kept in the store.
 func (s *Server) setUpPush() error {
 	public, private, err := s.store.VAPIDKeys()
@@ -64,6 +69,16 @@ func (s *Server) setUpPush() error {
 	}
 	s.vapidPublic = public
 	s.senders = map[string]push.Sender{"web": push.NewWeb(public, private, subscriber)}
+	// The apps only when the operator says so: nothing leaves for a relay otherwise.
+	if s.cfg.PushRelay {
+		key, err := s.store.PushSigningKey()
+		if err != nil {
+			return err
+		}
+		s.relayKey = base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
+		relay := push.NewRelay(key, s.cfg.NotifyPrivate)
+		s.senders["apns"], s.senders["fcm"] = relay, relay
+	}
 	s.channels = push.NewChannels(s.cfg.NotifyPrivate)
 	s.pushSlots = make(chan struct{}, pushSlots)
 	s.channelSlots = make(chan struct{}, channelSlots)
@@ -286,7 +301,7 @@ func (n notifications) GetPushConfig(ctx context.Context, _ *inabav1.GetPushConf
 	if _, err := me(ctx); err != nil {
 		return nil, err
 	}
-	return &inabav1.GetPushConfigResponse{VapidPublicKey: n.s.vapidPublic}, nil
+	return &inabav1.GetPushConfigResponse{VapidPublicKey: n.s.vapidPublic, RelayEnabled: n.s.cfg.PushRelay, RelayKey: n.s.relayKey}, nil
 }
 
 var platforms = map[string]inabav1.PushPlatform{"web": inabav1.PushPlatform_PUSH_PLATFORM_WEB, "apns": inabav1.PushPlatform_PUSH_PLATFORM_APNS, "fcm": inabav1.PushPlatform_PUSH_PLATFORM_FCM}
@@ -325,22 +340,45 @@ func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.Register
 	if err != nil {
 		return nil, err
 	}
-	if req.Platform != inabav1.PushPlatform_PUSH_PLATFORM_WEB {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "only web push is supported for now")
-	}
-	if !validEndpoint(req.Endpoint) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "the endpoint is not a known push service")
-	}
-	// An uncompressed P-256 point and a 16-byte secret, as RFC 8291 has them.
-	if !keyBytes(req.P256Dh, 65) || !keyBytes(req.Auth, 16) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "the subscription's keys are not valid")
+	platform := ""
+	switch req.Platform {
+	case inabav1.PushPlatform_PUSH_PLATFORM_WEB:
+		platform = "web"
+		if !validEndpoint(req.Endpoint) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the endpoint is not a known push service")
+		}
+		// An uncompressed P-256 point and a 16-byte secret, as RFC 8291 has them.
+		if !keyBytes(req.P256Dh, 65) || !keyBytes(req.Auth, 16) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the subscription's keys are not valid")
+		}
+	case inabav1.PushPlatform_PUSH_PLATFORM_APNS, inabav1.PushPlatform_PUSH_PLATFORM_FCM:
+		platform = map[inabav1.PushPlatform]string{inabav1.PushPlatform_PUSH_PLATFORM_APNS: "apns", inabav1.PushPlatform_PUSH_PLATFORM_FCM: "fcm"}[req.Platform]
+		if !n.s.cfg.PushRelay {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "this server sends the apps no notifications: push.relay.enable is off")
+		}
+		if u, err := url.Parse(req.RelayUrl); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(req.RelayUrl) > 512 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "relay_url is not an https URL")
+		}
+		// The relay's handle, base64url; and the X25519 key the app's notifications are sealed to.
+		if req.Endpoint == "" || len(req.Endpoint) > 1024 || strings.Trim(req.Endpoint, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the endpoint is not a push relay handle")
+		}
+		if !keyBytes(req.PublicKey, 32) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "public_key is not an X25519 key")
+		}
+		req.P256Dh, req.Auth = req.PublicKey, ""
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, "platform must be web, apns or fcm")
 	}
 	label := strings.TrimSpace(req.Label)
 	if utf8.RuneCountInString(label) > maxLabel || !utf8.ValidString(label) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a label is at most 64 characters")
 	}
 	// shortcut: a device belongs to the account, not the session, so revoking a session or letting it expire keeps pushing to that browser until the device is removed in Settings; tie devices to sessions if lost devices matter.
-	d := &store.PushDevice{UserID: uid, Platform: "web", Endpoint: req.Endpoint, P256dh: req.P256Dh, Auth: req.Auth, Label: label}
+	d := &store.PushDevice{UserID: uid, Platform: platform, Endpoint: req.Endpoint, P256dh: req.P256Dh, Auth: req.Auth, Label: label}
+	if platform != "web" {
+		d.Relay = req.RelayUrl
+	}
 	if err := n.s.store.RegisterDevice(d); errors.Is(err, store.ErrTooMany) {
 		return nil, connect.NewError(connect.CodeResourceExhausted, "an account has at most 20 devices; remove one first")
 	} else if err != nil {
