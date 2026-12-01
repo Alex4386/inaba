@@ -17099,34 +17099,6 @@
         }
       }
     },
-    "Paste Image": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画像をペースト"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이미지 붙여넣기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "粘贴图片"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "貼上影像"
-          }
-        }
-      }
-    },
     "Paste the invite link someone sent you.": {
       "localizations": {
         "ja": {

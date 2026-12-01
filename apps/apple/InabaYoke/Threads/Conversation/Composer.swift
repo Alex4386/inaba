@@ -66,6 +66,10 @@ struct Composer: View {
                     .onChange(of: conversation.text) { dismissed = nil }
                 HStack(spacing: 10) {
                     attachMenu
+                    // The system's own paste control, outside the menu as it cannot be a menu item: it pastes without the Allow Paste alert.
+                    PasteButton(supportedContentTypes: [.image, .fileURL]) { items in Task { @MainActor in paste(items) } }
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.circle)
                     // Only where there is a → key to press.
                     if let offered, conversation.text.isEmpty, Self.hasKeyboard {
                         Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
@@ -320,7 +324,6 @@ struct Composer: View {
         Menu {
             Button("Photo Library", systemImage: "photo.on.rectangle") { pickingPhotos = true }
             Button("Choose Files", systemImage: "folder") { pickingFiles = true }
-            Button("Paste Image", systemImage: "doc.on.clipboard") { paste() }
         } label: {
             Image(systemName: "paperclip").font(.title3)
         }
@@ -396,19 +399,15 @@ struct Composer: View {
         }
     }
 
-    /// The copied image's own bytes and type: a photo made into PNG grows many times over, past the image limit.
-    private func paste() {
-        guard let item = UIPasteboard.general.itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }),
-              let type = item.registeredContentTypes.first(where: { $0.conforms(to: .image) }) else {
-            if let data = UIPasteboard.general.image?.pngData() { accept("pasted.png", "image/png", data) }
-            return
-        }
+    private func paste(_ items: [NSItemProvider]) {
         reading += 1
         Task {
-            let data: Data? = await withCheckedContinuation { done in
-                _ = item.loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }
+            for p in await pasted(items) {
+                switch p {
+                case .file(let url): addFiles([url])
+                case .image(let data, let type): accept("pasted.\(type.preferredFilenameExtension ?? "png")", type.preferredMIMEType ?? "image/png", data)
+                }
             }
-            if let data { accept("pasted.\(type.preferredFilenameExtension ?? "png")", type.preferredMIMEType ?? "image/png", data) }
             reading -= 1
         }
     }

@@ -315,15 +315,10 @@ struct NewThreadView: View {
     }
 
     private func paste(_ items: [NSItemProvider]) async {
-        for item in items {
-            if item.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
-               let url = try? await item.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? URL {
-                await add([url])
-            } else if let type = item.registeredContentTypes.first(where: { $0.conforms(to: .image) }) {
-                let data: Data? = await withCheckedContinuation { done in
-                    _ = item.loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }
-                }
-                if let data { take(data, name: "image.\(type.preferredFilenameExtension ?? "png")", type: type) }
+        for p in await pasted(items) {
+            switch p {
+            case .file(let url): await add([url])
+            case .image(let data, let type): take(data, name: "image.\(type.preferredFilenameExtension ?? "png")", type: type)
             }
         }
     }
@@ -407,6 +402,29 @@ private struct AttachmentPreview: View {
             .background(.quaternary)
         }
     }
+}
+
+/// What a PasteButton handed over, the new thread's or a thread's composer: a copied file, or a copied image.
+enum Pasted {
+    case file(URL)
+    case image(Data, UTType)
+}
+
+/// A copied image is taken as its own bytes and type: a photo made into PNG grows many times over, past the image limit.
+func pasted(_ items: [NSItemProvider]) async -> [Pasted] {
+    var out: [Pasted] = []
+    for item in items {
+        if item.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+           let url = try? await item.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? URL {
+            out.append(.file(url))
+        } else if let type = item.registeredContentTypes.first(where: { $0.conforms(to: .image) }) {
+            let data: Data? = await withCheckedContinuation { done in
+                _ = item.loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }
+            }
+            if let data { out.append(.image(data, type)) }
+        }
+    }
+    return out
 }
 
 /// A photo as agents take it: JPEG when it is another format (an iPhone's HEIC), made smaller while it is over the host's
