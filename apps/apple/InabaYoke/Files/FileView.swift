@@ -1,8 +1,8 @@
 import InabaAPI
 import SwiftUI
 
-/// A file of the thread's folder, read first: text with line numbers, Markdown and tables rendered, a picture
-/// as itself, anything else described. Edit opens the text to change and save; a save the file changed under
+/// A file of the thread's folder, read first: text with line numbers, Markdown and tables rendered, anything
+/// else in Quick Look. Edit opens the text to change and save; a save the file changed under
 /// (the agent edited it meanwhile) is refused, and the file can be read again.
 struct FileView: View {
     @Environment(Session.self) private var session
@@ -37,7 +37,6 @@ struct FileView: View {
 
     private var preview: FileText.Preview? { FileText.preview(path) }
     private var dirty: Bool { draft != nil && draft != text }
-    private var isImage: Bool { file?.mimeType.hasPrefix("image/") == true }
     private var name: String { (path as NSString).lastPathComponent }
 
     var body: some View {
@@ -111,22 +110,20 @@ struct FileView: View {
                 } else {
                     CodeLines(text: text, line: line)
                 }
-            } else if isImage, file.truncated {
-                // shortcut: only the first 1 MiB is read, so a larger picture is not shown; the web loads it whole
-                // through the host's raw route, which yoke cannot reach yet.
+            } else if file.truncated {
+                // A file cut off at 1 MiB would show broken in Quick Look. shortcut: only the first 1 MiB is read, so a
+                // larger file is not shown; the web loads it whole through the host's raw route, which yoke cannot reach yet.
                 ContentUnavailableView {
-                    Label("Too Large to Show Here", systemImage: "photo")
+                    Label("Too Large to Show Here", systemImage: "doc")
                 } description: {
-                    Text("The picture is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 1 MiB are read here.")
+                    Text("The file is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 1 MiB are read here.")
                 }
-            } else if isImage, let image = UIImage(data: file.data) {
-                ZoomableImage(image: image, label: name)
+            } else if let shared {
+                // The file is written again in place when read again, so the same URL can hold new bytes; a new version
+                // makes a new previewer, and any other redraw keeps the one showing, with its zoom and place.
+                QuickLookPreview(url: shared).id(version)
             } else {
-                ContentUnavailableView {
-                    Label("Not Shown Here", systemImage: "doc")
-                } description: {
-                    Text("\(file.mimeType), \(Int64(file.size).formatted(.byteCount(style: .file)))")
-                }
+                ContentUnavailableView("Can't Open the File", systemImage: "exclamationmark.triangle")
             }
         } else {
             ProgressView()
@@ -136,7 +133,7 @@ struct FileView: View {
     @ViewBuilder
     private var banners: some View {
         VStack(spacing: 0) {
-            if let file, file.truncated, !isImage {
+            if let file, file.truncated, text != nil {
                 banner(Text("Only the start is shown: the file is \(Int64(file.size).formatted(.byteCount(style: .file))) and only its first 1 MiB was read, so it can't be saved here."))
             }
             if stale {

@@ -617,34 +617,6 @@
         }
       }
     },
-    "%@, %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@、%@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@，%@"
-          }
-        }
-      }
-    },
     "%@, %@ used then": {
       "localizations": {
         "ja": {
@@ -15485,34 +15457,6 @@
         }
       }
     },
-    "Not Shown Here": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ここには表示されません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "여기에 표시되지 않음"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此处不显示"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此處不顯示"
-          }
-        }
-      }
-    },
     "Not Working": {
       "localizations": {
         "ja": {
@@ -23885,6 +23829,34 @@
         }
       }
     },
+    "The file is %@; only files up to 1 MiB are read here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルは%@です。ここでは1 MiBまでのファイルしか読み込みません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 파일은 %@입니다. 여기서는 1 MiB까지의 파일만 읽습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件为 %@；此处只读取不超过 1 MiB 的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此檔案為 %@；此處只讀取不超過 1 MiB 的檔案。"
+          }
+        }
+      }
+    },
     "The folder and its files are not touched. Threads running in it keep running and move to Other Threads.": {
       "localizations": {
         "ja": {
@@ -24245,34 +24217,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要執行的 Chrome 或 Chromium 的路徑；留空則使用在此主機上找到的。目前執行：%@"
-          }
-        }
-      }
-    },
-    "The picture is %@; only files up to 1 MiB are read here.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この画像は%@です。ここでは1 MiBまでのファイルしか読み込みません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 그림은 %@입니다. 여기서는 1 MiB까지의 파일만 읽습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此图片为 %@；此处只读取不超过 1 MiB 的文件。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此圖片為 %@；此處只讀取不超過 1 MiB 的檔案。"
           }
         }
       }

@@ -1,4 +1,5 @@
 import InabaAPI
+import QuickLook
 import SwiftUI
 
 /// Text as it is in the file: monospaced, numbered, scrolling sideways rather than wrapping, with a line asked for
@@ -96,27 +97,27 @@ struct TablePreview: View {
     }
 }
 
-/// A picture, fitted to the screen, pinched to zoom and double-tapped back.
-struct ZoomableImage: View {
-    let image: UIImage
-    let label: String
-    @State private var scale: CGFloat = 1
-    @GestureState private var pinch: CGFloat = 1
+/// A file in the system's previewer, Quick Look, set in the page rather than over it: pictures, PDFs, video,
+/// audio, office documents and more, with the system's own zoom.
+struct QuickLookPreview: UIViewControllerRepresentable {
+    let url: URL
 
-    var body: some View {
-        ScrollView([.horizontal, .vertical]) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .containerRelativeFrame([.horizontal, .vertical]) { length, _ in length * scale * pinch }
-                .accessibilityLabel(Text(verbatim: label))
-        }
-        .defaultScrollAnchor(.center)
-        .gesture(
-            MagnifyGesture()
-                .updating($pinch) { v, state, _ in state = v.magnification }
-                .onEnded { v in scale = min(max(scale * v.magnification, 1), 8) }
-        )
-        .onTapGesture(count: 2) { withAnimation { scale = scale > 1 ? 1 : 2 } }
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {
+        context.coordinator.url = url
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var url: URL
+        init(url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
     }
 }
