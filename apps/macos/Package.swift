@@ -8,15 +8,15 @@ let package = Package(
     // The Makefile's MACOS_MIN, which libinaba and Info.plist are built for.
     platforms: [.macOS(.v15)],
     dependencies: [
-        // The runtime for the code buf.gen.swift.yaml's plugin generates: the two move together.
-        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.31.0"),
+        // The API's messages and the views shared with inaba-yoke.
+        .package(path: "../InabaKit"),
     ],
     targets: [
         // libinaba's header; the archive is linked below, from the repository's build folder.
         .systemLibrary(name: "CInaba", path: "Sources/CInaba"),
         .executableTarget(
             name: "Inaba",
-            dependencies: ["CInaba", .product(name: "SwiftProtobuf", package: "swift-protobuf")],
+            dependencies: ["CInaba", .product(name: "InabaProto", package: "InabaKit"), .product(name: "InabaUI", package: "InabaKit")],
             linkerSettings: [
                 .unsafeFlags(["-L../../build", "-linaba"]),
                 .linkedLibrary("resolv"),

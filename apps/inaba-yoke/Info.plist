@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What the generated Info.plist cannot say: build settings (INFOPLIST_KEY_*) carry the rest. -->
+<plist version="1.0">
+<dict>
+	<!-- A server on the home network may be plain http (http://nas.local:8080); one on the internet stays https. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To reach an inaba server on your network.</string>
+</dict>
+</plist>

@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices libinaba libinaba-test app install-app
+.PHONY: all gen web build test notices libinaba libinaba-test app install-app yoke kit-test
 all: gen web build
 
 OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
@@ -12,7 +12,9 @@ gen:
 	# where the server serves them: /v1/hosts/{host_id}/...
 	$(OPENAPI)
 	go run ./internal/tools/openapihost gen/openapi/openapi.yaml
-	$(BUF) generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto --path proto/inaba/v1/host.proto --path proto/inaba/v1/browser.proto --path proto/inaba/v1/devices.proto
+	# Swift: cleared first, so a proto removed takes its file with it.
+	rm -rf apps/InabaKit/Sources/InabaProto/Generated apps/InabaKit/Sources/InabaClient/Generated
+	$(BUF) generate --template buf.gen.swift.yaml --path proto/inaba
 
 web:
 	cd web && pnpm install && pnpm build
@@ -36,6 +38,16 @@ app: libinaba
 install-app: app
 	rm -rf /Applications/inaba.app
 	ditto build/inaba.app /Applications/inaba.app
+
+# yoke (apps/inaba-yoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it compiles.
+# Run and sign it from Xcode (open apps/inaba-yoke/InabaYoke.xcodeproj).
+yoke:
+	xcodebuild -project apps/inaba-yoke/InabaYoke.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath build/yoke CODE_SIGNING_ALLOWED=NO -quiet build
+
+# InabaKit's tests; INABA_TEST_SERVER, INABA_TEST_USER and INABA_TEST_PASSWORD add one against a throwaway server.
+kit-test:
+	swift test --package-path apps/InabaKit
 
 # Starts and stops the library's host from a C program, with a desktop that answers.
 LIBINABA_LDFLAGS = $(if $(filter Darwin,$(shell uname)),-framework CoreFoundation -framework Security -framework IOKit -lresolv,-lpthread)

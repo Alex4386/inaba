@@ -57,20 +57,6 @@ struct PanelDivider: View {
     }
 }
 
-/// Done, or not yet: a row's state on its right.
-struct StateLabel: View {
-    let on: Bool
-    var onText = "Ready"
-    var offText = "Skipped"
-
-    var body: some View {
-        Label(on ? onText : offText, systemImage: on ? "checkmark.circle.fill" : "minus.circle")
-            .font(.callout)
-            .foregroundStyle(on ? Color.green : Color.secondary)
-            .labelStyle(.titleAndIcon)
-    }
-}
-
 /// inaba's icon, the app's own (Inaba.icon).
 struct AppMark: View {
     var size: CGFloat = 72

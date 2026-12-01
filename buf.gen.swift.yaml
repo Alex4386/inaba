@@ -1,8 +1,17 @@
-# The Swift side of libinaba's boundary, for the macOS app: the messages that cross it, and those of the host settings it shows.
-#   buf generate --template buf.gen.swift.yaml --path proto/inaba/v1/embed.proto --path proto/inaba/v1/desktop.proto --path proto/inaba/v1/host.proto --path proto/inaba/v1/browser.proto --path proto/inaba/v1/devices.proto
+# The Swift side of inaba's API, for the Apple apps (apps/macos, apps/inaba-yoke), in apps/InabaKit:
+# every message once, in InabaProto, and the Connect clients over them, in InabaClient.
+#   buf generate --template buf.gen.swift.yaml --path proto/inaba
 version: v2
 plugins:
-  # The same version as apps/macos/Package.swift's swift-protobuf, the runtime this code needs.
+  # The same version as apps/InabaKit/Package.swift's swift-protobuf, the runtime this code needs.
   - remote: buf.build/apple/swift:v1.31.0
-    out: apps/macos/Sources/Inaba/Generated
+    out: apps/InabaKit/Sources/InabaProto/Generated
     opt: Visibility=Public
+  # The same version as apps/InabaKit/Package.swift's connect-swift.
+  - remote: buf.build/connectrpc/swift:v1.2.3
+    out: apps/InabaKit/Sources/InabaClient/Generated
+    opt:
+      - Visibility=Public
+      - ExtraModuleImports=InabaProto
+      - GenerateAsyncMethods=true
+      - GenerateCallbackMethods=false

@@ -91,55 +91,6 @@ struct HostToggle: View {
     }
 }
 
-// MARK: - Liquid Glass, with a material where macOS has no glass yet
-
-extension View {
-    @ViewBuilder func glass(tint: Color? = nil, in shape: some Shape) -> some View {
-        if #available(macOS 26.0, *) {
-            glassEffect(tint.map { Glass.regular.tint($0.opacity(0.35)) } ?? .regular, in: shape)
-        } else {
-            background((tint ?? .clear).opacity(0.15), in: shape).background(.regularMaterial, in: shape)
-        }
-    }
-
-    @ViewBuilder func prominentGlassButton() -> some View {
-        if #available(macOS 26.0, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
-    }
-
-    @ViewBuilder func glassButton() -> some View {
-        if #available(macOS 26.0, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
-    }
-}
-
-@ViewBuilder func glassGroup(@ViewBuilder _ content: () -> some View) -> some View {
-    if #available(macOS 26.0, *) { GlassEffectContainer(spacing: 8) { content() } } else { content() }
-}
-
-/// A round symbol filled with its colour when on, as Control Center draws its modules.
-struct Badge: View {
-    let image: Image
-    let on: Bool
-    var tint: Color = .accentColor
-    var size: CGFloat = 30
-
-    init(image: Image, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
-        (self.image, self.on, self.tint, self.size) = (image, on, tint, size)
-    }
-
-    init(symbol: String, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
-        self.init(image: Image(systemName: symbol), on: on, tint: tint, size: size)
-    }
-
-    var body: some View {
-        image
-            .font(.system(size: size * 0.45, weight: .semibold))
-            .foregroundStyle(on ? .white : .secondary)
-            .frame(width: size, height: size)
-            .background(on ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(.quaternary), in: .circle)
-            .contentTransition(.symbolEffect(.replace))
-    }
-}
-
 // MARK: - The menu bar panel
 
 struct MenuPanel: View {

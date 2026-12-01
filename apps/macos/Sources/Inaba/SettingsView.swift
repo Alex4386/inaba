@@ -781,20 +781,6 @@ private struct Updates: View {
 
 // MARK: - Pieces
 
-/// A label behind a green dot when on, a grey one when not, as Tailscale and System Settings show a state.
-struct StatusDot: View {
-    let on: Bool
-    let text: String
-    var tint: Color? = nil
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(tint ?? (on ? .green : .gray)).frame(width: 9, height: 9)
-            Text(text)
-        }
-    }
-}
-
 /// Open at login, as macOS keeps it; in Settings and at the end of the setup.
 struct OpenAtLoginToggle: View {
     @Environment(Host.self) private var host
