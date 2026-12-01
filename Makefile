@@ -29,7 +29,7 @@ MACOS_MIN = 15.0
 libinaba:
 	mkdir -p build
 	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
-	cp cmd/libinaba/libinaba.h build/libinaba.h
+	cp cmd/libinaba/libinaba.h cmd/libinaba/libinaba.yoke.h build/
 
 # inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.

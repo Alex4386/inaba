@@ -1,14 +1,9 @@
-// libinaba: the inaba host as a library, for an app that carries it.
-//
-// Everything passed either way is a serialized message of proto/inaba/v1/embed.proto or
-// desktop.proto. Every function may be called from any thread. A function that returns bytes
-// puts them in *out and their length in *out_len; free them with inaba_free. It returns 0
-// when it went well; otherwise *out is a serialized EmbedError.
+// libinaba: the inaba host as a library, for an app that carries it. It is libinaba.yoke.h's
+// routines, which say how values are passed and freed, and the host's functions below.
 #ifndef LIBINABA_H
 #define LIBINABA_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "libinaba.yoke.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,9 +27,6 @@ enum {
 
 // cgo declares the functions itself, without const, when it builds the library.
 #ifndef LIBINABA_BUILDING
-
-// Frees bytes a function of this library returned.
-void inaba_free(uint8_t *data);
 
 // Sends the host's log to fn as EmbedLog lines instead of standard error. Call it first.
 void inaba_set_log(inaba_bytes_fn fn, void *ctx);
