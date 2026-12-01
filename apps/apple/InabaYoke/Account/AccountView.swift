@@ -8,7 +8,6 @@ struct AccountView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @State private var confirm = false
     @State private var serverVersion = ""
 
     /// The server as it was typed: its port too, which tells two servers on one machine apart.
@@ -45,15 +44,11 @@ struct AccountView: View {
                 notificationFooter
             }
             Section {
-                Button("Sign Out", role: .destructive) { confirm = true }
-                    .confirmationDialog("Sign out of \(server)?", isPresented: $confirm, titleVisibility: .visible) {
-                        Button("Sign Out", role: .destructive) {
-                            dismiss()
-                            session.signOut()
-                        }
-                    } message: {
-                        footer
-                    }
+                // Not confirmed: signing out loses nothing and ends nobody's work (decisions.md).
+                Button("Sign Out", role: .destructive) {
+                    dismiss()
+                    session.signOut()
+                }
             } footer: {
                 footer
             }

@@ -22307,34 +22307,6 @@
         }
       }
     },
-    "Sign out of %@?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@からサインアウトしますか?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@에서 로그아웃할까요?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要退出 %@ 吗？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要登出 %@ 嗎？"
-          }
-        }
-      }
-    },
     "Sign-In": {
       "localizations": {
         "ja": {
