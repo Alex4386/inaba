@@ -1,55 +1,32 @@
 import InabaAPI
 import SwiftUI
 
-/// A well-known agent: how it starts when the registry cannot be reached, and its own CLI.
-struct AgentPreset: Identifiable {
-    let id: String
-    let registry: String
-    let name: String
-    let command: String
-    var terminal = ""
-    var resume = ""
-
-    // The agents most people want, first. Their commands come from the ACP registry when it answers, pinned to its version.
-    static let featured: [AgentPreset] = [
-        .init(id: "claude", registry: "claude-acp", name: "Claude", command: "npx -y @agentclientprotocol/claude-agent-acp", terminal: "claude", resume: "claude --resume {session}"),
-        .init(id: "codex", registry: "codex-acp", name: "Codex", command: "npx -y @agentclientprotocol/codex-acp", terminal: "codex", resume: "codex resume {session}"),
-        .init(id: "gemini", registry: "gemini", name: "Gemini CLI", command: "npx -y @google/gemini-cli --acp", terminal: "gemini"),
-        .init(id: "copilot", registry: "github-copilot-cli", name: "GitHub Copilot", command: "npx -y @github/copilot --acp", terminal: "copilot"),
-        // Published in the registry only as a download; this runs the CLI already installed.
-        .init(id: "opencode", registry: "opencode", name: "OpenCode", command: "opencode acp", terminal: "opencode"),
-        .init(id: "grok", registry: "grok-build", name: "Grok", command: "npx -y @xai-official/grok agent stdio", terminal: "grok"),
-        .init(id: "qwen", registry: "qwen-code", name: "Qwen Code", command: "npx -y @qwen-code/qwen-code --acp", terminal: "qwen"),
-        .init(id: "kilo", registry: "kilo", name: "Kilo", command: "npx -y @kilocode/cli acp"),
-    ]
-
-    static let registryIDs = Dictionary(uniqueKeysWithValues: featured.map { ($0.id, $0.registry) })
-}
-
-/// Adding a provider: which agent, from the well-known ones or the ACP registry; then what to call it and how it runs.
+/// Adding a provider: which agent, from the well-known ones or the ACP registry, as the host lists them
+/// with the ids they would take; then what to call it and how it runs.
 struct AddProviderView: View {
     @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
     let registry: [Inaba_V1_AcpAgent]
-    let taken: [String]
     let onAdded: () async -> Void
     @State private var query = ""
     @State private var draft: Inaba_V1_ProviderConfig?
 
     private var listed: [Inaba_V1_AcpAgent] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return registry.filter { q.isEmpty || $0.name.lowercased().contains(q) || $0.description_p.lowercased().contains(q) }
+        return registry.filter { !$0.featured && (q.isEmpty || $0.name.lowercased().contains(q) || $0.description_p.lowercased().contains(q)) }
     }
 
     var body: some View {
+        let featured = registry.filter(\.featured)
         List {
-            if query.isEmpty {
+            // An older host lists no featured agents, only the registry.
+            if query.isEmpty, !featured.isEmpty {
                 Section("Featured") {
-                    ForEach(AgentPreset.featured) { p in
-                        Button { draft = config(p) } label: {
+                    ForEach(featured, id: \.id) { a in
+                        Button { draft = config(a) } label: {
                             HStack(spacing: 12) {
-                                AgentIcon(source: registry.first { $0.id == p.registry }?.icon ?? "")
-                                Text(verbatim: p.name).foregroundStyle(.primary)
+                                AgentIcon(source: a.icon)
+                                Text(verbatim: a.name).foregroundStyle(.primary)
                             }
                         }
                     }
@@ -71,7 +48,7 @@ struct AddProviderView: View {
             } header: {
                 Text("ACP Registry")
             } footer: {
-                if registry.isEmpty { Text("The registry could not be reached; the featured agents still work.") }
+                if !registry.contains(where: { !$0.featured }) { Text("The registry could not be reached; the featured agents still work.") }
             }
         }
         .searchable(text: $query, prompt: Text("Search the registry"))
@@ -95,19 +72,11 @@ struct AddProviderView: View {
         return c
     }
 
-    private func config(_ p: AgentPreset) -> Inaba_V1_ProviderConfig {
-        let r = registry.first { $0.id == p.registry }
-        var c = blank
-        (c.id, c.displayName) = (HostAdmin.freeID(p.id, taken: taken), p.name)
-        c.command = r.map(\.command).flatMap { $0.isEmpty ? nil : $0 } ?? HostAdmin.words(p.command)
-        (c.terminal, c.terminalResume, c.env) = (HostAdmin.words(p.terminal), HostAdmin.words(p.resume), r?.env ?? [:])
-        return c
-    }
-
     private func config(_ a: Inaba_V1_AcpAgent) -> Inaba_V1_ProviderConfig {
         var c = blank
-        let id = a.id.hasSuffix("-acp") ? String(a.id.dropLast(4)) : a.id
-        (c.id, c.displayName, c.command, c.env) = (HostAdmin.freeID(id, taken: taken), a.name, a.command, a.env)
+        // A host too old to suggest an id offers the registry's.
+        c.id = a.providerID.isEmpty ? a.id : a.providerID
+        (c.displayName, c.command, c.env, c.terminal, c.terminalResume) = (a.name, a.command, a.env, a.terminal, a.terminalResume)
         return c
     }
 }

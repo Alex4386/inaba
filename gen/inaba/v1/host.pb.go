@@ -7971,8 +7971,18 @@ type AcpAgent struct {
 	Website string `protobuf:"bytes,6,opt,name=website,proto3" json:"website,omitempty"`
 	// How to start it, through npx or uvx. Empty for an agent published only as a
 	// download, which inaba does not fetch; install it and enter its command instead.
-	Command       []string          `protobuf:"bytes,7,rep,name=command,proto3" json:"command,omitempty"`
-	Env           map[string]string `protobuf:"bytes,8,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Command []string          `protobuf:"bytes,7,rep,name=command,proto3" json:"command,omitempty"`
+	Env     map[string]string `protobuf:"bytes,8,rep,name=env,proto3" json:"env,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The id a provider added from it takes: its usual short name (claude for claude-acp), with
+	// -2, -3… when this host has one by that id already. Empty from an older host.
+	ProviderId string `protobuf:"bytes,9,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// Its own CLI, for terminal mode, and how that CLI continues a session ("{session}" becomes
+	// the session id), when inaba knows them; ProviderConfig's terminal and terminal_resume.
+	Terminal       []string `protobuf:"bytes,10,rep,name=terminal,proto3" json:"terminal,omitempty"`
+	TerminalResume []string `protobuf:"bytes,11,rep,name=terminal_resume,json=terminalResume,proto3" json:"terminal_resume,omitempty"`
+	// One of the agents most people want, listed first. It is listed even when the registry cannot
+	// be reached, with a command of inaba's own.
+	Featured      bool `protobuf:"varint,12,opt,name=featured,proto3" json:"featured,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8061,6 +8071,34 @@ func (x *AcpAgent) GetEnv() map[string]string {
 		return x.Env
 	}
 	return nil
+}
+
+func (x *AcpAgent) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *AcpAgent) GetTerminal() []string {
+	if x != nil {
+		return x.Terminal
+	}
+	return nil
+}
+
+func (x *AcpAgent) GetTerminalResume() []string {
+	if x != nil {
+		return x.TerminalResume
+	}
+	return nil
+}
+
+func (x *AcpAgent) GetFeatured() bool {
+	if x != nil {
+		return x.Featured
+	}
+	return false
 }
 
 type ProviderConfig struct {
@@ -10775,7 +10813,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"answer_sdp\x18\x01 \x01(\tR\tanswerSdp\"\x16\n" +
 	"\x14ListAcpAgentsRequest\"C\n" +
 	"\x15ListAcpAgentsResponse\x12*\n" +
-	"\x06agents\x18\x01 \x03(\v2\x12.inaba.v1.AcpAgentR\x06agents\"\x99\x02\n" +
+	"\x06agents\x18\x01 \x03(\v2\x12.inaba.v1.AcpAgentR\x06agents\"\x9b\x03\n" +
 	"\bAcpAgent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -10784,7 +10822,13 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x04icon\x18\x05 \x01(\tR\x04icon\x12\x18\n" +
 	"\awebsite\x18\x06 \x01(\tR\awebsite\x12\x18\n" +
 	"\acommand\x18\a \x03(\tR\acommand\x12-\n" +
-	"\x03env\x18\b \x03(\v2\x1b.inaba.v1.AcpAgent.EnvEntryR\x03env\x1a6\n" +
+	"\x03env\x18\b \x03(\v2\x1b.inaba.v1.AcpAgent.EnvEntryR\x03env\x12\x1f\n" +
+	"\vprovider_id\x18\t \x01(\tR\n" +
+	"providerId\x12\x1a\n" +
+	"\bterminal\x18\n" +
+	" \x03(\tR\bterminal\x12'\n" +
+	"\x0fterminal_resume\x18\v \x03(\tR\x0eterminalResume\x12\x1a\n" +
+	"\bfeatured\x18\f \x01(\bR\bfeatured\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9a\x04\n" +

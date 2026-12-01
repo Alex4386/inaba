@@ -5590,6 +5590,27 @@ components:
                     type: object
                     additionalProperties:
                         type: string
+                provider_id:
+                    type: string
+                    description: |-
+                        The id a provider added from it takes: its usual short name (claude for claude-acp), with
+                         -2, -3… when this host has one by that id already. Empty from an older host.
+                terminal:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        Its own CLI, for terminal mode, and how that CLI continues a session ("{session}" becomes
+                         the session id), when inaba knows them; ProviderConfig's terminal and terminal_resume.
+                terminal_resume:
+                    type: array
+                    items:
+                        type: string
+                featured:
+                    type: boolean
+                    description: |-
+                        One of the agents most people want, listed first. It is listed even when the registry cannot
+                         be reached, with a command of inaba's own.
         AgentTouch:
             type: object
             properties:

@@ -86,10 +86,10 @@ final class HostSettings {
         (providers, providersFile) = (p.configs, p.path)
     }
 
-    /// The ACP registry's agents, to add one from; none when it cannot be reached, leaving "Other…".
+    /// The agents to add one from, as the host lists them with the ids they would take; none from a host that cannot say, leaving "Other…".
     var registry: [Inaba_V1_AcpAgent] = []
     func loadRegistry() async {
-        guard registry.isEmpty, host.status.state == .running else { return }
+        guard host.status.state == .running else { return }
         registry = (try? await host.rpc("/inaba.v1.ProviderConfigService/ListAcpAgents", Inaba_V1_ListAcpAgentsRequest(), as: Inaba_V1_ListAcpAgentsResponse.self).agents) ?? []
     }
 
@@ -301,8 +301,17 @@ struct AgentsSettings: View {
                     }
                     Spacer()
                     Menu("Add Agent") {
-                        ForEach(settings.registry.filter { !$0.command.isEmpty }, id: \.id) { a in
-                            Button(a.name.isEmpty ? a.id : a.name) { (editing, adding) = (newAgent(from: a), true) }
+                        // The ones most people want, then the rest of the registry a level down, as the web shows more on request.
+                        ForEach(settings.registry.filter(\.featured), id: \.id) { a in
+                            Button(a.name) { (editing, adding) = (newAgent(from: a), true) }
+                        }
+                        let rest = settings.registry.filter { !$0.featured && !$0.command.isEmpty }
+                        if !rest.isEmpty {
+                            Menu("ACP Registry") {
+                                ForEach(rest, id: \.id) { a in
+                                    Button(a.name.isEmpty ? a.id : a.name) { (editing, adding) = (newAgent(from: a), true) }
+                                }
+                            }
                         }
                         if !settings.registry.isEmpty { Divider() }
                         Button("Other…") { (editing, adding) = (newAgent(from: nil), true) }
@@ -322,15 +331,14 @@ struct AgentsSettings: View {
         .task { await settings.loadRegistry() }
     }
 
-    /// A new agent from the ACP registry's entry, or a blank one, under an id not taken yet.
+    /// A new agent from the registry's entry, under the id the host suggests, or a blank one.
     private func newAgent(from a: Inaba_V1_AcpAgent?) -> Inaba_V1_ProviderConfig {
         var c = Inaba_V1_ProviderConfig()
         c.enabled = true
         guard let a else { return c }
-        let want = a.id.lowercased().replacingOccurrences(of: "-acp", with: "", options: [.anchored, .backwards])
-        let taken = Set(settings.providers.map(\.id))
-        c.id = taken.contains(want) ? (2...).lazy.map { "\(want)-\($0)" }.first { !taken.contains($0) }! : want
-        (c.displayName, c.command, c.env) = (a.name, a.command, a.env)
+        // A host too old to suggest an id offers the registry's.
+        c.id = a.providerID.isEmpty ? a.id : a.providerID
+        (c.displayName, c.command, c.env, c.terminal, c.terminalResume) = (a.name, a.command, a.env, a.terminal, a.terminalResume)
         return c
     }
 
@@ -500,7 +508,11 @@ struct AgentEditor: View {
         do {
             try await settings.store(c)
             dismiss()
-            if isNew { await settings.checkProviders() }
+            if isNew {
+                // The id just taken is not suggested again.
+                await settings.loadRegistry()
+                await settings.checkProviders()
+            }
         } catch {
             self.error = error.localizedDescription
         }

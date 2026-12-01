@@ -19,11 +19,6 @@ final class HostAdminTests: XCTestCase {
         }
     }
 
-    func testASecondAgentGetsTheNextFreeID() {
-        XCTAssertEqual(HostAdmin.freeID("claude", taken: []), "claude")
-        XCTAssertEqual(HostAdmin.freeID("claude", taken: ["claude", "claude-2"]), "claude-3")
-    }
-
     func testADeviceCodeNeedsItsEightLetters() {
         XCTAssertEqual(HostAdmin.deviceCode("bcdf ghjk"), "BCDF-GHJK")
         XCTAssertEqual(HostAdmin.deviceCode("BCDF-GHJ"), nil)
@@ -44,7 +39,11 @@ final class HostAdminTests: XCTestCase {
         var claude = Inaba_V1_AcpAgent()
         (claude.id, claude.command, claude.icon) = ("claude-acp", ["npx", "-y", "@agentclientprotocol/claude-agent-acp@1.2.0"], "c.svg")
         XCTAssertEqual(HostAdmin.agentIcon(id: "mine", command: ["npx", "@agentclientprotocol/claude-agent-acp"], icon: "", registry: [claude]), "c.svg")
-        XCTAssertEqual(HostAdmin.agentIcon(id: "claude-2", command: ["x"], icon: "", registry: [claude], presets: ["claude": "claude-acp"]), "c.svg")
+        // The host suggests claude-3 once claude and claude-2 are taken; any of them is still Claude.
+        claude.providerID = "claude-3"
+        XCTAssertEqual(HostAdmin.agentIcon(id: "claude-2", command: ["x"], icon: "", registry: [claude]), "c.svg")
+        XCTAssertEqual(HostAdmin.agentIcon(id: "claude", command: ["x"], icon: "", registry: [claude]), "c.svg")
+        XCTAssertNil(HostAdmin.agentIcon(id: "claudette", command: ["x"], icon: "", registry: [claude]))
         XCTAssertEqual(HostAdmin.agentIcon(id: "x", command: [], icon: "data:own", registry: [claude]), "data:own")
         XCTAssertNil(HostAdmin.agentIcon(id: "x", command: ["y"], icon: "", registry: [claude]))
     }

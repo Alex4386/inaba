@@ -45,14 +45,6 @@ public enum HostAdmin {
         (try? libinaba(Data(id.utf8), inaba_provider_id_check)) != nil
     }
 
-    /// A free id near the one wanted, so a second Claude becomes claude-2.
-    public static func freeID(_ want: String, taken: [String]) -> String {
-        guard taken.contains(want) else { return want }
-        var n = 2
-        while taken.contains("\(want)-\(n)") { n += 1 }
-        return "\(want)-\(n)"
-    }
-
     /// The code `inaba login` shows, as BCDF-GHJK, from what was typed; nil until it has its eight letters.
     public static func deviceCode(_ typed: String) -> String? {
         let letters = typed.uppercased().filter { $0.isASCII && $0.isLetter }
@@ -95,7 +87,7 @@ public enum HostAdmin {
     }
 
     /// The ACP registry's icon for a provider: its own picture, else the agent its command runs, else the one its id names.
-    public static func agentIcon(id: String, command: [String], icon: String, registry: [Inaba_V1_AcpAgent], presets: [String: String] = [:]) -> String? {
+    public static func agentIcon(id: String, command: [String], icon: String, registry: [Inaba_V1_AcpAgent]) -> String? {
         if !icon.isEmpty { return icon }
         func package(_ a: Inaba_V1_AcpAgent) -> String? {
             let i = a.command.first == "npx" ? 2 : 1
@@ -109,8 +101,9 @@ public enum HostAdmin {
             guard let name = package(a), !name.isEmpty else { return false }
             return command.contains { $0 == name || $0.hasPrefix(name + "@") || $0.hasPrefix(name + "==") }
         }
-        let base = id.replacingOccurrences(of: #"-\d+$"#, with: "", options: .regularExpression)
-        let named = registry.first { $0.id == id || $0.id == presets[base] || $0.id == "\(id)-acp" }
+        // The id the host suggests is made free with -2, -3…: claude-2 is still Claude.
+        func base(_ id: String) -> String { id.replacingOccurrences(of: #"-\d+$"#, with: "", options: .regularExpression) }
+        let named = registry.first { $0.id == id || $0.id == "\(id)-acp" || (!$0.providerID.isEmpty && base($0.providerID) == base(id)) }
         return (ran ?? named).map(\.icon).flatMap { $0.isEmpty ? nil : $0 }
     }
 }

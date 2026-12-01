@@ -156,6 +156,15 @@ export function ProvidersPanel({ hostId }: { hostId: string }) {
       }),
     [client, take],
   );
+  // The panel works without the registry: it gives icons, and the agents to add with the ids they would take.
+  const loadRegistry = useCallback(
+    () =>
+      client.listAcpAgents({}).then(
+        (r) => setRegistry(r.agents),
+        () => {},
+      ),
+    [client],
+  );
   const check = useCallback(() => {
     setChecking(true);
     return client
@@ -170,12 +179,8 @@ export function ProvidersPanel({ hostId }: { hostId: string }) {
       const stale = list.some((c) => c.enabled && !c.builtin && (!c.status?.checkedAt || Date.now() - timestampDate(c.status.checkedAt).getTime() > 10 * 60_000));
       if (stale) void check();
     });
-    // Icons only; the panel works without the registry.
-    client.listAcpAgents({}).then(
-      (r) => setRegistry(r.agents),
-      () => {},
-    );
-  }, [load, check, client]);
+    void loadRegistry();
+  }, [load, check, loadRegistry]);
   const saved = configs?.find((c) => c.id === picked);
   // Editing starts over from what is saved whenever another provider is picked; a reload or check of
   // the same one keeps unsaved edits and takes only what is changed outside the form.
@@ -327,6 +332,8 @@ export function ProvidersPanel({ hostId }: { hostId: string }) {
           await load();
           setPicked(id);
           void check();
+          // The ids the host suggests are free ones, so the one just taken is not offered again.
+          void loadRegistry();
         }}
       />
       <ConfirmDialog

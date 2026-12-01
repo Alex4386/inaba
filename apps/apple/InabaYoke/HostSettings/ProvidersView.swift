@@ -57,9 +57,9 @@ struct ProvidersView: View {
         .refreshable { await check() }
         .task { await load(checkIfStale: true) }
         .sheet(isPresented: $adding) {
-            SheetStack { AddProviderView(host: host, registry: registry, taken: configs?.map(\.id) ?? []) {
+            SheetStack { AddProviderView(host: host, registry: registry) {
                 // Checking starts every agent and can take minutes: the sheet closes once the list is read again.
-                await load()
+                await load(added: true)
                 Task { await check() }
             } }
         }
@@ -71,14 +71,14 @@ struct ProvidersView: View {
     }
 
     private func icon(_ c: Inaba_V1_ProviderConfig) -> String {
-        HostAdmin.agentIcon(id: c.id, command: c.command, icon: c.icon, registry: registry, presets: AgentPreset.registryIDs) ?? ""
+        HostAdmin.agentIcon(id: c.id, command: c.command, icon: c.icon, registry: registry) ?? ""
     }
 
     private func take(_ r: Inaba_V1_ListProviderConfigsResponse) {
         (configs, path, error) = (r.configs, r.path, "")
     }
 
-    private func load(checkIfStale: Bool = false) async {
+    private func load(checkIfStale: Bool = false, added: Bool = false) async {
         guard let inaba = session.inaba else { return }
         let p = inaba.host(host.id).providers
         switch await p.listProviderConfigs(request: Inaba_V1_ListProviderConfigsRequest()).result {
@@ -88,7 +88,8 @@ struct ProvidersView: View {
             if checkIfStale, stale { await check() }
         case .failure(let e): error = Problem.describe(e)
         }
-        if registry.isEmpty, let r = try? await p.listAcpAgents(request: Inaba_V1_ListAcpAgentsRequest()).value() { registry = r.agents }
+        // The ids the host suggests are free ones, so once one is taken they are read again.
+        if registry.isEmpty || added, let r = try? await p.listAcpAgents(request: Inaba_V1_ListAcpAgentsRequest()).value() { registry = r.agents }
     }
 
     private func check() async {
@@ -200,7 +201,7 @@ struct ProviderDetailView: View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    AgentIcon(source: HostAdmin.agentIcon(id: draft.id, command: draft.command, icon: draft.icon, registry: registry, presets: AgentPreset.registryIDs) ?? "")
+                    AgentIcon(source: HostAdmin.agentIcon(id: draft.id, command: draft.command, icon: draft.icon, registry: registry) ?? "")
                         .scaleEffect(1.5).frame(width: 44, height: 44)
                     VStack(alignment: .leading) {
                         Text(verbatim: draft.id).font(.headline.monospaced())

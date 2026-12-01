@@ -1419,6 +1419,16 @@ message AcpAgent {
   // download, which inaba does not fetch; install it and enter its command instead.
   repeated string command = 7;
   map<string, string> env = 8;
+  // The id a provider added from it takes: its usual short name (claude for claude-acp), with
+  // -2, -3… when this host has one by that id already. Empty from an older host.
+  string provider_id = 9;
+  // Its own CLI, for terminal mode, and how that CLI continues a session ("{session}" becomes
+  // the session id), when inaba knows them; ProviderConfig's terminal and terminal_resume.
+  repeated string terminal = 10;
+  repeated string terminal_resume = 11;
+  // One of the agents most people want, listed first. It is listed even when the registry cannot
+  // be reached, with a command of inaba's own.
+  bool featured = 12;
 }
 
 message ProviderConfig {

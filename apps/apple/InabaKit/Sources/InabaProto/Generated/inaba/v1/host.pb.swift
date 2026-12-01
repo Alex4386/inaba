@@ -3075,6 +3075,20 @@ public struct Inaba_V1_AcpAgent: Sendable {
 
   public var env: Dictionary<String,String> = [:]
 
+  /// The id a provider added from it takes: its usual short name (claude for claude-acp), with
+  /// -2, -3… when this host has one by that id already. Empty from an older host.
+  public var providerID: String = String()
+
+  /// Its own CLI, for terminal mode, and how that CLI continues a session ("{session}" becomes
+  /// the session id), when inaba knows them; ProviderConfig's terminal and terminal_resume.
+  public var terminal: [String] = []
+
+  public var terminalResume: [String] = []
+
+  /// One of the agents most people want, listed first. It is listed even when the registry cannot
+  /// be reached, with a command of inaba's own.
+  public var featured: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -9366,7 +9380,7 @@ extension Inaba_V1_ListAcpAgentsResponse: SwiftProtobuf.Message, SwiftProtobuf._
 
 extension Inaba_V1_AcpAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AcpAgent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}description\0\u{1}version\0\u{1}icon\0\u{1}website\0\u{1}command\0\u{1}env\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}description\0\u{1}version\0\u{1}icon\0\u{1}website\0\u{1}command\0\u{1}env\0\u{3}provider_id\0\u{1}terminal\0\u{3}terminal_resume\0\u{1}featured\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -9382,6 +9396,10 @@ extension Inaba_V1_AcpAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
       case 6: try { try decoder.decodeSingularStringField(value: &self.website) }()
       case 7: try { try decoder.decodeRepeatedStringField(value: &self.command) }()
       case 8: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: &self.env) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.providerID) }()
+      case 10: try { try decoder.decodeRepeatedStringField(value: &self.terminal) }()
+      case 11: try { try decoder.decodeRepeatedStringField(value: &self.terminalResume) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.featured) }()
       default: break
       }
     }
@@ -9412,6 +9430,18 @@ extension Inaba_V1_AcpAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if !self.env.isEmpty {
       try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufString>.self, value: self.env, fieldNumber: 8)
     }
+    if !self.providerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.providerID, fieldNumber: 9)
+    }
+    if !self.terminal.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.terminal, fieldNumber: 10)
+    }
+    if !self.terminalResume.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.terminalResume, fieldNumber: 11)
+    }
+    if self.featured != false {
+      try visitor.visitSingularBoolField(value: self.featured, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -9424,6 +9454,10 @@ extension Inaba_V1_AcpAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if lhs.website != rhs.website {return false}
     if lhs.command != rhs.command {return false}
     if lhs.env != rhs.env {return false}
+    if lhs.providerID != rhs.providerID {return false}
+    if lhs.terminal != rhs.terminal {return false}
+    if lhs.terminalResume != rhs.terminalResume {return false}
+    if lhs.featured != rhs.featured {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { BotIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon, SearchIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { RuntimeFields, Setting, words } from "@/components/providers-panel";
+import { RuntimeFields, Setting } from "@/components/providers-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,30 +12,6 @@ import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** A well-known agent: how it starts, falling back to command when the registry cannot be reached, and its own CLI. */
-type Preset = { id: string; registry: string; name: string; command: string; terminal?: string; resume?: string };
-
-// The agents most people want, first. Their commands come from the ACP registry when it answers, pinned to its version.
-const featured: Preset[] = [
-  { id: "claude", registry: "claude-acp", name: "Claude", command: "npx -y @agentclientprotocol/claude-agent-acp", terminal: "claude", resume: "claude --resume {session}" },
-  { id: "codex", registry: "codex-acp", name: "Codex", command: "npx -y @agentclientprotocol/codex-acp", terminal: "codex", resume: "codex resume {session}" },
-  { id: "gemini", registry: "gemini", name: "Gemini CLI", command: "npx -y @google/gemini-cli --acp", terminal: "gemini" },
-  { id: "copilot", registry: "github-copilot-cli", name: "GitHub Copilot", command: "npx -y @github/copilot --acp", terminal: "copilot" },
-  // Published in the registry only as a download; this runs the CLI already installed.
-  { id: "opencode", registry: "opencode", name: "OpenCode", command: "opencode acp", terminal: "opencode" },
-  { id: "grok", registry: "grok-build", name: "Grok", command: "npx -y @xai-official/grok agent stdio", terminal: "grok" },
-  { id: "qwen", registry: "qwen-code", name: "Qwen Code", command: "npx -y @qwen-code/qwen-code --acp", terminal: "qwen" },
-  { id: "kilo", registry: "kilo", name: "Kilo", command: "npx -y @kilocode/cli acp" },
-];
-
-/** A free id near the one wanted, so a second Claude becomes claude-2. */
-export function freeId(want: string, taken: string[]): string {
-  if (!taken.includes(want)) return want;
-  let n = 2;
-  while (taken.includes(`${want}-${n}`)) n++;
-  return `${want}-${n}`;
-}
-
 /** The registry's icon for a provider: the agent its command runs, or the one its id names. */
 export function registryIcon(c: { id: string; command: string[]; icon?: string }, registry: AcpAgent[]): string | undefined {
   if (c.icon) return c.icon;
@@ -44,8 +20,9 @@ export function registryIcon(c: { id: string; command: string[]; icon?: string }
     const name = pkg(a);
     return name && c.command.some((w) => w === name || w.startsWith(name + "@") || w.startsWith(name + "=="));
   });
-  const preset = featured.find((p) => p.id === c.id.replace(/-\d+$/, ""));
-  return (ran ?? registry.find((a) => a.id === c.id || a.id === preset?.registry || a.id === `${c.id}-acp`))?.icon;
+  // The id the host suggests is made free with -2, -3…: claude-2 is still Claude.
+  const base = (id: string) => id.replace(/-\d+$/, "");
+  return (ran ?? registry.find((a) => a.id === c.id || a.id === `${c.id}-acp` || (a.providerId && base(a.providerId) === base(c.id))))?.icon;
 }
 
 export function AgentIcon({ src }: { src?: string }) {
@@ -90,32 +67,26 @@ export function AddProviderDialog({
     setQuery("");
   }, [open]);
 
-  const inRegistry = (id: string) => registry.find((a) => a.id === id);
-  // Starts the later steps from an agent: its id, name, commands and environment.
-  const begin = (from?: { id: string; name: string; command: string[]; terminal?: string; resume?: string; env?: Record<string, string> }) => {
+  // The host lists the agents most people want first, and says the id each would take here.
+  const featured = registry.filter((a) => a.featured);
+  // Starts the later steps from an agent: its id, name, commands and environment. A host too old to suggest an id offers the registry's.
+  const begin = (a?: AcpAgent) => {
     setDraft(
       create(ProviderConfigSchema, {
         enabled: true,
-        id: from ? freeId(from.id, taken) : "",
-        displayName: from?.name ?? "",
-        command: from?.command ?? [],
-        terminal: words(from?.terminal ?? ""),
-        terminalResume: words(from?.resume ?? ""),
-        env: from?.env ?? {},
+        id: a ? a.providerId || a.id : "",
+        displayName: a?.name ?? "",
+        command: a?.command ?? [],
+        terminal: a?.terminal ?? [],
+        terminalResume: a?.terminalResume ?? [],
+        env: a?.env ?? {},
       }),
     );
     setStep(1);
   };
-  const fromPreset = (p: Preset) => {
-    const r = inRegistry(p.registry);
-    begin({ id: p.id, name: p.name, command: r?.command.length ? r.command : words(p.command), terminal: p.terminal, resume: p.resume, env: r?.env });
-  };
-  const fromRegistry = (a: AcpAgent) => begin({ id: a.id.replace(/-acp$/, ""), name: a.name, command: a.command, env: a.env });
   const proceed = () => {
-    const p = featured.find((x) => x.id === chosen);
     const a = registry.find((x) => x.id === chosen);
-    if (p) fromPreset(p);
-    else if (a) fromRegistry(a);
+    if (a) begin(a);
   };
 
   const save = (e: FormEvent) => {
@@ -132,7 +103,8 @@ export function AddProviderDialog({
   };
 
   const q = query.trim().toLowerCase();
-  const listed = registry.filter((a) => !q || a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q));
+  const rest = registry.filter((a) => !a.featured);
+  const listed = rest.filter((a) => !q || a.name.toLowerCase().includes(q) || a.description.toLowerCase().includes(q));
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -163,10 +135,10 @@ export function AddProviderDialog({
                     type="button"
                     aria-pressed={chosen === p.id}
                     onClick={() => setChosen(p.id)}
-                    onDoubleClick={() => fromPreset(p)}
+                    onDoubleClick={() => begin(p)}
                     className={cn("hover:bg-muted/50 flex h-11 items-center gap-3 rounded-lg border px-3 text-left text-sm font-medium", chosen === p.id && "border-primary bg-primary/5 ring-primary/20 ring-2")}
                   >
-                    <AgentIcon src={inRegistry(p.registry)?.icon} />
+                    <AgentIcon src={p.icon} />
                     <span className="flex-1 truncate">{p.name}</span>
                     {chosen === p.id && <CheckIcon className="text-primary size-4" />}
                   </button>
@@ -183,7 +155,7 @@ export function AddProviderDialog({
                     <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                     <Input className="pl-8" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("providers.searchAgents")} />
                   </div>
-                  {registry.length === 0 ? (
+                  {rest.length === 0 ? (
                     <p className="text-muted-foreground text-sm">{t("providers.registryUnavailable")}</p>
                   ) : (
                     <div className="divide-y">
@@ -199,7 +171,7 @@ export function AddProviderDialog({
                               <ExternalLinkIcon className="size-4" />
                             </a>
                           )}
-                          <Button size="sm" variant="outline" disabled={a.command.length === 0} title={a.command.length === 0 ? t("providers.downloadOnly") : undefined} onClick={() => fromRegistry(a)}>
+                          <Button size="sm" variant="outline" disabled={a.command.length === 0} title={a.command.length === 0 ? t("providers.downloadOnly") : undefined} onClick={() => begin(a)}>
                             {t("providers.addOne")}
                           </Button>
                         </div>

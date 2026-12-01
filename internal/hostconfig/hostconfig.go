@@ -220,13 +220,11 @@ func (s *Service) Apply() error {
 	}
 	s.Host.SetProviders(f.Build())
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if _, err := s.ListAcpAgents(rpc.Trusted(ctx), &inabav1.ListAcpAgentsRequest{}); err != nil {
-			return
-		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		if err := s.fetchRegistry(context.Background()); err != nil {
+			return
+		}
 		if f, err := s.load(); err == nil {
 			s.Host.SetProviders(f.build(s.registry))
 		}
@@ -517,28 +515,44 @@ func (s *Service) ListAcpAgents(ctx context.Context, _ *inabav1.ListAcpAgentsReq
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// The registry changes rarely; an hour's copy spares asking it on every look.
-	if s.registry == nil || time.Since(s.registryAt) > time.Hour {
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, registryURL, nil)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, "could not reach the ACP registry: "+err.Error())
-		}
-		defer res.Body.Close()
-		body, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
-		if err == nil && res.StatusCode != http.StatusOK {
-			err = fmt.Errorf("it answered %s", res.Status)
-		}
-		var agents []*inabav1.AcpAgent
-		if err == nil {
-			agents, err = registryAgents(body)
-		}
-		if err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, "could not read the ACP registry: "+err.Error())
-		}
-		s.registry, s.registryAt = agents, time.Now()
+	// Without the registry the well-known agents are still offered, with inaba's own commands.
+	_ = s.fetchRegistry(ctx)
+	f, err := s.load()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error())
 	}
-	return &inabav1.ListAcpAgentsResponse{Agents: s.registry}, nil
+	taken := map[string]bool{shell.ID: true}
+	for id := range f.Providers {
+		taken[id] = true
+	}
+	return &inabav1.ListAcpAgentsResponse{Agents: offer(s.registry, taken)}, nil
+}
+
+// fetchRegistry reads the ACP registry into s.registry, unless it did within the hour: it
+// changes rarely. The caller holds mu.
+func (s *Service) fetchRegistry(ctx context.Context) error {
+	if s.registry != nil && time.Since(s.registryAt) <= time.Hour {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, registryURL, nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("could not reach the ACP registry: %w", err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+	if err == nil && res.StatusCode != http.StatusOK {
+		err = fmt.Errorf("it answered %s", res.Status)
+	}
+	var agents []*inabav1.AcpAgent
+	if err == nil {
+		agents, err = registryAgents(body)
+	}
+	if err != nil {
+		return fmt.Errorf("could not read the ACP registry: %w", err)
+	}
+	s.registry, s.registryAt = agents, time.Now()
+	return nil
 }
