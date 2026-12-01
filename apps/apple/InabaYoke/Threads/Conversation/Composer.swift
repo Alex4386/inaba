@@ -20,6 +20,8 @@ struct Composer: View {
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
     @State private var tooLong = false
+    /// Whether the clipboard holds an image or a file, which asking does not bring up the paste alert.
+    @State private var canPaste = false
     @FocusState private var focused: Bool
 
     private struct Suggestion: Hashable {
@@ -57,38 +59,43 @@ struct Composer: View {
                 .accessibilityLabel(Text("Suggested next"))
             }
             if !suggestions.isEmpty { suggestionList(suggestions) }
-            VStack(alignment: .leading, spacing: 6) {
-                if !conversation.attachments.isEmpty || reading > 0 { attachmentRow }
-                TextField(text: $conversation.text, prompt: prompt(offered), axis: .vertical) { Text("Message") }
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
-                    .onChange(of: conversation.text) { dismissed = nil }
-                HStack(spacing: 10) {
-                    attachMenu
-                    // The system's own paste control, outside the menu as it cannot be a menu item: it pastes without the Allow Paste alert.
-                    PasteButton(supportedContentTypes: [.image, .fileURL]) { items in Task { @MainActor in paste(items) } }
-                        .labelStyle(.iconOnly)
-                        .buttonBorderShape(.circle)
-                    // Only where there is a → key to press.
-                    if let offered, conversation.text.isEmpty, Self.hasKeyboard {
-                        Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+            HStack(alignment: .bottom, spacing: 8) {
+                attachMenu
+                VStack(alignment: .leading, spacing: 6) {
+                    if !conversation.attachments.isEmpty || reading > 0 { attachmentRow }
+                    TextField(text: $conversation.text, prompt: prompt(offered), axis: .vertical) { Text("Message") }
+                        .lineLimit(1...6)
+                        .focused($focused)
+                        .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
+                        .onChange(of: conversation.text) { dismissed = nil }
+                    HStack(spacing: 10) {
+                        // The system's own paste control, outside the attach menu as it cannot be a menu item: it pastes
+                        // without the Allow Paste alert. Only with something to paste, as the keyboard offers it.
+                        if canPaste {
+                            PasteButton(supportedContentTypes: [.image, .fileURL]) { items in Task { @MainActor in paste(items) } }
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                        }
+                        // Only where there is a → key to press.
+                        if let offered, conversation.text.isEmpty, Self.hasKeyboard {
+                            Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                        }
+                        Spacer(minLength: 0)
+                        OptionsButton()
+                        if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+                        if length > ComposerInput.warnPromptChars {
+                            Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(over ? .red : .secondary)
+                                .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
+                        }
+                        if conversation.busy { stopButton }
+                        sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                     }
-                    Spacer(minLength: 0)
-                    OptionsButton()
-                    if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
-                    if length > ComposerInput.warnPromptChars {
-                        Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(over ? .red : .secondary)
-                            .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
-                    }
-                    if conversation.busy { stopButton }
-                    sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                 }
+                .padding(10)
+                .composerBox()
             }
-            .padding(10)
-            .composerBox()
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -96,6 +103,10 @@ struct Composer: View {
             drop(providers)
             return true
         }
+        // Copied here, or in another app before coming back.
+        .onAppear(perform: checkPaste)
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in checkPaste() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in checkPaste() }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .images)
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
@@ -325,8 +336,9 @@ struct Composer: View {
             Button("Photo Library", systemImage: "photo.on.rectangle") { pickingPhotos = true }
             Button("Choose Files", systemImage: "folder") { pickingFiles = true }
         } label: {
-            Image(systemName: "paperclip").font(.title3)
+            Image(systemName: "plus").font(.title3).frame(width: 30, height: 30)
         }
+        .attachButton()
         .accessibilityLabel(Text("Attach Files"))
     }
 
@@ -397,6 +409,10 @@ struct Composer: View {
             }
             reading -= 1
         }
+    }
+
+    private func checkPaste() {
+        canPaste = UIPasteboard.general.hasImages || UIPasteboard.general.hasURLs
     }
 
     private func paste(_ items: [NSItemProvider]) {
@@ -523,6 +539,15 @@ extension ComposerInput.Problem {
 }
 
 private extension View {
+    /// The attach menu's button beside the box: a circle of Liquid Glass where the system has it.
+    @ViewBuilder func attachButton() -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            buttonStyle(.bordered).buttonBorderShape(.circle)
+        }
+    }
+
     /// The box around the message: Liquid Glass where the system has it, a filled card before.
     @ViewBuilder func composerBox() -> some View {
         if #available(iOS 26, macCatalyst 26, *) {
