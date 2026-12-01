@@ -115,14 +115,6 @@ final class FileTextTests: XCTestCase {
         XCTAssertEqual(FileText.table("a\tb\r\nc\td\r\n", separator: "\t"), [["a", "b"], ["c", "d"]])
     }
 
-    func testMarkdownBlocks() {
-        let md = "# Title #\nsome *text*\nmore\n\n- one\n2. two\n> quoted\n> on\n---\n```go\nfunc x() {}\n\n```\ntail"
-        XCTAssertEqual(FileText.blocks(md), [
-            .heading(level: 1, text: "Title"), .paragraph("some *text*\nmore"), .item(marker: "•", text: "one"),
-            .item(marker: "2.", text: "two"), .quote("quoted\non"), .rule, .code("func x() {}\n"), .paragraph("tail"),
-        ])
-    }
-
     func testLinksResolveInsideTheFolderOnly() {
         XCTAssertEqual(FileText.resolve("../README.md#top", from: "docs/guide.md"), "README.md")
         XCTAssertEqual(FileText.resolve("img/a%20b.png", from: "docs/guide.md"), "docs/img/a b.png")

@@ -42,8 +42,8 @@ struct CodeLines: View {
     }
 }
 
-/// Markdown as it reads: headings, paragraphs, lists, quotes and code blocks, with inline marks and links.
-/// A link to another file of the folder opens it there.
+/// Markdown as it reads, drawn as answers are: headings, lists, tables, quotes and code, with inline marks and
+/// links. A link to another file of the folder opens it there.
 struct MarkdownPreview: View {
     let text: String
     let from: String
@@ -51,53 +51,15 @@ struct MarkdownPreview: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(FileText.blocks(text).enumerated()), id: \.offset) { _, block in
-                    view(block)
-                }
-            }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            MarkdownText(text: text)
+                .padding()
+                .textSelection(.enabled)
         }
         .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == nil, let path = FileText.resolve(url.absoluteString, from: from) else { return .systemAction }
             open(path)
             return .handled
         })
-    }
-
-    @ViewBuilder
-    private func view(_ block: FileText.Block) -> some View {
-        switch block {
-        case .heading(let level, let t):
-            inline(t).font(level == 1 ? .title.bold() : level == 2 ? .title2.bold() : level == 3 ? .title3.bold() : .headline)
-                .accessibilityAddTraits(.isHeader)
-        case .paragraph(let t):
-            inline(t)
-        case .item(let marker, let t):
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: marker).foregroundStyle(.secondary)
-                inline(t)
-            }
-            .padding(.leading, 8)
-        case .quote(let t):
-            inline(t).foregroundStyle(.secondary).padding(.leading, 12)
-                .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 3) }
-        case .code(let t):
-            ScrollView(.horizontal) {
-                Text(verbatim: t).font(.footnote.monospaced()).padding(10)
-            }
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 8))
-            .environment(\.layoutDirection, .leftToRight)
-        case .rule:
-            Divider()
-        }
-    }
-
-    private func inline(_ s: String) -> Text {
-        let a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
-        return Text(a)
     }
 }
 

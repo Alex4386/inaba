@@ -46,61 +46,6 @@ public enum FileText {
         return rows
     }
 
-    /// A Markdown block, for drawing each its own way; inline marks are left in the text.
-    public enum Block: Equatable, Sendable {
-        case heading(level: Int, text: String)
-        case paragraph(String)
-        case item(marker: String, text: String)
-        case quote(String)
-        case code(String)
-        case rule
-    }
-
-    /// The blocks of a Markdown text: headings, paragraphs (lines run together), list items, quotes, fenced code, rules.
-    public static func blocks(_ text: String) -> [Block] {
-        var blocks: [Block] = [], para: [String] = [], code: [String]?
-        func flush() {
-            if !para.isEmpty { blocks.append(.paragraph(para.joined(separator: "\n"))) }
-            para = []
-        }
-        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = String(raw).replacingOccurrences(of: "\r", with: "")
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                if let c = code {
-                    blocks.append(.code(c.joined(separator: "\n")))
-                    code = nil
-                } else {
-                    flush()
-                    code = []
-                }
-                continue
-            }
-            if code != nil { code?.append(line); continue }
-            if trimmed.isEmpty { flush(); continue }
-            if let m = trimmed.firstMatch(of: #/^(#{1,6})\s+(.*?)\s*#*$/#) {
-                flush()
-                blocks.append(.heading(level: m.1.count, text: String(m.2)))
-            } else if trimmed.wholeMatch(of: #/([-*_])(\s*\1){2,}/#) != nil {
-                flush()
-                blocks.append(.rule)
-            } else if let m = trimmed.firstMatch(of: #/^([-*+]|\d+[.)])\s+(.*)/#) {
-                flush()
-                let marker = m.1.first?.isNumber == true ? String(m.1) : "•"
-                blocks.append(.item(marker: marker, text: String(m.2)))
-            } else if trimmed.hasPrefix(">") {
-                flush()
-                let quoted = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
-                if case .quote(let q) = blocks.last { blocks[blocks.count - 1] = .quote(q + "\n" + quoted) } else { blocks.append(.quote(quoted)) }
-            } else {
-                para.append(trimmed)
-            }
-        }
-        flush()
-        if let c = code { blocks.append(.code(c.joined(separator: "\n"))) }
-        return blocks
-    }
-
     /// The folder path a link in the file at `from` points to; nil for a web or mail link, a #fragment, or one
     /// climbing above the root. "/x" is taken from the root, as on a forge.
     public static func resolve(_ link: String, from: String) -> String? {
