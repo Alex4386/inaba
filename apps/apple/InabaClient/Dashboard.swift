@@ -65,7 +65,7 @@ struct DashboardView: View {
                         if host.desktopWanted {
                             row("Screen & System Audio Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed", tab: .modules)
                             PanelDivider()
-                            row("Device Control and Data Access", "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed", tab: .modules)
+                            row(LocalizedStringKey(Access.inputPane), "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed", tab: .modules)
                             PanelDivider()
                         }
                         row("Full Disk Access", "internaldrive", access.disk, on: "Allowed", off: "Optional", optional: true, tab: .general)

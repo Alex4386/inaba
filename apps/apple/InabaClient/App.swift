@@ -353,6 +353,13 @@ final class Access {
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
     }
 
+    /// What System Settings calls the list askInput opens, on this Mac's macOS: Accessibility, but for
+    /// macOS 27.0 to 27.2, which moved it into Device Control and Data Access (27.3 splits it out again).
+    nonisolated static var inputPane: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return v.majorVersion == 27 && v.minorVersion < 3 ? "Device Control and Data Access" : "Accessibility"
+    }
+
     /// Full Disk Access has no prompt: the settings open, where inaba is turned on, or added with +.
     func askDisk() { open("Privacy_AllFiles") }
 

@@ -63,7 +63,7 @@ func permissionsMessage() -> Data {
     m.capture = capture ? .granted : .denied
     m.input = input ? .granted : .denied
     if !capture || !input {
-        m.hint = "Allow Inaba in System Settings › Privacy & Security › \(capture ? "" : "Screen & System Audio Recording")\(!capture && !input ? " and " : "")\(input ? "" : "Device Control and Data Access")."
+        m.hint = "Allow Inaba in System Settings › Privacy & Security › \(capture ? "" : "Screen & System Audio Recording")\(!capture && !input ? " and " : "")\(input ? "" : Access.inputPane)."
     }
     return (try? m.serializedData()) ?? Data()
 }
@@ -290,7 +290,7 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     private func input(_ req: Inaba_V1_DesktopInput) throws {
-        guard AXIsProcessTrusted() else { throw DesktopError("Inaba is not allowed to control the computer: allow it under Device Control and Data Access") }
+        guard AXIsProcessTrusted() else { throw DesktopError("Inaba is not allowed to control the computer: allow it under \(Access.inputPane)") }
         let display = req.displayID
         let src = CGEventSource(stateID: .hidSystemState)
         func post(_ e: CGEvent?) { e?.post(tap: .cghidEventTap) }

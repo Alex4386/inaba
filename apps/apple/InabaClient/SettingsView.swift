@@ -569,7 +569,7 @@ struct ModulesSettings: View {
         switch module {
         case "desktop":
             PermissionRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen & System Audio Recording", detail: "Shows this Mac's screen in the web UI.", on: access.capture, ask: access.askCapture)
-            PermissionRow(symbol: "cursorarrow.rays", title: "Device Control and Data Access", detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
+            PermissionRow(symbol: "cursorarrow.rays", title: LocalizedStringKey(Access.inputPane), detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
             if let d = settings.desktop {
                 sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
                 sub("Keep this Mac awake", "While someone watches or an agent drives the screen.", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) }
