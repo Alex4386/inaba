@@ -51,6 +51,9 @@ final class HostWorkspace {
     @discardableResult
     func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, take: Bool = false) async -> Inaba_V1_HeartbeatResponse? {
         last = (client, me, stealth)
+        // An answer to a beat sent before the latest take is older than that one's, and would undo it.
+        if take { takes += 1 }
+        let asked = takes
         var req = Inaba_V1_HeartbeatRequest()
         (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
         if take { (req.take, req.from) = (true, seat?.thread == thread ? seat?.driver ?? "" : "") }
@@ -59,6 +62,7 @@ final class HostWorkspace {
             req.take = true
             if let taken = try? await inaba.presence.heartbeat(request: req).value() { r = taken }
         }
+        guard asked == takes else { return r }
         people = r.present.filter { $0.userID != me }
         let other = !r.driver.isEmpty && people.contains { $0.threadID == thread && $0.clients.contains(r.driver) }
         seat = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other, driver: r.driver)
@@ -67,6 +71,8 @@ final class HostWorkspace {
 
     /// The window's last heartbeat, for taking the seat from its thread.
     private var last: (client: String, me: String?, stealth: Bool)?
+    /// Counts takes, so an answer to a beat sent before one is not applied after it.
+    private var takes = 0
 
     /// Takes the seat of the thread the window is on, from whoever drives it, where that is allowed (Seat.mayTake).
     /// Answers whether it did.
