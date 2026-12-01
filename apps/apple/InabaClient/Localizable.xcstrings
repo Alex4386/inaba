@@ -341,7 +341,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "加入智慧代理"
+            "value": "加入代理程式"
           }
         }
       }
@@ -397,7 +397,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理"
+            "value": "代理程式"
           }
         }
       }
@@ -425,7 +425,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許智慧代理使用裝置"
+            "value": "允許代理程式使用裝置"
           }
         }
       }
@@ -453,7 +453,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許智慧代理使用螢幕"
+            "value": "允許代理程式使用螢幕"
           }
         }
       }
@@ -481,7 +481,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "透過 npx 啟動的智慧代理、瀏覽器的 Playwright MCP 和裝置中心"
+            "value": "透過 npx 啟動的代理程式、瀏覽器的 Playwright MCP 和裝置中心"
           }
         }
       }
@@ -1131,7 +1131,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隨時隨地使用此 Mac 上的程式設計智慧代理。"
+            "value": "隨時隨地使用此 Mac 上的程式設計代理程式。"
           }
         }
       }
@@ -2114,7 +2114,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "安裝智慧代理執行所需的工具"
+            "value": "安裝代理程式執行所需的工具"
           }
         }
       }
@@ -2789,7 +2789,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "暫無：該智慧代理的執行緒在此執行過一次後會列出其模型。"
+            "value": "暫無：該代理程式的執行緒在此執行過一次後會列出其模型。"
           }
         }
       }
@@ -4105,7 +4105,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此 Mac 上執行程式設計智慧代理，並隨時隨地取用：瀏覽器、手機或其他 Mac。"
+            "value": "在此 Mac 上執行程式設計代理程式，並隨時隨地取用：瀏覽器、手機或其他 Mac。"
           }
         }
       }
@@ -4161,7 +4161,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在終端機中執行指令，不使用智慧代理。"
+            "value": "在終端機中執行指令，不使用代理程式。"
           }
         }
       }
@@ -4861,7 +4861,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "啟動在 stdio 上使用 ACP 通訊的智慧代理。"
+            "value": "啟動在 stdio 上使用 ACP 通訊的代理程式。"
           }
         }
       }
@@ -5113,7 +5113,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理會預測你的下一個提示，每輪多消耗一次請求。"
+            "value": "代理程式會預測你的下一個提示，每輪多消耗一次請求。"
           }
         }
       }
@@ -5141,7 +5141,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個執行緒的智慧代理操控、你可以觀看的瀏覽器"
+            "value": "每個執行緒的代理程式操控、你可以觀看的瀏覽器"
           }
         }
       }
@@ -5841,7 +5841,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理執行所需的 Node、Git 等。"
+            "value": "代理程式執行所需的 Node、Git 等。"
           }
         }
       }
@@ -5953,7 +5953,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在有人觀看或智慧代理操控螢幕時。"
+            "value": "在有人觀看或代理程式操控螢幕時。"
           }
         }
       }

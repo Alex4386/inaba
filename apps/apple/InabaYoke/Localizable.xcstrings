@@ -836,7 +836,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 個智慧代理"
+            "value": "%lld 個代理程式"
           }
         }
       }
@@ -864,7 +864,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 個智慧代理正在執行"
+            "value": "%lld 個代理程式正在執行"
           }
         }
       }
@@ -892,7 +892,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 個背景智慧代理"
+            "value": "%lld 個背景代理程式"
           }
         }
       }
@@ -1368,7 +1368,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "1. 檢查智慧代理"
+            "value": "1. 檢查代理程式"
           }
         }
       }
@@ -1760,7 +1760,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理在此主機上啟動的指令，或透過 HTTP 存取的位址。"
+            "value": "代理程式在此主機上啟動的指令，或透過 HTTP 存取的位址。"
           }
         }
       }
@@ -2936,7 +2936,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此主機上加入一個資料夾供智慧代理工作。"
+            "value": "在此主機上加入一個資料夾供代理程式工作。"
           }
         }
       }
@@ -3402,7 +3402,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理"
+            "value": "代理程式"
           }
         }
       }
@@ -3430,7 +3430,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理語言"
+            "value": "代理程式語言"
           }
         }
       }
@@ -3458,7 +3458,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理工作階段"
+            "value": "代理程式工作階段"
           }
         }
       }
@@ -3486,7 +3486,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理的工作階段 ID"
+            "value": "代理程式的工作階段 ID"
           }
         }
       }
@@ -6034,7 +6034,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請確認驗證碼與機器上顯示的一致。只核准你自己設定的機器：它將替你執行智慧代理。"
+            "value": "請確認驗證碼與機器上顯示的一致。只核准你自己設定的機器：它將替你執行代理程式。"
           }
         }
       }
@@ -6930,7 +6930,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "對話已回退。智慧代理將帶著上面的對話在新工作階段中繼續。"
+            "value": "對話已回退。代理程式將帶著上面的對話在新工作階段中繼續。"
           }
         }
       }
@@ -7350,7 +7350,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法載入此主機的智慧代理"
+            "value": "無法載入此主機的代理程式"
           }
         }
       }
@@ -10430,7 +10430,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為執行緒的智慧代理提供工具，讓其像坐在電腦前的人一樣查看此機器的螢幕並使用滑鼠和鍵盤。變更後啟動的智慧代理工作階段生效。"
+            "value": "為執行緒的代理程式提供工具，讓其像坐在電腦前的人一樣查看此機器的螢幕並使用滑鼠和鍵盤。變更後啟動的代理程式工作階段生效。"
           }
         }
       }
@@ -11466,7 +11466,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inaba Yoke 自身的語言在「設定」App 中設定。智慧代理語言是新執行緒的智慧代理與你交流使用的語言：用於回覆、計畫和標題。程式碼和提交訊息遵循專案。"
+            "value": "Inaba Yoke 自身的語言在「設定」App 中設定。代理程式語言是新執行緒的代理程式與你交流使用的語言：用於回覆、計畫和標題。程式碼和提交訊息遵循專案。"
           }
         }
       }
@@ -12782,7 +12782,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許智慧代理使用裝置"
+            "value": "允許代理程式使用裝置"
           }
         }
       }
@@ -12810,7 +12810,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許智慧代理使用桌面"
+            "value": "允許代理程式使用桌面"
           }
         }
       }
@@ -13062,7 +13062,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此主機在智慧代理自身的 MCP 伺服器之外，額外提供給執行緒智慧代理的 MCP 伺服器。執行緒在其智慧代理啟動時取得它們。"
+            "value": "此主機在代理程式自身的 MCP 伺服器之外，額外提供給執行緒代理程式的 MCP 伺服器。執行緒在其代理程式啟動時取得它們。"
           }
         }
       }
@@ -13566,7 +13566,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "傳訊息給智慧代理"
+            "value": "傳訊息給代理程式"
           }
         }
       }
@@ -15414,7 +15414,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未設定智慧代理"
+            "value": "未設定代理程式"
           }
         }
       }
@@ -17710,7 +17710,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在此主機上選擇一個資料夾供智慧代理工作。"
+            "value": "在此主機上選擇一個資料夾供代理程式工作。"
           }
         }
       }
@@ -23366,7 +23366,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止其智慧代理和終端機並重新啟動，重新讀取其設定和 inaba。"
+            "value": "停止其代理程式和終端機並重新啟動，重新讀取其設定和 inaba。"
           }
         }
       }
@@ -23422,7 +23422,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streamable HTTP。不支援 HTTP 伺服器的智慧代理會略過它。"
+            "value": "Streamable HTTP。不支援 HTTP 伺服器的代理程式會略過它。"
           }
         }
       }
@@ -23618,7 +23618,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已從 %1$@ 切換到 %2$@。新智慧代理會在你的下一則訊息時取得上面的對話。"
+            "value": "已從 %1$@ 切換到 %2$@。新代理程式會在你的下一則訊息時取得上面的對話。"
           }
         }
       }
@@ -23954,7 +23954,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理請求：%@"
+            "value": "代理程式請求：%@"
           }
         }
       }
@@ -23982,7 +23982,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理尚未停止。"
+            "value": "代理程式尚未停止。"
           }
         }
       }
@@ -24010,7 +24010,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理在專案資料夾中的獨立終端機裡啟動，關閉後仍會繼續執行。"
+            "value": "代理程式在專案資料夾中的獨立終端機裡啟動，關閉後仍會繼續執行。"
           }
         }
       }
@@ -24038,7 +24038,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "智慧代理等待回答"
+            "value": "代理程式等待回答"
           }
         }
       }
@@ -24066,7 +24066,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "指令以 ACP 方式啟動智慧代理。終端機指令啟動其自身的 CLI，恢復指令在其中繼續工作階段：{session} 會替換為工作階段 ID。引數按空格分隔。"
+            "value": "指令以 ACP 方式啟動代理程式。終端機指令啟動其自身的 CLI，恢復指令在其中繼續工作階段：{session} 會替換為工作階段 ID。引數按空格分隔。"
           }
         }
       }
@@ -24094,7 +24094,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "指令以 ACP 方式啟動智慧代理；其他為選用項目。引數按空格分隔。"
+            "value": "指令以 ACP 方式啟動代理程式；其他為選用項目。引數按空格分隔。"
           }
         }
       }
@@ -24178,7 +24178,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "自你打開後檔案已被變更，可能是智慧代理改的。重新載入以查看變更；你在這裡的編輯將會遺失。"
+            "value": "自你打開後檔案已被變更，可能是代理程式改的。重新載入以查看變更；你在這裡的編輯將會遺失。"
           }
         }
       }
@@ -24262,7 +24262,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "其智慧代理與你交流使用的語言。在輪次之間變更；智慧代理會在下一輪次採用。"
+            "value": "其代理程式與你交流使用的語言。在輪次之間變更；代理程式會在下一輪次採用。"
           }
         }
       }
@@ -24486,7 +24486,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新智慧代理會在你的下一則訊息時取得目前為止的對話。"
+            "value": "新代理程式會在你的下一則訊息時取得目前為止的對話。"
           }
         }
       }
@@ -24626,7 +24626,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法連線至登錄檔；精選智慧代理仍可使用。"
+            "value": "無法連線至登錄檔；精選代理程式仍可使用。"
           }
         }
       }
@@ -24962,7 +24962,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此智慧代理不支援壓縮。"
+            "value": "此代理程式不支援壓縮。"
           }
         }
       }
@@ -25130,7 +25130,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此主機沒有智慧代理。請在主機設定中加入。"
+            "value": "此主機沒有代理程式。請在主機設定中加入。"
           }
         }
       }
@@ -25438,7 +25438,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此執行緒在其智慧代理的終端機中執行，Inaba Yoke 暫不顯示終端機。"
+            "value": "此執行緒在其代理程式的終端機中執行，Inaba Yoke 暫不顯示終端機。"
           }
         }
       }
@@ -25746,7 +25746,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "執行緒在其智慧代理下次啟動時將不再取得它。"
+            "value": "執行緒在其代理程式下次啟動時將不再取得它。"
           }
         }
       }
@@ -25774,7 +25774,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "執行緒的智慧代理可以列出、打開、截圖並使用此主機的模擬器。"
+            "value": "執行緒的代理程式可以列出、打開、截圖並使用此主機的模擬器。"
           }
         }
       }
