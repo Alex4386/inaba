@@ -2,7 +2,7 @@
 // other inaba-server hands its notifications for the apps to: APNs for the iOS app, and FCM for the
 // Android app if its operator sets it up (the Android app can also fetch from its own server). It keeps nothing:
 // a device's push token travels as a handle only the relay can open, and the notification itself is
-// sealed to the device's key (push.Seal), so the relay forwards what it cannot read.
+// sealed to the device's key (pushseal.Seal), so the relay forwards what it cannot read.
 package pushrelay
 
 import (

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LibinabaYoke
 import Security
 
 /// A notification as the server sealed it (internal/push.Message): opened by the app's notification
@@ -14,21 +15,21 @@ public struct PushMessage: Codable, Equatable, Sendable {
     public var high: Bool?
 }
 
-/// Opens what the server sealed to this device's key (internal/push.Seal):
-/// 0x01 | ephemeral X25519 key (32) | nonce (12) | AES-256-GCM, its key HKDF-SHA256 of the shared
-/// secret with the two public keys as salt and "inaba push v1" as info.
+/// Opens what the server sealed to this device's key, with libinaba's yoke subset (inaba_push_open), which
+/// keeps the layout the server seals to (internal/pushseal).
 public enum SealedPush {
     public enum Failure: Error { case notSealed }
 
     public static func open(_ sealed: Data, with key: Curve25519.KeyAgreement.PrivateKey) throws -> PushMessage {
-        let b = [UInt8](sealed)
-        guard b.count >= 1 + 32 + 12 + 16, b[0] == 1 else { throw Failure.notSealed }
-        let ephemeral = Data(b[1..<33])
-        let shared = try key.sharedSecretFromKeyAgreement(with: Curve25519.KeyAgreement.PublicKey(rawRepresentation: ephemeral))
-        let aes = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: ephemeral + key.publicKey.rawRepresentation,
-                                                 sharedInfo: Data("inaba push v1".utf8), outputByteCount: 32)
-        let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: Data(b[33..<45])), ciphertext: Data(b[45..<(b.count - 16)]), tag: Data(b[(b.count - 16)...]))
-        return try JSONDecoder().decode(PushMessage.self, from: AES.GCM.open(box, using: aes))
+        var out: UnsafeMutablePointer<UInt8>?
+        var n = 0
+        let code = key.rawRepresentation.withUnsafeBytes { k in
+            sealed.withUnsafeBytes { inaba_push_open(k.bindMemory(to: UInt8.self).baseAddress, k.count, $0.bindMemory(to: UInt8.self).baseAddress, $0.count, &out, &n) }
+        }
+        defer { inaba_free(out) }
+        // The error's message is libinaba's proto, which the extension does not carry: not sealed to this key is all it says.
+        guard code == 0, let out else { throw Failure.notSealed }
+        return try JSONDecoder().decode(PushMessage.self, from: Data(bytes: out, count: n))
     }
 
     /// Opens the "s" an APNs payload carries, base64url.

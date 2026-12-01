@@ -17,6 +17,7 @@ import (
 	"github.com/sideshow/apns2"
 
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/pushseal"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -118,7 +119,7 @@ func TestAServersNotificationReachesTheDeviceSealed(t *testing.T) {
 	var p struct{ S string }
 	json.Unmarshal(payload, &p)
 	sealed, _ := base64.RawURLEncoding.DecodeString(p.S)
-	if plain, err := push.Open(key, sealed); err != nil || !bytes.Contains(plain, []byte("Needs you")) {
+	if plain, err := pushseal.Open(key, sealed); err != nil || !bytes.Contains(plain, []byte("Needs you")) {
 		t.Fatalf("the device opened %q, %v", plain, err)
 	}
 }

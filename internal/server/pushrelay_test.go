@@ -19,6 +19,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/pushseal"
 	"github.com/Alex4386/inaba/internal/testdir"
 )
 
@@ -106,7 +107,7 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	sealed, _ := base64.RawURLEncoding.DecodeString(got.Sealed)
-	if plain, err := push.Open(key, sealed); got.Handle != "aGFuZGxl" || err != nil || !json.Valid(plain) {
+	if plain, err := pushseal.Open(key, sealed); got.Handle != "aGFuZGxl" || err != nil || !json.Valid(plain) {
 		t.Fatalf("relay got %+v; opened %q, %v", got, plain, err)
 	}
 	ts, s64, _ := strings.Cut(strings.TrimPrefix(sig, "t="), ",s=")

@@ -1,4 +1,4 @@
-package push
+package pushseal
 
 import (
 	"bytes"
@@ -40,7 +40,7 @@ func TestASealedMessageOpensWithItsKeyOnly(t *testing.T) {
 	}
 }
 
-// The vector apps/apple/InabaKit's InabaPushTests opens: a change here breaks the app's side too.
+// The vector apps/apple/InabaKit's InabaPushTests opens through libinaba, as the app does.
 func TestTheAppOpensWhatGoSeals(t *testing.T) {
 	seed, _ := base64.RawURLEncoding.DecodeString("AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")
 	sealed, _ := base64.RawURLEncoding.DecodeString("AVwhLLPDjGdwCZHjOJCIJLiz2d71hkKIVc7YrQT6CWJX7iDbn9UD583CgK6q8kvl3FaC2gdI1Gz-W5cCP6MIsCmEwaYIj24ErRpZzFDZOGfU_xByGkcMCuP_JZOY5_j9WdsRUJEKaWoVOhe5pVsTdDjuuEEyVaj-ydOsDg5GwAHqvGwmLlOBluC-X7BahF8jOIrOzTrxP8EdszKtI54wSA")

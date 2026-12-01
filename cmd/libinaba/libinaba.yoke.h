@@ -22,6 +22,11 @@ extern "C" {
 // Frees bytes a function of this library returned.
 void inaba_free(uint8_t *data);
 
+// Opens a notification the server sealed to this device (internal/pushseal): key is the device's
+// 32-byte X25519 private key, sealed the bytes as sent. Answers the message as it was sealed, the
+// JSON of internal/push.Message, rather than a proto: the notification extension decodes it alone.
+int32_t inaba_push_open(const uint8_t *key, size_t key_len, const uint8_t *sealed, size_t len, uint8_t **out, size_t *out_len);
+
 #endif // LIBINABA_BUILDING
 
 #ifdef __cplusplus

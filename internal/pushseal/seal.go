@@ -1,4 +1,5 @@
-package push
+// Package pushseal seals a notification to an app device's key, and opens it on the device.
+package pushseal
 
 import (
 	"crypto/aes"
@@ -16,7 +17,8 @@ import (
 //	sealed = 0x01 | ephemeral public key (32) | nonce (12) | AES-256-GCM(message)
 //	key    = HKDF-SHA256(X25519(ephemeral, recipient), salt = ephemeral | recipient, info = sealInfo)
 //
-// apps/apple/InabaKit's InabaPush opens it; both keep to this layout and these constants.
+// This package carries no store or network, so libinaba's yoke subset opens with it in yoke's
+// notification extension (inaba_push_open): the layout is kept here only.
 
 const (
 	sealVersion = 1
@@ -49,7 +51,7 @@ func Seal(recipient, message []byte) ([]byte, error) {
 	return aead.Seal(out, nonce, message, nil), nil
 }
 
-// Open is Seal's other half, for the tests; apps open in their own language.
+// Open is Seal's other half: yoke's notification extension opens with it, through libinaba.
 func Open(recipient *ecdh.PrivateKey, sealed []byte) ([]byte, error) {
 	if len(sealed) < 1+32+12+16 || sealed[0] != sealVersion {
 		return nil, errors.New("push: not a sealed message")

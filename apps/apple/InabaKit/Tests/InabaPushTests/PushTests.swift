@@ -4,7 +4,7 @@ import Foundation
 import XCTest
 
 final class PushTests: XCTestCase {
-    // Sealed by the server's Go (internal/push, TestTheAppOpensWhatGoSeals keeps the same vector).
+    // Sealed by the server's Go (internal/pushseal, TestTheAppOpensWhatGoSeals keeps the same vector).
     let priv = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
     let sealed = "AVwhLLPDjGdwCZHjOJCIJLiz2d71hkKIVc7YrQT6CWJX7iDbn9UD583CgK6q8kvl3FaC2gdI1Gz-W5cCP6MIsCmEwaYIj24ErRpZzFDZOGfU_xByGkcMCuP_JZOY5_j9WdsRUJEKaWoVOhe5pVsTdDjuuEEyVaj-ydOsDg5GwAHqvGwmLlOBluC-X7BahF8jOIrOzTrxP8EdszKtI54wSA"
 
@@ -19,6 +19,7 @@ final class PushTests: XCTestCase {
         bad[bad.count - 1] ^= 1
         XCTAssertThrowsError(try SealedPush.open(bad, with: key))
         XCTAssertThrowsError(try SealedPush.open(Data([1, 2, 3]), with: key))
+        XCTAssertThrowsError(try SealedPush.open(Data(), with: key))
     }
 
     func testTheRelayIsAskedWithTheTokenInHex() throws {

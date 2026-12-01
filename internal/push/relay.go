@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Alex4386/inaba/internal/pushseal"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -61,7 +62,7 @@ func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
 	if err != nil {
 		return err
 	}
-	sealed, err := Seal(key, plain)
+	sealed, err := pushseal.Seal(key, plain)
 	if err != nil {
 		return err
 	}
