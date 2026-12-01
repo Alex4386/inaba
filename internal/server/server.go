@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/hashicorp/yamux"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/time/rate"
@@ -140,6 +141,12 @@ type Server struct {
 type link struct {
 	session *yamux.Session
 	proxy   *httputil.ReverseProxy
+}
+
+// client calls the host's own services over the tunnel, as the server does; close it when done.
+func (l *link) client() (*connect.Client, func()) {
+	transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
+	return connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")), transport.CloseIdleConnections
 }
 
 func New(ctx context.Context, cfg Config) (*Server, error) {

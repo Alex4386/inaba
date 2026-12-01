@@ -4,13 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"maps"
-	"net"
-	"net/http"
 	"slices"
 	"time"
-
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
@@ -87,9 +82,9 @@ func (s *Server) endSignIns(user string, tokens ...string) {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
-			defer transport.CloseIdleConnections()
-			client := inabav1connect.NewAlertServiceClient(connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")))
+			conn, done := l.client()
+			defer done()
+			client := inabav1connect.NewAlertServiceClient(conn)
 			// shortcut: a host from before EndPeers answers Unimplemented, and one not connected now is not told later, so their direct connections go on until they close (or, on a host that knows the sign-in's expiry, it runs out); queue the ending for hosts if that matters.
 			if _, err := client.EndPeers(ctx, req); err != nil {
 				slog.Info("could not tell a host to end a sign-in's direct connections", "error", err)

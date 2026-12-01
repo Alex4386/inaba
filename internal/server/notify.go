@@ -6,8 +6,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"net"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -16,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"golang.org/x/time/rate"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -127,9 +124,9 @@ func (s *Server) watchAlerts(hostID string, l *link) {
 		}
 		cancel()
 	}()
-	transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
-	defer transport.CloseIdleConnections()
-	client := inabav1connect.NewAlertServiceClient(connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")))
+	conn, done := l.client()
+	defer done()
+	client := inabav1connect.NewAlertServiceClient(conn)
 	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{})
 	if err != nil {
 		if ctx.Err() == nil {

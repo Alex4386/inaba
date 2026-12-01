@@ -3,12 +3,8 @@ package server
 import (
 	"context"
 	"log/slog"
-	"net"
-	"net/http"
 	"time"
 
-	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -20,9 +16,9 @@ import (
 func (s *Server) recordSystem(hostID string, l *link) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
-	defer transport.CloseIdleConnections()
-	client := inabav1connect.NewSystemServiceClient(connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")))
+	conn, done := l.client()
+	defer done()
+	client := inabav1connect.NewSystemServiceClient(conn)
 	var system []byte
 	if info, err := client.GetSystemInfo(ctx, &inabav1.GetSystemInfoRequest{}); err == nil {
 		system, _ = proto.Marshal(info)

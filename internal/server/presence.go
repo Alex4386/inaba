@@ -3,14 +3,11 @@ package server
 import (
 	"context"
 	"log/slog"
-	"net"
-	"net/http"
 	"sort"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -203,9 +200,9 @@ func (s *Server) tellSeats(hostID string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
-		defer transport.CloseIdleConnections()
-		client := inabav1connect.NewAlertServiceClient(connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")))
+		conn, done := l.client()
+		defer done()
+		client := inabav1connect.NewAlertServiceClient(conn)
 		// A host from before SetSeats answers Unimplemented, and holds no one to a seat, as before.
 		if _, err := client.SetSeats(ctx, req); err != nil && connect.CodeOf(err) != connect.CodeUnimplemented {
 			slog.Info("could not tell a host who drives its threads", "host", hostID, "error", err)
