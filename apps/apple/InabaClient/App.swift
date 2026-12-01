@@ -20,16 +20,16 @@ struct InabaApp: App {
         MenuBarExtra {
             MenuPanel().environment(host).environment(access)
         } label: {
-            Image.ears(filled: host.status.connected)
+            // The label is there from launch on: it opens the dashboard once the launch is known.
+            LaunchLabel(connected: host.status.connected)
         }
         .menuBarExtraStyle(.window)
 
-        // The app's window, opened with the app; the menu bar keeps it running once it is closed.
-        // shortcut: opens at login too, as SwiftUI does not say how the app was launched; close it, or turn off Open at login.
+        // The app's window, opened with a launch the person made; the menu bar keeps it running once it is closed.
         Window("inaba", id: DashboardView.windowID) {
             DashboardView().environment(host).environment(access).environment(tools)
         }
-        .defaultLaunchBehavior(Setup.done ? .presented : .suppressed)
+        .defaultLaunchBehavior(.suppressed)
         // The app menu's About inaba, while the dashboard puts the app in the menu bar: the same panel as the menu bar's.
         .commands {
             CommandGroup(replacing: .appInfo) { Button("About inaba") { showAbout() } }
@@ -52,12 +52,51 @@ struct InabaApp: App {
 /// Every way of quitting (⌘Q, the Dock, logging out, the panel's Quit) stops the host cleanly
 /// first, so its agents and terminals end as a stop ends them rather than with the process.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // macOS marks the open event of a login item's launch.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        Launch.atLogin = event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        Launch.settle()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task.detached {
             inaba_stop()
             await MainActor.run { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater
+    }
+}
+
+/// The dashboard opens with a launch the person made, once the setup is behind them; not at login,
+/// where the menu bar is enough. Which comes first, the launch's event or the menu bar's label, varies.
+@MainActor enum Launch {
+    static var atLogin: Bool?
+    static var openDashboard: (() -> Void)?
+    static var labelSeen = false
+
+    static func settle() {
+        guard let atLogin, let open = openDashboard else { return }
+        openDashboard = nil
+        if !atLogin, Setup.done { open() }
+    }
+}
+
+/// The menu bar's ears, which hand the launch a way to open the dashboard.
+private struct LaunchLabel: View {
+    let connected: Bool
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image.ears(filled: connected)
+            .onAppear {
+                // Once: the label appears again as the menu bar redraws.
+                guard !Launch.labelSeen else { return }
+                Launch.labelSeen = true
+                Launch.openDashboard = { openWindow(id: DashboardView.windowID) }
+                Launch.settle()
+            }
     }
 }
 
