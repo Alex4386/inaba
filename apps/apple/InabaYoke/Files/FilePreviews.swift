@@ -114,10 +114,8 @@ struct CodeView: UIViewRepresentable {
 
         init(finds: Int) { self.finds = finds }
 
-        // Runestone's isEditable only keeps the keyboard away: text selected while reading still takes typing,
-        // pasting and the edit menu's Replace, so those are refused until Edit, as is editing beginning at all.
-        func textViewShouldBeginEditing(_ textView: TextView) -> Bool { draft != nil }
-
+        // Runestone's isEditable only keeps the keyboard away: text selected while reading still takes typed and
+        // marked text from a hardware keyboard, and the edit menu's Replace, so those are refused until Edit.
         func textView(_ textView: TextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             draft != nil
         }
