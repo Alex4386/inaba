@@ -3305,6 +3305,52 @@
         }
       }
     },
+    "After %lld Days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "After %lld Day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "After %lld Days"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld日後"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld일 뒤"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天后"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天後"
+          }
+        }
+      }
+    },
     "Agent": {
       "localizations": {
         "ja": {
@@ -3973,6 +4019,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "封存專案"
+          }
+        }
+      }
+    },
+    "Archive Quiet Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動きのないスレッドを自動アーカイブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조용한 쓰레드 자동 보관"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动归档不活跃的对话"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "封存閒置的對話"
           }
         }
       }
@@ -13717,6 +13791,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要你處理"
+          }
+        }
+      }
+    },
+    "Never": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "しない"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "안 함"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从不"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永不"
           }
         }
       }
@@ -25365,6 +25467,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "進行中的執行緒"
+          }
+        }
+      }
+    },
+    "Threads nothing happened in for this long are archived by themselves, except pinned or working ones. Archiving can be undone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間何も起きなかったスレッドは、自動でアーカイブされます。ピン留め中や作業中のスレッドは除きます。アーカイブは元に戻せます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기간 동안 아무 일도 없던 쓰레드는 저절로 보관됩니다. 고정했거나 작업 중인 쓰레드는 빼고요. 보관은 되돌릴 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这段时间内没有任何动静的对话会自动归档，已置顶或正在运行的除外。归档可以撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在這段期間內沒有任何動靜的對話會自動封存，已釘選或執行中的除外。封存可以復原。"
           }
         }
       }

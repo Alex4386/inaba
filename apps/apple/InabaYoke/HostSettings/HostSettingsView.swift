@@ -1,7 +1,7 @@
 import InabaAPI
 import SwiftUI
 
-/// One host's settings: about, usage, sharing, agents, modules, automations, and removing it.
+/// One host's settings: about, usage, sharing, agents, modules, automations, archiving quiet threads, and removing it.
 /// Pushed in a stack, or shown in SheetStack; onChanged tells the hosts list its name or look changed.
 struct HostSettingsView: View {
     /// The host as the caller last read it; `host` is this screen's copy, which About edits.
@@ -11,6 +11,10 @@ struct HostSettingsView: View {
     var onRemoved: () -> Void = {}
     var onOpenThread: (String) -> Void = { _ in }
     @State private var removing: Inaba_V1_Host?
+    @Environment(Session.self) private var session
+    /// The host's archive policy, nil until read or when it could not be.
+    @State private var archiveDays: UInt32?
+    @State private var problem: String?
 
     init(host: Inaba_V1_Host, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
         (given, _host) = (host, State(initialValue: host))
@@ -51,6 +55,18 @@ struct HostSettingsView: View {
                 if !host.online { Text("\(host.name) is offline. Its settings show once it is back.") }
             }
             .disabled(!host.online)
+            if host.online, let archiveDays {
+                Section {
+                    Picker("Archive Quiet Threads", selection: Binding(get: { archiveDays }, set: { d in Task { await setArchiveDays(d) } })) {
+                        // A value set elsewhere that is not one of the choices still shows.
+                        ForEach(Set(Self.archiveChoices + [archiveDays]).sorted(), id: \.self) { d in
+                            (d == 0 ? Text("Never") : Text("After \(Int(d)) Days")).tag(d)
+                        }
+                    }
+                } footer: {
+                    Text("Threads nothing happened in for this long are archived by themselves, except pinned or working ones. Archiving can be undone.")
+                }
+            }
             if host.removable {
                 Section {
                     Button("Remove Host", role: .destructive) { removing = host }
@@ -62,6 +78,28 @@ struct HostSettingsView: View {
         .removeHostDialog($removing) { _ in onRemoved() }
         // The caller reads its hosts again every few seconds: one coming online opens its settings.
         .onChange(of: given) { _, h in host = h }
+        .task(id: host.online) { await loadArchiveDays() }
+        .problemAlert($problem)
+    }
+
+    /// How long a thread may sit quiet before the host archives it, as the web offers; 0 never.
+    private static let archiveChoices: [UInt32] = [0, 1, 3, 7, 14, 30, 90]
+
+    private func loadArchiveDays() async {
+        guard host.online, let inaba = session.inaba else { return }
+        // An older host without the policy, or one that does not answer, simply has no row for it.
+        archiveDays = try? await inaba.host(host.id).housekeeping.getArchivePolicy(request: Inaba_V1_GetArchivePolicyRequest()).value().afterDays
+    }
+
+    private func setArchiveDays(_ days: UInt32) async {
+        guard let inaba = session.inaba else { return }
+        var req = Inaba_V1_ArchivePolicy()
+        req.afterDays = days
+        do {
+            archiveDays = try await inaba.host(host.id).housekeeping.setArchivePolicy(request: req).value().afterDays
+        } catch {
+            problem = Problem.describe(error)
+        }
     }
 }
 
