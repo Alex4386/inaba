@@ -227,6 +227,9 @@ struct Composer: View {
     }
 
     private func key(_ suggestions: [Suggestion], _ offered: [String]?, _ press: KeyPress) -> KeyPress.Result {
+        // While an input method is composing (Japanese, Chinese, Korean), its keys are its own: Return commits
+        // the text and the arrows pick a candidate, as the web skips Enter while isComposing.
+        if (UIResponder.firstResponder as? UITextInput)?.markedTextRange != nil { return .ignored }
         if !suggestions.isEmpty {
             switch press.key {
             case .upArrow: active = (active - 1 + suggestions.count) % suggestions.count; return .handled
@@ -428,6 +431,19 @@ struct Composer: View {
             }
         }
     }
+}
+
+extension UIResponder {
+    private static weak var found: UIResponder?
+
+    /// What holds the keyboard now, found by sending an action to no one in particular, which goes to it.
+    static var firstResponder: UIResponder? {
+        found = nil
+        UIApplication.shared.sendAction(#selector(captureFirstResponder), to: nil, from: nil, for: nil)
+        return found
+    }
+
+    @objc private func captureFirstResponder() { UIResponder.found = self }
 }
 
 /// How full the agent's context window is, as a ring, and a rate-limit window past 90%; tapped, the numbers.
