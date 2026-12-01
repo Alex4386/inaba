@@ -188,14 +188,22 @@ export function PeopleStack({ people, max = 3, size = "sm", className, label = "
   );
 }
 
+/**
+ * Whether the seat's holder is someone else, not oneself in another tab or app: one's own are among the thread's clients
+ * and in no one else's presence. An administrator in stealth is in neither, and so counts as someone else.
+ */
+export function heldByOther(driver: string, clients: string[] | undefined, others: Presence[]) {
+  return !clients?.includes(driver) || others.some((p) => p.clients.includes(driver));
+}
+
 /** Watching rather than driving: said over what is watched, with the way in when there is one. Sits in a relative parent, below its header. */
-export function WatchingBanner({ driver, holder, onTake }: { driver?: string; /** Whoever else holds the seat; none for oneself in another tab. */ holder?: Presence; onTake?: () => void }) {
+export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => void }) {
   const { t } = useI18n();
   return (
     <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3">
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-100/95 py-1 pr-1 pl-3 text-sm text-amber-950 shadow-sm dark:bg-amber-950/90 dark:text-amber-100">
         <EyeIcon className="size-4 shrink-0" />
-        <span className="py-0.5">{!driver ? t("drive.bannerFree") : holder ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
+        <span className="py-0.5">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
         {onTake && (
           <Button size="xs" variant="outline" className="border-amber-500/50 bg-transparent" onClick={onTake}>
             {t(driver ? "drive.take" : "drive.claim")}

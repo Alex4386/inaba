@@ -77,7 +77,7 @@ import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/compone
 
 import { WhereCard } from "@/components/where-card";
 import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
-import { CLIENT, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
+import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
 import { FilesPanel } from "@/components/files-panel";
 import { BrowserPanel } from "@/modules/browser/BrowserPanel";
@@ -585,10 +585,9 @@ export function ThreadView({
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
   const changesTab = allTabs(docks).find((tab) => surfaceOf(tab) === "changes");
   const here = people.filter((p) => p.threadId === threadId);
-  // Who holds the seat, when it is not this browser: someone else, or (no one else having it) oneself in another tab.
-  const holder = driver && !driving ? here.find((p) => p.clients.includes(driver)) : undefined;
+  const other = !!driver && !driving && heldByOther(driver, clients, here);
   // A free seat is anyone's; one's own other tab hands over; someone else's only an administrator takes.
-  const mayTake = !driver || !holder || admin;
+  const mayTake = !driver || !other || admin;
   const busy = thread.status !== ThreadStatus.IDLE;
   // An agent can move between its structured view and its own terminal; a plain terminal cannot.
   const canSwitch = provider?.structured && provider.terminal;
@@ -660,7 +659,7 @@ export function ThreadView({
           </WhereCard>
         )}
         {/* Watching rather than driving: said over the conversation, with the way in when there is one. */}
-        {seat && !driving && <WatchingBanner driver={driver} holder={holder} onTake={mayTake ? () => void askToTake(driver ?? "") : undefined} />}
+        {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => void askToTake(driver ?? "") : undefined} />}
         <PageHeader>
           {/* Where the thread sits, as the project's own pages show it: project / thread. */}
           {project && (
