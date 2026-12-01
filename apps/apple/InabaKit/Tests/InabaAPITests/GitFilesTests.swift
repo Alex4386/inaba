@@ -65,6 +65,41 @@ final class DiffTests: XCTestCase {
         XCTAssertEqual(rows[3].new?.text, "new three")
     }
 
+    func testQuotedPathsAreDecoded() {
+        XCTAssertEqual(Diff.unquote(#""a/\355\225\234.txt""#), "a/한.txt")
+        XCTAssertEqual(Diff.unquote(#""a/say \"hi\"\\\t.txt""#), "a/say \"hi\"\\\t.txt")
+        XCTAssertEqual(Diff.unquote(#""\a\b\n\v\f\r\q""#), "\u{07}\u{08}\n\u{0B}\u{0C}\rq")
+        XCTAssertEqual(Diff.unquote("a/plain name.txt"), "a/plain name.txt")
+        // Escapes mean something only inside quotes, and an unknown one keeps its letter.
+        XCTAssertEqual(Diff.unquote(#"a/back\slash"#), #"a/back\slash"#)
+        // An octal escape is at most three digits.
+        XCTAssertEqual(Diff.unquote(#""\1010""#), "A0")
+
+        let files = Diff.parse("""
+        diff --git "a/\\355\\225\\234 \\"q\\".txt" "b/\\355\\225\\234 \\"q\\".txt"
+        new file mode 100644
+        --- /dev/null
+        +++ "b/\\355\\225\\234 \\"q\\".txt"\t
+        @@ -0,0 +1 @@
+        +x
+        diff --git "a/tab\\there" "b/tab\\there"
+        --- "a/tab\\there"
+        +++ "b/tab\\there"
+        @@ -1 +1 @@
+        -y
+        +z
+        diff --git "a/old\\\\name" "b/\\355\\225\\234"
+        similarity index 100%
+        rename from "old\\\\name"
+        rename to "\\355\\225\\234"
+        """)
+        XCTAssertEqual(files.map(\.path), ["한 \"q\".txt", "tab\there", "한"])
+        XCTAssertEqual(files[1].oldPath, "tab\there")
+        // A pure rename has no ---/+++ lines, so its rename lines alone name it.
+        XCTAssertEqual(files[2].oldPath, "old\\name")
+        XCTAssertEqual(files[2].change, .renamed)
+    }
+
     func testTestFiles() {
         XCTAssertTrue(Diff.isTest("internal/x_test.go"))
         XCTAssertTrue(Diff.isTest("web/src/a.test.tsx"))

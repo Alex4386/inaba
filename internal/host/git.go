@@ -38,6 +38,12 @@ func gitEnv(ctx context.Context, dir string, env []string, args ...string) (stri
 	return command(ctx, dir, env, "git", args...)
 }
 
+// gitDiff is git diff with paths printed as they are: by default git writes a path with
+// bytes outside ASCII as octal escapes, which the clients would show as the file's name.
+func gitDiff(ctx context.Context, dir string, args ...string) (string, error) {
+	return git(ctx, dir, append([]string{"-c", "core.quotePath=false", "diff"}, args...)...)
+}
+
 // command runs a git-family tool (git, gh) without a terminal: anything that would
 // ask a person fails instead, with the tool's own message.
 func command(ctx context.Context, dir string, env []string, name string, args ...string) (string, error) {
@@ -223,13 +229,13 @@ func (h *Host) GetDiff(ctx context.Context, req *inabav1.GetGitDiffRequest) (*in
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"diff", "HEAD"}
+	args := []string{"HEAD"}
 	between := req.From != "" || req.To != ""
 	if between {
 		if !commitID.MatchString(req.From) || !commitID.MatchString(req.To) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "from and to must both be snapshot ids")
 		}
-		args = []string{"diff", req.From, req.To}
+		args = []string{req.From, req.To}
 	}
 	if req.IgnoreWhitespace {
 		args = append(args, "-w")
@@ -238,12 +244,12 @@ func (h *Host) GetDiff(ctx context.Context, req *inabav1.GetGitDiffRequest) (*in
 		// "--" keeps a path that looks like an option from being read as one.
 		args = append(args, "--", req.Path)
 	}
-	diff, err := git(ctx, dir, args...)
+	diff, err := gitDiff(ctx, dir, args...)
 	if req.Path != "" && diff == "" && !between {
 		// Nothing against HEAD: an untracked file, shown as all additions. A tracked file
 		// can be empty here too, when -w hid its only changes; that one stays empty.
 		if _, untracked := git(ctx, dir, "ls-files", "--error-unmatch", "--", req.Path); untracked != nil || err != nil {
-			diff, _ = git(ctx, dir, "diff", "--no-index", "--", os.DevNull, req.Path)
+			diff, _ = gitDiff(ctx, dir, "--no-index", "--", os.DevNull, req.Path)
 		}
 		err = nil
 	}
@@ -257,7 +263,7 @@ func (h *Host) GetDiff(ctx context.Context, req *inabav1.GetGitDiffRequest) (*in
 			if path == "" || len(diff) > maxDiffBytes {
 				continue
 			}
-			added, _ := git(ctx, dir, "diff", "--no-index", "--", os.DevNull, path)
+			added, _ := gitDiff(ctx, dir, "--no-index", "--", os.DevNull, path)
 			diff += added
 		}
 	}

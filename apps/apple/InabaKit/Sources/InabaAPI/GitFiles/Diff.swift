@@ -83,8 +83,8 @@ public enum Diff {
                 // The file's header, before its first hunk.
                 if line.hasPrefix("new file mode") { files[i].change = .added }
                 else if line.hasPrefix("deleted file mode") { files[i].change = .deleted }
-                else if line.hasPrefix("rename from ") { (files[i].oldPath, files[i].change) = (String(line.dropFirst(12)), .renamed) }
-                else if line.hasPrefix("rename to ") { files[i].path = String(line.dropFirst(10)) }
+                else if line.hasPrefix("rename from ") { (files[i].oldPath, files[i].change) = (unquote(String(line.dropFirst(12))), .renamed) }
+                else if line.hasPrefix("rename to ") { files[i].path = unquote(String(line.dropFirst(10))) }
                 else if line.hasPrefix("Binary files ") || line.hasPrefix("GIT binary patch") { files[i].binary = true }
                 else if line.hasPrefix("--- ") { if let p = sidePath(line, "a/") { files[i].oldPath = p } }
                 else if line.hasPrefix("+++ ") { if let p = sidePath(line, "b/") { files[i].path = p } }
@@ -132,14 +132,42 @@ public enum Diff {
 
     /// The path of a --- or +++ line, nil for /dev/null.
     static func sidePath(_ line: String, _ prefix: String) -> String? {
-        var p = unquote(String(line.dropFirst(4)))
+        // A quoted path writes its tabs as \t, so a raw tab only ever starts the trailer.
+        var p = String(line.dropFirst(4))
         if let tab = p.firstIndex(of: "\t") { p = String(p[..<tab]) }
+        p = unquote(p)
         if p == "/dev/null" { return nil }
         return p.hasPrefix(prefix) ? String(p.dropFirst(2)) : p
     }
 
+    /// Paths as git writes them: one with a quote, a backslash or a control character comes in
+    /// quotes with C escapes, its octal ones being UTF-8 bytes. The host turns off quoting of
+    /// other non-ASCII names, but an older host does not.
     static func unquote(_ s: String) -> String {
-        s.replacingOccurrences(of: "\"", with: "")
+        var bytes = Array(s.utf8)[...], out: [UInt8] = [], quoted = false
+        func octal(_ b: UInt8) -> Bool { (UInt8(ascii: "0")...UInt8(ascii: "7")).contains(b) }
+        while let c = bytes.popFirst() {
+            if c == UInt8(ascii: "\"") { quoted.toggle(); continue }
+            guard quoted, c == UInt8(ascii: "\\"), let e = bytes.popFirst() else { out.append(c); continue }
+            switch e {
+            case _ where octal(e):
+                var value = Int(e - UInt8(ascii: "0"))
+                for _ in 0..<2 {
+                    guard let d = bytes.first, octal(d) else { break }
+                    value = value * 8 + Int(bytes.removeFirst() - UInt8(ascii: "0"))
+                }
+                out.append(UInt8(truncatingIfNeeded: value))
+            case UInt8(ascii: "a"): out.append(0x07)
+            case UInt8(ascii: "b"): out.append(0x08)
+            case UInt8(ascii: "t"): out.append(0x09)
+            case UInt8(ascii: "n"): out.append(0x0A)
+            case UInt8(ascii: "v"): out.append(0x0B)
+            case UInt8(ascii: "f"): out.append(0x0C)
+            case UInt8(ascii: "r"): out.append(0x0D)
+            default: out.append(e) // \" and \\
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     /// The first old and new line numbers of "@@ -12,3 +14,5 @@".

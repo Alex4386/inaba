@@ -107,6 +107,11 @@ func TestGitStatusDiffAndCommit(t *testing.T) {
 			t.Fatalf("diff of %q: %v %v", path, d, err)
 		}
 	}
+	// A name outside ASCII comes as it is, not as git's octal escapes, new or changed.
+	write("한글.txt", "k\n")
+	if d, err := h.GetDiff(ctx, &inabav1.GetGitDiffRequest{ProjectId: th.Id}); err != nil || !strings.Contains(d.Diff, "diff --git a/한글.txt b/한글.txt") {
+		t.Fatalf("diff of a new non-ASCII name: %v %v", d, err)
+	}
 
 	if _, err := h.Commit(ctx, &inabav1.GitCommitRequest{ProjectId: th.Id, Message: "  "}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("commit without a message: %v", err)
@@ -117,6 +122,10 @@ func TestGitStatusDiffAndCommit(t *testing.T) {
 	}
 	if out, _ := git(ctx, origin, "log", "--format=%s", "-1", "main"); strings.TrimSpace(out) != "second" {
 		t.Fatalf("the remote's last commit is %q", out)
+	}
+	write("한글.txt", "k2\n")
+	if d, err := h.GetDiff(ctx, &inabav1.GetGitDiffRequest{ProjectId: th.Id}); err != nil || !strings.Contains(d.Diff, "diff --git a/한글.txt b/한글.txt") {
+		t.Fatalf("diff of a changed non-ASCII name: %v %v", d, err)
 	}
 	// A commit made without pushing leaves the branch ahead; Push sends it.
 	write("a.txt", "four\n")
