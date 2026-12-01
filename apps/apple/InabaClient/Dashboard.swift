@@ -89,7 +89,7 @@ struct DashboardView: View {
             }
             .disabled(host.status.signedOut)
             .help(host.running ? "Stop the host" : "Start the host")
-            Button("Restart", systemImage: "arrow.clockwise") { host.relaunch() }
+            RestartButton(title: "Restart", systemImage: "arrow.clockwise")
                 .help("Reopen inaba")
         }
         ToolbarItemGroup {
@@ -104,6 +104,31 @@ struct DashboardView: View {
     private func show(_ id: String) {
         openWindow(id: id)
         NSApp.activate()
+    }
+}
+
+/// Reopens inaba, which restarts the host it runs. That ends running turns, for everyone using the
+/// host, so it asks first, as the web does.
+struct RestartButton: View {
+    @Environment(Host.self) private var host
+    let title: String
+    var systemImage = ""
+    var restart: @MainActor () -> Void = { Host.shared.relaunch() }
+    @State private var asking = false
+
+    var body: some View {
+        Button {
+            // A host the CLI runs is not this app's to restart, and one that is off runs nothing, so neither asks.
+            if host.status.state == .running, !host.status.attached { asking = true } else { restart() }
+        } label: {
+            if systemImage.isEmpty { Text(title) } else { Label(title, systemImage: systemImage) }
+        }
+        .confirmationDialog("Restart \(host.status.hostName.isEmpty ? "this Mac" : host.status.hostName)?", isPresented: $asking) {
+            Button("Restart", role: .destructive, action: restart)
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Turns that are running on it will end, for everyone using it. It is back in a few seconds.")
+        }
     }
 }
 

@@ -173,7 +173,7 @@ struct SetupView: View {
                 if tools.needsRestart {
                     PanelDivider()
                     PanelRow(symbol: "arrow.clockwise", title: "Restart the host", subtitle: "To use what was installed.") {
-                        Button("Restart") { tools.restartHost() }
+                        RestartButton(title: "Restart", restart: tools.restartHost)
                     }
                 }
             }

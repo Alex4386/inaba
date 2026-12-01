@@ -203,7 +203,7 @@ struct GeneralSettings: View {
                     Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
                                         : "macOS applies Screen Recording once inaba starts again.")
                     Spacer()
-                    if !access.capture { Button("Reopen inaba") { host.relaunch() } }
+                    if !access.capture { RestartButton(title: "Reopen inaba") }
                 }
             }
             Section {
@@ -215,7 +215,7 @@ struct GeneralSettings: View {
                     HStack {
                         Text("Restart the host to use what was installed.")
                         Spacer()
-                        Button("Restart") { tools.restartHost() }
+                        RestartButton(title: "Restart", restart: tools.restartHost)
                     }
                 }
             }
