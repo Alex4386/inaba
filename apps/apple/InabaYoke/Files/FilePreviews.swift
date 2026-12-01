@@ -52,6 +52,9 @@ struct CodeView: UIViewRepresentable {
         view.smartInsertDeleteType = .no
         view.spellCheckingType = .no
         view.editorDelegate = context.coordinator
+        view.isAccessibilityElement = true
+        view.accessibilityTraits = [.staticText, .causesPageTurn]
+        view.accessibilityLabel = (path as NSString).lastPathComponent
         return view
     }
 
@@ -151,8 +154,11 @@ struct CodeView: UIViewRepresentable {
     }
 }
 
-/// Runestone's text view, which finds a line by its number and brings it to the middle.
-final class CodeTextView: TextView {
+/// Runestone's text view, read by VoiceOver line by line as a page of text, since Runestone draws its lines with no
+/// accessibility of its own. shortcut: VoiceOver reads and can start editing, but cannot move the cursor by
+/// character or word as in the system's text views; give Runestone's text input view UITextInput accessibility if
+/// that is asked for.
+final class CodeTextView: TextView, UIAccessibilityReadingContent {
     /// The characters of a line, counted from 0, with its line break; nil past the last line.
     func range(ofLine index: Int) -> NSRange? {
         guard let start = location(at: TextLocation(lineNumber: index, column: 0)) else { return nil }
@@ -176,6 +182,24 @@ final class CodeTextView: TextView {
               let textRange = textRange(from: from, to: to) else { return nil }
         return input.convert(firstRect(for: textRange), to: self)
     }
+
+    func accessibilityLineNumber(for point: CGPoint) -> Int {
+        guard let input = subviews.first(where: { $0 is UITextInput }),
+              let position = closestPosition(to: convert(point, to: input)) else { return NSNotFound }
+        return textLocation(at: offset(from: beginningOfDocument, to: position))?.lineNumber ?? NSNotFound
+    }
+
+    func accessibilityContent(forLineNumber lineNumber: Int) -> String? {
+        guard let range = range(ofLine: lineNumber), let line = text(in: range) else { return nil }
+        return String(localized: "Line \(lineNumber + 1): \(line.trimmingCharacters(in: .newlines))")
+    }
+
+    func accessibilityFrame(forLineNumber lineNumber: Int) -> CGRect {
+        guard let range = range(ofLine: lineNumber), let rect = rect(of: range) else { return .zero }
+        return UIAccessibility.convertToScreenCoordinates(rect, in: self)
+    }
+
+    func accessibilityPageContent() -> String? { text }
 }
 
 /// Runestone's own theme, which follows light and dark, with its fonts scaled to the reader's text size.
