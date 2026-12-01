@@ -1,0 +1,19 @@
+# Architecture
+
+The parts, in one screen, as they were when this was written. **It may be out of date: the code
+is the truth.** If you find it wrong, or your change makes it wrong, fix it here.
+
+- `inaba` (`cmd/inaba`) is the **host**: it runs on a machine you code on, starts agents (ACP
+  over stdio, `internal/provider/acp`) and terminals, and keeps threads in SQLite.
+  `internal/host` is the core; `internal/hostrun` starts it; `libinaba` (`cmd/libinaba`) is the
+  same host as a C library for the Mac app (`apps/macos`, Swift).
+- `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
+  accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
+  (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`.
+- **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
+  browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
+  `web/src/modules/*`.
+- **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
+  (`gen/`, `web/src/gen`, `apps/macos/Sources/Inaba/Generated`, OpenAPI) comes from `make gen`.
+- **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
+  `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).
