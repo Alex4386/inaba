@@ -31,6 +31,11 @@ struct ThreadsList: View {
     /// What to open once the sheet in the way has gone.
     @State private var next: Compose?
     @AppStorage("welcomeDismissed") private var dismissedWelcome = ""
+    /// The host's own terminals, read with the lists; the one open, and the one being renamed or closed.
+    @State private var terminals: HostTerminals?
+    @State private var openTerminal: Inaba_V1_HostTerminal?
+    @State private var renamingTerminal: Inaba_V1_HostTerminal?
+    @State private var closingTerminal: Inaba_V1_HostTerminal?
 
     private var threads: [Inaba_V1_Thread] { workspace.threads ?? [] }
     private var mayManage: Bool { host.may(.manageProjects) }
@@ -104,6 +109,11 @@ struct ThreadsList: View {
         .sheet(isPresented: Binding(get: { projectSettings != nil }, set: { if !$0 { projectSettings = nil } })) {
             if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) } }
         }
+        .navigationDestination(item: $openTerminal) { t in
+            if let terminals { HostTerminalScreen(terminals: terminals, terminal: t) }
+        }
+        .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals),
+                                      renaming: $renamingTerminal, closing: $closingTerminal))
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
         })
@@ -120,9 +130,7 @@ struct ThreadsList: View {
                 ForEach(list, id: \.id) { row($0) }
             } header: {
                 ProjectHeader(project: p, working: list.contains(where: \.isWorking), muted: workspace.snoozes.project(p.id),
-                              people: workspace.people.filter { $0.projectID == p.id && $0.threadID.isEmpty }) {
-                    composing = Compose(projectID: p.id)
-                }
+                              people: workspace.people.filter { $0.projectID == p.id && $0.threadID.isEmpty })
                 .contextMenu {
                     ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
                                 onThreads: { showProjects(p.id) }, onSettings: { projectSettings = p })
@@ -134,8 +142,18 @@ struct ThreadsList: View {
         if !floating.isEmpty {
             Section("Other Threads") { ForEach(floating, id: \.id) { row($0) } }
         }
-        Section {
-            Button { showProjects() } label: { Label("All Projects", systemImage: "folder") }
+        if let terminals, !terminals.list.isEmpty {
+            Section("Terminals") {
+                ForEach(terminals.list, id: \.id) { t in
+                    Button { openTerminal = t } label: {
+                        Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
+                    }
+                    .accessibilityValue(t.exited ? Text("Exited") : Text(verbatim: ""))
+                    .contextMenu {
+                        HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
+                    }
+                }
+            }
         }
     }
 
@@ -240,6 +258,11 @@ struct ThreadsList: View {
                     Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
                 }
                 Button("All Projects", systemImage: "folder") { showProjects() }
+                if let terminals, !terminals.off {
+                    Button("New Terminal", systemImage: "apple.terminal") {
+                        Task { if let t = await terminals.open() { openTerminal = t } }
+                    }
+                }
             }
         }
     }
@@ -248,8 +271,10 @@ struct ThreadsList: View {
     private func live() async {
         guard scenePhase != .background else { return }
         async let account: Void = workspace.refreshAccount()
+        if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals) }
         while !Task.isCancelled {
             await workspace.refresh()
+            await terminals?.load()
             try? await Task.sleep(for: .seconds(3))
         }
         await account
@@ -284,13 +309,13 @@ struct Compose: Identifiable {
     var id: String { projectID ?? "" }
 }
 
-/// A project's heading in the threads column: its picture, name and marks, and starting a thread in it.
+/// A project's heading in the threads column: its picture, name and marks. A thread starts in it from its menu, or
+/// from New Thread at the top.
 struct ProjectHeader: View {
     let project: Inaba_V1_Project
     let working: Bool
     let muted: Muted?
     let people: [Inaba_V1_Presence]
-    let onNewThread: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -303,9 +328,6 @@ struct ProjectHeader: View {
             Spacer(minLength: 4)
             PeopleStack(people: people)
             if working { ProgressView().controlSize(.small).accessibilityLabel("Working") }
-            Button("New Thread in \(project.name)", systemImage: "plus", action: onNewThread)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
         }
     }
 }

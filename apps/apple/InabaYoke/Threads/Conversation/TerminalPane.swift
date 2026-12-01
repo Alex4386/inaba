@@ -2,13 +2,86 @@ import InabaAPI
 import SwiftTerm
 import SwiftUI
 
-/// A thread's terminal, while it runs in THREAD_MODE_TERMINAL: the web's terminal tab. Output streams in from the
-/// host, and what is typed, and the screen's size, go back to it.
+/// How a terminal reaches its process on the host, as the web's TerminalIO: a thread's terminal, or one of the host's.
+struct TerminalIO {
+    enum Chunk { case output(Inaba_V1_TerminalOutput), ended(ok: Bool) }
+    enum Sent { case ok, gone, failed }
+    /// Attaches at a size: the recent output, then output as it comes, and how the stream ended; and its cancel.
+    let attach: (_ cols: Int, _ rows: Int) throws -> (chunks: AsyncStream<Chunk>, cancel: () -> Void)
+    let write: (Data) async -> Sent
+    /// Sizing an exited terminal fails as a failed precondition: .gone. (The Connect code is the error's: a
+    /// response's own is read from the HTTP status, which says internal.)
+    let resize: (_ cols: Int, _ rows: Int) async -> Sent
+
+    static func thread(_ terminals: Inaba_V1_TerminalServiceClient, _ id: String) -> TerminalIO {
+        TerminalIO(attach: { cols, rows in
+            let stream = terminals.attach()
+            var req = Inaba_V1_AttachRequest()
+            (req.threadID, req.cols, req.rows) = (id, UInt32(cols), UInt32(rows))
+            try stream.send(req)
+            return (AsyncStream { done in
+                Task {
+                    for await r in stream.results() {
+                        switch r {
+                        case .message(let out): done.yield(.output(out))
+                        case .complete(let code, _, _): done.yield(.ended(ok: code == .ok))
+                        case .headers: break
+                        }
+                    }
+                    done.finish()
+                }
+            }, stream.cancel)
+        }, write: { data in
+            var req = Inaba_V1_WriteRequest()
+            (req.threadID, req.data) = (id, data)
+            let code = await terminals.write(request: req).error?.code
+            return code == nil ? .ok : code == .failedPrecondition ? .gone : .failed
+        }, resize: { cols, rows in
+            var req = Inaba_V1_ResizeRequest()
+            (req.threadID, req.cols, req.rows) = (id, UInt32(cols), UInt32(rows))
+            let code = await terminals.resize(request: req).error?.code
+            return code == nil ? .ok : code == .failedPrecondition ? .gone : .failed
+        })
+    }
+
+    static func host(_ terminals: Inaba_V1_HostTerminalServiceClient, _ id: String) -> TerminalIO {
+        TerminalIO(attach: { cols, rows in
+            let stream = terminals.attachHostTerminal()
+            var req = Inaba_V1_AttachHostTerminalRequest()
+            (req.id, req.cols, req.rows) = (id, UInt32(cols), UInt32(rows))
+            try stream.send(req)
+            return (AsyncStream { done in
+                Task {
+                    for await r in stream.results() {
+                        switch r {
+                        case .message(let out): done.yield(.output(out))
+                        case .complete(let code, _, _): done.yield(.ended(ok: code == .ok))
+                        case .headers: break
+                        }
+                    }
+                    done.finish()
+                }
+            }, stream.cancel)
+        }, write: { data in
+            var req = Inaba_V1_WriteHostTerminalRequest()
+            (req.id, req.data) = (id, data)
+            let code = await terminals.writeHostTerminal(request: req).error?.code
+            return code == nil ? .ok : code == .failedPrecondition ? .gone : .failed
+        }, resize: { cols, rows in
+            var req = Inaba_V1_ResizeHostTerminalRequest()
+            (req.id, req.cols, req.rows) = (id, UInt32(cols), UInt32(rows))
+            let code = await terminals.resizeHostTerminal(request: req).error?.code
+            return code == nil ? .ok : code == .failedPrecondition ? .gone : .failed
+        })
+    }
+}
+
+/// A terminal on the host: output streams in, and what is typed, and the screen's size, go back to it. A thread's
+/// terminal (THREAD_MODE_TERMINAL, the web's terminal tab) or one of the host's own terminals.
 // shortcut: yoke always drives (sizes and types), as its composer does; the web's driver seat is not taken or
-// watched here, so a browser driving the same thread and yoke each set the size. Take the seat once yoke has seats.
-struct ThreadTerminal: View {
-    let terminals: Inaba_V1_TerminalServiceClient
-    let threadID: String
+// watched here, so a browser driving the same terminal and yoke each set the size. Take the seat once yoke has seats.
+struct TerminalPane: View {
+    let io: TerminalIO
     let onExit: () -> Void
     /// Made once the view is up, not in init: the screen is built again on every change to the thread, and each
     /// session made and thrown away would keep its terminal view alive.
@@ -23,7 +96,7 @@ struct ThreadTerminal: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(TerminalSession.background))
         .task {
-            let session = session ?? TerminalSession(terminals: terminals, threadID: threadID, onExit: onExit)
+            let session = session ?? TerminalSession(io: io, onExit: onExit)
             self.session = session
             await session.run()
         }
@@ -56,7 +129,7 @@ private struct TerminalHost: UIViewRepresentable {
     }
 }
 
-/// One attachment to a thread's terminal and its view: attaches, follows the output, attaches again after a break,
+/// One attachment to a terminal and its view: attaches, follows the output, attaches again after a break,
 /// and sends keys and sizes in the order made.
 @MainActor @Observable
 final class TerminalSession: NSObject, TerminalViewDelegate {
@@ -65,8 +138,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     @ObservationIgnored let view: SwiftTerm.TerminalView
     private(set) var attached = false
-    @ObservationIgnored private let terminals: Inaba_V1_TerminalServiceClient
-    @ObservationIgnored private let threadID: String
+    @ObservationIgnored private let io: TerminalIO
     @ObservationIgnored private let onExit: () -> Void
 
     /// What waits to go: keys typed together go as one write, so a slow link costs a round trip per burst.
@@ -81,8 +153,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     @ObservationIgnored private var size: (cols: Int, rows: Int)?
     @ObservationIgnored private var sent: (cols: Int, rows: Int)?
 
-    init(terminals: Inaba_V1_TerminalServiceClient, threadID: String, onExit: @escaping () -> Void) {
-        (self.terminals, self.threadID, self.onExit) = (terminals, threadID, onExit)
+    init(io: TerminalIO, onExit: @escaping () -> Void) {
+        (self.io, self.onExit) = (io, onExit)
         view = SwiftTerm.TerminalView(frame: .zero, font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular))
         super.init()
         view.nativeBackgroundColor = Self.background
@@ -101,17 +173,16 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
             // Each attach replays the recent output, so it starts from a clean screen.
             view.getTerminal().resetToInitialState()
             attached = false
-            let stream = terminals.attach()
-            var req = Inaba_V1_AttachRequest()
             let now = (cols: view.getTerminal().cols, rows: view.getTerminal().rows)
-            (req.threadID, req.cols, req.rows) = (threadID, UInt32(now.cols), UInt32(now.rows))
             sent = now
             var ended = false
+            var cancel: () -> Void = {}
             do {
-                try stream.send(req)
-                for await result in stream.results() {
-                    switch result {
-                    case .message(let out):
+                let stream = try io.attach(now.cols, now.rows)
+                cancel = stream.cancel
+                for await chunk in stream.chunks {
+                    switch chunk {
+                    case .output(let out):
                         view.feed(byteArray: ArraySlice(out.data))
                         // Laid out again while attaching: the process takes the size as it is now.
                         if !attached, let size, sent.map({ $0 != size }) ?? true {
@@ -119,14 +190,12 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                             enqueue(.size(cols: size.cols, rows: size.rows))
                         }
                         (attached, wait) = (true, 1)
-                    case .complete(let code, _, _):
-                        ended = code == .ok
-                    case .headers:
-                        break
+                    case .ended(let ok):
+                        ended = ok
                     }
                 }
             } catch {}
-            stream.cancel()
+            cancel()
             if Task.isCancelled { return }
             // A stream can also end cleanly when only the connection went; the process is gone only if the host
             // says so of it.
@@ -144,11 +213,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     /// Whether the process has exited: sizing an exited terminal fails as a failed precondition.
     private func isGone() async -> Bool {
-        var req = Inaba_V1_ResizeRequest()
-        let now = (cols: view.getTerminal().cols, rows: view.getTerminal().rows)
-        (req.threadID, req.cols, req.rows) = (threadID, UInt32(now.cols), UInt32(now.rows))
-        // The Connect code is the error's: the response's own is read from the HTTP status, which says internal.
-        return await terminals.resize(request: req).error?.code == .failedPrecondition
+        await io.resize(view.getTerminal().cols, view.getTerminal().rows) == .gone
     }
 
     private func enqueue(_ call: Call) {
@@ -164,14 +229,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                 let next = queued.removeFirst()
                 let ok: Bool
                 switch next {
-                case .data(let data):
-                    var req = Inaba_V1_WriteRequest()
-                    (req.threadID, req.data) = (threadID, data)
-                    ok = await terminals.write(request: req).code == .ok
-                case .size(let cols, let rows):
-                    var req = Inaba_V1_ResizeRequest()
-                    (req.threadID, req.cols, req.rows) = (threadID, UInt32(cols), UInt32(rows))
-                    ok = await terminals.resize(request: req).code == .ok
+                case .data(let data): ok = await io.write(data) == .ok
+                case .size(let cols, let rows): ok = await io.resize(cols, rows) == .ok
                 }
                 if !ok, Date.now.timeIntervalSince(failed) > 2 {
                     failed = .now

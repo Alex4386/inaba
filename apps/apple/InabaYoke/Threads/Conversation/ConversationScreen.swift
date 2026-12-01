@@ -126,7 +126,7 @@ struct ConversationScreen: View {
                 // Its end, as the host closes it for the switch, is no exit to report.
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ThreadTerminal(terminals: conversation.terminals, threadID: conversation.id) { conversation.terminalExited = true }
+                TerminalPane(io: .thread(conversation.terminals, conversation.id)) { conversation.terminalExited = true }
                     .id(conversation.terminalRun)
             }
         } else {
