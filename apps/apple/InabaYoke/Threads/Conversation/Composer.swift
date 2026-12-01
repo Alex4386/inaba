@@ -72,28 +72,33 @@ struct Composer: View {
                         .focused($focused)
                         .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
                         .onChange(of: conversation.text) { dismissed = nil }
-                    // One container for the box's controls, so they morph together as stop and send come and go.
-                    glassGroup {
-                        HStack(spacing: 10) {
-                            // Only where there is a → key to press.
-                            if let offered, conversation.text.isEmpty, Self.hasKeyboard {
-                                Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
-                            }
-                            Spacer(minLength: 0)
-                            OptionsButton()
-                            if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
-                            if length > ComposerInput.warnPromptChars {
-                                Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(over ? .red : .secondary)
-                                    .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
-                            }
-                            if conversation.busy { stopButton }
-                            sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
+                    // No glass container around them: it laid them out again on every event of a running turn,
+                    // and taps on the model menu were lost to it.
+                    HStack(spacing: 10) {
+                        // Only where there is a → key to press.
+                        if let offered, conversation.text.isEmpty, Self.hasKeyboard {
+                            Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
                         }
-                        // One height for the picker, the meter, stop and send, as Messages' small send in its field.
-                        .controlSize(.small)
+                        Spacer(minLength: 0)
+                        if !conversation.thread.options.isEmpty || conversation.providers.count > 1 {
+                            OptionsButton(options: conversation.options, pending: Set(conversation.pendingOptions.keys),
+                                          switching: conversation.switchingProvider != nil,
+                                          agent: conversation.providerName(conversation.thread.provider),
+                                          pick: conversation.pick, showAll: { conversation.showingOptions = true })
+                                .equatable()
+                        }
+                        if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+                        if length > ComposerInput.warnPromptChars {
+                            Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(over ? .red : .secondary)
+                                .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
+                        }
+                        if conversation.busy { stopButton }
+                        sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                     }
+                    // One height for the picker, the meter, stop and send, as Messages' small send in its field.
+                    .controlSize(.small)
                 }
                 .padding(10)
                 .composerBox()

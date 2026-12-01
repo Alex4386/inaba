@@ -28,43 +28,54 @@ struct OptionGroups {
 /// The model and the agent's settings, by the send button, where the eye ends up before sending: the system's
 /// pull-down menu (a pop-up button on the Mac) with the model and its effort to pick at once, and the sheet with
 /// the rest (searching models, favorites, switches, the mode, the provider) one item down.
-struct OptionsButton: View {
-    @Environment(Conversation.self) private var conversation
+// Given values, not the conversation: read from it, the menu was drawn again on every event of a running turn,
+// and a tap on it then often opened nothing. Equal values, the same menu.
+struct OptionsButton: View, Equatable {
+    let options: [Inaba_V1_SessionOption]
+    /// Option ids being set, which the label shows as loading.
+    let pending: Set<String>
+    let switching: Bool
+    /// The agent's name, when it has no model to show.
+    let agent: String
+    let pick: (_ option: String, _ value: String) -> Void
+    let showAll: () -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        (a.options, a.pending, a.switching, a.agent) == (b.options, b.pending, b.switching, b.agent)
+    }
 
     var body: some View {
-        let groups = OptionGroups(conversation.options)
+        let groups = OptionGroups(options)
         let current = groups.model.flatMap { m in m.choices.first { $0.value == m.value }?.name ?? m.value }
         let effort = groups.effort.flatMap { e in e.value == "default" ? nil : e.choices.first { $0.value == e.value }?.name }
-        if groups.model != nil || !conversation.options.isEmpty || conversation.providers.count > 1 {
-            Menu {
-                ForEach([groups.model, groups.effort].compactMap { $0 }, id: \.id) { o in
-                    Picker(selection: Binding(get: { o.value }, set: { conversation.pick(o.id, $0) })) {
-                        ForEach(o.choices, id: \.value) { c in Text(verbatim: c.name).tag(c.value) }
-                    } label: {
-                        Text(verbatim: o.name)
-                    }
-                    .pickerStyle(.menu)
-                    .disabled(conversation.pendingOptions[o.id] != nil)
+        Menu {
+            ForEach([groups.model, groups.effort].compactMap { $0 }, id: \.id) { o in
+                Picker(selection: Binding(get: { o.value }, set: { pick(o.id, $0) })) {
+                    ForEach(o.choices, id: \.value) { c in Text(verbatim: c.name).tag(c.value) }
+                } label: {
+                    Text(verbatim: o.name)
                 }
-                Divider()
-                Button("All Options…", systemImage: "slider.horizontal.3") { conversation.showingOptions = true }
-            } label: {
-                if !conversation.pendingOptions.isEmpty || conversation.switchingProvider != nil {
-                    ProgressView()
-                } else {
-                    // One line, cut short if long, at the size of the controls beside it.
-                    Text(verbatim: [current ?? conversation.providerName(conversation.thread.provider), effort].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+                .pickerStyle(.menu)
+                .disabled(pending.contains(o.id))
             }
-            .glassButton()
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .accessibilityLabel(Text("Model and Options"))
-            .accessibilityValue(Text(verbatim: [current, effort].compactMap { $0 }.joined(separator: ", ")))
+            Divider()
+            Button("All Options…", systemImage: "slider.horizontal.3", action: showAll)
+        } label: {
+            if !pending.isEmpty || switching {
+                ProgressView()
+            } else {
+                // One line, cut short if long, at the size of the controls beside it.
+                Text(verbatim: [current ?? agent, effort].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
+        .glassButton()
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .accessibilityLabel(Text("Model and Options"))
+        .accessibilityValue(Text(verbatim: [current, effort].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 
