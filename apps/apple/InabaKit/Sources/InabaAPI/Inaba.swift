@@ -63,6 +63,7 @@ public struct Inaba: Sendable {
     public var hosts: Inaba_V1_HostServiceClient { .init(client: client(server)) }
     public var presence: Inaba_V1_PresenceServiceClient { .init(client: client(server)) }
     public var notifications: Inaba_V1_NotificationServiceClient { .init(client: client(server)) }
+    public var admin: Inaba_V1_AdminServiceClient { .init(client: client(server)) }
 
     /// One host's services, through the server.
     public func host(_ id: String) -> InabaHost {
@@ -181,6 +182,13 @@ public struct InabaHost: Sendable {
     public var desktop: Inaba_V1_DesktopServiceClient { .init(client: client) }
     public var browser: Inaba_V1_BrowserServiceClient { .init(client: client) }
     public var devices: Inaba_V1_DevicesServiceClient { .init(client: client) }
+    public var shells: Inaba_V1_ShellServiceClient { .init(client: client) }
+    public var hostTerminals: Inaba_V1_HostTerminalServiceClient { .init(client: client) }
+    public var automation: Inaba_V1_AutomationServiceClient { .init(client: client) }
+    public var mcp: Inaba_V1_McpServiceClient { .init(client: client) }
+    public var usage: Inaba_V1_UsageServiceClient { .init(client: client) }
+    public var alerts: Inaba_V1_AlertServiceClient { .init(client: client) }
+    public var housekeeping: Inaba_V1_HousekeepingServiceClient { .init(client: client) }
 }
 
 /// The API token on every call, unary or streamed.
