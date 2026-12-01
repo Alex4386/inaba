@@ -540,7 +540,7 @@ struct ModulesSettings: View {
                     if m.name == "desktop", m.enabled {
                         HStack(alignment: .firstTextBaseline) {
                             Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
-                                                : "macOS applies Screen Recording once inaba starts again.")
+                                                : "macOS applies Screen & System Audio Recording once inaba starts again.")
                             Spacer()
                             if !access.capture { RestartButton(title: "Reopen inaba") }
                         }
@@ -558,7 +558,7 @@ struct ModulesSettings: View {
     @ViewBuilder private func options(_ module: String) -> some View {
         switch module {
         case "desktop":
-            PermissionRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen Recording", detail: "Shows this Mac's screen in the web UI.", on: access.capture, ask: access.askCapture)
+            PermissionRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen & System Audio Recording", detail: "Shows this Mac's screen in the web UI.", on: access.capture, ask: access.askCapture)
             PermissionRow(symbol: "cursorarrow.rays", title: "Accessibility", detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
             if let d = settings.desktop {
                 sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }

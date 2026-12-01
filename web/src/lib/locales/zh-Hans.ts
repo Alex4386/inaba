@@ -1219,7 +1219,7 @@ export const zhHans: Record<MessageKey, string> = {
   "keys.dockChanges": "打开更改",
   "desktop.title": "桌面",
   "keys.dockDesktop": "打开桌面",
-  "desktop.none": "此主机没有可显示的桌面。在 Mac 上请运行 inaba 应用并允许屏幕录制。",
+  "desktop.none": "此主机没有可显示的桌面。在 Mac 上请运行 inaba 应用并允许录屏与系统录音。",
   "desktop.display": "显示器",
   "desktop.agentUsing": "智能体正在使用",
   "desktop.take": "接管控制",

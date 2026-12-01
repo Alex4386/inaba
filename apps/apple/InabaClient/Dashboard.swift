@@ -61,7 +61,7 @@ struct DashboardView: View {
                     Panel {
                         // The desktop's two permissions matter only while its module is on.
                         if host.desktopWanted {
-                            row("Screen Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed")
+                            row("Screen & System Audio Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed")
                             PanelDivider()
                             row("Accessibility", "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed")
                             PanelDivider()

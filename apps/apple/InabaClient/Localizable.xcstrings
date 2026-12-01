@@ -1803,7 +1803,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "完整磁碟取用權限"
+            "value": "完全取用磁碟"
           }
         }
       }
@@ -4135,30 +4135,30 @@
         }
       }
     },
-    "Screen Recording": {
+    "Screen & System Audio Recording": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面収録"
+            "value": "画面収録とシステムオーディオ録音"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 기록"
+            "value": "화면 및 시스템 오디오 녹음"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "屏幕录制"
+            "value": "录屏与系统录音"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "螢幕錄製"
+            "value": "螢幕與系統錄音"
           }
         }
       }
@@ -6104,30 +6104,30 @@
         }
       }
     },
-    "macOS applies Screen Recording once inaba starts again.": {
+    "macOS applies Screen & System Audio Recording once inaba starts again.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面収録は、inabaを再度起動すると適用されます。"
+            "value": "画面収録とシステムオーディオ録音は、inabaを再度起動すると適用されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 기록은 inaba를 다시 시작하면 적용됩니다."
+            "value": "화면 및 시스템 오디오 녹음은 inaba를 다시 시작하면 적용됩니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 重新启动后，macOS 才会应用屏幕录制权限。"
+            "value": "inaba 重新启动后，macOS 才会应用录屏与系统录音权限。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 重新啟動後，macOS 才會套用螢幕錄製權限。"
+            "value": "inaba 重新啟動後，macOS 才會套用螢幕與系統錄音權限。"
           }
         }
       }

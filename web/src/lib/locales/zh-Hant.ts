@@ -1219,7 +1219,7 @@ export const zhHant: Record<MessageKey, string> = {
   "keys.dockChanges": "開啟變更",
   "desktop.title": "桌面",
   "keys.dockDesktop": "開啟桌面",
-  "desktop.none": "此主機沒有可顯示的桌面。在 Mac 上請執行 inaba 應用程式並允許螢幕錄製。",
+  "desktop.none": "此主機沒有可顯示的桌面。在 Mac 上請執行 inaba 應用程式並允許螢幕與系統錄音。",
   "desktop.display": "顯示器",
   "desktop.agentUsing": "代理正在使用",
   "desktop.take": "接管控制",

@@ -1219,7 +1219,7 @@ export const ja: Record<MessageKey, string> = {
   "keys.dockChanges": "変更を開く",
   "desktop.title": "デスクトップ",
   "keys.dockDesktop": "デスクトップを開く",
-  "desktop.none": "このホストには表示できるデスクトップがありません。Mac では inaba アプリを実行し、画面収録を許可してください。",
+  "desktop.none": "このホストには表示できるデスクトップがありません。Mac では inaba アプリを実行し、画面収録とシステムオーディオ録音を許可してください。",
   "desktop.display": "ディスプレイ",
   "desktop.agentUsing": "エージェントが使用中",
   "desktop.take": "操作を引き継ぐ",
