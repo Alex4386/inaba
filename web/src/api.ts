@@ -11,8 +11,10 @@ import { ShellService } from "./gen/inaba/v1/shell_pb";
 import { HostTerminalService } from "./gen/inaba/v1/terminal_pb";
 import { GitService, HousekeepingService, ModuleService, PeerService, ProjectService, TerminalService, ThreadService } from "./gen/inaba/v1/host_pb";
 import { AdminService, AuthService, HostService, NotificationService, PresenceService } from "./gen/inaba/v1/server_pb";
+import { sessionInterceptor } from "./lib/session";
 
-const serverTransport = createConnectTransport({ baseUrl: location.origin });
+const interceptors = [sessionInterceptor];
+const serverTransport = createConnectTransport({ baseUrl: location.origin, interceptors });
 export const auth = createClient(AuthService, serverTransport);
 export const hosts = createClient(HostService, serverTransport);
 export const admin = createClient(AdminService, serverTransport);
@@ -21,7 +23,7 @@ export const presence = createClient(PresenceService, serverTransport);
 
 /** A service of any host, through the server's relay: the admin panel and host settings reach hosts other than the one in use. */
 export const onHost = <T extends DescService>(hostId: string, service: T) =>
-  createClient(service, createConnectTransport({ baseUrl: `${location.origin}/hosts/${hostId}`, useBinaryFormat: true }));
+  createClient(service, createConnectTransport({ baseUrl: `${location.origin}/hosts/${hostId}`, useBinaryFormat: true, interceptors }));
 export const housekeepingOf = (hostId: string) => onHost(hostId, HousekeepingService);
 
 // Browsers cap a data channel message; the host uses the same limit.
@@ -227,12 +229,15 @@ export class HostLink {
       baseUrl: location.origin + this.prefix,
       // Protobuf rather than JSON: bytes go as they are, not base64, and field names are not repeated.
       useBinaryFormat: true,
+      interceptors,
       fetch: async (input, init) => {
         const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
         try {
-          const res = await (this.direct && this.pc ? channelFetch(this.pc, url.pathname.slice(this.prefix.length) + url.search, init) : fetch(input, init));
-          // The relay says so when the host never got the call; any other answer is the host's.
-          this.heard(res.headers.get("Inaba-Host") !== "unreachable");
+          const direct = this.direct ? this.pc : undefined;
+          const res = await (direct ? channelFetch(direct, url.pathname.slice(this.prefix.length) + url.search, init) : fetch(input, init));
+          // The relay says so when the host never got the call, and its 401 is the server refusing this
+          // browser's session, which says nothing of the host; any other answer is the host's.
+          if (direct || res.status !== 401) this.heard(res.headers.get("Inaba-Host") !== "unreachable");
           return res;
         } catch (e) {
           if (!init?.signal?.aborted) this.heard(false);
@@ -365,7 +370,7 @@ export class HostLink {
         });
       }
       // The offer itself always travels through the relay.
-      const relay = createClient(PeerService, createConnectTransport({ baseUrl: location.origin + this.prefix, useBinaryFormat: true }));
+      const relay = createClient(PeerService, createConnectTransport({ baseUrl: location.origin + this.prefix, useBinaryFormat: true, interceptors }));
       const answer = await relay.connect({ offerSdp: pc.localDescription!.sdp, iceUrls: this.iceUrls });
       await pc.setRemoteDescription({ type: "answer", sdp: answer.answerSdp });
     } catch {

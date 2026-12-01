@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { toast } from "sonner";
 import { translateNow } from "@/lib/i18n";
+import { sessionEnded } from "@/lib/session";
 
 // What a browser says, whole, when a call never reached anyone (Chrome, Safari, Firefox), and what the direct
 // connection says when it drops: matched in full, so a host's own message that mentions a network is still shown.
@@ -22,6 +23,8 @@ export function errorText(error: unknown): string {
 
 // The same message twice is one toast: a host restarting fails many calls at once.
 export const showError = (error: unknown) => {
+  // The sign-in page says the session ended; the server's own words would only repeat it, raw.
+  if (sessionEnded(error)) return;
   const text = errorText(error);
   toast.error(text, { id: text });
 };

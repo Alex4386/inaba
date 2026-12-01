@@ -16,6 +16,7 @@ const en = {
   "signIn.ssoProvider": "The sign-in provider could not confirm who you are. Try again, or ask an administrator.",
   "signIn.ssoRefused": "This account may not sign in here. Ask an administrator for access.",
   "signIn.ssoSession": "Signing in did not finish on our side. Try again.",
+  "signIn.sessionEnded": "Your session ended. Sign in again.",
   "signIn.needsOnboarding": "This server has no account yet. Open the setup link it printed when it started to create the first one.",
 
   "onboarding.title": "Set up inaba",
@@ -1301,6 +1302,7 @@ const ko: Record<MessageKey, string> = {
   "signIn.ssoProvider": "로그인 공급자가 신원을 확인하지 못했습니다. 다시 시도하거나 관리자에게 문의하세요.",
   "signIn.ssoRefused": "이 계정은 여기에 로그인할 수 없습니다. 관리자에게 접근을 요청하세요.",
   "signIn.ssoSession": "서버에서 로그인을 마치지 못했습니다. 다시 시도하세요.",
+  "signIn.sessionEnded": "로그인 세션이 종료됐습니다. 다시 로그인하세요.",
   "signIn.needsOnboarding": "이 서버에는 아직 계정이 없습니다. 서버가 시작할 때 출력한 설정 링크를 열어 첫 계정을 만드세요.",
 
   "onboarding.title": "inaba 설정",

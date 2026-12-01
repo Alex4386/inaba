@@ -36,6 +36,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { UserMenu } from "@/components/user-menu";
 import { errorText, showError } from "@/lib/errors";
+import { setOnSessionEnded } from "@/lib/session";
 import { cached, cacheUser, clearCache, keep } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
 import { disablePush, syncPush } from "@/lib/push";
@@ -58,6 +59,19 @@ export function App() {
     auth.whoAmI({}).then(setUser, () => setUser(null));
   }, []);
   useEffect(boot, [boot]);
+  // Set when a call found the session gone, as when it expired or was ended from another device.
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    setEnded(false);
+    // Back to sign in at this same address, to come back to it after. Not a sign-out: the cache and
+    // drafts stay for whoever signs in again here.
+    setOnSessionEnded(() => {
+      setEnded(true);
+      setUser(null);
+    });
+    return () => setOnSessionEnded(undefined);
+  }, [user]);
 
   if (bootError) return <BootError error={bootError} onRetry={boot} />;
   if (!config || user === undefined) return null;
@@ -99,7 +113,7 @@ export function App() {
       />
     );
   }
-  if (user === null) return <SignIn config={config} onSignedIn={setUser} />;
+  if (user === null) return <SignIn config={config} ended={ended} onSignedIn={setUser} />;
   return <Workspace config={config} user={user} onUser={setUser} onSignedOut={() => setUser(null)} />;
 }
 
@@ -119,7 +133,7 @@ function BootError({ error, onRetry }: { error: string; onRetry: () => void }) {
   );
 }
 
-function SignIn({ config, onSignedIn }: { config: GetConfigResponse; onSignedIn: (user: User) => void }) {
+function SignIn({ config, ended, onSignedIn }: { config: GetConfigResponse; ended: boolean; onSignedIn: (user: User) => void }) {
   const { t } = useI18n();
   const [error, setError] = useState("");
   // Set once the password checked out for an account that also asks for an app's code.
@@ -158,6 +172,11 @@ function SignIn({ config, onSignedIn }: { config: GetConfigResponse; onSignedIn:
   };
   return (
     <AuthCard onSubmit={submit}>
+      {ended && (
+        <Alert variant="info">
+          <AlertDescription>{t("signIn.sessionEnded")}</AlertDescription>
+        </Alert>
+      )}
       {config.needsOnboarding && (
         <Alert variant="info">
           <AlertDescription>{t("signIn.needsOnboarding")}</AlertDescription>
@@ -554,6 +573,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
                 ? () => navigate(`/hosts/${shownHost}/automations`)
                 : undefined
             } onAdmin={user.admin ? () => navigate("/admin/overview") : undefined} onSignOut={() => {
+              // Calls refused once the session is gone are this sign-out's own doing, not news to show.
+              setOnSessionEnded(undefined);
               const pending = toast.loading(t("user.signOut"));
               // Whoever signs in next on this browser must not get this account's notifications.
               disablePush()
