@@ -177,7 +177,6 @@ struct Composer: View {
     private static func detail(_ command: String) -> String {
         switch command {
         case "side": String(localized: "Fork the conversation into a side chat")
-        case "btw": String(localized: "Ask a quick aside in a side chat")
         case "clear": String(localized: "Start over in a new thread")
         case "model": String(localized: "Choose the model")
         default: String(localized: "Summarize the conversation to free up context")

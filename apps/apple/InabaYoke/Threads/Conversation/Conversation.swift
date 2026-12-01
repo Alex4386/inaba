@@ -53,7 +53,7 @@ final class Conversation {
     var active = true { didSet { markSeenSoon() } }
     /// Opens another thread, such as a fork; and leaves this one once it is ended.
     var open: (String) -> Void = { _ in }
-    /// Shows a side chat (/side, /btw) beside the conversation.
+    /// Shows a side chat (/side) beside the conversation.
     var side: (Inaba_V1_Thread) -> Void = { _ in }
 
     struct Sending: Identifiable {
@@ -470,15 +470,15 @@ final class Conversation {
                 problem = Problem.describe(error)
                 if !arg.isEmpty { restore("/clear \(arg)", []) }
             }
-        case "side", "btw":
-            // Forked through the last turn that ended, so asking aside works while the agent is still on the current one.
+        case "side":
+            // Forked through the last turn that ended, so a side chat works while the agent is still on the current one.
             guard let seq = log.sideForkSeq else {
                 problem = String(localized: "A side chat starts once the first turn has ended.")
                 if !arg.isEmpty { restore("/\(name) \(arg)", []) }
                 return
             }
             let about = arg.isEmpty ? self.name : String(arg.prefix(40))
-            let title = name == "btw" ? String(localized: "Aside: \(about)") : String(localized: "Side: \(about)")
+            let title = String(localized: "Side: \(about)")
             guard let made = await workspace.fork(thread, at: seq, title: title, report: report) else {
                 if !arg.isEmpty { restore("/\(name) \(arg)", []) }
                 return

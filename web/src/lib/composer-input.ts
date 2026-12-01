@@ -10,10 +10,10 @@ import type { Translate } from "@/lib/i18n";
 export const maxPromptChars = 200_000;
 
 /** inaba's own slash commands, handled by the thread view instead of the agent. */
-export const builtinCommands = ["side", "btw", "clear", "model", "compact"] as const;
+export const builtinCommands = ["side", "clear", "model", "compact"] as const;
 export type BuiltinCommand = (typeof builtinCommands)[number];
 /** Commands that need text after them, so picking one from the menu waits for it instead of running. */
-export const commandTakesText: Record<BuiltinCommand, boolean> = { side: true, btw: true, clear: false, model: false, compact: false };
+export const commandTakesText: Record<BuiltinCommand, boolean> = { side: true, clear: false, model: false, compact: false };
 
 /** The built-in command a message is, with the text after it; undefined for an ordinary prompt. */
 export function parseBuiltin(message: string, available: readonly BuiltinCommand[]): { command: BuiltinCommand; arg: string } | undefined {

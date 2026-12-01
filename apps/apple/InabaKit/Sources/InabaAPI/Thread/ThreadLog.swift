@@ -20,7 +20,7 @@ public struct ThreadLog: Equatable, Sendable {
         }
     }
 
-    /// Where a side chat (/side, /btw) forks: the message that began the last turn to end, so asking aside works
+    /// Where a side chat (/side) forks: the message that began the last turn to end, so a side chat works
     /// while the agent is still on the current one; nil until a turn has ended. As web/src/Thread.tsx's command.
     public var sideForkSeq: UInt64? {
         var seq: UInt64?

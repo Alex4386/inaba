@@ -77,7 +77,7 @@ public enum ComposerInput {
     }
 
     /// inaba's own slash commands, handled by the thread view instead of the agent.
-    public static let builtins = ["side", "btw", "clear", "model", "compact"]
+    public static let builtins = ["side", "clear", "model", "compact"]
     /// Commands that need no text after them run as soon as they are picked.
     public static let runsAtOnce: Set<String> = ["clear", "model", "compact"]
 

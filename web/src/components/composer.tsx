@@ -53,7 +53,7 @@ export function Composer({
   onCommand,
 }: {
   /**
-   * Runs inaba's own slash commands (/side, /btw, /clear, /model, /compact) instead of sending them as a prompt.
+   * Runs inaba's own slash commands (/side, /clear, /model, /compact) instead of sending them as a prompt.
    * They are offered only when this is given; /compact is the thread view's to pass on to the agent.
    */
   onCommand?: (command: BuiltinCommand, arg: string) => void;

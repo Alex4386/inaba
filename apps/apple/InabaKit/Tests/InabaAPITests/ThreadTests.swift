@@ -238,7 +238,7 @@ final class ThreadTextTests: XCTestCase {
     func testTheComposerKnowsItsCommandsTriggersAndCaps() {
         XCTAssertEqual(ComposerInput.builtin("/clear  start over")?.arg, "start over")
         XCTAssertNil(ComposerInput.builtin("/clearer"))
-        XCTAssertEqual(ComposerInput.builtin("/btw why?")?.command, "btw")
+        XCTAssertEqual(ComposerInput.builtin("/side why?")?.command, "side")
         XCTAssertEqual(ComposerInput.trigger("/com"), .command(query: "com"))
         let text = "see @src/ma"
         XCTAssertEqual(ComposerInput.trigger(text), .file(query: "src/ma", start: text.firstIndex(of: "@")!))

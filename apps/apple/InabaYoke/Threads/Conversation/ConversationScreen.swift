@@ -8,7 +8,7 @@ enum Panel: Hashable {
     case git
     case files
     case info
-    /// A side chat: a fork made by /side or /btw, followed beside the thread it came from. Its title says which.
+    /// A side chat: a fork made by /side, followed beside the thread it came from. Its title says which.
     case side(Inaba_V1_Thread)
 }
 

@@ -303,9 +303,9 @@ export function ThreadView({
   const [confirming, setConfirming] = useState(false);
   // Set while the thread moves between its chat and its terminal, which can take a while to start.
   const [switching, setSwitching] = useState(false);
-  // The side chat shown beside the conversation, and whether /btw opened it as an aside.
+  // The side chat shown beside the conversation, 
   // shortcut: kept in this browser, not the shared layout, so watchers do not see it; add it to the layout if they should.
-  const [side, setSide] = useState<{ id: string; aside: boolean }>();
+  const [side, setSide] = useState<{ id: string }>();
   useEffect(() => setSide(undefined), [threadId]);
   // Counts terminal restarts, so the view attaches to the new process.
   const [terminalRun, setTerminalRun] = useState(0);
@@ -624,7 +624,7 @@ export function ThreadView({
       openSurface("right", "devices");
     }
   };
-  const sideChat = side && <SideChat key={side.id} link={link} threadId={side.id} aside={side.aside} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id, aside) => setSide({ id, aside })} onClose={() => setSide(undefined)} />;
+  const sideChat = side && <SideChat key={side.id} link={link} threadId={side.id} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id) => setSide({ id })} onClose={() => setSide(undefined)} />;
   const main = (
       <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {/* While a tab is dragged, each closed dock offers a place on the conversation to drop it. */}
@@ -843,14 +843,14 @@ export function ThreadView({
           // A wrapper that is always there, so opening the side chat never remounts the conversation.
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-              <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onEvents={agentEvents} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id, aside) => setSide({ id, aside })} />
+              <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onEvents={agentEvents} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
           </div>
         )}
         <Sheet open={Boolean(side) && isMobile} onOpenChange={(open) => !open && setSide(undefined)}>
           <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
-            <SheetTitle className="sr-only">{t(side?.aside ? "side.aside" : "side.title")}</SheetTitle>
+            <SheetTitle className="sr-only">{t("side.title")}</SheetTitle>
             {isMobile && sideChat}
           </SheetContent>
         </Sheet>
@@ -1320,11 +1320,10 @@ function useThread(link: HostLink, threadId: string, failed: (e: unknown) => voi
   return { thread, fresh, take, refresh, onEvents };
 }
 
-/** A side chat (a fork of the thread made by /side or /btw), shown beside the conversation it came from. */
+/** A side chat (a fork of the thread made by /side), shown beside the conversation it came from. */
 function SideChat({
   link,
   threadId,
-  aside,
   providers,
   mentions,
   stealth,
@@ -1334,12 +1333,11 @@ function SideChat({
 }: {
   link: HostLink;
   threadId: string;
-  aside: boolean;
   providers: Provider[];
   mentions: boolean;
   stealth: boolean;
   onOpen: (threadId: string) => void;
-  onSide: (threadId: string, aside: boolean) => void;
+  onSide: (threadId: string) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -1350,7 +1348,7 @@ function SideChat({
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  const label = t(aside ? "side.aside" : "side.title");
+  const label = t("side.title");
   return (
     <section aria-label={label} className="flex h-full min-h-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
@@ -1422,8 +1420,8 @@ function Chat({
   onWorkflows?: (workflows: Workflow[]) => void;
   /** Shows one turn's changes beside the conversation. */
   onTurnChanges?: (turn: TurnScope) => void;
-  /** Shows a side chat (a fork started by /side or /btw) beside the conversation. */
-  onSide: (threadId: string, aside: boolean) => void;
+  /** Shows a side chat (a fork started by /side) beside the conversation. */
+  onSide: (threadId: string) => void;
   /** Watching someone else drive: the conversation is read, and only the driver answers, sends or rewinds. */
   locked: boolean;
   /** Not yet known whether this browser drives: the composer takes typing, and what is sent waits to be known. */
@@ -1792,15 +1790,14 @@ function Chat({
     toast.promise(made.finally(() => (starting.current = false)), { loading, error: errorText });
   };
   // The composer's own commands, which the agent never sees.
-  const command = (name: "side" | "btw" | "clear" | "model" | "compact", arg: string) => {
+  const command = (name: "side" | "clear" | "model" | "compact", arg: string) => {
     const text = arg.trim();
     // A command that fails puts what was typed back; one with nothing after it (/clear) left the
     // rest of the draft in the composer already, and attachments are never taken, so both stay.
     const giveBack = () => arg && setDraft({ text: `/${name} ${arg}` });
     switch (name) {
-      case "side":
-      case "btw": {
-        // Forked through the last turn that ended, so asking aside works while the agent is still on the current one.
+      case "side": {
+        // Forked through the last turn that ended, so a side chat works while the agent is still on the current one.
         let seq: bigint | undefined;
         let asked: bigint | undefined;
         for (const it of log.items) {
@@ -1811,7 +1808,7 @@ function Chat({
           toast.error(t("side.notYet"));
           return giveBack();
         }
-        const title = t(name === "btw" ? "side.asideName" : "side.name", { text: text.slice(0, 40) || threadName(thread) });
+        const title = t("side.name", { text: text.slice(0, 40) || threadName(thread) });
         return makeThread(t("side.starting"), () =>
           link.threads.forkThread({ threadId, seq, title }).then(async (side) => {
             if (text) {
@@ -1823,7 +1820,7 @@ function Chat({
                 throw e;
               }
             }
-            onSide(side.id, name === "btw");
+            onSide(side.id);
           }),
           giveBack,
         );

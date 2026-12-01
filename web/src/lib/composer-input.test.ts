@@ -6,7 +6,7 @@ import { acceptAttachments, attachmentProblem, builtinCommands, formatBytes, max
 describe("parseBuiltin", () => {
   it("reads a built-in command and its text", () => {
     expect(parseBuiltin("/side hello there", builtinCommands)).toEqual({ command: "side", arg: "hello there" });
-    expect(parseBuiltin("  /btw  multi\nline  ", builtinCommands)).toEqual({ command: "btw", arg: "multi\nline" });
+    expect(parseBuiltin("  /side  multi\nline  ", builtinCommands)).toEqual({ command: "side", arg: "multi\nline" });
     expect(parseBuiltin("/clear", builtinCommands)).toEqual({ command: "clear", arg: "" });
   });
   it("leaves other messages alone", () => {

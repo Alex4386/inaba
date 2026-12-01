@@ -4191,62 +4191,6 @@
         }
       }
     },
-    "Aside: %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "質問：%@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "잠깐: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顺便一问：%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插話：%@"
-          }
-        }
-      }
-    },
-    "Ask a quick aside in a side chat": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サイドチャットでちょっと質問"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "곁가지 채팅에서 잠깐 물어보기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在旁支聊天中快速提问"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在側邊聊天中快速提問"
-          }
-        }
-      }
-    },
     "Ask an administrator to add one, or to allow you to.": {
       "localizations": {
         "ja": {
