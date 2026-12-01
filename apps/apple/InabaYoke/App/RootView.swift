@@ -7,6 +7,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var scene: SceneDelegate
     @SceneStorage("host") private var hostID = ""
     @SceneStorage("thread") private var threadID = ""
     /// This window, to the server's presence: one person in two windows is in two places.
@@ -64,6 +65,7 @@ struct RootView: View {
             if hostID == id { hostID = "" }
             reload += 1
         }
+        .environment(\.openThread) { host, thread in open(host: host, thread: thread) }
         .onChange(of: hostID, initial: true) { old, new in
             // Another host: its own threads, none picked yet unless a link asked for one.
             if old != new {
@@ -72,11 +74,11 @@ struct RootView: View {
             pendingThread = nil
             workspace = new.isEmpty ? nil : session.inaba.map { HostWorkspace(inaba: $0, hostID: new) }
         }
-        // A tapped notification: its host, then its thread, as if picked.
+        // A notification tapped for this window: its host, then its thread, as if picked.
         // Initial too: a notification that launched the app is in before this view is.
-        .onChange(of: Pusher.shared.opened, initial: true) { _, link in
+        .onChange(of: scene.opened, initial: true) { _, link in
             guard let link else { return }
-            Pusher.shared.opened = nil
+            scene.opened = nil
             open(host: link.host, thread: link.thread)
         }
         // A web UI address opened in the app.

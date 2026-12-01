@@ -106,6 +106,8 @@ struct HostSettingsView: View {
 extension EnvironmentValues {
     /// Told the id of a host just removed, so the window showing it leaves it.
     @Entry var hostRemoved: (String) -> Void = { _ in }
+    /// Opens a host's thread in this window, as if picked.
+    @Entry var openThread: (_ host: String, _ thread: String) -> Void = { _, _ in }
 }
 
 extension View {

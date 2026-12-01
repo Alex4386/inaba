@@ -16,8 +16,6 @@ final class Pusher: NSObject {
 
     enum State: Equatable { case unknown, notOffered, denied, off, on, failed(String) }
     private(set) var state = State.unknown
-    /// The thread a tapped notification is about, for the window to open.
-    var opened: ThreadLink?
 
     /// The relay this build of the app pushes through: whoever builds it sets their own.
     private var relay: PushRelay? {
@@ -125,11 +123,27 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         [.banner, .list, .sound]
     }
 
-    // A tapped notification opens its thread.
+    // Each window gets a delegate of its own, so a tapped notification can be handed to one window only.
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+        config.delegateClass = SceneDelegate.self
+        return config
+    }
+
+    // A tapped notification opens its thread in the window the system tapped it for, or the one in front, and no other.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let url = response.notification.request.content.userInfo["url"] as? String, let target = ThreadLink(url) else { return }
-        await MainActor.run { Pusher.shared.opened = target }
+        await MainActor.run {
+            let scene = response.targetScene ?? UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive }
+            (scene?.delegate as? SceneDelegate)?.opened = target
+        }
     }
+}
+
+/// One window's half: the thread a notification tapped for it is about, for its RootView to open. SwiftUI puts it
+/// in that window's environment, as it is an ObservableObject.
+final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
+    @Published var opened: ThreadLink?
 }
 
 /// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}.

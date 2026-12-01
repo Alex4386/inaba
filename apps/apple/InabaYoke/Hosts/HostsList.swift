@@ -7,6 +7,7 @@ import SwiftUI
 struct HostsList: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openThread) private var openThread
     @Binding var selectedID: String
     @Binding var selected: Inaba_V1_Host?
     let reload: Int
@@ -90,7 +91,7 @@ struct HostsList: View {
                         Task { await load() }
                     }, onOpenThread: { id in
                         settingsFor = nil
-                        Pusher.shared.opened = ThreadLink("/hosts/\(h.id)/threads/\(id)")
+                        openThread(h.id, id)
                     })
                 }
             }

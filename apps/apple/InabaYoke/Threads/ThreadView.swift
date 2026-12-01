@@ -34,9 +34,10 @@ struct ThreadTitle: View {
 
 /// One thread: its conversation, followed live, and the composer to answer it, with its changes, files, git and
 /// settings beside it (ConversationScreen). onOpen shows another thread (a fork, /clear's new one) and onEnded
-/// leaves an ended one; without onOpen, it goes the way a tapped notification does.
+/// leaves an ended one; without onOpen, the window opens it as if picked.
 struct ThreadView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openThread) private var openThread
     let host: Inaba_V1_Host
     let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
@@ -55,8 +56,8 @@ struct ThreadView: View {
         .task(id: thread.id) {
             let c = Conversation(host: host, thread: thread, workspace: workspace)
             let hostID = host.id
-            c.open = { [onOpen] id in
-                if let onOpen { onOpen(id) } else { Pusher.shared.opened = ThreadLink("/hosts/\(hostID)/threads/\(id)") }
+            c.open = { [onOpen, openThread] id in
+                if let onOpen { onOpen(id) } else { openThread(hostID, id) }
             }
             // shortcut: without onEnded, an ended thread is only popped off a stack; on iPad it stays shown until another is picked.
             c.ended = { [onEnded, dismiss] in
