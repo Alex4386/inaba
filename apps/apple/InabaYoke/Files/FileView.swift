@@ -35,6 +35,8 @@ struct FileView: View {
     /// Where this view's copy for the share sheet goes, one a view so reading again replaces it.
     @State private var shareFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     @State private var saveError: String?
+    @State private var deleting: DeletedEntry?
+    @State private var problem: String?
 
     private var preview: FileText.Preview? { FileText.preview(path) }
     private var dirty: Bool { draft != nil && draft != text }
@@ -73,6 +75,11 @@ struct FileView: View {
             } message: {
                 Text(verbatim: saveError ?? "")
             }
+            // Once the file is deleted there is nothing left to show here.
+            .deleteConfirmation($deleting, host: host, threadID: threadID) { failed in
+                if let failed { problem = failed } else { draft = nil; dismiss() }
+            }
+            .problemAlert($problem)
             .navigationDestination(item: $linked) { p in
                 FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
             }
@@ -203,6 +210,11 @@ struct FileView: View {
         }
         ToolbarItem(placement: .secondaryAction) {
             CopyPathButton(path: path)
+        }
+        if !readOnly {
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Delete…", systemImage: "trash", role: .destructive) { deleting = DeletedEntry(path: path, folder: false) }
+            }
         }
         if let shared {
             ToolbarItem(placement: .secondaryAction) {

@@ -7803,6 +7803,34 @@
         }
       }
     },
+    "Delete…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除…"
+          }
+        }
+      }
+    },
     "Delivered": {
       "localizations": {
         "ja": {
@@ -24543,6 +24571,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "此檔案為 %@；此處只讀取不超過 1 MiB 的檔案。"
+          }
+        }
+      }
+    },
+    "The file is deleted for good, not moved to the trash. This can't be undone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルはゴミ箱に移動されず、完全に削除されます。この操作は元に戻せません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일이 휴지통으로 가지 않고 영구히 삭제됩니다. 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件将被永久删除，不会移到回收站。此操作无法撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案將被永久刪除，不會移到資源回收筒。此動作無法復原。"
+          }
+        }
+      }
+    },
+    "The folder and everything in it are deleted for good, not moved to the trash. This can't be undone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダーとその中のすべての項目は、ゴミ箱に移動されず完全に削除されます。この操作は元に戻せません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더와 그 안의 모든 항목이 휴지통으로 가지 않고 영구히 삭제됩니다. 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹及其中的所有内容将被永久删除，不会移到回收站。此操作无法撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料夾及其中的所有內容將被永久刪除，不會移到資源回收筒。此動作無法復原。"
           }
         }
       }

@@ -56,6 +56,11 @@ final class FileRecents {
         paths.insert(path, at: 0)
         if paths.count > 8 { paths.removeLast() }
     }
+
+    /// Leaves out a path deleted or renamed, and what was under it.
+    func forget(_ path: String) {
+        paths.removeAll { $0 == path || $0.hasPrefix(path + "/") }
+    }
 }
 
 /// One folder of the thread's folder: its folders, then its files. The top one also lists the files opened lately.
@@ -73,6 +78,9 @@ struct FolderView: View {
     @State private var newName = ""
     /// A file just made, opened as VS Code does.
     @State private var made: String?
+    /// The file or folder being renamed; its new name is typed in newName.
+    @State private var renaming: String?
+    @State private var deleting: DeletedEntry?
 
     var body: some View {
         List {
@@ -121,6 +129,16 @@ struct FolderView: View {
             Button("Create") { Task { await create(c) } }
             Button("Cancel", role: .cancel) {}
         }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { p in
+            TextField("Name", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Rename") { Task { await rename(p) } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .deleteConfirmation($deleting, host: host, threadID: threadID) { problem in
+            if let problem { error = problem } else { Task { await load() } }
+        }
         .navigationDestination(item: $made) { p in
             FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
         }
@@ -154,7 +172,14 @@ struct FolderView: View {
                 Image(systemName: e.folder ? "folder.fill" : "doc").foregroundStyle(e.folder ? Color.accentColor : .secondary)
             }
         }
-        .contextMenu { actions(in: e.folder ? full : path, copying: full) }
+        .contextMenu {
+            actions(in: e.folder ? full : path, copying: full)
+            if !readOnly {
+                Divider()
+                Button("Rename…", systemImage: "pencil") { (renaming, newName) = (full, e.name) }
+                Button("Delete…", systemImage: "trash", role: .destructive) { deleting = DeletedEntry(path: full, folder: e.folder) }
+            }
+        }
     }
 
     /// A row's menu and the toolbar's, as VS Code's file tree has: making a file or folder in a folder, reading this one again, copying a path.
@@ -183,6 +208,21 @@ struct FolderView: View {
         }
     }
 
+    /// Renames a file or folder of this folder, never over another; a name already there, or any failure, shows below the list.
+    private func rename(_ from: String) async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, name != (from as NSString).lastPathComponent, let files = session.inaba?.host(host.id).files else { return }
+        var req = Inaba_V1_RenameFileRequest()
+        (req.threadID, req.path, req.newPath) = (threadID, from, path.isEmpty ? name : "\(path)/\(name)")
+        switch await files.renameFile(request: req).result {
+        case .success:
+            recents?.forget(from)
+            await load()
+        case .failure(let e):
+            error = Problem.describe(e)
+        }
+    }
+
     private func load() async {
         guard let files = session.inaba?.host(host.id).files else { return }
         var req = Inaba_V1_ListFolderRequest()
@@ -200,6 +240,53 @@ struct FolderView: View {
 struct NewEntry {
     let parent: String
     let folder: Bool
+}
+
+/// A file or folder of the thread's folder waiting for a yes to be deleted.
+struct DeletedEntry {
+    let path: String
+    let folder: Bool
+}
+
+extension View {
+    /// Asks before deleting a file or folder for good, naming it, then deletes it; done gets why it could not be, or nil once it is gone.
+    func deleteConfirmation(_ entry: Binding<DeletedEntry?>, host: Inaba_V1_Host, threadID: String, done: @escaping (String?) -> Void) -> some View {
+        modifier(DeleteConfirmation(entry: entry, host: host, threadID: threadID, done: done))
+    }
+}
+
+private struct DeleteConfirmation: ViewModifier {
+    @Environment(Session.self) private var session
+    @Environment(FileRecents.self) private var recents: FileRecents?
+    @Binding var entry: DeletedEntry?
+    let host: Inaba_V1_Host
+    let threadID: String
+    let done: (String?) -> Void
+    private var name: String { ((entry?.path ?? "") as NSString).lastPathComponent }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(Text("Delete \(name)?"), isPresented: Binding(get: { entry != nil }, set: { if !$0 { entry = nil } }), titleVisibility: .visible, presenting: entry) { e in
+            Button("Delete", role: .destructive) { Task { await delete(e) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { e in
+            e.folder
+                ? Text("The folder and everything in it are deleted for good, not moved to the trash. This can't be undone.")
+                : Text("The file is deleted for good, not moved to the trash. This can't be undone.")
+        }
+    }
+
+    private func delete(_ e: DeletedEntry) async {
+        guard let files = session.inaba?.host(host.id).files else { return }
+        var req = Inaba_V1_DeleteFileRequest()
+        (req.threadID, req.path) = (threadID, e.path)
+        switch await files.deleteFile(request: req).result {
+        case .success:
+            recents?.forget(e.path)
+            done(nil)
+        case .failure(let err):
+            done(Problem.describe(err))
+        }
+    }
 }
 
 struct CopyPathButton: View {
