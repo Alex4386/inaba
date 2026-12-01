@@ -65,7 +65,9 @@ final class Session {
     /// The name this device's API token is listed by in the web UI. iOS gives apps the model, not the
     /// name the person gave the device, so the day it was made tells two iPhones apart.
     static var device: String {
-        String(localized: "yoke on \(UIDevice.current.model), \(Date.now.formatted(date: .abbreviated, time: .omitted))")
+        // On a Mac, UIDevice says iPad: yoke runs there as the iPad app does.
+        let model = ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : UIDevice.current.model
+        return String(localized: "yoke on \(model), \(Date.now.formatted(date: .abbreviated, time: .omitted))")
     }
 
     /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.

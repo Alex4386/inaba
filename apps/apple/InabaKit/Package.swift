@@ -7,8 +7,8 @@ import PackageDescription
 
 let package = Package(
     name: "InabaKit",
-    // macOS: the Makefile's MACOS_MIN, as InabaClient is built for. iOS: InabaYoke's deployment target.
-    platforms: [.macOS(.v15), .iOS(.v18)],
+    // macOS: the Makefile's MACOS_MIN, as InabaClient is built for. iOS and Mac Catalyst: InabaYoke's deployment target.
+    platforms: [.macOS(.v15), .iOS(.v18), .macCatalyst(.v18)],
     products: [
         .library(name: "InabaProto", targets: ["InabaProto"]),
         .library(name: "InabaAPI", targets: ["InabaAPI"]),
