@@ -71,23 +71,11 @@ struct ProfileView: View {
     }
 
     private func pick(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
-              let jpeg = Self.square(image, side: 256).jpegData(compressionQuality: 0.85) else {
+        guard let data = try? await item.loadTransferable(type: Data.self), let avatar = Picture.dataURL(data) else {
             problem = String(localized: "That photo could not be read.")
             return
         }
-        await update { $0.avatar = "data:image/jpeg;base64," + jpeg.base64EncodedString() }
-    }
-
-    /// The middle of the picture, as a square of side points, as the web UI crops it.
-    static func square(_ image: UIImage, side: CGFloat) -> UIImage {
-        let scale = max(side / image.size.width, side / image.size.height)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
-        }
+        await update { $0.avatar = avatar }
     }
 
     private func update(_ change: (inout Inaba_V1_UpdateProfileRequest) -> Void) async {
