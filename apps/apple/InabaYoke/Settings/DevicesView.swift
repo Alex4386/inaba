@@ -1,0 +1,125 @@
+import InabaAPI
+import SwiftUI
+
+/// Every device of the account that gets notifications: browsers and apps, to test or remove.
+struct DevicesView: View {
+    @Environment(Session.self) private var session
+    @State private var devices: [Inaba_V1_PushDevice]?
+    @State private var error = ""
+    @State private var removing: Inaba_V1_PushDevice?
+    @State private var problem: String?
+    @State private var sent: String?
+
+    /// The id the server gave this device, as Pusher keeps it.
+    private var thisDevice: String? { UserDefaults.standard.string(forKey: "pushDevice") }
+
+    var body: some View {
+        List {
+            ForEach(devices ?? [], id: \.id) { d in
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(verbatim: d.label.isEmpty ? String(localized: "Browser") : d.label)
+                            if d.id == thisDevice { Text("This Device").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Group {
+                            if d.hasLastUsedAt {
+                                Text("\(Self.platform(d.platform)) · Last used \(d.lastUsedAt.date.formatted(.relative(presentation: .named)))")
+                            } else {
+                                Text("\(Self.platform(d.platform)) · Never used")
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: Self.symbol(d.platform))
+                }
+                .accessibilityElement(children: .combine)
+                .swipeActions(edge: .leading) {
+                    Button("Send Test", systemImage: "paperplane") { Task { await test(d) } }.tint(.accentColor)
+                }
+                .swipeActions {
+                    Button("Remove", systemImage: "trash", role: .destructive) { removing = d }
+                }
+                .contextMenu {
+                    Button("Send Test", systemImage: "paperplane") { Task { await test(d) } }
+                    Button("Remove", systemImage: "trash", role: .destructive) { removing = d }
+                }
+            }
+        }
+        .overlay {
+            if let devices, devices.isEmpty {
+                ContentUnavailableView("No Devices", systemImage: "bell.slash", description: Text("Turn on notifications in yoke or in the web UI to get them on a device."))
+            } else {
+                LoadingOverlay(loaded: devices != nil, error: error, retry: load)
+            }
+        }
+        .navigationTitle("Devices")
+        .refreshable { await load() }
+        .task { await load() }
+        .confirmationDialog(Text(verbatim: removing?.label ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { d in
+            Button("Remove Device", role: .destructive) { Task { await remove(d) } }
+        } message: { d in
+            d.id == thisDevice
+                ? Text("This device gets no notifications until yoke opens again.")
+                : Text("It will get no more notifications until it is turned on there again.")
+        }
+        .alert("Test Sent", isPresented: Binding(get: { sent != nil }, set: { if !$0 { sent = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text("A test notification is on its way to \(sent ?? "").")
+        }
+        .problemAlert($problem)
+    }
+
+    static func platform(_ p: Inaba_V1_PushPlatform) -> String {
+        switch p {
+        case .apns: String(localized: "Apple")
+        case .fcm: String(localized: "Android")
+        default: String(localized: "Web")
+        }
+    }
+
+    static func symbol(_ p: Inaba_V1_PushPlatform) -> String {
+        switch p {
+        case .apns: "apple.logo"
+        case .fcm: "candybarphone"
+        default: "globe"
+        }
+    }
+
+    private func load() async {
+        guard let inaba = session.inaba else { return }
+        do {
+            devices = try await inaba.notifications.listDevices(request: Inaba_V1_ListDevicesRequest()).value().devices
+            error = ""
+        } catch {
+            self.error = Problem.describe(error)
+        }
+    }
+
+    private func test(_ d: Inaba_V1_PushDevice) async {
+        guard let inaba = session.inaba else { return }
+        var req = Inaba_V1_TestDeviceRequest()
+        req.id = d.id
+        do {
+            _ = try await inaba.notifications.testDevice(request: req).value()
+            sent = d.label
+            await load()
+        } catch {
+            problem = Problem.describe(error)
+        }
+    }
+
+    private func remove(_ d: Inaba_V1_PushDevice) async {
+        guard let inaba = session.inaba else { return }
+        var req = Inaba_V1_DeleteDeviceRequest()
+        req.id = d.id
+        do {
+            _ = try await inaba.notifications.deleteDevice(request: req).value()
+            devices?.removeAll { $0.id == d.id }
+        } catch {
+            problem = Problem.describe(error)
+        }
+    }
+}

@@ -2,9 +2,95 @@ import InabaAPI
 import SwiftUI
 
 /// The signed-in person's own settings: profile, security, tokens, sessions, notifications, language.
-/// Owned by the Account work; Account links here.
+/// Pushed inside a NavigationStack (Account's).
 struct SettingsView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.openURL) private var openURL
+    @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
+
     var body: some View {
-        ContentUnavailableView("Settings", systemImage: "gearshape")
+        Form {
+            if let user = session.user {
+                Section {
+                    NavigationLink { ProfileView() } label: { ProfileHeader(user: user) }
+                }
+                Section {
+                    if !user.oidc {
+                        NavigationLink { PasswordView() } label: { Label("Password", systemImage: "key") }
+                        NavigationLink { TwoStepView() } label: {
+                            LabeledContent {
+                                Text(user.totp ? "On" : "Off")
+                            } label: {
+                                Label("Two-Step Sign-In", systemImage: "lock.shield")
+                            }
+                        }
+                    }
+                    NavigationLink { PasskeysView() } label: { Label("Passkeys", systemImage: "person.badge.key") }
+                    NavigationLink { SessionsView() } label: { Label("Signed-In Browsers", systemImage: "macbook.and.iphone") }
+                    NavigationLink { TokensView() } label: { Label("API Tokens", systemImage: "key.horizontal") }
+                } header: {
+                    Text("Security")
+                } footer: {
+                    if user.oidc { Text("This account signs in through your identity provider, which keeps its password and second step.") }
+                }
+            }
+            Section("Notifications") {
+                NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone.gen3") }
+                NavigationLink { ChannelsView() } label: { Label("Channels", systemImage: "bell.badge") }
+                NavigationLink { MutedView() } label: { Label("Muted", systemImage: "bell.slash") }
+            }
+            Section {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    LabeledContent {
+                        Text(verbatim: Locale.current.localizedString(forIdentifier: AgentLanguageSetting.interface) ?? AgentLanguageSetting.interface)
+                    } label: {
+                        Label("Language", systemImage: "globe")
+                    }
+                }
+                .foregroundStyle(.primary)
+                Picker(selection: $agentLanguage) {
+                    Text("Same as yoke").tag("interface")
+                    Text("Whatever I Write In").tag("auto")
+                    ForEach(AgentLanguage.languages, id: \.tag) { Text(verbatim: $0.name).tag($0.tag) }
+                } label: {
+                    Label("Agent Language", systemImage: "character.bubble")
+                }
+            } header: {
+                Text("Language")
+            } footer: {
+                Text("yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+            }
+        }
+        .navigationTitle("Settings")
+        .task { await session.refreshUser() }
+    }
+}
+
+/// The account as others see it: picture, name, sign-in name, and whether it is an administrator.
+struct ProfileHeader: View {
+    let user: Inaba_V1_User
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Avatar(user: user, size: 56)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: user.displayName.isEmpty ? user.name : user.displayName).font(.headline)
+                HStack(spacing: 6) {
+                    Text(verbatim: "@\(user.name)").font(.subheadline).foregroundStyle(.secondary)
+                    if user.admin {
+                        Text("Admin")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(.tint.opacity(0.15), in: .capsule)
+                            .foregroundStyle(.tint)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
