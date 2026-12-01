@@ -7,19 +7,16 @@ extension EnvironmentValues {
     @Entry var findQuery = ""
 }
 
-/// Markdown, inline only (emphasis, links, code), with what is being found marked.
-func inlineMarkdown(_ text: String, find: String) -> AttributedString {
-    let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-    var a = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+/// Text with what is being found marked.
+func marked(_ text: AttributedString, find: String) -> AttributedString {
+    var a = text
     mark(&a, find)
     return a
 }
 
 /// Plain text with what is being found marked.
 func plain(_ text: String, find: String) -> AttributedString {
-    var a = AttributedString(text)
-    mark(&a, find)
-    return a
+    marked(AttributedString(text), find: find)
 }
 
 private func mark(_ a: inout AttributedString, _ query: String) {
@@ -43,10 +40,11 @@ struct MarkdownText: View {
 
 struct MarkdownBlocksView: View {
     let blocks: [MarkdownBlock]
+    var spacing: CGFloat = 10
     @Environment(\.findQuery) private var find
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 view(block)
             }
@@ -57,11 +55,11 @@ struct MarkdownBlocksView: View {
     @ViewBuilder private func view(_ block: MarkdownBlock) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(inlineMarkdown(text, find: find))
+            Text(marked(text, find: find))
                 .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : level == 3 ? .headline : .subheadline.bold())
                 .accessibilityAddTraits(.isHeader)
         case .paragraph(let text):
-            Text(inlineMarkdown(text, find: find))
+            Text(marked(text, find: find))
         case .code(let language, let code):
             CodeBlock(language: language, code: code)
         case .quote(let inner):
@@ -74,21 +72,20 @@ struct MarkdownBlocksView: View {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: item.marker).monospacedDigit().foregroundStyle(.secondary)
-                        Text(inlineMarkdown(item.text, find: find))
+                        MarkdownBlocksView(blocks: item.blocks, spacing: 4)
                     }
-                    .padding(.leading, CGFloat(item.depth) * 16)
                 }
             }
         case .table(let header, let rows):
             ScrollView(.horizontal) {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                     GridRow {
-                        ForEach(Array(header.enumerated()), id: \.offset) { _, cell in Text(inlineMarkdown(cell, find: find)).bold() }
+                        ForEach(Array(header.enumerated()), id: \.offset) { _, cell in Text(marked(cell, find: find)).bold() }
                     }
                     Divider()
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         GridRow {
-                            ForEach(Array(row.enumerated()), id: \.offset) { _, cell in Text(inlineMarkdown(cell, find: find)) }
+                            ForEach(Array(row.enumerated()), id: \.offset) { _, cell in Text(marked(cell, find: find)) }
                         }
                     }
                 }

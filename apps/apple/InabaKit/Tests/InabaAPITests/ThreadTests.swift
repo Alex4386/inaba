@@ -270,40 +270,114 @@ final class FormSchemaTests: XCTestCase {
 }
 
 final class MarkdownBlocksTests: XCTestCase {
+    /// The blocks with their text only, the inline marks taken off, to compare the cutting alone.
+    private func cut(_ md: String) -> [MarkdownBlock] {
+        func strip(_ t: AttributedString) -> AttributedString { AttributedString(String(t.characters)) }
+        func strip(_ blocks: [MarkdownBlock]) -> [MarkdownBlock] {
+            blocks.map { b in
+                switch b {
+                case .heading(let l, let t): .heading(level: l, text: strip(t))
+                case .paragraph(let t): .paragraph(strip(t))
+                case .quote(let inner): .quote(strip(inner))
+                case .list(let items): .list(items.map { .init(marker: $0.marker, blocks: strip($0.blocks)) })
+                case .table(let h, let rows): .table(header: h.map(strip), rows: rows.map { $0.map(strip) })
+                case .code, .rule: b
+                }
+            }
+        }
+        return strip(MarkdownBlock.parse(md))
+    }
+
     func testBlocksAreCutAsGitHubDoes() {
         let md = """
         # Title
         Some *text*
         on two lines
 
+        Setext
+        ===
+
         ```swift
         let a = 1
+
+        ```
+        ```swift title="a.swift"
+        b
         ```
         - one
           more
         - [x] done
-        1. first
+        - [ ] todo
 
         > quoted
         > **bold**
+        >
+        > > deeper
 
         | a | b |
         |---|:-:|
         | 1 | 2 \\| 3 |
         | 4 |
-        ---
+        ***
         ```
         open
         """
-        XCTAssertEqual(MarkdownBlock.parse(md), [
+        XCTAssertEqual(cut(md), [
             .heading(level: 1, text: "Title"),
-            .paragraph("Some *text*\non two lines"),
-            .code(language: "swift", code: "let a = 1"),
-            .list([.init(marker: "•", depth: 0, text: "one\nmore"), .init(marker: "☑", depth: 0, text: "done"), .init(marker: "1.", depth: 0, text: "first")]),
-            .quote([.paragraph("quoted\n**bold**")]),
+            // A soft break reads as a space, as on the web.
+            .paragraph("Some text on two lines"),
+            .heading(level: 1, text: "Setext"),
+            .code(language: "swift", code: "let a = 1\n"),
+            .code(language: "swift", code: "b"),
+            .list([
+                .init(marker: "•", blocks: [.paragraph("one more")]),
+                .init(marker: "☑", blocks: [.paragraph("done")]),
+                .init(marker: "☐", blocks: [.paragraph("todo")]),
+            ]),
+            .quote([.paragraph("quoted bold"), .quote([.paragraph("deeper")])]),
             .table(header: ["a", "b"], rows: [["1", "2 | 3"], ["4", ""]]),
             .rule,
             .code(language: "", code: "open"),
         ])
+    }
+
+    func testListsNestAndKeepTheirNumbersAndBlocks() {
+        let md = """
+        3. first
+           - inner
+             1. deepest
+        4. second
+
+           more of it
+
+           ```
+           code
+           ```
+        """
+        XCTAssertEqual(cut(md), [
+            .list([
+                .init(marker: "3.", blocks: [
+                    .paragraph("first"),
+                    .list([.init(marker: "•", blocks: [.paragraph("inner"), .list([.init(marker: "1.", blocks: [.paragraph("deepest")])])])]),
+                ]),
+                .init(marker: "4.", blocks: [.paragraph("second"), .paragraph("more of it"), .code(language: "", code: "code")]),
+            ]),
+        ])
+    }
+
+    func testEdges() {
+        XCTAssertEqual(cut(""), [])
+        XCTAssertEqual(cut("plain"), [.paragraph("plain")])
+        // A line ending in two spaces breaks there.
+        XCTAssertEqual(cut("a  \nb"), [.paragraph("a\nb")])
+        // A box with nothing after it is text, not a task.
+        XCTAssertEqual(cut("- [x]"), [.list([.init(marker: "•", blocks: [.paragraph("[x]")])])])
+    }
+
+    func testInlineMarksStayOnTheText() {
+        guard case .paragraph(let p) = MarkdownBlock.parse("**bold** and [docs](docs/a.md)").first else { return XCTFail() }
+        XCTAssertEqual(p.runs.compactMap(\.inlinePresentationIntent), [.stronglyEmphasized])
+        // Links keep where they lead, for the view to open.
+        XCTAssertEqual(p.runs.compactMap(\.link).map(\.relativeString), ["docs/a.md"])
     }
 }
