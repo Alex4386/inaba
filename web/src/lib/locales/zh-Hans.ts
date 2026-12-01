@@ -345,7 +345,7 @@ export const zhHans: Record<MessageKey, string> = {
   "thread.inTerminal": "在终端中运行",
   "thread.notStarted": "未开始",
   "thread.end": "结束对话",
-  "thread.info": "运行位置",
+  "thread.info": "信息",
   "drive.take": "接管",
   "uiFont.title": "界面字体",
   "uiFont.help": "用于代码以外的所有内容，仅在此浏览器中生效。Pretendard 随 inaba 附带。",

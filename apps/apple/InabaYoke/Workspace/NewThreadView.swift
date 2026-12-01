@@ -202,7 +202,7 @@ struct NewThreadView: View {
         ToolbarItemGroup(placement: .secondaryAction) {
             Button("Import a Session…", systemImage: "clock.arrow.circlepath") { importing = true }
                 .disabled(provider?.structured != true || project == nil)
-            Button("Where It Runs", systemImage: "info.circle") { info = true }
+            Button("Info", systemImage: "info.circle") { info = true }
                 .disabled(project == nil)
         }
     }
@@ -464,7 +464,7 @@ struct WhereCard: View {
                     LabeledContent("Branch") { Text("Not a git repository") }
                 }
             }
-            .navigationTitle("Where It Runs")
+            .navigationTitle("Info")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

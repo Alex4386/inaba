@@ -345,7 +345,7 @@ export const zhHant: Record<MessageKey, string> = {
   "thread.inTerminal": "在終端機中",
   "thread.notStarted": "尚未開始",
   "thread.end": "結束對話",
-  "thread.info": "執行位置",
+  "thread.info": "資訊",
   "drive.take": "接手控制",
   "uiFont.title": "介面字型",
   "uiFont.help": "在此瀏覽器中用於程式碼以外的所有內容。Pretendard 隨附於 inaba。",

@@ -345,7 +345,7 @@ export const ja: Record<MessageKey, string> = {
   "thread.inTerminal": "ターミナルで実行中",
   "thread.notStarted": "未開始",
   "thread.end": "スレッドを終了",
-  "thread.info": "実行場所",
+  "thread.info": "情報",
   "drive.take": "操作権を引き継ぐ",
   "uiFont.title": "インターフェースのフォント",
   "uiFont.help": "コード以外のすべてに使われます。このブラウザにのみ適用されます。Pretendard は inaba に同梱されています。",

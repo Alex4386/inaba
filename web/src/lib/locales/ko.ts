@@ -349,7 +349,7 @@ export const ko: Record<MessageKey, string> = {
   "thread.inTerminal": "터미널에서 실행 중",
   "thread.notStarted": "시작 전",
   "thread.end": "스레드 종료",
-  "thread.info": "실행 위치",
+  "thread.info": "정보",
   "drive.take": "제어권 가져오기",
   "uiFont.title": "인터페이스 글꼴",
   "uiFont.help": "코드를 제외한 모든 곳에 쓰입니다. 이 브라우저에만 적용됩니다. Pretendard는 inaba에 포함되어 있습니다.",

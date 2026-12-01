@@ -347,7 +347,7 @@ export const en = {
   "thread.inTerminal": "In the terminal",
   "thread.notStarted": "Not started",
   "thread.end": "End thread",
-  "thread.info": "Where it runs",
+  "thread.info": "Info",
   "drive.take": "Take over",
   "uiFont.title": "Interface font",
   "uiFont.help": "Used for everything but code, in this browser. Pretendard comes with inaba.",

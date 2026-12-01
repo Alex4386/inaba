@@ -69,7 +69,7 @@ struct ThreadMenu: View {
                 Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
             }
             if let conversation {
-                Button("Where It Runs", systemImage: "info.circle") { openPanel(.info) }
+                Button("Info", systemImage: "info.circle") { openPanel(.info) }
                 if conversation.git?.repository == true {
                     Button("Git", systemImage: "arrow.triangle.branch") { openPanel(.git) }
                 }
