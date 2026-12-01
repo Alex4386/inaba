@@ -31,6 +31,7 @@ struct DiffFileHeader: View {
         .buttonStyle(.plain)
         .background(.bar)
         .accessibilityValue(folded ? Text("Collapsed") : Text("Expanded"))
+        .accessibilityAddTraits(.isHeader)
         .contextMenu {
             Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = file.path }
         }
@@ -81,38 +82,50 @@ struct DiffBody: View {
         }
     }
 
+    /// The widest line number's digits; once a body, as a long file has many rows.
     private var digits: Int {
-        let top = file.hunks.flatMap(\.lines).map { max($0.old ?? 0, $0.new ?? 0) }.max() ?? 0
+        let top = file.hunks.lazy.flatMap(\.lines).map { max($0.old ?? 0, $0.new ?? 0) }.max() ?? 0
         return String(top).count
     }
 
-    private var lines: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(file.hunks.enumerated()), id: \.offset) { _, hunk in
-                Text(verbatim: hunk.header)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(wrap || split ? nil : 1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.blue.opacity(0.1))
-                if split {
-                    ForEach(Array(hunk.sideBySide.enumerated()), id: \.offset) { _, row in
-                        HStack(alignment: .top, spacing: 0) {
-                            DiffLineRow(line: row.old, side: .old, digits: digits, wrap: true)
-                            Divider()
-                            DiffLineRow(line: row.new, side: .new, digits: digits, wrap: true)
-                        }
-                    }
-                } else {
-                    ForEach(Array(hunk.lines.enumerated()), id: \.offset) { _, line in
-                        DiffLineRow(line: line, side: .both, digits: digits, wrap: wrap)
-                    }
-                }
+    // Wrapped, the rows are built as they scroll near; unwrapped they scroll sideways together, so all are laid
+    // out for the widest.
+    @ViewBuilder private var lines: some View {
+        let digits = self.digits
+        Group {
+            if split || wrap {
+                LazyVStack(alignment: .leading, spacing: 0) { rows(digits) }
+            } else {
+                VStack(alignment: .leading, spacing: 0) { rows(digits) }
             }
         }
         .font(.footnote.monospaced())
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    @ViewBuilder private func rows(_ digits: Int) -> some View {
+        ForEach(Array(file.hunks.enumerated()), id: \.offset) { _, hunk in
+            Text(verbatim: hunk.header)
+                .foregroundStyle(.secondary)
+                .lineLimit(wrap || split ? nil : 1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.blue.opacity(0.1))
+            if split {
+                ForEach(Array(hunk.sideBySide.enumerated()), id: \.offset) { _, row in
+                    HStack(alignment: .top, spacing: 0) {
+                        DiffLineRow(line: row.old, side: .old, digits: digits, wrap: true)
+                        Divider()
+                        DiffLineRow(line: row.new, side: .new, digits: digits, wrap: true)
+                    }
+                }
+            } else {
+                ForEach(Array(hunk.lines.enumerated()), id: \.offset) { _, line in
+                    DiffLineRow(line: line, side: .both, digits: digits, wrap: wrap)
+                }
+            }
+        }
     }
 
     private func note(_ text: Text) -> some View {

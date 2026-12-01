@@ -7,6 +7,7 @@ import SwiftUI
 /// Every changed file in one scroll, each folding on its own, with committing, branches and the remote in the toolbar.
 struct ChangesView: View {
     @Environment(Session.self) private var session
+    @Environment(Conversation.self) private var conversation: Conversation?
     @Environment(\.horizontalSizeClass) private var sizeClass
     let host: Inaba_V1_Host
     let threadID: String
@@ -54,12 +55,14 @@ struct ChangesView: View {
         .navigationTitle(repo?.status?.branch ?? String(localized: "Changes"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            if repo == nil { repo = GitRepo(host: host, threadID: threadID, inaba: session.inaba) }
+            if repo == nil { repo = GitRepo(host: host, threadID: threadID, inaba: session.inaba, conversation: conversation) }
         }
         .task(id: "\(reload) \(refreshes) \(repo == nil)") { await repo?.load() }
         .task(id: "\(shownScope) \(ignoreWhitespace) \(refreshes) \(signature)") { await loadDiff() }
-        .onChange(of: shownScope) { (diff, folded) = (nil, []) }
-        .onChange(of: ignoreWhitespace) { diff = nil }
+        // The inspector keeps this view when another turn's changes are opened in it: show that turn.
+        .onChange(of: to) { scope = nil }
+        .onChange(of: shownScope) { (diff, diffError, folded) = (nil, "", []) }
+        .onChange(of: ignoreWhitespace) { (diff, diffError) = (nil, "") }
     }
 
     /// What the status says changed, so a status read again with the same files reads the diff no more.
@@ -135,7 +138,10 @@ struct ChangesView: View {
                     }
                 }
             }
-            .refreshable { refreshes += 1 }
+            .refreshable {
+                await repo.load()
+                await loadDiff()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { viewOptions(proxy) }
             }
@@ -261,7 +267,10 @@ struct ChangesView: View {
         if let turn { (req.from, req.to) = (turn.before, turn.after) }
         switch await git.getDiff(request: req).result {
         case .success(let r):
-            diff = (Diff.parse(r.diff), r.truncated)
+            // A large diff takes a while to parse; not on the main actor.
+            let files = await Task.detached { Diff.parse(r.diff) }.value
+            guard !Task.isCancelled else { return }
+            diff = (files, r.truncated)
             diffError = ""
         case .failure(let e):
             if !Task.isCancelled { diffError = Problem.describe(e) }
@@ -272,9 +281,12 @@ struct ChangesView: View {
 /// Branches, fetch, pull, push, commit and pull requests for a thread's folder.
 struct GitView: View {
     @Environment(Session.self) private var session
+    @Environment(Conversation.self) private var conversation: Conversation?
     let host: Inaba_V1_Host
     let threadID: String
     var readOnly = false
+    /// Bumped when a turn starts or ends, to read the status again.
+    var reload = 0
     @State private var repo: GitRepo?
 
     var body: some View {
@@ -296,8 +308,8 @@ struct GitView: View {
             }
         }
         .navigationTitle("Git")
-        .task {
-            if repo == nil { repo = GitRepo(host: host, threadID: threadID, inaba: session.inaba) }
+        .task(id: reload) {
+            if repo == nil { repo = GitRepo(host: host, threadID: threadID, inaba: session.inaba, conversation: conversation) }
             await repo?.load()
         }
     }

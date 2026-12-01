@@ -18,6 +18,9 @@ final class GitRepo {
     /// The action running, so its control spins and the rest wait.
     private(set) var busy: Action?
     var notice: Notice?
+    private var onStatus: ((Inaba_V1_GitStatus) -> Void)?
+    /// Counts statuses an action answered with, so a read started before one does not put the older status back.
+    private var taken = 0
 
     enum Action { case fetch, pull, push, commit, commitPush, checkout, pullRequest, restore }
 
@@ -28,8 +31,12 @@ final class GitRepo {
         var action: (label: LocalizedStringKey, run: () -> Void)?
     }
 
-    init(host: Inaba_V1_Host, threadID: String, inaba: Inaba?) {
+    /// With the open thread's conversation, its header follows the statuses read and answered here.
+    init(host: Inaba_V1_Host, threadID: String, inaba: Inaba?, conversation: Conversation? = nil) {
         (self.host, self.threadID, self.inaba) = (host, threadID, inaba)
+        if let conversation, conversation.id == threadID, conversation.host.id == host.id {
+            onStatus = { [weak conversation] in conversation?.gitRead($0) }
+        }
     }
 
     private var git: Inaba_V1_GitServiceClient? { inaba?.host(host.id).git }
@@ -42,9 +49,13 @@ final class GitRepo {
         guard let git else { return }
         var req = Inaba_V1_GetGitStatusRequest()
         req.threadID = threadID
+        let before = taken
         switch await git.getStatus(request: req).result {
         case .success(let s):
-            status = s
+            if taken == before {
+                status = s
+                onStatus?(s)
+            }
             error = ""
         case .failure(let e): error = Problem.describe(e)
         }
@@ -58,7 +69,9 @@ final class GitRepo {
 
     private func take(_ s: Inaba_V1_GitStatus) async {
         let branchChanged = s.branch != status?.branch
+        taken += 1
         status = s
+        onStatus?(s)
         if branchChanged {
             var b = Inaba_V1_ListBranchesRequest()
             b.threadID = threadID
@@ -181,10 +194,11 @@ struct GitNoticeBanner: View {
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: n.id) {
+                // Here rather than on appear, so a notice replacing one still shown is said too.
+                AccessibilityNotification.Announcement(n.text).post()
                 try? await Task.sleep(for: .seconds(n.action == nil ? 4 : 15))
                 if notice?.id == n.id { withAnimation { notice = nil } }
             }
-            .onAppear { AccessibilityNotification.Announcement(n.text).post() }
         }
     }
 }

@@ -102,7 +102,9 @@ struct CommitSheet: View {
                 }
                 Section {
                     button("Commit", action: .commit, push: false)
+                        .keyboardShortcut(.return, modifiers: .command)
                     button("Commit & Push", action: .commitPush, push: true)
+                        .keyboardShortcut(.return, modifiers: [.command, .shift])
                 }
             }
             .navigationTitle("Commit")
@@ -111,6 +113,11 @@ struct CommitSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .onAppear { focused = true }
+            // The view behind has its own, but the sheet covers it: a failure is said here.
+            .safeAreaInset(edge: .bottom) {
+                GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
+            }
+            .animation(.default, value: repo.notice?.id)
         }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(repo.busy != nil)
@@ -184,6 +191,11 @@ struct PullRequestSheet: View {
                     }
                 }
             }
+            // The view behind has its own, but the sheet covers it: a failure is said here.
+            .safeAreaInset(edge: .bottom) {
+                GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
+            }
+            .animation(.default, value: repo.notice?.id)
         }
         .interactiveDismissDisabled(repo.busy != nil)
     }

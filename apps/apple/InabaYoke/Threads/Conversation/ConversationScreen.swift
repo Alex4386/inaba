@@ -112,7 +112,7 @@ struct ConversationScreen: View {
                     .keyboardShortcut("g", modifiers: .command)
                     .disabled(total == 0)
             }
-            GitStatusBadge(host: conversation.host, threadID: conversation.id, reload: conversation.gitReads) {
+            GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
                 panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
             }
             Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
@@ -164,7 +164,7 @@ struct ConversationScreen: View {
         switch panel {
         case .changes(let from, let to):
             ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, reload: conversation.gitReads)
-        case .git: GitView(host: host, threadID: conversation.id)
+        case .git: GitView(host: host, threadID: conversation.id, reload: conversation.gitReads)
         case .files: FilesView(host: host, threadID: conversation.id)
         case .info: ThreadInfoView()
         case nil: EmptyView()

@@ -295,6 +295,11 @@ final class Conversation {
         gitReads += 1
     }
 
+    /// A status a git view just read or an action answered with, so the header shows it without reading again.
+    func gitRead(_ status: Inaba_V1_GitStatus) {
+        if status != git { git = status }
+    }
+
     func rename(_ title: String) async {
         await workspace.rename(thread, to: title, report: report)
         await refresh()
