@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, PencilIcon, RefreshCwIcon, RegexIcon, SearchIcon, Trash2Icon, WholeWordIcon, XIcon } from "lucide-react";
-import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, type ReactNode, type Ref, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ConfirmDialog } from "@/components/dialogs";
 import type { HostLink } from "@/api";
@@ -168,6 +168,11 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   const [renaming, setRenaming] = useState<string>();
   // A file or folder waiting for a yes to be deleted.
   const [deleting, setDeleting] = useState<{ path: string; folder: boolean }>();
+  // What the delete dialog names, kept while it closes after deleting is cleared.
+  const [deleteShown, setDeleteShown] = useState(deleting);
+  if (deleting && deleting !== deleteShown) setDeleteShown(deleting);
+  // The rename field, which the unsaved-edits dialog hands the focus to as it closes.
+  const nameInput = useRef<HTMLInputElement>(null);
   // Open files with unsaved edits under path are lost once it moves, as they reopen from the new path: that is asked first.
   const startRename = (path: string) => {
     const go = () => setRenaming(path);
@@ -249,7 +254,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
       return (
         <Fragment key={path}>
           {path === renaming ? (
-            <NameEntry folder={e.folder} name={e.name} label={t("files.newName")} style={pad} onSubmit={rename} onCancel={() => setRenaming(undefined)} />
+            <NameEntry inputRef={nameInput} folder={e.folder} name={e.name} label={t("files.newName")} style={pad} onSubmit={rename} onCancel={() => setRenaming(undefined)} />
           ) : (
             <button
               type="button"
@@ -466,6 +471,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
         cancel={t("files.keepEditing")}
         confirm={t("files.discardConfirm")}
         destructive
+        finalFocus={() => nameInput.current ?? true}
         onConfirm={() => {
           leaving?.();
           setLeaving(undefined);
@@ -474,8 +480,8 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
       <ConfirmDialog
         open={deleting !== undefined}
         onClose={() => setDeleting(undefined)}
-        title={t("files.deleteTitle", { name: deleting?.path.split("/").at(-1) ?? "" })}
-        description={deleting?.folder ? t("files.deleteFolderHelp") : t("files.deleteFileHelp")}
+        title={t("files.deleteTitle", { name: deleteShown?.path.split("/").at(-1) ?? "" })}
+        description={deleteShown?.folder ? t("files.deleteFolderHelp") : t("files.deleteFileHelp")}
         cancel={t("project.keep")}
         confirm={t("files.deleteConfirm")}
         destructive
@@ -508,7 +514,7 @@ export function movedPath(path: string, from: string, to?: string) {
 const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
 
 /** A name typed in the tree, for a new file or folder where it goes or over one being renamed: Enter or leaving takes it, Escape lets it go. */
-function NameEntry({ folder, name: was = "", label, style, onSubmit, onCancel }: { folder: boolean; /** The name being renamed, if any. */ name?: string; label: string; style: { paddingLeft: number }; /** Takes the name; false when that failed, to leave the name to fix. */ onSubmit: (name: string) => Promise<boolean>; onCancel: () => void }) {
+function NameEntry({ inputRef, folder, name: was = "", label, style, onSubmit, onCancel }: { inputRef?: Ref<HTMLInputElement>; folder: boolean; /** The name being renamed, if any. */ name?: string; label: string; style: { paddingLeft: number }; /** Takes the name; false when that failed, to leave the name to fix. */ onSubmit: (name: string) => Promise<boolean>; onCancel: () => void }) {
   const [name, setName] = useState(was);
   const busy = useRef(false);
   const submit = () => {
@@ -523,6 +529,7 @@ function NameEntry({ folder, name: was = "", label, style, onSubmit, onCancel }:
       <span className="size-4 shrink-0" />
       {folder ? <FolderIcon className="text-muted-foreground size-4 shrink-0" /> : <FileIcon className="text-muted-foreground size-4 shrink-0" />}
       <input
+        ref={inputRef}
         autoFocus
         value={name}
         // A file's name is selected up to its extension, as VS Code does.

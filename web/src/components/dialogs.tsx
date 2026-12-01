@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type ComponentProps, type FormEvent, type ReactNode, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import {
   AlertDialog,
@@ -46,6 +46,7 @@ export function ConfirmDialog({
   cancel,
   confirm,
   destructive,
+  finalFocus,
   onConfirm,
 }: {
   open: boolean;
@@ -55,13 +56,15 @@ export function ConfirmDialog({
   cancel: string;
   confirm: string;
   destructive?: boolean;
+  /** Where the focus goes once closed, when not back where it came from. */
+  finalFocus?: ComponentProps<typeof AlertDialogContent>["finalFocus"];
   /** May return a promise; the dialog stays open, busy, until it settles. */
   onConfirm: () => unknown;
 }) {
   const [busy, setBusy] = useState(false);
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
