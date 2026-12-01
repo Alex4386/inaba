@@ -149,6 +149,26 @@ func TestStartRefusesABadConfigAndSaysWhenSignedOut(t *testing.T) {
 	}
 }
 
+// A host the server no longer takes stops as signed out, and says from where.
+func TestAHostRemovedFromItsServerIsSignedOut(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer srv.Close()
+	dir := testdir.New(t)
+	cfg := &inabav1.EmbedConfig{}
+	if err := proto.Unmarshal(config_(t, dir), cfg); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Server, cfg.Token = srv.URL, "inaba_host_x"
+	l := &Lib{}
+	if err := l.Start(mustMarshal(cfg)); err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, l, inabav1.EmbedState_EMBED_STATE_FAILED)
+	if want := "This Mac was removed from " + strings.TrimPrefix(srv.URL, "http://") + " or its sign-in was revoked."; !st.SignedOut || st.Error != want {
+		t.Fatalf("status: %v, want the error %q", st, want)
+	}
+}
+
 // fakeServer approves a sign-in on its second poll.
 type fakeServer struct {
 	inabav1connect.UnimplementedHostServiceHandler

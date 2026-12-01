@@ -110,9 +110,31 @@ func (a *accessTokens) get(ctx context.Context) (string, error) {
 		return a.token, nil
 	}
 	res, err := HostService(a.creds.Server).RefreshHostToken(ctx, &inabav1.RefreshHostTokenRequest{RefreshToken: a.creds.RefreshToken})
+	if connect.CodeOf(err) == connect.CodeUnauthenticated {
+		return "", ErrSignedOut
+	}
 	if err != nil {
 		return "", err
 	}
 	a.token, a.expires = res.AccessToken, res.ExpiresAt.AsTime()
 	return a.token, nil
+}
+
+// forget drops the access token the server refused, so the next get buys another.
+func (a *accessTokens) forget() bool {
+	a.token = ""
+	return true
+}
+
+// staticToken is a host secret given as it is, which nothing can renew.
+type staticToken string
+
+func (t staticToken) get(context.Context) (string, error) { return string(t), nil }
+func (staticToken) forget() bool                          { return false }
+
+// tokenSource is what a host connects with: a static token, or access tokens bought with its sign-in.
+type tokenSource interface {
+	get(context.Context) (string, error)
+	// forget drops a token the server refused, answering whether another can be had.
+	forget() bool
 }

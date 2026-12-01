@@ -5,20 +5,25 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/config"
 	"github.com/Alex4386/inaba/internal/control"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/testdir"
+	"github.com/Alex4386/inaba/internal/tunnel"
 )
 
 func options(t *testing.T) Options {
@@ -116,6 +121,75 @@ func TestRunWithoutASignInSaysSo(t *testing.T) {
 	o.Listen = ""
 	if err := Run(context.Background(), o); !errors.Is(err, ErrNotSignedIn) {
 		t.Fatalf("error: %v", err)
+	}
+}
+
+// signedOutServer refuses every host's tunnel, and refreshes a sign-in only `good` times.
+type signedOutServer struct {
+	inabav1connect.UnimplementedHostServiceHandler
+	good, refreshes atomic.Int32
+}
+
+func (f *signedOutServer) RefreshHostToken(context.Context, *inabav1.RefreshHostTokenRequest) (*inabav1.RefreshHostTokenResponse, error) {
+	if f.refreshes.Add(1) > f.good.Load() {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "unknown refresh token")
+	}
+	return &inabav1.RefreshHostTokenResponse{AccessToken: "access", ExpiresAt: timestamppb.New(time.Now().Add(time.Hour))}, nil
+}
+
+func (f *signedOutServer) start(t *testing.T) string {
+	t.Helper()
+	server := connect.NewServer()
+	inabav1connect.RegisterHostServiceHandler(server, f)
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	mux.HandleFunc(tunnel.Path, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func runSignedOut(t *testing.T, o Options) error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- Run(context.Background(), o) }()
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrSignedOut) || !strings.Contains(err.Error(), "inaba login --server "+o.Server) {
+			t.Fatalf("stopped with %v", err)
+		}
+		return err
+	case <-time.After(20 * time.Second):
+		t.Fatal("a signed-out host kept trying")
+		return nil
+	}
+}
+
+// A host the server no longer takes stops and says to sign in again, instead of knocking forever:
+// a static token refused, or a sign-in whose refresh is refused once its access token was.
+func TestASignedOutHostStops(t *testing.T) {
+	f := &signedOutServer{}
+	url := f.start(t)
+
+	static := options(t)
+	static.Server, static.Token = url, "inaba_host_x"
+	runSignedOut(t, static)
+	if f.refreshes.Load() != 0 {
+		t.Fatal("a static token was refreshed")
+	}
+
+	// The access token it had is refused: it is dropped and bought again, which the server refuses.
+	f.good.Store(1)
+	signedIn := options(t)
+	signedIn.Server = url
+	if err := SaveCredentials(signedIn.DataPath, &Credentials{Server: url, HostID: "h", RefreshToken: "refresh"}); err != nil {
+		t.Fatal(err)
+	}
+	runSignedOut(t, signedIn)
+	if f.refreshes.Load() != 2 {
+		t.Fatalf("refreshed %d times, want 2", f.refreshes.Load())
 	}
 }
 

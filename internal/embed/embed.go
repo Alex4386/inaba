@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -166,6 +167,14 @@ func (l *Lib) Start(config_ []byte) error {
 			switch {
 			case errors.Is(err, hostrun.ErrRestart):
 				s.State = inabav1.EmbedState_EMBED_STATE_RESTART
+			case errors.Is(err, hostrun.ErrSignedOut):
+				// Stopped as one never signed in is, so the app asks to sign in again.
+				server := s.Server
+				if u, err := url.Parse(server); err == nil && u.Host != "" {
+					server = u.Host
+				}
+				s.State, s.SignedOut = inabav1.EmbedState_EMBED_STATE_FAILED, true
+				s.Error = "This Mac was removed from " + server + " or its sign-in was revoked."
 			case err != nil:
 				s.State, s.Error, s.SignedOut = inabav1.EmbedState_EMBED_STATE_FAILED, err.Error(), errors.Is(err, hostrun.ErrNotSignedIn)
 				if s.SignedOut {

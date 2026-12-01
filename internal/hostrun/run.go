@@ -37,6 +37,10 @@ var ErrRestart = errors.New("the host stopped to be started again")
 // ErrNotSignedIn is Run's error when it has neither a token nor a saved sign-in.
 var ErrNotSignedIn = errors.New("this machine is not signed in: run inaba login --server URL first")
 
+// ErrSignedOut is Run's error once the server refuses the host's sign-in for good: it stops
+// rather than knock forever. Run wraps it with the command that signs it in again.
+var ErrSignedOut = errors.New("this host was removed from the server or its sign-in was revoked")
+
 // ServerURL is server as Options.Server takes it, from the address given (rules.ServerURL); empty
 // stays empty, for the saved sign-in's. The CLI and the app read it with this before they run, so
 // both take the same values, and the same as yoke.
@@ -82,7 +86,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	serverURL := o.Server
 	// A static token connects as it is; otherwise the sign-in from `inaba login` buys access tokens.
-	tokens := func(context.Context) (string, error) { return o.Token, nil }
+	var tokens tokenSource = staticToken(o.Token)
 	if o.Token == "" && (serverURL != "" || o.Listen == "") {
 		creds, err := LoadCredentials(o.DataPath)
 		if errors.Is(err, os.ErrNotExist) {
@@ -92,7 +96,7 @@ func Run(ctx context.Context, o Options) error {
 			return fmt.Errorf("sign-in %s: %w", CredentialsPath(o.DataPath), err)
 		}
 		serverURL = cmp.Or(serverURL, creds.Server)
-		tokens = (&accessTokens{creds: creds}).get
+		tokens = &accessTokens{creds: creds}
 	}
 	// First, before the database or any module is touched: a second host on the same data
 	// would otherwise start modules that clear what the running one's are using. The lock is
@@ -157,8 +161,13 @@ func Run(ctx context.Context, o Options) error {
 			}
 		}()
 	}
+	signedOut := make(chan error, 1)
 	if serverURL != "" {
-		go keepConnected(ctx, serverURL, tokens, handler, o.Connected)
+		go func() {
+			if errors.Is(keepConnected(ctx, serverURL, tokens, handler, o.Connected), ErrSignedOut) {
+				signedOut <- fmt.Errorf("%w: run inaba login --server %s to sign it in again", ErrSignedOut, serverURL)
+			}
+		}()
 	}
 	// Now that agents can be started with their tools, turns a restart cut short go on.
 	h.ResumeTurns()
@@ -167,6 +176,8 @@ func Run(ctx context.Context, o Options) error {
 		return nil
 	case <-h.Restarts():
 		return ErrRestart
+	case err := <-signedOut:
+		return err
 	}
 }
 
@@ -209,13 +220,21 @@ func isLoopback(host string) bool {
 }
 
 // keepConnected keeps the host attached to the server, reconnecting when the link drops,
-// until ctx ends.
-func keepConnected(ctx context.Context, serverURL string, tokens func(context.Context) (string, error), handler http.Handler, connected func(bool)) {
+// until ctx ends, with nil, or the server refuses the host's sign-in for good, with ErrSignedOut.
+func keepConnected(ctx context.Context, serverURL string, tokens tokenSource, handler http.Handler, connected func(bool)) error {
 	for ctx.Err() == nil {
 		var l net.Listener
-		token, err := tokens(ctx)
+		token, err := tokens.get(ctx)
 		if err == nil {
 			l, err = tunnel.Dial(ctx, serverURL, token)
+		}
+		// A refused access token is bought again on the next try, where a refused sign-in says so;
+		// a static token cannot be renewed.
+		if errors.Is(err, tunnel.ErrUnauthorized) && !tokens.forget() {
+			err = ErrSignedOut
+		}
+		if errors.Is(err, ErrSignedOut) {
+			return err
 		}
 		if err == nil {
 			slog.Info("connected to the server", "server", serverURL)
@@ -232,7 +251,7 @@ func keepConnected(ctx context.Context, serverURL string, tokens func(context.Co
 			}
 		}
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 		wait := 3 * time.Second
 		if errors.Is(err, tunnel.ErrInUse) {
@@ -245,4 +264,5 @@ func keepConnected(ctx context.Context, serverURL string, tokens func(context.Co
 		case <-ctx.Done():
 		}
 	}
+	return nil
 }
