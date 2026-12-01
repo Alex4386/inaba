@@ -280,6 +280,7 @@ struct NewThreadView: View {
                 (turn.threadID, turn.text, turn.attachments) = (thread.id, message, attachments)
                 _ = try await service.threads.startTurn(request: turn).value()
             }
+            Task { await Pusher.shared.ask() }
             onCreated(thread)
         } catch {
             problem = Problem.describe(error)

@@ -34,6 +34,8 @@ struct AccountView: View {
                     Button("Turn On in Settings") {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     }
+                } else if pusher.state == .notAsked {
+                    Button("Turn On") { Task { await pusher.ask() } }
                 } else if pusher.state == .off {
                     Button("Turn On") { Task { await pusher.update(for: session.inaba) } }
                 } else if case .failed = pusher.state {
@@ -75,7 +77,7 @@ struct AccountView: View {
     @ViewBuilder private var notificationState: some View {
         switch pusher.state {
         case .on: Text("On")
-        case .denied, .off: Text("Off")
+        case .notAsked, .denied, .off: Text("Off")
         case .notOffered: Text("Not Offered")
         case .failed: Text("Not Working").foregroundStyle(.red)
         case .unknown: ProgressView()

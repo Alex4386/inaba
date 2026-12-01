@@ -4,9 +4,9 @@ import InabaPush
 import UIKit
 import UserNotifications
 
-/// Notifications for yoke: when the server forwards them (push.relay.enable), yoke asks for
-/// permission, gets its APNs token, has its relay (YokePushRelay in Info.plist) turn the token into a
-/// handle bound to that server's key, and gives the server the handle and its own public key. Each
+/// Notifications for yoke: when the server forwards them (push.relay.enable), and once allowed (asked
+/// the first time a thread is started or a message sent, when they mean something), yoke gets its APNs
+/// token, has its relay (YokePushRelay in Info.plist) turn the token into a handle bound to that server's key, and gives the server the handle and its own public key. Each
 /// launch does it again, as handles expire. What arrives is sealed; the extension opens it.
 @MainActor @Observable
 final class Pusher: NSObject {
@@ -14,7 +14,8 @@ final class Pusher: NSObject {
     /// The Keychain group the app and its notification extension share the key in.
     static let group = "group.me.alex4386.inaba.yoke"
 
-    enum State: Equatable { case unknown, notOffered, denied, off, on, failed(String) }
+    /// notAsked: offered, but the person has not been asked for permission yet.
+    enum State: Equatable { case unknown, notOffered, notAsked, denied, off, on, failed(String) }
     private(set) var state = State.unknown
 
     /// The relay this build of the app pushes through: whoever builds it sets their own.
@@ -31,7 +32,7 @@ final class Pusher: NSObject {
     private var inaba: Inaba?
     private var serverKey = ""
 
-    /// Registers for the signed-in server, if it forwards notifications; asks for permission the first time.
+    /// Registers for the signed-in server, if it forwards notifications and they are allowed; never asks.
     func update(for inaba: Inaba?) async {
         self.inaba = inaba
         guard let inaba else { return }
@@ -51,8 +52,18 @@ final class Pusher: NSObject {
             return
         }
         serverKey = config.relayKey
-        let center = UNUserNotificationCenter.current()
-        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .notDetermined: state = .notAsked
+        case .denied: state = .denied
+        default: UIApplication.shared.registerForRemoteNotifications()
+        }
+    }
+
+    /// Asks for permission if it has not been asked yet, and registers once it is given: when a thread is
+    /// started or a message sent, as that is when "tell me when the agent needs me" means something, or Turn On.
+    func ask() async {
+        guard state == .notAsked else { return }
+        guard (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) == true else {
             state = .denied
             return
         }
