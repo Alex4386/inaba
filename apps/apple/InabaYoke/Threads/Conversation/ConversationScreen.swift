@@ -42,6 +42,7 @@ struct ConversationScreen: View {
     var parent: OpenPanel? = nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var panel: Panel?
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
@@ -68,7 +69,7 @@ struct ConversationScreen: View {
             .navigationTitle(Text(verbatim: conversation.name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .modifier(FindField(conversation: conversation, finding: $finding, always: sizeClass != .compact))
+            .modifier(FindField(conversation: conversation, finding: $finding, always: sizeClass != .compact && conversation.thread.mode != .terminal))
             .inspector(isPresented: Binding(get: { panel != nil }, set: { if !$0 { panel = nil } })) {
                 NavigationStack {
                     panelContent
@@ -87,6 +88,12 @@ struct ConversationScreen: View {
                 }
                 .problemAlert(conversation)
                 .inspectorColumnWidth(min: 320, ideal: 440)
+            }
+            .confirmationDialog("Open this thread in the terminal?", isPresented: $conversation.confirmingTerminal, titleVisibility: .visible) {
+                Button("Open in Terminal") { Task { await conversation.setMode(.terminal) } }
+                Button("Stay in Chat", role: .cancel) {}
+            } message: {
+                Text("The agent restarts on the same conversation. Anything only its current process holds, such as MCP servers started during this session, is lost. Chat controls stay off until you switch back.")
             }
             .sheet(isPresented: $settings) { ThreadSettingsView() }
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
@@ -111,7 +118,7 @@ struct ConversationScreen: View {
             // The Find menu follows the main conversation: a side chat does not set them at all, as which of two
             // scene values wins is not defined.
             .background {
-                if parent == nil {
+                if parent == nil, conversation.thread.mode != .terminal {
                     Color.clear
                         .focusedSceneValue(\.findInConversation) { finding = true }
                         .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
@@ -123,7 +130,13 @@ struct ConversationScreen: View {
 
     @ViewBuilder private var content: some View {
         if conversation.thread.mode == .terminal {
-            ContentUnavailableView("In the Terminal", systemImage: "terminal", description: Text("This thread runs in its agent's terminal, which Inaba Yoke does not show yet."))
+            if conversation.switching {
+                // Its end, as the host closes it for the switch, is no exit to report.
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ThreadTerminal(terminals: conversation.terminals, threadID: conversation.id) { conversation.terminalExited = true }
+                    .id(conversation.terminalRun)
+            }
         } else {
             Transcript()
                 .composerBar { Composer() }
@@ -131,7 +144,8 @@ struct ConversationScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) { header }
+        // Light on the terminal's dark screen, which the bar floats over.
+        ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
         ToolbarItemGroup(placement: .primaryAction) {
             if finding {
                 let total = conversation.findHits.reduce(0) { $0 + $1.count }
@@ -145,13 +159,19 @@ struct ConversationScreen: View {
                 Button("Next Match", systemImage: "chevron.down") { conversation.findStep(1) }
                     .disabled(total == 0)
             }
+            if conversation.thread.mode == .terminal, conversation.terminalExited, !conversation.switching {
+                Button("Restart", systemImage: "arrow.clockwise") { Task { await conversation.setMode(.terminal) } }
+            }
             // A side chat shares its thread's folder, whose badge is already in the main toolbar.
             if parent == nil {
                 GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
                     panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
                 }
             }
-            Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
+            // Nothing to find in a terminal, which is not the transcript.
+            if conversation.thread.mode != .terminal {
+                Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
+            }
             if sizeClass != .compact, parent == nil {
                 Button("Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
             }

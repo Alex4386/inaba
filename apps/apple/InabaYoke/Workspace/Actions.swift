@@ -76,6 +76,16 @@ struct ThreadMenu: View {
                 if conversation.filesModule {
                     Button("Files", systemImage: "folder") { openPanel(.files) }
                 }
+                if conversation.canSwitchMode {
+                    if thread.mode == .terminal {
+                        Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
+                            .disabled(conversation.busy || conversation.switching)
+                    } else {
+                        // Asks first: the agent restarts in its terminal.
+                        Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
+                            .disabled(conversation.busy || conversation.switching)
+                    }
+                }
             }
         }
         Section {

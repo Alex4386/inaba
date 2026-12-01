@@ -55,6 +55,13 @@ final class Conversation {
     var open: (String) -> Void = { _ in }
     /// Shows a side chat (/side) beside the conversation.
     var side: (Inaba_V1_Thread) -> Void = { _ in }
+    /// Moving between the chat and the agent's terminal; the terminal shown is started again with each run.
+    private(set) var switching = false
+    private(set) var terminalRun = 0
+    /// The terminal's process has exited, so it may be started again.
+    var terminalExited = false
+    /// Asking before the thread moves to its terminal, which restarts the agent.
+    var confirmingTerminal = false
 
     struct Sending: Identifiable {
         let id = UUID()
@@ -93,6 +100,9 @@ final class Conversation {
     var name: String { thread.title.isEmpty ? thread.provider : thread.title }
     var replaying: Bool { log.lastSeq < opened }
     var moreAbove: Bool { (first ?? 1) > 1 }
+    /// An agent can move between its chat and its own terminal; a plain terminal cannot.
+    var canSwitchMode: Bool { provider.map { $0.structured && $0.terminal } ?? false }
+    var terminals: Inaba_V1_TerminalServiceClient { inaba.host(host.id).terminals }
     func providerName(_ id: String) -> String {
         providers.first { $0.id == id }.map { $0.shownName } ?? id
     }
@@ -122,6 +132,23 @@ final class Conversation {
             loadError = Problem.describe(error)
             failures += 1
         }
+    }
+
+    /// Moves the thread to its terminal, or back to the chat; to the terminal again starts an exited one over.
+    func setMode(_ mode: Inaba_V1_ThreadMode) async {
+        guard !switching else { return }
+        switching = true
+        defer { switching = false }
+        var req = Inaba_V1_SetModeRequest()
+        (req.threadID, req.mode) = (id, mode)
+        do {
+            take(try await service.setMode(request: req).value())
+            terminalExited = false
+            terminalRun += 1
+        } catch {
+            problem = Problem.describe(error)
+        }
+        await refresh()
     }
 
     /// Reads the thread again until it is read, the wait growing, as without it the thread is only the list's copy.
@@ -156,6 +183,12 @@ final class Conversation {
         since.append(contentsOf: news)
         let status = thread.status
         thread = ThreadMeta.withEvents(thread, news)
+        // The terminal was started again, here or from another client: the one shown has ended. As the web does.
+        if news.contains(where: { $0.modeChanged.mode == .terminal }) {
+            terminalExited = false
+            terminalRun += 1
+        }
+        if thread.mode != .terminal { terminalExited = false }
         // What changed in the folder is worth another look whenever the thread comes to rest.
         if thread.status != status { Task { await loadGit() } }
         // Said to VoiceOver, which otherwise has to keep looking to notice.
