@@ -891,14 +891,13 @@ private struct Updates: View {
             .disabled(busy || !host.running)
             Text(busy ? "Working…" : said).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
-        .onAppear { if channel.isEmpty { channel = Self.channel(of: host.status.version) } }
+        // The host says which channel it runs, as the web reads it; one too old to say is offered releases.
+        .task(id: host.status.state == .running) {
+            guard channel.isEmpty, host.status.state == .running else { return }
+            let info = try? await host.rpc("/inaba.v1.SystemService/GetSystemInfo", Inaba_V1_GetSystemInfoRequest(), as: Inaba_V1_SystemInfo.self)
+            channel = info?.updateChannel.isEmpty == false ? info!.updateChannel : "release"
+        }
         .onChange(of: channel) { found = nil; said = "" }
-    }
-
-    /// The channel a version came from, as selfupdate.ChannelOf says; a build of one's own follows nightly.
-    static func channel(of v: String) -> String {
-        if v.hasPrefix("nightly-") || v.isEmpty || v.hasPrefix("0.0.0") || v.hasPrefix("(devel)") { return "nightly" }
-        return v.hasPrefix("v") && v.contains("-") ? "pre-release" : "release"
     }
 
     private func run(upgrade: Bool) {
