@@ -31,6 +31,13 @@ int32_t inaba_push_open(const uint8_t *key, size_t key_len, const uint8_t *seale
 // host sign in with it. Takes and answers UTF-8 text.
 int32_t inaba_server_url(const uint8_t *typed, size_t len, uint8_t **out, size_t *out_len);
 
+// The host's caps on a message's files (internal/rules): an AttachmentLimits.
+int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
+
+// Why a file of size bytes and this MIME type (UTF-8) cannot join the attachments held, their count
+// and bytes, by the host's caps: returns an AttachmentProblem, 0 when it can.
+int32_t inaba_attachment_problem(int64_t size, const uint8_t *mime_type, size_t len, int64_t held_count, int64_t held_bytes);
+
 #endif // LIBINABA_BUILDING
 
 #ifdef __cplusplus

@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/embed.proto.
  */
 export const file_inaba_v1_embed: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSLIAQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCBIYChBkZWZhdWx0X2RhdGFfZGlyGAggASgJEhAKCGF0dGFjaGVkGAkgASgIIkMKEUVtYmVkTG9naW5SZXF1ZXN0Eg4KBnNlcnZlchgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGRhdGFfZGlyGAMgASgJInwKCkVtYmVkTG9naW4SGAoQdmVyaWZpY2F0aW9uX3VyaRgBIAEoCRIRCgl1c2VyX2NvZGUYAiABKAkSGAoQaW50ZXJ2YWxfc2Vjb25kcxgDIAEoDRISCgpleHBpcmVzX2F0GAQgASgDEhMKC2RldmljZV9jb2RlGAUgASgJIkYKEEVtYmVkTG9naW5SZXN1bHQSDwoHcGVuZGluZxgBIAEoCBIRCglob3N0X25hbWUYAiABKAkSDgoGc2hhcmVkGAMgASgIIpwBCghFbWJlZExvZxINCgVsZXZlbBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEiwKBWF0dHJzGAMgAygLMh0uaW5hYmEudjEuRW1iZWRMb2cuQXR0cnNFbnRyeRIUCgx0aW1lX3VuaXhfbXMYBCABKAMaLAoKQXR0cnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh0KCkVtYmVkRXJyb3ISDwoHbWVzc2FnZRgBIAEoCSqJAQoKRW1iZWRTdGF0ZRIXChNFTUJFRF9TVEFURV9TVE9QUEVEEAASGAoURU1CRURfU1RBVEVfU1RBUlRJTkcQARIXChNFTUJFRF9TVEFURV9SVU5OSU5HEAISFgoSRU1CRURfU1RBVEVfRkFJTEVEEAMSFwoTRU1CRURfU1RBVEVfUkVTVEFSVBAEQosBCgxjb20uaW5hYmEudjFCCkVtYmVkUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z");
+  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSLIAQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCBIYChBkZWZhdWx0X2RhdGFfZGlyGAggASgJEhAKCGF0dGFjaGVkGAkgASgIIkMKEUVtYmVkTG9naW5SZXF1ZXN0Eg4KBnNlcnZlchgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGRhdGFfZGlyGAMgASgJInwKCkVtYmVkTG9naW4SGAoQdmVyaWZpY2F0aW9uX3VyaRgBIAEoCRIRCgl1c2VyX2NvZGUYAiABKAkSGAoQaW50ZXJ2YWxfc2Vjb25kcxgDIAEoDRISCgpleHBpcmVzX2F0GAQgASgDEhMKC2RldmljZV9jb2RlGAUgASgJIkYKEEVtYmVkTG9naW5SZXN1bHQSDwoHcGVuZGluZxgBIAEoCBIRCglob3N0X25hbWUYAiABKAkSDgoGc2hhcmVkGAMgASgIIpwBCghFbWJlZExvZxINCgVsZXZlbBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEiwKBWF0dHJzGAMgAygLMh0uaW5hYmEudjEuRW1iZWRMb2cuQXR0cnNFbnRyeRIUCgx0aW1lX3VuaXhfbXMYBCABKAMaLAoKQXR0cnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh0KCkVtYmVkRXJyb3ISDwoHbWVzc2FnZRgBIAEoCSJvChBBdHRhY2htZW50TGltaXRzEhEKCW1heF9jb3VudBgBIAEoDRIXCg9tYXhfaW1hZ2VfYnl0ZXMYAiABKAQSFgoObWF4X2ZpbGVfYnl0ZXMYAyABKAQSFwoPbWF4X3RvdGFsX2J5dGVzGAQgASgEKokBCgpFbWJlZFN0YXRlEhcKE0VNQkVEX1NUQVRFX1NUT1BQRUQQABIYChRFTUJFRF9TVEFURV9TVEFSVElORxABEhcKE0VNQkVEX1NUQVRFX1JVTk5JTkcQAhIWChJFTUJFRF9TVEFURV9GQUlMRUQQAxIXChNFTUJFRF9TVEFURV9SRVNUQVJUEAQq7QEKEUF0dGFjaG1lbnRQcm9ibGVtEiIKHkFUVEFDSE1FTlRfUFJPQkxFTV9VTlNQRUNJRklFRBAAEhwKGEFUVEFDSE1FTlRfUFJPQkxFTV9FTVBUWRABEh8KG0FUVEFDSE1FTlRfUFJPQkxFTV9UT09fTUFOWRACEiYKIkFUVEFDSE1FTlRfUFJPQkxFTV9JTUFHRV9UT09fTEFSR0UQAxIlCiFBVFRBQ0hNRU5UX1BST0JMRU1fRklMRV9UT09fTEFSR0UQBBImCiJBVFRBQ0hNRU5UX1BST0JMRU1fVE9UQUxfVE9PX0xBUkdFEAVCiwEKDGNvbS5pbmFiYS52MUIKRW1iZWRQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM");
 
 /**
  * How the host is to run: inaba_start's argument.
@@ -327,6 +327,43 @@ export const EmbedErrorSchema: GenMessage<EmbedError> = /*@__PURE__*/
   messageDesc(file_inaba_v1_embed, 6);
 
 /**
+ * The host's caps on a message's files (internal/rules), which the apps check as files are added:
+ * inaba_attachment_limits' answer.
+ *
+ * @generated from message inaba.v1.AttachmentLimits
+ */
+export type AttachmentLimits = Message<"inaba.v1.AttachmentLimits"> & {
+  /**
+   * @generated from field: uint32 max_count = 1;
+   */
+  maxCount: number;
+
+  /**
+   * @generated from field: uint64 max_image_bytes = 2;
+   */
+  maxImageBytes: bigint;
+
+  /**
+   * @generated from field: uint64 max_file_bytes = 3;
+   */
+  maxFileBytes: bigint;
+
+  /**
+   * All of a message's files together.
+   *
+   * @generated from field: uint64 max_total_bytes = 4;
+   */
+  maxTotalBytes: bigint;
+};
+
+/**
+ * Describes the message inaba.v1.AttachmentLimits.
+ * Use `create(AttachmentLimitsSchema)` to create a new message.
+ */
+export const AttachmentLimitsSchema: GenMessage<AttachmentLimits> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_embed, 7);
+
+/**
  * @generated from enum inaba.v1.EmbedState
  */
 export enum EmbedState {
@@ -370,4 +407,49 @@ export enum EmbedState {
  */
 export const EmbedStateSchema: GenEnum<EmbedState> = /*@__PURE__*/
   enumDesc(file_inaba_v1_embed, 0);
+
+/**
+ * Why a file cannot join a message's attachments: inaba_attachment_problem's answer.
+ *
+ * @generated from enum inaba.v1.AttachmentProblem
+ */
+export enum AttachmentProblem {
+  /**
+   * It can.
+   *
+   * @generated from enum value: ATTACHMENT_PROBLEM_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ATTACHMENT_PROBLEM_EMPTY = 1;
+   */
+  EMPTY = 1,
+
+  /**
+   * @generated from enum value: ATTACHMENT_PROBLEM_TOO_MANY = 2;
+   */
+  TOO_MANY = 2,
+
+  /**
+   * @generated from enum value: ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE = 3;
+   */
+  IMAGE_TOO_LARGE = 3,
+
+  /**
+   * @generated from enum value: ATTACHMENT_PROBLEM_FILE_TOO_LARGE = 4;
+   */
+  FILE_TOO_LARGE = 4,
+
+  /**
+   * @generated from enum value: ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE = 5;
+   */
+  TOTAL_TOO_LARGE = 5,
+}
+
+/**
+ * Describes the enum inaba.v1.AttachmentProblem.
+ */
+export const AttachmentProblemSchema: GenEnum<AttachmentProblem> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_embed, 1);
 

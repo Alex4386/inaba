@@ -160,8 +160,8 @@ struct QueueEditSheet: View {
     /// Checked against the same caps as the composer, counting what the message keeps.
     private func add(_ name: String, _ mime: String, _ data: Data) {
         let held = kept.map { queued.attachments[$0] } + added
-        if ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) != nil {
-            conversation.problem = String(localized: "\(name) cannot be attached: it is empty, too large, or one too many.")
+        if let problem = ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) {
+            conversation.problem = problem.message(name)
             return
         }
         var a = Inaba_V1_Attachment()

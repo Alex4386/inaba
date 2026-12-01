@@ -108,3 +108,24 @@ message EmbedError {
   // Empty when the call went well.
   string message = 1;
 }
+
+// The host's caps on a message's files (internal/rules), which the apps check as files are added:
+// inaba_attachment_limits' answer.
+message AttachmentLimits {
+  uint32 max_count = 1;
+  uint64 max_image_bytes = 2;
+  uint64 max_file_bytes = 3;
+  // All of a message's files together.
+  uint64 max_total_bytes = 4;
+}
+
+// Why a file cannot join a message's attachments: inaba_attachment_problem's answer.
+enum AttachmentProblem {
+  // It can.
+  ATTACHMENT_PROBLEM_UNSPECIFIED = 0;
+  ATTACHMENT_PROBLEM_EMPTY = 1;
+  ATTACHMENT_PROBLEM_TOO_MANY = 2;
+  ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE = 3;
+  ATTACHMENT_PROBLEM_FILE_TOO_LARGE = 4;
+  ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE = 5;
+}

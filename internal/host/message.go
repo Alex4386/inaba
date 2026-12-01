@@ -16,24 +16,19 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
-const (
-	maxAttachments     = 20
-	maxImageBytes      = 5 << 20
-	maxFileBytes       = 10 << 20
-	maxAttachmentBytes = 20 << 20
-)
-
-// mib names a cap in the errors, so they say the constants above and not their own copies.
+// mib names a cap in the errors, so they say the constants and not their own copies.
 func mib(bytes int) string { return strconv.Itoa(bytes>>20) + " MiB" }
 
-// checkAttachments reports why a message's attachments cannot be sent. kept are ones the
-// message already holds, checked when they came: they count toward the caps only.
+// checkAttachments reports why a message's attachments cannot be sent, by the caps the apps
+// check too (rules.AttachmentProblem). kept are ones the message already holds, checked when
+// they came: they count toward the caps only.
 func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error {
-	if len(kept)+len(attachments) > maxAttachments {
-		return connect.NewError(connect.CodeInvalidArgument, "a message takes at most "+strconv.Itoa(maxAttachments)+" attachments")
+	if len(kept)+len(attachments) > rules.MaxAttachments {
+		return connect.NewError(connect.CodeInvalidArgument, "a message takes at most "+strconv.Itoa(rules.MaxAttachments)+" attachments")
 	}
 	total := 0
 	for _, a := range kept {
@@ -53,26 +48,25 @@ func checkAttachments(cwd string, kept, attachments []*inabav1.Attachment) error
 				return connect.NewError(connect.CodeInvalidArgument, a.Path+" does not exist in the thread's folder")
 			}
 		case len(a.Data) > 0:
-			if isImage(a) {
-				if len(a.Data) > maxImageBytes {
-					return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(maxImageBytes))
-				}
-			} else if len(a.Data) > maxFileBytes {
-				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(maxFileBytes))
+			// The count is checked above, paths included.
+			switch rules.AttachmentProblem(len(a.Data), a.MimeType, 0, total) {
+			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE:
+				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(rules.MaxImageBytes))
+			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_FILE_TOO_LARGE:
+				return connect.NewError(connect.CodeInvalidArgument, a.Name+" is larger than "+mib(rules.MaxFileBytes))
+			case inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE:
+				return connect.NewError(connect.CodeInvalidArgument, "the attached files come to more than "+mib(rules.MaxAttachmentBytes))
 			}
 			total += len(a.Data)
 		default:
 			return connect.NewError(connect.CodeInvalidArgument, "an attachment needs a path or data")
 		}
 	}
-	if total > maxAttachmentBytes {
-		return connect.NewError(connect.CodeInvalidArgument, "the attached files come to more than "+mib(maxAttachmentBytes))
-	}
 	return nil
 }
 
 // isImage reports whether an attachment goes to the agent as an image rather than a file.
-func isImage(a *inabav1.Attachment) bool { return strings.HasPrefix(a.MimeType, "image/") }
+func isImage(a *inabav1.Attachment) bool { return rules.IsImage(a.MimeType) }
 
 // uploadsDir is where a thread's uploaded files go, relative to the thread's folder and
 // written with slashes on every system:

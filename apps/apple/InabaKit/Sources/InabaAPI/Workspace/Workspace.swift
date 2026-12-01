@@ -138,27 +138,6 @@ public func validBranchName(_ name: String) -> Bool {
         && name.range(of: #"\.\.|@\{|//|/\.|^[-./]|[./]$|\.lock$|\.lock/"#, options: .regularExpression) == nil
 }
 
-/// The host's caps on a message's files (internal/host/message.go), kept equal so a refusal shows before the upload.
-public enum AttachmentLimit: Equatable, Sendable {
-    case empty, tooMany, imageTooLarge, fileTooLarge, totalTooLarge
-
-    public static let maxCount = 20
-    public static let maxImageBytes = 5 << 20
-    public static let maxFileBytes = 10 << 20
-    public static let maxTotalBytes = 20 << 20
-    public static let maxPromptChars = 200_000
-
-    /// Why a file cannot join those held (their count and bytes), or nil when it can.
-    public static func problem(size: Int, image: Bool, heldCount: Int, heldBytes: Int) -> AttachmentLimit? {
-        if size == 0 { return .empty }
-        if heldCount >= maxCount { return .tooMany }
-        if image && size > maxImageBytes { return .imageTooLarge }
-        if !image && size > maxFileBytes { return .fileTooLarge }
-        if heldBytes + size > maxTotalBytes { return .totalTooLarge }
-        return nil
-    }
-}
-
 /// A web UI address in the app: …/hosts/{host}[/threads/{thread} | /projects/{project}[/threads]], the server's
 /// own or yoke's (me.alex4386.inaba://hosts/…).
 public struct WorkspaceRoute: Equatable, Sendable {

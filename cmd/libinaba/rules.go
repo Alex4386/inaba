@@ -8,10 +8,29 @@ package main
 */
 import "C"
 
-import "github.com/Alex4386/inaba/internal/rules"
+import (
+	"google.golang.org/protobuf/proto"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rules"
+)
 
 //export inaba_server_url
 func inaba_server_url(typed *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	s, err := rules.ServerURL(string(view(typed, n)))
 	return answer([]byte(s), err, out, outLen)
+}
+
+//export inaba_attachment_limits
+func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := proto.Marshal(&inabav1.AttachmentLimits{
+		MaxCount: rules.MaxAttachments, MaxImageBytes: rules.MaxImageBytes,
+		MaxFileBytes: rules.MaxFileBytes, MaxTotalBytes: rules.MaxAttachmentBytes,
+	})
+	return answer(b, err, out, outLen)
+}
+
+//export inaba_attachment_problem
+func inaba_attachment_problem(size C.int64_t, mimeType *C.uint8_t, n C.size_t, heldCount, heldBytes C.int64_t) C.int32_t {
+	return C.int32_t(rules.AttachmentProblem(int(size), string(view(mimeType, n)), int(heldCount), int(heldBytes)))
 }

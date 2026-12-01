@@ -24,6 +24,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -788,9 +789,9 @@ func TestQueuedMessageAttachmentsCanBeEdited(t *testing.T) {
 	for name, e := range map[string]*inabav1.QueuedAttachmentsEdit{
 		"bad index":       {Keep: []uint32{5}},
 		"kept twice":      {Keep: []uint32{0, 0}},
-		"too large":       {Add: []*inabav1.Attachment{png("big.png", maxImageBytes+1)}},
-		"over the total":  {Keep: []uint32{0}, Add: []*inabav1.Attachment{png("c.png", maxImageBytes), png("d.png", maxImageBytes), png("e.png", maxImageBytes), png("f.png", maxImageBytes)}},
-		"too many":        {Add: slices.Repeat([]*inabav1.Attachment{png("x.png", 1)}, maxAttachments+1)},
+		"too large":       {Add: []*inabav1.Attachment{png("big.png", rules.MaxImageBytes+1)}},
+		"over the total":  {Keep: []uint32{0}, Add: []*inabav1.Attachment{png("c.png", rules.MaxImageBytes), png("d.png", rules.MaxImageBytes), png("e.png", rules.MaxImageBytes), png("f.png", rules.MaxImageBytes)}},
+		"too many":        {Add: slices.Repeat([]*inabav1.Attachment{png("x.png", 1)}, rules.MaxAttachments+1)},
 		"emptied as well": {},
 	} {
 		text := "Q"

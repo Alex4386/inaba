@@ -26,7 +26,7 @@ export function parseBuiltin(message: string, available: readonly BuiltinCommand
   return command && { command, arg: text.slice(end).trim() };
 }
 
-// The host's caps (internal/host/message.go); kept equal so the error is shown here and not after the upload.
+// The host's caps (internal/rules/attachments.go); kept equal so the error is shown here and not after the upload.
 export const maxAttachments = 20;
 export const maxImageBytes = 5 << 20;
 export const maxFileBytes = 10 << 20;

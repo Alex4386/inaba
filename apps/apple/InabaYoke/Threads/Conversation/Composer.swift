@@ -358,14 +358,7 @@ struct Composer: View {
     private func accept(_ name: String, _ mime: String, _ data: Data) {
         let held = conversation.attachments
         if let problem = ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) {
-            let mib = { (n: Int) in "\(n >> 20) MiB" }
-            conversation.problem = switch problem {
-            case .empty: String(localized: "\(name) is empty.")
-            case .tooMany: String(localized: "A message takes at most \(ComposerInput.maxAttachments) attachments; \(name) was left out.")
-            case .imageTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxImageBytes)), the limit for an image.")
-            case .fileTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxFileBytes)), the limit for a file.")
-            case .totalTooLarge: String(localized: "\(name) would take the attachments past \(mib(ComposerInput.maxTotalBytes)) in total.")
-            }
+            conversation.problem = problem.message(name)
             return
         }
         var a = Inaba_V1_Attachment()
@@ -511,5 +504,21 @@ struct UsageMeter: View {
         guard let l = fullest else { return context }
         let limit = Text("\(l.name) limit \(Int((min(1, l.usedFraction) * 100).rounded()))% used")
         return usage.size > 0 ? context + Text(verbatim: ", ") + limit : limit
+    }
+}
+
+extension ComposerInput.Problem {
+    /// Why the file named was refused, with the host's caps in it, as the composer and a new thread say it.
+    func message(_ name: String) -> String {
+        let mib = { (n: Int) in "\(n >> 20) MiB" }
+        return switch self {
+        case .empty: String(localized: "\(name) is empty.")
+        case .tooMany: String(localized: "A message takes at most \(ComposerInput.maxAttachments) attachments; \(name) was left out.")
+        case .imageTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxImageBytes)), the limit for an image.")
+        case .fileTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxFileBytes)), the limit for a file.")
+        case .totalTooLarge: String(localized: "\(name) would take the attachments past \(mib(ComposerInput.maxTotalBytes)) in total.")
+        // One this build does not know yet.
+        case .unspecified, .UNRECOGNIZED: String(localized: "\(name) cannot be attached: it is empty, too large, or one too many.")
+        }
     }
 }

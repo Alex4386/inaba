@@ -233,7 +233,14 @@ final class ThreadTextTests: XCTestCase {
         XCTAssertEqual(ComposerInput.trigger(text), .file(query: "src/ma", start: text.firstIndex(of: "@")!))
         XCTAssertNil(ComposerInput.trigger("mail me@home"))
         XCTAssertEqual(ComposerInput.mentions("@a and @b and @a").map(\.path), ["a", "b"])
+        // The host's caps and rule, through libinaba.
+        XCTAssertEqual([ComposerInput.maxAttachments, ComposerInput.maxImageBytes, ComposerInput.maxFileBytes, ComposerInput.maxTotalBytes],
+                       [20, 5 << 20, 10 << 20, 20 << 20])
+        XCTAssertEqual(ComposerInput.problem(size: 0, mimeType: "image/png", heldCount: 0, heldBytes: 0), .empty)
+        XCTAssertEqual(ComposerInput.problem(size: 1, mimeType: "image/png", heldCount: 20, heldBytes: 0), .tooMany)
         XCTAssertEqual(ComposerInput.problem(size: 6 << 20, mimeType: "image/png", heldCount: 0, heldBytes: 0), .imageTooLarge)
+        XCTAssertNil(ComposerInput.problem(size: 6 << 20, mimeType: "text/plain", heldCount: 0, heldBytes: 0))
+        XCTAssertEqual(ComposerInput.problem(size: 11 << 20, mimeType: "", heldCount: 0, heldBytes: 0), .fileTooLarge)
         XCTAssertEqual(ComposerInput.problem(size: 6 << 20, mimeType: "text/plain", heldCount: 0, heldBytes: 15 << 20), .totalTooLarge)
         XCTAssertNil(ComposerInput.problem(size: 1, mimeType: "", heldCount: 19, heldBytes: 0))
     }

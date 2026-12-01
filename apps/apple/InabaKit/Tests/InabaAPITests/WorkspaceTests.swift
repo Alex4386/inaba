@@ -90,14 +90,6 @@ final class WorkspaceTests: XCTestCase {
         }
     }
 
-    func testAttachmentLimits() {
-        XCTAssertEqual(AttachmentLimit.problem(size: 0, image: true, heldCount: 0, heldBytes: 0), .empty)
-        XCTAssertEqual(AttachmentLimit.problem(size: 1, image: true, heldCount: 20, heldBytes: 0), .tooMany)
-        XCTAssertEqual(AttachmentLimit.problem(size: 6 << 20, image: true, heldCount: 0, heldBytes: 0), .imageTooLarge)
-        XCTAssertNil(AttachmentLimit.problem(size: 6 << 20, image: false, heldCount: 0, heldBytes: 0))
-        XCTAssertEqual(AttachmentLimit.problem(size: 6 << 20, image: false, heldCount: 1, heldBytes: 15 << 20), .totalTooLarge)
-    }
-
     func testRoutes() {
         let t = WorkspaceRoute(URL(string: "https://s.example/ui/hosts/h1/threads/t1")!)
         XCTAssertEqual(t?.host, "h1")

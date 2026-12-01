@@ -84,6 +84,66 @@ func (EmbedState) EnumDescriptor() ([]byte, []int) {
 	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{0}
 }
 
+// Why a file cannot join a message's attachments: inaba_attachment_problem's answer.
+type AttachmentProblem int32
+
+const (
+	// It can.
+	AttachmentProblem_ATTACHMENT_PROBLEM_UNSPECIFIED     AttachmentProblem = 0
+	AttachmentProblem_ATTACHMENT_PROBLEM_EMPTY           AttachmentProblem = 1
+	AttachmentProblem_ATTACHMENT_PROBLEM_TOO_MANY        AttachmentProblem = 2
+	AttachmentProblem_ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE AttachmentProblem = 3
+	AttachmentProblem_ATTACHMENT_PROBLEM_FILE_TOO_LARGE  AttachmentProblem = 4
+	AttachmentProblem_ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE AttachmentProblem = 5
+)
+
+// Enum value maps for AttachmentProblem.
+var (
+	AttachmentProblem_name = map[int32]string{
+		0: "ATTACHMENT_PROBLEM_UNSPECIFIED",
+		1: "ATTACHMENT_PROBLEM_EMPTY",
+		2: "ATTACHMENT_PROBLEM_TOO_MANY",
+		3: "ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE",
+		4: "ATTACHMENT_PROBLEM_FILE_TOO_LARGE",
+		5: "ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE",
+	}
+	AttachmentProblem_value = map[string]int32{
+		"ATTACHMENT_PROBLEM_UNSPECIFIED":     0,
+		"ATTACHMENT_PROBLEM_EMPTY":           1,
+		"ATTACHMENT_PROBLEM_TOO_MANY":        2,
+		"ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE": 3,
+		"ATTACHMENT_PROBLEM_FILE_TOO_LARGE":  4,
+		"ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE": 5,
+	}
+)
+
+func (x AttachmentProblem) Enum() *AttachmentProblem {
+	p := new(AttachmentProblem)
+	*p = x
+	return p
+}
+
+func (x AttachmentProblem) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AttachmentProblem) Descriptor() protoreflect.EnumDescriptor {
+	return file_inaba_v1_embed_proto_enumTypes[1].Descriptor()
+}
+
+func (AttachmentProblem) Type() protoreflect.EnumType {
+	return &file_inaba_v1_embed_proto_enumTypes[1]
+}
+
+func (x AttachmentProblem) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AttachmentProblem.Descriptor instead.
+func (AttachmentProblem) EnumDescriptor() ([]byte, []int) {
+	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{1}
+}
+
 // How the host is to run: inaba_start's argument.
 type EmbedConfig struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -631,6 +691,77 @@ func (x *EmbedError) GetMessage() string {
 	return ""
 }
 
+// The host's caps on a message's files (internal/rules), which the apps check as files are added:
+// inaba_attachment_limits' answer.
+type AttachmentLimits struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxCount      uint32                 `protobuf:"varint,1,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
+	MaxImageBytes uint64                 `protobuf:"varint,2,opt,name=max_image_bytes,json=maxImageBytes,proto3" json:"max_image_bytes,omitempty"`
+	MaxFileBytes  uint64                 `protobuf:"varint,3,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
+	// All of a message's files together.
+	MaxTotalBytes uint64 `protobuf:"varint,4,opt,name=max_total_bytes,json=maxTotalBytes,proto3" json:"max_total_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttachmentLimits) Reset() {
+	*x = AttachmentLimits{}
+	mi := &file_inaba_v1_embed_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttachmentLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttachmentLimits) ProtoMessage() {}
+
+func (x *AttachmentLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_embed_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttachmentLimits.ProtoReflect.Descriptor instead.
+func (*AttachmentLimits) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AttachmentLimits) GetMaxCount() uint32 {
+	if x != nil {
+		return x.MaxCount
+	}
+	return 0
+}
+
+func (x *AttachmentLimits) GetMaxImageBytes() uint64 {
+	if x != nil {
+		return x.MaxImageBytes
+	}
+	return 0
+}
+
+func (x *AttachmentLimits) GetMaxFileBytes() uint64 {
+	if x != nil {
+		return x.MaxFileBytes
+	}
+	return 0
+}
+
+func (x *AttachmentLimits) GetMaxTotalBytes() uint64 {
+	if x != nil {
+		return x.MaxTotalBytes
+	}
+	return 0
+}
+
 var File_inaba_v1_embed_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_embed_proto_rawDesc = "" +
@@ -685,14 +816,26 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"&\n" +
 	"\n" +
 	"EmbedError\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage*\x89\x01\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\"\xa5\x01\n" +
+	"\x10AttachmentLimits\x12\x1b\n" +
+	"\tmax_count\x18\x01 \x01(\rR\bmaxCount\x12&\n" +
+	"\x0fmax_image_bytes\x18\x02 \x01(\x04R\rmaxImageBytes\x12$\n" +
+	"\x0emax_file_bytes\x18\x03 \x01(\x04R\fmaxFileBytes\x12&\n" +
+	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes*\x89\x01\n" +
 	"\n" +
 	"EmbedState\x12\x17\n" +
 	"\x13EMBED_STATE_STOPPED\x10\x00\x12\x18\n" +
 	"\x14EMBED_STATE_STARTING\x10\x01\x12\x17\n" +
 	"\x13EMBED_STATE_RUNNING\x10\x02\x12\x16\n" +
 	"\x12EMBED_STATE_FAILED\x10\x03\x12\x17\n" +
-	"\x13EMBED_STATE_RESTART\x10\x04B\x8b\x01\n" +
+	"\x13EMBED_STATE_RESTART\x10\x04*\xed\x01\n" +
+	"\x11AttachmentProblem\x12\"\n" +
+	"\x1eATTACHMENT_PROBLEM_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18ATTACHMENT_PROBLEM_EMPTY\x10\x01\x12\x1f\n" +
+	"\x1bATTACHMENT_PROBLEM_TOO_MANY\x10\x02\x12&\n" +
+	"\"ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE\x10\x03\x12%\n" +
+	"!ATTACHMENT_PROBLEM_FILE_TOO_LARGE\x10\x04\x12&\n" +
+	"\"ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE\x10\x05B\x8b\x01\n" +
 	"\fcom.inaba.v1B\n" +
 	"EmbedProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
@@ -708,27 +851,29 @@ func file_inaba_v1_embed_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_embed_proto_rawDescData
 }
 
-var file_inaba_v1_embed_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_inaba_v1_embed_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_inaba_v1_embed_proto_goTypes = []any{
 	(EmbedState)(0),           // 0: inaba.v1.EmbedState
-	(*EmbedConfig)(nil),       // 1: inaba.v1.EmbedConfig
-	(*EmbedStatus)(nil),       // 2: inaba.v1.EmbedStatus
-	(*EmbedLoginRequest)(nil), // 3: inaba.v1.EmbedLoginRequest
-	(*EmbedLogin)(nil),        // 4: inaba.v1.EmbedLogin
-	(*EmbedLoginResult)(nil),  // 5: inaba.v1.EmbedLoginResult
-	(*EmbedLog)(nil),          // 6: inaba.v1.EmbedLog
-	(*EmbedError)(nil),        // 7: inaba.v1.EmbedError
-	nil,                       // 8: inaba.v1.EmbedLog.AttrsEntry
+	(AttachmentProblem)(0),    // 1: inaba.v1.AttachmentProblem
+	(*EmbedConfig)(nil),       // 2: inaba.v1.EmbedConfig
+	(*EmbedStatus)(nil),       // 3: inaba.v1.EmbedStatus
+	(*EmbedLoginRequest)(nil), // 4: inaba.v1.EmbedLoginRequest
+	(*EmbedLogin)(nil),        // 5: inaba.v1.EmbedLogin
+	(*EmbedLoginResult)(nil),  // 6: inaba.v1.EmbedLoginResult
+	(*EmbedLog)(nil),          // 7: inaba.v1.EmbedLog
+	(*EmbedError)(nil),        // 8: inaba.v1.EmbedError
+	(*AttachmentLimits)(nil),  // 9: inaba.v1.AttachmentLimits
+	nil,                       // 10: inaba.v1.EmbedLog.AttrsEntry
 }
 var file_inaba_v1_embed_proto_depIdxs = []int32{
-	0, // 0: inaba.v1.EmbedStatus.state:type_name -> inaba.v1.EmbedState
-	8, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: inaba.v1.EmbedStatus.state:type_name -> inaba.v1.EmbedState
+	10, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
+	2,  // [2:2] is the sub-list for method output_type
+	2,  // [2:2] is the sub-list for method input_type
+	2,  // [2:2] is the sub-list for extension type_name
+	2,  // [2:2] is the sub-list for extension extendee
+	0,  // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_embed_proto_init() }
@@ -741,8 +886,8 @@ func file_inaba_v1_embed_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_embed_proto_rawDesc), len(file_inaba_v1_embed_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   8,
+			NumEnums:      2,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

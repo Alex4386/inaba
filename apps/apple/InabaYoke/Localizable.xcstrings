@@ -309,62 +309,6 @@
         }
       }
     },
-    "%@ is larger than 10 MiB, the most a file may be.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@はファイルの上限である10 MiBを超えています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@이(가) 파일 최대 크기인 10MiB보다 큽니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 超过了文件上限 10 MiB。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 超過了檔案上限 10 MiB。"
-          }
-        }
-      }
-    },
-    "%@ is larger than 5 MiB, the most an image may be.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@は画像の上限である5 MiBを超えています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@이(가) 이미지 최대 크기인 5MiB보다 큽니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 超过了图片上限 5 MiB。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 超過了影像上限 5 MiB。"
-          }
-        }
-      }
-    },
     "%@ is offline. Its settings show once it is back.": {
       "localizations": {
         "ja": {
@@ -4337,34 +4281,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "至少 8 個字元。你的其他瀏覽器將登出。"
-          }
-        }
-      }
-    },
-    "At most %lld files go with one message.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1つのメッセージで送れるファイルは%lld個までです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메시지 하나에 파일을 최대 %lld개까지 보낼 수 있습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一条消息最多可附带 %lld 个文件。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一則訊息最多可附帶 %lld 個檔案。"
           }
         }
       }
@@ -28053,34 +27969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的執行緒使用誰的登入資訊；具名設定檔由所有指定該名稱的專案共用。參數每行一個，會取代主機上同名的參數。"
-          }
-        }
-      }
-    },
-    "With %@, the files would be larger than 20 MiB together.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@を加えると、ファイルの合計が20 MiBを超えます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@을(를) 추가하면 파일 합계가 20MiB를 넘습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加上 %@ 后，文件总大小将超过 20 MiB。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加上 %@ 後，檔案總大小將超過 20 MiB。"
           }
         }
       }

@@ -75,6 +75,59 @@ public enum Inaba_V1_EmbedState: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// Why a file cannot join a message's attachments: inaba_attachment_problem's answer.
+public enum Inaba_V1_AttachmentProblem: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// It can.
+  case unspecified // = 0
+  case empty // = 1
+  case tooMany // = 2
+  case imageTooLarge // = 3
+  case fileTooLarge // = 4
+  case totalTooLarge // = 5
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .empty
+    case 2: self = .tooMany
+    case 3: self = .imageTooLarge
+    case 4: self = .fileTooLarge
+    case 5: self = .totalTooLarge
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .empty: return 1
+    case .tooMany: return 2
+    case .imageTooLarge: return 3
+    case .fileTooLarge: return 4
+    case .totalTooLarge: return 5
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_AttachmentProblem] = [
+    .unspecified,
+    .empty,
+    .tooMany,
+    .imageTooLarge,
+    .fileTooLarge,
+    .totalTooLarge,
+  ]
+
+}
+
 /// How the host is to run: inaba_start's argument.
 public struct Inaba_V1_EmbedConfig: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
@@ -248,12 +301,37 @@ public struct Inaba_V1_EmbedError: Sendable {
   public init() {}
 }
 
+/// The host's caps on a message's files (internal/rules), which the apps check as files are added:
+/// inaba_attachment_limits' answer.
+public struct Inaba_V1_AttachmentLimits: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var maxCount: UInt32 = 0
+
+  public var maxImageBytes: UInt64 = 0
+
+  public var maxFileBytes: UInt64 = 0
+
+  /// All of a message's files together.
+  public var maxTotalBytes: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate let _protobuf_package = "inaba.v1"
 
 extension Inaba_V1_EmbedState: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EMBED_STATE_STOPPED\0\u{1}EMBED_STATE_STARTING\0\u{1}EMBED_STATE_RUNNING\0\u{1}EMBED_STATE_FAILED\0\u{1}EMBED_STATE_RESTART\0")
+}
+
+extension Inaba_V1_AttachmentProblem: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ATTACHMENT_PROBLEM_UNSPECIFIED\0\u{1}ATTACHMENT_PROBLEM_EMPTY\0\u{1}ATTACHMENT_PROBLEM_TOO_MANY\0\u{1}ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE\0\u{1}ATTACHMENT_PROBLEM_FILE_TOO_LARGE\0\u{1}ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE\0")
 }
 
 extension Inaba_V1_EmbedConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -586,6 +664,51 @@ extension Inaba_V1_EmbedError: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
   public static func ==(lhs: Inaba_V1_EmbedError, rhs: Inaba_V1_EmbedError) -> Bool {
     if lhs.message != rhs.message {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AttachmentLimits: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AttachmentLimits"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}max_count\0\u{3}max_image_bytes\0\u{3}max_file_bytes\0\u{3}max_total_bytes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.maxCount) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.maxImageBytes) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.maxFileBytes) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.maxTotalBytes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.maxCount != 0 {
+      try visitor.visitSingularUInt32Field(value: self.maxCount, fieldNumber: 1)
+    }
+    if self.maxImageBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.maxImageBytes, fieldNumber: 2)
+    }
+    if self.maxFileBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.maxFileBytes, fieldNumber: 3)
+    }
+    if self.maxTotalBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.maxTotalBytes, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AttachmentLimits, rhs: Inaba_V1_AttachmentLimits) -> Bool {
+    if lhs.maxCount != rhs.maxCount {return false}
+    if lhs.maxImageBytes != rhs.maxImageBytes {return false}
+    if lhs.maxFileBytes != rhs.maxFileBytes {return false}
+    if lhs.maxTotalBytes != rhs.maxTotalBytes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

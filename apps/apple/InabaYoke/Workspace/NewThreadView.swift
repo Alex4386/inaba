@@ -122,7 +122,7 @@ struct NewThreadView: View {
                     NewThreadAttachments(attachments: $attachments, reading: reading, disabled: starting)
                 }
                 HStack(spacing: 16) {
-                    PhotosPicker(selection: $photos, maxSelectionCount: AttachmentLimit.maxCount, matching: .images, preferredItemEncoding: .compatible) {
+                    PhotosPicker(selection: $photos, maxSelectionCount: ComposerInput.maxAttachments, matching: .images, preferredItemEncoding: .compatible) {
                         Label("Photos", systemImage: "photo.on.rectangle")
                     }
                     Button("Files", systemImage: "paperclip") { pickingFiles = true }
@@ -252,8 +252,8 @@ struct NewThreadView: View {
     private func start() async {
         guard canStart, let project, let provider, let service else { return }
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if message.count > AttachmentLimit.maxPromptChars {
-            problem = String(localized: "The message is too long: at most \(AttachmentLimit.maxPromptChars) characters.")
+        if message.count > ComposerInput.maxPromptChars {
+            problem = String(localized: "The message is too long: at most \(ComposerInput.maxPromptChars) characters.")
             return
         }
         starting = true
@@ -330,19 +330,14 @@ struct NewThreadView: View {
 
     /// Takes a file when it fits the host's caps beside those held, or says why not.
     private func take(_ data: Data, name: String, type: UTType) {
-        let image = type.conforms(to: .image)
-        let held = attachments.reduce(0) { $0 + $1.data.count + Int($1.size) }
-        switch AttachmentLimit.problem(size: data.count, image: image, heldCount: attachments.count, heldBytes: held) {
-        case .empty?: problem = String(localized: "\(name) is empty.")
-        case .tooMany?: problem = String(localized: "At most \(AttachmentLimit.maxCount) files go with one message.")
-        case .imageTooLarge?: problem = String(localized: "\(name) is larger than 5 MiB, the most an image may be.")
-        case .fileTooLarge?: problem = String(localized: "\(name) is larger than 10 MiB, the most a file may be.")
-        case .totalTooLarge?: problem = String(localized: "With \(name), the files would be larger than 20 MiB together.")
-        case nil:
-            var a = Inaba_V1_Attachment()
-            (a.name, a.mimeType, a.data) = (name, type.preferredMIMEType ?? "application/octet-stream", data)
-            attachments.append(a)
+        let mime = type.preferredMIMEType ?? "application/octet-stream"
+        if let refused = ComposerInput.problem(size: data.count, mimeType: mime, heldCount: attachments.count, heldBytes: ComposerInput.bytes(attachments)) {
+            problem = refused.message(name)
+            return
         }
+        var a = Inaba_V1_Attachment()
+        (a.name, a.mimeType, a.data) = (name, mime, data)
+        attachments.append(a)
     }
 }
 
@@ -418,10 +413,10 @@ private struct AttachmentPreview: View {
 /// image cap. Formats agents read (JPEG, PNG, GIF, WebP) under the cap go as they are.
 nonisolated func agentReadyImage(_ data: Data, type: UTType) -> (Data, UTType) {
     let readable = [UTType.jpeg, .png, .gif, .webP].contains(type)
-    if readable && data.count <= AttachmentLimit.maxImageBytes { return (data, type) }
+    if readable && data.count <= ComposerInput.maxImageBytes { return (data, type) }
     guard var image = UIImage(data: data) else { return (data, type) }
     var jpeg = image.jpegData(compressionQuality: 0.85) ?? data
-    while jpeg.count > AttachmentLimit.maxImageBytes, let smaller = image.preparingThumbnail(of: CGSize(width: image.size.width * 0.7, height: image.size.height * 0.7)) {
+    while jpeg.count > ComposerInput.maxImageBytes, let smaller = image.preparingThumbnail(of: CGSize(width: image.size.width * 0.7, height: image.size.height * 0.7)) {
         image = smaller
         jpeg = image.jpegData(compressionQuality: 0.85) ?? jpeg
     }

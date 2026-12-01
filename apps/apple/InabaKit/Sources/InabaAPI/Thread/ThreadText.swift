@@ -1,5 +1,6 @@
 import Foundation
 import InabaProto
+import LibinabaYoke
 
 /// What the thread view does with text: quoting, plans, finding (web/src/lib/thread-text.ts).
 public enum ThreadText {
@@ -51,24 +52,23 @@ public enum ComposerInput {
     /// Past this the length is shown, so a paste that went wrong is noticed before it is sent.
     public static let warnPromptChars = 50_000
 
-    // The host's caps (internal/host/message.go); kept equal so the error is shown here and not after the upload.
-    public static let maxAttachments = 20
-    public static let maxImageBytes = 5 << 20
-    public static let maxFileBytes = 10 << 20
-    public static let maxTotalBytes = 20 << 20
+    /// The host's caps on a message's files, from its own Go (libinaba), so the error is shown here and not after the upload.
+    static let limits = (try? Inaba_V1_AttachmentLimits(serializedBytes: libinaba(Data()) { _, _, out, n in inaba_attachment_limits(out, n) })) ?? .init()
+    public static var maxAttachments: Int { Int(limits.maxCount) }
+    public static var maxImageBytes: Int { Int(limits.maxImageBytes) }
+    public static var maxFileBytes: Int { Int(limits.maxFileBytes) }
+    public static var maxTotalBytes: Int { Int(limits.maxTotalBytes) }
 
-    public enum Problem: Equatable, Sendable { case empty, tooMany, imageTooLarge, fileTooLarge, totalTooLarge }
+    public typealias Problem = Inaba_V1_AttachmentProblem
 
-    /// Why a file cannot join the attachments already held (their count and data size), or nil when it can.
+    /// Why a file cannot join the attachments already held (their count and data size), by the host's own rule
+    /// (libinaba), or nil when it can.
     public static func problem(size: Int, mimeType: String, heldCount: Int, heldBytes: Int) -> Problem? {
-        let image = mimeType.hasPrefix("image/")
-        // The host takes data attachments only with bytes in them.
-        if size == 0 { return .empty }
-        if heldCount >= maxAttachments { return .tooMany }
-        if image && size > maxImageBytes { return .imageTooLarge }
-        if !image && size > maxFileBytes { return .fileTooLarge }
-        if heldBytes + size > maxTotalBytes { return .totalTooLarge }
-        return nil
+        let code = Array(mimeType.utf8).withUnsafeBufferPointer {
+            inaba_attachment_problem(Int64(size), $0.baseAddress, $0.count, Int64(heldCount), Int64(heldBytes))
+        }
+        let problem = Problem(rawValue: Int(code)) ?? .unspecified
+        return problem == .unspecified ? nil : problem
     }
 
     /// The bytes attachments held take toward the total; an uploaded file the host wrote out keeps its size, not its data.

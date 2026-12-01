@@ -18,6 +18,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/ptyterm"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -99,7 +100,7 @@ func TestAttachmentsAreChecked(t *testing.T) {
 		{&inabav1.Attachment{Path: "/etc/passwd"}, false},
 		{&inabav1.Attachment{Path: "missing.go"}, false},
 		{&inabav1.Attachment{Name: "x.zip", MimeType: "application/zip", Data: []byte{1}}, true},
-		{&inabav1.Attachment{Name: "big.png", MimeType: "image/png", Data: make([]byte, maxImageBytes+1)}, false},
+		{&inabav1.Attachment{Name: "big.png", MimeType: "image/png", Data: make([]byte, rules.MaxImageBytes+1)}, false},
 		{&inabav1.Attachment{}, false},
 	} {
 		if err := checkAttachments(dir, nil, []*inabav1.Attachment{c.a}); (err == nil) != c.ok {
@@ -107,11 +108,11 @@ func TestAttachmentsAreChecked(t *testing.T) {
 		}
 	}
 	zip := &inabav1.Attachment{Name: "x.zip", MimeType: "application/zip", Data: []byte{1}}
-	big := &inabav1.Attachment{Name: "big.pdf", MimeType: "application/pdf", Data: make([]byte, maxFileBytes+1)}
+	big := &inabav1.Attachment{Name: "big.pdf", MimeType: "application/pdf", Data: make([]byte, rules.MaxFileBytes+1)}
 	if err := checkAttachments(dir, nil, []*inabav1.Attachment{big}); err == nil {
 		t.Error("a file over the per-file cap was taken")
 	}
-	half := &inabav1.Attachment{Name: "half.pdf", MimeType: "application/pdf", Data: make([]byte, maxFileBytes)}
+	half := &inabav1.Attachment{Name: "half.pdf", MimeType: "application/pdf", Data: make([]byte, rules.MaxFileBytes)}
 	if err := checkAttachments(dir, nil, []*inabav1.Attachment{half, half, zip}); err == nil {
 		t.Error("files over the total cap were taken")
 	}
