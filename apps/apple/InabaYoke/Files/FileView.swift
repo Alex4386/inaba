@@ -26,14 +26,18 @@ struct FileView: View {
     @State private var stale = false
     @State private var source = false
     @State private var leaving = false
+    @State private var discarding = false
     @State private var reloading = false
     /// A file of the folder a Markdown link opened.
     @State private var linked: String?
     @State private var shared: URL?
+    /// Where this view's copy for the share sheet goes, one a view so reading again replaces it.
+    @State private var shareFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     @State private var saveError: String?
 
     private var preview: FileText.Preview? { FileText.preview(path) }
     private var dirty: Bool { draft != nil && draft != text }
+    private var isImage: Bool { file?.mimeType.hasPrefix("image/") == true }
     private var name: String { (path as NSString).lastPathComponent }
 
     var body: some View {
@@ -41,10 +45,19 @@ struct FileView: View {
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(dirty)
+            // shortcut: only the swipe that closes the panel's sheet asks first; its Done and moving to another panel
+            // or thread do not, until the edits are told to the screen that holds the panel.
+            .interactiveDismissDisabled(dirty)
             .toolbar { toolbar }
             .safeAreaInset(edge: .top, spacing: 0) { banners }
             .confirmationDialog("Leave this file without saving your changes?", isPresented: $leaving, titleVisibility: .visible) {
                 Button("Leave Without Saving", role: .destructive) { draft = nil; dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            } message: {
+                Text("What you changed here since the last save is lost.")
+            }
+            .confirmationDialog("Stop editing without saving your changes?", isPresented: $discarding, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { draft = nil }
                 Button("Keep Editing", role: .cancel) {}
             } message: {
                 Text("What you changed here since the last save is lost.")
@@ -98,7 +111,15 @@ struct FileView: View {
                 } else {
                     CodeLines(text: text, line: line)
                 }
-            } else if file.mimeType.hasPrefix("image/"), let image = UIImage(data: file.data) {
+            } else if isImage, file.truncated {
+                // shortcut: only the first 1 MiB is read, so a larger picture is not shown; the web loads it whole
+                // through the host's raw route, which yoke cannot reach yet.
+                ContentUnavailableView {
+                    Label("Too Large to Show Here", systemImage: "photo")
+                } description: {
+                    Text("The picture is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 1 MiB are read here.")
+                }
+            } else if isImage, let image = UIImage(data: file.data) {
                 ZoomableImage(image: image, label: name)
             } else {
                 ContentUnavailableView {
@@ -115,7 +136,7 @@ struct FileView: View {
     @ViewBuilder
     private var banners: some View {
         VStack(spacing: 0) {
-            if let file, file.truncated {
+            if let file, file.truncated, !isImage {
                 banner(Text("Only the start is shown: the file is \(Int64(file.size).formatted(.byteCount(style: .file))) and only its first 1 MiB was read, so it can't be saved here."))
             }
             if stale {
@@ -165,7 +186,7 @@ struct FileView: View {
             } else {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") {
-                        if dirty { leaving = true } else { draft = nil }
+                        if dirty { discarding = true } else { draft = nil }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -205,12 +226,11 @@ struct FileView: View {
         }
     }
 
-    /// The bytes read, as a file to hand to the share sheet (Save to Files, AirDrop); only its first 1 MiB when large.
+    /// The bytes read or saved, as a file to hand to the share sheet (Save to Files, AirDrop); only its first 1 MiB when large.
     private func share(_ data: Data) -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        let url = dir.appending(path: name)
+        let url = shareFolder.appending(path: name)
         do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: shareFolder, withIntermediateDirectories: true)
             try data.write(to: url)
             return url
         } catch {
@@ -227,6 +247,7 @@ struct FileView: View {
         switch await files.writeFile(request: req).result {
         case .success(let r):
             (version, text) = (r.version, saved)
+            shared = share(Data(saved.utf8))
         case .failure(let e) where e.code == .aborted:
             stale = true
         case .failure(let e):

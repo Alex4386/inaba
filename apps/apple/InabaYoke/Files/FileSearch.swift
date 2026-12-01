@@ -41,6 +41,12 @@ struct FileSearchResults: View {
 
     var body: some View {
         List {
+            // A failed half (a bad regular expression) is said above what the other found.
+            if !error.isEmpty, found {
+                Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if let names, !names.isEmpty {
                 Section("Files") {
                     ForEach(names, id: \.self) { p in
@@ -64,7 +70,7 @@ struct FileSearchResults: View {
             }
         }
         .overlay {
-            if !error.isEmpty {
+            if !error.isEmpty, !found {
                 ContentUnavailableView("Can't Search", systemImage: "exclamationmark.triangle", description: Text(verbatim: error))
             } else if names?.isEmpty != false, matches?.isEmpty != false, (names != nil || search.scope == .contents), (matches != nil || search.scope == .names) {
                 ContentUnavailableView.search(text: search.query)
@@ -74,6 +80,8 @@ struct FileSearchResults: View {
         }
         .task(id: key) { await run() }
     }
+
+    private var found: Bool { names?.isEmpty == false || matches?.isEmpty == false }
 
     private func link(_ path: String, line: Int?, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink {

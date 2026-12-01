@@ -7897,6 +7897,34 @@
         }
       }
     },
+    "Discard Changes": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を破棄"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항 버리기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃更改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "捨棄變更"
+          }
+        }
+      }
+    },
     "Disk": {
       "localizations": {
         "ja": {
@@ -22737,6 +22765,34 @@
         }
       }
     },
+    "Stop editing without saving your changes?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更を保存せずに編集を終了しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경 사항을 저장하지 않고 편집을 끝낼까요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不保存更改就停止编辑？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不儲存變更就停止編輯？"
+          }
+        }
+      }
+    },
     "Stops its agents and terminals and starts it again, reading its settings and its inaba afresh.": {
       "localizations": {
         "ja": {
@@ -23937,6 +23993,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "要執行的 Chrome 或 Chromium 的路徑；留空則使用在此主機上找到的。目前執行：%@"
+          }
+        }
+      }
+    },
+    "The picture is %@; only files up to 1 MiB are read here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画像は%@です。ここでは1 MiBまでのファイルしか読み込みません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 그림은 %@입니다. 여기서는 1 MiB까지의 파일만 읽습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此图片为 %@；此处只读取不超过 1 MiB 的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此圖片為 %@；此處只讀取不超過 1 MiB 的檔案。"
           }
         }
       }
@@ -25337,6 +25421,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "每日 token"
+          }
+        }
+      }
+    },
+    "Too Large to Show Here": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きすぎてここでは表示できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 보여 주기에는 너무 큼"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太大，无法在此显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "太大，無法在此顯示"
           }
         }
       }
