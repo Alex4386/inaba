@@ -34,6 +34,16 @@ service AuthService {
   rpc WhoAmI(WhoAmIRequest) returns (User) {
     option (google.api.http) = {get: "/v1/auth/me"};
   }
+  // Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
+  // the base64url SHA-256 of a verifier it keeps, and the server sent it back to
+  // inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+  // device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+  rpc ExchangeAppCode(ExchangeAppCodeRequest) returns (CreateTokenResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/app-code"
+      body: "*"
+    };
+  }
   // Creates an API token for scripts. The secret is returned only here.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
     option (google.api.http) = {
@@ -281,6 +291,13 @@ message Token {
 message CreateTokenRequest {
   string name = 1;
 }
+message ExchangeAppCodeRequest {
+  string code = 1;
+  string verifier = 2;
+  // The token's name, such as "yoke on Alex's iPhone".
+  string name = 3;
+}
+
 message CreateTokenResponse {
   Token token = 1;
   // Send as "Authorization: Bearer <secret>".

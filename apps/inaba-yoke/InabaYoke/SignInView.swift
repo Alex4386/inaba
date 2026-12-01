@@ -1,10 +1,15 @@
+import AuthenticationServices
 import InabaClient
+import InabaUI
 import SwiftUI
 
-/// The sign-in: the server, then a name and password, or an API token for a server that signs in
-/// by passkey or single sign-on. Two-step sign-in asks for its code when the server says so.
+/// The sign-in: the server, then its single sign-on when it has one, a name and password, or an API
+/// token for an account that signs in by passkey. Two-step sign-in asks for its code when the server says so.
 struct SignInView: View {
     @Environment(Session.self) private var session
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    /// The server's single sign-on, by its name, once the server has said it has one.
+    @State private var sso: String?
     @State private var server = ""
     @State private var method = Method.password
     @State private var username = ""
@@ -41,6 +46,22 @@ struct SignInView: View {
                         .onSubmit { field = method == .password ? .username : .token }
                 } footer: {
                     Text("The address inaba opens at in the browser.")
+                }
+
+                if let sso {
+                    Section {
+                        Button(action: signInWithSSO) {
+                            Label("Sign In with \(sso)", systemImage: "person.badge.key")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .prominentGlassButton()
+                        .controlSize(.large)
+                        .disabled(busy)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                    } footer: {
+                        Text("Or sign in with your name and password below.")
+                    }
                 }
 
                 Section {
@@ -107,7 +128,32 @@ struct SignInView: View {
                 server = session.lastServer
                 field = server.isEmpty ? .server : .username
             }
+            // Asked again as the address is typed, a moment after it stops changing.
+            .task(id: server) {
+                try? await Task.sleep(for: .milliseconds(500))
+                let config = await session.config(server: server)
+                sso = config?.oidcEnabled == true ? (config!.oidcName.isEmpty ? "Single Sign-On" : config!.oidcName) : nil
+            }
             .onChange(of: method) { error = "" }
+        }
+    }
+
+    private func signInWithSSO() {
+        busy = true
+        error = ""
+        Task {
+            defer { busy = false }
+            do {
+                try await session.signIn(server: server) { url, scheme in
+                    try await webAuthenticationSession.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .shared)
+                }
+            } catch ASWebAuthenticationSessionError.canceledLogin {
+                // Closing the sign-in sheet is a choice, not a failure.
+            } catch let e as ConnectError {
+                error = e.message ?? e.localizedDescription
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 

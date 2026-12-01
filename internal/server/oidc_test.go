@@ -165,7 +165,13 @@ func get(t *testing.T, c *http.Client, u string) *http.Response {
 // startLogin runs the flow up to the callback URL the IdP sends the browser back to.
 func startLogin(t *testing.T, c *http.Client, srv *httptest.Server) (authorize *url.URL, callback string) {
 	t.Helper()
-	res := get(t, c, srv.URL+"/auth/oidc/login")
+	return startLoginAt(t, c, srv, "/auth/oidc/login")
+}
+
+// startLoginAt is startLogin from a login URL with its own query (?next=, ?app=).
+func startLoginAt(t *testing.T, c *http.Client, srv *httptest.Server, login string) (authorize *url.URL, callback string) {
+	t.Helper()
+	res := get(t, c, srv.URL+login)
 	authorize, err := url.Parse(res.Header.Get("Location"))
 	if res.StatusCode != http.StatusFound || err != nil {
 		t.Fatalf("login: %d %v", res.StatusCode, err)

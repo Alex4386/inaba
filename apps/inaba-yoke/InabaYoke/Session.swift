@@ -27,7 +27,7 @@ final class Session {
 
     func signIn(server: String, username: String, password: String, totp: String) async throws {
         let url = try Self.serverURL(server)
-        let (inaba, user) = try await Inaba.signIn(server: url, username: username, password: password, totp: totp, device: "yoke on \(UIDevice.current.name)")
+        let (inaba, user) = try await Inaba.signIn(server: url, username: username, password: password, totp: totp, device: Self.device)
         keep(inaba, user, server: url.absoluteString)
     }
 
@@ -36,6 +36,24 @@ final class Session {
         let (inaba, user) = try await Inaba.signIn(server: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
         keep(inaba, user, server: url.absoluteString)
     }
+
+    /// Single sign-on: `browse` shows the sign-in page (ASWebAuthenticationSession) and answers its last address.
+    func signIn(server: String, browse: (URL, String) async throws -> URL) async throws {
+        let url = try Self.serverURL(server)
+        let sso = SingleSignOn(server: url)
+        let callback = try await browse(sso.url, SingleSignOn.callbackScheme)
+        let (inaba, user) = try await sso.finish(callback, device: Self.device)
+        keep(inaba, user, server: url.absoluteString)
+    }
+
+    /// What the server's sign-in offers; nil when it cannot be reached yet.
+    func config(server: String) async -> Inaba_V1_GetConfigResponse? {
+        guard let url = try? Self.serverURL(server) else { return nil }
+        return try? await Inaba.config(server: url)
+    }
+
+    /// The name this device's API token is listed by in the web UI.
+    static var device: String { "yoke on \(UIDevice.current.name)" }
 
     func signOut() {
         Keychain.setToken(nil, for: lastServer)

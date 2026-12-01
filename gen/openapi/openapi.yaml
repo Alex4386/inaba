@@ -32,6 +32,35 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/auth/app-code:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
+                 the base64url SHA-256 of a verifier it keeps, and the server sent it back to
+                 inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+                 device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+            operationId: AuthService_ExchangeAppCode
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ExchangeAppCodeRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreateTokenResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/auth/login:
         post:
             tags:
@@ -6524,6 +6553,16 @@ components:
                     $ref: '#/components/schemas/Notice'
                 prompt_suggestions:
                     $ref: '#/components/schemas/PromptSuggestions'
+        ExchangeAppCodeRequest:
+            type: object
+            properties:
+                code:
+                    type: string
+                verifier:
+                    type: string
+                name:
+                    type: string
+                    description: The token's name, such as "yoke on Alex's iPhone".
         FinishPasskeyLoginRequest:
             type: object
             properties:

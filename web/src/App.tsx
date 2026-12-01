@@ -188,7 +188,8 @@ function SignIn({ config, onSignedIn }: { config: GetConfigResponse; onSignedIn:
         </Button>
       )}
       {config.oidcEnabled && (
-        <a className={buttonVariants({ variant: "outline" })} href="/auth/oidc/login">
+        // Back to this page after: the host approval page an app or `inaba login` opened, say.
+        <a className={buttonVariants({ variant: "outline" })} href={`/auth/oidc/login?next=${encodeURIComponent(location.pathname + location.search)}`}>
           {t("signIn.with", { name: config.oidcName })}
         </a>
       )}

@@ -90,6 +90,8 @@ type Server struct {
 	seats map[string]string
 	// logins are machines waiting to be approved as hosts, by user code.
 	logins map[string]*hostLogin
+	// appCodes are apps' single sign-ons waiting for ExchangeAppCode, by code.
+	appCodes map[string]*appCode
 	// onboardToken is non-empty while first-time setup is open.
 	onboardToken string
 
@@ -284,6 +286,8 @@ func frameHeaders(sources []string) (map[string]string, error) {
 // the web UI's own files do not, since the sign-in page is one of them.
 var public = withREST(
 	inabav1connect.AuthServiceGetConfigProcedure, inabav1connect.AuthServiceLoginProcedure, inabav1connect.AuthServiceOnboardProcedure,
+	// An app finishing single sign-on holds a code and its verifier, not yet a token.
+	inabav1connect.AuthServiceExchangeAppCodeProcedure,
 	// A machine signing in as a host has no account; it holds a device code or a refresh token.
 	inabav1connect.HostServiceStartHostLoginProcedure, inabav1connect.HostServicePollHostLoginProcedure, inabav1connect.HostServiceRefreshHostTokenProcedure,
 	// Signing in with a passkey starts without an account.

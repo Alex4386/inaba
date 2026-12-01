@@ -1,5 +1,7 @@
 import Connect
+import CryptoKit
 import Foundation
+import Security
 import InabaProto
 
 /// An inaba server, as one user: its own services, and any host's through the server's relay at
@@ -63,10 +65,66 @@ public struct Inaba: Sendable {
         return try await signIn(server: server, token: made.secret)
     }
 
-    /// Signs in with an API token made in the web UI: for a server that signs in by passkey or single sign-on.
+    /// What a server's sign-in offers: single sign-on (and its name), before anyone is signed in.
+    public static func config(server: URL) async throws -> Inaba_V1_GetConfigResponse {
+        try await Inaba(server: server, token: nil).auth.getConfig(request: Inaba_V1_GetConfigRequest()).value()
+    }
+
+    /// Signs in with an API token made in the web UI: for a server that signs in by passkey.
     public static func signIn(server: URL, token: String) async throws -> (Inaba, Inaba_V1_User) {
         let inaba = Inaba(server: server, token: token)
         return (inaba, try await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest()).value())
+    }
+}
+
+/// A single sign-on for an app, as RFC 8252 has one: open `url` in the system's sign-in browser
+/// (ASWebAuthenticationSession), which comes back to `callbackScheme`; `finish` turns that into a
+/// signed-in Inaba. The verifier never leaves the app, so a code caught on its way is worth nothing.
+public struct SingleSignOn: Sendable {
+    public static let callbackScheme = "inaba-yoke"
+    public let server: URL
+    public let url: URL
+    let verifier: String
+
+    public init(server: URL) {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let verifier = Data(bytes).base64URL
+        var u = URLComponents(url: server.appending(path: "auth/oidc/login"), resolvingAgainstBaseURL: false)!
+        u.queryItems = [URLQueryItem(name: "app", value: Data(SHA256.hash(data: Data(verifier.utf8))).base64URL)]
+        (self.server, self.url, self.verifier) = (server, u.url!, verifier)
+    }
+
+    /// The browser's last address, inaba-yoke://signed-in?code=… or ?error=…, as a signed-in Inaba.
+    public func finish(_ callback: URL, device: String) async throws -> (Inaba, Inaba_V1_User) {
+        let q = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let code = q.first(where: { $0.name == "code" })?.value else {
+            throw SingleSignOnError(reason: q.first { $0.name == "error" }?.value ?? "")
+        }
+        var req = Inaba_V1_ExchangeAppCodeRequest()
+        (req.code, req.verifier, req.name) = (code, verifier, device)
+        let made = try await Inaba(server: server, token: nil).auth.exchangeAppCode(request: req).value()
+        return try await Inaba.signIn(server: server, token: made.secret)
+    }
+}
+
+/// Why the server ended a single sign-on, as it tells the web UI (sso_error).
+public struct SingleSignOnError: LocalizedError {
+    public let reason: String
+    public var errorDescription: String? {
+        switch reason {
+        case "refused": "This account may not sign in to this server."
+        case "expired": "The sign-in took too long. Try again."
+        case "provider": "The sign-in provider did not answer as expected. Try again."
+        default: "The sign-in did not finish. Try again."
+        }
+    }
+}
+
+extension Data {
+    /// Base64url without padding, as PKCE has it.
+    var base64URL: String {
+        base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 }
 
