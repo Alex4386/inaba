@@ -8783,30 +8783,30 @@
         }
       }
     },
-    "Enter the code inaba login shows on the machine.": {
+    "Enter the code the inaba app or inaba login shows on the machine.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マシンでinaba loginが表示するコードを入力してください。"
+            "value": "マシンで inaba アプリまたは inaba login が表示するコードを入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "해당 컴퓨터에서 inaba login이 표시하는 코드를 입력하세요."
+            "value": "해당 컴퓨터에서 inaba 앱이나 inaba login이 표시하는 코드를 입력하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入 inaba login 在机器上显示的验证码。"
+            "value": "输入 inaba 应用或 inaba login 在机器上显示的验证码。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入 inaba login 在機器上顯示的驗證碼。"
+            "value": "輸入 inaba App 或 inaba login 在機器上顯示的驗證碼。"
           }
         }
       }
@@ -24211,30 +24211,30 @@
         }
       }
     },
-    "The machine is signed in. Run inaba connect on it to bring it online.": {
+    "The machine is signed in. The inaba app connects by itself; from a terminal, run inaba connect.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マシンがサインインしました。オンラインにするには、そのマシンでinaba connectを実行してください。"
+            "value": "マシンがサインインしました。inaba アプリは自動で接続します。ターミナルからは inaba connect を実行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "컴퓨터가 로그인되었습니다. 온라인으로 전환하려면 그 컴퓨터에서 inaba connect를 실행하세요."
+            "value": "컴퓨터가 로그인되었습니다. inaba 앱은 알아서 연결되며, 터미널에서는 inaba connect를 실행하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该机器已登录。在其上运行 inaba connect 使其上线。"
+            "value": "该机器已登录。inaba 应用会自动连接；在终端中请运行 inaba connect。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "該機器已登入。在其上執行 inaba connect 使其上線。"
+            "value": "該機器已登入。inaba App 會自動連線；在終端機中請執行 inaba connect。"
           }
         }
       }
