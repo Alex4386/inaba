@@ -4,6 +4,8 @@ import SwiftUI
 /// Who is signed in where, signing out, and about yoke: its version, privacy policy and support.
 struct AccountView: View {
     @Environment(Session.self) private var session
+    @Environment(Pusher.self) private var pusher
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
 
@@ -21,6 +23,18 @@ struct AccountView: View {
                         if let u = session.user { Text(verbatim: u.displayName.isEmpty ? u.name : u.displayName) } else { ProgressView() }
                     }
                     LabeledContent("Server") { Text(verbatim: server) }
+                }
+                Section {
+                    LabeledContent("Notifications") { notificationState }
+                    if pusher.state == .denied {
+                        Button("Turn On in Settings") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                    } else if case .failed = pusher.state {
+                        Button("Try Again") { Task { await pusher.update(for: session.inaba) } }
+                    }
+                } footer: {
+                    notificationFooter
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirm = true }
@@ -53,6 +67,25 @@ struct AccountView: View {
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var notificationState: some View {
+        switch pusher.state {
+        case .on: Text("On")
+        case .denied: Text("Off")
+        case .notOffered: Text("Not Offered")
+        case .failed: Text("Not Working").foregroundStyle(.red)
+        case .unknown: ProgressView()
+        }
+    }
+
+    @ViewBuilder private var notificationFooter: some View {
+        switch pusher.state {
+        case .notOffered: Text("This server does not send notifications to the app. Its operator can turn them on (push.relay.enable).")
+        case .failed(let why): Text(verbatim: why)
+        case .on: Text("Sealed on the server so only this device can read them; the relay and Apple carry them unread.")
+        default: EmptyView()
         }
     }
 

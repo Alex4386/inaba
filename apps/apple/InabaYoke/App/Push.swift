@@ -1,0 +1,130 @@
+import Foundation
+import InabaAPI
+import InabaPush
+import UIKit
+import UserNotifications
+
+/// Notifications for yoke: when the server forwards them (push.relay.enable), yoke asks for
+/// permission, gets its APNs token, has its relay (YokePushRelay in Info.plist) turn the token into a
+/// handle bound to that server's key, and gives the server the handle and its own public key. Each
+/// launch does it again, as handles expire. What arrives is sealed; the extension opens it.
+@MainActor @Observable
+final class Pusher: NSObject {
+    static let shared = Pusher()
+    /// The Keychain group the app and its notification extension share the key in.
+    static let group = "group.me.alex4386.inaba.yoke"
+
+    enum State: Equatable { case unknown, notOffered, denied, on, failed(String) }
+    private(set) var state = State.unknown
+    /// The thread a tapped notification is about, for the window to open.
+    var opened: ThreadLink?
+
+    /// The relay this build of the app pushes through: whoever builds it sets their own.
+    private var relay: PushRelay? {
+        (Bundle.main.object(forInfoDictionaryKey: "YokePushRelay") as? String).flatMap(URL.init(string:)).map(PushRelay.init)
+    }
+
+    /// The server's device id, to remove it when signing out.
+    private var deviceID: String? {
+        get { UserDefaults.standard.string(forKey: "pushDevice") }
+        set { UserDefaults.standard.set(newValue, forKey: "pushDevice") }
+    }
+
+    private var inaba: Inaba?
+    private var serverKey = ""
+
+    /// Registers for the signed-in server, if it forwards notifications; asks for permission the first time.
+    func update(for inaba: Inaba?) async {
+        self.inaba = inaba
+        guard let inaba, relay != nil else { return }
+        guard let config = try? await inaba.notifications.getPushConfig(request: Inaba_V1_GetPushConfigRequest()).value(),
+              config.relayEnabled, !config.relayKey.isEmpty else {
+            state = .notOffered
+            return
+        }
+        serverKey = config.relayKey
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else {
+            state = .denied
+            return
+        }
+        UIApplication.shared.registerForRemoteNotifications()
+    }
+
+    /// The token APNs gave this launch: through the relay to a handle, and to the server.
+    func registered(token: Data) async {
+        guard let inaba, let relay, !serverKey.isEmpty else { return }
+        guard let key = PushKey.loadOrMake(group: Self.group) else {
+            state = .failed(String(localized: "The notification key could not be saved on this device."))
+            return
+        }
+        do {
+            #if DEBUG
+            let sandbox = true  // Xcode's builds push through APNs' sandbox; TestFlight and the App Store's don't.
+            #else
+            let sandbox = false
+            #endif
+            let handle = try await relay.register(token: token, sandbox: sandbox, serverKey: serverKey)
+            var req = Inaba_V1_RegisterDeviceRequest()
+            (req.platform, req.endpoint, req.publicKey, req.relayURL, req.label) =
+                (.apns, handle.handle, key.publicKey.rawRepresentation.base64URLEncoded, relay.url.absoluteString, Session.device)
+            deviceID = try await inaba.notifications.registerDevice(request: req).value().id
+            state = .on
+        } catch {
+            state = .failed(Problem.describe(error))
+        }
+    }
+
+    func failed(_ error: Error) {
+        state = .failed(error.localizedDescription)
+    }
+
+    /// Signing out: the server forgets this device, while the token still lets yoke ask it to.
+    func forget() async {
+        if let inaba, let id = deviceID {
+            var req = Inaba_V1_DeleteDeviceRequest()
+            req.id = id
+            _ = await inaba.notifications.deleteDevice(request: req)
+        }
+        (deviceID, inaba, serverKey, state) = (nil, nil, "", .unknown)
+    }
+}
+
+/// UIKit's half: the APNs token, and notifications shown while yoke is open or tapped.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { await Pusher.shared.registered(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Task { @MainActor in Pusher.shared.failed(error) }
+    }
+
+    // Shown as a banner while yoke is open too, as one arriving for another thread should be.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    // A tapped notification opens its thread.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let url = response.notification.request.content.userInfo["url"] as? String, let target = ThreadLink(url) else { return }
+        await MainActor.run { Pusher.shared.opened = target }
+    }
+}
+
+/// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}.
+struct ThreadLink: Equatable {
+    let host: String
+    let thread: String
+
+    init?(_ url: String) {
+        let parts = (URLComponents(string: url)?.path ?? url).split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+        guard let h = parts.firstIndex(of: "hosts"), parts.count > h + 3, parts[h + 2] == "threads" else { return nil }
+        (host, thread) = (parts[h + 1], parts[h + 3])
+    }
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/base64"
 	"testing"
 )
 
@@ -36,5 +37,16 @@ func TestASealedMessageOpensWithItsKeyOnly(t *testing.T) {
 	}
 	if _, err := Seal([]byte("short"), msg); err == nil {
 		t.Fatal("sealed to a key that is not one")
+	}
+}
+
+// The vector apps/apple/InabaKit's InabaPushTests opens: a change here breaks the app's side too.
+func TestTheAppOpensWhatGoSeals(t *testing.T) {
+	seed, _ := base64.RawURLEncoding.DecodeString("AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA")
+	sealed, _ := base64.RawURLEncoding.DecodeString("AVwhLLPDjGdwCZHjOJCIJLiz2d71hkKIVc7YrQT6CWJX7iDbn9UD583CgK6q8kvl3FaC2gdI1Gz-W5cCP6MIsCmEwaYIj24ErRpZzFDZOGfU_xByGkcMCuP_JZOY5_j9WdsRUJEKaWoVOhe5pVsTdDjuuEEyVaj-ydOsDg5GwAHqvGwmLlOBluC-X7BahF8jOIrOzTrxP8EdszKtI54wSA")
+	key, _ := ecdh.X25519().NewPrivateKey(seed)
+	got, err := Open(key, sealed)
+	if err != nil || string(got) != `{"title":"Needs you","body":"Allow rm -rf?","url":"/ui/hosts/h1/threads/t1","tag":"t1","high":true}` {
+		t.Fatalf("%q %v", got, err)
 	}
 }

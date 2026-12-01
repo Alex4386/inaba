@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "InabaAPI", targets: ["InabaAPI"]),
         .library(name: "InabaUI", targets: ["InabaUI"]),
         .library(name: "InabaBridge", targets: ["InabaBridge"]),
+        .library(name: "InabaPush", targets: ["InabaPush"]),
     ],
     dependencies: [
         // The runtimes for the code buf.gen.swift.yaml's plugins generate: each moves with its plugin.
@@ -29,7 +30,11 @@ let package = Package(
         .target(name: "InabaUI"),
         // libinaba's C API (Sources/InabaBridge/module.modulemap); macOS only, after `make libinaba`.
         .systemLibrary(name: "InabaBridge"),
+        // Opening what the server seals to a device, the device's key, and its push relay: for yoke and
+        // its notification extension, which links nothing else.
+        .target(name: "InabaPush"),
         .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"]),
+        .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"]),
     ],
     swiftLanguageModes: [.v5]
 )
