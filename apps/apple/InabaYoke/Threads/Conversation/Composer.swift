@@ -1,3 +1,4 @@
+import GameController
 import InabaAPI
 import PhotosUI
 import SwiftUI
@@ -65,7 +66,8 @@ struct Composer: View {
                     .onChange(of: conversation.text) { dismissed = nil }
                 HStack(spacing: 10) {
                     attachMenu
-                    if let offered, conversation.text.isEmpty {
+                    // Only where there is a → key to press.
+                    if let offered, conversation.text.isEmpty, Self.hasKeyboard {
                         Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
                     }
                     Spacer(minLength: 0)
@@ -78,7 +80,7 @@ struct Composer: View {
                             .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
                     }
                     if conversation.busy { stopButton }
-                    sendButton(over: over)
+                    sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                 }
             }
             .padding(10)
@@ -115,6 +117,14 @@ struct Composer: View {
             Text("Force stopping ends its process; the conversation is kept.")
         }
         .task(id: fileQuery) { await searchFiles() }
+    }
+
+    private static var hasKeyboard: Bool {
+        #if targetEnvironment(macCatalyst)
+        true
+        #else
+        GCKeyboard.coalesced != nil
+        #endif
     }
 
     private func prompt(_ offered: [String]?) -> Text {
@@ -269,11 +279,11 @@ struct Composer: View {
         conversation.saveDraft()
     }
 
-    private func sendButton(over: Bool) -> some View {
+    private func sendButton(over: Bool, empty: Bool) -> some View {
         Button { send(interrupt: false, takePrediction: true) } label: {
             Image(systemName: "arrow.up.circle.fill").font(.title2)
         }
-        .disabled(over || reading > 0)
+        .disabled(over || empty || reading > 0)
         .accessibilityLabel(over ? Text("Message Too Long") : conversation.busy ? Text("Add to Queue") : Text("Send"))
         .contextMenu {
             if conversation.busy {
