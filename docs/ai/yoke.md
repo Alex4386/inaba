@@ -54,7 +54,7 @@ Already in the app:
 - A privacy manifest that says nothing is tracked or collected, and that it uses UserDefaults
   (the last server, its token id, and settings).
 - "No fancy crypto" for export compliance: HTTPS and the system's own crypto.
-- The [privacy policy](../YOKE-PRIVACY.md) and support links, under Account and below the sign-in.
+- The [privacy policy](../YOKE-PRIVACY.md) and support links, in Settings and below the sign-in.
 - English, Korean, Japanese and Chinese (both scripts).
 - Dynamic Type, VoiceOver, and the iPad and Mac things: every orientation, windows, and the
   system's shortcuts (⌘N a new window, ⌘, Settings, ⌘R Refresh, ⇧⌘N a new thread).

@@ -21,9 +21,7 @@ struct RootView: View {
     @State private var openProjectThreads: String?
     /// A thread a link opens on another host, picked once that host's change has cleared the one it had.
     @State private var pendingThread: String?
-    @State private var account = false
     @State private var settings = false
-    @State private var admin = false
     /// A machine's code to approve, or an invite to accept, from a link opened in the app.
     @State private var approving: String?
     @State private var joining: String?
@@ -117,9 +115,7 @@ struct RootView: View {
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         .focusedSceneValue(\.refresh) { reload += 1 }
         .focusedSceneValue(\.showSettings) { settings = true }
-        .sheet(isPresented: $account) { SheetStack { AccountView() } }
-        .sheet(isPresented: $settings) { SheetStack { SettingsView() } }
-        .sheet(isPresented: $admin) { SheetStack { AdminView { h in admin = false; open(host: h.id, thread: nil) } } }
+        .sheet(isPresented: $settings) { SheetStack { SettingsView { h in settings = false; open(host: h.id, thread: nil) } } }
         .sheet(item: Binding(get: { approving.map(Pending.init) }, set: { approving = $0?.value })) { p in
             SheetStack { ApproveMachineView(code: p.value) { h in approving = nil; if let h { open(host: h.id, thread: nil) } } }
         }
@@ -128,14 +124,9 @@ struct RootView: View {
         }
     }
 
+    /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
     private var accountMenu: some View {
-        Menu("Account", systemImage: "person.crop.circle") {
-            Button("Account…", systemImage: "person.crop.circle") { account = true }
-            Button("Settings…", systemImage: "gearshape") { settings = true }
-            if session.user?.admin == true {
-                Button("Administration…", systemImage: "building.columns") { admin = true }
-            }
-        }
+        Button("Settings", systemImage: "person.crop.circle") { settings = true }
     }
 
     /// A code or token waiting in a sheet.

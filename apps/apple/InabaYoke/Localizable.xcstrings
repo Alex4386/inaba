@@ -2213,62 +2213,6 @@
         }
       }
     },
-    "About Inaba Yoke": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba Yokeについて"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba Yoke에 관하여"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关于 Inaba Yoke"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關於 Inaba Yoke"
-          }
-        }
-      }
-    },
-    "About inaba": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inabaについて"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba 정보"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关于 inaba"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關於 inaba"
-          }
-        }
-      }
-    },
     "Access": {
       "localizations": {
         "ja": {
@@ -2325,34 +2269,6 @@
         }
       }
     },
-    "Account": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウント"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "계정"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "帳號"
-          }
-        }
-      }
-    },
     "Accounts": {
       "localizations": {
         "ja": {
@@ -2377,34 +2293,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "帳號"
-          }
-        }
-      }
-    },
-    "Account…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウント…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "계정…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "帳號…"
           }
         }
       }
@@ -3249,34 +3137,6 @@
         }
       }
     },
-    "Administration…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "관리…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理…"
-          }
-        }
-      }
-    },
     "Administrator": {
       "localizations": {
         "ja": {
@@ -3301,34 +3161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "管理員"
-          }
-        }
-      }
-    },
-    "Administrators Only": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理者のみ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "관리자 전용"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅限管理员"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅限管理員"
           }
         }
       }
@@ -17011,34 +16843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "僅限我"
-          }
-        }
-      }
-    },
-    "Only an administrator of this server can open its administration.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このサーバの管理画面を開けるのは管理者だけです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 서버의 관리자만 관리 화면을 열 수 있습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只有此服务器的管理员可以打开其管理页面。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只有此伺服器的管理員可以打開其管理頁面。"
           }
         }
       }

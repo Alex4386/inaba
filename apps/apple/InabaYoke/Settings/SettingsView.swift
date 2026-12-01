@@ -2,18 +2,32 @@ import InabaAPI
 import InabaUI
 import SwiftUI
 
-/// The signed-in person's own settings: profile, security, tokens, sessions, notifications, language.
-/// Pushed inside a NavigationStack (Account's).
+/// The signed-in person's own settings, in one place: who they are and on which server, security, tokens, sessions,
+/// notifications, language, signing out, about yoke and the server (versions, source, license, privacy policy,
+/// support), and for an administrator, the server's administration.
 struct SettingsView: View {
+    private static let repository = URL(string: "https://github.com/Alex4386/inaba")!
+
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    /// Goes to a host, from administration's lists.
+    var onOpenHost: (Inaba_V1_Host) -> Void = { _ in }
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
+    @State private var serverVersion = ""
+
+    /// The server as it was typed: its port too, which tells two servers on one machine apart.
+    private var server: String {
+        guard let url = session.inaba?.server else { return "" }
+        return [url.host(), url.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
+    }
 
     var body: some View {
         Form {
             if let user = session.user {
                 Section {
                     NavigationLink { ProfileView() } label: { ProfileHeader(user: user) }
+                    LabeledContent("Server") { Text(verbatim: server) }
                 }
                 Section {
                     if !user.oidc {
@@ -72,9 +86,38 @@ struct SettingsView: View {
                     Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
                 }
             }
+            Section {
+                // Not confirmed: signing out loses nothing and ends nobody's work (decisions.md).
+                Button("Sign Out", role: .destructive) {
+                    dismiss()
+                    session.signOut()
+                }
+            } footer: {
+                session.inaba?.tokenID == nil
+                    ? Text("The API token you signed in with stays; revoke it in the web UI.")
+                    : Text("Signing out revokes this device's API token.")
+            }
+            Section("About") {
+                LabeledContent("App Version") { Text(verbatim: Links.version) }
+                if !serverVersion.isEmpty { LabeledContent("Server Version") { Text(verbatim: serverVersion) } }
+                Link("Source Code", destination: Self.repository)
+                Link("License", destination: Self.repository.appending(path: "blob/main/LICENSE"))
+                Link("Third-Party Notices", destination: Self.repository.appending(path: "blob/main/THIRD_PARTY_NOTICES.txt"))
+                Link("Privacy Policy", destination: Links.privacy)
+                Link("Support", destination: Links.support)
+            }
+            if session.user?.admin == true {
+                Section("Administration") {
+                    NavigationLink { AdminOverviewView(onOpenHost: onOpenHost) } label: { Label("Overview", systemImage: "gauge.with.dots.needle.33percent") }
+                    NavigationLink { AccountsView(onOpenHost: onOpenHost) } label: { Label("Accounts", systemImage: "person.2") }
+                    NavigationLink { AdminHostsView(onOpenHost: onOpenHost) } label: { Label("Hosts", systemImage: "server.rack") }
+                    NavigationLink { HousekeepingView() } label: { Label("Housekeeping", systemImage: "trash.slash") }
+                }
+            }
         }
         .navigationTitle("Settings")
         .task { await session.refreshUser() }
+        .task { serverVersion = await session.config(server: session.inaba?.server.absoluteString ?? "")?.version ?? "" }
     }
 }
 
