@@ -21,6 +21,8 @@ struct OpenPanel {
 
 extension EnvironmentValues {
     @Entry var openPanel = OpenPanel()
+    /// Someone else drives the open thread: what would change it is off, as the host would refuse it.
+    @Entry var watching = false
 }
 
 extension View {
@@ -44,6 +46,7 @@ struct ConversationScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(Session.self) private var session
     @State private var panel: Panel?
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
@@ -51,9 +54,14 @@ struct ConversationScreen: View {
     @State private var finding = false
     @State private var page: WebPage?
 
+    /// The seat of this thread, once presence has said; a side chat's fork is not the window's thread, and has none.
+    private var seat: HostWorkspace.Seat? { conversation.workspace.seat.flatMap { $0.thread == conversation.id ? $0 : nil } }
+    private var watching: Bool { seat.map { !$0.mine } ?? false }
+
     var body: some View {
         content
             .topBanner {
+                if let seat, !seat.mine { watchingBanner(seat) }
                 // The list's copy is shown, but the host keeps failing to say more.
                 if !conversation.fresh, conversation.failures > 1, let error = conversation.loadError {
                     HStack {
@@ -98,6 +106,7 @@ struct ConversationScreen: View {
                                     rename: { _, title in Task { await conversation.rename(title) } },
                                     end: { _ in Task { await conversation.end() } }))
             .environment(\.openPanel, parent ?? OpenPanel { panel = $0 })
+            .environment(\.watching, watching)
             .onAppear { conversation.side = { [parent] fork in if let parent { parent(.side(fork)) } else { panel = .side(fork) } } }
             .environment(\.findQuery, finding ? conversation.findQuery : "")
             .environment(\.openURL, OpenURLAction { url in
@@ -128,13 +137,13 @@ struct ConversationScreen: View {
                 // Its end, as the host closes it for the switch, is no exit to report.
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                TerminalPane(io: .thread(conversation.terminals, conversation.id)) { conversation.terminalExited = true }
+                TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: watching) { conversation.terminalExited = true }
                     .id(conversation.terminalRun)
             }
         } else {
             Transcript()
                 // Not while finding: the search field takes the bottom, and the composer would sit over it.
-                .bottomBar { if !finding { Composer() } }
+                .bottomBar { if !finding { Composer().disabled(watching) } }
         }
     }
 
@@ -204,6 +213,34 @@ struct ConversationScreen: View {
         }
     }
 
+    /// Who drives the thread instead, and the way in when there is one: a free seat, or one's own other tab or app;
+    /// another user's, only for an administrator.
+    private func watchingBanner(_ seat: HostWorkspace.Seat) -> some View {
+        HStack {
+            Label {
+                Text(!seat.taken ? "No one is in control. You're watching." : seat.byAnotherUser ? "In use by another user." : "In use in another tab or app.")
+            } icon: {
+                Image(systemName: "eye")
+            }
+            .font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if seat.mayTake(admin: session.user?.admin ?? false) {
+                // Bordered, not glass: it sits on the banner's own glass.
+                Button(seat.taken ? "Take Over" : "Take Control") {
+                    Task {
+                        if await !conversation.workspace.takeSeat() { conversation.problem = String(localized: "Couldn't take control; someone else has it.") }
+                    }
+                }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .glass(in: .rect(cornerRadius: 12))
+        .padding(.horizontal)
+        .padding(.top, 4)
+    }
+
     private var header: some View {
         VStack(spacing: 0) {
             HStack(spacing: 5) {
@@ -259,9 +296,9 @@ struct ConversationScreen: View {
         let host = conversation.host
         switch panel {
         case .changes(let from, let to):
-            ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, reload: conversation.gitReads)
-        case .git: GitView(host: host, threadID: conversation.id, reload: conversation.gitReads)
-        case .files: FilesView(host: host, threadID: conversation.id)
+            ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, readOnly: watching, reload: conversation.gitReads)
+        case .git: GitView(host: host, threadID: conversation.id, readOnly: watching, reload: conversation.gitReads)
+        case .files: FilesView(host: host, threadID: conversation.id, readOnly: watching)
         case .info: ThreadInfoView()
         case .side(let fork):
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },

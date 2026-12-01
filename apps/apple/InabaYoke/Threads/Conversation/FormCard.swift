@@ -4,6 +4,7 @@ import SwiftUI
 
 /// A form the agent asks the person to fill in, such as its questions; once answered, what was answered.
 struct FormCard: View {
+    @Environment(\.watching) private var watching
     @Environment(Conversation.self) private var conversation
     @Environment(\.openURL) private var openURL
     let form: ThreadLog.Form
@@ -25,13 +26,13 @@ struct FormCard: View {
                     HStack { urlButtons(url) }
                     VStack(alignment: .leading) { urlButtons(url) }
                 }
-                .disabled(sending != nil)
+                .disabled(sending != nil || watching)
             } else {
                 ViewThatFits {
                     HStack { answerButtons }
                     VStack(alignment: .leading) { answerButtons }
                 }
-                .disabled(sending != nil)
+                .disabled(sending != nil || watching)
             }
         }
         .padding(12)

@@ -48,6 +48,8 @@ struct ThreadActions: ViewModifier {
 /// place has comes as an option.
 struct ThreadMenu: View {
     @Environment(\.openPanel) private var openPanel
+    /// Someone else drives the open thread: what changes it is off.
+    @Environment(\.watching) private var watching
     let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
     /// Ask for a new title, and whether to end it, in the asker's own dialogs.
@@ -79,11 +81,11 @@ struct ThreadMenu: View {
                 if conversation.canSwitchMode {
                     if thread.mode == .terminal {
                         Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
-                            .disabled(conversation.busy || conversation.switching)
+                            .disabled(conversation.busy || conversation.switching || watching)
                     } else {
                         // Asks first: the agent restarts in its terminal.
                         Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
-                            .disabled(conversation.busy || conversation.switching)
+                            .disabled(conversation.busy || conversation.switching || watching)
                     }
                 }
             }
@@ -92,9 +94,11 @@ struct ThreadMenu: View {
             Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
                 act { await workspace.setPinned(thread, !thread.isPinned, report: $0) }
             }
+            .disabled(watching)
             Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
                 act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
             }
+            .disabled(watching)
             SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
                        set: { p in act { await workspace.snooze(.thread, thread.id, p, report: $0) } },
                        clear: { act { await workspace.unsnooze(.thread, thread.id, report: $0) } })
@@ -104,6 +108,7 @@ struct ThreadMenu: View {
         }
         Section {
             Button("Rename…", systemImage: "pencil", action: rename)
+                .disabled(watching)
             if let settings {
                 Button("Thread Settings…", systemImage: "gearshape", action: settings)
             }
@@ -121,6 +126,7 @@ struct ThreadMenu: View {
         }
         Section {
             Button("End Thread…", systemImage: "trash", role: .destructive, action: end)
+                .disabled(watching)
         }
     }
 

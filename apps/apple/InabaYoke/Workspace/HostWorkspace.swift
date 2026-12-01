@@ -17,6 +17,8 @@ final class HostWorkspace {
     private(set) var snoozes = Snoozes()
     /// Others on this host, from the window's heartbeat.
     var people: [Inaba_V1_Presence] = []
+    /// Who drives the thread the window is on, from its heartbeat; nil until presence answers, and off a thread.
+    private(set) var seat: Seat?
     /// Why the last read failed; empty when it did not.
     private(set) var error = ""
     /// Why an action failed, said once in an alert.
@@ -28,6 +30,51 @@ final class HostWorkspace {
     private(set) var forking = false
     /// Counts reads, so one that started before a change and lands after it does not put back the list from before.
     private var reads = 0
+
+    /// A thread's driver seat, as presence says: the host takes changes to the thread from its driver's account
+    /// (any of its tabs and apps) and administrators alone.
+    struct Seat: Equatable {
+        let thread: String
+        /// This window drives.
+        let mine: Bool
+        /// Someone drives; with mine false, another tab or app of this account, or another user.
+        let taken: Bool
+        let byAnotherUser: Bool
+        /// The driver's client id, to take it over from.
+        let driver: String
+        /// Whether this window may take it: a free seat or one's own is anyone's, another user's an administrator's.
+        func mayTake(admin: Bool) -> Bool { !byAnotherUser || admin }
+    }
+
+    /// Says where the window is, and asks for the seat when take; a free seat it is alone on, it takes, as a web
+    /// tab does. Answers nil when presence could not be reached.
+    @discardableResult
+    func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, take: Bool = false) async -> Inaba_V1_HeartbeatResponse? {
+        last = (client, me, stealth)
+        var req = Inaba_V1_HeartbeatRequest()
+        (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
+        if take { (req.take, req.from) = (true, seat?.thread == thread ? seat?.driver ?? "" : "") }
+        guard var r = try? await inaba.presence.heartbeat(request: req).value() else { return nil }
+        if !take, !thread.isEmpty, r.driver.isEmpty, r.clients.isEmpty, !stealth {
+            req.take = true
+            if let taken = try? await inaba.presence.heartbeat(request: req).value() { r = taken }
+        }
+        people = r.present.filter { $0.userID != me }
+        let other = !r.driver.isEmpty && people.contains { $0.threadID == thread && $0.clients.contains(r.driver) }
+        seat = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other, driver: r.driver)
+        return r
+    }
+
+    /// The window's last heartbeat, for taking the seat from its thread.
+    private var last: (client: String, me: String?, stealth: Bool)?
+
+    /// Takes the seat of the thread the window is on, from whoever drives it, where that is allowed (Seat.mayTake).
+    /// Answers whether it did.
+    func takeSeat() async -> Bool {
+        guard let seat, let last else { return false }
+        await beat(client: last.client, thread: seat.thread, visible: true, me: last.me, stealth: last.stealth, take: true)
+        return self.seat?.mine == true
+    }
 
     init(inaba: Inaba, hostID: String) {
         (self.inaba, self.hostID) = (inaba, hostID)

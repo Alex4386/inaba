@@ -8,6 +8,8 @@ import SwiftUI
 // watched here, so a browser driving the same terminal and yoke each set the size. Take the seat once yoke has seats.
 struct TerminalPane: View {
     let io: TerminalIO
+    /// Someone else drives: the screen follows, and nothing typed or sized goes to the process.
+    var watching = false
     let onExit: () -> Void
     /// Made once the view is up, not in init: the screen is built again on every change to the thread, and each
     /// session made and thrown away would keep its terminal view alive.
@@ -23,9 +25,11 @@ struct TerminalPane: View {
         .background(Color(TerminalSession.background))
         .task {
             let session = session ?? TerminalSession(io: io, onExit: onExit)
+            session.watching = watching
             self.session = session
             await session.run()
         }
+        .onChange(of: watching) { _, now in session?.watching = now }
     }
 }
 
@@ -78,6 +82,20 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     /// The screen's size as last laid out, and the size the process was last given.
     @ObservationIgnored private var size: (cols: Int, rows: Int)?
     @ObservationIgnored private var sent: (cols: Int, rows: Int)?
+    /// Someone else drives: nothing goes to the process, and the keyboard stays down. Taking over gives the
+    /// process this screen's size.
+    @ObservationIgnored var watching = false {
+        didSet {
+            guard watching != oldValue else { return }
+            if watching {
+                queued.removeAll()
+                view.resignFirstResponder()
+            } else {
+                if attached, !exited, let size { sent = size; enqueue(.size(cols: size.cols, rows: size.rows)) }
+                view.becomeFirstResponder()
+            }
+        }
+    }
 
     init(io: TerminalIO, onExit: @escaping () -> Void) {
         (self.io, self.onExit) = (io, onExit)
@@ -94,7 +112,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
         // A view not on screen and laid out has no size to give (SwiftTerm says 2 by 1 until then): the program
         // starts at the width it is seen at. And only a view in a window takes the keyboard.
         while view.window == nil || view.bounds.width == 0, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
-        view.becomeFirstResponder()
+        if !watching { view.becomeFirstResponder() }
         while !Task.isCancelled {
             // Each attach replays the recent output, so it starts from a clean screen.
             view.getTerminal().resetToInitialState()
@@ -143,6 +161,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     }
 
     private func enqueue(_ call: Call) {
+        guard !watching else { return }
         switch (queued.last, call) {
         case (.data(let a), .data(let b)): queued[queued.count - 1] = .data(a + b)
         case (.size, .size): queued[queued.count - 1] = call

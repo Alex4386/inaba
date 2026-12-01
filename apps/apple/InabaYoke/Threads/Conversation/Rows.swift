@@ -64,6 +64,7 @@ struct StepRow<Content: View>: View {
 
 /// A person's message: right-aligned, with what it attached above it.
 struct UserBubble: View {
+    @Environment(\.watching) private var watching
     @Environment(Conversation.self) private var conversation
     @Environment(\.findQuery) private var find
     let user: ThreadLog.User
@@ -87,7 +88,7 @@ struct UserBubble: View {
             Text(user.at, format: .dateTime)
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = user.text }
             // Only between turns: a running turn cannot be taken back.
-            if !conversation.busy {
+            if !conversation.busy, !watching {
                 Button("Rewind to Here", systemImage: "arrow.uturn.backward", role: .destructive) { rewinding = true }
             }
         }
@@ -255,6 +256,7 @@ struct ToolRow: View {
 
 /// The agent asks leave to do something: one button per choice, allowing ones first.
 struct PermissionCard: View {
+    @Environment(\.watching) private var watching
     @Environment(Conversation.self) private var conversation
     let permission: ThreadLog.Permission
     @State private var chosen: String?
@@ -281,7 +283,7 @@ struct PermissionCard: View {
             } else {
                 Button("Answer…") { choosing = true }
                     .buttonStyle(.borderedProminent)
-                    .disabled(chosen != nil)
+                    .disabled(chosen != nil || watching)
                     .confirmationDialog(Text("The agent asks to: \(permission.title)"), isPresented: $choosing, titleVisibility: .visible) {
                         ForEach(permission.options, id: \.id) { o in
                             Button(o.name, role: o.kind.hasPrefix("reject") ? .destructive : nil) { answer(o.id) }
@@ -300,9 +302,9 @@ struct PermissionCard: View {
             Text(verbatim: o.name)
         }
         if o.kind.hasPrefix("allow") {
-            Button { answer(o.id) } label: { label }.buttonStyle(.borderedProminent).disabled(chosen != nil)
+            Button { answer(o.id) } label: { label }.buttonStyle(.borderedProminent).disabled(chosen != nil || watching)
         } else {
-            Button { answer(o.id) } label: { label }.buttonStyle(.bordered).disabled(chosen != nil)
+            Button { answer(o.id) } label: { label }.buttonStyle(.bordered).disabled(chosen != nil || watching)
         }
     }
 

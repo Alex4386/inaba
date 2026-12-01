@@ -152,15 +152,13 @@ struct RootView: View {
     /// Says where this window is every few seconds, so others see it there and pushes about the thread
     /// on screen are held back; a window going away says it is no longer looking.
     private func heartbeat() async {
-        guard let inaba = session.inaba, workspace != nil, !hostID.isEmpty else { return }
+        guard workspace != nil, !hostID.isEmpty else { return }
         if clientID.isEmpty { clientID = UUID().uuidString }
-        var req = Inaba_V1_HeartbeatRequest()
-        (req.clientID, req.hostID, req.threadID, req.visible) = (clientID, hostID, threadID, scenePhase == .active)
+        let (host, thread) = (hostID, threadID)
         repeat {
-            if let r = try? await inaba.presence.heartbeat(request: req).value() {
-                let me = session.user?.id
-                // The workspace as it is now: it may have been made again for this host since the loop began.
-                if let workspace, workspace.hostID == req.hostID { workspace.people = r.present.filter { $0.userID != me } }
+            // The workspace as it is now: it may have been made again for this host since the loop began.
+            if let workspace, workspace.hostID == host {
+                await workspace.beat(client: clientID, thread: thread, visible: scenePhase == .active, me: session.user?.id, stealth: session.user?.stealth ?? false)
             }
             guard scenePhase != .background else { return }
             try? await Task.sleep(for: .seconds(10))
