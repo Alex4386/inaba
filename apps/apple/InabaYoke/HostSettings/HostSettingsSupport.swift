@@ -22,14 +22,6 @@ struct SheetStack<Content: View>: View {
 }
 
 extension View {
-    /// An action that failed, told in an alert; clearing the text closes it.
-    func problemAlert(_ problem: Binding<String?>) -> some View {
-        alert("Something Went Wrong", isPresented: Binding(get: { problem.wrappedValue != nil }, set: { if !$0 { problem.wrappedValue = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: problem.wrappedValue ?? "")
-        }
-    }
 
     /// What a list shows in place of its rows: a spinner while it loads, why it could not, or that it is empty.
     func loading<T>(_ value: T?, error: String, retry: @escaping () async -> Void) -> some View {

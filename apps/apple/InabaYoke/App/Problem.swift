@@ -42,6 +42,17 @@ enum Problem {
     }
 }
 
+extension View {
+    /// An action that failed, told in an alert; clearing the text closes it.
+    func problemAlert(_ problem: Binding<String?>) -> some View {
+        alert("Something Went Wrong", isPresented: Binding(get: { problem.wrappedValue != nil }, set: { if !$0 { problem.wrappedValue = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: problem.wrappedValue ?? "")
+        }
+    }
+}
+
 /// A problem shown over a list that still has what it read before, as a refresh that failed.
 struct ProblemBanner: View {
     let text: String

@@ -39,7 +39,7 @@ struct WorkflowAgentsRow: View {
                 .padding(.top, 4)
             } label: {
                 HStack(spacing: 6) {
-                    if running > 0 { ProgressView().controlSize(.mini) } else { AgentIcon(agent: stopped > 0 ? stoppedAgent : doneAgent) }
+                    if running > 0 { ProgressView().controlSize(.mini) } else { WorkflowAgentState(agent: stopped > 0 ? stoppedAgent : doneAgent) }
                     agents.allSatisfy(\.command) ? Text("\(agents.count) background commands").bold() : Text("\(agents.count) agents").bold()
                     if running > 0 {
                         Text("\(running) running, \(done) done")
@@ -68,7 +68,7 @@ struct AgentRef: Identifiable {
     var id: String { agent.id }
 }
 
-struct AgentIcon: View {
+struct WorkflowAgentState: View {
     let agent: Inaba_V1_WorkflowAgent
 
     var body: some View {
@@ -89,7 +89,7 @@ struct AgentLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            AgentIcon(agent: agent).imageScale(.small)
+            WorkflowAgentState(agent: agent).imageScale(.small)
             Text(verbatim: agent.name)
             if !agent.phase.isEmpty { Text(verbatim: agent.phase).foregroundStyle(.secondary) }
             if agent.running, !agent.activity.isEmpty {

@@ -36,12 +36,12 @@ struct ThreadActions: ViewModifier {
                 }
                 .tint(.purple)
             }
-            .contextMenu { ThreadMenu(workspace: workspace, thread: thread, unread: unread, shown: shown, onOpen: onOpen, onNewThread: onNewThread) }
+            .contextMenu { ThreadRowMenu(workspace: workspace, thread: thread, unread: unread, shown: shown, onOpen: onOpen, onNewThread: onNewThread) }
     }
 }
 
 /// A thread's menu.
-struct ThreadMenu: View {
+struct ThreadRowMenu: View {
     let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
     let unread: Bool

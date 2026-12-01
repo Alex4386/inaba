@@ -9,16 +9,16 @@ struct AddProjectView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            FolderView(host: host, path: "", go: { path.append($0) }, onAdded: onAdded)
+            ProjectFolderPicker(host: host, path: "", go: { path.append($0) }, onAdded: onAdded)
                 .navigationDestination(for: String.self) { p in
-                    FolderView(host: host, path: p, go: { path.append($0) }, onAdded: onAdded)
+                    ProjectFolderPicker(host: host, path: p, go: { path.append($0) }, onAdded: onAdded)
                 }
         }
     }
 }
 
 /// One folder on the host: the folders in it, and using it as a project.
-struct FolderView: View {
+struct ProjectFolderPicker: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
