@@ -14,7 +14,6 @@ struct SettingsView: View {
             Tab("Agents", systemImage: "sparkles") { AgentsSettings() }
             Tab("Modules", systemImage: "square.grid.2x2") { ModulesSettings() }
             Tab("Developers", systemImage: "hammer") { DevelopersSettings() }
-            Tab("About", systemImage: "info.circle") { AboutSettings() }
         }
         .frame(width: 620)
         .environment(settings)
@@ -192,6 +191,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section { OpenAtLoginToggle() }
+            Updates()
             Section {
                 permission("rectangle.inset.filled.on.rectangle", "Screen Recording", "Shows this Mac's screen in the web UI.", access.capture, access.askCapture)
                 permission("cursorarrow.rays", "Accessibility", "Clicks and types on this Mac from the web UI.", access.input, access.askInput)
@@ -850,34 +850,10 @@ final class CommandLineTool {
     }
 }
 
-// MARK: - About
-
-struct AboutSettings: View {
-    @Environment(Host.self) private var host
-
-    var body: some View {
-        VStack(spacing: 22) {
-            HStack(alignment: .top, spacing: 24) {
-                AppMark(size: 112)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("inaba for macOS").font(.headline)
-                    Text("Version \(host.status.version.isEmpty ? "—" : host.status.version)").font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-                    Spacer().frame(height: 6)
-                    Link("Source code", destination: URL(string: "https://github.com/Alex4386/inaba")!)
-                    Link("Report an issue", destination: URL(string: "https://github.com/Alex4386/inaba/issues")!)
-                }
-                .font(.callout)
-            }
-            Text("Coding agents on this Mac, from anywhere.").font(.callout).foregroundStyle(.secondary)
-            Updates()
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity)
-    }
-}
+// MARK: - Updates
 
 /// Checks for a newer build and installs it, as inaba update does: the host replaces the app and
-/// asks for a restart, which the app carries out.
+/// asks for a restart, which the app carries out. A section of General; About is the system's panel.
 private struct Updates: View {
     @Environment(Host.self) private var host
     @State private var channel = ""
@@ -888,24 +864,31 @@ private struct Updates: View {
     @State private var upgrading = false
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Picker("Channel", selection: $channel) {
-                    Text("Release").tag("release")
-                    Text("Pre-release").tag("pre-release")
-                    Text("Nightly").tag("nightly")
-                }
-                .fixedSize()
-                if let found, found.available {
-                    Button("Update to \(found.latest)…") { upgrading = true }.buttonStyle(.borderedProminent)
-                } else {
-                    Button(channel == "nightly" ? "Check for Updates…" : "Check for Updates") {
-                        if channel == "nightly" { askGh = true } else { run(upgrade: false) }
-                    }
-                }
+        Section {
+            LabeledContent("Version") { Text(host.status.version.isEmpty ? "—" : host.status.version).textSelection(.enabled) }
+            Picker("Channel", selection: $channel) {
+                Text("Release").tag("release")
+                Text("Pre-release").tag("pre-release")
+                Text("Nightly").tag("nightly")
             }
             .disabled(busy || !host.running)
-            Text(busy ? "Working…" : said).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        } header: {
+            Text("Updates")
+        } footer: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(busy ? "Working…" : said).textSelection(.enabled)
+                Spacer()
+                Group {
+                    if let found, found.available {
+                        Button("Update to \(found.latest)…") { upgrading = true }.buttonStyle(.borderedProminent)
+                    } else {
+                        Button(channel == "nightly" ? "Check for Updates…" : "Check for Updates") {
+                            if channel == "nightly" { askGh = true } else { run(upgrade: false) }
+                        }
+                    }
+                }
+                .disabled(busy || !host.running)
+            }
         }
         // Lending the user's own GitHub sign-in is asked each time, as the web asks it.
         .confirmationDialog("Fetch nightly builds with gh?", isPresented: $askGh) {

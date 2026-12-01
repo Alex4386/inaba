@@ -30,6 +30,10 @@ struct InabaApp: App {
             DashboardView().environment(host).environment(access).environment(tools)
         }
         .defaultLaunchBehavior(Setup.done ? .presented : .suppressed)
+        // The app menu's About inaba, while the dashboard puts the app in the menu bar: the same panel as the menu bar's.
+        .commands {
+            CommandGroup(replacing: .appInfo) { Button("About inaba") { showAbout() } }
+        }
 
         // The first launch walks through signing in and the desktop's access, once.
         Window("Welcome to inaba", id: Setup.windowID) {
@@ -74,6 +78,27 @@ extension InabaApp {
         // Open at login is kept by identity too; the switch says so until it is on again.
         defaults.set(true, forKey: "identity.loginItemLost")
     }
+}
+
+/// The system's About panel, with the version the host runs and where the project lives.
+@MainActor func showAbout() {
+    let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+    let centered = NSMutableParagraphStyle()
+    centered.alignment = .center
+    let credits = NSMutableAttributedString(string: "Coding agents on this Mac, from anywhere.\n\n",
+                                            attributes: [.font: small, .foregroundColor: NSColor.secondaryLabelColor])
+    let links = [("Source code", "https://github.com/Alex4386/inaba"), ("Report an issue", "https://github.com/Alex4386/inaba/issues")]
+    for (i, (title, url)) in links.enumerated() {
+        if i > 0 { credits.append(NSAttributedString(string: "   ", attributes: [.font: small])) }
+        credits.append(NSAttributedString(string: title, attributes: [.font: small, .link: URL(string: url)!]))
+    }
+    credits.addAttribute(.paragraphStyle, value: centered, range: NSRange(location: 0, length: credits.length))
+    var options: [NSApplication.AboutPanelOptionKey: Any] = [.credits: credits]
+    // The build the host runs is the one an update replaces; the bundle's own number is only the project's.
+    let version = Host.shared.status.version
+    if !version.isEmpty { options[.applicationVersion] = version; options[.version] = "" }
+    NSApp.orderFrontStandardAboutPanel(options: options)
+    NSApp.activate()
 }
 
 // MARK: - The host's state, as a colour and a sentence
@@ -180,7 +205,7 @@ struct MenuPanel: View {
                     NSApp.activate()
                 }
                 Spacer()
-                Text(st.version).font(.caption2).foregroundStyle(.tertiary)
+                Button("About inaba") { showAbout() }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
