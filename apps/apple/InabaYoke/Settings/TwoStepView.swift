@@ -7,6 +7,7 @@ struct TwoStepView: View {
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
     @State private var setup: Inaba_V1_BeginTotpResponse?
+    @State private var qr: UIImage?
     @State private var code = ""
     @State private var busy = false
     @State private var error = ""
@@ -24,7 +25,7 @@ struct TwoStepView: View {
                 }
             } else if let setup {
                 Section {
-                    if let qr = Self.qr(setup.url) {
+                    if let qr {
                         Image(uiImage: qr)
                             .interpolation(.none)
                             .resizable()
@@ -74,7 +75,12 @@ struct TwoStepView: View {
                 }
             }
             if !error.isEmpty {
-                Section { Text(verbatim: error).foregroundStyle(.red) }
+                Section {
+                    Text(verbatim: error).foregroundStyle(.red)
+                    if !on && setup == nil {
+                        Button("Try Again") { Task { await begin() } }
+                    }
+                }
             }
         }
         .navigationTitle("Two-Step Sign-In")
@@ -83,10 +89,11 @@ struct TwoStepView: View {
     }
 
     private func begin() async {
-        (code, setup) = ("", nil)
+        (code, setup, qr) = ("", nil, nil)
         guard !on, let inaba = session.inaba else { return }
         do {
-            setup = try await inaba.auth.beginTotp(request: Inaba_V1_BeginTotpRequest()).value()
+            let s = try await inaba.auth.beginTotp(request: Inaba_V1_BeginTotpRequest()).value()
+            (setup, qr) = (s, Self.qr(s.url))  // drawn once, not on each digit typed
             error = ""
         } catch {
             self.error = Problem.describe(error)
