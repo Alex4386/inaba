@@ -63,7 +63,11 @@ app: libinaba
 # pip install dmgbuild), as it is released. Signed as the app is; an app signed ad hoc leaves it unsigned.
 dmg:
 	rm -f build/inaba.dmg
-	dmgbuild -s apps/apple/InabaClient/dmg.py -D app=build/Inaba.app Inaba build/inaba.dmg
+	# The window's arrow, drawn from .github/files/dmg-background.svg at 1x and 2x into one Retina TIFF (sips reads SVG).
+	sips -s format png .github/files/dmg-background.svg --out build/dmg-background.png >/dev/null
+	sips -s format png -z 640 1080 .github/files/dmg-background.svg --out build/dmg-background@2x.png >/dev/null
+	tiffutil -cathidpicheck build/dmg-background.png build/dmg-background@2x.png -out build/dmg-background.tiff
+	dmgbuild -s apps/apple/InabaClient/dmg.py -D app=build/Inaba.app -D background=build/dmg-background.tiff Inaba build/inaba.dmg
 	id=$$(codesign -dvv build/Inaba.app 2>&1 | sed -n 's/^Authority=//p' | head -1); \
 	if [ -n "$$id" ]; then codesign --timestamp --sign "$$id" build/inaba.dmg; fi
 install-app: app
