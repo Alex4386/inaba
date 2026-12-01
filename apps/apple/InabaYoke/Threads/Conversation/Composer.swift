@@ -319,8 +319,8 @@ struct Composer: View {
             HStack(spacing: 8) {
                 ForEach(Array(conversation.attachments.enumerated()), id: \.offset) { i, a in
                     ZStack(alignment: .topTrailing) {
-                        if a.mimeType.hasPrefix("image/"), let image = UIImage(data: a.data) {
-                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
+                        if a.mimeType.hasPrefix("image/") {
+                            Thumbnail(data: a.data, side: 56).clipShape(.rect(cornerRadius: 8))
                                 .accessibilityLabel(Text(verbatim: a.name))
                         } else {
                             FileChip(attachment: a).frame(height: 56)

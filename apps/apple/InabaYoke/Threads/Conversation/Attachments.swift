@@ -80,6 +80,29 @@ struct FileChip: View {
     }
 }
 
+/// An image's bytes drawn as a square of side points: scaled down once, off the main thread, rather than decoded
+/// in full each time the view around it is drawn again, as on every key typed in the composer.
+struct Thumbnail: View {
+    let data: Data
+    let side: CGFloat
+    @Environment(\.displayScale) private var scale
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { Rectangle().fill(.fill.tertiary) }
+        }
+        .frame(width: side, height: side)
+        .clipped()
+        .task(id: data) {
+            guard let full = UIImage(data: data) else { return }
+            // The shorter side fills the square.
+            let k = side * scale / max(1, min(full.size.width, full.size.height))
+            image = k < 1 ? await full.byPreparingThumbnail(ofSize: CGSize(width: full.size.width * k, height: full.size.height * k)) ?? full : full
+        }
+    }
+}
+
 /// An image sent with a message, fetched when the stream left its bytes out; tapped, it opens in Quick Look,
 /// which shares and saves it.
 struct SentImage: View {
@@ -95,11 +118,11 @@ struct SentImage: View {
     var body: some View {
         let shown = attachment.data.isEmpty ? loaded : attachment
         Group {
-            if let shown, let image = UIImage(data: shown.data) {
+            if let shown {
                 Button {
                     preview = Self.file(shown)
                 } label: {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: side, height: side).clipShape(.rect(cornerRadius: 10))
+                    Thumbnail(data: shown.data, side: side).clipShape(.rect(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Open \(name)"))
