@@ -24,11 +24,12 @@ struct Transcript: View {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(Text("Loading the conversation…"))
-                            // Again whenever more was read and it is still in view, so a short screen fills up.
-                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying)") {
-                                let anchor = conversation.blocks.first?.key
+                            // Again whenever more was read and it is still in view, so a short screen fills up,
+                            // and once Find, which holds it back, is closed.
+                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty)") {
+                                let (anchor, from) = (conversation.blocks.first?.key, conversation.first)
                                 await conversation.loadOlder()
-                                if let anchor { proxy.scrollTo(anchor, anchor: .top) }
+                                if let anchor, conversation.first != from { proxy.scrollTo(anchor, anchor: .top) }
                             }
                     }
                     ForEach(conversation.blocks, id: \.key) { b in

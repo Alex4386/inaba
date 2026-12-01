@@ -239,8 +239,9 @@ final class Conversation {
     }
 
     /// Older turns, read in when the reader nears the top. One read at a time; after one fails, none for a while.
+    /// None while finding: matches are counted from the top, so what comes in above would move the current one.
     func loadOlder() async {
-        guard !readingOlder, let from = first, from > 1, lastSeq >= opened else { return }
+        guard !readingOlder, findQuery.isEmpty, let from = first, from > 1, lastSeq >= opened else { return }
         readingOlder = true
         var req = Inaba_V1_ListEventsRequest()
         (req.threadID, req.beforeSeq, req.limit) = (id, from, 1000)
