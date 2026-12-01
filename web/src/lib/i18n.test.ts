@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type Locale, browserLocale, loadLocale, localeNames, translateNow } from "@/lib/i18n";
 import { en } from "@/lib/locales/en";
 import { ja } from "@/lib/locales/ja";
@@ -36,4 +36,13 @@ it("loads each language and switches to it, and back to English", async () => {
   }
   await loadLocale("en");
   expect(translateNow("signIn.username")).toBe("Username");
+});
+
+it("the language picked last wins over one still loading", async () => {
+  // A fresh copy of the module, so neither language is cached yet and both are really in flight.
+  vi.resetModules();
+  const fresh = await import("@/lib/i18n");
+  const [ja, ko] = await Promise.all([fresh.loadLocale("ja"), fresh.loadLocale("ko")]);
+  expect([ja, ko]).toEqual([false, true]);
+  expect(fresh.translateNow("signIn.username")).toBe(dictionaries.ko["signIn.username"]);
 });

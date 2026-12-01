@@ -1,5 +1,6 @@
 import { en, enOne } from "@/lib/locales/en";
 import { type ReactNode, createContext, useCallback, useContext, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 // shortcut: a flat dictionary with {name} placeholders and no plural rules; move to an
 // i18n library once a language needs plurals or the strings need translators' tooling.
@@ -20,11 +21,19 @@ const loaders: Record<Exclude<Locale, "en">, () => Promise<Dictionary>> = {
 const loaded: Partial<Record<Locale, Dictionary>> = { en };
 // The language in use, once its strings are in: English until another has loaded.
 let current: Locale = "en";
+// The language asked for last: one picked while another was still loading wins over it.
+let wanted: Locale = "en";
 
-/** Fetches a language's strings (once) and makes it the one in use; the page awaits this before it draws. */
+/**
+ * Fetches a language's strings (once) and makes it the one in use, unless another was asked for
+ * meanwhile; says whether it became the one in use. The page awaits this before it draws.
+ */
 export async function loadLocale(locale: Locale) {
+  wanted = locale;
   if (locale !== "en") loaded[locale] ??= await loaders[locale]();
+  if (wanted !== locale) return false;
   current = locale;
+  return true;
 }
 
 /** A message in a loaded language, English where it has none. */
@@ -57,11 +66,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState(() => current);
   const setLocale = useCallback((next: Locale) => {
     // Switches once the new language's strings are in, so no text shows in a language not yet loaded.
-    void loadLocale(next).then(() => {
-      localStorage.setItem(LOCALE_KEY, next);
-      document.documentElement.lang = next;
-      setLocaleState(next);
-    });
+    loadLocale(next).then(
+      (inUse) => {
+        if (!inUse) return;
+        localStorage.setItem(LOCALE_KEY, next);
+        document.documentElement.lang = next;
+        setLocaleState(next);
+      },
+      // The language's file could not be fetched: the page stays in the one it shows, and says why.
+      () => toast.error(translateNow("errors.unreachable")),
+    );
   }, []);
   const value = useMemo(() => {
     document.documentElement.lang = locale;
