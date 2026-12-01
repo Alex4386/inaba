@@ -38,6 +38,7 @@ struct CodeView: UIViewRepresentable {
     var finds = 0
     // Read so a change of text size redraws the view with fonts scaled to it.
     @Environment(\.dynamicTypeSize) private var size
+    private static let markID = "line"
 
     func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView()
@@ -82,12 +83,14 @@ struct CodeView: UIViewRepresentable {
             coordinator.size = size
             view.theme = theme
         }
-        // The mark is of the file as read; an edit would move the text under it. Set only when it changes, so a
-        // redraw does not wipe the find bar's marks.
+        // The mark is of the file as read; an edit would move the text under it. Checked against what the view
+        // shows, as closing the find bar clears every highlight, and only the mark's own entry is touched, so the
+        // find bar's matches stay. Not while the find bar is open, which is redrawing them.
         let mark = line.flatMap { draft == nil ? view.range(ofLine: $0 - 1) : nil }
-        if mark != coordinator.mark {
-            coordinator.mark = mark
-            view.highlightedRanges = mark.map { [HighlightedRange(range: $0, color: .systemYellow.withAlphaComponent(0.25))] } ?? []
+        let marked = view.highlightedRanges.first { $0.id == Self.markID }?.range
+        if marked != mark, view.findInteraction?.isFindNavigatorVisible != true {
+            view.highlightedRanges.removeAll { $0.id == Self.markID }
+            if let mark { view.highlightedRanges.append(HighlightedRange(id: Self.markID, range: mark, color: .systemYellow.withAlphaComponent(0.25))) }
         }
         if let line, mark != nil, coordinator.line != line {
             coordinator.line = line
@@ -107,7 +110,6 @@ struct CodeView: UIViewRepresentable {
         var shown: String?
         var size: DynamicTypeSize?
         var line: Int?
-        var mark: NSRange?
         var finds: Int
 
         init(finds: Int) { self.finds = finds }
