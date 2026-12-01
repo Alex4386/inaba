@@ -25,7 +25,9 @@ The app folders are synced with the project, so drop a file in and it's in the a
 
 Run `make libinaba` once (and again whenever the Go side changes), then run InabaClient from Xcode.
 
-For a real, signed build with the CLI tucked inside, it's `make app` (that's `InabaClient/make-app.sh`, the same one CI runs). `make install-app` puts it in /Applications. Quit the running one first, macOS doesn't love swapping a running app.
+For a real, signed build with the CLI tucked inside, it's `make app` (that's `InabaClient/make-app.sh`, the same one CI runs). It's one app for Apple silicon and Intel; `make app MAC_ARCHS=arm64` builds just yours, about twice as fast. `make install-app` puts it in /Applications. Quit the running one first, macOS doesn't love swapping a running app.
+
+Releases carry it as `inaba-app_<version>_darwin_universal.dmg`: open it, drag inaba onto Applications. `make dmg` makes the same disk image from your `make app` build (it wants `pip install dmgbuild`).
 
 ## yoke
 

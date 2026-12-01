@@ -212,11 +212,53 @@ func appBuild(t *testing.T, id string) *Build {
 			t.Fatal(err)
 		}
 	}
-	b := &Build{Version: "v9.9.9", Archive: "inaba-app_v9.9.9_darwin_arm64.zip", Kind: KindApp}
+	// A disk image as released: the app beside a link to Applications, which the update leaves be.
+	if err := os.Symlink("/Applications", filepath.Join(filepath.Dir(src), "Applications")); err != nil {
+		t.Fatal(err)
+	}
+	b := &Build{Version: "v9.9.9", Archive: "inaba-app_v9.9.9_darwin_universal.dmg", Kind: KindApp}
 	b.fetch = func(ctx context.Context, to string) error {
-		return exec.CommandContext(ctx, "ditto", "-c", "-k", "--keepParent", src, filepath.Join(to, b.Archive)).Run()
+		return exec.CommandContext(ctx, "hdiutil", "create", "-quiet", "-fs", "HFS+", "-volname", "inaba", "-srcfolder", filepath.Dir(src), filepath.Join(to, b.Archive)).Run()
 	}
 	return b
+}
+
+func TestAsset(t *testing.T) {
+	if p, plat, ext := asset(KindApp); p+"_v1.0.0_"+plat+ext != "inaba-app_v1.0.0_darwin_universal.dmg" {
+		t.Errorf("the app's asset is %s_v1.0.0_%s%s", p, plat, ext)
+	}
+	if p, plat, ext := asset(KindBinary); p+"_v1.0.0_"+plat+ext != "inaba_v1.0.0_"+runtime.GOOS+"_"+runtime.GOARCH+archiveExt() {
+		t.Errorf("the binary's asset is %s_v1.0.0_%s%s", p, plat, ext)
+	}
+}
+
+func TestInPlace(t *testing.T) {
+	if err := inPlace("/private/var/folders/x/T/AppTranslocation/ABC/d/inaba.app"); err != errNotInPlace {
+		t.Errorf("a translocated app: %v", err)
+	}
+	dir := t.TempDir()
+	if err := inPlace(filepath.Join(dir, "inaba.app")); err != nil {
+		t.Errorf("an app in a folder it can write: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, ".inaba-update-*")); len(left) > 0 {
+		t.Errorf("left behind: %v", left)
+	}
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	// On the disk image it came on, which is read-only.
+	b := appBuild(t, AppID)
+	if err := b.fetch(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	mnt := filepath.Join(dir, "mnt")
+	if out, err := exec.Command("hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mnt, filepath.Join(dir, b.Archive)).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	defer exec.Command("hdiutil", "detach", "-force", mnt).Run()
+	if err := inPlace(filepath.Join(mnt, "inaba.app")); err != errNotInPlace {
+		t.Errorf("an app on its disk image: %v", err)
+	}
 }
 
 func TestInstallApp(t *testing.T) {

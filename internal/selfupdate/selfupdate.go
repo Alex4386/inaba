@@ -26,6 +26,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -115,12 +116,13 @@ func (t Target) Refusal() string {
 	return ""
 }
 
-// asset is the start and end of the archive names a target's builds have.
-func asset(kind string) (prefix, ext string) {
+// asset is the parts of the archive names a target's builds have: prefix_<label>_plat ext.
+// inaba.app is one disk image for both kinds of Mac.
+func asset(kind string) (prefix, plat, ext string) {
 	if kind == KindApp {
-		return "inaba-app", ".zip"
+		return "inaba-app", "darwin_universal", ".dmg"
 	}
-	return "inaba", archiveExt()
+	return "inaba", platform(), archiveExt()
 }
 
 // Build is one build a channel offers for this platform.
@@ -260,8 +262,8 @@ func latestRelease(ctx context.Context, pre bool, kind string) (*Build, error) {
 		}
 		return nil, errors.New("there are no releases yet")
 	}
-	prefix, ext := asset(kind)
-	name := prefix + "_" + r.Tag + "_" + platform() + ext
+	prefix, plat, ext := asset(kind)
+	name := prefix + "_" + r.Tag + "_" + plat + ext
 	var url, sums string
 	for _, a := range r.Assets {
 		switch a.Name {
@@ -353,8 +355,8 @@ func latestNightly(ctx context.Context, kind string) (*Build, error) {
 	if err != nil {
 		return nil, errors.New("nightly builds are GitHub Actions artifacts, which only signed-in users can download: install the gh CLI (https://cli.github.com) and run gh auth login")
 	}
-	prefix, ext := asset(kind)
-	name := prefix + "_nightly_" + platform()
+	prefix, plat, ext := asset(kind)
+	name := prefix + "_nightly_" + plat
 	out, err := exec.CommandContext(ctx, gh, "api", "repos/"+Repo+"/actions/artifacts?per_page=100&name="+name).Output()
 	if err != nil {
 		return nil, ghError("listing the nightly builds", err)
@@ -499,10 +501,32 @@ func fromZip(f *os.File, name string, w io.Writer) error {
 	return fmt.Errorf("the archive has no %s", name)
 }
 
+// errNotInPlace is why an app opened where it was downloaded, or on its disk image, is not updated.
+var errNotInPlace = errors.New("Move inaba to Applications to update it.")
+
+// inPlace is whether the app at bundle can be replaced where it is: macOS runs an app opened from
+// Downloads off a read-only copy (App Translocation), and the disk image it came on is read-only.
+func inPlace(bundle string) error {
+	if strings.Contains(bundle, "/AppTranslocation/") {
+		return errNotInPlace
+	}
+	probe, err := os.MkdirTemp(filepath.Dir(bundle), ".inaba-update-")
+	if errors.Is(err, syscall.EROFS) {
+		return errNotInPlace
+	}
+	if err == nil {
+		_ = os.Remove(probe)
+	}
+	return nil
+}
+
 // InstallApp downloads an inaba.app build, checks that it is inaba.app and that its CLI runs,
 // and puts it in place of the app at bundle. The running app keeps running from memory; it
 // is the next launch that runs the new one.
 func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err error) {
+	if err := inPlace(bundle); err != nil {
+		return "", err
+	}
 	tmp, err := os.MkdirTemp("", "inaba-update-")
 	if err != nil {
 		return "", err
@@ -511,11 +535,13 @@ func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err 
 	if err := b.fetch(ctx, tmp); err != nil {
 		return "", err
 	}
-	// ditto keeps what an app bundle needs: modes, links and the signature's attributes.
-	out := filepath.Join(tmp, "app")
-	if msg, err := exec.CommandContext(ctx, "ditto", "-x", "-k", filepath.Join(tmp, b.Archive), out).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("could not unpack %s: %w: %s", b.Archive, err, bytes.TrimSpace(msg))
+	// The disk image is opened read-only and out of Finder's sight, and closed once the app is copied out.
+	out := filepath.Join(tmp, "mnt")
+	if msg, err := exec.CommandContext(ctx, "hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", out, filepath.Join(tmp, b.Archive)).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("could not open %s: %w: %s", b.Archive, err, bytes.TrimSpace(msg))
 	}
+	// Not the request's context: the image is closed even when the update was called off.
+	defer exec.Command("hdiutil", "detach", "-force", out).Run()
 	apps, _ := filepath.Glob(filepath.Join(out, "*.app"))
 	if len(apps) != 1 {
 		return "", fmt.Errorf("%s holds no app; nothing was changed", b.Archive)

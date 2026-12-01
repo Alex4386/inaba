@@ -1,6 +1,6 @@
 BUF := go run github.com/bufbuild/buf/cmd/buf@v1.75.0
 
-.PHONY: all gen web build test notices libinaba libinaba-yoke libinaba-test app install-app yoke kit-test
+.PHONY: all gen web build test notices libinaba libinaba-yoke libinaba-test app dmg install-app yoke kit-test
 all: gen web build
 
 OPENAPI = $(BUF) generate --template '{"version":"v2","managed":{"enabled":true,"disable":[{"file_option":"go_package","module":"buf.build/googleapis/googleapis"}],"override":[{"file_option":"go_package_prefix","value":"github.com/Alex4386/inaba/gen"}]},"plugins":[{"local":["go","tool","protoc-gen-openapi"],"out":"gen/openapi","opt":["fq_schema_naming=false","naming=proto","title=inaba API","version=v1"],"strategy":"all"}]}'
@@ -59,6 +59,13 @@ libinaba-yoke:
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
 app: libinaba
 	MAC_ARCHS="$(MAC_ARCHS)" apps/apple/InabaClient/make-app.sh
+# The inaba.app make app built, in a disk image beside a link to Applications (apps/apple/InabaClient/dmg.py;
+# pip install dmgbuild), as it is released. Signed as the app is; an app signed ad hoc leaves it unsigned.
+dmg:
+	rm -f build/inaba.dmg
+	dmgbuild -s apps/apple/InabaClient/dmg.py -D app=build/inaba.app inaba build/inaba.dmg
+	id=$$(codesign -dvv build/inaba.app 2>&1 | sed -n 's/^Authority=//p' | head -1); \
+	if [ -n "$$id" ]; then codesign --timestamp --sign "$$id" build/inaba.dmg; fi
 install-app: app
 	rm -rf /Applications/inaba.app
 	ditto build/inaba.app /Applications/inaba.app

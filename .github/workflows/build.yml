@@ -1,7 +1,7 @@
 name: Build
 
 # Builds both binaries on each platform's own kind of machine, runs them there, and leaves
-# one archive per platform, and inaba.app for each Mac, as artifacts of the run. Release and
+# one archive per platform, and inaba.app in a disk image for every Mac, as artifacts of the run. Release and
 # Nightly call this.
 on:
   workflow_call:
@@ -129,22 +129,17 @@ jobs:
             out/*.tar.gz
           if-no-files-found: error
 
-  # inaba.app: the host linked in as libinaba (the one place cgo is used) with the CLI inside,
-  # zipped with ditto so the bundle survives. inaba update on a Mac app fetches this one.
+  # inaba.app: the host linked in as libinaba (the one place cgo is used) with the CLI inside, for
+  # Apple silicon and Intel in one, in a disk image beside a link to Applications. inaba update on a
+  # Mac app fetches this one.
   app:
-    name: inaba.app darwin/${{ matrix.arch }}
+    name: inaba.app
     needs: web
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: amd64, runner: macos-15-intel }
-          # Icon Composer's .icon crashed actool on macos-15 with Xcode 26; the macOS 26 image compiles it.
-          - { arch: arm64, runner: macos-26 }
-    runs-on: ${{ matrix.runner }}
+    # Icon Composer's .icon crashed actool on macos-15 with Xcode 26; the macOS 26 image compiles it.
+    runs-on: macos-26
     env:
       VERSION: ${{ inputs.version }}
-      NAME: inaba-app_${{ inputs.label }}_darwin_${{ matrix.arch }}
+      NAME: inaba-app_${{ inputs.label }}_darwin_universal
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -181,9 +176,7 @@ jobs:
           echo "SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
       - name: build
         run: |
-          test "$(go env GOARCH)" = "${{ matrix.arch }}"
-          make libinaba
-          apps/apple/InabaClient/make-app.sh
+          make app
       - name: run what was built
         run: |
           said=$(build/inaba.app/Contents/Helpers/inaba --version)
@@ -192,6 +185,11 @@ jobs:
           # The id is selfupdate.AppID, which inaba update checks an app build by.
           id=$(plutil -extract CFBundleIdentifier raw build/inaba.app/Contents/Info.plist)
           grep -qxF "const AppID = \"$id\"" internal/selfupdate/selfupdate.go
+          # One app for every Mac: the app and the CLI in it each carry both architectures.
+          for bin in build/inaba.app/Contents/MacOS/inaba build/inaba.app/Contents/Helpers/inaba; do
+            lipo -info "$bin"
+            lipo "$bin" -verify_arch arm64 x86_64
+          done
       - name: package
         env:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
@@ -199,19 +197,29 @@ jobs:
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
           mkdir -p out
-          ditto -c -k --keepParent build/inaba.app "out/$NAME.zip"
-          # Notarized and stapled, a downloaded app opens without Gatekeeper's warning, offline too.
-          if [ "$SIGN_IDENTITY" != "-" ] && [ -n "$NOTARY_KEY" ]; then
-            echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
-            auth=(--key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
-            # A team's first submissions can take Apple hours: past 20 minutes it ships signed, and Gatekeeper
-            # finds the ticket online once Apple is done.
-            field() { python3 -c 'import json,sys; print(json.loads(sys.stdin.read().strip() or "{}").get(sys.argv[1], ""))' "$1" || true; }
+          # dmgbuild (make dmg) writes the disk image's window layout itself: a runner has no Finder to script.
+          python3 -m venv "$RUNNER_TEMP/dmgbuild"
+          "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.5
+          export PATH="$RUNNER_TEMP/dmgbuild/bin:$PATH"
+          if [ "$SIGN_IDENTITY" = "-" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::warning::no certificate or no notary key: inaba.app and its disk image are not notarized"
+            make dmg
+            mv build/inaba.dmg "out/$NAME.dmg"
+            exit 0
+          fi
+          # Notarized and stapled, the app and its disk image open without Gatekeeper's warning, offline too:
+          # the app first, so the image carries it stapled, then the image.
+          echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          auth=(--key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+          field() { python3 -c 'import json,sys; print(json.loads(sys.stdin.read().strip() or "{}").get(sys.argv[1], ""))' "$1" || true; }
+          # notarize SUBMITTED STAPLED: sends SUBMITTED to Apple and staples STAPLED once it is accepted. A team's first
+          # submissions can take Apple hours: past 20 minutes it ships signed, and Gatekeeper finds the ticket online later.
+          notarize() {
+            local id status= res
             # Submitted first, then waited on, so the log has the submission's id even when the wait runs out.
-            id=$(xcrun notarytool submit "out/$NAME.zip" "${auth[@]}" --output-format json | field id)
-            echo "submission: ${id:-none}"
+            id=$(xcrun notarytool submit "$1" "${auth[@]}" --output-format json | field id)
+            echo "submission of $1: ${id:-none}"
             # Asked every 30 seconds for 20 minutes: notarytool's own wait gave up at once, saying its timeout was reached.
-            status=
             for _ in $(seq 40); do
               [ -n "$id" ] || break
               res=$(xcrun notarytool info "$id" "${auth[@]}" --output-format json || true)
@@ -222,19 +230,22 @@ jobs:
             done
             case $status in
             Accepted)
-              xcrun stapler staple build/inaba.app
-              spctl --assess --type execute -vv build/inaba.app
-              rm "out/$NAME.zip"
-              ditto -c -k --keepParent build/inaba.app "out/$NAME.zip" ;;
+              xcrun stapler staple "$2"
+              xcrun stapler validate "$2" ;;
             Invalid | Rejected)
               xcrun notarytool log "$id" "${auth[@]}"
               exit 1 ;;
-            *) echo "::warning::not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
+            *) echo "::warning::$2 is not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
             esac
-            rm "$RUNNER_TEMP/notary.p8"
-          fi
+          }
+          ditto -c -k --keepParent build/inaba.app "$RUNNER_TEMP/inaba.zip"
+          notarize "$RUNNER_TEMP/inaba.zip" build/inaba.app
+          make dmg
+          mv build/inaba.dmg "out/$NAME.dmg"
+          notarize "out/$NAME.dmg" "out/$NAME.dmg"
+          rm "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}
-          path: out/*.zip
+          path: out/*.dmg
           if-no-files-found: error

@@ -41,8 +41,8 @@ jobs:
       - name: checksums
         run: |
           cd files
-          # One for each platform and inaba.app for each Mac, or nothing is published.
-          test "$(ls | wc -l)" -eq 8
+          # One for each platform and inaba.app's disk image, or nothing is published.
+          test "$(ls | wc -l)" -eq 7
           sha256sum -- * > ../SHA256SUMS
           mv ../SHA256SUMS .
           cat SHA256SUMS

@@ -69,6 +69,7 @@
 		566C81A515070F3DE9A2CA9F /* Exceptions for "InabaClient" folder in "InabaClient" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				dmg.py,
 				"make-app.sh",
 			);
 			target = 9FE74B5E2FD32B721B536231 /* InabaClient */;
