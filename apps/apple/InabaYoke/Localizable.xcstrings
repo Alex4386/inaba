@@ -25163,6 +25163,34 @@
         }
       }
     },
+    "This server has no account yet. Open the setup link it printed when it started to create the first one.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバーにはまだアカウントがありません。サーバーの起動時に表示されたセットアップリンクを開いて、最初のアカウントを作成してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버에는 아직 계정이 없습니다. 서버가 시작할 때 출력한 설정 링크를 열어 첫 계정을 만드세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器还没有账号。打开服务器启动时输出的设置链接来创建第一个账号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此伺服器還沒有帳號。請開啟伺服器啟動時印出的設定連結，建立第一個帳號。"
+          }
+        }
+      }
+    },
     "This server needs HTTPS. Plain http works only on your local network.": {
       "localizations": {
         "ja": {

@@ -10,6 +10,8 @@ struct SignInView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     /// The server's single sign-on, by its name, once the server has said it has one.
     @State private var sso: String?
+    /// The server has no account yet, once it has said so.
+    @State private var needsOnboarding = false
     @State private var server = ""
     @State private var method = Method.password
     @State private var username = ""
@@ -52,6 +54,13 @@ struct SignInView: View {
                         .onSubmit { field = method == .password ? .username : .token }
                 } footer: {
                     Text("The address inaba opens at in the browser.")
+                }
+
+                if needsOnboarding {
+                    // The first account is made in the browser, through the link only the server's own output shows.
+                    Section {
+                        Label("This server has no account yet. Open the setup link it printed when it started to create the first one.", systemImage: "info.circle")
+                    }
                 }
 
                 if let sso {
@@ -162,6 +171,7 @@ struct SignInView: View {
                 let config = await session.config(server: server)
                 guard !Task.isCancelled else { return }
                 sso = config?.oidcEnabled == true ? (config!.oidcName.isEmpty ? String(localized: "Single Sign-On") : config!.oidcName) : nil
+                needsOnboarding = config?.needsOnboarding == true
             }
             .onChange(of: error) {
                 guard !error.isEmpty else { return }
