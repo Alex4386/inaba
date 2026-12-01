@@ -62,17 +62,17 @@ final class Session {
 
     /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.
     func signOut() {
-        // The server forgets this device's notifications first, while the token still works.
-        if let inaba {
-            Task {
-                await Pusher.shared.forget()
-                await inaba.revoke()
-            }
-        }
-        forget()
+        forget(revoking: true)
     }
 
-    private func forget() {
+    /// Signs out here, however it happens: notifications stop with the sign-in.
+    private func forget(revoking: Bool = false) {
+        let signedIn = inaba
+        // The server forgets this device's notifications first, while the token still works (if it does).
+        Task {
+            await Pusher.shared.forget()
+            if revoking { await signedIn?.revoke() }
+        }
         Keychain.setToken(nil, for: lastServer)
         tokenID = nil
         (inaba, user) = (nil, nil)

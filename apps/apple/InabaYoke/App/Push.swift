@@ -92,13 +92,16 @@ final class Pusher: NSObject {
         state = .failed(error.localizedDescription)
     }
 
-    /// Signing out: the server forgets this device, while the token still lets yoke ask it to.
+    /// Signing out: the server forgets this device, while the token still lets yoke ask it to, and this
+    /// device stops taking notifications: without the key, the extension cannot open one still on its way.
     func forget() async {
         if let inaba, let id = deviceID {
             var req = Inaba_V1_DeleteDeviceRequest()
             req.id = id
             _ = await inaba.notifications.deleteDevice(request: req)
         }
+        PushKey.remove(group: Self.group)
+        UIApplication.shared.unregisterForRemoteNotifications()
         (deviceID, inaba, serverKey, state) = (nil, nil, "", .unknown)
     }
 }
