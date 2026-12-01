@@ -2231,7 +2231,8 @@ function ToolRow({ item }: { item: Extract<Item, { type: "tool" }> }) {
           <ChevronRightIcon className={cn("mt-1 size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
         </button>
       ) : (
-        title
+        // One line too before there is anything to open: a call starts with neither input nor output, and wrapped it would jump to one line as they come.
+        <span className="block min-w-0 truncate">{title}</span>
       )}
       {open && (
         <div className="bg-muted/50 mt-1 mb-2 max-h-80 overflow-auto rounded-md border font-mono text-xs leading-5">
