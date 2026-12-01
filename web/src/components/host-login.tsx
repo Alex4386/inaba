@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { hosts as hostsApi } from "@/api";
 import { Secret } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
-import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -210,6 +210,18 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
           <DialogTitle>{t("host.addTitle")}</DialogTitle>
           <DialogDescription>{t("addHost.help")}</DialogDescription>
         </DialogHeader>
+        <Alert>
+          <LaptopIcon />
+          <AlertTitle className="line-clamp-none">{t("addHost.mac")}</AlertTitle>
+          <AlertDescription>
+            <p>{t("addHost.macHelp")}</p>
+            {/* The releases page, not a file: the DMG's name carries the version. */}
+            <a href={`${repository}/releases/latest`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
+              {t("addHost.releases")}
+              <ExternalLinkIcon className="size-3.5" />
+            </a>
+          </AlertDescription>
+        </Alert>
         <ol className="flex flex-col gap-5">
           <Step n={1} title={t("addHost.download")}>
             <p className="text-muted-foreground text-sm">{t("addHost.downloadHelp")}</p>

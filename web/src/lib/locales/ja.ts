@@ -146,6 +146,8 @@ export const ja: Record<MessageKey, string> = {
   "device.deniedHelp": "マシンに拒否を伝えました。何も追加されていません。",
   "device.open": "inaba を開く",
   "addHost.help": "コードを書くマシンなら、どれでもホストにできます。4ステップで、うち1つは任意です。きっとできます。",
+  "addHost.mac": "Mac をお使いですか？inaba アプリをダウンロード",
+  "addHost.macHelp": "アプリが自動でサインインして接続します。ほかのマシンでは、以下の手順に従ってください。",
   "addHost.download": "Releases から inaba をダウンロード",
   "addHost.downloadHelp": "Linux、macOS、Windows、amd64 と arm64 があります。今手元にあるマシンではなく、ホストにするマシンに合ったものを選んでください。",
   "addHost.releases": "GitHub Releases",

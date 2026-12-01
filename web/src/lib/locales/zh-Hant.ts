@@ -146,6 +146,8 @@ export const zhHant: Record<MessageKey, string> = {
   "device.deniedHelp": "已通知機器遭拒絕，沒有新增任何項目。",
   "device.open": "開啟 inaba",
   "addHost.help": "任何你寫程式的機器都能當主機。四個步驟，其中一個可省略。你做得到的。",
+  "addHost.mac": "使用 Mac 嗎？下載 inaba App",
+  "addHost.macHelp": "App 會自動登入並連線。其他機器請依照以下步驟操作。",
   "addHost.download": "從 Releases 下載 inaba",
   "addHost.downloadHelp": "Linux、macOS 或 Windows，amd64 或 arm64。請挑符合那台機器的版本，而不是你手上這台。",
   "addHost.releases": "GitHub Releases",
