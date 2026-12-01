@@ -91,6 +91,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                 queued.removeAll()
                 view.resignFirstResponder()
             } else {
+                // The screen drew the driver's size while watching; it takes its own again, and gives it to the process.
+                if let size { view.getTerminal().resize(cols: size.cols, rows: size.rows) }
                 if attached, !exited, let size { sent = size; enqueue(.size(cols: size.cols, rows: size.rows)) }
                 view.becomeFirstResponder()
             }
@@ -128,6 +130,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                 for await chunk in stream.chunks {
                     switch chunk {
                     case .output(let out):
+                        // A watcher draws at the driver's size, as each chunk says it, as the web's does.
+                        if watching, out.cols > 0, out.rows > 0 { view.getTerminal().resize(cols: Int(out.cols), rows: Int(out.rows)) }
                         view.feed(byteArray: ArraySlice(out.data))
                         // Laid out again while attaching: the process takes the size as it is now.
                         if !attached, let size, sent.map({ $0 != size }) ?? true {
@@ -143,8 +147,9 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
             cancel()
             if Task.isCancelled { return }
             // A stream can also end cleanly when only the connection went; the process is gone only if the host
-            // says so of it.
-            if ended { ended = await isGone() }
+            // says so of it. Asking sizes the terminal, which a watcher does not do: to it, as to the web's, a clean
+            // end is the exit.
+            if ended, !watching { ended = await isGone() }
             if ended {
                 (attached, exited) = (true, true)
                 view.feed(text: "\r\n\u{1b}[2m[\(String(localized: "The process exited."))]\u{1b}[0m\r\n")

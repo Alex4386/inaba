@@ -137,7 +137,9 @@ struct ConversationScreen: View {
                 // Its end, as the host closes it for the switch, is no exit to report.
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: watching) { conversation.terminalExited = true }
+                // Until presence says who drives the window's thread, its terminal watches, so it does not size one
+                // someone else drives, as the web's attaches with no size until then.
+                TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: watching || (seat == nil && parent == nil)) { conversation.terminalExited = true }
                     .id(conversation.terminalRun)
             }
         } else {
