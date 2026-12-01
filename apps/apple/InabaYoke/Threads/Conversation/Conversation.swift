@@ -97,7 +97,7 @@ final class Conversation {
     /// Everything the thread follows while it is on screen; ends when the view goes.
     func run() async {
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.refresh() }
+            group.addTask { await self.readUntilFresh() }
             group.addTask { await self.follow() }
             group.addTask { await self.loadProviders() }
             group.addTask { await self.loadProject() }
@@ -118,13 +118,16 @@ final class Conversation {
         } catch {
             loadError = Problem.describe(error)
             failures += 1
-            // Read again until it is, the wait growing, as without it the thread is only the list's copy.
-            guard !fresh else { return }
-            let wait = min(1.5 * pow(2, Double(failures - 1)), 30)
-            Task {
-                try? await Task.sleep(for: .seconds(wait))
-                if !self.fresh, self.loadError != nil { await self.refresh() }
-            }
+        }
+    }
+
+    /// Reads the thread again until it is read, the wait growing, as without it the thread is only the list's copy.
+    /// Part of run(), so it stops when the thread is left.
+    private func readUntilFresh() async {
+        await refresh()
+        while !fresh, !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(min(1.5 * pow(2, Double(max(failures, 1) - 1)), 30)))
+            if !fresh, !Task.isCancelled { await refresh() }
         }
     }
 
