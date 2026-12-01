@@ -156,6 +156,12 @@ final class Conversation {
         thread = ThreadMeta.withEvents(thread, news)
         // What changed in the folder is worth another look whenever the thread comes to rest.
         if thread.status != status { Task { await loadGit() } }
+        // Said to VoiceOver, which otherwise has to keep looking to notice.
+        if thread.status != status, thread.status == .waiting {
+            AccessibilityNotification.Announcement(String(localized: "Waiting for your answer")).post()
+        } else if status == .running, thread.status == .idle {
+            AccessibilityNotification.Announcement(String(localized: "Done")).post()
+        }
         guard ThreadMeta.needsRead(news), readSoon == nil else { return }
         readSoon = Task {
             repeat { try? await Task.sleep(for: .seconds(1)) } while reading > 0
