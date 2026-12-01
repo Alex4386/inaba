@@ -108,6 +108,9 @@ jobs:
           security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          # The default keychain too: productbuild, which the Mac export runs to sign the installer, reads it, and the
+          # runner's own is locked, so it waited on a prompt for it until the job was stopped.
+          security default-keychain -d user -s "$kc"
           rm "$RUNNER_TEMP/dist.p12"
           if [ -n "$INSTALLER_P12" ]; then
             echo "$INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
