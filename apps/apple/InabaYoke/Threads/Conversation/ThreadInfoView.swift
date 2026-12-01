@@ -7,6 +7,7 @@ import UIKit
 struct ThreadInfoView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.openPanel) private var openPanel
+    @Environment(\.watching) private var watching
     @State private var branches: [String] = []
     @State private var switching: String?
 
@@ -25,7 +26,8 @@ struct ThreadInfoView: View {
             }
             if let git = conversation.git, git.repository {
                 Section("Git") {
-                    if branches.isEmpty {
+                    // Switched by its driver alone: a watcher sees the branch, as on the web.
+                    if branches.isEmpty || watching {
                         LabeledContent("Branch") { Text(verbatim: git.branch.isEmpty ? String(localized: "detached") : git.branch) }
                     } else {
                         Picker(selection: Binding(get: { switching ?? git.branch }, set: checkout)) {

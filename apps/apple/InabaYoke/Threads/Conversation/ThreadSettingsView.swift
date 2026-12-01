@@ -8,6 +8,7 @@ import UIKit
 struct ThreadSettingsView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.watching) private var watching
     /// Read again as it opens: only GetThread says how to resume the session.
     @State private var read: Inaba_V1_Thread?
 
@@ -30,7 +31,7 @@ struct ThreadSettingsView: View {
                         }
                     }
                     // Agents still working in the background end with the session a language change closes.
-                    .disabled(conversation.working)
+                    .disabled(conversation.working || watching)
                 } header: {
                     Text("General")
                 } footer: {

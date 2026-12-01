@@ -174,6 +174,7 @@ struct ConversationScreen: View {
         if conversation.thread.mode == .terminal, conversation.terminalExited, !conversation.switching {
             ToolbarItem(placement: .primaryAction) {
                 Button("Restart", systemImage: "arrow.clockwise") { Task { await conversation.setMode(.terminal) } }
+                    .disabled(watching)
             }
             toolbarGap(.primaryAction)
         }
