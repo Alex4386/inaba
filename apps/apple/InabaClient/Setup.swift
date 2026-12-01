@@ -115,6 +115,14 @@ struct SetupView: View {
                         .onChange(of: server) { host.serverURL = server }
                         .onSubmit { if !server.isEmpty { host.signIn() } }
                 }
+                // What the server or the library said, as the menu bar shows a failure.
+                if !host.lastError.isEmpty {
+                    Label(host.lastError, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 12)
+                }
                 if let login = host.login {
                     PanelDivider()
                     PanelRow(symbol: "number", title: "Code", subtitle: "Check it matches the one in the page that opened.") {
@@ -197,13 +205,7 @@ struct SetupView: View {
             Spacer()
             dots
             Spacer()
-            HStack(spacing: 10) {
-                if step == .signIn, !host.lastError.isEmpty {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).help(host.lastError)
-                }
-                primary
-            }
-            .frame(width: 150, alignment: .trailing)
+            primary.frame(width: 150, alignment: .trailing)
         }
         .padding(.horizontal, 24)
         .frame(height: 64)
