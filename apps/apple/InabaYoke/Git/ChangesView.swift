@@ -210,7 +210,8 @@ struct ChangesView: View {
             if turn == nil, !status.files.isEmpty {
                 if #available(iOS 26, macCatalyst 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Commit…", systemImage: barSymbol("checkmark")) { committing = true }
+                    // In words: no symbol says commit, and the system's checkmark says only "done".
+                    Button("Commit…") { committing = true }
                         .prominentInBar()
                         .disabled(repo.busy != nil)
                 }
