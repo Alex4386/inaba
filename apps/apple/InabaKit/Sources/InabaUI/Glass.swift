@@ -24,43 +24,6 @@ extension View {
     if #available(macOS 26.0, iOS 26.0, *) { GlassEffectContainer(spacing: 8) { content() } } else { content() }
 }
 
-/// A sheet's Done or Cancel, which only closes it: the system's close button (an xmark) from iOS 26, the title
-/// before. VoiceOver still says the title.
-public struct CloseButton: View {
-    private let title: Text
-    private let action: () -> Void
-
-    public init(_ title: Text, action: @escaping () -> Void) {
-        (self.title, self.action) = (title, action)
-    }
-
-    public var body: some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
-            Button(role: .close, action: action) { Label { title } icon: { Image(systemName: "xmark") } }
-        } else {
-            Button(action: action) { title }
-        }
-    }
-}
-
-/// A sheet's Save or Submit: the system's confirm button (a checkmark in tinted glass) from iOS 26, the title before.
-public struct ConfirmButton: View {
-    private let title: Text
-    private let action: () -> Void
-
-    public init(_ title: Text, action: @escaping () -> Void) {
-        (self.title, self.action) = (title, action)
-    }
-
-    public var body: some View {
-        if #available(macOS 26.0, iOS 26.0, *) {
-            Button(role: .confirm, action: action) { Label { title } icon: { Image(systemName: "checkmark") } }
-        } else {
-            Button(action: action) { title }
-        }
-    }
-}
-
 extension ToolbarContent {
     /// Out of the bar's shared glass, for what is not a control, such as a title of two lines.
     @ToolbarContentBuilder public func withoutSharedBackground() -> some ToolbarContent {

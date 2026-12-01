@@ -155,7 +155,7 @@ struct AgentTranscript: View {
                     }
                 }
                 .withoutSharedBackground()
-                ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

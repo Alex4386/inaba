@@ -30,7 +30,7 @@ struct SelectTextSheet: View {
             }
             .navigationTitle("Select Text")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }

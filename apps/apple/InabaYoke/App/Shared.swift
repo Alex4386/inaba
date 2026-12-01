@@ -18,21 +18,17 @@ struct SheetStack<Content: View>: View {
     }
 }
 
-/// Closes a sheet: iOS 26's close button, an xmark in the bar's glass; Done before it.
+/// Closes a sheet: iOS 26's close button, an xmark in the bar's glass; Done before it, and on the Mac, whose sheets
+/// say it in words.
 struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {
-        if #available(iOS 26, macCatalyst 26, *) { Button(role: .close, action: action) } else { Button("Done", action: action) }
-    }
-}
-
-/// Leaves a sheet's task undone: iOS 26's cancel button, an xmark as Calendar's new event has; Cancel before it.
-struct CancelButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        if #available(iOS 26, macCatalyst 26, *) { Button(role: .cancel, action: action) } else { Button("Cancel", action: action) }
+        if #available(iOS 26, *), !ProcessInfo.processInfo.isMacCatalystApp {
+            Button(role: .close, action: action)
+        } else {
+            Button("Done", action: action)
+        }
     }
 }
 

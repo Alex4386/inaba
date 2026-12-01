@@ -119,9 +119,9 @@ struct FormSheet: View {
             .navigationTitle("Questions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { CloseButton(Text("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    ConfirmButton(Text("Submit")) {
+                    ConfirmButton("Submit") {
                         submit(FormSchema.content(fields, answers))
                         dismiss()
                     }
