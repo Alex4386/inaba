@@ -371,21 +371,40 @@ struct Composer: View {
         }
     }
 
+    /// Read off the main thread, with the spinner up: a file in iCloud Drive not on the device downloads first.
     private func addFiles(_ urls: [URL]) {
-        for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                accept(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", try Data(contentsOf: url))
-            } catch {
-                conversation.problem = Problem.describe(error)
+        reading += 1
+        Task {
+            for url in urls {
+                let read = await Task.detached {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return Result { try Data(contentsOf: url) }
+                }.value
+                switch read {
+                case .success(let data): accept(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data)
+                case .failure(let error): conversation.problem = Problem.describe(error)
+                }
             }
+            reading -= 1
         }
     }
 
+    /// The copied image's own bytes and type: a photo made into PNG grows many times over, past the image limit.
     private func paste() {
-        guard let image = UIPasteboard.general.image, let data = image.pngData() else { return }
-        accept("pasted.png", "image/png", data)
+        guard let item = UIPasteboard.general.itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }),
+              let type = item.registeredContentTypes.first(where: { $0.conforms(to: .image) }) else {
+            if let data = UIPasteboard.general.image?.pngData() { accept("pasted.png", "image/png", data) }
+            return
+        }
+        reading += 1
+        Task {
+            let data: Data? = await withCheckedContinuation { done in
+                _ = item.loadDataRepresentation(for: type) { data, _ in done.resume(returning: data) }
+            }
+            if let data { accept("pasted.\(type.preferredFilenameExtension ?? "png")", type.preferredMIMEType ?? "image/png", data) }
+            reading -= 1
+        }
     }
 
     private func drop(_ providers: [NSItemProvider]) {
