@@ -8167,6 +8167,34 @@
         }
       }
     },
+    "Don't have a server? Set one up": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバをお持ちでない場合は、こちらからセットアップ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버가 없나요? 직접 설치하기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有服务器？立即搭建"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有伺服器？立即架設"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "ja": {
@@ -28827,6 +28855,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的設定檔"
+          }
+        }
+      }
+    },
+    "yoke connects to an inaba server you run yourself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yoke は、自分で運用する inaba サーバに接続します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yoke는 직접 운영하는 inaba 서버에 연결됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yoke 会连接到你自己运行的 inaba 服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yoke 會連線到你自己執行的 inaba 伺服器。"
           }
         }
       }

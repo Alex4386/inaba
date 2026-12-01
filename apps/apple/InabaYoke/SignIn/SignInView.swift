@@ -34,6 +34,8 @@ struct SignInView: View {
                         .focused($focused)
                         .submitLabel(.go)
                         .onSubmit(go)
+                } header: {
+                    welcome
                 } footer: {
                     Text("The address inaba opens at in the browser.")
                 }
@@ -73,6 +75,29 @@ struct SignInView: View {
             }
             .sensoryFeedback(.error, trigger: error) { _, new in !new.isEmpty }
         }
+    }
+
+    /// What yoke is, for someone who has just installed it: it needs a server, and where to get one.
+    private var welcome: some View {
+        VStack(spacing: 12) {
+            if let icon = Links.icon {
+                Image(uiImage: icon)
+                    .resizable()
+                    .frame(width: 80, height: 80)
+                    // The Mac's icon has its own shape; the phone's is square, rounded as the home screen does.
+                    .clipShape(.rect(cornerRadius: ProcessInfo.processInfo.isMacCatalystApp ? 0 : 18, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            Text("yoke connects to an inaba server you run yourself.")
+                .font(.body)
+                .foregroundStyle(.primary)
+            Link("Don't have a server? Set one up", destination: Links.setUp)
+                .font(.body)
+        }
+        .multilineTextAlignment(.center)
+        .textCase(nil)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 16)
     }
 
     private func go() {
