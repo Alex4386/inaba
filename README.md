@@ -72,7 +72,9 @@ This one also prints the one-time link when it starts for the first time.
 
 ### Then, on machines you code on
 
-Grab `inaba` from the same [Releases](https://github.com/Alex4386/inaba/releases), the one for *that* machine. Then:
+On a Mac? Grab the DMG from [Releases](https://github.com/Alex4386/inaba/releases/latest), drag inaba to Applications and open it. It walks you through signing in, then connects by itself. No terminal needed.
+
+Anywhere else, grab `inaba` from the same [Releases](https://github.com/Alex4386/inaba/releases), the one for *that* machine. Then:
 
 ```sh
 inaba login --server https://inaba.example.com   # click the link it prints, approve it in the browser
@@ -90,6 +92,10 @@ Don't know how to set up systemd? `inaba ezmode install` runs the host in the ba
 ### Keep up to date
 
 New build out? `inaba update` swaps itself for it (`--channel=pre-release`, or `--channel=nightly` with the [gh CLI](https://cli.github.com) signed in) and restarts the host. It asks first; `-y` doesn't, for your cron job. Running the Mac app? It swaps the whole `inaba.app`. In a container? Pull the new image instead. Edited the config by hand? `inaba restart`. Own the host? Both are on its About page too, channel picker included.
+
+## Apps
+
+The web UI works on a phone. When that stops being enough, there's **yoke**: inaba as an app on iPhone, iPad and Mac. See [docs/YOKE.md](./docs/YOKE.md).
 
 ## Configure
 
