@@ -59,10 +59,21 @@ struct ProblemBanner: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glass(in: .rect(cornerRadius: 12))
+            .modifier(BannerGlass())
             .padding(.horizontal)
             .padding(.bottom, 8)
             .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+/// A banner's glass: from iOS 26 concentric with the corners around it, as floating glass is; a fixed radius before it.
+private struct BannerGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            content.glass(in: ConcentricRectangle(corners: .concentric(minimum: 12), isUniform: true))
+        } else {
+            content.glass(in: .rect(cornerRadius: 12))
+        }
     }
 }
 

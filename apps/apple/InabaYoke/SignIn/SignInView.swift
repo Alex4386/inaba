@@ -41,17 +41,6 @@ struct SignInView: View {
                 }
 
                 Section {
-                    Button(action: go) {
-                        HStack {
-                            Text("Sign In")
-                            if busy {
-                                Spacer()
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(server.isEmpty || busy)
-                    .accessibilityLabel(busy ? Text("Signing In") : Text("Sign In"))
                 } footer: {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Your server's sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.")
@@ -61,6 +50,18 @@ struct SignInView: View {
                         Link("Privacy Policy", destination: Links.privacy).font(.footnote)
                     }
                 }
+            }
+            // The one confirming action at the bottom, tinted glass, as Add Project's Use This Folder.
+            .bottomBar {
+                Button(action: go) {
+                    if busy { ProgressView().frame(maxWidth: .infinity) } else { Text("Sign In").frame(maxWidth: .infinity) }
+                }
+                .prominentGlassButton()
+                .controlSize(.large)
+                .disabled(server.isEmpty || busy)
+                .accessibilityLabel(busy ? Text("Signing In") : Text("Sign In"))
+                .frame(maxWidth: Self.formWidth)
+                .padding()
             }
             .contentMargins(.horizontal, max(20, (width - Self.formWidth) / 2), for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

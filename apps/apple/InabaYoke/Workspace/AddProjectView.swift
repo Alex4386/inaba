@@ -104,7 +104,7 @@ struct ProjectFolderPicker: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
         }
         .task(id: path) { await load() }
         .alert("Can't Add This Folder", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }), presenting: problem) { _ in

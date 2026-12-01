@@ -81,6 +81,17 @@ struct ProjectSettingsView: View {
             }
             Section {
                 Button("Remove Project…", systemImage: "trash", role: .destructive) { removing = true }
+                    // On the button, so from iOS 26 it comes from what asked for it.
+                    .confirmationDialog(Text("Remove \(project.name)?"), isPresented: $removing, titleVisibility: .visible) {
+                        Button("Remove Project", role: .destructive) {
+                            let p = project
+                            dismiss()
+                            Task { await workspace.remove(p) }
+                        }
+                        Button("Keep It", role: .cancel) {}
+                    } message: {
+                        Text("The folder and its files are not touched. Threads running in it keep running and move to Other Threads.")
+                    }
             }
         }
         .navigationTitle(Text(verbatim: project.name))
@@ -88,16 +99,6 @@ struct ProjectSettingsView: View {
         .onAppear { name = project.name }
         .onChange(of: photo) { _, item in Task { await usePhoto(item) } }
         .task { if workspace.providers == nil { await workspace.refreshAccount() } }
-        .confirmationDialog(Text("Remove \(project.name)?"), isPresented: $removing, titleVisibility: .visible) {
-            Button("Remove Project", role: .destructive) {
-                let p = project
-                dismiss()
-                Task { await workspace.remove(p) }
-            }
-            Button("Keep It", role: .cancel) {}
-        } message: {
-            Text("The folder and its files are not touched. Threads running in it keep running and move to Other Threads.")
-        }
         .problemAlert($problem)
     }
 

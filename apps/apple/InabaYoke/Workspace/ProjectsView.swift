@@ -64,7 +64,7 @@ struct ProjectsView: View {
                 ProjectThreadsView(host: host, workspace: workspace, projectID: id, onOpen: onOpen, onNewThread: onNewThread) { settingsFor = $0 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
                 if host.may(.manageProjects) {
                     ToolbarItem(placement: .primaryAction) { Button("Add Project", systemImage: "plus") { adding = true } }
                 }
@@ -162,7 +162,7 @@ struct ProjectThreadsView: View {
             }
             if let project {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("More", systemImage: "ellipsis.circle") {
+                    Menu("More", systemImage: moreSymbol) {
                         ProjectMenu(host: host, workspace: workspace, project: project, onNewThread: { onNewThread(projectID) }, onSettings: { onSettings(project) })
                     }
                 }

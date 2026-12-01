@@ -12,19 +12,46 @@ struct SheetStack<Content: View>: View {
     var body: some View {
         NavigationStack {
             content.toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if #available(iOS 26.0, *) {
-                        Button(role: .close) { dismiss() }
-                    } else {
-                        Button("Done") { dismiss() }
-                    }
-                }
+                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
             }
         }
     }
 }
 
+/// Closes a sheet: iOS 26's close button, an xmark in the bar's glass; Done before it.
+struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, macCatalyst 26, *) { Button(role: .close, action: action) } else { Button("Done", action: action) }
+    }
+}
+
+/// Leaves a sheet's task undone: iOS 26's cancel button, an xmark as Calendar's new event has; Cancel before it.
+struct CancelButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, macCatalyst 26, *) { Button(role: .cancel, action: action) } else { Button("Cancel", action: action) }
+    }
+}
+
+/// A More menu's symbol: from iOS 26 the bar's glass is its circle, so the symbol is the bare ellipsis, as Apple's apps have it.
+var moreSymbol: String {
+    if #available(iOS 26, macCatalyst 26, *) { "ellipsis" } else { "ellipsis.circle" }
+}
+
 extension View {
+    /// A bar over the content's edge: iOS 26's, which the scroll edge effect runs under; an inset before it.
+    @ViewBuilder func edgeBar(_ edge: VerticalEdge, @ViewBuilder _ content: () -> some View) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) { safeAreaBar(edge: edge, content: content) } else { safeAreaInset(edge: edge, content: content) }
+    }
+
+    /// A sheet's confirming button in its bar: tinted glass from iOS 26, as Mail's send; the bar's own style before it.
+    @ViewBuilder func prominentInBar() -> some View {
+        if #available(iOS 26, macCatalyst 26, *) { buttonStyle(.glassProminent) } else { self }
+    }
+
     /// What a list shows in place of its rows: a spinner while it loads, why it could not, or that it is empty.
     func loading<T>(_ value: T?, error: String, retry: @escaping () async -> Void) -> some View {
         overlay {

@@ -176,7 +176,7 @@ struct NewThreadView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") {
+            CancelButton {
                 if text.isEmpty && attachments.isEmpty { dismiss() } else { discarding = true }
             }
             .confirmationDialog("Discard this message?", isPresented: $discarding, titleVisibility: .visible) {
@@ -191,12 +191,18 @@ struct NewThreadView: View {
                 if starting {
                     ProgressView()
                 } else if structured {
-                    Label("Start", systemImage: "arrow.up.circle.fill")
+                    // From iOS 26 the tinted glass is the circle, as on Mail's send.
+                    if #available(iOS 26, macCatalyst 26, *) {
+                        Label("Start", systemImage: "arrow.up")
+                    } else {
+                        Label("Start", systemImage: "arrow.up.circle.fill")
+                    }
                 } else {
                     Label("Open Terminal", systemImage: "apple.terminal")
                 }
             }
             .keyboardShortcut(.return, modifiers: .command)
+            .prominentInBar()
             .disabled(!canStart)
         }
         ToolbarItemGroup(placement: .secondaryAction) {
@@ -444,6 +450,7 @@ nonisolated func agentReadyImage(_ data: Data, type: UTType) -> (Data, UTType) {
 
 /// Where a thread here would run: the host, the folder, and its git branch and changes.
 struct WhereCard: View {
+    @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
     let cwd: String
     let git: Inaba_V1_GitStatus?
@@ -466,6 +473,7 @@ struct WhereCard: View {
             }
             .navigationTitle("Info")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
         }
     }
 }
@@ -520,7 +528,7 @@ struct ImportSessionsView: View {
             }
             .navigationTitle("Import a Session")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } } }
             .task { await load() }
         }
     }

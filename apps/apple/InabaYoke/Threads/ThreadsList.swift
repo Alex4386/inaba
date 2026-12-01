@@ -7,6 +7,7 @@ import SwiftUI
 /// messages in them, and projects.
 struct ThreadsList: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let host: Inaba_V1_Host
     let workspace: HostWorkspace
     @Binding var selectedID: String
@@ -57,10 +58,10 @@ struct ThreadsList: View {
         }
         .listStyle(.sidebar)
         .overlay { overlay }
-        .safeAreaInset(edge: .top) {
+        .edgeBar(.top) {
             if !host.online, workspace.threads != nil { ReconnectingBanner(name: host.name) }
         }
-        .safeAreaInset(edge: .bottom) {
+        .edgeBar(.bottom) {
             if host.online, workspace.threads != nil, !workspace.error.isEmpty { ProblemBanner(text: workspace.error) }
         }
         .navigationTitle(host.name)
@@ -240,12 +241,16 @@ struct ThreadsList: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
-                .disabled(!canStart)
+        // In a compact width from iOS 26 (iPhone, a narrow iPad window), search and New Thread share the bottom bar, as Mail's search and compose do.
+        if #available(iOS 26, macCatalyst 26, *), sizeClass == .compact {
+            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) { newThread }
+        } else {
+            ToolbarItem(placement: .primaryAction) { newThread }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu("More", systemImage: "ellipsis.circle") {
+            Menu("More", systemImage: moreSymbol) {
                 Picker(selection: $sort) {
                     Text("Most Recent").tag(ProjectSort.recent)
                     Text("Name").tag(ProjectSort.name)
@@ -265,6 +270,11 @@ struct ThreadsList: View {
                 }
             }
         }
+    }
+
+    private var newThread: some View {
+        Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
+            .disabled(!canStart)
     }
 
     /// Reads the lists every few seconds while the window is up; the account's marks and snoozes each time it comes back.
