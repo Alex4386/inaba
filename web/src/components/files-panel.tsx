@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, RefreshCwIcon, RegexIcon, SearchIcon, WholeWordIcon, XIcon } from "lucide-react";
+import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, PencilIcon, RefreshCwIcon, RegexIcon, SearchIcon, Trash2Icon, WholeWordIcon, XIcon } from "lucide-react";
 import { Fragment, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -154,7 +154,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
 
   // What was right-clicked in the tree: a file, a folder, or the tree's background, the root.
   const [target, setTarget] = useState({ path: "", folder: true });
-  const targetFolder = target.folder ? target.path : target.path.split("/").slice(0, -1).join("/");
+  const targetFolder = target.folder ? target.path : parentOf(target.path);
   // A name being typed for a new file or folder, in the folder it goes in, as VS Code does.
   const [creating, setCreating] = useState<{ in: string; folder: boolean }>();
   // The menu hands the focus back once closed, unless it closed for a name to be typed.
@@ -163,6 +163,42 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
     naming.current = true;
     if (targetFolder && !expanded.has(targetFolder)) toggleFolder(targetFolder);
     setCreating({ in: targetFolder, folder });
+  };
+  // The file or folder whose name is being typed over, in its row, as VS Code does.
+  const [renaming, setRenaming] = useState<string>();
+  // A file or folder waiting for a yes to be deleted.
+  const [deleting, setDeleting] = useState<{ path: string; folder: boolean }>();
+  // Open files with unsaved edits under path are lost once it moves, as they reopen from the new path: that is asked first.
+  const startRename = (path: string) => {
+    const go = () => setRenaming(path);
+    if (tabs.some((p) => dirty[p] && movedPath(p, path) !== p)) setLeaving(() => go);
+    else go();
+  };
+  // Tabs and open folders under a path that moved to `to`, or was deleted, follow it; a deleted file's tab closes.
+  const relocate = (from: string, to?: string) => {
+    const move = (p: string) => movedPath(p, from, to);
+    const next = tabs.flatMap((p) => move(p) ?? []);
+    if (active !== undefined && move(active) !== active) setActive(move(active) ?? next[Math.min(tabs.indexOf(active), next.length - 1)]);
+    setTabs(next);
+    const drop = <T,>(x: Record<string, T>) => Object.fromEntries(Object.entries(x).filter(([p]) => move(p) === p));
+    setDirtyOf(drop);
+    setRevealOf(drop);
+    const opened = [...expanded].flatMap((p) => move(p) ?? []);
+    setExpanded(new Set(opened));
+    for (const f of new Set([parentOf(from), ...(to === undefined ? [] : [parentOf(to), ...opened.filter((p) => movedPath(p, to) !== p)])])) void loadFolder(f);
+  };
+  const rename = (name: string) => {
+    if (renaming === undefined) return Promise.resolve(false);
+    const from = renaming;
+    const to = parentOf(from) ? `${parentOf(from)}/${name}` : name;
+    return link.files.renameFile({ threadId, path: from, newPath: to }).then(
+      () => {
+        setRenaming(undefined);
+        relocate(from, to);
+        return true;
+      },
+      (e) => (showError(e), false),
+    );
   };
   const create = (name: string) => {
     if (!creating) return Promise.resolve(false);
@@ -184,7 +220,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
   const rows = (folder: string, depth: number): ReactNode => {
     const list = folders[folder];
     const pad = { paddingLeft: 8 + depth * 12 };
-    const draft = creating?.in === folder && <NewEntry folder={creating.folder} style={pad} onCreate={create} onCancel={() => setCreating(undefined)} />;
+    const draft = creating?.in === folder && <NameEntry folder={creating.folder} label={creating.folder ? t("files.newFolderName") : t("files.newFileName")} style={pad} onSubmit={create} onCancel={() => setCreating(undefined)} />;
     return (
       <>
         {draft}
@@ -212,21 +248,25 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
       const isOpen = e.folder && expanded.has(path);
       return (
         <Fragment key={path}>
-          <button
-            type="button"
-            className={cn("hover:bg-sidebar-accent/60 flex w-full items-center gap-1 py-0.5 pr-2 text-left", path === active && "bg-sidebar-accent text-sidebar-accent-foreground font-medium")}
-            style={pad}
-            title={path}
-            data-path={path}
-            data-folder={e.folder || undefined}
-            aria-expanded={e.folder ? isOpen : undefined}
-            aria-current={path === active || undefined}
-            onClick={() => (e.folder ? toggleFolder(path) : open(path))}
-          >
-            {e.folder ? <ChevronRightIcon className={cn("text-muted-foreground size-4 shrink-0 transition-transform", isOpen && "rotate-90")} /> : <span className="size-4 shrink-0" />}
-            {e.folder ? <FolderIcon className="text-muted-foreground size-4 shrink-0" /> : <FileIcon className="text-muted-foreground size-4 shrink-0" />}
-            <span className="min-w-0 flex-1 truncate">{e.name}</span>
-          </button>
+          {path === renaming ? (
+            <NameEntry folder={e.folder} name={e.name} label={t("files.newName")} style={pad} onSubmit={rename} onCancel={() => setRenaming(undefined)} />
+          ) : (
+            <button
+              type="button"
+              className={cn("hover:bg-sidebar-accent/60 flex w-full items-center gap-1 py-0.5 pr-2 text-left", path === active && "bg-sidebar-accent text-sidebar-accent-foreground font-medium")}
+              style={pad}
+              title={path}
+              data-path={path}
+              data-folder={e.folder || undefined}
+              aria-expanded={e.folder ? isOpen : undefined}
+              aria-current={path === active || undefined}
+              onClick={() => (e.folder ? toggleFolder(path) : open(path))}
+            >
+              {e.folder ? <ChevronRightIcon className={cn("text-muted-foreground size-4 shrink-0 transition-transform", isOpen && "rotate-90")} /> : <span className="size-4 shrink-0" />}
+              {e.folder ? <FolderIcon className="text-muted-foreground size-4 shrink-0" /> : <FileIcon className="text-muted-foreground size-4 shrink-0" />}
+              <span className="min-w-0 flex-1 truncate">{e.name}</span>
+            </button>
+          )}
           {isOpen && rows(path, depth + 1)}
         </Fragment>
       );
@@ -240,6 +280,15 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
         onContextMenu={(e) => {
           const row = (e.target as Element).closest<HTMLElement>("[data-path]");
           setTarget(row ? { path: row.dataset.path!, folder: row.dataset.folder !== undefined } : { path: "", folder: true });
+        }}
+        // F2 renames and Delete (⌘⌫ on a Mac) deletes the focused row, as in VS Code.
+        onKeyDown={(e) => {
+          const row = e.target as HTMLElement;
+          if (readOnly || row.dataset.path === undefined) return;
+          if (e.key === "F2") startRename(row.dataset.path);
+          else if (e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) setDeleting({ path: row.dataset.path, folder: row.dataset.folder !== undefined });
+          else return;
+          e.preventDefault();
         }}
       >
         {rows("", 0)}
@@ -291,6 +340,19 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
             <CopyIcon />
             {t("files.copyRelativePath")}
           </ContextMenuItem>
+        )}
+        {target.path && !readOnly && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem onClick={() => ((naming.current = true), startRename(target.path))}>
+              <PencilIcon />
+              {t("files.rename")}
+            </ContextMenuItem>
+            <ContextMenuItem variant="destructive" onClick={() => setDeleting(target)}>
+              <Trash2Icon />
+              {t("files.delete")}
+            </ContextMenuItem>
+          </>
         )}
       </ContextMenuContent>
     </ContextMenu>
@@ -409,6 +471,16 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
           setLeaving(undefined);
         }}
       />
+      <ConfirmDialog
+        open={deleting !== undefined}
+        onClose={() => setDeleting(undefined)}
+        title={t("files.deleteTitle", { name: deleting?.path.split("/").at(-1) ?? "" })}
+        description={deleting?.folder ? t("files.deleteFolderHelp") : t("files.deleteFileHelp")}
+        cancel={t("project.keep")}
+        confirm={t("files.deleteConfirm")}
+        destructive
+        onConfirm={() => deleting && link.files.deleteFile({ threadId, path: deleting.path }).then(() => relocate(deleting.path))}
+      />
     </div>
   );
 }
@@ -426,17 +498,25 @@ export function shownFolders(path: string, folder: boolean) {
   return folder ? [...steps, path] : steps;
 }
 
-/** The name of a new file or folder, typed in the tree where it goes: Enter or leaving makes it, Escape lets it go. */
-function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; style: { paddingLeft: number }; /** Makes it; false when that failed, to leave the name to fix. */ onCreate: (name: string) => Promise<boolean>; onCancel: () => void }) {
-  const { t } = useI18n();
-  const [name, setName] = useState("");
+/** Where path is once from moved to `to`: there if it was from or under it, gone if from was deleted. */
+export function movedPath(path: string, from: string, to?: string) {
+  if (path !== from && !path.startsWith(`${from}/`)) return path;
+  return to === undefined ? undefined : to + path.slice(from.length);
+}
+
+/** The folder a path is in; "" is the root. */
+const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
+
+/** A name typed in the tree, for a new file or folder where it goes or over one being renamed: Enter or leaving takes it, Escape lets it go. */
+function NameEntry({ folder, name: was = "", label, style, onSubmit, onCancel }: { folder: boolean; /** The name being renamed, if any. */ name?: string; label: string; style: { paddingLeft: number }; /** Takes the name; false when that failed, to leave the name to fix. */ onSubmit: (name: string) => Promise<boolean>; onCancel: () => void }) {
+  const [name, setName] = useState(was);
   const busy = useRef(false);
   const submit = () => {
     const n = name.trim();
-    if (!n) return onCancel();
+    if (!n || n === was) return onCancel();
     if (busy.current) return;
     busy.current = true;
-    void onCreate(n).finally(() => (busy.current = false));
+    void onSubmit(n).finally(() => (busy.current = false));
   };
   return (
     <div className="flex items-center gap-1 py-0.5 pr-2" style={style}>
@@ -445,6 +525,8 @@ function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; styl
       <input
         autoFocus
         value={name}
+        // A file's name is selected up to its extension, as VS Code does.
+        onFocus={(e) => e.target.setSelectionRange(0, !folder && name.lastIndexOf(".") > 0 ? name.lastIndexOf(".") : name.length)}
         onChange={(e) => setName(e.target.value)}
         // The browser's own menu, to cut and paste the name, not the tree's.
         onContextMenu={(e) => e.stopPropagation()}
@@ -458,7 +540,7 @@ function NewEntry({ folder, style, onCreate, onCancel }: { folder: boolean; styl
             onCancel();
           }
         }}
-        aria-label={folder ? t("files.newFolderName") : t("files.newFileName")}
+        aria-label={label}
         className="bg-background focus-visible:ring-ring min-w-0 flex-1 rounded-sm select-text border px-1 outline-none focus-visible:ring-1"
       />
     </div>
