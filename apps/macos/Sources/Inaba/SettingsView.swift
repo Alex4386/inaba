@@ -287,7 +287,6 @@ struct AgentsSettings: View {
 struct ModulesSettings: View {
     @Environment(HostSettings.self) private var settings
     @State private var chromePath = ""
-    @State private var profile = ""
     @State private var sdkPath = ""
 
     var body: some View {
@@ -315,24 +314,30 @@ struct ModulesSettings: View {
             }
         case "browser":
             if let b = settings.browser {
+                // A named profile, when set, is used in place of the sharing: so it is a third choice here, not a field of its own.
+                // The name is the one the web UI gave, or "shared" when picked here.
                 Picker(selection: Binding(
-                    get: { b.defaults.sharing == .thread ? Inaba_V1_BrowserSharing.thread : .project },
-                    set: { v in var s = b; s.defaults.sharing = v; Task { await settings.save(s) } })) {
-                    Text("One per project").tag(Inaba_V1_BrowserSharing.project)
-                    Text("One per thread").tag(Inaba_V1_BrowserSharing.thread)
+                    get: { !b.defaults.profile.isEmpty ? "profile" : b.defaults.sharing == .thread ? "thread" : "project" },
+                    set: { v in
+                        var s = b
+                        switch v {
+                        case "profile": s.defaults.profile = b.defaults.profile.isEmpty ? "shared" : b.defaults.profile
+                        case "thread": (s.defaults.profile, s.defaults.sharing) = ("", .thread)
+                        default: (s.defaults.profile, s.defaults.sharing) = ("", .project)
+                        }
+                        Task { await settings.save(s) }
+                    })) {
+                    Text("One per project").tag("project")
+                    Text("One per thread").tag("thread")
+                    Text(b.defaults.profile.isEmpty || b.defaults.profile == "shared" ? "One for everything" : "One for everything (\(b.defaults.profile))").tag("profile")
                 } label: {
-                    Text("Profiles")
-                    Text("Logins stay in a profile until it is reset in the web UI.")
+                    Text("Browser profiles")
+                    Text("Where the browser keeps logins and cookies; they stay until reset in the web UI.")
                 }
-                TextField(text: $profile, prompt: Text("None")) {
-                    Text("Shared profile")
-                    Text("One profile for every thread, in place of the above.")
-                }
-                .onSubmit { var s = b; s.defaults.profile = profile; Task { await settings.save(s) } }
                 TextField("Chrome", text: $chromePath, prompt: Text(b.chromeInUse.isEmpty ? "Found on this Mac" : URL(fileURLWithPath: b.chromeInUse).lastPathComponent))
                     .help(b.chromeInUse)
                     .onSubmit { var s = b; s.chromePath = chromePath; Task { await settings.save(s) } }
-                    .onAppear { (chromePath, profile) = (b.chromePath, b.defaults.profile) }
+                    .onAppear { chromePath = b.chromePath }
             }
         case "devices":
             if let d = settings.devices {
