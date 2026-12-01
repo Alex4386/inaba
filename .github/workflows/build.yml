@@ -210,16 +210,23 @@ jobs:
             # Submitted first, then waited on, so the log has the submission's id even when the wait runs out.
             id=$(xcrun notarytool submit "out/$NAME.zip" "${auth[@]}" --output-format json | field id)
             echo "submission: ${id:-none}"
-            res=$( [ -n "$id" ] && xcrun notarytool wait "$id" "${auth[@]}" --timeout 20m --output-format json || true)
-            echo "$res"
-            status=$(field status <<< "$res")
+            # Asked every 30 seconds for 20 minutes: notarytool's own wait gave up at once, saying its timeout was reached.
+            status=
+            for _ in $(seq 40); do
+              [ -n "$id" ] || break
+              res=$(xcrun notarytool info "$id" "${auth[@]}" --output-format json || true)
+              status=$(field status <<< "$res")
+              echo "$(date +%T) ${status:-no answer}"
+              case $status in Accepted | Invalid | Rejected) break ;; esac
+              sleep 30
+            done
             case $status in
             Accepted)
               xcrun stapler staple build/inaba.app
               spctl --assess --type execute -vv build/inaba.app
               rm "out/$NAME.zip"
               ditto -c -k --keepParent build/inaba.app "out/$NAME.zip" ;;
-            Invalid)
+            Invalid | Rejected)
               xcrun notarytool log "$id" "${auth[@]}"
               exit 1 ;;
             *) echo "::warning::not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
