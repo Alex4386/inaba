@@ -156,10 +156,20 @@ func (a admin) DeleteUser(ctx context.Context, req *inabav1.DeleteUserRequest) (
 	if err != nil {
 		return nil, accountError(err, req.User)
 	}
+	// Their personal hosts go with them; these are what a link to drop may belong to.
+	hosts, err := a.s.store.HostsFor(u.ID)
+	if err != nil {
+		return nil, internal("could not read the account's hosts", err)
+	}
 	if err := a.s.store.DeleteUser(u.ID); err != nil {
 		return nil, accountError(err, req.User)
 	}
 	a.s.endSignIns(u.ID)
+	for _, h := range hosts {
+		if h.Owner == u.ID {
+			a.s.dropLink(h.ID)
+		}
+	}
 	return &inabav1.DeleteUserResponse{}, nil
 }
 

@@ -296,6 +296,41 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 	goesOn(t, annStream, "a deleted account")
 }
 
+// Deleting an account takes its personal hosts with it, and their live tunnels too; a shared
+// host stays connected.
+func TestDeletingAnAccountClosesItsHostsTunnels(t *testing.T) {
+	s, srv, u := newSignInServer(t)
+	shared := connectFakeHost(t, s, srv)
+	h, secret, err := s.store.AddHost("mine", u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := tunnel.Dial(context.Background(), srv.URL, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	served := make(chan error, 1)
+	go func() { served <- http.Serve(l, http.NotFoundHandler()) }()
+	for !s.answers(h.ID) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := (admin{s}).DeleteUser(trusted, &inabav1.DeleteUserRequest{User: "erin"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-served:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a deleted account's host is still connected")
+	}
+	if s.answers(h.ID) || !s.answers(shared.id) {
+		t.Fatalf("after deleting the account: its host connected %v, the shared one %v", s.answers(h.ID), s.answers(shared.id))
+	}
+	if _, err := tunnel.Dial(context.Background(), srv.URL, secret); err == nil {
+		t.Fatal("a deleted account's host connected again")
+	}
+}
+
 // A call is cut as its sign-in runs out, unless the sign-in slid on in the meantime.
 func TestAnExpiringSignInEndsItsCalls(t *testing.T) {
 	s, _, u := newSignInServer(t)

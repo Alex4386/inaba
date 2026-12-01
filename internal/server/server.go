@@ -788,14 +788,19 @@ func (s *Server) DeleteHost(ctx context.Context, req *inabav1.DeleteHostRequest)
 	if err != nil {
 		return nil, internal("could not save the change", err)
 	}
+	s.dropLink(req.Id)
+	return &inabav1.DeleteHostResponse{}, nil
+}
+
+// dropLink closes the link of a host that was removed, which its tunnel would otherwise keep.
+func (s *Server) dropLink(hostID string) {
 	s.mu.Lock()
-	l := s.links[req.Id]
-	delete(s.links, req.Id)
+	l := s.links[hostID]
+	delete(s.links, hostID)
 	s.mu.Unlock()
 	if l != nil {
 		_ = l.session.Close()
 	}
-	return &inabav1.DeleteHostResponse{}, nil
 }
 
 // serveTunnel is where a host connects. It holds the connection until it drops.
