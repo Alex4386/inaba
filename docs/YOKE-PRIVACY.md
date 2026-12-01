@@ -1,31 +1,24 @@
 # yoke privacy policy
 
-yoke is an app for iPhone and iPad that connects to an inaba server: one you run yourself, or one your
-organization runs. This policy covers the app.
+yoke is the iPhone and iPad app for inaba. It connects to an inaba server: one you run yourself, or one your company runs. This page is about the app.
 
-## What yoke collects
+## What we collect
 
-Nothing, for its developer. yoke has no analytics, no advertising, no tracking and no account with us.
-Its developer receives nothing from it.
+Nothing. No analytics, no ads, no tracking, no account with us. Nothing yoke does ever reaches its developer.
 
-## What yoke sends, and where
+## What yoke sends, and to whom
 
-Only to the inaba server whose address you enter, and only what using it takes: your sign-in, and the
-requests that show and drive your hosts and threads there, including what you write to your agents and
-what they answer. That server is run by you or your organization, on your own machines; yoke's developer
-does not run it and cannot see what it holds. What it keeps, and for how long, is up to whoever runs it:
-ask them for their own policy.
+Only to the inaba server whose address you type in, and only what it takes to use it: your sign-in, and the requests that show and drive your hosts and threads, including what you write to your agents and what they answer.
 
-## What yoke keeps on your device
+That server is run by you or your company, on your own machines. yoke's developer doesn't run it and can't see what's on it. What it keeps, and for how long, is up to whoever runs it, so ask them for their policy.
 
-- The server's address you last signed in to, and the id of the API token yoke made, in the app's own
-  settings.
-- That API token, in the iOS Keychain, readable only by yoke on this device. yoke never keeps your
-  password.
+## What yoke keeps on your phone
 
-Signing out removes them from the device, and revokes the token yoke made on the server. Deleting the app
-removes its settings; the token left in the Keychain is removed the next time yoke is installed and opened.
+- The address of the server you last signed in to, and the id of the API token yoke made, in the app's own settings.
+- That API token, in the iOS Keychain, readable only by yoke on that device. Your password is never kept.
 
-## Contact
+Signing out removes both from the device and revokes the token yoke made on the server. Deleting the app removes its settings. A token left behind in the Keychain gets cleared the next time yoke is installed and opened.
 
-Questions go to the project's issues: https://github.com/Alex4386/inaba/issues
+## Questions
+
+Open an issue: https://github.com/Alex4386/inaba/issues
