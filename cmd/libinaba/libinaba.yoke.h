@@ -31,6 +31,9 @@ int32_t inaba_push_open(const uint8_t *key, size_t key_len, const uint8_t *seale
 // host sign in with it. Takes and answers UTF-8 text.
 int32_t inaba_server_url(const uint8_t *typed, size_t len, uint8_t **out, size_t *out_len);
 
+// Fails unless id (UTF-8) can name an agent in a host's settings, as the host checks it.
+int32_t inaba_provider_id_check(const uint8_t *id, size_t len, uint8_t **out, size_t *out_len);
+
 // The host's caps on a message's files (internal/rules): an AttachmentLimits.
 int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
 

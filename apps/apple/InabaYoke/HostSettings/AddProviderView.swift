@@ -125,9 +125,7 @@ private struct NewProviderForm: View {
     @State private var busy = false
     @State private var problem: String?
 
-    private var validID: Bool {
-        !draft.id.isEmpty && draft.id.allSatisfy { ($0.isASCII && ($0.isLowercase || $0.isNumber)) || $0 == "-" || $0 == "_" }
-    }
+    private var validID: Bool { HostAdmin.validProviderID(draft.id) }
 
     var body: some View {
         Form {

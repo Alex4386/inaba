@@ -21,6 +21,11 @@ func inaba_server_url(typed *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.s
 	return answer([]byte(s), err, out, outLen)
 }
 
+//export inaba_provider_id_check
+func inaba_provider_id_check(id *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	return answer(nil, rules.CheckProviderID(string(view(id, n))), out, outLen)
+}
+
 //export inaba_attachment_limits
 func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	b, err := proto.Marshal(&inabav1.AttachmentLimits{

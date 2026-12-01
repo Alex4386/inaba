@@ -1,4 +1,5 @@
 import Foundation
+import LibinabaYoke
 import Security
 
 /// The text forms host settings are edited in, and the links that lead to hosts, as the web UI reads them.
@@ -37,6 +38,11 @@ public enum HostAdmin {
     /// Chrome's switches as shown, with their dashes; the host keeps them without.
     public static func showFlags(_ flags: [String]) -> String {
         flags.map { "--\($0)" }.joined(separator: "\n")
+    }
+
+    /// Whether id can name an agent, by the host's own rule (libinaba), so Add is off for one the host would refuse.
+    public static func validProviderID(_ id: String) -> Bool {
+        (try? libinaba(Data(id.utf8), inaba_provider_id_check)) != nil
     }
 
     /// A free id near the one wanted, so a second Claude becomes claude-2.

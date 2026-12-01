@@ -10,6 +10,15 @@ final class HostAdminTests: XCTestCase {
         XCTAssertEqual(HostAdmin.pairs("Authorization: Bearer a:b", separator: ":"), ["Authorization": "Bearer a:b"])
     }
 
+    func testAnAgentIDFollowsTheHostsRule() {
+        for ok in ["claude", "claude-2", "my_agent", "0", String(repeating: "a", count: 40)] {
+            XCTAssertTrue(HostAdmin.validProviderID(ok), ok)
+        }
+        for bad in ["", "-claude", "Claude", "a b", String(repeating: "a", count: 41)] {
+            XCTAssertFalse(HostAdmin.validProviderID(bad), bad)
+        }
+    }
+
     func testASecondAgentGetsTheNextFreeID() {
         XCTAssertEqual(HostAdmin.freeID("claude", taken: []), "claude")
         XCTAssertEqual(HostAdmin.freeID("claude", taken: ["claude", "claude-2"]), "claude-3")

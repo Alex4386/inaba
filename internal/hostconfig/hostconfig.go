@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +29,7 @@ import (
 	"github.com/Alex4386/inaba/internal/provider/acp"
 	"github.com/Alex4386/inaba/internal/provider/shell"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -359,8 +359,6 @@ func (s *Service) CheckProviders(ctx context.Context, _ *inabav1.CheckProvidersR
 	return s.list(f), nil
 }
 
-var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
-
 const maxIcon = 128 << 10
 
 func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProviderConfigRequest) (*inabav1.ProviderConfig, error) {
@@ -368,8 +366,9 @@ func (s *Service) SaveProviderConfig(ctx context.Context, req *inabav1.SaveProvi
 		return nil, err
 	}
 	c := req.Config
-	if c == nil || !validID.MatchString(c.Id) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "an id is lowercase letters, digits, - and _, starting with a letter or digit")
+	// No config has no id either.
+	if err := rules.CheckProviderID(c.GetId()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	// A picture only, small enough to travel with every list of providers.
 	if c.Icon != "" {
