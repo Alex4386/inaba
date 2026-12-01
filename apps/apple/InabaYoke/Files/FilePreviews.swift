@@ -63,6 +63,8 @@ struct CodeView: UIViewRepresentable {
     func updateUIView(_ view: CodeTextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.draft = draft
+        // Undo would change the file being read; what was done while editing ends with it.
+        if draft == nil, view.isEditable { view.undoManager?.removeAllActions() }
         view.isEditable = draft != nil
         // The draft echoes what was just typed; only text from outside (read, reloaded, discarded) is set again.
         let shown = draft?.wrappedValue ?? text
@@ -122,7 +124,9 @@ struct CodeView: UIViewRepresentable {
         func textView(_ textView: TextView, canReplaceTextIn highlightedRange: HighlightedRange) -> Bool { draft != nil }
 
         func textViewDidChange(_ textView: TextView) {
-            // The find bar's Replace All does not ask first; while reading, the file's text is put back.
+            // shortcut: Runestone offers the find bar's Replace All and Undo without asking the delegate; while reading
+            // they are put back here, so the button seems to work and does nothing. Hide Replace while reading if
+            // Runestone lets its find bar be told.
             guard let draft else {
                 textView.text = shown ?? ""
                 return
