@@ -146,6 +146,11 @@ struct ConversationScreen: View {
                 // as the web's attaches with no size until then.
                 TerminalPane(io: .thread(conversation.terminals, conversation.id), watching: drives != true) { conversation.terminalExited = true }
                     .id(conversation.terminalRun)
+                    // A watcher takes a clean end as the exit without asking the host, as asking sizes the terminal;
+                    // taking over, it attaches again, which asks, rather than offer to restart a process that may run.
+                    .onChange(of: drives) { _, now in
+                        if now == true, conversation.terminalExited { conversation.attachTerminal() }
+                    }
             }
         } else {
             Transcript()

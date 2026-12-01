@@ -60,6 +60,8 @@ final class Conversation {
     private(set) var terminalRun = 0
     /// The terminal's process has exited, so it may be started again.
     var terminalExited = false
+    /// Shows the terminal anew, attached again: one shown has ended, and the new one says whether the process exited.
+    func attachTerminal() { (terminalExited, terminalRun) = (false, terminalRun + 1) }
     /// Asking before the thread moves to its terminal, which restarts the agent.
     var confirmingTerminal = false
 
@@ -143,8 +145,7 @@ final class Conversation {
         (req.threadID, req.mode) = (id, mode)
         do {
             take(try await service.setMode(request: req).value())
-            terminalExited = false
-            terminalRun += 1
+            attachTerminal()
         } catch {
             problem = Problem.describe(error)
         }
@@ -185,8 +186,7 @@ final class Conversation {
         thread = ThreadMeta.withEvents(thread, news)
         // The terminal was started again, here or from another client: the one shown has ended. As the web does.
         if news.contains(where: { $0.modeChanged.mode == .terminal }) {
-            terminalExited = false
-            terminalRun += 1
+            attachTerminal()
         }
         if thread.mode != .terminal { terminalExited = false }
         // What changed in the folder is worth another look whenever the thread comes to rest.
