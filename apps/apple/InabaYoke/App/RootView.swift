@@ -113,6 +113,8 @@ struct RootView: View {
             if let found = r.hosts.first(where: { $0.id == hostID }) { host = found } else { hostID = "" }
         }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
+        // A window closed lets its seat go at once, as a web tab closing does.
+        .onDisappear { if let workspace { Task { await workspace.leave() } } }
         .focusedSceneValue(\.refresh) { reload += 1 }
         .focusedSceneValue(\.showSettings) { settings = true }
         .sheet(isPresented: $settings) { SheetStack { SettingsView { h in settings = false; open(host: h.id, thread: nil) } } }

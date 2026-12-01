@@ -10463,6 +10463,34 @@
         }
       }
     },
+    "Give Control To": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作権を渡す相手"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제어권 넘기기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将控制权交给"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將控制權交給"
+          }
+        }
+      }
+    },
     "Gives threads' agents tools to see this machine's screen and use its mouse and keyboard, as the person at it can. Applies to agent sessions started after the change.": {
       "localizations": {
         "ja": {
@@ -10571,6 +10599,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "前往工作區"
+          }
+        }
+      }
+    },
+    "Hand Back Control": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作権を返す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제어권 돌려주기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交还控制权"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交還控制權"
           }
         }
       }

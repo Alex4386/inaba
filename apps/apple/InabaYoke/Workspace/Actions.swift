@@ -50,6 +50,7 @@ struct ThreadMenu: View {
     @Environment(\.openPanel) private var openPanel
     /// Someone else drives the open thread: what changes it is off.
     @Environment(\.watching) private var watching
+    @Environment(Session.self) private var session
     let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
     /// Ask for a new title, and whether to end it, in the asker's own dialogs.
@@ -86,6 +87,21 @@ struct ThreadMenu: View {
                         // Asks first: the agent restarts in its terminal.
                         Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
                             .disabled(conversation.busy || conversation.switching || watching)
+                    }
+                }
+                if let seat = workspace.seat, seat.thread == thread.id {
+                    // The driver hands it back for someone watching to take.
+                    if seat.mine, seat.watched {
+                        Button("Hand Back Control", systemImage: "hand.raised") { Task { await workspace.askSeat(.release) } }
+                    }
+                    let here = workspace.people.filter { $0.threadID == thread.id && !$0.clients.isEmpty }
+                    if session.user?.admin == true, !here.isEmpty {
+                        Menu("Give Control To", systemImage: "person.2") {
+                            ForEach(here, id: \.userID) { p in
+                                Button(p.name) { Task { await workspace.askSeat(.give(to: p.clients[0])) } }
+                                    .disabled(p.clients.contains(seat.driver))
+                            }
+                        }
                     }
                 }
             }

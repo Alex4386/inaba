@@ -231,7 +231,7 @@ struct ConversationScreen: View {
                 // Bordered, not glass: it sits on the banner's own glass.
                 Button(seat.taken ? "Take Over" : "Take Control") {
                     Task {
-                        if await !conversation.workspace.takeSeat() { conversation.problem = String(localized: "Couldn't take control; someone else has it.") }
+                        if await !conversation.workspace.askSeat(.take) { conversation.problem = String(localized: "Couldn't take control; someone else has it.") }
                     }
                 }
                 .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)

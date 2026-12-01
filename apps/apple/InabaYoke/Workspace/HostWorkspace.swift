@@ -42,48 +42,76 @@ final class HostWorkspace {
         let byAnotherUser: Bool
         /// The driver's client id, to take it over from.
         let driver: String
+        /// Others are on the thread to take it, were it handed back.
+        let watched: Bool
         /// Whether this window may take it: a free seat or one's own is anyone's, another user's an administrator's.
         func mayTake(admin: Bool) -> Bool { !byAnotherUser || admin }
     }
 
-    /// Says where the window is, and asks for the seat when take; a free seat it is alone on, it takes, as a web
+    /// What a heartbeat asks of the seat, as the web's presence does: to take it, hand it back, or (an administrator)
+    /// give it to another client on the thread.
+    enum Ask { case take, release, give(to: String) }
+
+    /// Says where the window is, and asks of the seat what ask says; a free seat it is alone on, it takes, as a web
     /// tab does. Answers nil when presence could not be reached.
     @discardableResult
-    func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, take: Bool = false) async -> Inaba_V1_HeartbeatResponse? {
+    func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, ask: Ask? = nil) async -> Inaba_V1_HeartbeatResponse? {
         last = (client, me, stealth)
-        // An answer to a beat sent before the latest take is older than that one's, and would undo it.
-        if take { takes += 1 }
-        let asked = takes
-        var req = Inaba_V1_HeartbeatRequest()
-        (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
-        if take { (req.take, req.from) = (true, seat?.thread == thread ? seat?.driver ?? "" : "") }
-        guard var r = try? await inaba.presence.heartbeat(request: req).value() else { return nil }
-        if !take, !thread.isEmpty, r.driver.isEmpty, r.clients.isEmpty, !stealth {
-            req.take = true
-            if let taken = try? await inaba.presence.heartbeat(request: req).value() { r = taken }
-        }
-        guard asked == takes else { return r }
+        // An answer to a beat sent before the latest take or hand-over is older than that one's, and would undo it.
+        if ask != nil { asks += 1 }
+        let asked = asks
+        let from = seat?.thread == thread ? seat?.driver ?? "" : ""
+        guard let r = await heartbeat(client: client, thread: thread, visible: visible, stealth: stealth, ask: ask, from: from) else { return nil }
+        guard asked == asks else { return r }
         people = r.present.filter { $0.userID != me }
         // Another user's, unless the driver is one of this account's own clients: among the thread's and in no one
         // else's presence, as heldByOther in web/src/components/presence.tsx tells it. An administrator in stealth
         // is in neither.
         let other = !r.driver.isEmpty && r.driver != client
             && (!r.clients.contains(r.driver) || people.contains { $0.threadID == thread && $0.clients.contains(r.driver) })
-        seat = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other, driver: r.driver)
+        seat = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other,
+                                           driver: r.driver, watched: !r.clients.isEmpty)
         return r
     }
 
-    /// The window's last heartbeat, for taking the seat from its thread.
-    private var last: (client: String, me: String?, stealth: Bool)?
-    /// Counts takes, so an answer to a beat sent before one is not applied after it.
-    private var takes = 0
+    /// One heartbeat of client on thread, asking of the seat what ask says, from the driver this window saw. A free
+    /// seat it is alone on, it takes, as a web tab does.
+    private func heartbeat(client: String, thread: String, visible: Bool, stealth: Bool, ask: Ask?, from: String) async -> Inaba_V1_HeartbeatResponse? {
+        var req = Inaba_V1_HeartbeatRequest()
+        (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
+        switch ask {
+        case .take: (req.take, req.from) = (true, from)
+        case .release: req.release = true
+        case .give(let to): (req.giveTo, req.from) = (to, from)
+        case nil: break
+        }
+        guard var r = try? await inaba.presence.heartbeat(request: req).value() else { return nil }
+        if ask == nil, !thread.isEmpty, r.driver.isEmpty, r.clients.isEmpty, !stealth {
+            req.take = true
+            if let taken = try? await inaba.presence.heartbeat(request: req).value() { r = taken }
+        }
+        return r
+    }
 
-    /// Takes the seat of the thread the window is on, from whoever drives it, where that is allowed (Seat.mayTake).
-    /// Answers whether it did.
-    func takeSeat() async -> Bool {
+    /// The window's last heartbeat, for asking of the seat of its thread.
+    private var last: (client: String, me: String?, stealth: Bool)?
+    /// Counts takes and hand-overs, so an answer to a beat sent before one is not applied after it.
+    private var asks = 0
+
+    /// Asks of the seat of the thread the window is on, as ask says; a take only where that is allowed
+    /// (Seat.mayTake). Answers whether the window drives after.
+    @discardableResult
+    func askSeat(_ ask: Ask) async -> Bool {
         guard let seat, let last else { return false }
-        await beat(client: last.client, thread: seat.thread, visible: true, me: last.me, stealth: last.stealth, take: true)
+        await beat(client: last.client, thread: seat.thread, visible: true, me: last.me, stealth: last.stealth, ask: ask)
         return self.seat?.mine == true
+    }
+
+    /// Says the window is on no thread, so its seat goes at once rather than when presence forgets it, as a web tab
+    /// closing does.
+    func leave() async {
+        guard let last else { return }
+        await beat(client: last.client, thread: "", visible: false, me: last.me, stealth: last.stealth)
     }
 
     init(inaba: Inaba, hostID: String) {
