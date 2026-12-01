@@ -205,7 +205,7 @@ private struct AddAccountView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if busy { ProgressView() } else {
-                    Button("Add") { Task { await add() } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !Password.valid(password))
+                    ConfirmButton("Add") { Task { await add() } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !Password.valid(password))
                 }
             }
         }
@@ -270,7 +270,7 @@ struct SetPasswordView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else { Button("Set") { Task { await set() } }.disabled(!Password.valid(password)) }
+                if busy { ProgressView() } else { ConfirmButton("Set") { Task { await set() } }.disabled(!Password.valid(password)) }
             }
         }
         .problemAlert($problem)

@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// What `inaba login` links to (/ui/device?code=…): checking a machine's code, then approving it as a host, or not.
@@ -100,16 +101,21 @@ struct ApproveMachineView: View {
             }
             if !error.isEmpty { Section { Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.foregroundStyle(.red) } }
             Section {
-                Button { Task { await act(approve: true) } } label: {
-                    Text("Approve").frame(maxWidth: .infinity)
+                glassGroup {
+                    VStack(spacing: 8) {
+                        Button { Task { await act(approve: true) } } label: {
+                            Text("Approve").frame(maxWidth: .infinity)
+                        }
+                        .prominentGlassButton()
+                        .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button(role: .destructive) { Task { await act(approve: false) } } label: {
+                            Text("Deny").frame(maxWidth: .infinity)
+                        }
+                        .glassButton()
+                        .disabled(busy)
+                    }
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button(role: .destructive) { Task { await act(approve: false) } } label: {
-                    Text("Deny").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .disabled(busy)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -130,7 +136,7 @@ struct ApproveMachineView: View {
                 onDone(host)
                 // Pushed from Add a Host, nobody else takes it away when denied.
                 if host == nil { dismiss() }
-            }.buttonStyle(.borderedProminent)
+            }.prominentGlassButton()
         }
     }
 

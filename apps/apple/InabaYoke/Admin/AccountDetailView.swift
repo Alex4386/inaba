@@ -21,6 +21,12 @@ struct AccountDetailView: View {
 
     private var you: Bool { userID == session.user?.id }
 
+    /// iOS 26's toolbar draws the circle in glass, so its More is the bare ellipsis, as Apple's apps have it.
+    private static var moreSymbol: String {
+        if #available(iOS 26.0, *) { return "ellipsis" }
+        return "ellipsis.circle"
+    }
+
     var body: some View {
         Form {
             if let d = detail {
@@ -79,7 +85,7 @@ struct AccountDetailView: View {
         .toolbar {
             if let u = detail?.user, !you {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("Actions", systemImage: "ellipsis.circle") {
+                    Menu("Actions", systemImage: Self.moreSymbol) {
                         Button(u.admin ? "Revoke Administrator" : "Make Administrator", systemImage: "person.badge.shield.checkmark") { Task { await setAdmin(!u.admin) } }
                             .disabled(saving)
                         Button("Remove Account", systemImage: "person.badge.minus", role: .destructive) { removing = u }

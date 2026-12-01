@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// An invite to a host (/ui/invite/{token}), opened: what it leads to and grants, and joining it.
@@ -44,7 +45,7 @@ struct AcceptInviteView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .prominentGlassButton()
                     .disabled(busy)
                 }
                 .listRowBackground(Color.clear)

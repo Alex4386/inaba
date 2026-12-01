@@ -408,7 +408,7 @@ private struct AutomationEditor: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if busy { ProgressView() } else {
-                    Button("Save") { Task { await submit() } }
+                    ConfirmButton("Save") { Task { await submit() } }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || prompt.trimmingCharacters(in: .whitespaces).isEmpty || (existing ? threadID.isEmpty : provider.isEmpty))
                 }
             }

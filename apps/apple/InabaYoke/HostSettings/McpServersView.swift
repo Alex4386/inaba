@@ -201,7 +201,7 @@ private struct McpServerEditor: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if busy { ProgressView() } else {
-                    Button("Save") { Task { await submit() } }
+                    ConfirmButton("Save") { Task { await submit() } }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || (http ? url : command).trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

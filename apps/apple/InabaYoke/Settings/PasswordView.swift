@@ -37,7 +37,7 @@ struct PasswordView: View {
         .navigationTitle("Change Password")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else { Button("Change") { Task { await change() } }.disabled(!ready) }
+                if busy { ProgressView() } else { ConfirmButton("Change") { Task { await change() } }.disabled(!ready) }
             }
         }
         .alert("Password Changed", isPresented: $changed) {

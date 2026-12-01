@@ -122,15 +122,15 @@ private struct NewTokenView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if secret.isEmpty {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         if busy { ProgressView() } else {
-                            Button("Create") { Task { await create() } }
+                            ConfirmButton("Create") { Task { await create() } }
                                 .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
                 } else {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { ConfirmButton("Done") { dismiss() } }
                 }
             }
         }

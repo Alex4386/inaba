@@ -24,6 +24,12 @@ struct ModulesView: View {
                     if m.enabled, m.error.isEmpty, let settings = settings(m) {
                         NavigationLink(destination: settings) { Text("Settings") }
                     }
+                } header: {
+                    // Said once, above the first: it scrolls with the list, as Settings' explanations do.
+                    if m.name == modules?.first?.name {
+                        Text("Turning one off hides it and stops what it runs; its data stays for when it is turned on again. Threads are not touched.")
+                            .textCase(nil)
+                    }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: m.description_p)
@@ -36,13 +42,6 @@ struct ModulesView: View {
             if modules?.isEmpty == true { ContentUnavailableView("No Modules", systemImage: "puzzlepiece.extension", description: Text("This host has no optional parts.")) }
         }
         .loading(modules, error: error) { await load() }
-        .safeAreaInset(edge: .top) {
-            if modules?.isEmpty == false {
-                Text("Turning one off hides it and stops what it runs; its data stays for when it is turned on again. Threads are not touched.")
-                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal).padding(.top, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
         .navigationTitle("Modules")
         .refreshable { await load() }
         .task { await load() }
@@ -353,7 +352,7 @@ func saveButton<T>(_ model: ModuleSettings<T>, changed: Bool, save: @escaping ()
         if model.saving {
             ProgressView()
         } else {
-            Button("Save") { Task { await save() } }.disabled(model.value == nil || !changed)
+            ConfirmButton("Save") { Task { await save() } }.disabled(model.value == nil || !changed)
         }
     }
 }

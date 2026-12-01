@@ -22,6 +22,38 @@ struct SecretSection: View {
     }
 }
 
+/// A sheet's or edit page's confirming toolbar action: from iOS 26 a checkmark in tinted glass, as Calendar and
+/// Contacts have it, still named by its title for VoiceOver; the word before, and on the Mac, whose sheets say it.
+struct ConfirmButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        (self.title, self.action) = (title, action)
+    }
+
+    var body: some View {
+        if #available(iOS 26.0, *), !ProcessInfo.processInfo.isMacCatalystApp {
+            Button(title, systemImage: "checkmark", role: .confirm, action: action)
+        } else {
+            Button(title, action: action)
+        }
+    }
+}
+
+/// A sheet's Cancel: from iOS 26 the system's xmark, as SheetStack's close; the word before, and on the Mac.
+struct CancelButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26.0, *), !ProcessInfo.processInfo.isMacCatalystApp {
+            Button(role: .cancel, action: action)
+        } else {
+            Button("Cancel", action: action)
+        }
+    }
+}
+
 /// The agent language chosen in Settings, kept on this device as the web UI keeps its own.
 enum AgentLanguageSetting {
     static let key = "agentLanguage"

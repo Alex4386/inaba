@@ -206,7 +206,7 @@ struct CreateInviteView: View {
         .toolbar {
             if link == nil {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") { Task { await create() } }.disabled(busy)
+                    ConfirmButton("Create") { Task { await create() } }.disabled(busy)
                 }
             }
         }

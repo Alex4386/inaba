@@ -256,7 +256,7 @@ struct ProviderDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else { Button("Save") { Task { await save() } }.disabled(edited == saved) }
+                if busy { ProgressView() } else { ConfirmButton("Save") { Task { await save() } }.disabled(edited == saved) }
             }
         }
         .onAppear {

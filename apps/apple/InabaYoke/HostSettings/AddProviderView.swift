@@ -124,7 +124,7 @@ private struct NewProviderForm: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else { Button("Add") { Task { await add() } }.disabled(!validID || HostAdmin.words(command).isEmpty) }
+                if busy { ProgressView() } else { ConfirmButton("Add") { Task { await add() } }.disabled(!validID || HostAdmin.words(command).isEmpty) }
             }
         }
         .onAppear {

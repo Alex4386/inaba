@@ -68,14 +68,14 @@ struct ChannelForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if secret.isEmpty {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         if busy { ProgressView() } else {
-                            Button(existing == nil ? "Add" : "Save") { Task { await save() } }.disabled(!ready)
+                            ConfirmButton(existing == nil ? "Add" : "Save") { Task { await save() } }.disabled(!ready)
                         }
                     }
                 } else {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { ConfirmButton("Done") { dismiss() } }
                 }
             }
         }
