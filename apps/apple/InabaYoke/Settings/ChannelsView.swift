@@ -119,12 +119,15 @@ struct ChannelsView: View {
         guard let inaba = session.inaba else { return }
         var req = Inaba_V1_NotificationChannel()
         (req.id, req.label, req.events, req.automationsOnly, req.enabled) = (c.id, c.label, c.events, c.automationsOnly, on)
+        let i = channels?.firstIndex { $0.id == c.id }
+        if let i { channels?[i].enabled = on }  // the switch stays where it was put while the server answers
         busy = c.id
         defer { busy = nil }
         do {
             _ = try await inaba.notifications.updateChannel(request: req).value()
             await load()
         } catch {
+            if let i, channels?.indices.contains(i) == true { channels?[i].enabled = c.enabled }
             problem = Problem.describe(error)
         }
     }

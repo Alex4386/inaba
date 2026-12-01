@@ -43,7 +43,7 @@ struct ChannelForm: View {
                     delivery
                     Section {
                         TextField(text: $label, prompt: Text(verbatim: kind.title)) { Text("Label") }
-                            .onChange(of: label) { _, l in if l.count > 64 { label = String(l.prefix(64)) } }
+                            .onChange(of: label) { _, l in if l.unicodeScalars.count > 64 { label = String(String.UnicodeScalarView(l.unicodeScalars.prefix(64))) } }
                     } header: {
                         Text("Label")
                     }

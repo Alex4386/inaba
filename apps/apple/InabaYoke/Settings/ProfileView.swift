@@ -35,7 +35,10 @@ struct ProfileView: View {
                         .textContentType(.name)
                         .submitLabel(.done)
                         .onSubmit { Task { await saveName() } }
-                        .onChange(of: name) { _, n in if n.count > 64 { name = String(n.prefix(64)) } }
+                    Button("Save") { Task { await saveName() } }
+                        .disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines) == user.displayName)
+                        // The server counts code points, not what Swift calls characters.
+                        .onChange(of: name) { _, n in if n.unicodeScalars.count > 64 { name = String(String.UnicodeScalarView(n.unicodeScalars.prefix(64))) } }
                 } header: {
                     Text("Display Name")
                 } footer: {
@@ -53,7 +56,6 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .onAppear { name = session.user?.displayName ?? "" }
-        .onDisappear { Task { await saveName() } }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
