@@ -36,6 +36,7 @@ extension View {
 struct ConversationScreen: View {
     @Bindable var conversation: Conversation
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var panel: Panel?
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
@@ -68,7 +69,10 @@ struct ConversationScreen: View {
                 NavigationStack {
                     panelContent
                         .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                            // Only where the inspector is a sheet; as a column it closes by the toolbar's inspector button.
+                            if sizeClass == .compact {
+                                ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                            }
                         }
                 }
                 .problemAlert(conversation)
@@ -127,6 +131,9 @@ struct ConversationScreen: View {
                 panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
             }
             Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
+            if sizeClass != .compact {
+                Button("Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
+            }
             Menu {
                 ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
                            rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
