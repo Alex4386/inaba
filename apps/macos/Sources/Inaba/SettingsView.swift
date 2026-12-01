@@ -13,6 +13,7 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape") { GeneralSettings() }
             Tab("Agents", systemImage: "sparkles") { AgentsSettings() }
             Tab("Modules", systemImage: "square.grid.2x2") { ModulesSettings() }
+            Tab("Developers", systemImage: "hammer") { DevelopersSettings() }
             Tab("About", systemImage: "info.circle") { AboutSettings() }
         }
         .frame(width: 620)
@@ -688,6 +689,142 @@ struct RowIcon: View {
             .foregroundStyle(.white)
             .frame(width: 22, height: 22)
             .background(tint.gradient, in: .rect(cornerRadius: 6, style: .continuous))
+    }
+}
+
+// MARK: - Developers
+
+/// The command line, as Tailscale offers its own: `inaba` in /usr/local/bin, a link to the CLI inside
+/// this app, so a terminal runs the same inaba the app does, and an update of the app updates it too.
+struct DevelopersSettings: View {
+    @State private var cli = CommandLineTool()
+    @State private var replacing = false
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent {
+                    switch cli.state {
+                    case .installed: StateLabel(on: true, onText: "Installed")
+                    case .elsewhere: Text("Another copy").foregroundStyle(.orange)
+                    case .other: Text("Another inaba").foregroundStyle(.orange)
+                    case .missing: StateLabel(on: false, offText: "Not installed")
+                    }
+                } label: {
+                    Text("inaba in the terminal")
+                    Text(cli.detail)
+                }
+                if !cli.error.isEmpty {
+                    Text(cli.error).foregroundStyle(.red).textSelection(.enabled)
+                }
+            } header: {
+                Text("Command Line")
+            } footer: {
+                HStack {
+                    Text("Links \(CommandLineTool.link) to the inaba inside this app. Asks for an administrator's password when that folder needs one.")
+                    Spacer()
+                    if cli.state == .installed || cli.state == .elsewhere {
+                        Button("Remove") { Task { await cli.remove() } }.disabled(cli.busy)
+                    }
+                    if cli.state != .installed {
+                        Button(cli.state == .missing ? "Install" : "Use This App's") {
+                            if cli.state == .other { replacing = true } else { Task { await cli.install() } }
+                        }
+                        .disabled(cli.busy)
+                    }
+                }
+            }
+            if cli.state == .installed {
+                Section("Try It") {
+                    ForEach(["inaba open .", "inaba thread list"], id: \.self) { command in
+                        LabeledContent {
+                            Button("Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(command, forType: .string)
+                            }
+                        } label: {
+                            Text(command).font(.body.monospaced()).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { cli.look() }
+        .confirmationDialog("Replace the inaba at \(CommandLineTool.link)?", isPresented: $replacing) {
+            Button("Replace", role: .destructive) { Task { await cli.install() } }
+        } message: {
+            Text("It is not this app's: one installed another way, such as a download. A link to this app's inaba takes its place.")
+        }
+    }
+}
+
+/// /usr/local/bin/inaba, and whether it is this app's.
+@MainActor @Observable
+final class CommandLineTool {
+    static let link = "/usr/local/bin/inaba"
+    enum State { case missing, installed, elsewhere, other }
+
+    private(set) var state = State.missing
+    private(set) var busy = false
+    var error = ""
+    /// The CLI inside this app, which the link points to.
+    let target = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/inaba").path
+
+    var detail: String {
+        switch state {
+        case .installed: "\(Self.link) runs this app's inaba."
+        case .elsewhere: "\(Self.link) runs the inaba of another copy of the app."
+        case .other: "\(Self.link) is an inaba installed another way."
+        case .missing: "Run inaba from any terminal."
+        }
+    }
+
+    func look() {
+        let fm = FileManager.default
+        if let to = try? fm.destinationOfSymbolicLink(atPath: Self.link) {
+            state = to == target ? .installed : to.hasSuffix(".app/Contents/Helpers/inaba") ? .elsewhere : .other
+        } else {
+            state = fm.fileExists(atPath: Self.link) ? .other : .missing
+        }
+    }
+
+    func install() async {
+        await run("mkdir -p /usr/local/bin && ln -sfn \(Self.shellQuoted(target)) \(Self.link)")
+    }
+
+    func remove() async {
+        await run("rm -f \(Self.link)")
+    }
+
+    /// Runs it as this user where it may, else as an administrator, asked for by macOS.
+    private func run(_ command: String) async {
+        busy = true
+        error = ""
+        defer { busy = false; look() }
+        let dir = "/usr/local/bin"
+        let mine = FileManager.default.isWritableFile(atPath: dir)
+            && (!FileManager.default.fileExists(atPath: Self.link) || FileManager.default.isWritableFile(atPath: Self.link) || (try? FileManager.default.destinationOfSymbolicLink(atPath: Self.link)) != nil)
+        let (tool, args) = mine
+            ? ("/bin/sh", ["-c", command])
+            : ("/usr/bin/osascript", ["-e", "do shell script \(Self.appleScriptQuoted(command)) with administrator privileges"])
+        let result: (Int32, String) = await Task.detached {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: tool)
+            p.arguments = args
+            let err = Pipe()
+            p.standardError = err
+            do { try p.run() } catch { return (-1, error.localizedDescription) }
+            p.waitUntilExit()
+            return (p.terminationStatus, String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "")
+        }.value
+        // Cancelling the password prompt is a choice, not a failure (osascript's -128).
+        if result.0 != 0, !result.1.contains("-128") { error = result.1.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    static func shellQuoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+    static func appleScriptQuoted(_ s: String) -> String {
+        "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 }
 
