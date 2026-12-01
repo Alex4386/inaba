@@ -1,4 +1,5 @@
 import SafariServices
+import InabaUI
 import SwiftUI
 import UIKit
 
@@ -29,7 +30,7 @@ struct SelectTextSheet: View {
             }
             .navigationTitle("Select Text")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }

@@ -72,22 +72,27 @@ struct Composer: View {
                         .focused($focused)
                         .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
                         .onChange(of: conversation.text) { dismissed = nil }
-                    HStack(spacing: 10) {
-                        // Only where there is a → key to press.
-                        if let offered, conversation.text.isEmpty, Self.hasKeyboard {
-                            Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                    // One container for the box's controls, so they morph together as stop and send come and go.
+                    glassGroup {
+                        HStack(spacing: 10) {
+                            // Only where there is a → key to press.
+                            if let offered, conversation.text.isEmpty, Self.hasKeyboard {
+                                Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                            }
+                            Spacer(minLength: 0)
+                            OptionsButton()
+                            if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+                            if length > ComposerInput.warnPromptChars {
+                                Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(over ? .red : .secondary)
+                                    .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
+                            }
+                            if conversation.busy { stopButton }
+                            sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                         }
-                        Spacer(minLength: 0)
-                        OptionsButton()
-                        if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
-                        if length > ComposerInput.warnPromptChars {
-                            Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(over ? .red : .secondary)
-                                .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
-                        }
-                        if conversation.busy { stopButton }
-                        sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
+                        // One height for the picker, the meter, stop and send, as Messages' small send in its field.
+                        .controlSize(.small)
                     }
                 }
                 .padding(10)
@@ -215,9 +220,11 @@ struct Composer: View {
             }
         }
         .listStyle(.plain)
+        // It floats over the conversation, as the box below it does: glass, not a card.
+        .scrollContentBackground(.hidden)
         .frame(maxHeight: 220)
-        .clipShape(.rect(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+        .clipShape(.rect(cornerRadius: 16))
+        .glass(in: .rect(cornerRadius: 16))
     }
 
     private func row(_ s: Suggestion, _ all: [Suggestion]) -> some View {
@@ -228,7 +235,7 @@ struct Composer: View {
                 Text(verbatim: s.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        .listRowBackground(all.firstIndex(of: s) == active ? Color.accentColor.opacity(0.15) : nil)
+        .listRowBackground(all.firstIndex(of: s) == active ? Color.accentColor.opacity(0.15) : Color.clear)
     }
 
     private func pick(_ s: Suggestion) {
@@ -295,9 +302,12 @@ struct Composer: View {
     }
 
     private func sendButton(over: Bool, empty: Bool) -> some View {
+        // Messages' send: an arrow in a circle of tinted glass.
         Button { send(interrupt: false, takePrediction: true) } label: {
-            Image(systemName: "arrow.up.circle.fill").font(.title2)
+            Image(systemName: "arrow.up").fontWeight(.semibold)
         }
+        .prominentGlassButton()
+        .buttonBorderShape(.circle)
         .disabled(over || empty || reading > 0)
         .accessibilityLabel(over ? Text("Message Too Long") : conversation.busy ? Text("Add to Queue") : Text("Send"))
         .contextMenu {
@@ -314,9 +324,11 @@ struct Composer: View {
             if requesting {
                 ProgressView()
             } else {
-                Image(systemName: stopping ? "xmark.octagon.fill" : "stop.circle.fill").font(.title2).foregroundStyle(.red)
+                Image(systemName: stopping ? "xmark.octagon.fill" : "stop.fill").foregroundStyle(.red)
             }
         }
+        .glassButton()
+        .buttonBorderShape(.circle)
         .disabled(requesting)
         .accessibilityLabel(stopping ? Text("Force Stop") : Text("Stop"))
     }
@@ -508,7 +520,8 @@ struct UsageMeter: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .meterStyle(ringOnly: usage.size > 0 && fullest == nil)
+            .controlSize(.small)
             .accessibilityLabel(label(share: share, fullest: fullest))
             .popover(isPresented: $open) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -559,6 +572,15 @@ extension ComposerInput.Problem {
 
 private extension View {
     /// The box around the message: Liquid Glass where the system has it, a filled card before.
+    /// Glass beside the options button from iOS 26, a circle around the ring alone; plain before, so the ring keeps its colours.
+    @ViewBuilder func meterStyle(ringOnly: Bool) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            buttonStyle(.glass).buttonBorderShape(ringOnly ? .circle : .capsule)
+        } else {
+            buttonStyle(.plain)
+        }
+    }
+
     @ViewBuilder func composerBox() -> some View {
         if #available(iOS 26, macCatalyst 26, *) {
             glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))

@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 import UIKit
 
@@ -59,7 +60,7 @@ struct ThreadSettingsView: View {
             }
             .navigationTitle("Thread Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } } }
         }
         .problemAlert(conversation)
         .task {

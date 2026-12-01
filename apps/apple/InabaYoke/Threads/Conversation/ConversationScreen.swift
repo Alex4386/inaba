@@ -53,14 +53,15 @@ struct ConversationScreen: View {
 
     var body: some View {
         content
-            .safeAreaInset(edge: .top, spacing: 0) {
+            .topBanner {
                 // The list's copy is shown, but the host keeps failing to say more.
                 if !conversation.fresh, conversation.failures > 1, let error = conversation.loadError {
                     HStack {
                         Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                             .font(.footnote)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Try Again") { conversation.retry() }.buttonStyle(.bordered).controlSize(.small)
+                        // Bordered, not glass: it sits on the banner's own glass.
+                        Button("Try Again") { conversation.retry() }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -138,9 +139,13 @@ struct ConversationScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // Light on the terminal's dark screen, which the bar floats over.
+        // A title, not a control: out of the bar's glass.
         ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
-        ToolbarItemGroup(placement: .primaryAction) {
-            if finding {
+            .withoutSharedBackground()
+        // Groups of their own, each in its own glass, as the system groups related items: finding, the terminal's
+        // restart, the changes, and the screen's own buttons.
+        if finding {
+            ToolbarItemGroup(placement: .primaryAction) {
                 let total = conversation.findHits.reduce(0) { $0 + $1.count }
                 let at = total == 0 ? 0 : min(conversation.findIndex, total - 1) + 1
                 Text(verbatim: "\(at)/\(total)")
@@ -152,15 +157,25 @@ struct ConversationScreen: View {
                 Button("Next Match", systemImage: "chevron.down") { conversation.findStep(1) }
                     .disabled(total == 0)
             }
-            if conversation.thread.mode == .terminal, conversation.terminalExited, !conversation.switching {
+            toolbarGap(.primaryAction)
+        }
+        if conversation.thread.mode == .terminal, conversation.terminalExited, !conversation.switching {
+            ToolbarItem(placement: .primaryAction) {
                 Button("Restart", systemImage: "arrow.clockwise") { Task { await conversation.setMode(.terminal) } }
             }
-            // A side chat shares its thread's folder, whose badge is already in the main toolbar.
-            if parent == nil {
+            toolbarGap(.primaryAction)
+        }
+        // A side chat shares its thread's folder, whose badge is already in the main toolbar. The badge is not
+        // drawn outside a repository, so it leaves no gap there.
+        if parent == nil, conversation.git?.repository == true {
+            ToolbarItem(placement: .primaryAction) {
                 GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
                     panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
                 }
             }
+            toolbarGap(.primaryAction)
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
             // Nothing to find in a terminal, which is not the transcript.
             if conversation.thread.mode != .terminal {
                 Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
@@ -173,7 +188,12 @@ struct ConversationScreen: View {
                            rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
                            onOpen: conversation.open, conversation: conversation, settings: { settings = true })
             } label: {
-                Label("More", systemImage: "ellipsis.circle")
+                // The glass is the circle from iOS 26, as in Apple's apps.
+                if #available(iOS 26, macCatalyst 26, *) {
+                    Label("More", systemImage: "ellipsis")
+                } else {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
             }
         }
     }
@@ -222,7 +242,7 @@ struct ConversationScreen: View {
                     // Only in the sheet; as a column it closes by the toolbar's inspector button. And only while open:
                     // the inspector, closed on iPhone, still hangs its toolbar on the screen.
                     if sizeClass == .compact, panel != nil {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                        ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { panel = nil } }
                     }
                 }
         }
@@ -253,6 +273,15 @@ extension View {
             safeAreaBar(edge: .bottom, spacing: 0, content: composer)
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) { composer().background(.bar) }
+        }
+    }
+
+    /// A banner along the top, over the content with the system's edge effect where it has Liquid Glass.
+    @ViewBuilder func topBanner(@ViewBuilder _ banner: () -> some View) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: banner)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0, content: banner)
         }
     }
 }

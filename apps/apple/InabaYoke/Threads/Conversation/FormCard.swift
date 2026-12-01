@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// A form the agent asks the person to fill in, such as its questions; once answered, what was answered.
@@ -118,9 +119,9 @@ struct FormSheet: View {
             .navigationTitle("Questions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton(Text("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Submit") {
+                    ConfirmButton(Text("Submit")) {
                         submit(FormSchema.content(fields, answers))
                         dismiss()
                     }

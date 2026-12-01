@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// Which of the agent's options go where: the model, its effort, its switches and the access mode in one place.
@@ -42,7 +43,7 @@ struct OptionsButton: View {
                 }
                 .font(.caption)
             }
-            .buttonStyle(.bordered)
+            .glassButton()
             .buttonBorderShape(.capsule)
             .controlSize(.small)
             .accessibilityLabel(Text("Model and Options"))
@@ -84,7 +85,7 @@ struct OptionsSheet: View {
             .navigationTitle("Model and Options")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } }
                 if groups.model != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Toggle(isOn: $onlyFavorites) { Label("Favorites", systemImage: onlyFavorites ? "star.fill" : "star") }

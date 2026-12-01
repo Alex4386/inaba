@@ -53,6 +53,7 @@ struct ThreadInfoView: View {
             RunningAgentsSection()
         }
         .navigationTitle("Info")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: conversation.git?.branch) {
             var req = Inaba_V1_ListBranchesRequest()
             req.threadID = conversation.id

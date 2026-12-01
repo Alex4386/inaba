@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 extension Inaba_V1_WorkflowAgent {
@@ -153,7 +154,8 @@ struct AgentTranscript: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                .withoutSharedBackground()
+                ToolbarItem(placement: .topBarTrailing) { CloseButton(Text("Done")) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

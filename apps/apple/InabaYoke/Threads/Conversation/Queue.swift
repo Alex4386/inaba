@@ -29,6 +29,9 @@ struct QueueSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            // Bar UI over the scrolling conversation, as the composer below it: glass, the rows concentric inside.
+            .padding(6)
+            .glass(in: .rect(cornerRadius: 16))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Queued messages"))
             .sheet(item: $editing) { QueueEditSheet(queued: $0.queued) }
@@ -126,9 +129,9 @@ struct QueueEditSheet: View {
             .navigationTitle("Edit Queued Message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CloseButton(Text("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    if saving { ProgressView() } else { Button("Save") { save() }.disabled(empty) }
+                    if saving { ProgressView() } else { ConfirmButton(Text("Save")) { save() }.disabled(empty) }
                 }
             }
             .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
