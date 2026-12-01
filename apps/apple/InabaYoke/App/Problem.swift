@@ -79,6 +79,10 @@ extension FocusedValues {
     @Entry var newThread: (() -> Void)?
     /// Focuses the search of the host's threads in front (⌘K, as the web UI's palette; no system command has it).
     @Entry var search: (() -> Void)?
+    /// Opens the find bar of the conversation in front (⌘F).
+    @Entry var findInConversation: (() -> Void)?
+    /// Moves to the next (1) or previous (-1) match of the conversation in front (⌘G, ⇧⌘G); nil while nothing matches.
+    @Entry var findStep: ((Int) -> Void)?
 }
 
 /// The iPad's keyboard commands, for the window in front.
@@ -87,6 +91,8 @@ struct YokeCommands: Commands {
     @FocusedValue(\.showSettings) private var showSettings
     @FocusedValue(\.newThread) private var newThread
     @FocusedValue(\.search) private var search
+    @FocusedValue(\.findInConversation) private var findInConversation
+    @FocusedValue(\.findStep) private var findStep
 
     var body: some Commands {
         // Beside the system's New Window, which keeps ⌘N.
@@ -107,6 +113,19 @@ struct YokeCommands: Commands {
             Button("Search") { search?() }
                 .keyboardShortcut("k")
                 .disabled(search == nil)
+        }
+        // After, not replacing, the system's text editing group, so its Spelling and Substitutions stay. The system's
+        // own Find items act on a text view's find interaction, which the transcript has not, so they stay off.
+        CommandGroup(after: .textEditing) {
+            Button("Find in Conversation") { findInConversation?() }
+                .keyboardShortcut("f")
+                .disabled(findInConversation == nil)
+            Button("Next Match") { findStep?(1) }
+                .keyboardShortcut("g")
+                .disabled(findStep == nil)
+            Button("Previous Match") { findStep?(-1) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(findStep == nil)
         }
     }
 }

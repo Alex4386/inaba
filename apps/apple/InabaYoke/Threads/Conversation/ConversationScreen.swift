@@ -93,6 +93,8 @@ struct ConversationScreen: View {
                 return .handled
                 #endif
             })
+            .focusedSceneValue(\.findInConversation) { finding = true }
+            .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
             .onChange(of: scenePhase, initial: true) { _, phase in conversation.active = phase == .active }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
     }
@@ -117,17 +119,14 @@ struct ConversationScreen: View {
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(Text("Match \(at) of \(total)"))
                 Button("Previous Match", systemImage: "chevron.up") { conversation.findStep(-1) }
-                    .keyboardShortcut("g", modifiers: [.command, .shift])
                     .disabled(total == 0)
                 Button("Next Match", systemImage: "chevron.down") { conversation.findStep(1) }
-                    .keyboardShortcut("g", modifiers: .command)
                     .disabled(total == 0)
             }
             GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
                 panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
             }
             Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
-                .keyboardShortcut("f", modifiers: .command)
             Menu {
                 ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
                            rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
