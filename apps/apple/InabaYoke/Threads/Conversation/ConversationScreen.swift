@@ -73,24 +73,13 @@ struct ConversationScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .modifier(FindField(conversation: conversation, finding: $finding, always: sizeClass != .compact && conversation.thread.mode != .terminal))
-            .inspector(isPresented: Binding(get: { panel != nil }, set: { if !$0 { panel = nil } })) {
-                NavigationStack {
-                    panelContent
-                        .toolbar {
-                            if case .side(let fork) = panel {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("Open as Thread", systemImage: "arrow.up.forward.square") { conversation.open(fork.id) }
-                                }
-                            }
-                            // Only where the inspector is a sheet; as a column it closes by the toolbar's inspector button.
-                            // Only while open: a closed inspector's toolbar still reaches the screen's on iPhone.
-                            if sizeClass == .compact, panel != nil {
-                                ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
-                            }
-                        }
-                }
-                .problemAlert(conversation)
-                .inspectorColumnWidth(min: 320, ideal: 440)
+            // A column beside the conversation where there is room; on iPhone a sheet of its own, as the inspector's
+            // sheet there hangs its toolbar on the screen behind it, leaving the panel with no bar and no Done.
+            .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { if !$0 { panel = nil } })) {
+                panelStack.inspectorColumnWidth(min: 320, ideal: 440)
+            }
+            .sheet(isPresented: Binding(get: { panel != nil && sizeClass == .compact }, set: { if !$0 { panel = nil } })) {
+                panelStack
             }
             .confirmationDialog("Open this thread in the terminal?", isPresented: $conversation.confirmingTerminal, titleVisibility: .visible) {
                 Button("Open in Terminal") { Task { await conversation.setMode(.terminal) } }
@@ -218,6 +207,25 @@ struct ConversationScreen: View {
         case .done: String(localized: "Done")
         case .notStarted: String(localized: "Not started")
         }
+    }
+
+    private var panelStack: some View {
+        NavigationStack {
+            panelContent
+                .toolbar {
+                    if case .side(let fork) = panel {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Open as Thread", systemImage: "arrow.up.forward.square") { conversation.open(fork.id) }
+                        }
+                    }
+                    // Only in the sheet; as a column it closes by the toolbar's inspector button. And only while open:
+                    // the inspector, closed on iPhone, still hangs its toolbar on the screen.
+                    if sizeClass == .compact, panel != nil {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
+                    }
+                }
+        }
+        .problemAlert(conversation)
     }
 
     @ViewBuilder private var panelContent: some View {
