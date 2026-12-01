@@ -280,7 +280,7 @@ struct ToolRow: View {
                 HStack(spacing: 6) {
                     Text(item.title).font(.body.weight(.medium))
                     if item.ours {
-                        Text("installed by inaba").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
+                        Text("installed by Inaba").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
                             .background(.quaternary, in: .capsule)
                     }
                 }

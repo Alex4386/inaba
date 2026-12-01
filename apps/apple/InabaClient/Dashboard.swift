@@ -16,7 +16,7 @@ struct DashboardView: View {
             LogView().frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 760, minHeight: 460)
-        .navigationTitle("inaba")
+        .navigationTitle("Inaba")
         .toolbar { controls }
         // A window to switch to: in the Dock and ⌘-Tab while it is open, the menu bar alone once it closes.
         .onAppear {
@@ -99,10 +99,10 @@ struct DashboardView: View {
             .disabled(host.status.signedOut)
             .help(host.running ? "Stop the host" : "Start the host")
             RestartButton(title: "Restart", systemImage: "arrow.clockwise")
-                .help("Reopen inaba")
+                .help("Reopen Inaba")
         }
         ToolbarItemGroup {
-            Button("Open inaba", systemImage: "safari") { host.openWebUI() }
+            Button("Open Inaba", systemImage: "safari") { host.openWebUI() }
                 .disabled(host.status.signedOut)
                 .help("Open the web UI")
             SettingsLink { Label("Settings", systemImage: "gearshape") }

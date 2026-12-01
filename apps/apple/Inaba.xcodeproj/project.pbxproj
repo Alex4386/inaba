@@ -47,7 +47,7 @@
 /* Begin PBXFileReference section */
 		0A9287677EFE641A8E4086A4 /* InabaYokeNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = InabaYokeNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		25A1BD45292083F5274CC6C3 /* InabaYoke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InabaYoke.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		2CBF9FC665B44D78ADD10297 /* inaba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = inaba.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2CBF9FC665B44D78ADD10297 /* Inaba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Inaba.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		306443D7B5287EAB930F6226 /* Inaba.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Inaba.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -151,7 +151,7 @@
 		C5F66C27EBE8C861BB94742C /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				2CBF9FC665B44D78ADD10297 /* inaba.app */,
+				2CBF9FC665B44D78ADD10297 /* Inaba.app */,
 				25A1BD45292083F5274CC6C3 /* InabaYoke.app */,
 				0A9287677EFE641A8E4086A4 /* InabaYokeNotifications.appex */,
 			);
@@ -235,7 +235,7 @@
 				EE62653CAF52331BD8182F96 /* InabaBridge */,
 			);
 			productName = InabaClient;
-			productReference = 2CBF9FC665B44D78ADD10297 /* inaba.app */;
+			productReference = 2CBF9FC665B44D78ADD10297 /* Inaba.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -388,7 +388,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = inaba;
+				INFOPLIST_KEY_CFBundleDisplayName = Inaba;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSUIElement = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -401,7 +401,7 @@
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.alex4386.inaba.client;
 				PRODUCT_MODULE_NAME = InabaClient;
-				PRODUCT_NAME = inaba;
+				PRODUCT_NAME = Inaba;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};
@@ -416,7 +416,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = inaba;
+				INFOPLIST_KEY_CFBundleDisplayName = Inaba;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSUIElement = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -429,7 +429,7 @@
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = me.alex4386.inaba.client;
 				PRODUCT_MODULE_NAME = InabaClient;
-				PRODUCT_NAME = inaba;
+				PRODUCT_NAME = Inaba;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};

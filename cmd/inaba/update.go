@@ -29,7 +29,7 @@ func updateCommand() *cobra.Command {
                which only signed-in users can download, so it needs the gh CLI
                signed in (gh auth login)
 
-What is replaced follows how inaba was installed: this binary, or inaba.app as a
+What is replaced follows how inaba was installed: this binary, or Inaba.app as a
 whole when it is the one inside the Mac app. In a container, pull the newer image
 instead.
 

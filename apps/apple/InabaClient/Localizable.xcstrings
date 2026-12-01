@@ -206,30 +206,30 @@
         }
       }
     },
-    "About inaba": {
+    "About Inaba": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaについて"
+            "value": "Inabaについて"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba에 관하여"
+            "value": "Inaba에 관하여"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关于 inaba"
+            "value": "关于 Inaba"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關於 inaba"
+            "value": "關於 Inaba"
           }
         }
       }
@@ -514,30 +514,30 @@
         }
       }
     },
-    "Allowed but still off here? Remove inaba in System Settings with −, and allow it again.": {
+    "Allowed but still off here? Remove Inaba in System Settings with −, and allow it again.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "許可したのにここではオフのままですか? システム設定で−を使ってinabaを削除し、もう一度許可してください。"
+            "value": "許可したのにここではオフのままですか? システム設定で−を使ってInabaを削除し、もう一度許可してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "허용했는데도 여기서 꺼져 있나요? 시스템 설정에서 −로 inaba를 제거한 다음 다시 허용하십시오."
+            "value": "허용했는데도 여기서 꺼져 있나요? 시스템 설정에서 −로 Inaba를 제거한 다음 다시 허용하십시오."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已允许但这里仍显示关闭？请在“系统设置”中用 − 移除 inaba，然后重新允许。"
+            "value": "已允许但这里仍显示关闭？请在“系统设置”中用 − 移除 Inaba，然后重新允许。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已允許但這裡仍顯示關閉？請在「系統設定」中用 − 移除 inaba，然後重新允許。"
+            "value": "已允許但這裡仍顯示關閉？請在「系統設定」中用 − 移除 Inaba，然後重新允許。"
           }
         }
       }
@@ -1976,6 +1976,93 @@
         }
       }
     },
+    "Inaba": {
+      "shouldTranslate": false
+    },
+    "Inaba is ready": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inabaの準備ができました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 준비 완료"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 已就绪"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 已就緒"
+          }
+        }
+      }
+    },
+    "Inaba is signed out": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inabaからサインアウトされました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba에서 로그아웃됨"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 已退出登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 已登出"
+          }
+        }
+      }
+    },
+    "Inaba's identity changed with this version: turn this on again if it was.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このバージョンでInabaのIDが変わりました。オンにしていた場合は、もう一度オンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 버전에서 Inaba의 식별 정보가 바뀌었습니다. 켜 두었었다면 다시 켜십시오."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本中 Inaba 的身份已更改：如果之前已打开，请重新打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本中 Inaba 的身分已更改：如果之前已開啟，請重新開啟。"
+          }
+        }
+      }
+    },
     "Install": {
       "localizations": {
         "ja": {
@@ -2060,30 +2147,30 @@
         }
       }
     },
-    "Installed by inaba": {
+    "Installed by Inaba": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaがインストール済み"
+            "value": "Inabaがインストール済み"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba가 설치함"
+            "value": "Inaba가 설치함"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "由 inaba 安装"
+            "value": "由 Inaba 安装"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "由 inaba 安裝"
+            "value": "由 Inaba 安裝"
           }
         }
       }
@@ -2480,30 +2567,30 @@
         }
       }
     },
-    "Move inaba to the Applications folder first: macOS runs it from a temporary copy, which a link would lose.": {
+    "Move Inaba to the Applications folder first: macOS runs it from a temporary copy, which a link would lose.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "先にinabaを“アプリケーション”フォルダに移動してください。macOSが一時的なコピーから実行しているため、リンクが失われます。"
+            "value": "先にInabaを“アプリケーション”フォルダに移動してください。macOSが一時的なコピーから実行しているため、リンクが失われます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "먼저 inaba를 응용 프로그램 폴더로 옮기십시오. macOS가 임시 사본에서 실행하고 있어 링크가 끊어집니다."
+            "value": "먼저 Inaba를 응용 프로그램 폴더로 옮기십시오. macOS가 임시 사본에서 실행하고 있어 링크가 끊어집니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先将 inaba 移到“应用程序”文件夹：macOS 正从临时副本运行它，链接会失效。"
+            "value": "请先将 Inaba 移到“应用程序”文件夹：macOS 正从临时副本运行它，链接会失效。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先將 inaba 移到「應用程式」檔案夾：macOS 正從暫時副本執行它，連結會失效。"
+            "value": "請先將 Inaba 移到「應用程式」檔案夾：macOS 正從暫時副本執行它，連結會失效。"
           }
         }
       }
@@ -3043,6 +3130,62 @@
         }
       }
     },
+    "Open Inaba": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inabaを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 열기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Inaba"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開 Inaba"
+          }
+        }
+      }
+    },
+    "Open Inaba…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inabaを開く…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 열기…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Inaba…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開 Inaba…"
+          }
+        }
+      }
+    },
     "Open at login": {
       "localizations": {
         "ja": {
@@ -3067,62 +3210,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登入時打開"
-          }
-        }
-      }
-    },
-    "Open inaba": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inabaを開く"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba 열기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 inaba"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打開 inaba"
-          }
-        }
-      }
-    },
-    "Open inaba…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inabaを開く…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba 열기…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开 inaba…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打開 inaba…"
           }
         }
       }
@@ -3183,30 +3270,30 @@
         }
       }
     },
-    "Optional. inaba puts them in its own folder; what this Mac has already is used as it is.": {
+    "Optional. Inaba puts them in its own folder; what this Mac has already is used as it is.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オプションです。inaba専用のフォルダに入れます。このMacにすでにあるものはそのまま使います。"
+            "value": "オプションです。Inaba専用のフォルダに入れます。このMacにすでにあるものはそのまま使います。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택 사항입니다. inaba 전용 폴더에 설치하며, 이 Mac에 이미 있는 것은 그대로 사용합니다."
+            "value": "선택 사항입니다. Inaba 전용 폴더에 설치하며, 이 Mac에 이미 있는 것은 그대로 사용합니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可选。inaba 会将它们放在自己的文件夹中；此 Mac 上已有的会直接使用。"
+            "value": "可选。Inaba 会将它们放在自己的文件夹中；此 Mac 上已有的会直接使用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可選。inaba 會將它們放在自己的檔案夾中；此 Mac 上已有的會直接使用。"
+            "value": "可選。Inaba 會將它們放在自己的檔案夾中；此 Mac 上已有的會直接使用。"
           }
         }
       }
@@ -3575,30 +3662,30 @@
         }
       }
     },
-    "Reopen inaba": {
+    "Reopen Inaba": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaを開き直す"
+            "value": "Inabaを開き直す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 다시 열기"
+            "value": "Inaba 다시 열기"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新打开 inaba"
+            "value": "重新打开 Inaba"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新打開 inaba"
+            "value": "重新打開 Inaba"
           }
         }
       }
@@ -5703,30 +5790,30 @@
         }
       }
     },
-    "Welcome to inaba": {
+    "Welcome to Inaba": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaへようこそ"
+            "value": "Inabaへようこそ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba에 오신 것을 환영합니다"
+            "value": "Inaba에 오신 것을 환영합니다"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "欢迎使用 inaba"
+            "value": "欢迎使用 Inaba"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歡迎使用 inaba"
+            "value": "歡迎使用 Inaba"
           }
         }
       }
@@ -5961,9 +6048,6 @@
     "claude --resume {session}": {
       "shouldTranslate": false
     },
-    "inaba": {
-      "shouldTranslate": false
-    },
     "inaba in the terminal": {
       "localizations": {
         "ja": {
@@ -5992,142 +6076,58 @@
         }
       }
     },
-    "inaba is ready": {
+    "installed by Inaba": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaの準備ができました"
+            "value": "Inabaがインストール"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 준비 완료"
+            "value": "Inaba가 설치함"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 已就绪"
+            "value": "由 Inaba 安装"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 已就緒"
+            "value": "由 Inaba 安裝"
           }
         }
       }
     },
-    "inaba is signed out": {
+    "macOS applies Screen & System Audio Recording once Inaba starts again.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inabaからサインアウトされました"
+            "value": "画面収録とシステムオーディオ録音は、Inabaを再度起動すると適用されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba에서 로그아웃됨"
+            "value": "화면 및 시스템 오디오 녹음은 Inaba를 다시 시작하면 적용됩니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 已退出登录"
+            "value": "Inaba 重新启动后，macOS 才会应用录屏与系统录音权限。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 已登出"
-          }
-        }
-      }
-    },
-    "inaba's identity changed with this version: turn this on again if it was.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このバージョンでinabaのIDが変わりました。オンにしていた場合は、もう一度オンにしてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 버전에서 inaba의 식별 정보가 바뀌었습니다. 켜 두었었다면 다시 켜십시오."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此版本中 inaba 的身份已更改：如果之前已打开，请重新打开。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此版本中 inaba 的身分已更改：如果之前已開啟，請重新開啟。"
-          }
-        }
-      }
-    },
-    "installed by inaba": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inabaがインストール"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba가 설치함"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "由 inaba 安装"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "由 inaba 安裝"
-          }
-        }
-      }
-    },
-    "macOS applies Screen & System Audio Recording once inaba starts again.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面収録とシステムオーディオ録音は、inabaを再度起動すると適用されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 및 시스템 오디오 녹음은 inaba를 다시 시작하면 적용됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba 重新启动后，macOS 才会应用录屏与系统录音权限。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "inaba 重新啟動後，macOS 才會套用螢幕與系統錄音權限。"
+            "value": "Inaba 重新啟動後，macOS 才會套用螢幕與系統錄音權限。"
           }
         }
       }

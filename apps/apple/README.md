@@ -4,7 +4,7 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 
 | Folder | What it is |
 | --- | --- |
-| `InabaClient/` | `inaba.app` for the Mac (`me.alex4386.inaba.client`): the menu bar app that carries the host |
+| `InabaClient/` | `Inaba.app` for the Mac (`me.alex4386.inaba.client`): the menu bar app that carries the host |
 | `InabaYoke/` | yoke for iPhone, iPad and the Mac (`me.alex4386.inaba.yoke`): inaba without the browser. See [docs/YOKE.md](../../docs/YOKE.md) |
 | `InabaKit/` | the Swift package both of them use |
 | `Inaba.icon` | the icon, also shared. It's the same bunny |

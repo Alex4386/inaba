@@ -97,7 +97,7 @@ struct SetupView: View {
     private var welcome: some View {
         VStack(spacing: 22) {
             AppMark(size: 88)
-            header("Welcome to inaba", "Run coding agents on this Mac, and reach them from anywhere: your browser, your phone, your other Macs.", big: true)
+            header("Welcome to Inaba", "Run coding agents on this Mac, and reach them from anywhere: your browser, your phone, your other Macs.", big: true)
             let ahead = steps.filter { $0 != .welcome && $0 != .finish }
             if !ahead.isEmpty {
                 Panel {
@@ -155,7 +155,7 @@ struct SetupView: View {
     private var toolsStep: some View {
         VStack(spacing: 22) {
             AppMark(size: 64)
-            header("Install what agents run on", "Optional. inaba puts them in its own folder; what this Mac has already is used as it is.")
+            header("Install what agents run on", "Optional. Inaba puts them in its own folder; what this Mac has already is used as it is.")
             Panel {
                 ForEach(Array(tools.items.enumerated()), id: \.element.id) { i, item in
                     if i > 0 { PanelDivider() }
@@ -175,7 +175,7 @@ struct SetupView: View {
     private var finish: some View {
         VStack(spacing: 22) {
             AppMark(size: 64)
-            header("inaba is ready", "The dashboard shows how it is doing, and the menu bar keeps it running. Settings are under ⌘,.")
+            header("Inaba is ready", "The dashboard shows how it is doing, and the menu bar keeps it running. Settings are under ⌘,.")
             Panel {
                 PanelRow(symbol: "power", title: "Open at login", subtitle: "So this Mac is there whenever you reach for it.") {
                     OpenAtLoginToggle().labelsHidden().toggleStyle(.switch)

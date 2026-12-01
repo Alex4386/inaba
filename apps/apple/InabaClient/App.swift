@@ -13,7 +13,7 @@ struct InabaApp: App {
     init() {
         Self.takeOverOldIdentity()
         // Signed in, the host starts with the app; signed out, it says so and waits.
-        Task { @MainActor in MoveToApplications.offer(); Host.shared.start() }
+        Task { @MainActor in MoveToApplications.offer(); CommandLineTool().repair(); Host.shared.start() }
     }
 
     var body: some Scene {
@@ -26,17 +26,17 @@ struct InabaApp: App {
         .menuBarExtraStyle(.window)
 
         // The app's window, opened with a launch the person made; the menu bar keeps it running once it is closed.
-        Window("inaba", id: DashboardView.windowID) {
+        Window("Inaba", id: DashboardView.windowID) {
             DashboardView().environment(host).environment(access).environment(tools)
         }
         .defaultLaunchBehavior(.suppressed)
         // The app menu's About inaba, while the dashboard puts the app in the menu bar: the same panel as the menu bar's.
         .commands {
-            CommandGroup(replacing: .appInfo) { Button("About inaba") { showAbout() } }
+            CommandGroup(replacing: .appInfo) { Button("About Inaba") { showAbout() } }
         }
 
         // The first launch walks through signing in and the tools, once.
-        Window("Welcome to inaba", id: Setup.windowID) {
+        Window("Welcome to Inaba", id: Setup.windowID) {
             SetupView().environment(host).environment(access).environment(tools)
         }
         .windowStyle(.hiddenTitleBar)
@@ -262,7 +262,7 @@ struct MenuPanel: View {
                     .disabled(st.attached)
                 if st.attached { SignInElsewhere().frame(maxWidth: .infinity, alignment: .leading) }
             } else {
-                Button { host.openWebUI() } label: { Label("Open inaba", systemImage: "safari").frame(maxWidth: .infinity) }
+                Button { host.openWebUI() } label: { Label("Open Inaba", systemImage: "safari").frame(maxWidth: .infinity) }
                     .prominentGlassButton().controlSize(.large)
             }
             Button { show(DashboardView.windowID) } label: { Label("Dashboard", systemImage: "rectangle.split.2x1").frame(maxWidth: .infinity) }
@@ -274,7 +274,7 @@ struct MenuPanel: View {
                     NSApp.activate()
                 }
                 Spacer()
-                Button("About inaba") { showAbout() }
+                Button("About Inaba") { showAbout() }
                 Spacer()
                 Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")

@@ -1,7 +1,7 @@
 // Package selfupdate replaces the running inaba with a newer build from GitHub: a release
 // or prerelease from the repository's releases, or the last nightly build, which is an
 // Actions artifact and so is fetched with the gh CLI. What is replaced follows how inaba
-// was installed: the binary, or on a Mac the whole inaba.app it runs in; one in a container
+// was installed: the binary, or on a Mac the whole Inaba.app it runs in; one in a container
 // is updated by pulling its image instead.
 package selfupdate
 
@@ -59,13 +59,13 @@ func ChannelOf(version string) string {
 const (
 	// A binary of its own, as the archives and ezmode put it: the binary is replaced.
 	KindBinary = "binary"
-	// inaba.app on a Mac, the host in it or the CLI inside it: the whole app is replaced.
+	// Inaba.app on a Mac, the host in it or the CLI inside it: the whole app is replaced.
 	KindApp = "app"
 	// In a container, whose image is what is updated.
 	KindContainer = "container"
 )
 
-// AppID is inaba.app's bundle identifier, which an app build must have to replace it.
+// AppID is Inaba.app's bundle identifier, which an app build must have to replace it.
 // shortcut: it was me.alex4386.inaba, and an app that old refuses a build with this one: it is
 // installed again by hand, once.
 const AppID = "me.alex4386.inaba.client"
@@ -117,7 +117,7 @@ func (t Target) Refusal() string {
 }
 
 // asset is the parts of the archive names a target's builds have: prefix_<label>_plat ext.
-// inaba.app is one disk image for both kinds of Mac.
+// Inaba.app is one disk image for both kinds of Mac.
 func asset(kind string) (prefix, plat, ext string) {
 	if kind == KindApp {
 		return "inaba-app", "darwin_universal", ".dmg"
@@ -167,7 +167,7 @@ func Latest(ctx context.Context, channel, kind string) (*Build, error) {
 		return nil, errors.New(Target{Kind: kind}.Refusal())
 	}
 	if kind == KindApp && runtime.GOOS != "darwin" {
-		return nil, errors.New("inaba.app is a Mac app")
+		return nil, errors.New("Inaba.app is a Mac app")
 	}
 	var b *Build
 	var err error
@@ -502,7 +502,7 @@ func fromZip(f *os.File, name string, w io.Writer) error {
 }
 
 // errNotInPlace is why an app opened where it was downloaded, or on its disk image, is not updated.
-var errNotInPlace = errors.New("Move inaba to Applications to update it.")
+var errNotInPlace = errors.New("Move Inaba to Applications to update it.")
 
 // inPlace is whether the app at bundle can be replaced where it is: macOS runs an app opened from
 // Downloads off a read-only copy (App Translocation), and the disk image it came on is read-only.
@@ -520,7 +520,7 @@ func inPlace(bundle string) error {
 	return nil
 }
 
-// InstallApp downloads an inaba.app build, checks that it is inaba.app and that its CLI runs,
+// InstallApp downloads an Inaba.app build, checks that it is Inaba.app and that its CLI runs,
 // and puts it in place of the app at bundle. The running app keeps running from memory; it
 // is the next launch that runs the new one.
 func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err error) {
@@ -549,13 +549,20 @@ func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err 
 	app := apps[0]
 	id, err := exec.CommandContext(ctx, "plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", filepath.Join(app, "Contents", "Info.plist")).Output()
 	if err != nil || strings.TrimSpace(string(id)) != AppID {
-		return "", fmt.Errorf("%s is not inaba.app (%s); nothing was changed", b.Archive, strings.TrimSpace(string(id)))
+		return "", fmt.Errorf("%s is not Inaba.app (%s); nothing was changed", b.Archive, strings.TrimSpace(string(id)))
 	}
 	ran, err := exec.CommandContext(ctx, filepath.Join(app, "Contents", "Helpers", "inaba"), "--version").Output()
 	if err != nil {
 		return "", fmt.Errorf("the new app's inaba does not run here (%w); nothing was changed", err)
 	}
 	said = strings.TrimSpace(string(ran))
+	// An app from before it was named Inaba.app takes the new one's name; one renamed otherwise keeps its own.
+	// The swap below renames through a temporary name, so this works where case is all that differs, as on
+	// a Mac's usual case-insensitive disk.
+	dest := bundle
+	if strings.EqualFold(filepath.Base(bundle), filepath.Base(app)) {
+		dest = filepath.Join(filepath.Dir(bundle), filepath.Base(app))
+	}
 	// Copied beside the old one first, so the swap is two renames on one disk.
 	next, old := bundle+".new", bundle+".old"
 	_ = os.RemoveAll(next)
@@ -568,7 +575,7 @@ func InstallApp(ctx context.Context, b *Build, bundle string) (said string, err 
 		_ = os.RemoveAll(next)
 		return "", err
 	}
-	if err := os.Rename(next, bundle); err != nil {
+	if err := os.Rename(next, dest); err != nil {
 		_ = os.Rename(old, bundle)
 		return "", err
 	}

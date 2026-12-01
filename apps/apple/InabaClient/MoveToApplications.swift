@@ -11,7 +11,7 @@ enum MoveToApplications {
         guard readOnly || here.path.contains("/AppTranslocation/") else { return }
         let alert = NSAlert()
         alert.messageText = "Move to Applications?"
-        alert.informativeText = "inaba is running from where it was downloaded. In the Applications folder it keeps running after you eject the disk image, and it can update itself."
+        alert.informativeText = "Inaba is running from where it was downloaded. In the Applications folder it keeps running after you eject the disk image, and it can update itself."
         alert.addButton(withTitle: "Move to Applications")
         alert.addButton(withTitle: "Not Now")
         NSApp.activate()
@@ -19,8 +19,9 @@ enum MoveToApplications {
         let original = originalURL(of: here)
         let destination = URL(filePath: "/Applications").appending(path: here.lastPathComponent)
         do {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.trashItem(at: destination, resultingItemURL: nil)
+            // The one there now, and one from before the app was named Inaba.app (the same path on a disk that ignores case).
+            for old in [destination, URL(filePath: "/Applications/inaba.app")] where FileManager.default.fileExists(atPath: old.path) {
+                try FileManager.default.trashItem(at: old, resultingItemURL: nil)
             }
             try FileManager.default.copyItem(at: here, to: destination)
         } catch {

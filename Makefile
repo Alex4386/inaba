@@ -26,7 +26,7 @@ build:
 # needs cgo; the binaries above are built without it. MACOS_MIN is the app's minimum macOS too
 # (make-app.sh gives it to Xcode; InabaKit's Package.swift platforms must say the same).
 MACOS_MIN = 15.0
-# MAC_ARCHS is what libinaba and inaba.app are built for: both kinds of Mac, as released, each slice built on its
+# MAC_ARCHS is what libinaba and Inaba.app are built for: both kinds of Mac, as released, each slice built on its
 # own and joined with lipo. `make app MAC_ARCHS=arm64` builds only this Mac's, about twice as fast, to try a change.
 MAC_ARCHS = arm64 x86_64
 libinaba:
@@ -55,23 +55,23 @@ libinaba-yoke:
 	xcodebuild -create-xcframework $(foreach s,ios simulator catalyst macos,-library build/yoke/$(s)/libinaba-yoke.a -headers build/yoke/include) \
 		-output build/LibinabaYoke.xcframework
 
-# inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
+# Inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
 app: libinaba
 	MAC_ARCHS="$(MAC_ARCHS)" apps/apple/InabaClient/make-app.sh
-# The inaba.app make app built, in a disk image beside a link to Applications (apps/apple/InabaClient/dmg.py;
+# The Inaba.app make app built, in a disk image beside a link to Applications (apps/apple/InabaClient/dmg.py;
 # pip install dmgbuild), as it is released. Signed as the app is; an app signed ad hoc leaves it unsigned.
 dmg:
 	rm -f build/inaba.dmg
-	dmgbuild -s apps/apple/InabaClient/dmg.py -D app=build/inaba.app inaba build/inaba.dmg
-	id=$$(codesign -dvv build/inaba.app 2>&1 | sed -n 's/^Authority=//p' | head -1); \
+	dmgbuild -s apps/apple/InabaClient/dmg.py -D app=build/Inaba.app Inaba build/inaba.dmg
+	id=$$(codesign -dvv build/Inaba.app 2>&1 | sed -n 's/^Authority=//p' | head -1); \
 	if [ -n "$$id" ]; then codesign --timestamp --sign "$$id" build/inaba.dmg; fi
 install-app: app
-	rm -rf /Applications/inaba.app
-	ditto build/inaba.app /Applications/inaba.app
+	rm -rf /Applications/Inaba.app /Applications/inaba.app
+	ditto build/Inaba.app /Applications/Inaba.app
 
 # yoke (apps/apple, target InabaYoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it
-# compiles. Run and sign it, and inaba.app (InabaClient), from Xcode: open apps/apple/Inaba.xcodeproj.
+# compiles. Run and sign it, and Inaba.app (InabaClient), from Xcode: open apps/apple/Inaba.xcodeproj.
 yoke: libinaba-yoke
 	xcodebuild -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath build/xcode CODE_SIGNING_ALLOWED=NO -quiet build

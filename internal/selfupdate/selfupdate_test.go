@@ -180,10 +180,10 @@ func TestDetect(t *testing.T) {
 	if got := Detect("/usr/local/bin/inaba"); got != (Target{KindBinary, "/usr/local/bin/inaba"}) {
 		t.Errorf("a binary: %+v", got)
 	}
-	app := Detect("/Applications/inaba.app/Contents/Helpers/inaba")
-	main := Detect("/Applications/inaba.app/Contents/MacOS/Inaba")
+	app := Detect("/Applications/Inaba.app/Contents/Helpers/inaba")
+	main := Detect("/Applications/Inaba.app/Contents/MacOS/Inaba")
 	if runtime.GOOS == "darwin" {
-		if app != (Target{KindApp, "/Applications/inaba.app"}) || main != app {
+		if app != (Target{KindApp, "/Applications/Inaba.app"}) || main != app {
 			t.Errorf("in the app: %+v %+v", app, main)
 		}
 	} else if app.Kind != KindBinary {
@@ -197,7 +197,7 @@ func TestDetect(t *testing.T) {
 
 // appBuild is a Build whose archive is an app with the identifier id, its CLI saying v9.9.9.
 func appBuild(t *testing.T, id string) *Build {
-	src := filepath.Join(t.TempDir(), "inaba.app")
+	src := filepath.Join(t.TempDir(), "Inaba.app")
 	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>` + id + `</string></dict></plist>`
 	for name, body := range map[string]string{
 		"Contents/Info.plist":    plist,
@@ -256,16 +256,16 @@ func TestInPlace(t *testing.T) {
 		t.Fatalf("%v: %s", err, out)
 	}
 	defer exec.Command("hdiutil", "detach", "-force", mnt).Run()
-	if err := inPlace(filepath.Join(mnt, "inaba.app")); err != errNotInPlace {
+	if err := inPlace(filepath.Join(mnt, "Inaba.app")); err != errNotInPlace {
 		t.Errorf("an app on its disk image: %v", err)
 	}
 }
 
 func TestInstallApp(t *testing.T) {
 	if runtime.GOOS != "darwin" {
-		t.Skip("inaba.app is a Mac app")
+		t.Skip("Inaba.app is a Mac app")
 	}
-	bundle := filepath.Join(t.TempDir(), "inaba.app")
+	bundle := filepath.Join(t.TempDir(), "Inaba.app")
 	if err := os.MkdirAll(filepath.Join(bundle, "Contents"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -293,5 +293,29 @@ func TestInstallApp(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(bundle + ".*"); len(left) > 0 {
 		t.Errorf("left behind: %v", left)
+	}
+}
+
+// An app from before it was named Inaba.app is replaced by one that is, also where the disk ignores case.
+func TestInstallAppRenames(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("Inaba.app is a Mac app")
+	}
+	for _, old := range []string{"inaba.app", "Inaba.app", "inaba copy.app"} {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, old, "Contents"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := InstallApp(context.Background(), appBuild(t, AppID), filepath.Join(dir, old)); err != nil {
+			t.Fatal(err)
+		}
+		want := "Inaba.app"
+		if old == "inaba copy.app" {
+			want = old // renamed by its owner: their name stays
+		}
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 1 || entries[0].Name() != want {
+			t.Errorf("%s became %v, not only %s", old, entries, want)
+		}
 	}
 }

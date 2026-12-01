@@ -18,8 +18,8 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   `web/src/modules/*`.
 - **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
   (`gen/`, `web/src/gen`, `apps/apple/InabaKit/Sources/*/Generated`, OpenAPI) comes from `make gen`.
-- **The Apple apps** are one Xcode project, `apps/apple/Inaba.xcodeproj`: the Mac app
-  (`InabaClient`), yoke for iPhone, iPad and Mac (`InabaYoke`, with its notification extension), and
+- **The Apple apps** are one Xcode project, `apps/apple/Inaba.xcodeproj`: the Mac app,
+  Inaba.app (`InabaClient`), yoke for iPhone, iPad and Mac (`InabaYoke`, with its notification extension), and
   what they share (`InabaKit`). yoke's notifications go through a push relay
   (`internal/pushrelay`), sealed to each device (`internal/pushseal`, opened on the device through libinaba's yoke subset).
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in

@@ -87,7 +87,7 @@ final class Host {
     /// the first time there is something to say.
     private func notifySignedOut(_ why: String) {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "inaba is signed out")
+        content.title = String(localized: "Inaba is signed out")
         content.body = why
         Task {
             let center = UNUserNotificationCenter.current()

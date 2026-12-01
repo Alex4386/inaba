@@ -174,7 +174,7 @@ struct AccountSettings: View {
                         openWindow(id: Setup.windowID)
                     }
                     .disabled(st.attached)
-                    Button("Open inaba…") { host.openWebUI() }.disabled(st.signedOut)
+                    Button("Open Inaba…") { host.openWebUI() }.disabled(st.signedOut)
                 }
             }
         }
@@ -233,7 +233,7 @@ struct GeneralSettings: View {
             } else if item.path == nil {
                 Button("Install") { tools.install(item.id) }
             } else {
-                Label(item.ours ? "Installed by inaba" : "Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
+                Label(item.ours ? "Installed by Inaba" : "Installed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
             }
         } label: {
             Label {
@@ -539,10 +539,10 @@ struct ModulesSettings: View {
                 } footer: {
                     if m.name == "desktop", m.enabled {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
-                                                : "macOS applies Screen & System Audio Recording once inaba starts again.")
+                            Text(access.capture ? "Allowed but still off here? Remove Inaba in System Settings with −, and allow it again."
+                                                : "macOS applies Screen & System Audio Recording once Inaba starts again.")
                             Spacer()
-                            if !access.capture { RestartButton(title: "Reopen inaba") }
+                            if !access.capture { RestartButton(title: "Reopen Inaba") }
                         }
                     }
                 }
@@ -746,7 +746,7 @@ struct DevelopersSettings: View {
                     Text(cli.detail)
                 }
                 if cli.unstable {
-                    Text("Move inaba to the Applications folder first: macOS runs it from a temporary copy, which a link would lose.")
+                    Text("Move Inaba to the Applications folder first: macOS runs it from a temporary copy, which a link would lose.")
                         .foregroundStyle(.orange)
                 }
                 if !cli.error.isEmpty {
@@ -828,6 +828,19 @@ final class CommandLineTool {
         } else {
             state = fm.fileExists(atPath: Self.link) ? .other : .missing
         }
+    }
+
+    /// At launch: a link made into an inaba.app whose path is gone, or that only differs in case (the app is Inaba.app
+    /// since), runs this app's inaba again. Only when no password is needed; a link elsewhere is left as it is.
+    func repair() {
+        let fm = FileManager.default
+        guard !unstable, fm.isWritableFile(atPath: (Self.link as NSString).deletingLastPathComponent),
+              let to = try? fm.destinationOfSymbolicLink(atPath: Self.link), to != target,
+              to.lowercased().hasSuffix("/inaba.app/contents/helpers/inaba"),
+              !fm.fileExists(atPath: to) || to.lowercased() == target.lowercased()
+        else { return }
+        try? fm.removeItem(atPath: Self.link)
+        try? fm.createSymbolicLink(atPath: Self.link, withDestinationPath: target)
     }
 
     func install() async {
@@ -976,7 +989,7 @@ struct OpenAtLoginToggle: View {
         Toggle(isOn: $on) {
             Text("Open at login")
             Text(!on && UserDefaults.standard.bool(forKey: "identity.loginItemLost")
-                 ? "inaba's identity changed with this version: turn this on again if it was."
+                 ? "Inaba's identity changed with this version: turn this on again if it was."
                  : "So this Mac is there whenever you reach for it.")
         }
         .onChange(of: on) {

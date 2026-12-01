@@ -65,6 +65,6 @@ struct AppMark: View {
         Image(nsImage: NSApp.applicationIconImage)
             .resizable()
             .frame(width: size, height: size)
-            .accessibilityLabel("inaba")
+            .accessibilityLabel("Inaba")
     }
 }

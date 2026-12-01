@@ -1,7 +1,7 @@
 name: Build
 
 # Builds both binaries on each platform's own kind of machine, runs them there, and leaves
-# one archive per platform, and inaba.app in a disk image for every Mac, as artifacts of the run. Release and
+# one archive per platform, and Inaba.app in a disk image for every Mac, as artifacts of the run. Release and
 # Nightly call this.
 on:
   workflow_call:
@@ -14,7 +14,7 @@ on:
         description: The part of the archive names between inaba_ and the platform.
         type: string
         required: true
-    # Without these (a fork's pull request) inaba.app is signed ad hoc and not notarized.
+    # Without these (a fork's pull request) Inaba.app is signed ad hoc and not notarized.
     secrets:
       MACOS_CERT_P12:
         description: The Developer ID Application certificate and its key, a .p12 in base64.
@@ -129,7 +129,7 @@ jobs:
             out/*.tar.gz
           if-no-files-found: error
 
-  # inaba.app: the host linked in as libinaba (the one place cgo is used) with the CLI inside, for
+  # Inaba.app: the host linked in as libinaba (the one place cgo is used) with the CLI inside, for
   # Apple silicon and Intel in one, in a disk image beside a link to Applications. inaba update on a
   # Mac app fetches this one.
   app:
@@ -179,14 +179,14 @@ jobs:
           make app
       - name: run what was built
         run: |
-          said=$(build/inaba.app/Contents/Helpers/inaba --version)
+          said=$(build/Inaba.app/Contents/Helpers/inaba --version)
           echo "$said"
           grep -F "$VERSION" <<< "$said" > /dev/null
           # The id is selfupdate.AppID, which inaba update checks an app build by.
-          id=$(plutil -extract CFBundleIdentifier raw build/inaba.app/Contents/Info.plist)
+          id=$(plutil -extract CFBundleIdentifier raw build/Inaba.app/Contents/Info.plist)
           grep -qxF "const AppID = \"$id\"" internal/selfupdate/selfupdate.go
           # One app for every Mac: the app and the CLI in it each carry both architectures.
-          for bin in build/inaba.app/Contents/MacOS/inaba build/inaba.app/Contents/Helpers/inaba; do
+          for bin in build/Inaba.app/Contents/MacOS/Inaba build/Inaba.app/Contents/Helpers/inaba; do
             lipo -info "$bin"
             lipo "$bin" -verify_arch arm64 x86_64
           done
@@ -202,7 +202,7 @@ jobs:
           "$RUNNER_TEMP/dmgbuild/bin/pip" install --quiet dmgbuild==1.6.5
           export PATH="$RUNNER_TEMP/dmgbuild/bin:$PATH"
           if [ "$SIGN_IDENTITY" = "-" ] || [ -z "$NOTARY_KEY" ]; then
-            echo "::warning::no certificate or no notary key: inaba.app and its disk image are not notarized"
+            echo "::warning::no certificate or no notary key: Inaba.app and its disk image are not notarized"
             make dmg
             mv build/inaba.dmg "out/$NAME.dmg"
             exit 0
@@ -238,8 +238,8 @@ jobs:
             *) echo "::warning::$2 is not notarized yet (${status:-no answer}): shipping it signed, not stapled" ;;
             esac
           }
-          ditto -c -k --keepParent build/inaba.app "$RUNNER_TEMP/inaba.zip"
-          notarize "$RUNNER_TEMP/inaba.zip" build/inaba.app
+          ditto -c -k --keepParent build/Inaba.app "$RUNNER_TEMP/inaba.zip"
+          notarize "$RUNNER_TEMP/inaba.zip" build/Inaba.app
           make dmg
           mv build/inaba.dmg "out/$NAME.dmg"
           notarize "out/$NAME.dmg" "out/$NAME.dmg"

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
+# Builds Inaba.app: the menu bar app with libinaba linked in and the inaba CLI inside, signed
 # so TCC grants Screen Recording and Accessibility to it. Needs `make libinaba` first.
 # SIGN_IDENTITY picks the certificate (default: the keychain's Developer ID Application, else its
 # Apple Development; - signs ad hoc, as CI does without the certificate's secrets).
-#   apps/apple/InabaClient/make-app.sh && open build/inaba.app
+#   apps/apple/InabaClient/make-app.sh && open build/Inaba.app
 # VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
 # MAC_ARCHS is the architectures, as libinaba was built for (default: the Makefile's, both kinds of Mac).
 set -eu
@@ -27,9 +27,9 @@ for a in $archs; do
   (cd "$root" && GOARCH=$(echo "$a" | sed s/x86_64/amd64/) VERSION=$version sh scripts/release-build.sh -o "build/$a/inaba-cli" ./cmd/inaba)
 done
 lipo -create $(for a in $archs; do echo "$root/build/$a/inaba-cli"; done) -output "$root/build/inaba-cli"
-app="$root/build/inaba.app"
+app="$root/build/Inaba.app"
 rm -rf "$app"
-ditto "$root/build/xcode/Build/Products/Release/inaba.app" "$app"
+ditto "$root/build/xcode/Build/Products/Release/Inaba.app" "$app"
 mkdir -p "$app/Contents/Helpers"
 cp "$root/build/inaba-cli" "$app/Contents/Helpers/inaba"
 # TCC remembers an app by its signature: signed by a certificate, the grants outlive rebuilds;
