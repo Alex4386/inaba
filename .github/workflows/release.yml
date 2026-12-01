@@ -51,10 +51,10 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $pre
 
-  # yoke to TestFlight, for every tag: a pre-release to try, a release to submit for review from.
-  # Xcode signs in the cloud with the App Store Connect API key (NOTARY_*, which needs the App Manager
-  # role and access to cloud-managed distribution certificates, or Admin), so no certificate or profile
-  # is kept here. Without APPLE_TEAM_ID (a fork) it is skipped.
+  # yoke to TestFlight, for every tag: a pre-release to try, a release to submit for review from (by hand).
+  # Signed with an Apple Distribution certificate and an App Store profile kept as secrets, so the App Store
+  # Connect key (NOTARY_*) only uploads, which the Developer role may. Without the certificate (a fork) it is
+  # skipped. The profile lasts a year: put the new one in IOS_PROFILE when Apple says it expires.
   testflight:
     name: yoke to TestFlight
     if: github.ref_type == 'tag'
@@ -68,34 +68,59 @@ jobs:
           xcodebuild -version
       - name: archive and upload
         env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          P12: ${{ secrets.IOS_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROFILE }}
           KEY: ${{ secrets.NOTARY_KEY }}
           KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           ISSUER: ${{ secrets.NOTARY_ISSUER }}
           # The App Store takes up to three numbers: v1.2.3-rc.1 is 1.2.3, build N. Each upload needs a higher build.
           BUILD: ${{ github.run_number }}
         run: |
-          if [ -z "$TEAM" ] || [ -z "$KEY" ]; then echo "::notice::no APPLE_TEAM_ID or App Store Connect key: not uploading yoke"; exit 0; fi
+          if [ -z "$P12" ] || [ -z "$PROFILE" ] || [ -z "$KEY" ]; then
+            echo "::notice::no IOS_CERT_P12, IOS_PROFILE or App Store Connect key: not uploading yoke"; exit 0
+          fi
           version=${GITHUB_REF_NAME#v}
           version=${version%%-*}
           echo "yoke $version ($BUILD)"
-          key="$RUNNER_TEMP/asc.p8"
-          echo "$KEY" | base64 --decode > "$key"
-          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          # The certificate into a keychain of this run's own, as the Mac app's job does.
+          kc="$RUNNER_TEMP/yoke.keychain-db" pass=$(uuidgen)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$pass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$pass" "$kc"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/dist.p12"
+          # The profile where Xcode looks; its UUID picks it, and its team is the team signing.
+          echo "$PROFILE" | base64 --decode > "$RUNNER_TEMP/yoke.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/yoke.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+          team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")
+          profiles="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$profiles"
+          cp "$RUNNER_TEMP/yoke.mobileprovision" "$profiles/$uuid.mobileprovision"
+          # YOKE_PROFILE reaches InabaYoke's PROVISIONING_PROFILE_SPECIFIER only, not InabaKit's targets.
           xcodebuild archive -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/yoke.xcarchive" "${auth[@]}" \
-            DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD"
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/yoke.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$team" YOKE_PROFILE="$uuid" \
+            MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD"
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$team</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>me.alex4386.inaba.yoke</key><string>$uuid</string></dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
+          key="$RUNNER_TEMP/asc.p8"
+          echo "$KEY" | base64 --decode > "$key"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/yoke.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
+            -exportPath "$RUNNER_TEMP/export" -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
           rm "$key"

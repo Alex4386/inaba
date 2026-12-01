@@ -43,7 +43,13 @@ Already in the app:
 What's left, mostly not code:
 
 1. **The conversation.** Right now a thread is just its title. Apple rejects placeholders (guidelines 2.1 and 4.2), and honestly so would I. Reading a thread and answering it has to work first.
-2. **Signing.** `me.alex4386.inaba.yoke` registered and an App Store Connect record for it. That's all the clicking: every `v*` tag uploads yoke to TestFlight by itself (the `testflight` job in [release.yml](../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build number is the run number, so it always goes up. It needs one more secret, `APPLE_TEAM_ID`, and reuses the notarization API key (`NOTARY_*`), which has to be App Manager with access to cloud-managed distribution certificates, or Admin. No secret, no upload, so forks don't try.
+2. **Signing and TestFlight.** Every `v*` tag uploads yoke to TestFlight by itself (the `testflight` job in [release.yml](../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build number is the run number, so it always goes up. Sending it to the App Store is still you, by hand, from a TestFlight build. It wants, once:
+   - `me.alex4386.inaba.yoke` registered, and an App Store Connect record for it
+   - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and `IOS_CERT_PASSWORD`
+   - an **App Store** provisioning profile for that bundle id, in `IOS_PROFILE` (base64). It dies after a year, so swap it when Apple emails you
+   - the notarization API key (`NOTARY_*`) does the upload, and the Developer role is enough for that
+
+   No certificate, no upload, so forks don't try.
 3. **A demo server for the reviewer.** They are not going to install inaba for you. Public HTTPS, up for the whole review, a password account without 2FA, a host that stays online, and a few threads to look at.
 4. **App Store Connect stuff.** Privacy policy URL (that doc on GitHub), support URL (the issues), screenshots for iPhone 6.9" and iPad 13" taken signed in to the demo server, and a Store name. "yoke" alone is surely taken, so something like "yoke for inaba". The home screen can still say yoke.
 5. **App Privacy: "Data Not Collected".** See below for why that's not a lie.
