@@ -46,6 +46,8 @@ struct HostsList: View {
         case .success(let r):
             hosts = r.hosts.sorted { ($0.online ? 0 : 1, $0.name.localizedLowercase) < ($1.online ? 0 : 1, $1.name.localizedLowercase) }
             error = ""
+            // The picked host as just read, so a host that came online shows so in its threads too.
+            if let id = selection?.id { selection = hosts?.first { $0.id == id } }
         case .failure(let e):
             error = e.message ?? e.localizedDescription
         }

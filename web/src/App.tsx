@@ -189,12 +189,19 @@ function SignIn({ config, onSignedIn }: { config: GetConfigResponse; onSignedIn:
       )}
       {config.oidcEnabled && (
         // Back to this page after: the host approval page an app or `inaba login` opened, say.
-        <a className={buttonVariants({ variant: "outline" })} href={`/auth/oidc/login?next=${encodeURIComponent(location.pathname + location.search)}`}>
+        <a className={buttonVariants({ variant: "outline" })} href={`/auth/oidc/login?next=${encodeURIComponent(signInNext())}`}>
           {t("signIn.with", { name: config.oidcName })}
         </a>
       )}
     </AuthCard>
   );
+}
+
+/** This page, to come back to after single sign-on, without the error the last try left in its address. */
+function signInNext() {
+  const q = new URLSearchParams(location.search);
+  q.delete("sso_error");
+  return location.pathname + (q.size ? `?${q}` : "");
 }
 
 function AuthCard({ children, onSubmit }: { children: ReactNode; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {

@@ -83,4 +83,7 @@ jobs:
           go-version-file: go.mod
       # Regenerates protobuf (Go, TypeScript, Swift), Connect and OpenAPI code; a diff means proto/ changed without `make gen`.
       - run: make gen
-      - run: git diff --exit-code -- gen web/src/gen apps/apple/InabaKit/Sources/InabaProto/Generated apps/apple/InabaKit/Sources/InabaAPI/Generated buf.lock
+      # status, not diff: a file generated for a new proto is untracked, and diff would not see it.
+      - run: |
+          paths="gen web/src/gen apps/apple/InabaKit/Sources/InabaProto/Generated apps/apple/InabaKit/Sources/InabaAPI/Generated buf.lock"
+          if [ -n "$(git status --porcelain -- $paths)" ]; then git status --porcelain -- $paths; git diff -- $paths; exit 1; fi

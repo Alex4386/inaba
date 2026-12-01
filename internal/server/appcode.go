@@ -66,7 +66,8 @@ func (s *Server) ExchangeAppCode(_ context.Context, req *inabav1.ExchangeAppCode
 	if name == "" || len(name) > 100 {
 		name = "app"
 	}
-	t, secret, err := s.store.NewToken(store.KindAPI, c.user, name, 0)
+	// As long as a web sign-in through the same provider lasts: single sign-on is asked again after it.
+	t, secret, err := s.store.NewToken(store.KindAPI, c.user, name, sessionTTL)
 	if err != nil {
 		return nil, internal("could not save the token", err)
 	}

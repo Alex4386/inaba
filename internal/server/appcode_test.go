@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 
@@ -74,6 +76,10 @@ func TestAnAppSignsInByCodeAndVerifier(t *testing.T) {
 	if err != nil || got.Secret == "" || got.Token.GetName() != "yoke on a phone" {
 		t.Fatalf("exchange: %v %v", got, err)
 	}
+	// It lasts as a web sign-in does, not for ever.
+	if tok, err := s.store.LookupToken(got.Secret); err != nil || tok.ExpiresAt == nil || tok.ExpiresAt.After(time.Now().Add(sessionTTL+time.Minute)) {
+		t.Fatalf("expires %v, %v", tok, err)
+	}
 	req, _ := http.NewRequest("POST", srv.URL+"/inaba.v1.AuthService/WhoAmI", strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+got.Secret)
@@ -96,6 +102,13 @@ func TestAnAppsFailedSignInGoesBackToTheApp(t *testing.T) {
 	res := get(t, c, callback)
 	if loc := res.Header.Get("Location"); res.StatusCode != http.StatusFound || loc != appCallback+"?error=refused" {
 		t.Fatalf("refused: %d %q", res.StatusCode, loc)
+	}
+	// One whose cookie is gone (an old tab, a browser that dropped it) goes back to the app too.
+	c = browser()
+	_, callback = startLoginAt(t, c, srv, "/auth/oidc/login?app="+challengeOf("v"))
+	c.Jar, _ = cookiejar.New(nil)
+	if loc := get(t, c, callback).Header.Get("Location"); loc != appCallback+"?error=expired" {
+		t.Fatalf("no cookie: %q", loc)
 	}
 	// A challenge that is not one is refused before the provider is asked.
 	if res := get(t, browser(), srv.URL+"/auth/oidc/login?app=not-a-challenge"); res.StatusCode != http.StatusBadRequest {

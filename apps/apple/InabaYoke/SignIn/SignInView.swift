@@ -130,12 +130,21 @@ struct SignInView: View {
             }
             // Asked again as the address is typed, a moment after it stops changing.
             .task(id: server) {
-                try? await Task.sleep(for: .milliseconds(500))
+                forgetCode()
+                // A moment after typing stops; a newer address cancels this one, which then says nothing.
+                guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
                 let config = await session.config(server: server)
+                guard !Task.isCancelled else { return }
                 sso = config?.oidcEnabled == true ? (config!.oidcName.isEmpty ? "Single Sign-On" : config!.oidcName) : nil
             }
-            .onChange(of: method) { error = "" }
+            .onChange(of: method) { error = ""; forgetCode() }
+            .onChange(of: username) { forgetCode() }
         }
+    }
+
+    /// Another account, server or way in asks for its own two-step code, if any.
+    private func forgetCode() {
+        (needsCode, totp) = (false, "")
     }
 
     private func signInWithSSO() {

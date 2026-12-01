@@ -31,7 +31,7 @@ struct ThreadsList: View {
             }
         }
         .overlay {
-            if !host.online, threads == nil {
+            if !host.online, threads == nil, !error.isEmpty {
                 ContentUnavailableView("\(host.name) Is Offline", systemImage: "moon.zzz", description: Text("Its threads show once it is back."))
             } else if let threads, threads.isEmpty {
                 ContentUnavailableView("No Threads", systemImage: "bubble.left.and.text.bubble.right")
@@ -50,7 +50,8 @@ struct ThreadsList: View {
     }
 
     private func load() async {
-        guard let inaba = session.inaba, host.online else { return }
+        // Asked even when the host looked offline: it may be back since the list was read.
+        guard let inaba = session.inaba else { return }
         switch await inaba.host(host.id).threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result {
         case .success(let r):
             threads = r.threads.sorted { $0.updatedAt.date > $1.updatedAt.date }

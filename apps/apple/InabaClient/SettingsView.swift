@@ -714,6 +714,10 @@ struct DevelopersSettings: View {
                     Text("inaba in the terminal")
                     Text(cli.detail)
                 }
+                if cli.unstable {
+                    Text("Move inaba to the Applications folder first: macOS runs it from a temporary copy, which a link would lose.")
+                        .foregroundStyle(.orange)
+                }
                 if !cli.error.isEmpty {
                     Text(cli.error).foregroundStyle(.red).textSelection(.enabled)
                 }
@@ -730,7 +734,7 @@ struct DevelopersSettings: View {
                         Button(cli.state == .missing ? "Install" : "Use This App's") {
                             if cli.state == .other { replacing = true } else { Task { await cli.install() } }
                         }
-                        .disabled(cli.busy)
+                        .disabled(cli.busy || cli.unstable)
                     }
                 }
             }
@@ -770,6 +774,12 @@ final class CommandLineTool {
     var error = ""
     /// The CLI inside this app, which the link points to.
     let target = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/inaba").path
+    /// Run from a copy that goes away (macOS's translocation of a downloaded app, or a disk image): a link to it would break.
+    /// (A drive under /Volumes is fine, as long as it is not read-only, as a disk image is.)
+    var unstable: Bool {
+        target.contains("/AppTranslocation/")
+            || (try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true
+    }
 
     var detail: String {
         switch state {
@@ -926,11 +936,14 @@ struct OpenAtLoginToggle: View {
     var body: some View {
         Toggle(isOn: $on) {
             Text("Open at login")
-            Text("So this Mac is there whenever you reach for it.")
+            Text(!on && UserDefaults.standard.bool(forKey: "identity.loginItemLost")
+                 ? "inaba's identity changed with this version: turn this on again if it was."
+                 : "So this Mac is there whenever you reach for it.")
         }
         .onChange(of: on) {
             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
             catch { host.lastError = error.localizedDescription; on = SMAppService.mainApp.status == .enabled }
+            if on { UserDefaults.standard.removeObject(forKey: "identity.loginItemLost") }
         }
     }
 }

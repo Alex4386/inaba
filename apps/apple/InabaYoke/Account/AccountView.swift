@@ -17,7 +17,7 @@ struct AccountView: View {
                 Section {
                     Button("Sign Out", role: .destructive) { confirm = true }
                 } footer: {
-                    Text("This device's API token stays listed in the web UI until it is revoked there.")
+                    Text(session.inaba?.tokenID == nil ? "The API token you signed in with stays; revoke it in the web UI." : "This device's API token is revoked.")
                 }
             }
             .navigationTitle("Account")

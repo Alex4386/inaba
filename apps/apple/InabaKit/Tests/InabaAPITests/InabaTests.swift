@@ -43,3 +43,24 @@ final class SingleSignOnTests: XCTestCase {
         }
     }
 }
+
+final class ServerAddressTests: XCTestCase {
+    func testWhatIsTypedOrPastedIsTheServer() {
+        let cases = [
+            "inaba.example.com": "https://inaba.example.com",
+            " https://inaba.example.com/ ": "https://inaba.example.com",
+            "https://inaba.example.com/ui": "https://inaba.example.com",
+            // The address bar of any page.
+            "https://inaba.example.com/ui/hosts/h1/threads/t1?x=1#y": "https://inaba.example.com",
+            "http://nas.local:8080/ui/": "http://nas.local:8080",
+            // A server behind a path prefix keeps it.
+            "https://example.com/inaba/ui/hosts": "https://example.com/inaba",
+        ]
+        for (typed, want) in cases {
+            XCTAssertEqual(Inaba.serverURL(typed)?.absoluteString, want, typed)
+        }
+        for bad in ["", "ftp://x", "https://", "not a url at all://"] {
+            XCTAssertNil(Inaba.serverURL(bad), bad)
+        }
+    }
+}

@@ -10,17 +10,43 @@ public struct Inaba: Sendable {
     public let server: URL
     /// The API token calls are signed in by; the caller keeps it (yoke: in the Keychain).
     public let token: String?
+    /// The token's id when signing in made it, so signing out can revoke it; nil for one made in the web UI.
+    public let tokenID: String?
     let http: HTTPClientInterface
 
     /// - parameter server: the address the web UI opens at, without /ui.
     /// - parameter token: an API token's secret; nil before signing in.
-    public init(server: URL, token: String?) {
+    public init(server: URL, token: String?, tokenID: String? = nil) {
         // Ephemeral: no cookie is kept on disk; the token is the only credential, and the caller keeps it.
-        self.init(server: server, token: token, http: URLSessionHTTPClient(configuration: .ephemeral))
+        self.init(server: server, token: token, tokenID: tokenID, http: URLSessionHTTPClient(configuration: .ephemeral))
     }
 
-    init(server: URL, token: String?, http: HTTPClientInterface) {
-        (self.server, self.token, self.http) = (server, token, http)
+    init(server: URL, token: String?, tokenID: String? = nil, http: HTTPClientInterface) {
+        (self.server, self.token, self.tokenID, self.http) = (server, token, tokenID, http)
+    }
+
+    /// The server's address from what was typed or pasted: https:// when no scheme is given, and only
+    /// what is before the web UI's /ui (a page's whole address works), without a query or fragment.
+    /// nil when it is not an http(s) address.
+    public static func serverURL(_ typed: String) -> URL? {
+        var s = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !s.contains("://") { s = "https://" + s }
+        guard var u = URLComponents(string: s), u.scheme == "https" || u.scheme == "http", u.host?.isEmpty == false else { return nil }
+        (u.query, u.fragment) = (nil, nil)
+        var path = u.path
+        if let ui = path.range(of: "/ui/") { path = String(path[..<ui.lowerBound]) }
+        if path.hasSuffix("/ui") { path.removeLast(3) }
+        while path.hasSuffix("/") { path.removeLast() }
+        u.path = path
+        return u.url
+    }
+
+    /// Revokes the token signing in made, if it did; the caller forgets it either way.
+    public func revoke() async {
+        guard let tokenID else { return }
+        var req = Inaba_V1_RevokeTokenRequest()
+        req.id = tokenID
+        _ = await auth.revokeToken(request: req)
     }
 
     /// The services at base: binary, as the web UI calls hosts, with the token on every call.
@@ -60,9 +86,16 @@ public struct Inaba: Sendable {
         _ = try await session.auth.login(request: login).value()
         var create = Inaba_V1_CreateTokenRequest()
         create.name = device
-        let made = try await session.auth.createToken(request: create).value()
+        let made: Inaba_V1_CreateTokenResponse
+        do {
+            made = try await session.auth.createToken(request: create).value()
+        } catch {
+            // The password's session ends whether the token was made or not.
+            _ = await session.auth.logout(request: Inaba_V1_LogoutRequest())
+            throw error
+        }
         _ = await session.auth.logout(request: Inaba_V1_LogoutRequest())
-        return try await signIn(server: server, token: made.secret)
+        return try await signIn(server: server, token: made.secret, tokenID: made.token.id)
     }
 
     /// What a server's sign-in offers: single sign-on (and its name), before anyone is signed in.
@@ -72,7 +105,11 @@ public struct Inaba: Sendable {
 
     /// Signs in with an API token made in the web UI: for a server that signs in by passkey.
     public static func signIn(server: URL, token: String) async throws -> (Inaba, Inaba_V1_User) {
-        let inaba = Inaba(server: server, token: token)
+        try await signIn(server: server, token: token, tokenID: nil)
+    }
+
+    static func signIn(server: URL, token: String, tokenID: String?) async throws -> (Inaba, Inaba_V1_User) {
+        let inaba = Inaba(server: server, token: token, tokenID: tokenID)
         return (inaba, try await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest()).value())
     }
 }
@@ -104,7 +141,7 @@ public struct SingleSignOn: Sendable {
         var req = Inaba_V1_ExchangeAppCodeRequest()
         (req.code, req.verifier, req.name) = (code, verifier, device)
         let made = try await Inaba(server: server, token: nil).auth.exchangeAppCode(request: req).value()
-        return try await Inaba.signIn(server: server, token: made.secret)
+        return try await Inaba.signIn(server: server, token: made.secret, tokenID: made.token.id)
     }
 }
 

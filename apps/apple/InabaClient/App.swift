@@ -52,8 +52,13 @@ extension InabaApp {
         guard !defaults.bool(forKey: "identity.migrated") else { return }
         defaults.set(true, forKey: "identity.migrated")
         guard let old = defaults.persistentDomain(forName: "me.alex4386.inaba"), !old.isEmpty else { return }
-        for (key, value) in old where defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+        // Not what the old identity was asked or granted: macOS asks this one again (asked.*, Full Disk Access).
+        for (key, value) in old where defaults.object(forKey: key) == nil && !key.hasPrefix("asked.") && key != "setup.disk" {
+            defaults.set(value, forKey: key)
+        }
         Setup.done = false
+        // Open at login is kept by identity too; the switch says so until it is on again.
+        defaults.set(true, forKey: "identity.loginItemLost")
     }
 }
 

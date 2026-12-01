@@ -2,9 +2,9 @@ import Foundation
 import InabaAPI
 import UIKit
 
-/// Who is signed in, to which server: the server's address in the defaults, the API token in the
-/// Keychain, kept on this device only. Signing out revokes nothing on the server; the token stays
-/// listed under the user's API tokens in the web UI until revoked there.
+/// Who is signed in, to which server: the server's address (and the id of the token yoke made) in the
+/// defaults, the API token in the Keychain, kept on this device only. Signing out revokes the token
+/// yoke made; one pasted from the web UI is the web UI's to revoke.
 @MainActor @Observable
 final class Session {
     private(set) var inaba: Inaba?
@@ -16,10 +16,16 @@ final class Session {
         set { UserDefaults.standard.set(newValue, forKey: "server") }
     }
 
+    /// The id of the token yoke made, to revoke when signing out.
+    private var tokenID: String? {
+        get { UserDefaults.standard.string(forKey: "tokenID") }
+        set { UserDefaults.standard.set(newValue, forKey: "tokenID") }
+    }
+
     init() {
         if let url = URL(string: lastServer), let token = Keychain.token(for: lastServer) {
             // Shown signed in at once; who it is comes when the server answers.
-            inaba = Inaba(server: url, token: token)
+            inaba = Inaba(server: url, token: token, tokenID: tokenID)
             Task { await refreshUser() }
         }
     }
@@ -54,38 +60,41 @@ final class Session {
     /// The name this device's API token is listed by in the web UI.
     static var device: String { "yoke on \(UIDevice.current.name)" }
 
+    /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.
     func signOut() {
+        if let inaba { Task { await inaba.revoke() } }
+        forget()
+    }
+
+    private func forget() {
         Keychain.setToken(nil, for: lastServer)
+        tokenID = nil
         (inaba, user) = (nil, nil)
     }
 
     private func keep(_ inaba: Inaba, _ user: Inaba_V1_User, server: String) {
         guard let token = inaba.token else { return }
         Keychain.setToken(token, for: server)
-        lastServer = server
+        (lastServer, tokenID) = (server, inaba.tokenID)
         (self.inaba, self.user) = (inaba, user)
     }
 
-    /// Who the token is; one the server no longer knows (revoked in the web UI) signs out.
+    /// Who the token is; one the server no longer knows (revoked, or expired) signs out.
     func refreshUser() async {
         guard let inaba else { return }
         let res = await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest())
+        // Signed in again, or out, in the meantime: this answer is about a token no longer used.
+        guard self.inaba?.token == inaba.token else { return }
         switch res.result {
         case .success(let u): user = u
-        case .failure(let e) where e.code == .unauthenticated: signOut()
+        case .failure(let e) where e.code == .unauthenticated: forget()
         case .failure: break
         }
     }
 
-    /// The address as typed: https:// when no scheme is given, and no /ui or trailing slash.
+    /// The address as typed or pasted (Inaba.serverURL), or why it is not one.
     static func serverURL(_ typed: String) throws -> URL {
-        var s = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !s.contains("://") { s = "https://" + s }
-        while s.hasSuffix("/") { s.removeLast() }
-        if s.hasSuffix("/ui") { s.removeLast(3) }
-        guard let url = URL(string: s), url.scheme == "https" || url.scheme == "http", url.host() != nil else {
-            throw SignInError.badAddress
-        }
+        guard let url = Inaba.serverURL(typed) else { throw SignInError.badAddress }
         return url
     }
 }

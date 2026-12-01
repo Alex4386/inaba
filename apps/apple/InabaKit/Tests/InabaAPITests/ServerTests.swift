@@ -18,6 +18,11 @@ final class ServerTests: XCTestCase {
         _ = try await again.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value()
         let tokens = try await again.auth.listTokens(request: Inaba_V1_ListTokensRequest()).value()
         XCTAssertTrue(tokens.tokens.contains { $0.name == "InabaKit test" })
+        // Signing out revokes the token signing in made.
+        XCTAssertNotNil(inaba.tokenID)
+        await inaba.revoke()
+        let gone = await again.auth.whoAmI(request: Inaba_V1_WhoAmIRequest())
+        XCTAssertEqual(gone.error?.code, .unauthenticated)
         // A wrong password is the server's error, not a crash or a hang.
         do {
             _ = try await Inaba.signIn(server: inaba.server, username: user, password: "wrong-password", device: "x")
