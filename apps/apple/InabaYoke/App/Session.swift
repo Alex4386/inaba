@@ -38,13 +38,13 @@ final class Session {
     func signIn(server: String, username: String, password: String, totp: String) async throws {
         let url = try Self.serverURL(server)
         let (inaba, user) = try await Inaba.signIn(server: url, username: username, password: password, totp: totp, device: Self.device)
-        keep(inaba, user, server: url.absoluteString)
+        try await keep(inaba, user, server: url.absoluteString)
     }
 
     func signIn(server: String, token: String) async throws {
         let url = try Self.serverURL(server)
         let (inaba, user) = try await Inaba.signIn(server: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
-        keep(inaba, user, server: url.absoluteString)
+        try await keep(inaba, user, server: url.absoluteString)
     }
 
     /// Single sign-on: `browse` shows the sign-in page (ASWebAuthenticationSession) and answers its last address.
@@ -53,7 +53,7 @@ final class Session {
         let sso = SingleSignOn(server: url)
         let callback = try await browse(sso.url, SingleSignOn.callbackScheme)
         let (inaba, user) = try await sso.finish(callback, device: Self.device)
-        keep(inaba, user, server: url.absoluteString)
+        try await keep(inaba, user, server: url.absoluteString)
     }
 
     /// What the server's sign-in offers; nil when it cannot be reached yet.
@@ -80,9 +80,13 @@ final class Session {
         (inaba, user) = (nil, nil)
     }
 
-    private func keep(_ inaba: Inaba, _ user: Inaba_V1_User, server: String) {
+    /// Keeps the sign-in, or undoes it: one the Keychain would not keep would be gone at the next launch.
+    private func keep(_ inaba: Inaba, _ user: Inaba_V1_User, server: String) async throws {
         guard let token = inaba.token else { return }
-        Keychain.setToken(token, for: server)
+        guard Keychain.setToken(token, for: server) else {
+            await inaba.revoke()
+            throw SignInError.notKept
+        }
         (lastServer, tokenID) = (server, inaba.tokenID)
         (self.inaba, self.user) = (inaba, user)
     }
@@ -108,6 +112,11 @@ final class Session {
 }
 
 enum SignInError: LocalizedError {
-    case badAddress
-    var errorDescription: String? { String(localized: "That is not a server address. It is the one inaba opens at in the browser.") }
+    case badAddress, notKept
+    var errorDescription: String? {
+        switch self {
+        case .badAddress: String(localized: "That is not a server address. It is the one inaba opens at in the browser.")
+        case .notKept: String(localized: "The sign-in could not be saved on this device. Try again.")
+        }
+    }
 }

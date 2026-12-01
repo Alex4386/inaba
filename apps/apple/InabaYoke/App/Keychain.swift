@@ -17,13 +17,15 @@ enum Keychain {
         SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
     }
 
-    static func setToken(_ token: String?, for server: String) {
+    /// Keeps the token (nil forgets it); false when the Keychain would not take it.
+    @discardableResult
+    static func setToken(_ token: String?, for server: String) -> Bool {
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server]
         SecItemDelete(q as CFDictionary)
-        guard let token else { return }
+        guard let token else { return true }
         var add = q
         add[kSecValueData] = Data(token.utf8)
         add[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 }

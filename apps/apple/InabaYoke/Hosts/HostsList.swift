@@ -58,9 +58,22 @@ struct HostsList: View {
 
     /// Where it runs and whose it is; an offline host says so in words, not by colour alone.
     private func subtitle(_ h: Inaba_V1_Host) -> Text {
-        let place = [h.os, h.arch].filter { !$0.isEmpty }.joined(separator: " · ")
+        let place = Self.platform(os: h.os, arch: h.arch)
         let what = h.shared ? Text("Shared by \(h.ownerName)") : Text(verbatim: place)
         return h.online ? what : Text("Offline") + Text(verbatim: place.isEmpty && !h.shared ? "" : " · ") + what
+    }
+
+    /// What a person calls the machine, not what Go does: "macOS · Apple silicon", not "darwin · arm64".
+    static func platform(os: String, arch: String) -> String {
+        let name = ["darwin": "macOS", "linux": "Linux", "windows": "Windows", "freebsd": "FreeBSD"][os] ?? os
+        let chip: String = switch (os, arch) {
+        case ("darwin", "arm64"): "Apple silicon"
+        case ("darwin", "amd64"): "Intel"
+        case (_, "amd64"): "x86-64"
+        case (_, "arm64"): "ARM64"
+        default: arch
+        }
+        return [name, chip].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func pick(_ id: String) {

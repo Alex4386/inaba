@@ -13,8 +13,13 @@ struct ThreadStatusLabel: View {
         }
     }
 
+    /// A symbol and its word side by side, close as text sits, not spaced as a list row's icon is.
     private func label(_ text: LocalizedStringKey, _ symbol: String, _ tint: Color) -> some View {
-        Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(tint) }
+        HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(tint).imageScale(.small)
+            Text(text)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

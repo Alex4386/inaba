@@ -39,6 +39,7 @@ struct SignInView: View {
 
     var body: some View {
         NavigationStack {
+          ScrollViewReader { scroll in
             Form {
                 Section {
                     TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
@@ -133,6 +134,7 @@ struct SignInView: View {
                     }
                     .disabled(!ready || busy)
                     .accessibilityLabel(busy ? Text("Signing In") : Text("Sign In"))
+                    .id("signIn")
                 } footer: {
                     VStack(alignment: .leading, spacing: 12) {
                         if !error.isEmpty {
@@ -166,6 +168,12 @@ struct SignInView: View {
                 AccessibilityNotification.Announcement(error).post()
             }
             .sensoryFeedback(.error, trigger: error) { _, new in !new.isEmpty }
+            // The last field up, the button it leads to is kept above the keyboard.
+            .onChange(of: field) {
+                guard field == .password || field == .code || field == .token else { return }
+                withAnimation { scroll.scrollTo("signIn", anchor: .bottom) }
+            }
+          }
         }
     }
 

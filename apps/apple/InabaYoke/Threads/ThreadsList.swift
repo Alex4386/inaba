@@ -9,12 +9,16 @@ struct ThreadsList: View {
     @Binding var selected: Inaba_V1_Thread?
     let reload: Int
     @State private var threads: [Inaba_V1_Thread]?
+    /// What each agent is called on this host, by provider id.
+    @State private var agents: [String: String] = [:]
     @State private var error = ""
 
     var body: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { pick($0 ?? "") })) {
             ForEach(threads ?? [], id: \.id) { t in
-                NavigationLink(value: t.id) { ThreadRow(thread: t) }
+                NavigationLink(value: t.id) { ThreadRow(thread: t, agent: agents[t.provider] ?? t.provider) }
+                    // The line between rows starts under the title, where the row does.
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             }
         }
         .overlay {
@@ -42,7 +46,7 @@ struct ThreadsList: View {
         .navigationTitle(host.name)
         .refreshable { await load() }
         .task(id: "\(host.id) \(reload)") { await load() }
-        .onChange(of: host.id) { threads = nil }
+        .onChange(of: host.id) { (threads, agents) = (nil, [:]) }
     }
 
     private func pick(_ id: String) {
@@ -53,7 +57,11 @@ struct ThreadsList: View {
     private func load() async {
         // Asked even when the host looked offline: it may be back since the list was read.
         guard let inaba = session.inaba else { return }
-        switch await inaba.host(host.id).threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result {
+        let service = inaba.host(host.id).threads
+        if agents.isEmpty, let r = try? await service.listProviders(request: Inaba_V1_ListProvidersRequest()).value() {
+            agents = Dictionary(r.providers.map { ($0.id, $0.displayName.isEmpty ? $0.id : $0.displayName) }, uniquingKeysWith: { a, _ in a })
+        }
+        switch await service.listThreads(request: Inaba_V1_ListThreadsRequest()).result {
         case .success(let r):
             threads = r.threads.sorted { $0.updatedAt.date > $1.updatedAt.date }
             error = ""
@@ -69,6 +77,7 @@ struct ThreadsList: View {
 /// At the largest text sizes the date goes under the title rather than squeeze it.
 struct ThreadRow: View {
     let thread: Inaba_V1_Thread
+    let agent: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -83,7 +92,8 @@ struct ThreadRow: View {
             }
             HStack(spacing: 6) {
                 ThreadStatusLabel(status: thread.status)
-                Text(verbatim: thread.provider).foregroundStyle(.secondary)
+                Text(verbatim: "·").foregroundStyle(.tertiary).accessibilityHidden(true)
+                Text(verbatim: agent).foregroundStyle(.secondary)
             }
             .font(.caption)
         }

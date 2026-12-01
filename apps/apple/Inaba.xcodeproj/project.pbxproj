@@ -11,7 +11,6 @@
 		EABC9E10334882AB66C615A7 /* InabaProto in Frameworks */ = {isa = PBXBuildFile; productRef = F832DDD8F54B93FC532A4F5A /* InabaProto */; };
 		B06D33D3017321DD559641E4 /* InabaUI in Frameworks */ = {isa = PBXBuildFile; productRef = 55FC549C094441BCFF3F857B /* InabaUI */; };
 		A9B9A3A64382CF3B17FCF3CE /* InabaBridge in Frameworks */ = {isa = PBXBuildFile; productRef = EE62653CAF52331BD8182F96 /* InabaBridge */; };
-		DB8965D66F64AA059F538AA7 /* Inaba.icon in Resources */ = {isa = PBXBuildFile; fileRef = 306443D7B5287EAB930F6226 /* Inaba.icon */; };
 		8D995B266361E236D09660C7 /* InabaProto in Frameworks */ = {isa = PBXBuildFile; productRef = D74EC3AC5C05C96A135D7404 /* InabaProto */; };
 		C86F236B020B29529074BD3D /* InabaAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 57AC88B8BA4E4F1F1D4B9B62 /* InabaAPI */; };
 		06C16B5703E1050CD376EAB8 /* InabaUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39A26C18B945F97AA7249869 /* InabaUI */; };
@@ -213,7 +212,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DB8965D66F64AA059F538AA7 /* Inaba.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -294,7 +292,7 @@
 		FA901175B1E1D4546307A281 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Inaba;
+				ASSETCATALOG_COMPILER_APPICON_NAME = InabaYoke;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -325,7 +323,7 @@
 		C8BB1FEFB3BDE6EFCD7830CD /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = Inaba;
+				ASSETCATALOG_COMPILER_APPICON_NAME = InabaYoke;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;

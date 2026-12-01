@@ -7,7 +7,11 @@ struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
 
-    private var server: String { session.inaba?.server.host() ?? "" }
+    /// The server as it was typed: its port too, which tells two servers on one machine apart.
+    private var server: String {
+        guard let url = session.inaba?.server else { return "" }
+        return [url.host(), url.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,7 +44,8 @@ struct AccountView: View {
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                // Closing confirms nothing, so it is not drawn as the prominent button.
+                ToolbarItem(placement: .cancellationAction) {
                     if #available(iOS 26.0, *) {
                         Button(role: .close) { dismiss() }
                     } else {
@@ -54,6 +59,6 @@ struct AccountView: View {
     private var footer: Text {
         session.inaba?.tokenID == nil
             ? Text("The API token you signed in with stays; revoke it in the web UI.")
-            : Text("This device's API token is revoked.")
+            : Text("Signing out revokes this device's API token.")
     }
 }

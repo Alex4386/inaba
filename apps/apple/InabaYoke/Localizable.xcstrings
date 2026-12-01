@@ -1065,6 +1065,34 @@
         }
       }
     },
+    "Signing out revokes this device's API token.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그아웃하면 이 기기의 API 토큰이 폐기됩니다."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウトすると、このデバイスのAPIトークンは取り消されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出登录会撤销此设备的 API 令牌。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登出會撤銷此裝置的 API 權杖。"
+          }
+        }
+      }
+    },
     "Single Sign-On": {
       "localizations": {
         "ko": {
@@ -1261,6 +1289,34 @@
         }
       }
     },
+    "The sign-in could not be saved on this device. Try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 정보를 이 기기에 저장하지 못했습니다. 다시 시도하세요."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインイン情報をこのデバイスに保存できませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在此设备上保存登录信息。请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法在此裝置上儲存登入資訊。請再試一次。"
+          }
+        }
+      }
+    },
     "The sign-in did not finish. Try again.": {
       "localizations": {
         "ko": {
@@ -1369,34 +1425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此帳號無法登入此伺服器。"
-          }
-        }
-      }
-    },
-    "This device's API token is revoked.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기의 API 토큰이 폐기됩니다."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスのAPIトークンは取り消されます。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此设备的 API 令牌将被撤销。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此裝置的 API 權杖將被撤銷。"
           }
         }
       }
