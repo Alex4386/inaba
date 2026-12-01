@@ -122,6 +122,8 @@ struct AgentTranscript: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    // Why the agent stopped, as the web shows under its name.
+                    if agent.stopped, !agent.error.isEmpty { Text(verbatim: agent.error).foregroundStyle(.red) }
                     if let error { Text(verbatim: error).foregroundStyle(.red) }
                     if steps == nil, error == nil { ProgressView().frame(maxWidth: .infinity) }
                     ForEach(Array((steps ?? []).enumerated()), id: \.offset) { i, s in
@@ -168,7 +170,8 @@ struct AgentTranscript: View {
             for await result in stream.results() {
                 switch result {
                 case .message(let r): (steps, error) = (r.steps, nil)
-                case .complete(let code, let e, _): if code != .ok, steps == nil { error = e.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
+                // Said even after steps came, so a transcript that stops following does not just freeze.
+                case .complete(let code, let e, _): if code != .ok { error = e.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
                 case .headers: break
                 }
             }
