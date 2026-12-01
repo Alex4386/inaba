@@ -13,7 +13,7 @@ export const zhHant: Record<MessageKey, string> = {
   "signIn.ssoRefused": "此帳號無法在這裡登入。請向管理員申請存取權。",
   "signIn.ssoSession": "伺服器端未能完成登入，請再試一次。",
   "signIn.sessionEnded": "登入狀態已失效，請重新登入。",
-  "signIn.needsOnboarding": "此伺服器還沒有帳號。請開啟伺服器啟動時印出的設定連結，建立第一個帳號。",
+  "signIn.needsOnboarding": "此伺服器還沒有帳號。請開啟伺服器記錄檔中的設定連結來建立第一個帳號，或在伺服器上執行 inaba-server user add NAME --admin。",
   "onboarding.title": "設定 inaba",
   "onboarding.description": "建立第一個帳號。之後可用它新增主機和其他帳號。",
   "onboarding.password": "密碼（至少 {count} 個字元）",

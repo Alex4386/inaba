@@ -13,7 +13,7 @@ export const ja: Record<MessageKey, string> = {
   "signIn.ssoRefused": "このアカウントはここにサインインできません。管理者にアクセスを依頼してください。",
   "signIn.ssoSession": "サーバー側でサインインを完了できませんでした。もう一度試してください。",
   "signIn.sessionEnded": "セッションが終了しました。もう一度サインインしてください。",
-  "signIn.needsOnboarding": "このサーバーにはまだアカウントがありません。サーバーの起動時に表示されたセットアップリンクを開いて、最初のアカウントを作成してください。",
+  "signIn.needsOnboarding": "このサーバーにはまだアカウントがありません。サーバーのログにあるセットアップリンクを開いて最初のアカウントを作成するか、サーバーで inaba-server user add NAME --admin を実行してください。",
   "onboarding.title": "inaba のセットアップ",
   "onboarding.description": "最初のアカウントを作成します。このアカウントで、ホストや他のアカウントを追加できます。",
   "onboarding.password": "パスワード（{count}文字以上）",

@@ -13,7 +13,7 @@ export const zhHans: Record<MessageKey, string> = {
   "signIn.ssoRefused": "此账号无法在这里登录。请向管理员申请访问权限。",
   "signIn.ssoSession": "服务器未能完成登录，请重试。",
   "signIn.sessionEnded": "登录状态已失效，请重新登录。",
-  "signIn.needsOnboarding": "此服务器还没有账号。打开服务器启动时输出的设置链接来创建第一个账号。",
+  "signIn.needsOnboarding": "此服务器还没有账号。打开服务器日志中的设置链接来创建第一个账号，或在服务器上运行 inaba-server user add NAME --admin。",
   "onboarding.title": "设置 inaba",
   "onboarding.description": "创建第一个账号。之后可以用它添加主机和更多账号。",
   "onboarding.password": "密码（至少 {count} 个字符）",

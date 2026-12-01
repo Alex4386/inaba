@@ -17,7 +17,7 @@ const en = {
   "signIn.ssoRefused": "This account may not sign in here. Ask an administrator for access.",
   "signIn.ssoSession": "Signing in did not finish on our side. Try again.",
   "signIn.sessionEnded": "Your session ended. Sign in again.",
-  "signIn.needsOnboarding": "This server has no account yet. Open the setup link it printed when it started to create the first one.",
+  "signIn.needsOnboarding": "This server has no account yet. Open the setup link in the server's log to create the first one, or run inaba-server user add NAME --admin on the server.",
 
   "onboarding.title": "Set up inaba",
   "onboarding.description": "Create the first account. It can add hosts and more accounts afterwards.",
@@ -1305,7 +1305,7 @@ const ko: Record<MessageKey, string> = {
   "signIn.ssoRefused": "이 계정은 여기에 로그인할 수 없습니다. 관리자에게 접근을 요청하세요.",
   "signIn.ssoSession": "서버에서 로그인을 마치지 못했습니다. 다시 시도하세요.",
   "signIn.sessionEnded": "로그인 세션이 종료됐습니다. 다시 로그인하세요.",
-  "signIn.needsOnboarding": "이 서버에는 아직 계정이 없습니다. 서버가 시작할 때 출력한 설정 링크를 열어 첫 계정을 만드세요.",
+  "signIn.needsOnboarding": "이 서버에는 아직 계정이 없습니다. 서버 로그에 있는 설정 링크를 열어 첫 계정을 만들거나, 서버에서 inaba-server user add NAME --admin을 실행하세요.",
 
   "onboarding.title": "inaba 설정",
   "onboarding.description": "첫 계정을 만듭니다. 이 계정으로 호스트와 다른 계정을 추가할 수 있습니다.",
