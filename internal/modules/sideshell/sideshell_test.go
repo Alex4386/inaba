@@ -36,12 +36,12 @@ func (idleSession) Interrupt(context.Context) error                         { re
 func (idleSession) Respond(context.Context, string, string) error           { return nil }
 func (idleSession) Close() error                                            { return nil }
 
-func TestAShellBesideEachThread(t *testing.T) {
+// serve runs the module on a host of its own, and returns the way to call that host's API.
+func serve(t *testing.T) (*host.Host, connect.Transport) {
+	t.Helper()
 	// A plain shell, whatever the machine's login shell prints. PowerShell on Windows reads the
 	// same lines below.
 	t.Setenv("SHELL", "/bin/sh")
-	ctx, cancel := context.WithTimeout(rpc.Trusted(context.Background()), time.Minute)
-	t.Cleanup(cancel)
 	h := host.New(idleAgent{})
 	t.Cleanup(h.Close)
 	s := newService(h, h)
@@ -53,7 +53,14 @@ func TestAShellBesideEachThread(t *testing.T) {
 	handler, _ := h.Handler()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	client := inabav1connect.NewShellServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL)))
+	return h, connecthttp.NewTransport(srv.Client(), srv.URL)
+}
+
+func TestAShellBesideEachThread(t *testing.T) {
+	ctx, cancel := context.WithTimeout(rpc.Trusted(context.Background()), time.Minute)
+	t.Cleanup(cancel)
+	h, transport := serve(t)
+	client := inabav1connect.NewShellServiceClient(connect.NewClient(transport))
 
 	// The shell ends with the test, but Windows may not have let go of its folder yet.
 	dir := testdir.New(t)
@@ -137,5 +144,47 @@ func TestAShellBesideEachThread(t *testing.T) {
 	case <-ended:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the shell outlived its thread")
+	}
+}
+
+// On a thread someone else drives, a person watches its running shells as they are, but does not start one or
+// size it to their own screen.
+func TestADrivenThreadsShellIsWatched(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	// Before the server closes, which waits on the streams.
+	defer cancel()
+	h, transport := serve(t)
+	client := inabav1connect.NewShellServiceClient(connect.NewClient(transport))
+	as := func(user, permissions string) context.Context {
+		cctx, info := connect.NewClientContext(ctx)
+		info.RequestHeader().Set(rpc.UserHeader, user)
+		info.RequestHeader().Set(rpc.PermissionsHeader, permissions)
+		return cctx
+	}
+	th, _ := h.CreateThread(rpc.Trusted(ctx), &inabav1.CreateThreadRequest{Provider: "idle", Cwd: testdir.New(t)})
+	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
+	if _, err := alerts.SetSeats(ctx, &inabav1.SetSeatsRequest{Seq: 1, Drivers: map[string]string{th.Id: "alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	// The first chunk of an attach says the shell's size.
+	attach := func(user, permissions string, cols uint32) (*inabav1.TerminalOutput, error) {
+		out, err := client.AttachShell(as(user, permissions), &inabav1.AttachShellRequest{ThreadId: th.Id, Cols: cols, Rows: 30})
+		if err != nil {
+			return nil, err
+		}
+		return out.Receive()
+	}
+
+	if _, err := attach("bob", "", 100); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("someone else started a shell on the driven thread: %v", err)
+	}
+	if first, err := attach("alice", "", 120); err != nil || first.Cols != 120 {
+		t.Fatalf("the driver's shell: %v %v", first, err)
+	}
+	if first, err := attach("bob", "", 100); err != nil || first.Cols != 120 {
+		t.Fatalf("someone else watching the running shell: %v %v", first, err)
+	}
+	if first, err := attach("carol", rpc.PermDriveAny, 90); err != nil || first.Cols != 90 {
+		t.Fatalf("an administrator's attach: %v %v", first, err)
 	}
 }

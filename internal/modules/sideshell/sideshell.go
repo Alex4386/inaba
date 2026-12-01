@@ -155,8 +155,13 @@ func (s *service) AttachShell(ctx context.Context, req *inabav1.AttachShellReque
 	if ptyterm.ValidSize(req.Cols, req.Rows) {
 		cols, rows = uint16(req.Cols), uint16(req.Rows)
 	}
-	t, err := s.open(req.ThreadId, req.ShellId, cols, rows)
-	if err != nil {
+	var t *ptyterm.Terminal
+	if err := s.threads.MayDrive(ctx, req.ThreadId); err != nil {
+		// Someone else drives the thread: its running shell is watched as it is, not started or resized.
+		if t, _ = s.running(req.ThreadId, req.ShellId); t == nil {
+			return err
+		}
+	} else if t, err = s.open(req.ThreadId, req.ShellId, cols, rows); err != nil {
 		return err
 	}
 	return t.Stream(ctx, func(data []byte, cols, rows uint16) error {

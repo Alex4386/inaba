@@ -36,9 +36,9 @@ func TestSeatedProceduresNameTheirThread(t *testing.T) {
 
 // Changes to a thread someone drives are theirs and an administrator's alone, whichever way the call comes; a
 // host whose server never says who drives holds no one to a seat.
-func TestSeatHoldsChangesToTheDriver(t *testing.T) {
-	h := New(fakeProvider{})
-	t.Cleanup(h.Close)
+// seatClient serves h's API and returns how to call it as a person, and how to tell it who drives, as the server.
+func seatClient(t *testing.T, h *Host) (transport connect.Transport, as func(user, permissions string) context.Context, tell func(seq uint64, drivers map[string]string)) {
+	t.Helper()
 	handler, err := h.Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -46,29 +46,36 @@ func TestSeatHoldsChangesToTheDriver(t *testing.T) {
 	// Not asServer: each call here says its own permissions, as the server would.
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	transport := connecthttp.NewTransport(srv.Client(), srv.URL)
-	threads := inabav1connect.NewThreadServiceClient(connect.NewClient(transport))
-	git := inabav1connect.NewGitServiceClient(connect.NewClient(transport))
+	transport = connecthttp.NewTransport(srv.Client(), srv.URL)
 	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
-	ctx := context.Background()
-
-	as := func(user, permissions string) context.Context {
-		cctx, info := connect.NewClientContext(ctx)
+	as = func(user, permissions string) context.Context {
+		cctx, info := connect.NewClientContext(context.Background())
 		info.RequestHeader().Set(rpc.UserHeader, user)
 		info.RequestHeader().Set(rpc.PermissionsHeader, permissions)
 		return cctx
 	}
-	// Refused for the seat, or let through to the handler, which answers whatever it answers for a made-up thread.
-	refused := func(err error) bool { return connect.CodeOf(err) == connect.CodePermissionDenied }
+	tell = func(seq uint64, drivers map[string]string) {
+		t.Helper()
+		if _, err := alerts.SetSeats(context.Background(), &inabav1.SetSeatsRequest{Seq: seq, Drivers: drivers}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return transport, as, tell
+}
+
+// refused is a call refused for the seat, not one let through to the handler, which answers whatever it answers.
+func refused(err error) bool { return connect.CodeOf(err) == connect.CodePermissionDenied }
+
+func TestSeatHoldsChangesToTheDriver(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	transport, as, tell := seatClient(t, h)
+	threads := inabav1connect.NewThreadServiceClient(connect.NewClient(transport))
+	git := inabav1connect.NewGitServiceClient(connect.NewClient(transport))
+
 	interrupt := func(user, permissions, thread string) bool {
 		_, err := threads.Interrupt(as(user, permissions), &inabav1.InterruptRequest{ThreadId: thread})
 		return refused(err)
-	}
-	tell := func(seq uint64, drivers map[string]string) {
-		t.Helper()
-		if _, err := alerts.SetSeats(ctx, &inabav1.SetSeatsRequest{Seq: seq, Drivers: drivers}); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	if interrupt("bob", "", "t1") {
@@ -105,5 +112,45 @@ func TestSeatHoldsChangesToTheDriver(t *testing.T) {
 	tell(11, nil)
 	if interrupt("bob", "", "t1") {
 		t.Error("still refused once the seat is free")
+	}
+}
+
+// A thread's terminal is watched by others at its driver's size: attaching does not resize it, as Resize would not.
+func TestSeatKeepsTheDriversTerminalSize(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.SetMode(ctx, &inabav1.SetModeRequest{ThreadId: th.Id, Mode: inabav1.ThreadMode_THREAD_MODE_TERMINAL}); err != nil {
+		t.Fatal(err)
+	}
+	transport, as, tell := seatClient(t, h)
+	terms := inabav1connect.NewTerminalServiceClient(connect.NewClient(transport))
+	tell(1, map[string]string{th.Id: "alice"})
+	// The first chunk of an attach says the terminal's size.
+	cols := func(user, permissions string, cols uint32) uint32 {
+		t.Helper()
+		out, err := terms.Attach(as(user, permissions), &inabav1.AttachRequest{ThreadId: th.Id, Cols: cols, Rows: 30})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer out.Close()
+		first, err := out.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return first.Cols
+	}
+	if got := cols("alice", "", 120); got != 120 {
+		t.Fatalf("the driver's attach left the terminal %d wide", got)
+	}
+	if got := cols("bob", "", 100); got != 120 {
+		t.Fatalf("someone else's attach made the terminal %d wide", got)
+	}
+	if got := cols("carol", rpc.PermDriveAny, 90); got != 90 {
+		t.Fatalf("an administrator's attach left the terminal %d wide", got)
 	}
 }

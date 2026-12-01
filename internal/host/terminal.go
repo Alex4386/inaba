@@ -199,7 +199,8 @@ func (h *Host) Attach(ctx context.Context, req *inabav1.AttachRequest, stream in
 	if err != nil {
 		return err
 	}
-	if ptyterm.ValidSize(req.Cols, req.Rows) {
+	// Someone else's driven thread is watched at the size its driver set, as Resize would refuse.
+	if ptyterm.ValidSize(req.Cols, req.Rows) && h.seats.may(ctx, req.ThreadId) == nil {
 		_ = term.Resize(uint16(req.Cols), uint16(req.Rows))
 	}
 	return term.Stream(ctx, func(data []byte, cols, rows uint16) error {
