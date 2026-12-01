@@ -10,6 +10,7 @@ struct FileView: View {
     @Environment(FileRecents.self) private var recents: FileRecents?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.codeShown) private var codeShown
     let host: Inaba_V1_Host
     let threadID: String
     let path: String
@@ -119,6 +120,8 @@ struct FileView: View {
                 } else if code {
                     // One view reads and edits, so Edit keeps the place in the file.
                     CodeView(text: text, path: path, line: line, draft: draft.map { d in Binding(get: { self.draft ?? d }, set: { self.draft = $0 }) }, finds: finds)
+                        .onAppear { codeShown(1) }
+                        .onDisappear { codeShown(-1) }
                 } else if let preview {
                     switch preview {
                     case .markdown: MarkdownPreview(text: text, from: path) { linked = $0 }
@@ -247,7 +250,8 @@ struct FileView: View {
             }
         }
         if code {
-            // For touch; with a keyboard, ⌘F is the system's Find, answered by the code view while it has the focus.
+            // shortcut: ⌘F and ⌘G are the system's Find, which reaches the text only while it has the focus (after a
+            // selection, or while editing); otherwise this. Focus the text on open if keyboards miss it.
             ToolbarItem(placement: .secondaryAction) {
                 Button("Find", systemImage: "magnifyingglass") { finds += 1 }
             }

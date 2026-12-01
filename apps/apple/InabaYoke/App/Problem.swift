@@ -122,7 +122,8 @@ struct YokeCommands: Commands {
                 .disabled(search == nil)
         }
         // After, not replacing, the system's text editing group, so its Spelling and Substitutions stay. The system's
-        // own Find items act on a text view's find interaction, which the transcript has not, so they stay off.
+        // own Find items act on a text view's find interaction, which the transcript has not; they take the same keys
+        // for a file's text, so the conversation leaves these off while one shows (ConversationScreen).
         CommandGroup(after: .textEditing) {
             Button("Find in Conversation") { findInConversation?() }
                 .keyboardShortcut("f")

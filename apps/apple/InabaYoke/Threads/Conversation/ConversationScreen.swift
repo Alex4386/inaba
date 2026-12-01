@@ -23,6 +23,8 @@ extension EnvironmentValues {
     @Entry var openPanel = OpenPanel()
     /// Someone else drives the open thread: what would change it is off, as the host would refuse it.
     @Entry var watching = false
+    /// Counts a file's text showing in the panel, 1 as it shows and -1 as it goes.
+    @Entry var codeShown: (Int) -> Void = { _ in }
 }
 
 extension View {
@@ -52,6 +54,8 @@ struct ConversationScreen: View {
     @State private var ending: Inaba_V1_Thread?
     @State private var settings = false
     @State private var finding = false
+    /// Files' texts showing in the panel; a count, as a link pushes one file over another.
+    @State private var codeShown = 0
     @State private var page: WebPage?
     /// Whether a side chat drives its fork, by its own heartbeat; nil until presence says.
     @State private var sideDrives: Bool?
@@ -123,9 +127,11 @@ struct ConversationScreen: View {
                 #endif
             })
             // The Find menu follows the main conversation: a side chat does not set them at all, as which of two
-            // scene values wins is not defined.
+            // scene values wins is not defined. While a file's text shows in the panel, they step aside: the system's
+            // Find items, which take the same keys, act on the text that has the focus.
+            .environment(\.codeShown) { codeShown += $0 }
             .background {
-                if parent == nil, conversation.thread.mode != .terminal {
+                if parent == nil, conversation.thread.mode != .terminal, codeShown == 0 {
                     Color.clear
                         .focusedSceneValue(\.findInConversation) { finding = true }
                         .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
