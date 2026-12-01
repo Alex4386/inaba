@@ -32,6 +32,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/mcpbridge"
 	"github.com/Alex4386/inaba/internal/proc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/workflow"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -524,9 +525,10 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		text(inabav1.TextDelta_KIND_THOUGHT, u.AgentThoughtChunk.Content)
 	case u.ToolCall != nil:
 		t := u.ToolCall
+		out, images := toolOutput(t.Content, t.RawOutput)
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{
 			Id: string(t.ToolCallId), Title: t.Title, Kind: string(t.Kind), Status: string(t.Status), Raw: rawValue(u),
-			Input: toolInput(t.RawInput), Output: toolOutput(t.Content, t.RawOutput),
+			Input: toolInput(t.RawInput), Output: out, Images: images,
 		}}})
 	case u.ToolCallUpdate != nil:
 		t := u.ToolCallUpdate
@@ -536,9 +538,10 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		input, _ := t.RawInput.Value()
 		content, _ := t.Content.Value()
 		output, _ := t.RawOutput.Value()
+		out, images := toolOutput(content, output)
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{
 			Id: string(t.ToolCallId), Title: title, Kind: string(kind), Status: string(status), Raw: rawValue(u),
-			Input: toolInput(input), Output: toolOutput(content, output),
+			Input: toolInput(input), Output: out, Images: images,
 		}}})
 		if meta, ok := t.Meta.Value(); ok {
 			if dir := workflow.Dir(meta); dir != "" {
@@ -831,27 +834,93 @@ func toolInput(raw json.RawMessage) string {
 	return clip(compactJSON(raw))
 }
 
-// toolOutput is the text a tool gave back: its text content, or failing that its raw
-// output, a string as it is and anything else as JSON.
-func toolOutput(content []sdk.ToolCallContent, raw json.RawMessage) string {
+// toolOutput is what a tool gave back: its text content, or failing that its raw output,
+// a string as it is and anything else as JSON; and the images in either, apart from the
+// text so they show as images rather than as base64.
+func toolOutput(content []sdk.ToolCallContent, raw json.RawMessage) (string, []*inabav1.Attachment) {
 	var b strings.Builder
+	var images []*inabav1.Attachment
 	for _, c := range content {
-		if c.Content != nil && c.Content.Content.Text != nil {
+		switch {
+		case c.Content == nil:
+		case c.Content.Content.Text != nil:
 			if b.Len() > 0 {
 				b.WriteString("\n")
 			}
 			b.WriteString(c.Content.Content.Text.Text)
+		case c.Content.Content.Image != nil:
+			images = addImage(images, c.Content.Content.Image.MimeType, c.Content.Content.Image.Data)
 		}
+	}
+	text, rawImages, blocks := rawBlocks(raw)
+	// Agents may send the same image both ways; the content's are the ones meant for clients.
+	if len(images) == 0 {
+		images = rawImages
 	}
 	if b.Len() == 0 && len(raw) > 0 && string(raw) != "null" {
 		var str string
-		if json.Unmarshal(raw, &str) == nil {
+		switch {
+		case json.Unmarshal(raw, &str) == nil:
 			b.WriteString(str)
-		} else {
+		case blocks:
+			b.WriteString(text)
+		default:
 			b.WriteString(compactJSON(raw))
 		}
 	}
-	return clip(unfence(b.String()))
+	return clip(unfence(b.String())), images
+}
+
+// rawBlocks reads raw output made of content blocks as Claude's API writes them, one or a
+// list of them: their text, and their base64 images. blocks is false for anything else,
+// an image by URL among them, so that it shows as JSON rather than being lost.
+func rawBlocks(raw json.RawMessage) (text string, images []*inabav1.Attachment, blocks bool) {
+	type block struct {
+		Type   string `json:"type"`
+		Text   string `json:"text"`
+		Source *struct {
+			Type      string `json:"type"`
+			MediaType string `json:"media_type"`
+			Data      string `json:"data"`
+		} `json:"source"`
+	}
+	var list []block
+	if json.Unmarshal(raw, &list) != nil {
+		var one block
+		if json.Unmarshal(raw, &one) != nil {
+			return "", nil, false
+		}
+		list = []block{one}
+	}
+	var texts []string
+	for _, b := range list {
+		switch {
+		case b.Type == "text":
+			texts = append(texts, b.Text)
+		case b.Type == "image" && b.Source != nil && b.Source.Type == "base64":
+			images = addImage(images, b.Source.MediaType, b.Source.Data)
+		default:
+			return "", nil, false
+		}
+	}
+	return strings.Join(texts, "\n"), images, true
+}
+
+// addImage adds an image a tool gave back as base64, within the caps on a message's images;
+// one that is not an image, not base64 or over them is left out.
+func addImage(images []*inabav1.Attachment, mimeType, data string) []*inabav1.Attachment {
+	b, err := base64.StdEncoding.DecodeString(data)
+	if err != nil || !rules.IsImage(mimeType) {
+		return images
+	}
+	held := 0
+	for _, a := range images {
+		held += len(a.Data)
+	}
+	if rules.AttachmentProblem(len(b), mimeType, len(images), held) != inabav1.AttachmentProblem_ATTACHMENT_PROBLEM_UNSPECIFIED {
+		return images
+	}
+	return append(images, &inabav1.Attachment{MimeType: mimeType, Data: b})
 }
 
 // unfence takes a whole-text Markdown code block, as agents send a command's output,

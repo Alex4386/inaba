@@ -447,7 +447,8 @@ type ThreadServiceClient interface {
 	ForkThread(context.Context, *v1.ForkThreadRequest) (*v1.Thread, error)
 	ListEvents(context.Context, *v1.ListEventsRequest) (*v1.ListEventsResponse, error)
 	// A file attached to one of the thread's messages, by the message's event and the
-	// file's place among its attachments. Subscribe leaves images' bytes out; this is
+	// file's place among its attachments, or an image a tool gave back, by the tool call's
+	// event and its place among the images. Subscribe leaves images' bytes out; this is
 	// where they come from.
 	GetAttachment(context.Context, *v1.GetAttachmentRequest) (*v1.Attachment, error)
 	// What one agent of a background workflow the thread's agent started has done so far.
@@ -457,8 +458,8 @@ type ThreadServiceClient interface {
 	// Sends every event after after_seq, then new ones as they happen.
 	// The events after after_seq, then each as it happens. To stay light for a thread
 	// that is opened often, it leaves out what ListEvents carries for the record: a tool
-	// call's or permission request's raw, and an attached image's data (its size is set
-	// instead; GetAttachment has it).
+	// call's or permission request's raw, and the data of an attached image or of one a tool
+	// gave back (its size is set instead; GetAttachment has it).
 	Subscribe(context.Context, *v1.SubscribeRequest) (ThreadServiceSubscribeClientStream, error)
 }
 
@@ -563,7 +564,8 @@ type ThreadServiceHandler interface {
 	ForkThread(context.Context, *v1.ForkThreadRequest) (*v1.Thread, error)
 	ListEvents(context.Context, *v1.ListEventsRequest) (*v1.ListEventsResponse, error)
 	// A file attached to one of the thread's messages, by the message's event and the
-	// file's place among its attachments. Subscribe leaves images' bytes out; this is
+	// file's place among its attachments, or an image a tool gave back, by the tool call's
+	// event and its place among the images. Subscribe leaves images' bytes out; this is
 	// where they come from.
 	GetAttachment(context.Context, *v1.GetAttachmentRequest) (*v1.Attachment, error)
 	// What one agent of a background workflow the thread's agent started has done so far.
@@ -573,8 +575,8 @@ type ThreadServiceHandler interface {
 	// Sends every event after after_seq, then new ones as they happen.
 	// The events after after_seq, then each as it happens. To stay light for a thread
 	// that is opened often, it leaves out what ListEvents carries for the record: a tool
-	// call's or permission request's raw, and an attached image's data (its size is set
-	// instead; GetAttachment has it).
+	// call's or permission request's raw, and the data of an attached image or of one a tool
+	// gave back (its size is set instead; GetAttachment has it).
 	Subscribe(context.Context, *v1.SubscribeRequest, ThreadServiceSubscribeServerStream) error
 }
 

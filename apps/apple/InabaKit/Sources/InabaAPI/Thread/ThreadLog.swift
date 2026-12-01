@@ -78,7 +78,8 @@ public struct ThreadLog: Equatable, Sendable {
         case fromTerminal
     }
 
-    /// agents are those of a background workflow the call started.
+    /// agents are those of a background workflow the call started. images are those the tool gave back, and
+    /// imagesSeq the event that carried them, which GetAttachment reads them from.
     public struct Tool: Equatable, Sendable {
         public var id: String
         public var title: String
@@ -87,9 +88,13 @@ public struct ThreadLog: Equatable, Sendable {
         public var input: String
         public var output: String
         public var agents: [Inaba_V1_WorkflowAgent]
+        public var images: [Inaba_V1_Attachment]
+        public var imagesSeq: UInt64
 
-        public init(id: String, title: String, kind: String, status: String, input: String, output: String, agents: [Inaba_V1_WorkflowAgent]) {
+        public init(id: String, title: String, kind: String, status: String, input: String, output: String, agents: [Inaba_V1_WorkflowAgent],
+                    images: [Inaba_V1_Attachment] = [], imagesSeq: UInt64 = 0) {
             (self.id, self.title, self.kind, self.status, self.input, self.output, self.agents) = (id, title, kind, status, input, output, agents)
+            (self.images, self.imagesSeq) = (images, imagesSeq)
         }
     }
 
@@ -234,7 +239,9 @@ private struct Fold {
                 status: c.status.isEmpty ? old?.status ?? "" : c.status,
                 input: c.input.isEmpty ? old?.input ?? "" : c.input,
                 output: c.output.isEmpty ? old?.output ?? "" : c.output,
-                agents: c.agents.isEmpty ? old?.agents ?? [] : c.agents)
+                agents: c.agents.isEmpty ? old?.agents ?? [] : c.agents,
+                images: c.images.isEmpty ? old?.images ?? [] : c.images,
+                imagesSeq: c.images.isEmpty ? old?.imagesSeq ?? 0 : event.seq)
             if old != nil, let index {
                 log.items[index] = .tool(next)
             } else {

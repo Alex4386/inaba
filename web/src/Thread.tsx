@@ -1984,7 +1984,7 @@ function Chat({
             )}
             {keyed(laidOut).map(([key, block]) =>
               "work" in block ? (
-                <WorkLog key={key} turn={block.turn} work={block.work} replaying={log.lastSeq < opened.current} />
+                <WorkLog key={key} turn={block.turn} work={block.work} replaying={log.lastSeq < opened.current} loadAttachment={loadAttachment} />
               ) : (
                 <ItemView
                   key={key}
@@ -2126,7 +2126,7 @@ function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: 
 
 // blocks() makes a new work list each render; the same steps in it need no new render.
 const WorkLog = memo(
-  function WorkLog({ turn, work, replaying }: { turn: Turn; work: Item[]; replaying: boolean }) {
+  function WorkLog({ turn, work, replaying, loadAttachment }: { turn: Turn; work: Item[]; replaying: boolean; loadAttachment: (seq: bigint, index: number) => Promise<Attachment> }) {
     const { t, locale } = useI18n();
     // A turn without its end while the replay is still coming is history not read yet, not work going on.
     const running = turn.endedAt === undefined && !replaying;
@@ -2152,13 +2152,13 @@ const WorkLog = memo(
         </summary>
         <div className="flex flex-col gap-1 pt-2">
           {work.map((item, i) => (
-            <ItemView key={i} item={item} inWorkLog />
+            <ItemView key={i} item={item} inWorkLog loadAttachment={loadAttachment} />
           ))}
         </div>
       </details>
     );
   },
-  (a, b) => a.turn === b.turn && a.replaying === b.replaying && a.work.length === b.work.length && a.work.every((it, i) => it === b.work[i]),
+  (a, b) => a.turn === b.turn && a.replaying === b.replaying && a.loadAttachment === b.loadAttachment && a.work.length === b.work.length && a.work.every((it, i) => it === b.work[i]),
 );
 
 /** A time of day, with the full date on hover. */
@@ -2203,10 +2203,10 @@ function MessageActions({ text, at, onRewind, onFork }: { text: string; at: numb
 
 /** One flat line of the work log: a small icon and what happened. No box around it. */
 /** A tool call, opened to show what it was given and what it gave back. */
-function ToolRow({ item }: { item: Extract<Item, { type: "tool" }> }) {
+function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" }>; loadAttachment?: (seq: bigint, index: number) => Promise<Attachment> }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const more = Boolean(item.output || (item.input && item.input !== item.title));
+  const more = Boolean(item.output || item.images.length || (item.input && item.input !== item.title));
   const title = (
     <>
       <span className={cn("wrap-anywhere", item.kind === "execute" && "font-mono text-xs", open && item.kind === "execute" && "whitespace-pre-wrap")}>{item.title || item.kind || "tool"}</span>
@@ -2226,10 +2226,18 @@ function ToolRow({ item }: { item: Extract<Item, { type: "tool" }> }) {
         // One line too before there is anything to open: a call starts with neither input nor output, and wrapped it would jump to one line as they come.
         <span className="block min-w-0 truncate">{title}</span>
       )}
-      {open && (
+      {/* Images alone, as a picture the agent read, open to the images without an empty box above them. */}
+      {open && ((item.input && item.input !== item.title) || item.output || !item.images.length) && (
         <div className="bg-muted/50 mt-1 mb-2 max-h-80 overflow-auto rounded-md border font-mono text-xs leading-5">
           {item.input && item.input !== item.title && <pre className="text-foreground border-b px-3 py-2 break-all whitespace-pre-wrap">{item.kind === "execute" ? `$ ${item.input}` : item.input}</pre>}
-          <pre className="px-3 py-2 break-all whitespace-pre-wrap">{item.output || t("chat.noOutput")}</pre>
+          {(item.output || !item.images.length) && <pre className="px-3 py-2 break-all whitespace-pre-wrap">{item.output || t("chat.noOutput")}</pre>}
+        </div>
+      )}
+      {open && item.images.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {item.images.map((a, i) => (
+            <SentImage key={i} attachment={a} load={loadAttachment && (() => loadAttachment(item.imagesSeq, i))} at={`${item.imagesSeq}/${i}`} />
+          ))}
         </div>
       )}
       {item.agents.length > 0 && <WorkflowAgents toolCallId={item.id} agents={item.agents} />}
@@ -2372,7 +2380,7 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
               {s.text}
             </div>
           ) : s.kind === "tool" ? (
-            <ToolRow key={i} item={{ type: "tool", id: String(i), title: s.input ? `${s.tool}: ${s.input}` : s.tool, kind: "", status: s.failed ? "failed" : "", input: "", output: s.output, agents: [] }} />
+            <ToolRow key={i} item={{ type: "tool", id: String(i), title: s.input ? `${s.tool}: ${s.input}` : s.tool, kind: "", status: s.failed ? "failed" : "", input: "", output: s.output, agents: [], images: [], imagesSeq: 0n }} />
           ) : (
             <Markdown key={i}>{s.text}</Markdown>
           ),
@@ -2448,7 +2456,7 @@ const ItemView = memo(function ItemView({
   onRewind?: (message: Extract<Item, { type: "user" }>) => void;
   /** Starts a new thread from the conversation through this answer's turn. */
   onFork?: (seq: bigint) => void;
-  /** Fetches an image the event stream left out, by its message and place. */
+  /** Fetches an image the event stream left out, by its message or tool call and place. */
   loadAttachment?: (seq: bigint, index: number) => Promise<Attachment>;
 }) {
   const { t } = useI18n();
@@ -2520,7 +2528,7 @@ const ItemView = memo(function ItemView({
         </Row>
       );
     case "tool":
-      return <ToolRow item={item} />;
+      return <ToolRow item={item} loadAttachment={loadAttachment} />;
     case "permission":
       return (
         <Row icon={<ShieldQuestionIcon />} className={item.answer ? undefined : "text-foreground"}>

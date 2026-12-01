@@ -311,6 +311,18 @@ func TestSubscribeLeavesHeavyPartsToTheLog(t *testing.T) {
 	if c := light(call).GetToolCall(); c.Raw != nil || c.Title != "t" || call.GetToolCall().Raw == nil {
 		t.Fatalf("tool call as sent %v, kept %v", c, call)
 	}
+
+	// An image a tool gave back goes as a picture sent does.
+	tc, _ := h.thread(th.Id)
+	tc.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "r", Title: "Read a.png", Images: []*inabav1.Attachment{{MimeType: "image/png", Data: png}}}}})
+	evs, _ = h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	read := evs.Events[slices.IndexFunc(evs.Events, func(e *inabav1.Event) bool { return e.GetToolCall().GetId() == "r" })]
+	if sent := light(read).GetToolCall().Images[0]; len(sent.Data) != 0 || sent.GetSize() != uint64(len(png)) || sent.MimeType != "image/png" {
+		t.Fatalf("the tool's image as sent: %v", sent)
+	}
+	if got, err := h.GetAttachment(ctx, &inabav1.GetAttachmentRequest{ThreadId: th.Id, Seq: read.Seq}); err != nil || string(got.Data) != string(png) {
+		t.Fatalf("GetAttachment of the tool's image = %v, %v", got, err)
+	}
 	plain := &inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "x"}}}
 	if light(plain) != plain {
 		t.Fatal("an event with nothing to leave out was copied")

@@ -3749,7 +3749,8 @@ paths:
                 - ThreadService
             description: |-
                 A file attached to one of the thread's messages, by the message's event and the
-                 file's place among its attachments. Subscribe leaves images' bytes out; this is
+                 file's place among its attachments, or an image a tool gave back, by the tool call's
+                 event and its place among the images. Subscribe leaves images' bytes out; this is
                  where they come from.
             operationId: ThreadService_GetAttachment
             parameters:
@@ -3766,13 +3767,13 @@ paths:
                     type: string
                 - name: seq
                   in: path
-                  description: The user message's event.
+                  description: The user message's event, or the tool call's.
                   required: true
                   schema:
                     type: string
                 - name: index
                   in: path
-                  description: Which of its attachments, from 0.
+                  description: Which of its attachments, or of the tool call's images, from 0.
                   required: true
                   schema:
                     type: integer
@@ -8788,6 +8789,13 @@ components:
                     description: |-
                         The agents a background workflow started by this call has spawned, all of them as
                          they last stood. An update without it leaves them as they were.
+                images:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Attachment'
+                    description: |-
+                        The images the tool gave back, such as a picture it read, kept out of output; held to
+                         a message's caps on images. An update without them leaves them as they were.
             description: Sent again with the same id whenever the call changes; later fields win.
         TurnChanges:
             type: object

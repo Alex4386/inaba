@@ -1118,6 +1118,10 @@ public struct Inaba_V1_ToolCall: Sendable {
   /// they last stood. An update without it leaves them as they were.
   public var agents: [Inaba_V1_WorkflowAgent] = []
 
+  /// The images the tool gave back, such as a picture it read, kept out of output; held to
+  /// a message's caps on images. An update without them leaves them as they were.
+  public var images: [Inaba_V1_Attachment] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2187,10 +2191,10 @@ public struct Inaba_V1_GetAttachmentRequest: Sendable {
 
   public var threadID: String = String()
 
-  /// The user message's event.
+  /// The user message's event, or the tool call's.
   public var seq: UInt64 = 0
 
-  /// Which of its attachments, from 0.
+  /// Which of its attachments, or of the tool call's images, from 0.
   public var index: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -5531,7 +5535,7 @@ extension Inaba_V1_TextDelta.Kind: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ToolCall"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}raw\0\u{1}input\0\u{1}output\0\u{1}agents\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}raw\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5547,6 +5551,7 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
       case 6: try { try decoder.decodeSingularStringField(value: &self.input) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.output) }()
       case 8: try { try decoder.decodeRepeatedMessageField(value: &self.agents) }()
+      case 9: try { try decoder.decodeRepeatedMessageField(value: &self.images) }()
       default: break
       }
     }
@@ -5581,6 +5586,9 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if !self.agents.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.agents, fieldNumber: 8)
     }
+    if !self.images.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.images, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5593,6 +5601,7 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if lhs.input != rhs.input {return false}
     if lhs.output != rhs.output {return false}
     if lhs.agents != rhs.agents {return false}
+    if lhs.images != rhs.images {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -34,6 +34,16 @@ describe("applyAll", () => {
     expect(applyAll(empty, events).items.find((it) => it.type === "tool")).toMatchObject({ status: "completed", output: "a" });
   });
 
+  it("keeps a tool's images, and the event they came in, through updates without them", () => {
+    const image = { mimeType: "image/png", size: 3n };
+    const log = applyAll(empty, [
+      create(EventSchema, { seq: 1n, time, payload: { case: "toolCall", value: { id: "t", title: "Read a.png" } } }),
+      create(EventSchema, { seq: 2n, time, payload: { case: "toolCall", value: { id: "t", images: [image] } } }),
+      create(EventSchema, { seq: 3n, time, payload: { case: "toolCall", value: { id: "t", status: "completed" } } }),
+    ]);
+    expect(log.items.find((it) => it.type === "tool")).toMatchObject({ status: "completed", images: [image], imagesSeq: 2n });
+  });
+
   it("skips what a resumed stream sends again", () => {
     const once = applyAll(empty, events);
     expect(applyAll(applyAll(empty, events.slice(0, 5)), events.slice(2))).toEqual(once);

@@ -17,8 +17,9 @@ export type Item =
   | { type: "note"; key: MessageKey; values?: Record<string, string> }
   // inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
   | { type: "restarted"; at: number }
-  // agents are those of a background workflow the call started, such as an ultracode run.
-  | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[] }
+  // agents are those of a background workflow the call started, such as an ultracode run. images are
+  // those the tool gave back, and imagesSeq the event that carried them, which GetAttachment reads them from.
+  | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[]; images: Attachment[]; imagesSeq: bigint }
   | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string }
   /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled. */
   | { type: "form"; requestId: string; message: string; schema: JsonObject; url?: string; answer?: string; content?: JsonObject; toolId?: string }
@@ -132,6 +133,8 @@ function fold(f: Fold, event: Event) {
         input: p.value.input || old?.input || "",
         output: p.value.output || old?.output || "",
         agents: p.value.agents.length ? p.value.agents : (old?.agents ?? []),
+        images: p.value.images.length ? p.value.images : (old?.images ?? []),
+        imagesSeq: p.value.images.length ? event.seq : (old?.imagesSeq ?? 0n),
       };
       if (old) items[f.tools.get(p.value.id)!] = next;
       else f.tools.set(p.value.id, items.push(next) - 1);

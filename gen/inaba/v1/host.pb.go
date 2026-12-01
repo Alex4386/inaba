@@ -2360,7 +2360,10 @@ type ToolCall struct {
 	Output string `protobuf:"bytes,7,opt,name=output,proto3" json:"output,omitempty"`
 	// The agents a background workflow started by this call has spawned, all of them as
 	// they last stood. An update without it leaves them as they were.
-	Agents        []*WorkflowAgent `protobuf:"bytes,8,rep,name=agents,proto3" json:"agents,omitempty"`
+	Agents []*WorkflowAgent `protobuf:"bytes,8,rep,name=agents,proto3" json:"agents,omitempty"`
+	// The images the tool gave back, such as a picture it read, kept out of output; held to
+	// a message's caps on images. An update without them leaves them as they were.
+	Images        []*Attachment `protobuf:"bytes,9,rep,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2447,6 +2450,13 @@ func (x *ToolCall) GetOutput() string {
 func (x *ToolCall) GetAgents() []*WorkflowAgent {
 	if x != nil {
 		return x.Agents
+	}
+	return nil
+}
+
+func (x *ToolCall) GetImages() []*Attachment {
+	if x != nil {
+		return x.Images
 	}
 	return nil
 }
@@ -5407,9 +5417,9 @@ func (x *ListEventsResponse) GetEvents() []*Event {
 type GetAttachmentRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// The user message's event.
+	// The user message's event, or the tool call's.
 	Seq uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
-	// Which of its attachments, from 0.
+	// Which of its attachments, or of the tool call's images, from 0.
 	Index         uint32 `protobuf:"varint,3,opt,name=index,proto3" json:"index,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10491,7 +10501,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fKIND_MESSAGE\x10\x01\x12\x10\n" +
-	"\fKIND_THOUGHT\x10\x02\"\xe5\x01\n" +
+	"\fKIND_THOUGHT\x10\x02\"\x93\x02\n" +
 	"\bToolCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -10500,7 +10510,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x03raw\x18\x05 \x01(\v2\x16.google.protobuf.ValueR\x03raw\x12\x14\n" +
 	"\x05input\x18\x06 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\a \x01(\tR\x06output\x12/\n" +
-	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\"\xcf\x02\n" +
+	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\x12,\n" +
+	"\x06images\x18\t \x03(\v2\x14.inaba.v1.AttachmentR\x06images\"\xcf\x02\n" +
 	"\rWorkflowAgent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
@@ -11381,204 +11392,205 @@ var file_inaba_v1_host_proto_depIdxs = []int32{
 	2,   // 44: inaba.v1.TextDelta.kind:type_name -> inaba.v1.TextDelta.Kind
 	164, // 45: inaba.v1.ToolCall.raw:type_name -> google.protobuf.Value
 	28,  // 46: inaba.v1.ToolCall.agents:type_name -> inaba.v1.WorkflowAgent
-	163, // 47: inaba.v1.WorkflowAgent.started_at:type_name -> google.protobuf.Timestamp
-	163, // 48: inaba.v1.WorkflowAgent.ended_at:type_name -> google.protobuf.Timestamp
-	29,  // 49: inaba.v1.GetWorkflowAgentResponse.steps:type_name -> inaba.v1.WorkflowStep
-	151, // 50: inaba.v1.PermissionRequest.options:type_name -> inaba.v1.PermissionRequest.Option
-	164, // 51: inaba.v1.PermissionRequest.raw:type_name -> google.protobuf.Value
-	165, // 52: inaba.v1.PermissionResolved.content:type_name -> google.protobuf.Struct
-	165, // 53: inaba.v1.FormRequest.schema:type_name -> google.protobuf.Struct
-	8,   // 54: inaba.v1.TurnEnded.usage:type_name -> inaba.v1.TurnUsage
-	0,   // 55: inaba.v1.ModeChanged.mode:type_name -> inaba.v1.ThreadMode
-	164, // 56: inaba.v1.RawEvent.params:type_name -> google.protobuf.Value
-	3,   // 57: inaba.v1.ListProvidersResponse.providers:type_name -> inaba.v1.Provider
-	0,   // 58: inaba.v1.CreateThreadRequest.mode:type_name -> inaba.v1.ThreadMode
-	152, // 59: inaba.v1.CreateThreadRequest.options:type_name -> inaba.v1.CreateThreadRequest.OptionsEntry
-	45,  // 60: inaba.v1.CreateThreadRequest.worktree:type_name -> inaba.v1.Worktree
-	44,  // 61: inaba.v1.ListProviderSessionsResponse.sessions:type_name -> inaba.v1.ProviderSession
-	163, // 62: inaba.v1.ProviderSession.updated_at:type_name -> google.protobuf.Timestamp
-	4,   // 63: inaba.v1.ListThreadsResponse.threads:type_name -> inaba.v1.Thread
-	51,  // 64: inaba.v1.SearchThreadsResponse.hits:type_name -> inaba.v1.SearchHit
-	163, // 65: inaba.v1.SearchHit.time:type_name -> google.protobuf.Timestamp
-	9,   // 66: inaba.v1.StartTurnRequest.attachments:type_name -> inaba.v1.Attachment
-	4,   // 67: inaba.v1.RewindResponse.thread:type_name -> inaba.v1.Thread
-	19,  // 68: inaba.v1.RewindResponse.message:type_name -> inaba.v1.UserMessage
-	65,  // 69: inaba.v1.EditQueuedRequest.attachments:type_name -> inaba.v1.QueuedAttachmentsEdit
-	9,   // 70: inaba.v1.QueuedAttachmentsEdit.add:type_name -> inaba.v1.Attachment
-	165, // 71: inaba.v1.RespondRequest.content:type_name -> google.protobuf.Struct
-	0,   // 72: inaba.v1.SetModeRequest.mode:type_name -> inaba.v1.ThreadMode
-	164, // 73: inaba.v1.RawRequest.params:type_name -> google.protobuf.Value
-	164, // 74: inaba.v1.RawResponse.result:type_name -> google.protobuf.Value
-	14,  // 75: inaba.v1.ListEventsResponse.events:type_name -> inaba.v1.Event
-	12,  // 76: inaba.v1.ListProjectsResponse.projects:type_name -> inaba.v1.Project
-	153, // 77: inaba.v1.ListDirectoryResponse.entries:type_name -> inaba.v1.ListDirectoryResponse.Entry
-	13,  // 78: inaba.v1.UpdateProjectRequest.new_thread:type_name -> inaba.v1.NewThreadDefaults
-	97,  // 79: inaba.v1.GitRestoreResponse.status:type_name -> inaba.v1.GitStatus
-	154, // 80: inaba.v1.GitStatus.files:type_name -> inaba.v1.GitStatus.File
-	97,  // 81: inaba.v1.GitPullRequestResponse.status:type_name -> inaba.v1.GitStatus
-	97,  // 82: inaba.v1.GitCommitResponse.status:type_name -> inaba.v1.GitStatus
-	104, // 83: inaba.v1.ListModulesResponse.modules:type_name -> inaba.v1.Module
-	155, // 84: inaba.v1.Housekeeping.worktrees:type_name -> inaba.v1.Housekeeping.Worktree
-	156, // 85: inaba.v1.Housekeeping.snapshots:type_name -> inaba.v1.Housekeeping.Snapshots
-	109, // 86: inaba.v1.CleanUpResponse.housekeeping:type_name -> inaba.v1.Housekeeping
-	124, // 87: inaba.v1.ListAcpAgentsResponse.agents:type_name -> inaba.v1.AcpAgent
-	157, // 88: inaba.v1.AcpAgent.env:type_name -> inaba.v1.AcpAgent.EnvEntry
-	158, // 89: inaba.v1.ProviderConfig.env:type_name -> inaba.v1.ProviderConfig.EnvEntry
-	126, // 90: inaba.v1.ProviderConfig.status:type_name -> inaba.v1.ProviderStatus
-	148, // 91: inaba.v1.ProviderConfig.models:type_name -> inaba.v1.SessionOption.Choice
-	163, // 92: inaba.v1.ProviderStatus.checked_at:type_name -> google.protobuf.Timestamp
-	125, // 93: inaba.v1.ListProviderConfigsResponse.configs:type_name -> inaba.v1.ProviderConfig
-	125, // 94: inaba.v1.SaveProviderConfigRequest.config:type_name -> inaba.v1.ProviderConfig
-	163, // 95: inaba.v1.GetUsageSummaryRequest.from:type_name -> google.protobuf.Timestamp
-	163, // 96: inaba.v1.GetUsageSummaryRequest.to:type_name -> google.protobuf.Timestamp
-	163, // 97: inaba.v1.UsageSummary.from:type_name -> google.protobuf.Timestamp
-	163, // 98: inaba.v1.UsageSummary.to:type_name -> google.protobuf.Timestamp
-	141, // 99: inaba.v1.UsageSummary.totals:type_name -> inaba.v1.UsageTotals
-	159, // 100: inaba.v1.UsageSummary.days:type_name -> inaba.v1.UsageSummary.Day
-	160, // 101: inaba.v1.UsageSummary.providers:type_name -> inaba.v1.UsageSummary.Group
-	160, // 102: inaba.v1.UsageSummary.projects:type_name -> inaba.v1.UsageSummary.Group
-	161, // 103: inaba.v1.UsageSummary.top_threads:type_name -> inaba.v1.UsageSummary.ThreadUsage
-	162, // 104: inaba.v1.UsageSummary.limits:type_name -> inaba.v1.UsageSummary.ProviderLimits
-	163, // 105: inaba.v1.Alert.at:type_name -> google.protobuf.Timestamp
-	141, // 106: inaba.v1.UsageSummary.Day.totals:type_name -> inaba.v1.UsageTotals
-	160, // 107: inaba.v1.UsageSummary.Day.providers:type_name -> inaba.v1.UsageSummary.Group
-	141, // 108: inaba.v1.UsageSummary.Group.totals:type_name -> inaba.v1.UsageTotals
-	141, // 109: inaba.v1.UsageSummary.ThreadUsage.totals:type_name -> inaba.v1.UsageTotals
-	7,   // 110: inaba.v1.UsageSummary.ProviderLimits.limits:type_name -> inaba.v1.UsageLimit
-	163, // 111: inaba.v1.UsageSummary.ProviderLimits.reported_at:type_name -> google.protobuf.Timestamp
-	39,  // 112: inaba.v1.ThreadService.ListProviders:input_type -> inaba.v1.ListProvidersRequest
-	41,  // 113: inaba.v1.ThreadService.CreateThread:input_type -> inaba.v1.CreateThreadRequest
-	42,  // 114: inaba.v1.ThreadService.ListProviderSessions:input_type -> inaba.v1.ListProviderSessionsRequest
-	46,  // 115: inaba.v1.ThreadService.ListThreads:input_type -> inaba.v1.ListThreadsRequest
-	49,  // 116: inaba.v1.ThreadService.SearchThreads:input_type -> inaba.v1.SearchThreadsRequest
-	48,  // 117: inaba.v1.ThreadService.GetThread:input_type -> inaba.v1.GetThreadRequest
-	52,  // 118: inaba.v1.ThreadService.UpdateThread:input_type -> inaba.v1.UpdateThreadRequest
-	54,  // 119: inaba.v1.ThreadService.DeleteThread:input_type -> inaba.v1.DeleteThreadRequest
-	56,  // 120: inaba.v1.ThreadService.StartTurn:input_type -> inaba.v1.StartTurnRequest
-	69,  // 121: inaba.v1.ThreadService.Interrupt:input_type -> inaba.v1.InterruptRequest
-	62,  // 122: inaba.v1.ThreadService.SetOption:input_type -> inaba.v1.SetOptionRequest
-	63,  // 123: inaba.v1.ThreadService.CancelQueued:input_type -> inaba.v1.CancelQueuedRequest
-	64,  // 124: inaba.v1.ThreadService.EditQueued:input_type -> inaba.v1.EditQueuedRequest
-	66,  // 125: inaba.v1.ThreadService.MoveQueued:input_type -> inaba.v1.MoveQueuedRequest
-	67,  // 126: inaba.v1.ThreadService.SendQueuedNow:input_type -> inaba.v1.SendQueuedNowRequest
-	68,  // 127: inaba.v1.ThreadService.ResumeQueue:input_type -> inaba.v1.ResumeQueueRequest
-	71,  // 128: inaba.v1.ThreadService.Respond:input_type -> inaba.v1.RespondRequest
-	73,  // 129: inaba.v1.ThreadService.SetMode:input_type -> inaba.v1.SetModeRequest
-	74,  // 130: inaba.v1.ThreadService.Raw:input_type -> inaba.v1.RawRequest
-	57,  // 131: inaba.v1.ThreadService.Rewind:input_type -> inaba.v1.RewindRequest
-	59,  // 132: inaba.v1.ThreadService.SetLayout:input_type -> inaba.v1.SetLayoutRequest
-	60,  // 133: inaba.v1.ThreadService.ForkThread:input_type -> inaba.v1.ForkThreadRequest
-	76,  // 134: inaba.v1.ThreadService.ListEvents:input_type -> inaba.v1.ListEventsRequest
-	78,  // 135: inaba.v1.ThreadService.GetAttachment:input_type -> inaba.v1.GetAttachmentRequest
-	30,  // 136: inaba.v1.ThreadService.GetWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
-	30,  // 137: inaba.v1.ThreadService.WatchWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
-	79,  // 138: inaba.v1.ThreadService.Subscribe:input_type -> inaba.v1.SubscribeRequest
-	80,  // 139: inaba.v1.ProjectService.CreateProject:input_type -> inaba.v1.CreateProjectRequest
-	85,  // 140: inaba.v1.ProjectService.UpdateProject:input_type -> inaba.v1.UpdateProjectRequest
-	81,  // 141: inaba.v1.ProjectService.ListProjects:input_type -> inaba.v1.ListProjectsRequest
-	83,  // 142: inaba.v1.ProjectService.ListDirectory:input_type -> inaba.v1.ListDirectoryRequest
-	86,  // 143: inaba.v1.ProjectService.DeleteProject:input_type -> inaba.v1.DeleteProjectRequest
-	96,  // 144: inaba.v1.GitService.GetStatus:input_type -> inaba.v1.GetGitStatusRequest
-	98,  // 145: inaba.v1.GitService.GetDiff:input_type -> inaba.v1.GetGitDiffRequest
-	88,  // 146: inaba.v1.GitService.ListBranches:input_type -> inaba.v1.ListBranchesRequest
-	90,  // 147: inaba.v1.GitService.Checkout:input_type -> inaba.v1.GitCheckoutRequest
-	91,  // 148: inaba.v1.GitService.Restore:input_type -> inaba.v1.GitRestoreRequest
-	93,  // 149: inaba.v1.GitService.Push:input_type -> inaba.v1.GitPushRequest
-	94,  // 150: inaba.v1.GitService.Fetch:input_type -> inaba.v1.GitFetchRequest
-	95,  // 151: inaba.v1.GitService.Pull:input_type -> inaba.v1.GitPullBranchRequest
-	101, // 152: inaba.v1.GitService.CreatePullRequest:input_type -> inaba.v1.GitPullRequestRequest
-	100, // 153: inaba.v1.GitService.Commit:input_type -> inaba.v1.GitCommitRequest
-	105, // 154: inaba.v1.ModuleService.ListModules:input_type -> inaba.v1.ListModulesRequest
-	107, // 155: inaba.v1.ModuleService.SetModule:input_type -> inaba.v1.SetModuleRequest
-	108, // 156: inaba.v1.HousekeepingService.GetHousekeeping:input_type -> inaba.v1.GetHousekeepingRequest
-	111, // 157: inaba.v1.HousekeepingService.GetArchivePolicy:input_type -> inaba.v1.GetArchivePolicyRequest
-	112, // 158: inaba.v1.HousekeepingService.SetArchivePolicy:input_type -> inaba.v1.ArchivePolicy
-	110, // 159: inaba.v1.HousekeepingService.CleanUp:input_type -> inaba.v1.CleanUpRequest
-	114, // 160: inaba.v1.TerminalService.Attach:input_type -> inaba.v1.AttachRequest
-	116, // 161: inaba.v1.TerminalService.Write:input_type -> inaba.v1.WriteRequest
-	118, // 162: inaba.v1.TerminalService.Resize:input_type -> inaba.v1.ResizeRequest
-	120, // 163: inaba.v1.PeerService.Connect:input_type -> inaba.v1.ConnectRequest
-	128, // 164: inaba.v1.ProviderConfigService.ListProviderConfigs:input_type -> inaba.v1.ListProviderConfigsRequest
-	130, // 165: inaba.v1.ProviderConfigService.SaveProviderConfig:input_type -> inaba.v1.SaveProviderConfigRequest
-	131, // 166: inaba.v1.ProviderConfigService.DeleteProviderConfig:input_type -> inaba.v1.DeleteProviderConfigRequest
-	127, // 167: inaba.v1.ProviderConfigService.CheckProviders:input_type -> inaba.v1.CheckProvidersRequest
-	122, // 168: inaba.v1.ProviderConfigService.ListAcpAgents:input_type -> inaba.v1.ListAcpAgentsRequest
-	133, // 169: inaba.v1.SystemService.GetSystemInfo:input_type -> inaba.v1.GetSystemInfoRequest
-	134, // 170: inaba.v1.SystemService.RestartHost:input_type -> inaba.v1.RestartHostRequest
-	136, // 171: inaba.v1.SystemService.UpgradeHost:input_type -> inaba.v1.UpgradeHostRequest
-	136, // 172: inaba.v1.SystemService.CheckUpgrade:input_type -> inaba.v1.UpgradeHostRequest
-	140, // 173: inaba.v1.UsageService.GetUsageSummary:input_type -> inaba.v1.GetUsageSummaryRequest
-	143, // 174: inaba.v1.AlertService.WatchAlerts:input_type -> inaba.v1.WatchAlertsRequest
-	144, // 175: inaba.v1.AlertService.EndPeers:input_type -> inaba.v1.EndPeersRequest
-	40,  // 176: inaba.v1.ThreadService.ListProviders:output_type -> inaba.v1.ListProvidersResponse
-	4,   // 177: inaba.v1.ThreadService.CreateThread:output_type -> inaba.v1.Thread
-	43,  // 178: inaba.v1.ThreadService.ListProviderSessions:output_type -> inaba.v1.ListProviderSessionsResponse
-	47,  // 179: inaba.v1.ThreadService.ListThreads:output_type -> inaba.v1.ListThreadsResponse
-	50,  // 180: inaba.v1.ThreadService.SearchThreads:output_type -> inaba.v1.SearchThreadsResponse
-	4,   // 181: inaba.v1.ThreadService.GetThread:output_type -> inaba.v1.Thread
-	4,   // 182: inaba.v1.ThreadService.UpdateThread:output_type -> inaba.v1.Thread
-	55,  // 183: inaba.v1.ThreadService.DeleteThread:output_type -> inaba.v1.DeleteThreadResponse
-	61,  // 184: inaba.v1.ThreadService.StartTurn:output_type -> inaba.v1.StartTurnResponse
-	70,  // 185: inaba.v1.ThreadService.Interrupt:output_type -> inaba.v1.InterruptResponse
-	4,   // 186: inaba.v1.ThreadService.SetOption:output_type -> inaba.v1.Thread
-	4,   // 187: inaba.v1.ThreadService.CancelQueued:output_type -> inaba.v1.Thread
-	4,   // 188: inaba.v1.ThreadService.EditQueued:output_type -> inaba.v1.Thread
-	4,   // 189: inaba.v1.ThreadService.MoveQueued:output_type -> inaba.v1.Thread
-	4,   // 190: inaba.v1.ThreadService.SendQueuedNow:output_type -> inaba.v1.Thread
-	4,   // 191: inaba.v1.ThreadService.ResumeQueue:output_type -> inaba.v1.Thread
-	72,  // 192: inaba.v1.ThreadService.Respond:output_type -> inaba.v1.RespondResponse
-	4,   // 193: inaba.v1.ThreadService.SetMode:output_type -> inaba.v1.Thread
-	75,  // 194: inaba.v1.ThreadService.Raw:output_type -> inaba.v1.RawResponse
-	58,  // 195: inaba.v1.ThreadService.Rewind:output_type -> inaba.v1.RewindResponse
-	4,   // 196: inaba.v1.ThreadService.SetLayout:output_type -> inaba.v1.Thread
-	4,   // 197: inaba.v1.ThreadService.ForkThread:output_type -> inaba.v1.Thread
-	77,  // 198: inaba.v1.ThreadService.ListEvents:output_type -> inaba.v1.ListEventsResponse
-	9,   // 199: inaba.v1.ThreadService.GetAttachment:output_type -> inaba.v1.Attachment
-	31,  // 200: inaba.v1.ThreadService.GetWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
-	31,  // 201: inaba.v1.ThreadService.WatchWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
-	14,  // 202: inaba.v1.ThreadService.Subscribe:output_type -> inaba.v1.Event
-	12,  // 203: inaba.v1.ProjectService.CreateProject:output_type -> inaba.v1.Project
-	12,  // 204: inaba.v1.ProjectService.UpdateProject:output_type -> inaba.v1.Project
-	82,  // 205: inaba.v1.ProjectService.ListProjects:output_type -> inaba.v1.ListProjectsResponse
-	84,  // 206: inaba.v1.ProjectService.ListDirectory:output_type -> inaba.v1.ListDirectoryResponse
-	87,  // 207: inaba.v1.ProjectService.DeleteProject:output_type -> inaba.v1.DeleteProjectResponse
-	97,  // 208: inaba.v1.GitService.GetStatus:output_type -> inaba.v1.GitStatus
-	99,  // 209: inaba.v1.GitService.GetDiff:output_type -> inaba.v1.GetGitDiffResponse
-	89,  // 210: inaba.v1.GitService.ListBranches:output_type -> inaba.v1.ListBranchesResponse
-	97,  // 211: inaba.v1.GitService.Checkout:output_type -> inaba.v1.GitStatus
-	92,  // 212: inaba.v1.GitService.Restore:output_type -> inaba.v1.GitRestoreResponse
-	103, // 213: inaba.v1.GitService.Push:output_type -> inaba.v1.GitCommitResponse
-	103, // 214: inaba.v1.GitService.Fetch:output_type -> inaba.v1.GitCommitResponse
-	103, // 215: inaba.v1.GitService.Pull:output_type -> inaba.v1.GitCommitResponse
-	102, // 216: inaba.v1.GitService.CreatePullRequest:output_type -> inaba.v1.GitPullRequestResponse
-	103, // 217: inaba.v1.GitService.Commit:output_type -> inaba.v1.GitCommitResponse
-	106, // 218: inaba.v1.ModuleService.ListModules:output_type -> inaba.v1.ListModulesResponse
-	104, // 219: inaba.v1.ModuleService.SetModule:output_type -> inaba.v1.Module
-	109, // 220: inaba.v1.HousekeepingService.GetHousekeeping:output_type -> inaba.v1.Housekeeping
-	112, // 221: inaba.v1.HousekeepingService.GetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
-	112, // 222: inaba.v1.HousekeepingService.SetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
-	113, // 223: inaba.v1.HousekeepingService.CleanUp:output_type -> inaba.v1.CleanUpResponse
-	115, // 224: inaba.v1.TerminalService.Attach:output_type -> inaba.v1.TerminalOutput
-	117, // 225: inaba.v1.TerminalService.Write:output_type -> inaba.v1.WriteResponse
-	119, // 226: inaba.v1.TerminalService.Resize:output_type -> inaba.v1.ResizeResponse
-	121, // 227: inaba.v1.PeerService.Connect:output_type -> inaba.v1.ConnectResponse
-	129, // 228: inaba.v1.ProviderConfigService.ListProviderConfigs:output_type -> inaba.v1.ListProviderConfigsResponse
-	125, // 229: inaba.v1.ProviderConfigService.SaveProviderConfig:output_type -> inaba.v1.ProviderConfig
-	132, // 230: inaba.v1.ProviderConfigService.DeleteProviderConfig:output_type -> inaba.v1.DeleteProviderConfigResponse
-	129, // 231: inaba.v1.ProviderConfigService.CheckProviders:output_type -> inaba.v1.ListProviderConfigsResponse
-	123, // 232: inaba.v1.ProviderConfigService.ListAcpAgents:output_type -> inaba.v1.ListAcpAgentsResponse
-	139, // 233: inaba.v1.SystemService.GetSystemInfo:output_type -> inaba.v1.SystemInfo
-	135, // 234: inaba.v1.SystemService.RestartHost:output_type -> inaba.v1.RestartHostResponse
-	137, // 235: inaba.v1.SystemService.UpgradeHost:output_type -> inaba.v1.UpgradeHostResponse
-	138, // 236: inaba.v1.SystemService.CheckUpgrade:output_type -> inaba.v1.CheckUpgradeResponse
-	142, // 237: inaba.v1.UsageService.GetUsageSummary:output_type -> inaba.v1.UsageSummary
-	146, // 238: inaba.v1.AlertService.WatchAlerts:output_type -> inaba.v1.Alert
-	145, // 239: inaba.v1.AlertService.EndPeers:output_type -> inaba.v1.EndPeersResponse
-	176, // [176:240] is the sub-list for method output_type
-	112, // [112:176] is the sub-list for method input_type
-	112, // [112:112] is the sub-list for extension type_name
-	112, // [112:112] is the sub-list for extension extendee
-	0,   // [0:112] is the sub-list for field type_name
+	9,   // 47: inaba.v1.ToolCall.images:type_name -> inaba.v1.Attachment
+	163, // 48: inaba.v1.WorkflowAgent.started_at:type_name -> google.protobuf.Timestamp
+	163, // 49: inaba.v1.WorkflowAgent.ended_at:type_name -> google.protobuf.Timestamp
+	29,  // 50: inaba.v1.GetWorkflowAgentResponse.steps:type_name -> inaba.v1.WorkflowStep
+	151, // 51: inaba.v1.PermissionRequest.options:type_name -> inaba.v1.PermissionRequest.Option
+	164, // 52: inaba.v1.PermissionRequest.raw:type_name -> google.protobuf.Value
+	165, // 53: inaba.v1.PermissionResolved.content:type_name -> google.protobuf.Struct
+	165, // 54: inaba.v1.FormRequest.schema:type_name -> google.protobuf.Struct
+	8,   // 55: inaba.v1.TurnEnded.usage:type_name -> inaba.v1.TurnUsage
+	0,   // 56: inaba.v1.ModeChanged.mode:type_name -> inaba.v1.ThreadMode
+	164, // 57: inaba.v1.RawEvent.params:type_name -> google.protobuf.Value
+	3,   // 58: inaba.v1.ListProvidersResponse.providers:type_name -> inaba.v1.Provider
+	0,   // 59: inaba.v1.CreateThreadRequest.mode:type_name -> inaba.v1.ThreadMode
+	152, // 60: inaba.v1.CreateThreadRequest.options:type_name -> inaba.v1.CreateThreadRequest.OptionsEntry
+	45,  // 61: inaba.v1.CreateThreadRequest.worktree:type_name -> inaba.v1.Worktree
+	44,  // 62: inaba.v1.ListProviderSessionsResponse.sessions:type_name -> inaba.v1.ProviderSession
+	163, // 63: inaba.v1.ProviderSession.updated_at:type_name -> google.protobuf.Timestamp
+	4,   // 64: inaba.v1.ListThreadsResponse.threads:type_name -> inaba.v1.Thread
+	51,  // 65: inaba.v1.SearchThreadsResponse.hits:type_name -> inaba.v1.SearchHit
+	163, // 66: inaba.v1.SearchHit.time:type_name -> google.protobuf.Timestamp
+	9,   // 67: inaba.v1.StartTurnRequest.attachments:type_name -> inaba.v1.Attachment
+	4,   // 68: inaba.v1.RewindResponse.thread:type_name -> inaba.v1.Thread
+	19,  // 69: inaba.v1.RewindResponse.message:type_name -> inaba.v1.UserMessage
+	65,  // 70: inaba.v1.EditQueuedRequest.attachments:type_name -> inaba.v1.QueuedAttachmentsEdit
+	9,   // 71: inaba.v1.QueuedAttachmentsEdit.add:type_name -> inaba.v1.Attachment
+	165, // 72: inaba.v1.RespondRequest.content:type_name -> google.protobuf.Struct
+	0,   // 73: inaba.v1.SetModeRequest.mode:type_name -> inaba.v1.ThreadMode
+	164, // 74: inaba.v1.RawRequest.params:type_name -> google.protobuf.Value
+	164, // 75: inaba.v1.RawResponse.result:type_name -> google.protobuf.Value
+	14,  // 76: inaba.v1.ListEventsResponse.events:type_name -> inaba.v1.Event
+	12,  // 77: inaba.v1.ListProjectsResponse.projects:type_name -> inaba.v1.Project
+	153, // 78: inaba.v1.ListDirectoryResponse.entries:type_name -> inaba.v1.ListDirectoryResponse.Entry
+	13,  // 79: inaba.v1.UpdateProjectRequest.new_thread:type_name -> inaba.v1.NewThreadDefaults
+	97,  // 80: inaba.v1.GitRestoreResponse.status:type_name -> inaba.v1.GitStatus
+	154, // 81: inaba.v1.GitStatus.files:type_name -> inaba.v1.GitStatus.File
+	97,  // 82: inaba.v1.GitPullRequestResponse.status:type_name -> inaba.v1.GitStatus
+	97,  // 83: inaba.v1.GitCommitResponse.status:type_name -> inaba.v1.GitStatus
+	104, // 84: inaba.v1.ListModulesResponse.modules:type_name -> inaba.v1.Module
+	155, // 85: inaba.v1.Housekeeping.worktrees:type_name -> inaba.v1.Housekeeping.Worktree
+	156, // 86: inaba.v1.Housekeeping.snapshots:type_name -> inaba.v1.Housekeeping.Snapshots
+	109, // 87: inaba.v1.CleanUpResponse.housekeeping:type_name -> inaba.v1.Housekeeping
+	124, // 88: inaba.v1.ListAcpAgentsResponse.agents:type_name -> inaba.v1.AcpAgent
+	157, // 89: inaba.v1.AcpAgent.env:type_name -> inaba.v1.AcpAgent.EnvEntry
+	158, // 90: inaba.v1.ProviderConfig.env:type_name -> inaba.v1.ProviderConfig.EnvEntry
+	126, // 91: inaba.v1.ProviderConfig.status:type_name -> inaba.v1.ProviderStatus
+	148, // 92: inaba.v1.ProviderConfig.models:type_name -> inaba.v1.SessionOption.Choice
+	163, // 93: inaba.v1.ProviderStatus.checked_at:type_name -> google.protobuf.Timestamp
+	125, // 94: inaba.v1.ListProviderConfigsResponse.configs:type_name -> inaba.v1.ProviderConfig
+	125, // 95: inaba.v1.SaveProviderConfigRequest.config:type_name -> inaba.v1.ProviderConfig
+	163, // 96: inaba.v1.GetUsageSummaryRequest.from:type_name -> google.protobuf.Timestamp
+	163, // 97: inaba.v1.GetUsageSummaryRequest.to:type_name -> google.protobuf.Timestamp
+	163, // 98: inaba.v1.UsageSummary.from:type_name -> google.protobuf.Timestamp
+	163, // 99: inaba.v1.UsageSummary.to:type_name -> google.protobuf.Timestamp
+	141, // 100: inaba.v1.UsageSummary.totals:type_name -> inaba.v1.UsageTotals
+	159, // 101: inaba.v1.UsageSummary.days:type_name -> inaba.v1.UsageSummary.Day
+	160, // 102: inaba.v1.UsageSummary.providers:type_name -> inaba.v1.UsageSummary.Group
+	160, // 103: inaba.v1.UsageSummary.projects:type_name -> inaba.v1.UsageSummary.Group
+	161, // 104: inaba.v1.UsageSummary.top_threads:type_name -> inaba.v1.UsageSummary.ThreadUsage
+	162, // 105: inaba.v1.UsageSummary.limits:type_name -> inaba.v1.UsageSummary.ProviderLimits
+	163, // 106: inaba.v1.Alert.at:type_name -> google.protobuf.Timestamp
+	141, // 107: inaba.v1.UsageSummary.Day.totals:type_name -> inaba.v1.UsageTotals
+	160, // 108: inaba.v1.UsageSummary.Day.providers:type_name -> inaba.v1.UsageSummary.Group
+	141, // 109: inaba.v1.UsageSummary.Group.totals:type_name -> inaba.v1.UsageTotals
+	141, // 110: inaba.v1.UsageSummary.ThreadUsage.totals:type_name -> inaba.v1.UsageTotals
+	7,   // 111: inaba.v1.UsageSummary.ProviderLimits.limits:type_name -> inaba.v1.UsageLimit
+	163, // 112: inaba.v1.UsageSummary.ProviderLimits.reported_at:type_name -> google.protobuf.Timestamp
+	39,  // 113: inaba.v1.ThreadService.ListProviders:input_type -> inaba.v1.ListProvidersRequest
+	41,  // 114: inaba.v1.ThreadService.CreateThread:input_type -> inaba.v1.CreateThreadRequest
+	42,  // 115: inaba.v1.ThreadService.ListProviderSessions:input_type -> inaba.v1.ListProviderSessionsRequest
+	46,  // 116: inaba.v1.ThreadService.ListThreads:input_type -> inaba.v1.ListThreadsRequest
+	49,  // 117: inaba.v1.ThreadService.SearchThreads:input_type -> inaba.v1.SearchThreadsRequest
+	48,  // 118: inaba.v1.ThreadService.GetThread:input_type -> inaba.v1.GetThreadRequest
+	52,  // 119: inaba.v1.ThreadService.UpdateThread:input_type -> inaba.v1.UpdateThreadRequest
+	54,  // 120: inaba.v1.ThreadService.DeleteThread:input_type -> inaba.v1.DeleteThreadRequest
+	56,  // 121: inaba.v1.ThreadService.StartTurn:input_type -> inaba.v1.StartTurnRequest
+	69,  // 122: inaba.v1.ThreadService.Interrupt:input_type -> inaba.v1.InterruptRequest
+	62,  // 123: inaba.v1.ThreadService.SetOption:input_type -> inaba.v1.SetOptionRequest
+	63,  // 124: inaba.v1.ThreadService.CancelQueued:input_type -> inaba.v1.CancelQueuedRequest
+	64,  // 125: inaba.v1.ThreadService.EditQueued:input_type -> inaba.v1.EditQueuedRequest
+	66,  // 126: inaba.v1.ThreadService.MoveQueued:input_type -> inaba.v1.MoveQueuedRequest
+	67,  // 127: inaba.v1.ThreadService.SendQueuedNow:input_type -> inaba.v1.SendQueuedNowRequest
+	68,  // 128: inaba.v1.ThreadService.ResumeQueue:input_type -> inaba.v1.ResumeQueueRequest
+	71,  // 129: inaba.v1.ThreadService.Respond:input_type -> inaba.v1.RespondRequest
+	73,  // 130: inaba.v1.ThreadService.SetMode:input_type -> inaba.v1.SetModeRequest
+	74,  // 131: inaba.v1.ThreadService.Raw:input_type -> inaba.v1.RawRequest
+	57,  // 132: inaba.v1.ThreadService.Rewind:input_type -> inaba.v1.RewindRequest
+	59,  // 133: inaba.v1.ThreadService.SetLayout:input_type -> inaba.v1.SetLayoutRequest
+	60,  // 134: inaba.v1.ThreadService.ForkThread:input_type -> inaba.v1.ForkThreadRequest
+	76,  // 135: inaba.v1.ThreadService.ListEvents:input_type -> inaba.v1.ListEventsRequest
+	78,  // 136: inaba.v1.ThreadService.GetAttachment:input_type -> inaba.v1.GetAttachmentRequest
+	30,  // 137: inaba.v1.ThreadService.GetWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
+	30,  // 138: inaba.v1.ThreadService.WatchWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
+	79,  // 139: inaba.v1.ThreadService.Subscribe:input_type -> inaba.v1.SubscribeRequest
+	80,  // 140: inaba.v1.ProjectService.CreateProject:input_type -> inaba.v1.CreateProjectRequest
+	85,  // 141: inaba.v1.ProjectService.UpdateProject:input_type -> inaba.v1.UpdateProjectRequest
+	81,  // 142: inaba.v1.ProjectService.ListProjects:input_type -> inaba.v1.ListProjectsRequest
+	83,  // 143: inaba.v1.ProjectService.ListDirectory:input_type -> inaba.v1.ListDirectoryRequest
+	86,  // 144: inaba.v1.ProjectService.DeleteProject:input_type -> inaba.v1.DeleteProjectRequest
+	96,  // 145: inaba.v1.GitService.GetStatus:input_type -> inaba.v1.GetGitStatusRequest
+	98,  // 146: inaba.v1.GitService.GetDiff:input_type -> inaba.v1.GetGitDiffRequest
+	88,  // 147: inaba.v1.GitService.ListBranches:input_type -> inaba.v1.ListBranchesRequest
+	90,  // 148: inaba.v1.GitService.Checkout:input_type -> inaba.v1.GitCheckoutRequest
+	91,  // 149: inaba.v1.GitService.Restore:input_type -> inaba.v1.GitRestoreRequest
+	93,  // 150: inaba.v1.GitService.Push:input_type -> inaba.v1.GitPushRequest
+	94,  // 151: inaba.v1.GitService.Fetch:input_type -> inaba.v1.GitFetchRequest
+	95,  // 152: inaba.v1.GitService.Pull:input_type -> inaba.v1.GitPullBranchRequest
+	101, // 153: inaba.v1.GitService.CreatePullRequest:input_type -> inaba.v1.GitPullRequestRequest
+	100, // 154: inaba.v1.GitService.Commit:input_type -> inaba.v1.GitCommitRequest
+	105, // 155: inaba.v1.ModuleService.ListModules:input_type -> inaba.v1.ListModulesRequest
+	107, // 156: inaba.v1.ModuleService.SetModule:input_type -> inaba.v1.SetModuleRequest
+	108, // 157: inaba.v1.HousekeepingService.GetHousekeeping:input_type -> inaba.v1.GetHousekeepingRequest
+	111, // 158: inaba.v1.HousekeepingService.GetArchivePolicy:input_type -> inaba.v1.GetArchivePolicyRequest
+	112, // 159: inaba.v1.HousekeepingService.SetArchivePolicy:input_type -> inaba.v1.ArchivePolicy
+	110, // 160: inaba.v1.HousekeepingService.CleanUp:input_type -> inaba.v1.CleanUpRequest
+	114, // 161: inaba.v1.TerminalService.Attach:input_type -> inaba.v1.AttachRequest
+	116, // 162: inaba.v1.TerminalService.Write:input_type -> inaba.v1.WriteRequest
+	118, // 163: inaba.v1.TerminalService.Resize:input_type -> inaba.v1.ResizeRequest
+	120, // 164: inaba.v1.PeerService.Connect:input_type -> inaba.v1.ConnectRequest
+	128, // 165: inaba.v1.ProviderConfigService.ListProviderConfigs:input_type -> inaba.v1.ListProviderConfigsRequest
+	130, // 166: inaba.v1.ProviderConfigService.SaveProviderConfig:input_type -> inaba.v1.SaveProviderConfigRequest
+	131, // 167: inaba.v1.ProviderConfigService.DeleteProviderConfig:input_type -> inaba.v1.DeleteProviderConfigRequest
+	127, // 168: inaba.v1.ProviderConfigService.CheckProviders:input_type -> inaba.v1.CheckProvidersRequest
+	122, // 169: inaba.v1.ProviderConfigService.ListAcpAgents:input_type -> inaba.v1.ListAcpAgentsRequest
+	133, // 170: inaba.v1.SystemService.GetSystemInfo:input_type -> inaba.v1.GetSystemInfoRequest
+	134, // 171: inaba.v1.SystemService.RestartHost:input_type -> inaba.v1.RestartHostRequest
+	136, // 172: inaba.v1.SystemService.UpgradeHost:input_type -> inaba.v1.UpgradeHostRequest
+	136, // 173: inaba.v1.SystemService.CheckUpgrade:input_type -> inaba.v1.UpgradeHostRequest
+	140, // 174: inaba.v1.UsageService.GetUsageSummary:input_type -> inaba.v1.GetUsageSummaryRequest
+	143, // 175: inaba.v1.AlertService.WatchAlerts:input_type -> inaba.v1.WatchAlertsRequest
+	144, // 176: inaba.v1.AlertService.EndPeers:input_type -> inaba.v1.EndPeersRequest
+	40,  // 177: inaba.v1.ThreadService.ListProviders:output_type -> inaba.v1.ListProvidersResponse
+	4,   // 178: inaba.v1.ThreadService.CreateThread:output_type -> inaba.v1.Thread
+	43,  // 179: inaba.v1.ThreadService.ListProviderSessions:output_type -> inaba.v1.ListProviderSessionsResponse
+	47,  // 180: inaba.v1.ThreadService.ListThreads:output_type -> inaba.v1.ListThreadsResponse
+	50,  // 181: inaba.v1.ThreadService.SearchThreads:output_type -> inaba.v1.SearchThreadsResponse
+	4,   // 182: inaba.v1.ThreadService.GetThread:output_type -> inaba.v1.Thread
+	4,   // 183: inaba.v1.ThreadService.UpdateThread:output_type -> inaba.v1.Thread
+	55,  // 184: inaba.v1.ThreadService.DeleteThread:output_type -> inaba.v1.DeleteThreadResponse
+	61,  // 185: inaba.v1.ThreadService.StartTurn:output_type -> inaba.v1.StartTurnResponse
+	70,  // 186: inaba.v1.ThreadService.Interrupt:output_type -> inaba.v1.InterruptResponse
+	4,   // 187: inaba.v1.ThreadService.SetOption:output_type -> inaba.v1.Thread
+	4,   // 188: inaba.v1.ThreadService.CancelQueued:output_type -> inaba.v1.Thread
+	4,   // 189: inaba.v1.ThreadService.EditQueued:output_type -> inaba.v1.Thread
+	4,   // 190: inaba.v1.ThreadService.MoveQueued:output_type -> inaba.v1.Thread
+	4,   // 191: inaba.v1.ThreadService.SendQueuedNow:output_type -> inaba.v1.Thread
+	4,   // 192: inaba.v1.ThreadService.ResumeQueue:output_type -> inaba.v1.Thread
+	72,  // 193: inaba.v1.ThreadService.Respond:output_type -> inaba.v1.RespondResponse
+	4,   // 194: inaba.v1.ThreadService.SetMode:output_type -> inaba.v1.Thread
+	75,  // 195: inaba.v1.ThreadService.Raw:output_type -> inaba.v1.RawResponse
+	58,  // 196: inaba.v1.ThreadService.Rewind:output_type -> inaba.v1.RewindResponse
+	4,   // 197: inaba.v1.ThreadService.SetLayout:output_type -> inaba.v1.Thread
+	4,   // 198: inaba.v1.ThreadService.ForkThread:output_type -> inaba.v1.Thread
+	77,  // 199: inaba.v1.ThreadService.ListEvents:output_type -> inaba.v1.ListEventsResponse
+	9,   // 200: inaba.v1.ThreadService.GetAttachment:output_type -> inaba.v1.Attachment
+	31,  // 201: inaba.v1.ThreadService.GetWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
+	31,  // 202: inaba.v1.ThreadService.WatchWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
+	14,  // 203: inaba.v1.ThreadService.Subscribe:output_type -> inaba.v1.Event
+	12,  // 204: inaba.v1.ProjectService.CreateProject:output_type -> inaba.v1.Project
+	12,  // 205: inaba.v1.ProjectService.UpdateProject:output_type -> inaba.v1.Project
+	82,  // 206: inaba.v1.ProjectService.ListProjects:output_type -> inaba.v1.ListProjectsResponse
+	84,  // 207: inaba.v1.ProjectService.ListDirectory:output_type -> inaba.v1.ListDirectoryResponse
+	87,  // 208: inaba.v1.ProjectService.DeleteProject:output_type -> inaba.v1.DeleteProjectResponse
+	97,  // 209: inaba.v1.GitService.GetStatus:output_type -> inaba.v1.GitStatus
+	99,  // 210: inaba.v1.GitService.GetDiff:output_type -> inaba.v1.GetGitDiffResponse
+	89,  // 211: inaba.v1.GitService.ListBranches:output_type -> inaba.v1.ListBranchesResponse
+	97,  // 212: inaba.v1.GitService.Checkout:output_type -> inaba.v1.GitStatus
+	92,  // 213: inaba.v1.GitService.Restore:output_type -> inaba.v1.GitRestoreResponse
+	103, // 214: inaba.v1.GitService.Push:output_type -> inaba.v1.GitCommitResponse
+	103, // 215: inaba.v1.GitService.Fetch:output_type -> inaba.v1.GitCommitResponse
+	103, // 216: inaba.v1.GitService.Pull:output_type -> inaba.v1.GitCommitResponse
+	102, // 217: inaba.v1.GitService.CreatePullRequest:output_type -> inaba.v1.GitPullRequestResponse
+	103, // 218: inaba.v1.GitService.Commit:output_type -> inaba.v1.GitCommitResponse
+	106, // 219: inaba.v1.ModuleService.ListModules:output_type -> inaba.v1.ListModulesResponse
+	104, // 220: inaba.v1.ModuleService.SetModule:output_type -> inaba.v1.Module
+	109, // 221: inaba.v1.HousekeepingService.GetHousekeeping:output_type -> inaba.v1.Housekeeping
+	112, // 222: inaba.v1.HousekeepingService.GetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
+	112, // 223: inaba.v1.HousekeepingService.SetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
+	113, // 224: inaba.v1.HousekeepingService.CleanUp:output_type -> inaba.v1.CleanUpResponse
+	115, // 225: inaba.v1.TerminalService.Attach:output_type -> inaba.v1.TerminalOutput
+	117, // 226: inaba.v1.TerminalService.Write:output_type -> inaba.v1.WriteResponse
+	119, // 227: inaba.v1.TerminalService.Resize:output_type -> inaba.v1.ResizeResponse
+	121, // 228: inaba.v1.PeerService.Connect:output_type -> inaba.v1.ConnectResponse
+	129, // 229: inaba.v1.ProviderConfigService.ListProviderConfigs:output_type -> inaba.v1.ListProviderConfigsResponse
+	125, // 230: inaba.v1.ProviderConfigService.SaveProviderConfig:output_type -> inaba.v1.ProviderConfig
+	132, // 231: inaba.v1.ProviderConfigService.DeleteProviderConfig:output_type -> inaba.v1.DeleteProviderConfigResponse
+	129, // 232: inaba.v1.ProviderConfigService.CheckProviders:output_type -> inaba.v1.ListProviderConfigsResponse
+	123, // 233: inaba.v1.ProviderConfigService.ListAcpAgents:output_type -> inaba.v1.ListAcpAgentsResponse
+	139, // 234: inaba.v1.SystemService.GetSystemInfo:output_type -> inaba.v1.SystemInfo
+	135, // 235: inaba.v1.SystemService.RestartHost:output_type -> inaba.v1.RestartHostResponse
+	137, // 236: inaba.v1.SystemService.UpgradeHost:output_type -> inaba.v1.UpgradeHostResponse
+	138, // 237: inaba.v1.SystemService.CheckUpgrade:output_type -> inaba.v1.CheckUpgradeResponse
+	142, // 238: inaba.v1.UsageService.GetUsageSummary:output_type -> inaba.v1.UsageSummary
+	146, // 239: inaba.v1.AlertService.WatchAlerts:output_type -> inaba.v1.Alert
+	145, // 240: inaba.v1.AlertService.EndPeers:output_type -> inaba.v1.EndPeersResponse
+	177, // [177:241] is the sub-list for method output_type
+	113, // [113:177] is the sub-list for method input_type
+	113, // [113:113] is the sub-list for extension type_name
+	113, // [113:113] is the sub-list for extension extendee
+	0,   // [0:113] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_host_proto_init() }

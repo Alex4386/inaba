@@ -110,7 +110,8 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     func `listEvents`(request: Inaba_V1_ListEventsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListEventsResponse>
 
     /// A file attached to one of the thread's messages, by the message's event and the
-    /// file's place among its attachments. Subscribe leaves images' bytes out; this is
+    /// file's place among its attachments, or an image a tool gave back, by the tool call's
+    /// event and its place among the images. Subscribe leaves images' bytes out; this is
     /// where they come from.
     @available(iOS 13, *)
     func `getAttachment`(request: Inaba_V1_GetAttachmentRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Attachment>
@@ -126,8 +127,8 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     /// Sends every event after after_seq, then new ones as they happen.
     /// The events after after_seq, then each as it happens. To stay light for a thread
     /// that is opened often, it leaves out what ListEvents carries for the record: a tool
-    /// call's or permission request's raw, and an attached image's data (its size is set
-    /// instead; GetAttachment has it).
+    /// call's or permission request's raw, and the data of an attached image or of one a tool
+    /// gave back (its size is set instead; GetAttachment has it).
     @available(iOS 13, *)
     func `subscribe`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_SubscribeRequest, Inaba_V1_Event>
 }

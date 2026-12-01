@@ -84,6 +84,18 @@ final class ThreadLogTests: XCTestCase {
         XCTAssertEqual(t?.title, "ls")
     }
 
+    func testAToolKeepsItsImagesAndTheirEventThroughUpdatesWithoutThem() {
+        var image = Inaba_V1_Attachment()
+        (image.mimeType, image.size) = ("image/png", 3)
+        var withImage = Inaba_V1_ToolCall()
+        (withImage.id, withImage.images) = ("t", [image])
+        let log = ThreadLog().applying([ev(1, tool("t", title: "Read a.png")), ev(2, .toolCall(withImage)), ev(3, tool("t", status: "completed"))])
+        let t = log.items.compactMap { if case .tool(let t) = $0 { t } else { nil } }.first
+        XCTAssertEqual(t?.status, "completed")
+        XCTAssertEqual(t?.images, [image])
+        XCTAssertEqual(t?.imagesSeq, 2)
+    }
+
     func testWhatAResumedStreamSendsAgainIsSkipped() {
         let once = ThreadLog().applying(events)
         XCTAssertEqual(ThreadLog().applying(Array(events[0..<5])).applying(Array(events[2...])), once)

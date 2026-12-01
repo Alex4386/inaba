@@ -195,7 +195,7 @@ struct ToolRow: View {
         }
     }
 
-    private var more: Bool { !tool.output.isEmpty || (!tool.input.isEmpty && tool.input != tool.title) }
+    private var more: Bool { !tool.output.isEmpty || !tool.images.isEmpty || (!tool.input.isEmpty && tool.input != tool.title) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -217,14 +217,15 @@ struct ToolRow: View {
             .onTapGesture { if more { withAnimation(.snappy) { open.toggle() } } }
             .accessibilityAddTraits(more ? .isButton : [])
             .accessibilityValue(open ? Text("Expanded") : Text(verbatim: ""))
-            if open {
+            // Images alone, as a picture the agent read, open to the images without an empty box above them.
+            if open, (!tool.input.isEmpty && tool.input != tool.title) || !tool.output.isEmpty || tool.images.isEmpty {
                 ScrollView([.vertical, .horizontal]) {
                     VStack(alignment: .leading, spacing: 8) {
                         if !tool.input.isEmpty, tool.input != tool.title {
                             Text(plain(tool.kind == "execute" ? "$ \(tool.input)" : tool.input, find: find))
                             Divider()
                         }
-                        if tool.output.isEmpty { Text("No output").foregroundStyle(.secondary) } else { Text(plain(tool.output, find: find)) }
+                        if !tool.output.isEmpty { Text(plain(tool.output, find: find)) } else if tool.images.isEmpty { Text("No output").foregroundStyle(.secondary) }
                     }
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
@@ -235,6 +236,17 @@ struct ToolRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
                 .environment(\.layoutDirection, .leftToRight)
+            }
+            if open, !tool.images.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        // Keyed by the event too, so images a later update brings are fetched afresh.
+                        ForEach(Array(tool.images.enumerated()), id: \.offset) { i, a in
+                            SentImage(attachment: a, seq: tool.imagesSeq, index: i).id("\(tool.imagesSeq)/\(i)")
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
             }
             if !tool.agents.isEmpty { WorkflowAgentsRow(toolCallID: tool.id, agents: tool.agents) }
         }
