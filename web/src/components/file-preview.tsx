@@ -1,7 +1,7 @@
+import Papa from "papaparse";
 import { useMemo } from "react";
 import { Markdown } from "@/components/markdown";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { parseDelimited } from "@/lib/csv";
 import { useI18n } from "@/lib/i18n";
 
 /** Which rendered view a file has, from its name; undefined when it is only shown as source. */
@@ -62,7 +62,7 @@ export function FilePreview({ kind, text, path, onOpen }: { kind: "markdown" | "
 function TablePreview({ text, separator }: { text: string; separator: "," | "\t" }) {
   const { t } = useI18n();
   // Blank lines are spacing in the file, not empty records.
-  const rows = useMemo(() => parseDelimited(text, separator).filter((r) => r.length > 1 || r[0] !== ""), [text, separator]);
+  const rows = useMemo(() => Papa.parse<string[]>(text, { delimiter: separator, skipEmptyLines: true }).data, [text, separator]);
   if (rows.length === 0) return <p className="text-muted-foreground p-4 text-sm">{t("files.emptyTable")}</p>;
   const [head, ...body] = rows;
   return (
