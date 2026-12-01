@@ -17,6 +17,8 @@ it was, and may be out of date. The code is always the truth.**
   same change where you can, so the next reader starts from something closer to true.
 - Another session may be working in the same repo at the same time: pull before you start, and do
   not touch changes that are not yours.
+- `README.md` and `docs/*.md` are for people; notes written for agents go in `docs/ai/` (see
+  [conventions](docs/ai/conventions.md)).
 
 ## Then read
 

@@ -17,3 +17,10 @@
   macOS is on you. Code with OS-specific files (`_darwin.go`, `_windows.go`, …) is vetted with
   `GOOS=… go vet`. Unix file modes and pids in lock files do not exist on Windows.
 - **Validate at the edges** (requests, config files, paths from agents); trust inside.
+- **Docs are for people.** `README.md` and `docs/*.md` are read by humans: write them the way the
+  README is written, short and plain, only what someone needs to set up and use inaba. No dumps of
+  internals, every edge case, or what the code already says.
+- **Notes for agents go in `docs/ai/`**: handovers, context for the next session, how a part works.
+  Anything about the design (architecture, where things live, how parts talk) changes often: say at
+  the top that it may be out of date and the source comes first, and read the source before acting
+  on it.
