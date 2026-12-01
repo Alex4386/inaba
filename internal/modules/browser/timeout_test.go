@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/go-rod/rod"
+	"github.com/go-rod/rod/lib/cdp"
 )
 
 // A browser that takes the connection and then answers nothing fails the call in time, rather than
@@ -37,10 +38,9 @@ func TestABrowserThatNeverAnswersFailsInTime(t *testing.T) {
 	if _, err := dial(u); err == nil || time.Since(start) > 5*time.Second {
 		t.Fatalf("dial: %v after %v", err, time.Since(start))
 	}
-	// One connected anyway, as by a browser that went quiet later, fails a state in time.
-	b := rod.New().ControlURL(u).NoDefaultDevice()
-	go func() { _ = b.Connect() }()
-	time.Sleep(100 * time.Millisecond)
+	// One connected anyway, as by a browser that went quiet later, fails a state in time. Its client
+	// is made directly: Connect would wait on the silent browser in a goroutine of its own, racing this one.
+	b := rod.New().Client(cdp.New().Start(cdp.MustConnectWS(u))).NoDefaultDevice()
 	done := make(chan error, 1)
 	go func() {
 		_, err := state(&instance{browser: b})
