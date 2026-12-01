@@ -4229,58 +4229,58 @@
         }
       }
     },
-    "At least 8 characters. Pass it on to its owner, who can change it after signing in.": {
+    "At least %lld characters. Pass it on to its owner, who can change it after signing in.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "8文字以上。所有者に伝えてください。サインイン後に変更できます。"
+            "value": "%lld文字以上。所有者に伝えてください。サインイン後に変更できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "8자 이상. 소유자에게 전달하면 로그인한 후 변경할 수 있습니다."
+            "value": "%lld자 이상. 소유자에게 전달하면 로그인한 후 변경할 수 있습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少 8 个字符。请转交给其所有者，对方登录后可以更改。"
+            "value": "至少 %lld 个字符。请转交给其所有者，对方登录后可以更改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少 8 個字元。請轉交給其擁有者，對方登入後可以變更。"
+            "value": "至少 %lld 個字元。請轉交給其擁有者，對方登入後可以變更。"
           }
         }
       }
     },
-    "At least 8 characters. Your other browsers will be signed out.": {
+    "At least %lld characters. Your other browsers will be signed out.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "8文字以上。ほかのブラウザからはサインアウトされます。"
+            "value": "%lld文字以上。ほかのブラウザからはサインアウトされます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "8자 이상. 다른 브라우저에서는 로그아웃됩니다."
+            "value": "%lld자 이상. 다른 브라우저에서는 로그아웃됩니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少 8 个字符。你的其他浏览器将退出登录。"
+            "value": "至少 %lld 个字符。你的其他浏览器将退出登录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少 8 個字元。你的其他瀏覽器將登出。"
+            "value": "至少 %lld 個字元。你的其他瀏覽器將登出。"
           }
         }
       }

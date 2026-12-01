@@ -205,7 +205,7 @@ private struct AddAccountView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 if busy { ProgressView() } else {
-                    Button("Add") { Task { await add() } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || password.count < 8)
+                    Button("Add") { Task { await add() } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || !Password.valid(password))
                 }
             }
         }
@@ -245,7 +245,7 @@ struct PasswordSection: View {
         } header: {
             Text("Password")
         } footer: {
-            Text("At least 8 characters. Pass it on to its owner, who can change it after signing in.")
+            Text("At least \(Password.minimum) characters. Pass it on to its owner, who can change it after signing in.")
         }
     }
 }
@@ -270,7 +270,7 @@ struct SetPasswordView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                if busy { ProgressView() } else { Button("Set") { Task { await set() } }.disabled(password.count < 8) }
+                if busy { ProgressView() } else { Button("Set") { Task { await set() } }.disabled(!Password.valid(password)) }
             }
         }
         .problemAlert($problem)

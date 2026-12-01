@@ -1,4 +1,16 @@
 import Foundation
+import LibinabaYoke
+
+/// A password as the server takes it, by its own rule (libinaba), so a short one is caught before it is sent.
+public enum Password {
+    /// The fewest characters it has.
+    public static let minimum = Int(inaba_password_min())
+
+    /// Whether the server would take it: counted as the server counts, in code points rather than what Swift calls characters.
+    public static func valid(_ password: String) -> Bool {
+        (try? libinaba(Data(password.utf8), inaba_password_check)) != nil
+    }
+}
 
 /// The language new threads' agents talk in, as the web UI's settings choose it.
 public enum AgentLanguage {

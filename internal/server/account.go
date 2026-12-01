@@ -6,12 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"image/png"
 	"net/url"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -23,6 +21,7 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -35,14 +34,10 @@ func signedIn(ctx context.Context) (*principal, error) {
 	return p, nil
 }
 
-// minPassword is the fewest characters a password has, however it is set: onboarding,
-// changing one's own, or an administrator creating or resetting an account. The web
-// app's minPassword is the same number.
-const minPassword = 8
-
+// checkPassword is rules.CheckPassword, for every way a password is set.
 func checkPassword(password string) error {
-	if utf8.RuneCountInString(password) < minPassword {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a password is at least %d characters", minPassword))
+	if err := rules.CheckPassword(password); err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	return nil
 }

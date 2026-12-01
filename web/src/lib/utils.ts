@@ -1,6 +1,6 @@
 export { cn } from "cn"
 
-/** The fewest characters a password has, however it is set: inaba-server's minPassword. */
+/** The fewest characters a password has, however it is set: rules.MinPassword on the Go side. */
 export const minPassword = 8;
 /** The most characters a host's, project's or display name has: rpc.MaxName on the Go side. */
 export const maxName = 64;

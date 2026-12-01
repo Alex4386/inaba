@@ -17,6 +17,15 @@ final class AccountTests: XCTestCase {
         XCTAssertEqual(browserName(""), "—")
     }
 
+    func testAPasswordIsCheckedAsTheServerChecksIt() {
+        XCTAssertEqual(Password.minimum, 8)
+        XCTAssertTrue(Password.valid("12345678"))
+        XCTAssertFalse(Password.valid("1234567"))
+        XCTAssertFalse(Password.valid(""))
+        // Seven characters as Swift counts them, eight code points as the server does.
+        XCTAssertTrue(Password.valid("123456e\u{301}"))
+    }
+
     func testAllEventsAreSentAsNone() {
         XCTAssertEqual(ChannelEvents.wire(Set(ChannelEvents.all)), [])
         XCTAssertEqual(ChannelEvents.wire(["input.needed", "turn.ended"]), ["turn.ended", "input.needed"])

@@ -26,6 +26,14 @@ func inaba_provider_id_check(id *C.uint8_t, n C.size_t, out **C.uint8_t, outLen 
 	return answer(nil, rules.CheckProviderID(string(view(id, n))), out, outLen)
 }
 
+//export inaba_password_min
+func inaba_password_min() C.int32_t { return rules.MinPassword }
+
+//export inaba_password_check
+func inaba_password_check(password *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	return answer(nil, rules.CheckPassword(string(view(password, n))), out, outLen)
+}
+
 //export inaba_attachment_limits
 func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	b, err := proto.Marshal(&inabav1.AttachmentLimits{

@@ -13,7 +13,7 @@ struct PasswordView: View {
     @State private var changed = false
 
     private var mismatch: Bool { !again.isEmpty && new != again }
-    private var ready: Bool { !current.isEmpty && new.count >= 8 && new == again && !busy }
+    private var ready: Bool { !current.isEmpty && Password.valid(new) && new == again && !busy }
 
     var body: some View {
         Form {
@@ -30,7 +30,7 @@ struct PasswordView: View {
                 } else if !error.isEmpty {
                     Text(verbatim: error).foregroundStyle(.red)
                 } else {
-                    Text("At least 8 characters. Your other browsers will be signed out.")
+                    Text("At least \(Password.minimum) characters. Your other browsers will be signed out.")
                 }
             }
         }
