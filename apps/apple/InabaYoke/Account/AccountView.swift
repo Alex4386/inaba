@@ -17,64 +17,52 @@ struct AccountView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    if let u = session.user {
-                        NavigationLink { SettingsView() } label: { ProfileHeader(user: u) }
-                            .accessibilityHint("Opens settings")
-                    } else {
-                        ProgressView()
-                    }
-                    LabeledContent("Server") { Text(verbatim: server) }
+        Form {
+            Section {
+                if let u = session.user {
+                    NavigationLink { SettingsView() } label: { ProfileHeader(user: u) }
+                        .accessibilityHint("Opens settings")
+                } else {
+                    ProgressView()
                 }
-                Section {
-                    LabeledContent("Notifications") { notificationState }
-                    if pusher.state == .denied {
-                        Button("Turn On in Settings") {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                        }
-                    } else if case .failed = pusher.state {
-                        Button("Try Again") { Task { await pusher.update(for: session.inaba) } }
-                    }
-                } footer: {
-                    notificationFooter
-                }
-                Section {
-                    Button("Sign Out", role: .destructive) { confirm = true }
-                        .confirmationDialog("Sign out of \(server)?", isPresented: $confirm, titleVisibility: .visible) {
-                            Button("Sign Out", role: .destructive) {
-                                dismiss()
-                                session.signOut()
-                            }
-                        } message: {
-                            footer
-                        }
-                } footer: {
-                    footer
-                }
-                Section("About yoke") {
-                    LabeledContent("Version") { Text(verbatim: Links.version) }
-                    if !serverVersion.isEmpty { LabeledContent("Server Version") { Text(verbatim: serverVersion) } }
-                    Link("Source Code", destination: URL(string: "https://github.com/Alex4386/inaba")!)
-                    Link("Privacy Policy", destination: Links.privacy)
-                    Link("Support", destination: Links.support)
-                }
+                LabeledContent("Server") { Text(verbatim: server) }
             }
-            .navigationTitle("Account")
-            .task { serverVersion = await session.config(server: session.inaba?.server.absoluteString ?? "")?.version ?? "" }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // Closing confirms nothing, so it is not drawn as the prominent button.
-                ToolbarItem(placement: .cancellationAction) {
-                    if #available(iOS 26.0, *) {
-                        Button(role: .close) { dismiss() }
-                    } else {
-                        Button("Done") { dismiss() }
+            Section {
+                LabeledContent("Notifications") { notificationState }
+                if pusher.state == .denied {
+                    Button("Turn On in Settings") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                     }
+                } else if case .failed = pusher.state {
+                    Button("Try Again") { Task { await pusher.update(for: session.inaba) } }
                 }
+            } footer: {
+                notificationFooter
+            }
+            Section {
+                Button("Sign Out", role: .destructive) { confirm = true }
+                    .confirmationDialog("Sign out of \(server)?", isPresented: $confirm, titleVisibility: .visible) {
+                        Button("Sign Out", role: .destructive) {
+                            dismiss()
+                            session.signOut()
+                        }
+                    } message: {
+                        footer
+                    }
+            } footer: {
+                footer
+            }
+            Section("About yoke") {
+                LabeledContent("Version") { Text(verbatim: Links.version) }
+                if !serverVersion.isEmpty { LabeledContent("Server Version") { Text(verbatim: serverVersion) } }
+                Link("Source Code", destination: URL(string: "https://github.com/Alex4386/inaba")!)
+                Link("Privacy Policy", destination: Links.privacy)
+                Link("Support", destination: Links.support)
             }
         }
+        .navigationTitle("Account")
+        .task { serverVersion = await session.config(server: session.inaba?.server.absoluteString ?? "")?.version ?? "" }
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder private var notificationState: some View {

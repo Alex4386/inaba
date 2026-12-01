@@ -1,37 +1,6 @@
 import InabaAPI
 import SwiftUI
 
-extension Avatar {
-    /// A person's picture, or their initial.
-    init(user: Inaba_V1_User, size: CGFloat = 40) {
-        self.init(url: user.avatarURL, name: user.displayName.isEmpty ? user.name : user.displayName, size: size)
-    }
-}
-
-extension View {
-}
-
-/// A list's first read: a spinner, then why it failed with Try Again.
-struct LoadingOverlay: View {
-    let loaded: Bool
-    let error: String
-    let retry: () async -> Void
-
-    var body: some View {
-        if !loaded, !error.isEmpty {
-            ContentUnavailableView {
-                Label("Can't Load", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(verbatim: error)
-            } actions: {
-                Button("Try Again") { Task { await retry() } }
-            }
-        } else if !loaded {
-            ProgressView()
-        }
-    }
-}
-
 /// A secret shown once: selectable, with Copy and Share.
 struct SecretSection: View {
     let title: LocalizedStringKey

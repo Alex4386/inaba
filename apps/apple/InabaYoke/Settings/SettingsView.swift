@@ -76,7 +76,7 @@ struct ProfileHeader: View {
         HStack(spacing: 14) {
             Avatar(user: user, size: 56)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: user.displayName.isEmpty ? user.name : user.displayName).font(.headline)
+                Text(verbatim: user.shownName).font(.headline)
                 HStack(spacing: 6) {
                     Text(verbatim: "@\(user.name)").font(.subheadline).foregroundStyle(.secondary)
                     if user.admin {

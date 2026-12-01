@@ -36,50 +36,121 @@ struct ThreadActions: ViewModifier {
                 }
                 .tint(.purple)
             }
-            .contextMenu { ThreadRowMenu(workspace: workspace, thread: thread, unread: unread, shown: shown, onOpen: onOpen, onNewThread: onNewThread) }
+            .contextMenu {
+                ThreadMenu(workspace: workspace, thread: thread, rename: { workspace.renaming = thread }, end: { workspace.ending = thread }, onOpen: onOpen,
+                           markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread)
+            }
     }
 }
 
-/// A thread's menu.
-struct ThreadRowMenu: View {
+/// A thread's menu, the same over the lists (a row's context menu) and the open thread (its More menu): pinning,
+/// archiving, muting, renaming, forking, copying its ids and ending it, through the host's workspace. What only one
+/// place has comes as an option.
+struct ThreadMenu: View {
+    @Environment(\.openPanel) private var openPanel
     let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
-    let unread: Bool
-    let shown: Bool
+    /// Ask for a new title, and whether to end it, in the asker's own dialogs.
+    let rename: () -> Void
+    let end: () -> Void
+    /// Goes to a thread, as to a fork once made.
     let onOpen: (String) -> Void
+    /// The open thread: what lies beside it is offered, a failure is said over it, and it is read again after a change.
+    var conversation: Conversation?
+    var settings: (() -> Void)?
+    /// Offers Mark as Unread: the thread has moved on and is not on screen.
+    var markUnread = false
+    /// Starts another thread in a project.
     var onNewThread: ((String) -> Void)?
 
     var body: some View {
-        if let onNewThread, workspace.project(thread.projectID) != nil {
-            Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
-        }
-        Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
-            Task { await workspace.setPinned(thread, !thread.isPinned) }
-        }
-        Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
-            Task { await workspace.setArchived(thread, !thread.isArchived) }
-        }
-        SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
-                   set: { p in Task { await workspace.snooze(.thread, thread.id, p) } },
-                   clear: { Task { await workspace.unsnooze(.thread, thread.id) } })
-        if !shown, !unread, thread.activitySeq > 0 {
-            Button("Mark as Unread", systemImage: "envelope.badge") { workspace.markUnread(thread) }
-        }
-        Divider()
-        Button("Rename…", systemImage: "pencil") { workspace.renaming = thread }
-        Button("Fork", systemImage: "arrow.triangle.branch") {
-            Task { if let f = await workspace.fork(thread) { onOpen(f.id) } }
-        }
-        .disabled(thread.isWorking || workspace.forking)
-        Menu("Copy", systemImage: "doc.on.doc") {
-            Button("Thread ID") { UIPasteboard.general.string = thread.id }
-            Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
-            if !thread.nativeSessionID.isEmpty {
-                Button("Agent's Session ID") { UIPasteboard.general.string = thread.nativeSessionID }
+        Section {
+            if let onNewThread, workspace.project(thread.projectID) != nil {
+                Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
+            }
+            if let conversation {
+                Button("Where It Runs", systemImage: "info.circle") { openPanel(.info) }
+                if conversation.git?.repository == true {
+                    Button("Git", systemImage: "arrow.triangle.branch") { openPanel(.git) }
+                }
+                if conversation.filesModule {
+                    Button("Files", systemImage: "folder") { openPanel(.files) }
+                }
             }
         }
-        Divider()
-        Button("End Thread…", systemImage: "trash", role: .destructive) { workspace.ending = thread }
+        Section {
+            Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
+                act { await workspace.setPinned(thread, !thread.isPinned, report: $0) }
+            }
+            Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
+            }
+            SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
+                       set: { p in act { await workspace.snooze(.thread, thread.id, p, report: $0) } },
+                       clear: { act { await workspace.unsnooze(.thread, thread.id, report: $0) } })
+            if markUnread {
+                Button("Mark as Unread", systemImage: "envelope.badge") { workspace.markUnread(thread) }
+            }
+        }
+        Section {
+            Button("Rename…", systemImage: "pencil", action: rename)
+            if let settings {
+                Button("Thread Settings…", systemImage: "gearshape", action: settings)
+            }
+            Button("Fork Thread", systemImage: "arrow.triangle.branch") {
+                act { if let f = await workspace.fork(thread, report: $0) { onOpen(f.id) } }
+            }
+            .disabled(thread.isWorking || workspace.forking)
+            Menu("Copy", systemImage: "doc.on.doc") {
+                Button("Thread ID") { UIPasteboard.general.string = thread.id }
+                Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
+                if !thread.nativeSessionID.isEmpty {
+                    Button("Agent's Session ID") { UIPasteboard.general.string = thread.nativeSessionID }
+                }
+            }
+        }
+        Section {
+            Button("End Thread…", systemImage: "trash", role: .destructive, action: end)
+        }
+    }
+
+    /// Runs an action, saying a failure over the open thread when there is one, which is then read again.
+    private func act(_ body: @escaping (HostWorkspace.Report?) async -> Void) {
+        Task {
+            await body(conversation?.report)
+            await conversation?.refresh()
+        }
+    }
+}
+
+/// Asks for a thread's new title, and whether to end it: the same over the lists and the open thread.
+struct ThreadDialogs: ViewModifier {
+    @Binding var renaming: Inaba_V1_Thread?
+    @Binding var ending: Inaba_V1_Thread?
+    let rename: (Inaba_V1_Thread, String) -> Void
+    let end: (Inaba_V1_Thread) -> Void
+    @State private var title = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename Thread", isPresented: shown($renaming), presenting: renaming) { t in
+                TextField("Title", text: $title)
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") { rename(t, title.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+            .onChange(of: renaming?.id) { title = renaming?.title ?? "" }
+            .confirmationDialog(Text("End \(ending.map(name) ?? "")?"), isPresented: shown($ending), titleVisibility: .visible, presenting: ending) { t in
+                Button("End Thread", role: .destructive) { end(t) }
+                Button("Keep It", role: .cancel) {}
+            } message: { _ in
+                Text("Its process is stopped and the thread is removed from this host. Files it changed stay as they are.")
+            }
+    }
+
+    private func name(_ t: Inaba_V1_Thread) -> String { t.title.isEmpty ? t.provider : t.title }
+
+    private func shown(_ value: Binding<Inaba_V1_Thread?>) -> Binding<Bool> {
+        Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
     }
 }
 
@@ -152,25 +223,14 @@ struct WorkspaceDialogs: ViewModifier {
     @Bindable var workspace: HostWorkspace
     let enabled: Bool
     var onEnded: (Inaba_V1_Thread) -> Void = { _ in }
-    @State private var title = ""
-
     func body(content: Content) -> some View {
         content
-            .alert("Rename Thread", isPresented: shown(\.renaming), presenting: workspace.renaming) { t in
-                TextField("Title", text: $title)
-                Button("Cancel", role: .cancel) {}
-                Button("Rename") { Task { await workspace.rename(t, to: title.trimmingCharacters(in: .whitespacesAndNewlines)) } }
-            }
-            .onChange(of: workspace.renaming?.id) { title = workspace.renaming?.title ?? "" }
-            .confirmationDialog(Text("End \(workspace.ending.map(name) ?? "")?"), isPresented: shown(\.ending), titleVisibility: .visible, presenting: workspace.ending) { t in
-                Button("End Thread", role: .destructive) {
-                    onEnded(t)
-                    Task { await workspace.end(t) }
-                }
-                Button("Keep It", role: .cancel) {}
-            } message: { _ in
-                Text("Its process is stopped and the thread is removed from this host. Files it changed stay as they are.")
-            }
+            .modifier(ThreadDialogs(renaming: gated(\.renaming), ending: gated(\.ending),
+                                    rename: { t, title in Task { await workspace.rename(t, to: title) } },
+                                    end: { t in
+                                        onEnded(t)
+                                        Task { await workspace.end(t) }
+                                    }))
             .confirmationDialog(Text("Remove \(workspace.removing?.name ?? "")?"), isPresented: shown(\.removing), titleVisibility: .visible, presenting: workspace.removing) { p in
                 Button("Remove Project", role: .destructive) { Task { await workspace.remove(p) } }
                 Button("Keep It", role: .cancel) {}
@@ -182,7 +242,9 @@ struct WorkspaceDialogs: ViewModifier {
             } message: { Text(verbatim: $0) }
     }
 
-    private func name(_ t: Inaba_V1_Thread) -> String { t.title.isEmpty ? t.provider : t.title }
+    private func gated<T>(_ key: ReferenceWritableKeyPath<HostWorkspace, T?>) -> Binding<T?> {
+        Binding(get: { enabled ? workspace[keyPath: key] : nil }, set: { workspace[keyPath: key] = $0 })
+    }
 
     private func shown<T>(_ key: ReferenceWritableKeyPath<HostWorkspace, T?>) -> Binding<Bool> {
         Binding(get: { enabled && workspace[keyPath: key] != nil }, set: { if !$0 { workspace[keyPath: key] = nil } })
@@ -214,18 +276,9 @@ struct ProjectIcon: View {
 
     /// The picture a data: URL holds, decoded once.
     private static func picture(_ url: String) -> UIImage? {
-        guard url.hasPrefix("data:"), let comma = url.firstIndex(of: ",") else { return nil }
         if let kept = pictures.object(forKey: url as NSString) { return kept }
-        guard let data = Data(base64Encoded: String(url[url.index(after: comma)...])), let image = UIImage(data: data) else { return nil }
+        guard let data = Data(dataURL: url), let image = UIImage(data: data) else { return nil }
         pictures.setObject(image, forKey: url as NSString)
         return image
-    }
-}
-
-extension Color {
-    /// A colour made from an id, the same on every launch and as the web UI picks it.
-    static func stable(_ id: String) -> Color {
-        let hue = id.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 360 }
-        return Color(hue: Double(hue) / 360, saturation: 0.55, brightness: 0.65)
     }
 }

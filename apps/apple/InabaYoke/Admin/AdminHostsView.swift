@@ -163,7 +163,7 @@ struct AdminHostDetailView: View {
             }
             ForEach(members ?? [], id: \.userID) { m in
                 HStack(spacing: 12) {
-                    Avatar(url: m.avatarURL, name: m.name)
+                    Avatar(id: m.userID, url: m.avatarURL, name: m.name)
                     Text(verbatim: m.name)
                     Spacer()
                     Picker("Access", selection: Binding(get: { m.role }, set: { r in Task { await setRole(m.userID, r) } })) {
@@ -266,7 +266,7 @@ private struct AddMemberView: View {
                 ForEach(listed, id: \.id) { u in
                     Button { Task { await add(u) } } label: {
                         HStack(spacing: 12) {
-                            Avatar(url: u.avatarURL, name: u.shownName)
+                            Avatar(id: u.id, url: u.avatarURL, name: u.shownName)
                             VStack(alignment: .leading) {
                                 Text(verbatim: u.shownName).foregroundStyle(.primary)
                                 Text(verbatim: "@\(u.name)").font(.caption).foregroundStyle(.secondary)

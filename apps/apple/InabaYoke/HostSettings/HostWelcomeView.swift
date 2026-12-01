@@ -63,7 +63,7 @@ struct HostWelcomeView: View {
                 LabeledContent {
                     Text(p.structured ? "Ready" : "Terminal Only").foregroundStyle(p.structured ? .green : .secondary)
                 } label: {
-                    Text(verbatim: p.displayName.isEmpty ? p.id : p.displayName)
+                    Text(verbatim: p.shownName)
                     Text(p.structured ? "Can run chat threads." : "Runs only as a terminal, without a chat view.")
                 }
             }

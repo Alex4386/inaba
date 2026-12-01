@@ -41,10 +41,9 @@ struct ChannelsView: View {
                 } actions: {
                     Button("Add Channel") { editing = .create }
                 }
-            } else {
-                LoadingOverlay(loaded: channels != nil, error: error, retry: load)
             }
         }
+        .loading(channels, error: error, retry: load)
         .navigationTitle("Channels")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

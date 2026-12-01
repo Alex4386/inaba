@@ -113,6 +113,23 @@ public struct Snoozes: Sendable {
     public func project(_ id: String) -> Muted? { find(.project, id) }
 }
 
+extension Inaba_V1_Provider {
+    /// Its name as the host shows it, or its id without one.
+    public var shownName: String { displayName.isEmpty ? id : displayName }
+}
+
+extension Inaba_V1_User {
+    public var shownName: String { displayName.isEmpty ? name : displayName }
+}
+
+extension Data {
+    /// The bytes a base64 data: URL holds (a host's, a project's, an agent's picture); nil for anything else.
+    public init?(dataURL url: String) {
+        guard url.hasPrefix("data:"), let comma = url.firstIndex(of: ","), url[..<comma].hasSuffix(";base64") else { return nil }
+        self.init(base64Encoded: String(url[url.index(after: comma)...]))
+    }
+}
+
 /// Whether git would take a branch name, so a typo shows before the thread starts.
 /// shortcut: a simplified `git check-ref-format --branch`, as the web UI's; the host has the final say.
 public func validBranchName(_ name: String) -> Bool {

@@ -15,7 +15,7 @@ struct AgentOptions: View {
     var body: some View {
         Picker("Agent", selection: Binding(get: { provider?.id ?? "" }, set: { providerID = $0; chosen = [:] })) {
             ForEach(providers, id: \.id) { p in
-                Label { Text(verbatim: p.displayName.isEmpty ? p.id : p.displayName) } icon: {
+                Label { Text(verbatim: p.shownName) } icon: {
                     Image(systemName: p.structured ? "text.bubble" : "apple.terminal")
                 }
                 .tag(p.id)

@@ -343,7 +343,7 @@ private struct AutomationEditor: View {
                     }
                 } else {
                     Picker("Provider", selection: $provider) {
-                        ForEach(providers, id: \.id) { p in Text(verbatim: p.displayName.isEmpty ? p.id : p.displayName).tag(p.id) }
+                        ForEach(providers, id: \.id) { p in Text(verbatim: p.shownName).tag(p.id) }
                     }
                     .onChange(of: provider) { old, _ in if !old.isEmpty { chosen = [:] } }
                     Picker("Project", selection: $projectID) {

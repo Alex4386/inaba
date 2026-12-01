@@ -45,7 +45,7 @@ struct ThreadInfoView: View {
                         HStack {
                             Text(git.files.isEmpty ? "No changes" : "\(git.files.count) changed files")
                             Spacer()
-                            if !git.files.isEmpty { LineCounts(additions: git.additions, deletions: git.deletions) }
+                            if !git.files.isEmpty { GitLineCounts(additions: Int(git.additions), deletions: Int(git.deletions)) }
                         }
                     }
                 }

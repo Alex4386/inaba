@@ -1,14 +1,32 @@
 import InabaAPI
 import SwiftUI
 
+/// What shows beside the conversation: an inspector column on iPad and the Mac, a sheet on iPhone.
+enum Panel: Hashable {
+    /// The changes of the folder: uncommitted with both empty, or one turn's.
+    case changes(from: String, to: String)
+    case git
+    case files
+    case info
+}
+
+/// Opens a panel beside the conversation, from anywhere in it.
+struct OpenPanel {
+    var go: (Panel) -> Void = { _ in }
+    func callAsFunction(_ panel: Panel) { go(panel) }
+}
+
+extension EnvironmentValues {
+    @Entry var openPanel = OpenPanel()
+}
+
 /// The open thread's screen: its header, the conversation and the composer, and what opens from them.
 struct ConversationScreen: View {
     @Bindable var conversation: Conversation
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var panel: Panel?
-    @State private var renaming = false
-    @State private var ending = false
+    @State private var renaming: Inaba_V1_Thread?
+    @State private var ending: Inaba_V1_Thread?
     @State private var settings = false
     @State private var finding = false
     @State private var page: WebPage?
@@ -50,12 +68,9 @@ struct ConversationScreen: View {
             } message: {
                 Text(verbatim: conversation.problem ?? "")
             }
-            .confirmationDialog(Text("End \(conversation.name)?"), isPresented: $ending, titleVisibility: .visible) {
-                Button("End Thread", role: .destructive) { Task { await conversation.end() } }
-            } message: {
-                Text("Its process is stopped and the thread is removed from this host. Files it changed stay as they are.")
-            }
-            .modifier(RenameAlert(isPresented: $renaming))
+            .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,
+                                    rename: { _, title in Task { await conversation.rename(title) } },
+                                    end: { _ in Task { await conversation.end() } }))
             .environment(\.openPanel, OpenPanel { panel = $0 })
             .environment(\.findQuery, finding ? conversation.findQuery : "")
             .environment(\.openURL, OpenURLAction { url in
@@ -97,11 +112,15 @@ struct ConversationScreen: View {
                     .keyboardShortcut("g", modifiers: .command)
                     .disabled(total == 0)
             }
-            if let status = conversation.git, status.repository { changesButton(status) }
+            GitStatusBadge(host: conversation.host, threadID: conversation.id, reload: conversation.gitReads) {
+                panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
+            }
             Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
                 .keyboardShortcut("f", modifiers: .command)
             Menu {
-                ThreadMenu(renaming: $renaming, ending: $ending, settings: $settings)
+                ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
+                           rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
+                           onOpen: conversation.open, conversation: conversation, settings: { settings = true })
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
@@ -129,41 +148,22 @@ struct ConversationScreen: View {
 
     /// One line on what the thread is doing now, or how it was left.
     private var state: String {
-        let t = conversation.thread
-        if t.status == .waiting { return String(localized: "Waiting for your answer") }
-        if t.status == .running { return t.activity.isEmpty ? String(localized: "Working…") : t.activity }
-        if t.backgroundAgents > 0 { return String(localized: "\(t.backgroundAgents) background tasks running…") }
-        if conversation.failed { return String(localized: "Failed") }
-        if t.mode == .terminal { return String(localized: "In the terminal") }
-        return t.activitySeq > 0 ? String(localized: "Done") : String(localized: "Not started")
-    }
-
-    /// The folder's changes: the branch and line counts where there is room, an icon with a dot where there is not.
-    private func changesButton(_ status: Inaba_V1_GitStatus) -> some View {
-        Button {
-            panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
-        } label: {
-            if sizeClass == .compact {
-                Image(systemName: "arrow.triangle.branch")
-                    .overlay(alignment: .topTrailing) {
-                        if !status.files.isEmpty { Circle().fill(.tint).frame(width: 6, height: 6).offset(x: 3, y: -2) }
-                    }
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.triangle.branch")
-                    Text(verbatim: status.branch).lineLimit(1).frame(maxWidth: 140)
-                    if !status.files.isEmpty { LineCounts(additions: status.additions, deletions: status.deletions) }
-                }
-            }
+        switch conversation.thread.state {
+        case .asks: String(localized: "Waiting for your answer")
+        case .working(let what): what.isEmpty ? String(localized: "Working…") : what
+        case .background(let n): String(localized: "\(n) background tasks running…")
+        case .failed: String(localized: "Failed")
+        case .inTerminal: String(localized: "In the terminal")
+        case .done: String(localized: "Done")
+        case .notStarted: String(localized: "Not started")
         }
-        .accessibilityLabel(Text("Changes"))
-        .accessibilityValue(Text("\(status.files.count) changed files"))
     }
 
     @ViewBuilder private var panelContent: some View {
         let host = conversation.host
         switch panel {
-        case .changes(let from, let to): ChangesView(host: host, threadID: conversation.id, from: from, to: to)
+        case .changes(let from, let to):
+            ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, reload: conversation.gitReads)
         case .git: GitView(host: host, threadID: conversation.id)
         case .files: FilesView(host: host, threadID: conversation.id)
         case .info: ThreadInfoView()

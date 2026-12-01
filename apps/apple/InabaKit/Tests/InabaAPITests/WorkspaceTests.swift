@@ -16,6 +16,12 @@ final class WorkspaceTests: XCTestCase {
         return p
     }
 
+    func testADataURLGivesItsBytesOnlyWhenBase64() {
+        XCTAssertEqual(Data(dataURL: "data:image/png;base64,aGk="), Data("hi".utf8))
+        XCTAssertNil(Data(dataURL: "data:text/plain,hi"))
+        XCTAssertNil(Data(dataURL: "https://example.com/a.png"))
+    }
+
     func testThreadStateFollowsTheWebUI() {
         var t = Inaba_V1_Thread()
         t.status = .idle

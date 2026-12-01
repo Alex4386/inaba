@@ -30,10 +30,9 @@ struct MutedView: View {
         .overlay {
             if let groups, groups.isEmpty {
                 ContentUnavailableView("Nothing Muted", systemImage: "bell.slash", description: Text("Mute a thread or a project from its menu. Muting quiets finished turns only; questions and failures still notify."))
-            } else {
-                LoadingOverlay(loaded: groups != nil, error: error, retry: load)
             }
         }
+        .loading(groups, error: error, retry: load)
         .navigationTitle("Muted")
         .refreshable { await load() }
         .task { await load() }

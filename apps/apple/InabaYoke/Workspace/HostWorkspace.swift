@@ -67,31 +67,32 @@ final class HostWorkspace {
     }
 
     func agentName(_ provider: String) -> String {
-        guard let p = providers?.first(where: { $0.id == provider }), !p.displayName.isEmpty else { return provider }
-        return p.displayName
+        providers?.first { $0.id == provider }?.shownName ?? provider
     }
 
     // MARK: Threads
+    // The thread actions of the list and of the open thread alike. A failure is said through report, by whoever
+    // asked (the open thread, over itself), or else in the list's alert.
 
-    func setPinned(_ t: Inaba_V1_Thread, _ on: Bool) async {
+    func setPinned(_ t: Inaba_V1_Thread, _ on: Bool, report: Report? = nil) async {
         relabel(t.id, "pinned", on)
-        await update(t) { $0.pinned = on }
+        await update(t, report: report) { $0.pinned = on }
     }
 
-    func setArchived(_ t: Inaba_V1_Thread, _ on: Bool) async {
+    func setArchived(_ t: Inaba_V1_Thread, _ on: Bool, report: Report? = nil) async {
         relabel(t.id, "archived", on)
-        await update(t) { $0.archived = on }
+        await update(t, report: report) { $0.archived = on }
     }
 
-    func rename(_ t: Inaba_V1_Thread, to title: String) async {
-        await update(t) { $0.title = title }
+    func rename(_ t: Inaba_V1_Thread, to title: String, report: Report? = nil) async {
+        await update(t, report: report) { $0.title = title }
     }
 
-    private func update(_ t: Inaba_V1_Thread, _ change: (inout Inaba_V1_UpdateThreadRequest) -> Void) async {
+    private func update(_ t: Inaba_V1_Thread, report: Report?, _ change: (inout Inaba_V1_UpdateThreadRequest) -> Void) async {
         var req = Inaba_V1_UpdateThreadRequest()
         req.threadID = t.id
         change(&req)
-        await act { _ = try await self.host.threads.updateThread(request: req).value() }
+        await act(report) { _ = try await self.host.threads.updateThread(request: req).value() }
     }
 
     private func relabel(_ id: String, _ label: String, _ on: Bool) {
@@ -104,14 +105,15 @@ final class HostWorkspace {
         await act { _ = try await self.host.threads.deleteThread(request: .with { $0.threadID = t.id }).value() }
     }
 
-    /// A copy at its latest event, as a new thread; nil when it failed or another fork is on its way.
-    func fork(_ t: Inaba_V1_Thread) async -> Inaba_V1_Thread? {
+    /// A copy through the turn holding seq (its latest event without), as a new thread; nil when it failed or
+    /// another fork is on its way.
+    func fork(_ t: Inaba_V1_Thread, at seq: UInt64? = nil, title: String = "", report: Report? = nil) async -> Inaba_V1_Thread? {
         guard !forking else { return nil }
         forking = true
         defer { forking = false }
         var made: Inaba_V1_Thread?
-        await act {
-            made = try await self.host.threads.forkThread(request: .with { ($0.threadID, $0.seq) = (t.id, t.lastSeq) }).value()
+        await act(report) {
+            made = try await self.host.threads.forkThread(request: .with { ($0.threadID, $0.seq, $0.title) = (t.id, seq ?? t.lastSeq, title) }).value()
         }
         return made
     }
@@ -131,16 +133,16 @@ final class HostWorkspace {
 
     // MARK: Snoozes
 
-    func snooze(_ kind: Inaba_V1_SnoozeKind, _ id: String, _ preset: SnoozePreset) async {
+    func snooze(_ kind: Inaba_V1_SnoozeKind, _ id: String, _ preset: SnoozePreset, report: Report? = nil) async {
         var s = Inaba_V1_Snooze()
         (s.hostID, s.kind, s.targetID) = (hostID, kind, id)
         if let until = preset.until() { s.until = .init(date: until) }
-        await act { _ = try await self.inaba.notifications.setSnooze(request: s).value() }
+        await act(report) { _ = try await self.inaba.notifications.setSnooze(request: s).value() }
         await refreshAccount()
     }
 
-    func unsnooze(_ kind: Inaba_V1_SnoozeKind, _ id: String) async {
-        await act { _ = try await self.inaba.notifications.clearSnooze(request: .with { ($0.hostID, $0.kind, $0.targetID) = (self.hostID, kind, id) }).value() }
+    func unsnooze(_ kind: Inaba_V1_SnoozeKind, _ id: String, report: Report? = nil) async {
+        await act(report) { _ = try await self.inaba.notifications.clearSnooze(request: .with { ($0.hostID, $0.kind, $0.targetID) = (self.hostID, kind, id) }).value() }
         await refreshAccount()
     }
 
@@ -166,13 +168,16 @@ final class HostWorkspace {
         change(&projects![i])
     }
 
-    /// Runs a change, says why it failed, and reads the lists again either way.
-    private func act(_ body: () async throws -> Void) async {
-        do { try await body() } catch { problem = Problem.describe(error) }
+    typealias Report = (String) -> Void
+
+    /// Runs a change, says why it failed (through report, or in the list's alert), and reads the lists again either way.
+    private func act(_ report: Report? = nil, _ body: () async throws -> Void) async {
+        do {
+            try await body()
+        } catch {
+            let why = Problem.describe(error)
+            if let report { report(why) } else { problem = why }
+        }
         await refresh()
     }
-}
-
-extension Inaba_V1_Host {
-    func may(_ p: Inaba_V1_Permission) -> Bool { grants.contains(p) }
 }

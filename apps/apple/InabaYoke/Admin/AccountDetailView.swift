@@ -25,7 +25,7 @@ struct AccountDetailView: View {
                 let u = d.user
                 Section {
                     HStack(spacing: 14) {
-                        Avatar(url: u.avatarURL, name: u.shownName, size: 52)
+                        Avatar(id: u.id, url: u.avatarURL, name: u.shownName, size: 52)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: u.shownName).font(.title3.bold())
                             Text(verbatim: "@\(u.name)").foregroundStyle(.secondary)

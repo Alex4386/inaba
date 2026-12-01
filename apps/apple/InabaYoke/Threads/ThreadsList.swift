@@ -448,13 +448,8 @@ struct PeopleStack: View {
         let unique = people.reduce(into: [Inaba_V1_Presence]()) { all, p in if !all.contains(where: { $0.userID == p.userID }) { all.append(p) } }
         if !unique.isEmpty {
             HStack(spacing: -size / 3) {
-                // shortcut: initials only; avatar_url needs the token, which AsyncImage cannot send. Load it through the session when pictures matter.
                 ForEach(unique.prefix(3), id: \.userID) { p in
-                    Text(verbatim: String(p.name.prefix(1)).uppercased())
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: size, height: size)
-                        .background(Color.stable(p.userID), in: .circle)
+                    Avatar(id: p.userID, url: p.avatarURL, name: p.name, size: 18)
                         .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 1.5))
                 }
                 if unique.count > 3 {

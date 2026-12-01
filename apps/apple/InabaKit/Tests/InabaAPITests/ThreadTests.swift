@@ -185,6 +185,12 @@ final class ThreadBlocksTests: XCTestCase {
         let keys = ThreadLog.keyed(ThreadLog.blocks(ThreadLog().applying(events + [ev(9, .turnChanges(.init())), ev(10, .turnChanges(.init()))]).items)).map(\.key)
         XCTAssertEqual(keys, ["s1", "s2", "s6", "s6+1", "s6+2"])
     }
+
+    func testTheTurnsThatChangedFilesAreListedOldestFirst() {
+        let log = ThreadLog().applying(events + [ev(9, .turnChanges(.with { ($0.before, $0.after, $0.files) = ("a", "b", 2) })), ev(10, .turnChanges(.with { ($0.before, $0.after) = ("b", "c") }))])
+        XCTAssertEqual(log.turnChanges.map(\.after), ["b", "c"])
+        XCTAssertEqual(log.turnChanges.first?.files, 2)
+    }
 }
 
 final class ThreadMetaTests: XCTestCase {

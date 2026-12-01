@@ -181,7 +181,7 @@ struct OptionsSheet: View {
         if choices.count > 1 {
             Section {
                 Picker(selection: Binding(get: { conversation.switchingProvider ?? conversation.thread.provider }, set: { conversation.switchProvider($0) })) {
-                    ForEach(choices, id: \.id) { p in Text(verbatim: p.displayName.isEmpty ? p.id : p.displayName).tag(p.id) }
+                    ForEach(choices, id: \.id) { p in Text(verbatim: p.shownName).tag(p.id) }
                 } label: {
                     Text("Agent")
                 }

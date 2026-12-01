@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The thread header's way to its changes: a branch glyph, and on a wide screen the branch and its
 /// uncommitted +N −M; on a phone, a dot when there are changes. Nothing when the folder is not a git repository.
-/// It pushes ChangesView, so it belongs in a NavigationStack.
+/// It pushes ChangesView, so it belongs in a NavigationStack, unless open is given to show the changes elsewhere
+/// (the open thread's inspector).
 struct GitStatusBadge: View {
     @Environment(Session.self) private var session
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -14,15 +15,22 @@ struct GitStatusBadge: View {
     var turns: [Inaba_V1_TurnChanges] = []
     /// Watching a thread someone else drives: the changes are the driver's to open.
     var readOnly = false
+    var open: (() -> Void)?
     @State private var status: Inaba_V1_GitStatus?
 
     var body: some View {
         Group {
             if let status, status.repository {
-                NavigationLink {
-                    ChangesView(host: host, threadID: threadID, turns: turns, readOnly: readOnly, reload: reload)
-                } label: {
-                    label(status)
+                Group {
+                    if let open {
+                        Button(action: open) { label(status) }
+                    } else {
+                        NavigationLink {
+                            ChangesView(host: host, threadID: threadID, turns: turns, readOnly: readOnly, reload: reload)
+                        } label: {
+                            label(status)
+                        }
+                    }
                 }
                 .disabled(readOnly)
                 .accessibilityLabel(Text("Changes"))

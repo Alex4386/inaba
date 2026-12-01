@@ -43,10 +43,9 @@ struct PasskeysView: View {
         .overlay {
             if let passkeys, passkeys.isEmpty {
                 ContentUnavailableView("No Passkeys", systemImage: "person.badge.key", description: Text("Add one in the web UI: yoke can make passkeys only for servers whose domain is associated with the app."))
-            } else {
-                LoadingOverlay(loaded: passkeys != nil, error: error, retry: load)
             }
         }
+        .loading(passkeys, error: error, retry: load)
         .navigationTitle("Passkeys")
         .refreshable { await load() }
         .task { await load() }

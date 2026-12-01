@@ -44,10 +44,9 @@ struct TokensView: View {
                 } actions: {
                     Button("New Token") { creating = true }
                 }
-            } else {
-                LoadingOverlay(loaded: tokens != nil, error: error, retry: load)
             }
         }
+        .loading(tokens, error: error, retry: load)
         .navigationTitle("API Tokens")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

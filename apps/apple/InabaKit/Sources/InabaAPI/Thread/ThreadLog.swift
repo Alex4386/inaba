@@ -12,6 +12,14 @@ public struct ThreadLog: Equatable, Sendable {
 
     public init() {}
 
+    /// The turns that changed files, oldest first, as the changes view picks from them.
+    public var turnChanges: [Inaba_V1_TurnChanges] {
+        items.compactMap {
+            guard case .changes(let c) = $0 else { return nil }
+            return .with { ($0.before, $0.after, $0.files, $0.additions, $0.deletions) = (c.before, c.after, c.files, c.additions, c.deletions) }
+        }
+    }
+
     public enum Item: Equatable, Sendable {
         case user(User)
         case assistant(text: String, at: Date, seq: UInt64)

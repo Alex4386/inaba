@@ -106,7 +106,7 @@ private struct AccountRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(url: user.avatarURL, name: user.shownName, size: 34)
+            Avatar(id: user.id, url: user.avatarURL, name: user.shownName, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(verbatim: user.shownName)

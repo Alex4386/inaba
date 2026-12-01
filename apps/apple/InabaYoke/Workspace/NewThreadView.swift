@@ -419,7 +419,7 @@ struct ImportSessionsView: View {
     @State private var error = ""
     @State private var taking: String?
 
-    private var name: String { provider.displayName.isEmpty ? provider.id : provider.displayName }
+    private var name: String { provider.shownName }
     private var service: InabaHost? { session.inaba?.host(host.id) }
 
     var body: some View {

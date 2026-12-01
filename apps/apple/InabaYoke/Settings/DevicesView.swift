@@ -50,10 +50,9 @@ struct DevicesView: View {
         .overlay {
             if let devices, devices.isEmpty {
                 ContentUnavailableView("No Devices", systemImage: "bell.slash", description: Text("Turn on notifications in yoke or in the web UI to get them on a device."))
-            } else {
-                LoadingOverlay(loaded: devices != nil, error: error, retry: load)
             }
         }
+        .loading(devices, error: error, retry: load)
         .navigationTitle("Devices")
         .refreshable { await load() }
         .task { await load() }

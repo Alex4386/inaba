@@ -1,46 +1,6 @@
 import InabaAPI
 import SwiftUI
 
-/// A page shown on its own, as a sheet or from a link: in a stack of its own, with a close button.
-struct SheetStack<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            content.toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if #available(iOS 26.0, *) {
-                        Button(role: .close) { dismiss() }
-                    } else {
-                        Button("Done") { dismiss() }
-                    }
-                }
-            }
-        }
-    }
-}
-
-extension View {
-
-    /// What a list shows in place of its rows: a spinner while it loads, why it could not, or that it is empty.
-    func loading<T>(_ value: T?, error: String, retry: @escaping () async -> Void) -> some View {
-        overlay {
-            if value == nil, !error.isEmpty {
-                ContentUnavailableView {
-                    Label("Couldn't Load", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(verbatim: error)
-                } actions: {
-                    Button("Try Again") { Task { await retry() } }
-                }
-            } else if value == nil {
-                ProgressView()
-            }
-        }
-    }
-}
-
 /// A caller's place on a host, by the names the server sends (Host.role, HostAccess.role).
 enum HostRole {
     static func label(_ role: String) -> LocalizedStringKey {
@@ -57,12 +17,6 @@ enum HostRole {
 extension Inaba_V1_Host {
     /// Its owner or a manager: who looks after its members and invites.
     var canShare: Bool { role == "owner" || role == "manager" }
-    func allows(_ p: Inaba_V1_Permission) -> Bool { grants.contains(p) }
-}
-
-extension Inaba_V1_User {
-    func may(_ p: Inaba_V1_Permission) -> Bool { admin || permissions.contains(p) }
-    var shownName: String { displayName.isEmpty ? name : displayName }
 }
 
 /// Amounts said as people read them.
@@ -97,18 +51,13 @@ struct RemoteImage: View {
     var fallback = "cpu"
 
     var body: some View {
-        if source.hasPrefix("data:"), let data = Self.data(source), let ui = UIImage(data: data) {
+        if let data = Data(dataURL: source), let ui = UIImage(data: data) {
             Image(uiImage: ui).resizable().scaledToFill()
         } else if let url = URL(string: source), url.scheme?.hasPrefix("http") == true {
             AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Image(systemName: fallback).foregroundStyle(.secondary) }
         } else {
             Image(systemName: fallback).foregroundStyle(.secondary)
         }
-    }
-
-    static func data(_ url: String) -> Data? {
-        guard let comma = url.firstIndex(of: ","), url[..<comma].hasSuffix(";base64") else { return nil }
-        return Data(base64Encoded: String(url[url.index(after: comma)...]))
     }
 }
 
@@ -124,41 +73,5 @@ enum Picture {
             image.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
         }
         return "data:image/png;base64," + png.base64EncodedString()
-    }
-}
-
-/// Someone's picture, fetched signed in as the server serves it to those signed in; their initial until it comes.
-struct Avatar: View {
-    @Environment(Session.self) private var session
-    let url: String
-    let name: String
-    var size: CGFloat = 30
-    @State private var image: UIImage?
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Text(verbatim: String(name.prefix(1)).uppercased())
-                    .font(.system(size: size * scale * 0.45, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.accentColor.gradient)
-            }
-        }
-        .frame(width: size * scale, height: size * scale)
-        .clipShape(.circle)
-        .accessibilityHidden(true)
-        .task(id: url) { await load() }
-    }
-
-    private func load() async {
-        // The server gives a path under its own address, such as /v1/avatars/{id}?v=….
-        guard !url.isEmpty, let inaba = session.inaba, let full = URL(string: inaba.server.absoluteString + url) else { return }
-        var req = URLRequest(url: full)
-        if let token = inaba.token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let (data, _) = try? await URLSession.shared.data(for: req) { image = UIImage(data: data) }
     }
 }

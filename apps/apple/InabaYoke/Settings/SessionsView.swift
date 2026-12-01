@@ -40,10 +40,9 @@ struct SessionsView: View {
         .overlay {
             if let sessions, sessions.isEmpty {
                 ContentUnavailableView("No Browsers", systemImage: "macbook.and.iphone", description: Text("This account is not signed in to the web UI anywhere."))
-            } else {
-                LoadingOverlay(loaded: sessions != nil, error: error, retry: load)
             }
         }
+        .loading(sessions, error: error, retry: load)
         .navigationTitle("Signed-In Browsers")
         .refreshable { await load() }
         .task { await load() }

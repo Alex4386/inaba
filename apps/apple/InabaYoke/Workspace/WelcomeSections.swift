@@ -28,7 +28,7 @@ struct WelcomeSections: View {
                           ready: nil)
                 }
                 ForEach(providers, id: \.id) { p in
-                    agent(Text(verbatim: p.displayName.isEmpty ? p.id : p.displayName),
+                    agent(Text(verbatim: p.shownName),
                           p.structured ? Text("Can run chat threads.") : Text("Runs only as a terminal, without a chat view."),
                           ready: p.structured)
                 }

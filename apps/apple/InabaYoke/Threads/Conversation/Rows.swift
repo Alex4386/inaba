@@ -311,7 +311,7 @@ struct ChangesRow: View {
             StepRow(symbol: "plusminus") {
                 HStack(spacing: 6) {
                     Text("Changed files: \(changes.files)")
-                    LineCounts(additions: changes.additions, deletions: changes.deletions)
+                    GitLineCounts(additions: Int(changes.additions), deletions: Int(changes.deletions))
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
                 }
@@ -319,21 +319,6 @@ struct ChangesRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text("Shows what this turn changed"))
-    }
-}
-
-struct LineCounts: View {
-    let additions: UInt32
-    let deletions: UInt32
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text(verbatim: "+\(additions)").foregroundStyle(.green)
-            Text(verbatim: "−\(deletions)").foregroundStyle(.red)
-        }
-        .font(.caption.monospacedDigit())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(additions) lines added, \(deletions) removed"))
     }
 }
 

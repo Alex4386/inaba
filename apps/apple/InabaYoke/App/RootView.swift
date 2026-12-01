@@ -39,7 +39,7 @@ struct RootView: View {
             }
         } detail: {
             if let host, let workspace, let thread {
-                ThreadView(host: host, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
+                ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
                     // Read once it has been on screen a moment, so a stream of events sends one mark.
                     .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
                         guard scenePhase == .active else { return }
@@ -82,7 +82,7 @@ struct RootView: View {
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         .focusedSceneValue(\.refresh) { reload += 1 }
         .focusedSceneValue(\.showAccount) { account = true }
-        .sheet(isPresented: $account) { AccountView() }
+        .sheet(isPresented: $account) { SheetStack { AccountView() } }
         .sheet(isPresented: $settings) { SheetStack { SettingsView() } }
         .sheet(isPresented: $admin) { SheetStack { AdminView { h in admin = false; open(host: h.id, thread: nil) } } }
         .sheet(item: Binding(get: { approving.map(Pending.init) }, set: { approving = $0?.value })) { p in

@@ -16,7 +16,7 @@ struct HostSharingView: View {
             Section {
                 ForEach(members ?? [], id: \.userID) { m in
                     HStack(spacing: 12) {
-                        Avatar(url: m.avatarURL, name: m.name)
+                        Avatar(id: m.userID, url: m.avatarURL, name: m.name)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: m.name)
                             Text(HostRole.label(m.role)).font(.caption).foregroundStyle(.secondary)

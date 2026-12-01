@@ -130,7 +130,7 @@ struct HostUsageView: View {
             projects = Dictionary(r.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         }
         if agents.isEmpty, let r = try? await h.threads.listProviders(request: Inaba_V1_ListProvidersRequest()).value() {
-            agents = Dictionary(r.providers.map { ($0.id, $0.displayName.isEmpty ? $0.id : $0.displayName) }, uniquingKeysWith: { a, _ in a })
+            agents = Dictionary(r.providers.map { ($0.id, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         }
     }
 }

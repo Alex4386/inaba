@@ -8,6 +8,9 @@ import SwiftUI
 final class Conversation {
     let host: Inaba_V1_Host
     let inaba: Inaba
+    /// The host's threads and what the account keeps about them: pinning, renaming, muting, forking and ending
+    /// act through it, as from the list, so both show the change.
+    let workspace: HostWorkspace
     private(set) var thread: Inaba_V1_Thread
     /// The host has been read, not only the list's copy.
     private(set) var fresh = false
@@ -27,7 +30,8 @@ final class Conversation {
     private(set) var providers: [Inaba_V1_Provider] = []
     private(set) var project: Inaba_V1_Project?
     private(set) var git: Inaba_V1_GitStatus?
-    private(set) var snoozes: [Inaba_V1_Snooze] = []
+    /// Bumped whenever git is read again (a turn starting or ending, files restored), for the git views to follow.
+    private(set) var gitReads = 0
     /// The host's files module is on, so @ looks files up.
     private(set) var filesModule = false
     /// The model and options sheet is open, as /model opens it.
@@ -69,8 +73,8 @@ final class Conversation {
     private var seenTask: Task<Void, Never>?
     private var attachmentCache: [String: Inaba_V1_Attachment] = [:]
 
-    init(host: Inaba_V1_Host, thread: Inaba_V1_Thread, inaba: Inaba) {
-        (self.host, self.thread, self.inaba, self.opened) = (host, thread, inaba, thread.lastSeq)
+    init(host: Inaba_V1_Host, thread: Inaba_V1_Thread, workspace: HostWorkspace) {
+        (self.host, self.thread, self.inaba, self.workspace, self.opened) = (host, thread, workspace.inaba, workspace, thread.lastSeq)
         text = UserDefaults.standard.string(forKey: Self.draftKey(thread.id)) ?? ""
     }
 
@@ -78,14 +82,16 @@ final class Conversation {
     var id: String { thread.id }
     var busy: Bool { thread.status != .idle }
     /// At work: in a turn, or with agents of a background workflow still running after it.
-    var working: Bool { thread.status == .running || thread.backgroundAgents > 0 }
-    var failed: Bool { thread.status == .idle && thread.lastTurnFailed }
+    var working: Bool { thread.isWorking }
+    var failed: Bool { thread.hasFailed }
+    /// Says a failed action over the thread.
+    var report: (String) -> Void { { [weak self] in self?.problem = $0 } }
     var provider: Inaba_V1_Provider? { providers.first { $0.id == thread.provider } }
     var name: String { thread.title.isEmpty ? thread.provider : thread.title }
     var replaying: Bool { log.lastSeq < opened }
     var moreAbove: Bool { (first ?? 1) > 1 }
     func providerName(_ id: String) -> String {
-        providers.first { $0.id == id }.map { $0.displayName.isEmpty ? $0.id : $0.displayName } ?? id
+        providers.first { $0.id == id }.map { $0.shownName } ?? id
     }
 
     /// Everything the thread follows while it is on screen; ends when the view goes.
@@ -96,7 +102,6 @@ final class Conversation {
             group.addTask { await self.loadProviders() }
             group.addTask { await self.loadProject() }
             group.addTask { await self.loadGit() }
-            group.addTask { await self.loadSnoozes() }
             group.addTask { await self.loadModules() }
         }
     }
@@ -287,45 +292,18 @@ final class Conversation {
         req.threadID = id
         let status = try? await inaba.host(host.id).git.getStatus(request: req).value()
         if status != git { git = status }
+        gitReads += 1
     }
 
-    func loadSnoozes() async {
-        var req = Inaba_V1_ListSnoozesRequest()
-        req.hostID = host.id
-        if let r = try? await inaba.notifications.listSnoozes(request: req).value() { snoozes = r.snoozes }
+    func rename(_ title: String) async {
+        await workspace.rename(thread, to: title, report: report)
+        await refresh()
     }
 
-    /// A snooze in force on the thread, or on its project.
-    func snooze(_ kind: Inaba_V1_SnoozeKind, _ target: String) -> Inaba_V1_Snooze? {
-        snoozes.first { $0.kind == kind && $0.targetID == target && (!$0.hasUntil || $0.until.date > .now) }
-    }
-
-    /// Snoozes the thread's notifications of finished turns until then, or for good with nil.
-    func setSnooze(until: Date?) async {
-        var req = Inaba_V1_Snooze()
-        (req.hostID, req.kind, req.targetID) = (host.id, .thread, id)
-        if let until { req.until = Google_Protobuf_Timestamp(date: until) }
-        do { _ = try await inaba.notifications.setSnooze(request: req).value() } catch { problem = Problem.describe(error) }
-        await loadSnoozes()
-    }
-
-    func clearSnooze() async {
-        var req = Inaba_V1_ClearSnoozeRequest()
-        (req.hostID, req.kind, req.targetID) = (host.id, .thread, id)
-        do { _ = try await inaba.notifications.clearSnooze(request: req).value() } catch { problem = Problem.describe(error) }
-        await loadSnoozes()
-    }
-
-    /// Stops the thread's process and forgets the thread, then leaves it.
+    /// Leaves the thread and ends it, as the list does: should ending fail, the list says so and has it back.
     func end() async {
-        var req = Inaba_V1_DeleteThreadRequest()
-        req.threadID = id
-        do {
-            _ = try await service.deleteThread(request: req).value()
-            ended()
-        } catch {
-            problem = Problem.describe(error)
-        }
+        ended()
+        await workspace.end(thread)
     }
 
     var ended: () -> Void = {}
@@ -450,13 +428,7 @@ final class Conversation {
 
     /// A new thread carrying this one's conversation through the turn holding seq, then opened.
     func fork(at seq: UInt64, title: String = "") async {
-        var req = Inaba_V1_ForkThreadRequest()
-        (req.threadID, req.seq, req.title) = (id, seq, title)
-        do {
-            open(try await service.forkThread(request: req).value().id)
-        } catch {
-            problem = Problem.describe(error)
-        }
+        if let made = await workspace.fork(thread, at: seq, title: title, report: report) { open(made.id) }
     }
 
     /// inaba's own commands, which the agent never sees. A failed one puts what was typed back.

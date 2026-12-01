@@ -36,9 +36,9 @@ struct ThreadTitle: View {
 /// settings beside it (ConversationScreen). onOpen shows another thread (a fork, /clear's new one) and onEnded
 /// leaves an ended one; without onOpen, it goes the way a tapped notification does.
 struct ThreadView: View {
-    @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
+    let workspace: HostWorkspace
     let thread: Inaba_V1_Thread
     var onOpen: ((String) -> Void)? = nil
     var onEnded: (() -> Void)? = nil
@@ -53,8 +53,7 @@ struct ThreadView: View {
             }
         }
         .task(id: thread.id) {
-            guard let inaba = session.inaba else { return }
-            let c = Conversation(host: host, thread: thread, inaba: inaba)
+            let c = Conversation(host: host, thread: thread, workspace: workspace)
             let hostID = host.id
             c.open = { [onOpen] id in
                 if let onOpen { onOpen(id) } else { Pusher.shared.opened = ThreadLink("/hosts/\(hostID)/threads/\(id)") }
