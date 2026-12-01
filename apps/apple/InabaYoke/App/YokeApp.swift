@@ -6,6 +6,7 @@ import SwiftUI
 struct YokeApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var session = Session()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -19,8 +20,12 @@ struct YokeApp: App {
             .environment(session)
             .environment(Pusher.shared)
             .animation(.smooth, value: session.inaba == nil)
-            // Notifications follow the sign-in: registered for each server signed in to, each launch.
-            .task(id: session.inaba?.token) { await Pusher.shared.update(for: session.inaba) }
+            // Notifications follow the sign-in: registered for each server signed in to, each time yoke comes to the
+            // front (a server may have turned them on since, and handles expire).
+            .task(id: "\(session.inaba?.token ?? "") \(scenePhase == .active)") {
+                guard scenePhase == .active else { return }
+                await Pusher.shared.update(for: session.inaba)
+            }
         }
         .commands { YokeCommands() }
     }

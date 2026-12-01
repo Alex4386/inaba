@@ -4,8 +4,8 @@ import InabaPush
 import UIKit
 import UserNotifications
 
-/// Notifications for yoke: when the server forwards them (push.relay.enable), and once allowed (asked
-/// the first time a thread is started or a message sent, when they mean something), yoke gets its APNs
+/// Notifications for yoke: when the server forwards them (push.relay.enable), and once turned on in Devices
+/// (or asked the first time a thread is started or a message sent, when they mean something), yoke gets its APNs
 /// token, has its relay (YokePushRelay in Info.plist) turn the token into a handle bound to that server's key, and gives the server the handle and its own public key. Each
 /// launch does it again, as handles expire. What arrives is sealed; the extension opens it.
 @MainActor @Observable
@@ -21,6 +21,12 @@ final class Pusher: NSObject {
     /// The relay this build of the app pushes through: whoever builds it sets their own.
     private var relay: PushRelay? {
         (Bundle.main.object(forInfoDictionaryKey: "YokePushRelay") as? String).flatMap(URL.init(string:)).map(PushRelay.init)
+    }
+
+    /// Turned off in Devices: not registered again until it is turned on there.
+    private var turnedOff: Bool {
+        get { UserDefaults.standard.bool(forKey: "pushOff") }
+        set { UserDefaults.standard.set(newValue, forKey: "pushOff") }
     }
 
     /// The server's device id, to remove it when signing out.
@@ -52,6 +58,10 @@ final class Pusher: NSObject {
             return
         }
         serverKey = config.relayKey
+        if turnedOff {
+            state = .off
+            return
+        }
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .notDetermined: state = .notAsked
         case .denied: state = .denied
@@ -59,10 +69,27 @@ final class Pusher: NSObject {
         }
     }
 
+    /// Devices' switch: on asks for permission if it has not been asked and registers; off takes this device off
+    /// the server and stops registering it.
+    func turn(on: Bool) async {
+        if on {
+            turnedOff = false
+            if state == .notAsked {
+                await ask()
+            } else {
+                await update(for: inaba)
+            }
+        } else {
+            turnedOff = true
+            await leaveServer()
+            state = .off
+        }
+    }
+
     /// Asks for permission if it has not been asked yet, and registers once it is given: when a thread is
     /// started or a message sent, as that is when "tell me when the agent needs me" means something, or Turn On.
     func ask() async {
-        guard state == .notAsked else { return }
+        guard state == .notAsked, !turnedOff else { return }
         guard (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) == true else {
             state = .denied
             return
@@ -99,6 +126,17 @@ final class Pusher: NSObject {
         (deviceID, state) = (nil, .off)
     }
 
+    /// The server forgets this device, while the token still lets yoke ask it to, and APNs stops sending to it.
+    private func leaveServer() async {
+        if let inaba, let id = deviceID {
+            var req = Inaba_V1_DeleteDeviceRequest()
+            req.id = id
+            _ = await inaba.notifications.deleteDevice(request: req)
+        }
+        deviceID = nil
+        UIApplication.shared.unregisterForRemoteNotifications()
+    }
+
     func failed(_ error: Error) {
         state = .failed(error.localizedDescription)
     }
@@ -106,13 +144,8 @@ final class Pusher: NSObject {
     /// Signing out: the server forgets this device, while the token still lets yoke ask it to, and this
     /// device stops taking notifications: without the key, the extension cannot open one still on its way.
     func forget() async {
-        if let inaba, let id = deviceID {
-            var req = Inaba_V1_DeleteDeviceRequest()
-            req.id = id
-            _ = await inaba.notifications.deleteDevice(request: req)
-        }
+        await leaveServer()
         PushKey.remove(group: Self.group)
-        UIApplication.shared.unregisterForRemoteNotifications()
         (deviceID, inaba, serverKey, state) = (nil, nil, "", .unknown)
     }
 }

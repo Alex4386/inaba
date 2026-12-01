@@ -10435,6 +10435,34 @@
         }
       }
     },
+    "Get Notifications on This Device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスで通知を受け取る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서 알림 받기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上接收通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此裝置上接收通知"
+          }
+        }
+      }
+    },
     "Git": {
       "localizations": {
         "ja": {
@@ -16231,34 +16259,6 @@
         }
       }
     },
-    "Not Offered": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "非対応"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "지원 안 함"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未提供"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未提供"
-          }
-        }
-      }
-    },
     "Not Ready": {
       "localizations": {
         "ja": {
@@ -16283,34 +16283,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "未就緒"
-          }
-        }
-      }
-    },
-    "Not Working": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "動作していません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "작동 안 함"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法使用"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法使用"
           }
         }
       }
@@ -16619,6 +16591,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "通知"
+          }
+        }
+      }
+    },
+    "Notifications for Inaba Yoke are off in Settings.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定で Inaba Yoke の通知がオフになっています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정에서 Inaba Yoke의 알림이 꺼져 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“设置”中已关闭 Inaba Yoke 的通知。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「設定」中已關閉 Inaba Yoke 的通知。"
           }
         }
       }
@@ -25691,34 +25691,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在再次打開 Inaba Yoke 之前，此裝置不會收到通知。"
-          }
-        }
-      }
-    },
-    "This device was removed from the server's devices.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスはサーバーのデバイス一覧から削除されました。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 기기는 서버의 기기 목록에서 제거되었습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此设备已从服务器的设备列表中移除。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此裝置已從伺服器的裝置列表中移除。"
           }
         }
       }

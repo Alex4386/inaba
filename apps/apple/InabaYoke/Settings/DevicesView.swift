@@ -4,6 +4,8 @@ import SwiftUI
 /// Every device of the account that gets notifications: browsers and apps, to test or remove.
 struct DevicesView: View {
     @Environment(Session.self) private var session
+    @Environment(Pusher.self) private var pusher
+    @Environment(\.openURL) private var openURL
     @State private var devices: [Inaba_V1_PushDevice]?
     @State private var error = ""
     @State private var removing: Inaba_V1_PushDevice?
@@ -15,6 +17,31 @@ struct DevicesView: View {
 
     var body: some View {
         List {
+            Section {
+                Toggle("Get Notifications on This Device", isOn: Binding(get: { pusher.state == .on }, set: { on in
+                    Task {
+                        await pusher.turn(on: on)
+                        await load()
+                    }
+                }))
+                // Not where it cannot be: the server sends none, or Settings has them off for yoke.
+                .disabled(pusher.state == .notOffered || pusher.state == .denied || pusher.state == .unknown)
+                if pusher.state == .denied {
+                    Button("Turn On in Settings") {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                    }
+                } else if case .failed = pusher.state {
+                    Button("Try Again") { Task { await pusher.update(for: session.inaba) } }
+                }
+            } footer: {
+                switch pusher.state {
+                case .notOffered: Text("This server does not send notifications to the app. Its operator can turn them on (push.relay.enable).")
+                case .denied: Text("Notifications for Inaba Yoke are off in Settings.")
+                case .failed(let why): Text(verbatim: why)
+                case .on: Text("Sealed on the server so only this device can read them; the relay and Apple carry them unread.")
+                default: EmptyView()
+                }
+            }
             ForEach(devices ?? [], id: \.id) { d in
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
