@@ -65,7 +65,9 @@ const (
 )
 
 // AppID is inaba.app's bundle identifier, which an app build must have to replace it.
-const AppID = "me.alex4386.inaba"
+// shortcut: it was me.alex4386.inaba, and an app that old refuses a build with this one: it is
+// installed again by hand, once.
+const AppID = "me.alex4386.inaba.client"
 
 // Target is what an update replaces: the binary, or the app bundle.
 type Target struct {

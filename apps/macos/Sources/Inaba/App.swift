@@ -9,6 +9,7 @@ struct InabaApp: App {
     @State private var tools = Tools.shared
 
     init() {
+        Self.takeOverOldIdentity()
         // Signed in, the host starts with the app; signed out, it says so and waits.
         Task { @MainActor in Host.shared.start() }
     }
@@ -39,6 +40,20 @@ struct InabaApp: App {
         Settings {
             SettingsView().environment(host).environment(access).environment(tools)
         }
+    }
+}
+
+extension InabaApp {
+    /// The app was me.alex4386.inaba before it was me.alex4386.inaba.client: its settings are taken
+    /// over once, and the setup opens again, as macOS gives a new identity none of the old one's
+    /// Screen Recording and Accessibility.
+    static func takeOverOldIdentity() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "identity.migrated") else { return }
+        defaults.set(true, forKey: "identity.migrated")
+        guard let old = defaults.persistentDomain(forName: "me.alex4386.inaba"), !old.isEmpty else { return }
+        for (key, value) in old where defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+        Setup.done = false
     }
 }
 
