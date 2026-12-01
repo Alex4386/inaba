@@ -62,6 +62,8 @@ jobs:
     name: yoke to TestFlight
     if: github.ref_type == 'tag'
     runs-on: macos-26
+    # A signing step waiting on a prompt nobody answers would hold the runner for six hours.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -109,7 +111,9 @@ jobs:
           rm "$RUNNER_TEMP/dist.p12"
           if [ -n "$INSTALLER_P12" ]; then
             echo "$INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
-            security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/productbuild -T /usr/bin/codesign
+            # -A: any tool may use the key, in this keychain of the run's own. With productbuild and codesign only,
+            # the export's productbuild waited an hour on what looks like a prompt for the key, which no one sees here.
+            security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -A
             security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
             rm "$RUNNER_TEMP/installer.p12"
           fi
@@ -181,7 +185,19 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
+            # Given up after 20 minutes (perl's alarm, as macOS has no timeout), so a stuck export fails with its logs.
+            perl -e 'alarm shift; exec @ARGV' 1200 \
             xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/yoke-mac.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export-mac.plist" \
               -exportPath "$RUNNER_TEMP/export-mac" -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
           fi
           rm "$key"
+      # What the exports wrote on the way (xcodebuild leaves it in TMPDIR), for one that failed.
+      - name: distribution logs
+        if: failure()
+        run: mkdir -p "$RUNNER_TEMP/distribution" && cp -R "$TMPDIR"/*.xcdistributionlogs "$RUNNER_TEMP/distribution/" || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: yoke-distribution-logs
+          path: ${{ runner.temp }}/distribution
+          if-no-files-found: ignore
