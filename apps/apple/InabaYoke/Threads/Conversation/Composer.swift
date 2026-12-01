@@ -472,7 +472,7 @@ struct UsageMeter: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Context \(Int((share * 100).rounded()))% full"))
+            .accessibilityLabel(label(share: share, fullest: fullest))
             .popover(isPresented: $open) {
                 VStack(alignment: .leading, spacing: 8) {
                     if usage.size > 0 {
@@ -493,5 +493,13 @@ struct UsageMeter: View {
                 .presentationCompactAdaptation(.popover)
             }
         }
+    }
+
+    /// What the meter shows, said: the context when its size is known, and the limit drawn in red.
+    private func label(share: Double, fullest: Inaba_V1_UsageLimit?) -> Text {
+        let context = Text("Context \(Int((share * 100).rounded()))% full")
+        guard let l = fullest else { return context }
+        let limit = Text("\(l.name) limit \(Int((min(1, l.usedFraction) * 100).rounded()))% used")
+        return usage.size > 0 ? context + Text(verbatim: ", ") + limit : limit
     }
 }
