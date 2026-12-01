@@ -86,11 +86,20 @@ struct DesktopError: Error, CustomStringConvertible {
     init(_ d: String) { description = d }
 }
 
-final class Desktop: NSObject, SCStreamOutput {
+final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Frames made up here instead of captured, to measure the host's side alone.
     var synthetic = false
     private let lock = NSLock()
     private var streams: [CGDirectDisplayID: SCStream] = [:]
+    /// What the host asked of each display it captures, to start it again when macOS ends it.
+    private var wanted: [CGDirectDisplayID: Inaba_V1_DesktopCaptureStart] = [:]
+
+    override init() {
+        super.init()
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: nil) { [weak self] _ in
+            self?.restartAll()
+        }
+    }
     private let queue = DispatchQueue(label: "inaba.capture", qos: .userInteractive)
 
     func handle(call: UInt64, op: Int32, request: Data) {
@@ -140,38 +149,88 @@ final class Desktop: NSObject, SCStreamOutput {
     private func start(_ call: UInt64, _ req: Inaba_V1_DesktopCaptureStart) {
         let id = req.displayID
         guard let d = displays().first(where: { $0.id == id }) else { return reply(call, error: "no display \(id)") }
-        let fps = max(1, min(Int(req.maxFps == 0 ? 30 : req.maxFps), 120))
-        let (width, height) = scaled(d, Int(req.maxDimension))
         if synthetic {
-            startSynthetic(id, width, height, fps)
+            let (width, height) = scaled(d, Int(req.maxDimension))
+            startSynthetic(id, width, height, max(1, min(Int(req.maxFps == 0 ? 30 : req.maxFps), 120)))
             return reply(call)
         }
+        lock.withLock { wanted[id] = req }
         Task {
             do {
-                let config = SCStreamConfiguration()
-                config.width = width
-                config.height = height
-                config.pixelFormat = kCVPixelFormatType_32BGRA
-                config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(fps))
-                config.showsCursor = req.showCursor
-                config.queueDepth = 4
-                let stream = SCStream(filter: try await filter(for: id), configuration: config, delegate: nil)
-                try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-                try await stream.startCapture()
-                lock.withLock { streams[id] = stream }
+                try await open(req)
                 reply(call)
             } catch {
+                lock.withLock { wanted[id] = nil }
                 reply(call, error: "\(error.localizedDescription)")
             }
         }
     }
 
+    /// Starts the display's stream as the host asked, in place of any it had.
+    private func open(_ req: Inaba_V1_DesktopCaptureStart) async throws {
+        let id = req.displayID
+        guard let d = displays().first(where: { $0.id == id }) else { throw DesktopError("no display \(id)") }
+        let config = SCStreamConfiguration()
+        (config.width, config.height) = scaled(d, Int(req.maxDimension))
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, min(Int(req.maxFps == 0 ? 30 : req.maxFps), 120))))
+        config.showsCursor = req.showCursor
+        config.queueDepth = 4
+        let stream = SCStream(filter: try await filter(for: id), configuration: config, delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        try await stream.startCapture()
+        let (keep, old) = lock.withLock { () -> (Bool, SCStream?) in
+            guard wanted[id] != nil else { return (false, nil) }
+            defer { streams[id] = stream }
+            return (true, streams[id])
+        }
+        if let old { try? await old.stopCapture() }
+        if !keep { try? await stream.stopCapture() } // stopped while it started
+    }
+
     func stop(_ id: CGDirectDisplayID) {
         lock.lock()
+        wanted[id] = nil
         let stream = streams.removeValue(forKey: id), synthetic = synthetics.removeValue(forKey: id)
         lock.unlock()
         synthetic?.cancel()
         if let stream { Task { try? await stream.stopCapture() } }
+    }
+
+    /// macOS ends a stream on its own, when the screen locks or the display sleeps or changes,
+    /// and says so only here: the host still wants its frames, so it starts again.
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        let id = lock.withLock { () -> CGDirectDisplayID? in
+            guard let id = streams.first(where: { $0.value === stream })?.key else { return nil }
+            streams[id] = nil
+            return id
+        }
+        if let id { revive(id) }
+    }
+
+    /// Tries to start the display's stream every few seconds while the host wants it and it has none:
+    /// while the screen is locked, it cannot.
+    private func revive(_ id: CGDirectDisplayID) {
+        Task {
+            while let req = lock.withLock({ wanted[id] }), lock.withLock({ streams[id] }) == nil {
+                if (try? await open(req)) != nil { return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    /// Unlocked, every stream starts afresh: one macOS kept may give no frames after the lock.
+    private func restartAll() {
+        let old = lock.withLock { () -> [CGDirectDisplayID: SCStream] in
+            defer { streams = [:] }
+            return streams
+        }
+        for (id, stream) in old {
+            Task {
+                try? await stream.stopCapture()
+                revive(id)
+            }
+        }
     }
 
     // Called on the capture queue, a thread of GCD's, for each frame.
