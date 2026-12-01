@@ -303,13 +303,13 @@ struct Composer: View {
 
     private func sendButton(over: Bool, empty: Bool) -> some View {
         // Messages' send: an arrow in a circle of tinted glass.
-        Button { send(interrupt: false, takePrediction: true) } label: {
-            Image(systemName: "arrow.up").fontWeight(.semibold)
+        Button(over ? "Message Too Long" : conversation.busy ? "Add to Queue" : "Send", systemImage: "arrow.up") {
+            send(interrupt: false, takePrediction: true)
         }
+        .labelStyle(.iconOnly)
         .prominentGlassButton()
         .buttonBorderShape(.circle)
         .disabled(over || empty || reading > 0)
-        .accessibilityLabel(over ? Text("Message Too Long") : conversation.busy ? Text("Add to Queue") : Text("Send"))
         .contextMenu {
             if conversation.busy {
                 Button("Send Now (Stops the Running Turn)", systemImage: "bolt") { send(interrupt: true, takePrediction: false) }
@@ -318,19 +318,13 @@ struct Composer: View {
     }
 
     private var stopButton: some View {
-        Button {
+        Button(stopping ? "Force Stop" : "Stop", systemImage: stopping ? "xmark.octagon.fill" : "stop.fill", role: .destructive) {
             if stopping { forcing = true } else { stop(force: false) }
-        } label: {
-            if requesting {
-                ProgressView()
-            } else {
-                Image(systemName: stopping ? "xmark.octagon.fill" : "stop.fill").foregroundStyle(.red)
-            }
         }
+        .labelStyle(.iconOnly)
         .glassButton()
         .buttonBorderShape(.circle)
         .disabled(requesting)
-        .accessibilityLabel(stopping ? Text("Force Stop") : Text("Stop"))
     }
 
     private func stop(force: Bool) {

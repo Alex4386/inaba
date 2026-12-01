@@ -25,7 +25,9 @@ struct OptionGroups {
     }
 }
 
-/// The model and the agent's settings, by the send button, where the eye ends up before sending.
+/// The model and the agent's settings, by the send button, where the eye ends up before sending: the system's
+/// pull-down menu (a pop-up button on the Mac) with the model and its effort to pick at once, and the sheet with
+/// the rest (searching models, favorites, switches, the mode, the provider) one item down.
 struct OptionsButton: View {
     @Environment(Conversation.self) private var conversation
 
@@ -34,14 +36,24 @@ struct OptionsButton: View {
         let current = groups.model.flatMap { m in m.choices.first { $0.value == m.value }?.name ?? m.value }
         let effort = groups.effort.flatMap { e in e.value == "default" ? nil : e.choices.first { $0.value == e.value }?.name }
         if groups.model != nil || !conversation.options.isEmpty || conversation.providers.count > 1 {
-            Button { conversation.showingOptions = true } label: {
-                HStack(spacing: 4) {
-                    if !conversation.pendingOptions.isEmpty || conversation.switchingProvider != nil { ProgressView().controlSize(.mini) }
-                    Text(verbatim: current ?? conversation.providerName(conversation.thread.provider)).lineLimit(1)
-                    if let effort { Text(verbatim: effort).foregroundStyle(.secondary).lineLimit(1) }
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            Menu {
+                ForEach([groups.model, groups.effort].compactMap { $0 }, id: \.id) { o in
+                    Picker(selection: Binding(get: { o.value }, set: { conversation.pick(o.id, $0) })) {
+                        ForEach(o.choices, id: \.value) { c in Text(verbatim: c.name).tag(c.value) }
+                    } label: {
+                        Text(verbatim: o.name)
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(conversation.pendingOptions[o.id] != nil)
                 }
-                .font(.caption)
+                Divider()
+                Button("All Options…", systemImage: "slider.horizontal.3") { conversation.showingOptions = true }
+            } label: {
+                if !conversation.pendingOptions.isEmpty || conversation.switchingProvider != nil {
+                    ProgressView()
+                } else {
+                    Text(verbatim: [current ?? conversation.providerName(conversation.thread.provider), effort].compactMap { $0 }.joined(separator: " · "))
+                }
             }
             .glassButton()
             .buttonBorderShape(.capsule)
