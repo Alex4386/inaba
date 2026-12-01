@@ -10,6 +10,8 @@ struct RootView: View {
     @EnvironmentObject private var scene: SceneDelegate
     @SceneStorage("host") private var hostID = ""
     @SceneStorage("thread") private var threadID = ""
+    /// Whose host and thread those are: another account, or server, signed in since starts this window afresh.
+    @SceneStorage("user") private var userKey = ""
     /// This window, to the server's presence: one person in two windows is in two places.
     @SceneStorage("client") private var clientID = ""
     @State private var host: Inaba_V1_Host?
@@ -66,6 +68,12 @@ struct RootView: View {
             reload += 1
         }
         .environment(\.openThread) { host, thread in open(host: host, thread: thread) }
+        .onChange(of: session.user?.id, initial: true) { _, id in
+            guard let id, let server = session.inaba?.server.absoluteString else { return }
+            let key = "\(server) \(id)"
+            if !userKey.isEmpty, userKey != key { (hostID, threadID) = ("", "") }
+            userKey = key
+        }
         .onChange(of: hostID, initial: true) { old, new in
             // Another host: its own threads, none picked yet unless a link asked for one.
             if old != new {
