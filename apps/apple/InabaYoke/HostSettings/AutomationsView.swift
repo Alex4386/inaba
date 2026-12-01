@@ -378,19 +378,17 @@ private struct AutomationEditor: View {
                     DatePicker("At", selection: $at, displayedComponents: .hourAndMinute)
                     HStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { i in
-                            let on = days.contains(UInt32(i))
-                            Button {
-                                if on { days.remove(UInt32(i)) } else { days.insert(UInt32(i)) }
-                            } label: {
-                                Text(AutomationSchedule.weekdays[i]).font(.caption.weight(.semibold))
-                                    .frame(maxWidth: .infinity, minHeight: 32)
-                                    .background(on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: .capsule)
-                                    .foregroundStyle(on ? .white : .primary)
+                            Toggle(isOn: Binding(
+                                get: { days.contains(UInt32(i)) },
+                                set: { if $0 { days.insert(UInt32(i)) } else { days.remove(UInt32(i)) } }
+                            )) {
+                                Text(AutomationSchedule.weekdays[i]).font(.caption.weight(.semibold)).frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(on ? .isSelected : [])
+                            .toggleStyle(.button)
                         }
                     }
+                    // A bordered style keeps each day its own button; plain buttons in a form row all fire on one tap.
+                    .buttonStyle(.bordered)
                 case .once:
                     DatePicker("At", selection: $once, in: Date.now...)
                 case .hand:
