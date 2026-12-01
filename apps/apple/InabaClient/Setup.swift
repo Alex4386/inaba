@@ -120,7 +120,7 @@ struct SetupView: View {
             header("Connect to your server", "This Mac signs in to your inaba server. You approve it there, in the browser.")
             Panel {
                 PanelRow(symbol: "server.rack", title: "Server", subtitle: "Where you open inaba.") {
-                    TextField("Server", text: $server, prompt: Text("https://inaba.example.com"))
+                    TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
                         .textFieldStyle(.roundedBorder).labelsHidden().frame(width: 240)
                         .disabled(host.login != nil)
                         .onChange(of: server) { host.serverURL = server }
@@ -145,7 +145,10 @@ struct SetupView: View {
                     }
                 }
             }
-            hint("Your server's address is the one you open inaba at.")
+            if host.login == nil {
+                Link("Don't have one? Set up inaba-server", destination: URL(string: "https://github.com/Alex4386/inaba#try-it")!)
+                    .font(.caption)
+            }
         }
     }
 
