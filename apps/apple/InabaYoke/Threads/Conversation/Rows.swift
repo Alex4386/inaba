@@ -261,8 +261,10 @@ struct PermissionCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if permission.options.count <= 2 {
-                HStack {
-                    ForEach(permission.options, id: \.id) { o in button(o) }
+                // Stacked when side by side would cut their names short, as at large text sizes.
+                ViewThatFits {
+                    HStack { ForEach(permission.options, id: \.id) { o in button(o) } }
+                    VStack(alignment: .leading) { ForEach(permission.options, id: \.id) { o in button(o) } }
                 }
             } else {
                 Button("Answer…") { choosing = true }

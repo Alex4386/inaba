@@ -19,24 +19,16 @@ struct FormCard: View {
             if let answer = form.answer {
                 answered(answer)
             } else if let url = form.url {
-                HStack {
-                    if let web = FormSchema.webURL(url) {
-                        Button {
-                            openURL(web)
-                            send("accept")
-                        } label: {
-                            Label("Open \(web.host() ?? url)", systemImage: "arrow.up.forward.square")
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    Button("Skip") { send("decline") }.buttonStyle(.bordered)
+                // Stacked when side by side would cut the names short, as at large text sizes.
+                ViewThatFits {
+                    HStack { urlButtons(url) }
+                    VStack(alignment: .leading) { urlButtons(url) }
                 }
                 .disabled(sending != nil)
             } else {
-                HStack {
-                    Button("Answer…") { filling = true }.buttonStyle(.borderedProminent)
-                    Button("Skip") { send("decline") }.buttonStyle(.bordered)
-                    if sending != nil { ProgressView() }
+                ViewThatFits {
+                    HStack { answerButtons }
+                    VStack(alignment: .leading) { answerButtons }
                 }
                 .disabled(sending != nil)
             }
@@ -47,6 +39,25 @@ struct FormCard: View {
         .sheet(isPresented: $filling) {
             FormSheet(form: form) { content in send("accept", content) }
         }
+    }
+
+    @ViewBuilder private func urlButtons(_ url: String) -> some View {
+        if let web = FormSchema.webURL(url) {
+            Button {
+                openURL(web)
+                send("accept")
+            } label: {
+                Label("Open \(web.host() ?? url)", systemImage: "arrow.up.forward.square")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        Button("Skip") { send("decline") }.buttonStyle(.bordered)
+    }
+
+    @ViewBuilder private var answerButtons: some View {
+        Button("Answer…") { filling = true }.buttonStyle(.borderedProminent)
+        Button("Skip") { send("decline") }.buttonStyle(.bordered)
+        if sending != nil { ProgressView() }
     }
 
     @ViewBuilder private func answered(_ answer: String) -> some View {
