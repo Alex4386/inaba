@@ -150,6 +150,7 @@ struct QueueEditSheet: View {
                 }
             }
         }
+        .problemAlert(conversation)
         .onAppear {
             text = queued.text
             kept = Array(queued.attachments.indices)

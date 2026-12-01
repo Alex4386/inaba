@@ -20,6 +20,18 @@ extension EnvironmentValues {
     @Entry var openPanel = OpenPanel()
 }
 
+extension View {
+    /// What went wrong with something done in the thread. Each sheet over the screen carries it too, as an alert
+    /// cannot show from under a sheet.
+    func problemAlert(_ conversation: Conversation) -> some View {
+        alert("Something Went Wrong", isPresented: Binding(get: { conversation.problem != nil }, set: { if !$0 { conversation.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: conversation.problem ?? "")
+        }
+    }
+}
+
 /// The open thread's screen: its header, the conversation and the composer, and what opens from them.
 struct ConversationScreen: View {
     @Bindable var conversation: Conversation
@@ -59,15 +71,12 @@ struct ConversationScreen: View {
                             ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
                         }
                 }
+                .problemAlert(conversation)
                 .inspectorColumnWidth(min: 320, ideal: 440)
             }
             .sheet(isPresented: $settings) { ThreadSettingsView() }
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
-            .alert("Something Went Wrong", isPresented: Binding(get: { conversation.problem != nil }, set: { if !$0 { conversation.problem = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: conversation.problem ?? "")
-            }
+            .problemAlert(conversation)
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,
                                     rename: { _, title in Task { await conversation.rename(title) } },
                                     end: { _ in Task { await conversation.end() } }))

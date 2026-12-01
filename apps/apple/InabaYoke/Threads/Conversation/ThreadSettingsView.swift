@@ -61,6 +61,7 @@ struct ThreadSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .problemAlert(conversation)
         .task {
             var req = Inaba_V1_GetThreadRequest()
             req.threadID = conversation.id

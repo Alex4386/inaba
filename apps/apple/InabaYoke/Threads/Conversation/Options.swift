@@ -95,6 +95,7 @@ struct OptionsSheet: View {
                 }
             }
         }
+        .problemAlert(conversation)
         .presentationDetents([.medium, .large])
     }
 
