@@ -29,6 +29,8 @@ struct SettingsView: View {
 enum SettingsTab: String {
     case account, general, agents, modules, developers
     static let key = "settings.tab"
+    /// The module the Modules tab shows, by name.
+    static let moduleKey = "settings.module"
 }
 
 // MARK: - The host's own settings, through its API
@@ -522,32 +524,67 @@ struct AgentEditor: View {
 
 // MARK: - Modules
 
-/// A section per module: its switch, then what it has to set while it is on. Its own settings are
-/// smaller switches, under it, as the HIG has a grouped form's subordinate settings.
+/// The modules in a list, as Safari's Settings lists its extensions; the one picked shows on the right: its
+/// switch, then what it has to set while it is on, as smaller switches under it, as the HIG has a grouped
+/// form's subordinate settings.
 struct ModulesSettings: View {
+    @Environment(Host.self) private var host
     @Environment(HostSettings.self) private var settings
     @Environment(Access.self) private var access
+    @AppStorage(SettingsTab.moduleKey) private var selected = ""
     @State private var resetting: String?
 
     var body: some View {
+        if host.status.state != .running || settings.modules.isEmpty {
+            HostForm { EmptyView() }
+        } else {
+            HStack(spacing: 0) {
+                List(settings.modules, id: \.name, selection: Binding(get: { current?.name }, set: { selected = $0 ?? "" })) { m in
+                    Label {
+                        Text(m.title.isEmpty ? m.name : m.title)
+                        Text(m.enabled ? "On" : "Off").font(.caption).foregroundStyle(.secondary)
+                    } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
+                }
+                .listStyle(.sidebar)
+                .frame(width: 200)
+                Divider()
+                if let m = current { detail(m) }
+            }
+            .frame(minHeight: 420, idealHeight: 560)
+            .confirmationDialog("Reset the profile \(resetting ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } })) {
+                Button("Reset", role: .destructive) { if let n = resetting { Task { await settings.resetProfile(n) } } }
+            } message: {
+                Text("Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.")
+            }
+        }
+    }
+
+    /// The module picked, or the first while none is (or the one picked is gone).
+    private var current: Inaba_V1_Module? {
+        settings.modules.first { $0.name == selected } ?? settings.modules.first
+    }
+
+    private func detail(_ m: Inaba_V1_Module) -> some View {
         HostForm {
-            ForEach(settings.modules, id: \.name) { m in
-                Section {
-                    Toggle(isOn: Binding(get: { m.enabled }, set: { on in Task {
-                        await settings.setModule(m.name, on)
-                        // Turning the desktop on is the owner's yes: macOS's own prompt follows, for the first permission still missing.
-                        if m.name == "desktop", settings.on("desktop") {
-                            if !access.capture { access.askCapture() } else if !access.input { access.askInput() }
-                        }
-                    } })) {
-                        Label {
-                            Text(m.title.isEmpty ? m.name : m.title)
-                            Text(m.error.isEmpty ? m.description_p : m.error).foregroundStyle(m.error.isEmpty ? Color.secondary : Color.red)
-                        } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
+            Section {
+                Toggle(isOn: Binding(get: { m.enabled }, set: { on in Task {
+                    await settings.setModule(m.name, on)
+                    // Turning the desktop on is the owner's yes: macOS's own prompt follows, for the first permission still missing.
+                    if m.name == "desktop", settings.on("desktop") {
+                        if !access.capture { access.askCapture() } else if !access.input { access.askInput() }
                     }
-                    if m.enabled { options(m.name) }
+                } })) {
+                    Label {
+                        Text(m.title.isEmpty ? m.name : m.title)
+                        Text(m.error.isEmpty ? m.description_p : m.error).foregroundStyle(m.error.isEmpty ? Color.secondary : Color.red)
+                    } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
+                }
+            }
+            if m.enabled {
+                Section {
+                    options(m.name)
                 } footer: {
-                    if m.name == "desktop", m.enabled {
+                    if m.name == "desktop" {
                         HStack(alignment: .firstTextBaseline) {
                             Text(access.capture ? "Allowed but still off here? Remove Inaba in System Settings with −, and allow it again."
                                                 : "macOS applies Screen & System Audio Recording once Inaba starts again.")
@@ -557,11 +594,6 @@ struct ModulesSettings: View {
                     }
                 }
             }
-        }
-        .confirmationDialog("Reset the profile \(resetting ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } })) {
-            Button("Reset", role: .destructive) { if let n = resetting { Task { await settings.resetProfile(n) } } }
-        } message: {
-            Text("Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.")
         }
     }
 

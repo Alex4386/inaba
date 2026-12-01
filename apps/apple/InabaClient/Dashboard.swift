@@ -11,6 +11,7 @@ struct DashboardView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @AppStorage(SettingsTab.key) private var settingsTab = SettingsTab.account
+    @AppStorage(SettingsTab.moduleKey) private var settingsModule = ""
 
     var body: some View {
         HSplitView {
@@ -63,9 +64,9 @@ struct DashboardView: View {
                     Panel {
                         // The desktop's two permissions matter only while its module is on.
                         if host.desktopWanted {
-                            row("Screen & System Audio Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed", tab: .modules)
+                            row("Screen & System Audio Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed", tab: .modules, module: "desktop")
                             PanelDivider()
-                            row(LocalizedStringKey(Access.inputPane), "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed", tab: .modules)
+                            row(LocalizedStringKey(Access.inputPane), "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed", tab: .modules, module: "desktop")
                             PanelDivider()
                         }
                         row("Full Disk Access", "internaldrive", access.disk, on: "Allowed", off: "Optional", optional: true, tab: .general)
@@ -80,9 +81,10 @@ struct DashboardView: View {
     }
 
     /// One thing the host relies on; each opens Settings on the tab where it is set.
-    private func row(_ title: LocalizedStringKey, _ symbol: String, _ ok: Bool, on: LocalizedStringKey, off: LocalizedStringKey, optional: Bool = false, tab: SettingsTab) -> some View {
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ ok: Bool, on: LocalizedStringKey, off: LocalizedStringKey, optional: Bool = false, tab: SettingsTab, module: String? = nil) -> some View {
         Button {
             settingsTab = tab
+            if let module { settingsModule = module }
             openSettings()
         } label: {
             PanelRow(symbol: symbol, title: title, subtitle: nil, tint: ok ? .green : .secondary) {
