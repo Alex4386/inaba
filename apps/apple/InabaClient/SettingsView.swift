@@ -872,6 +872,8 @@ private struct Updates: View {
     @State private var found: Inaba_V1_CheckUpgradeResponse?
     @State private var said = ""
     @State private var busy = false
+    @State private var askGh = false
+    @State private var upgrading = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -883,13 +885,29 @@ private struct Updates: View {
                 }
                 .fixedSize()
                 if let found, found.available {
-                    Button("Update to \(found.latest)") { run(upgrade: true) }.buttonStyle(.borderedProminent)
+                    Button("Update to \(found.latest)…") { upgrading = true }.buttonStyle(.borderedProminent)
                 } else {
-                    Button("Check for Updates") { run(upgrade: false) }
+                    Button(channel == "nightly" ? "Check for Updates…" : "Check for Updates") {
+                        if channel == "nightly" { askGh = true } else { run(upgrade: false) }
+                    }
                 }
             }
             .disabled(busy || !host.running)
             Text(busy ? "Working…" : said).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        // Lending the user's own GitHub sign-in is asked each time, as the web asks it.
+        .confirmationDialog("Fetch nightly builds with gh?", isPresented: $askGh) {
+            Button("Use gh") { run(upgrade: false) }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Nightly builds are GitHub Actions artifacts: the host fetches them with the gh CLI, as the GitHub account signed in to it there.")
+        }
+        // Updating restarts the host, which ends other people's turns.
+        .confirmationDialog("Update \(host.status.hostName.isEmpty ? "this Mac" : host.status.hostName)?", isPresented: $upgrading) {
+            Button("Update") { run(upgrade: true) }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("It fetches the newest \(channelName) build and restarts onto it. Turns that are running on it will end, for everyone using it. If it runs that build already, nothing happens.")
         }
         // The host says which channel it runs, as the web reads it; one too old to say is offered releases.
         .task(id: host.status.state == .running) {
@@ -900,10 +918,18 @@ private struct Updates: View {
         .onChange(of: channel) { found = nil; said = "" }
     }
 
+    private var channelName: String {
+        switch channel {
+        case "nightly": "Nightly"
+        case "pre-release": "Pre-release"
+        default: "Release"
+        }
+    }
+
     private func run(upgrade: Bool) {
         var req = Inaba_V1_UpgradeHostRequest()
         req.channel = channel
-        // Nightlies are Actions artifacts, fetched with the gh CLI signed in on this Mac.
+        // A nightly update follows a check the user let gh do: a new channel needs a new check.
         req.useGh = channel == "nightly"
         busy = true
         Task {
