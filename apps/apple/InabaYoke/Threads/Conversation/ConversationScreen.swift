@@ -75,6 +75,8 @@ struct ConversationScreen: View {
                 .inspectorColumnWidth(min: 320, ideal: 440)
             }
             .sheet(isPresented: $settings) { ThreadSettingsView() }
+            // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
+            .sheet(isPresented: $conversation.showingOptions) { OptionsSheet() }
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
             .problemAlert(conversation)
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,

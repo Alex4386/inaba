@@ -29,7 +29,6 @@ struct OptionsButton: View {
     @Environment(Conversation.self) private var conversation
 
     var body: some View {
-        @Bindable var conversation = conversation
         let groups = OptionGroups(conversation.options)
         let current = groups.model.flatMap { m in m.choices.first { $0.value == m.value }?.name ?? m.value }
         let effort = groups.effort.flatMap { e in e.value == "default" ? nil : e.choices.first { $0.value == e.value }?.name }
@@ -48,7 +47,6 @@ struct OptionsButton: View {
             .controlSize(.small)
             .accessibilityLabel(Text("Model and Options"))
             .accessibilityValue(Text(verbatim: [current, effort].compactMap { $0 }.joined(separator: ", ")))
-            .sheet(isPresented: $conversation.showingOptions) { OptionsSheet() }
         }
     }
 }
