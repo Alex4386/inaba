@@ -525,7 +525,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "허용했는데도 여기서 꺼져 있나요? 시스템 설정에서 −로 Inaba를 제거한 다음 다시 허용하십시오."
+            "value": "허용했는데도 여기서 꺼져 있나요? 시스템 설정에서 −로 Inaba를 제거한 다음 다시 허용하세요."
           }
         },
         "zh-Hans": {
@@ -640,7 +640,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac의 다른 inaba(예: CLI)가 이 호스트를 실행하고 있습니다. 그곳에서 inaba login으로 로그인하십시오."
+            "value": "이 Mac의 다른 inaba(예: CLI)가 이 호스트를 실행하고 있습니다. 그곳에서 inaba login으로 로그인하세요."
           }
         },
         "zh-Hans": {
@@ -920,7 +920,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "열린 페이지의 코드와 같은지 확인하십시오."
+            "value": "열린 페이지의 코드와 같은지 확인하세요."
           }
         },
         "zh-Hans": {
@@ -2046,7 +2046,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 버전에서 Inaba의 식별 정보가 바뀌었습니다. 켜 두었었다면 다시 켜십시오."
+            "value": "이 버전에서 Inaba의 식별 정보가 바뀌었습니다. 켜 두었었다면 다시 켜세요."
           }
         },
         "zh-Hans": {
@@ -2578,7 +2578,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "먼저 Inaba를 응용 프로그램 폴더로 옮기십시오. macOS가 임시 사본에서 실행하고 있어 링크가 끊어집니다."
+            "value": "먼저 Inaba를 응용 프로그램 폴더로 옮기세요. macOS가 임시 사본에서 실행하고 있어 링크가 끊어집니다."
           }
         },
         "zh-Hans": {
@@ -3953,7 +3953,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "설치한 것을 사용하려면 호스트를 다시 시작하십시오."
+            "value": "설치한 것을 사용하려면 호스트를 다시 시작하세요."
           }
         },
         "zh-Hans": {
@@ -4093,7 +4093,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac에서 코딩 에이전트를 실행하고 브라우저, 휴대폰, 다른 Mac 등 어디서나 사용하십시오."
+            "value": "이 Mac에서 코딩 에이전트를 실행하고 브라우저, 휴대폰, 다른 Mac 등 어디서나 사용하세요."
           }
         },
         "zh-Hans": {
@@ -4597,7 +4597,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac을 연결하려면 로그인하십시오"
+            "value": "이 Mac을 연결하려면 로그인하세요"
           }
         },
         "zh-Hans": {
@@ -5241,7 +5241,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그인이 만료되었습니다. 다시 로그인하십시오."
+            "value": "로그인이 만료되었습니다. 다시 로그인하세요."
           }
         },
         "zh-Hans": {
@@ -5297,7 +5297,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 Mac이 inaba 서버에 로그인합니다. 브라우저에서 승인하십시오."
+            "value": "이 Mac이 inaba 서버에 로그인합니다. 브라우저에서 승인하세요."
           }
         },
         "zh-Hans": {
