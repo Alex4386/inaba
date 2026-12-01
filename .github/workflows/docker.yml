@@ -2,11 +2,11 @@ name: Docker
 
 # Publishes both images to GHCR: inaba-server (the server) and inaba (a host).
 # Every push to main is tagged :main and :sha-…; each v* tag gets its version and :latest.
+# No manual run: it would publish images from any branch picked.
 on:
   push:
     branches: [main]
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read

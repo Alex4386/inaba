@@ -2,10 +2,10 @@ name: Nightly
 
 # Builds main on every push. The archives stay on the run as artifacts; nothing is
 # released. A newer push cancels the build still running for an older one.
+# No manual run: it would run, with the signing secrets, on any branch picked.
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
