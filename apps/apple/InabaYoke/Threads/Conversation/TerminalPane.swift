@@ -122,7 +122,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
             var ended = false
             var cancel: () -> Void = {}
             do {
-                let stream = try io.attach(now.cols, now.rows)
+                // A watcher attaches with no size (0 by 0), so the process keeps the driver's.
+                let stream = try watching ? io.attach(0, 0) : io.attach(now.cols, now.rows)
                 cancel = stream.cancel
                 for await chunk in stream.chunks {
                     switch chunk {
