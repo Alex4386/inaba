@@ -30,7 +30,7 @@ final class Session {
         }
         if let url = URL(string: lastServer), let token = Keychain.token(for: lastServer) {
             // Shown signed in at once; who it is comes when the server answers.
-            inaba = Inaba(server: url, token: token, tokenID: tokenID)
+            inaba = watched(Inaba(server: url, token: token, tokenID: tokenID))
             Task { await refreshUser() }
         }
     }
@@ -84,12 +84,23 @@ final class Session {
             throw SignInError.notKept
         }
         (lastServer, tokenID) = (server, inaba.tokenID)
-        (self.inaba, self.user) = (inaba, user)
+        (self.inaba, self.user) = (watched(inaba), user)
     }
+
+    /// The sign-in, with any call the server refuses asking it who the token is: one stray refusal
+    /// does not sign out a token that still works.
+    private func watched(_ inaba: Inaba) -> Inaba {
+        inaba.onUnauthenticated { [weak self] in Task { @MainActor in await self?.refreshUser() } }
+    }
+
+    /// Asking who the token is, so a burst of refusals asks once.
+    private var checking = false
 
     /// Who the token is; one the server no longer knows (revoked, or expired) signs out.
     func refreshUser() async {
-        guard let inaba else { return }
+        guard let inaba, !checking else { return }
+        checking = true
+        defer { checking = false }
         let res = await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest())
         // Signed in again, or out, in the meantime: this answer is about a token no longer used.
         guard self.inaba?.token == inaba.token else { return }

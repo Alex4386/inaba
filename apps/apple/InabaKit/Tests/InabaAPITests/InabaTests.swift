@@ -12,6 +12,22 @@ final class InabaTests: XCTestCase {
         XCTAssertEqual(out.url, r.url)
     }
 
+    func testARefusedTokenIsToldFromUnaryCallsAndStreams() {
+        let told = Counter()
+        let b = Bearer(token: "s3cret") { told.add() }
+        let refused = ConnectError(code: .unauthenticated, message: "no")
+        b.handleUnaryResponse(ResponseMessage<Inaba_V1_User>(code: .unauthenticated, result: .failure(refused))) { _ in }
+        XCTAssertEqual(told.n, 1)
+        b.handleStreamResult(StreamResult<Inaba_V1_User>.complete(code: .unauthenticated, error: refused, trailers: nil)) { _ in }
+        XCTAssertEqual(told.n, 2)
+        // Anything else is not about the token.
+        b.handleUnaryResponse(ResponseMessage<Inaba_V1_User>(code: .permissionDenied, result: .failure(ConnectError(code: .permissionDenied, message: nil)))) { _ in }
+        b.handleUnaryResponse(ResponseMessage<Inaba_V1_User>(result: .success(Inaba_V1_User()))) { _ in }
+        b.handleStreamResult(StreamResult<Inaba_V1_User>.complete(code: .unavailable, error: nil, trailers: nil)) { _ in }
+        b.handleStreamResult(StreamResult<Inaba_V1_User>.message(Inaba_V1_User())) { _ in }
+        XCTAssertEqual(told.n, 2)
+    }
+
     func testAHostIsReachedUnderTheServersOwnPath() {
         XCTAssertEqual(Inaba(server: URL(string: "https://example.com")!, token: nil).hostURL("h1").absoluteString, "https://example.com/hosts/h1")
         XCTAssertEqual(Inaba(server: URL(string: "https://example.com/inaba/")!, token: nil).hostURL("h1").absoluteString, "https://example.com/inaba/hosts/h1")
@@ -62,4 +78,11 @@ final class ServerAddressTests: XCTestCase {
             XCTAssertNil(Inaba.serverURL(bad), bad)
         }
     }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var n: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
 }

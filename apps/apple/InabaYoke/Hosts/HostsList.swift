@@ -148,7 +148,6 @@ struct HostsList: View {
             if now != selected { selected = now }
         case .failure(let e):
             error = Problem.describe(e)
-            if e.code == .unauthenticated { await session.refreshUser() }
         }
     }
 }

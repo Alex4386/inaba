@@ -13,17 +13,25 @@ public struct Inaba: Sendable {
     public let token: String?
     /// The token's id when signing in made it, so signing out can revoke it; nil for one made in the web UI.
     public let tokenID: String?
+    /// Called when any call, unary or streamed, is answered `unauthenticated`: the token may be gone.
+    public let onUnauthenticated: (@Sendable () -> Void)?
     let http: HTTPClientInterface
 
     /// - parameter server: the address the web UI opens at, without /ui.
     /// - parameter token: an API token's secret; nil before signing in.
-    public init(server: URL, token: String?, tokenID: String? = nil) {
+    /// - parameter onUnauthenticated: told each time the server refuses the token, from any call.
+    public init(server: URL, token: String?, tokenID: String? = nil, onUnauthenticated: (@Sendable () -> Void)? = nil) {
         // Ephemeral: no cookie is kept on disk; the token is the only credential, and the caller keeps it.
-        self.init(server: server, token: token, tokenID: tokenID, http: URLSessionHTTPClient(configuration: .ephemeral))
+        self.init(server: server, token: token, tokenID: tokenID, onUnauthenticated: onUnauthenticated, http: URLSessionHTTPClient(configuration: .ephemeral))
     }
 
-    init(server: URL, token: String?, tokenID: String? = nil, http: HTTPClientInterface) {
-        (self.server, self.token, self.tokenID, self.http) = (server, token, tokenID, http)
+    init(server: URL, token: String?, tokenID: String? = nil, onUnauthenticated: (@Sendable () -> Void)? = nil, http: HTTPClientInterface) {
+        (self.server, self.token, self.tokenID, self.onUnauthenticated, self.http) = (server, token, tokenID, onUnauthenticated, http)
+    }
+
+    /// The same sign-in, telling onUnauthenticated when the server refuses its token.
+    public func onUnauthenticated(_ f: @escaping @Sendable () -> Void) -> Inaba {
+        Inaba(server: server, token: token, tokenID: tokenID, onUnauthenticated: f, http: http)
     }
 
     /// The server's address from what was typed or pasted, as the CLI and the Mac app sign in with it
@@ -44,7 +52,7 @@ public struct Inaba: Sendable {
     /// The services at base: binary, as the web UI calls hosts, with the token on every call.
     func client(_ base: URL) -> ProtocolClient {
         var interceptors: [InterceptorFactory] = []
-        if let token { interceptors.append(.init { _ in Bearer(token: token) }) }
+        if let token { interceptors.append(.init { [onUnauthenticated] _ in Bearer(token: token, onUnauthenticated: onUnauthenticated) }) }
         return ProtocolClient(httpClient: http, config: ProtocolClientConfig(
             host: base.absoluteString, networkProtocol: .connect, codec: ProtoCodec(), interceptors: interceptors))
     }
@@ -172,10 +180,11 @@ public struct InabaHost: Sendable {
     public var housekeeping: Inaba_V1_HousekeepingServiceClient { .init(client: client) }
 }
 
-/// The API token on every call, unary or streamed.
+/// The API token on every call, unary or streamed, and a word to onUnauthenticated when the server refuses it.
 final class Bearer: UnaryInterceptor, StreamInterceptor, @unchecked Sendable {
     let token: String
-    init(token: String) { self.token = token }
+    let onUnauthenticated: (@Sendable () -> Void)?
+    init(token: String, onUnauthenticated: (@Sendable () -> Void)? = nil) { (self.token, self.onUnauthenticated) = (token, onUnauthenticated) }
 
     func authorized<T>(_ r: HTTPRequest<T>) -> HTTPRequest<T> {
         var headers = r.headers
@@ -189,6 +198,16 @@ final class Bearer: UnaryInterceptor, StreamInterceptor, @unchecked Sendable {
 
     @Sendable func handleStreamStart(_ request: HTTPRequest<Void>, proceed: @escaping @Sendable (Result<HTTPRequest<Void>, ConnectError>) -> Void) {
         proceed(.success(authorized(request)))
+    }
+
+    @Sendable func handleUnaryResponse<Message: ProtobufMessage>(_ response: ResponseMessage<Message>, proceed: @escaping @Sendable (ResponseMessage<Message>) -> Void) {
+        if response.code == .unauthenticated { onUnauthenticated?() }
+        proceed(response)
+    }
+
+    @Sendable func handleStreamResult<Message: ProtobufMessage>(_ result: StreamResult<Message>, proceed: @escaping @Sendable (StreamResult<Message>) -> Void) {
+        if case .complete(.unauthenticated, _, _) = result { onUnauthenticated?() }
+        proceed(result)
     }
 }
 

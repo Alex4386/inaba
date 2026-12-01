@@ -21,6 +21,8 @@ enum Problem {
         }
         if let e = error as? ConnectError {
             if [.unavailable, .deadlineExceeded].contains(e.code) { return String(localized: "Can't reach the server. Check its address and your connection.") }
+            // The server's own words are for API clients; to the person, the sign-in is what ended.
+            if e.code == .unauthenticated { return String(localized: "You've been signed out.") }
             if let message = e.message, !message.isEmpty { return message }
         }
         return error.localizedDescription
