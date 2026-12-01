@@ -131,7 +131,8 @@ extension Data {
 }
 
 /// Whether git would take a branch name, so a typo shows before the thread starts.
-/// shortcut: a simplified `git check-ref-format --branch`, as the web UI's; the host has the final say.
+/// The host has the final say: it asks git (checkBranchName in internal/host/git.go) and answers with git's reason.
+/// shortcut: a simplified `git check-ref-format --branch` written again in Swift; move it to libinaba's yoke subset once that lands.
 public func validBranchName(_ name: String) -> Bool {
     name != "" && name != "@"
         && name.range(of: #"[\s~^:?*\[\\\x{00}-\x{1f}\x{7f}]"#, options: .regularExpression) == nil

@@ -401,6 +401,11 @@ func (h *Host) Checkout(ctx context.Context, req *inabav1.GitCheckoutRequest) (*
 	if req.Branch == "" || strings.HasPrefix(req.Branch, "-") {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "that is not a branch name")
 	}
+	if req.Create {
+		if err := checkBranchName(ctx, dir, req.Branch); err != nil {
+			return nil, err
+		}
+	}
 	if err := h.idleFolder(dir); err != nil {
 		return nil, err
 	}
@@ -413,6 +418,15 @@ func (h *Host) Checkout(ctx context.Context, req *inabav1.GitCheckoutRequest) (*
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "git could not switch branches: "+err.Error())
 	}
 	return gitStatus(ctx, dir), nil
+}
+
+// checkBranchName asks git whether name can be a new branch. The clients check the
+// name too, for quick feedback, but git's rule is the one that holds.
+func checkBranchName(ctx context.Context, dir, name string) error {
+	if _, err := git(ctx, dir, "check-ref-format", "--branch", name); err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, strings.TrimPrefix(err.Error(), "fatal: "))
+	}
+	return nil
 }
 
 // idleFolder fails while a thread is running a turn in dir: changing the files under an
@@ -474,6 +488,9 @@ func (h *Host) addWorktree(ctx context.Context, project *Project, threadID strin
 	}
 	if strings.HasPrefix(branch, "-") || strings.HasPrefix(w.Base, "-") {
 		return "", connect.NewError(connect.CodeInvalidArgument, "that is not a branch name")
+	}
+	if err := checkBranchName(ctx, project.Cwd, branch); err != nil {
+		return "", err
 	}
 	dir := filepath.Join(h.dataDir, "worktrees", threadID)
 	// An existing branch is checked out as it is; a new one starts from the base.

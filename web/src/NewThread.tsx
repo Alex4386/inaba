@@ -42,7 +42,9 @@ import { shortPath } from "@/lib/utils";
 
 /**
  * Whether a branch name looks valid to git, so a typo shows before the thread is started.
- * shortcut: a simplified `git check-ref-format --branch`, the host still has the final say when it runs git.
+ * A mirror of git's own rule, `git check-ref-format --branch`, which the host enforces
+ * (checkBranchName in internal/host/git.go) and answers with git's reason; this copy is
+ * only quick feedback, so where the two differ the host's refusal is the one that holds.
  */
 export function validBranchName(name: string): boolean {
   return (

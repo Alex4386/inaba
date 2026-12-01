@@ -288,6 +288,20 @@ func TestBranchesAndWorktreeThreads(t *testing.T) {
 	if _, err := h.Checkout(ctx, &inabav1.GitCheckoutRequest{ProjectId: project.Id, Branch: "--orphan"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("a branch name that is an option: %v", err)
 	}
+	// A name git would refuse is refused before anything changes, with git's reason.
+	for _, name := range []string{"a..b", "has space", "end.lock", "x~1", "trailing/"} {
+		_, err := h.Checkout(ctx, &inabav1.GitCheckoutRequest{ProjectId: project.Id, Branch: name, Create: true})
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not a valid branch name") {
+			t.Fatalf("new branch %q: %v", name, err)
+		}
+		if _, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", ProjectId: project.Id, Worktree: &inabav1.Worktree{Branch: name}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("worktree on branch %q: %v", name, err)
+		}
+	}
+	// A taken name is a fine name; git's refusal to make it again is another kind of error.
+	if _, err := h.Checkout(ctx, &inabav1.GitCheckoutRequest{ProjectId: project.Id, Branch: "main", Create: true}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("creating a branch that exists: %v", err)
+	}
 	shared, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", ProjectId: project.Id})
 	h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: shared.Id, Text: "hang"})
 	if _, err := h.Checkout(ctx, &inabav1.GitCheckoutRequest{ProjectId: project.Id, Branch: "main"}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
