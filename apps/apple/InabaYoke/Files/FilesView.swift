@@ -68,6 +68,11 @@ struct FolderView: View {
     var readOnly = false
     @State private var entries: [Inaba_V1_ListFolderResponse.Entry]?
     @State private var error = ""
+    /// A new file or folder being named, and the folder it goes in.
+    @State private var creating: NewEntry?
+    @State private var newName = ""
+    /// A file just made, opened as VS Code does.
+    @State private var made: String?
 
     var body: some View {
         List {
@@ -104,6 +109,21 @@ struct FolderView: View {
             if entries != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
         .navigationTitle(path.isEmpty ? String(localized: "Files") : (path as NSString).lastPathComponent)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("More", systemImage: "ellipsis.circle") { actions(in: path, copying: path.isEmpty ? nil : path) }
+            }
+        }
+        .alert(creating?.folder == true ? LocalizedStringKey("New Folder") : LocalizedStringKey("New File"), isPresented: Binding(get: { creating != nil }, set: { if !$0 { creating = nil } }), presenting: creating) { c in
+            TextField("Name", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Create") { Task { await create(c) } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .navigationDestination(item: $made) { p in
+            FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
+        }
         .refreshable { await load() }
         // Read again each time it shows, so coming back to it does not leave it stale.
         .task { await load() }
@@ -134,7 +154,33 @@ struct FolderView: View {
                 Image(systemName: e.folder ? "folder.fill" : "doc").foregroundStyle(e.folder ? Color.accentColor : .secondary)
             }
         }
-        .contextMenu { CopyPathButton(path: full) }
+        .contextMenu { actions(in: e.folder ? full : path, copying: full) }
+    }
+
+    /// A row's menu and the toolbar's, as VS Code's file tree has: making a file or folder in a folder, reading this one again, copying a path.
+    @ViewBuilder
+    private func actions(in folder: String, copying copied: String?) -> some View {
+        if !readOnly {
+            Button("New File…", systemImage: "doc.badge.plus") { (creating, newName) = (NewEntry(parent: folder, folder: false), "") }
+            Button("New Folder…", systemImage: "folder.badge.plus") { (creating, newName) = (NewEntry(parent: folder, folder: true), "") }
+        }
+        Button("Refresh", systemImage: "arrow.clockwise") { Task { await load() } }
+        if let copied { CopyPathButton(path: copied) }
+    }
+
+    /// Makes the file or folder named; one already there, or any failure, shows below the list.
+    private func create(_ c: NewEntry) async {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, let files = session.inaba?.host(host.id).files else { return }
+        var req = Inaba_V1_CreateFileRequest()
+        (req.threadID, req.path, req.folder) = (threadID, c.parent.isEmpty ? name : "\(c.parent)/\(name)", c.folder)
+        switch await files.createFile(request: req).result {
+        case .success:
+            await load()
+            if !c.folder { made = req.path }
+        case .failure(let e):
+            error = Problem.describe(e)
+        }
     }
 
     private func load() async {
@@ -149,6 +195,11 @@ struct FolderView: View {
             if !Task.isCancelled { error = Problem.describe(e) }
         }
     }
+}
+
+struct NewEntry {
+    let parent: String
+    let folder: Bool
 }
 
 struct CopyPathButton: View {
