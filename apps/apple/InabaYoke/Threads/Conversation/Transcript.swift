@@ -9,10 +9,13 @@ struct Transcript: View {
     @State private var near = true
     @State private var behind = false
     @State private var height: CGFloat = 0
+    @State private var seen: CGFloat = 0
     @State private var followed: UInt64 = 0
 
     private struct Geometry: Equatable {
         var height: CGFloat
+        /// What is seen of it: the screen less the keyboard and the composer's bar, which change as the reader types.
+        var seen: CGFloat
         var fromBottom: CGFloat
     }
 
@@ -59,15 +62,18 @@ struct Transcript: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: Geometry.self) { g in
-                Geometry(height: g.contentSize.height, fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom)
+                Geometry(height: g.contentSize.height, seen: g.containerSize.height - g.contentInsets.bottom,
+                         fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom)
             } action: { _, g in
-                // What grows after it is drawn (an image fetched, a long answer) keeps a reader at the bottom there.
-                if g.height != height {
-                    height = g.height
+                // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
+                // taller composer), keep a reader at the bottom there, rather than leave them "behind" without scrolling.
+                if g.height != height || g.seen != seen {
+                    (height, seen) = (g.height, g.seen)
                     if near { proxy.scrollTo(Self.bottom, anchor: .bottom) }
                     return
                 }
-                near = g.fromBottom < 80
+                // A conversation shorter than the screen is all in view: its bottom is always seen, whatever the offset.
+                near = g.fromBottom < 80 || g.height <= g.seen
                 if near { behind = false }
             }
             .onChange(of: conversation.log.lastSeq) { _, seq in
