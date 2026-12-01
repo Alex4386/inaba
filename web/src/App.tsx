@@ -36,7 +36,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { UserMenu } from "@/components/user-menu";
 import { errorText, showError } from "@/lib/errors";
-import { setOnSessionEnded } from "@/lib/session";
+import { sessionEnded, setOnSessionEnded } from "@/lib/session";
 import { cached, cacheUser, clearCache, keep } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
 import { disablePush, syncPush } from "@/lib/push";
@@ -56,7 +56,8 @@ export function App() {
   const boot = useCallback(() => {
     setBootError("");
     auth.getConfig({}).then(setConfig, (e) => setBootError(errorText(e)));
-    auth.whoAmI({}).then(setUser, () => setUser(null));
+    // Only the server saying there is no session means signed out; a server that cannot be reached is not that.
+    auth.whoAmI({}).then(setUser, (e) => (sessionEnded(e) ? setUser(null) : setBootError(errorText(e))));
   }, []);
   useEffect(boot, [boot]);
   // Set when a call found the session gone, as when it expired or was ended from another device.
