@@ -145,7 +145,7 @@ struct AccountSettings: View {
                 HStack(spacing: 14) {
                     Badge(host: st, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(st.hostName.isEmpty ? "This Mac" : st.hostName).font(.headline)
+                        Text(st.hostName.isEmpty ? String(localized: "This Mac") : st.hostName).font(.headline)
                         Text(st.title).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -161,7 +161,7 @@ struct AccountSettings: View {
                 }
             }
             Section {
-                LabeledContent("Address") { Text(st.server.isEmpty ? "Not signed in" : st.server).textSelection(.enabled) }
+                LabeledContent("Address") { Text(st.server.isEmpty ? String(localized: "Not signed in") : st.server).textSelection(.enabled) }
                 if !st.hostName.isEmpty { LabeledContent("Host name") { Text(st.hostName).textSelection(.enabled) } }
                 LabeledContent("Status") { StatusDot(on: st.connected, text: st.title, tint: st.tint) }
             } header: {
@@ -337,11 +337,11 @@ struct AgentsSettings: View {
     }
 
     private func detail(_ p: Inaba_V1_ProviderConfig) -> String {
-        if p.id == "shell" { return "Runs commands in a terminal, no agent." }
-        if !p.enabled { return "Off: threads cannot use it." }
-        if !p.hasStatus { return settings.checking ? "Checking that it starts… (npx may download it first)" : p.command.joined(separator: " ") }
-        if !p.status.ok { return p.status.error.isEmpty ? "Did not start." : p.status.error }
-        return "Starts: " + [p.status.name, p.status.version].filter { !$0.isEmpty }.joined(separator: " ")
+        if p.id == "shell" { return String(localized: "Runs commands in a terminal, no agent.") }
+        if !p.enabled { return String(localized: "Off: threads cannot use it.") }
+        if !p.hasStatus { return settings.checking ? String(localized: "Checking that it starts… (npx may download it first)") : p.command.joined(separator: " ") }
+        if !p.status.ok { return p.status.error.isEmpty ? String(localized: "Did not start.") : p.status.error }
+        return String(localized: "Starts: \([p.status.name, p.status.version].filter { !$0.isEmpty }.joined(separator: " "))")
     }
 }
 
@@ -587,7 +587,7 @@ struct ModulesSettings: View {
                     Text("Where the browser keeps logins and cookies, until reset below.")
                 }
                 CommitField(title: "Chrome", detail: "Leave empty for the one found on this Mac.", value: b.chromePath,
-                            prompt: b.chromeInUse.isEmpty ? "Found on this Mac" : b.chromeInUse) { v in var s = b; s.chromePath = v; await settings.save(s) }
+                            prompt: b.chromeInUse.isEmpty ? String(localized: "Found on this Mac") : b.chromeInUse) { v in var s = b; s.chromePath = v; await settings.save(s) }
                 CommitField(title: "Chrome switches", detail: "One per line, like --lang=ko. inaba sets --user-data-dir and --remote-debugging-* itself.",
                             value: b.defaults.flags.joined(separator: "\n"), prompt: "--lang=ko", lines: true) { v in
                     var s = b
@@ -606,7 +606,7 @@ struct ModulesSettings: View {
         case "devices":
             if let d = settings.devices {
                 sub("Agents may use devices", "Phones and simulators, when a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
-                CommitField(title: "Android SDK", detail: "Leave empty for the one found on this Mac.", value: d.androidSdkPath, prompt: "Found on this Mac") { v in
+                CommitField(title: "Android SDK", detail: "Leave empty for the one found on this Mac.", value: d.androidSdkPath, prompt: String(localized: "Found on this Mac")) { v in
                     var s = d; s.androidSdkPath = v; await settings.save(s)
                 }
             }
@@ -616,7 +616,7 @@ struct ModulesSettings: View {
     }
 
     /// A module's own setting: a mini switch, saved at once.
-    private func sub(_ title: String, _ detail: String, _ on: Bool, _ save: @escaping (Bool) async -> Void) -> some View {
+    private func sub(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ on: Bool, _ save: @escaping (Bool) async -> Void) -> some View {
         Toggle(isOn: Binding(get: { on }, set: { v in Task { await save(v) } })) {
             Text(title)
             Text(detail)
@@ -636,8 +636,8 @@ struct ModulesSettings: View {
 
 /// A text setting saved when it is left (Return, Tab or a click elsewhere), not on each key, and not only on Return.
 struct CommitField: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let value: String
     var prompt = ""
     var lines = false
@@ -691,8 +691,8 @@ struct HostForm<Content: View>: View {
 /// A permission macOS keeps: allowed, or a button that asks for it.
 struct PermissionRow: View {
     let symbol: String
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let on: Bool
     let ask: () -> Void
 
@@ -736,10 +736,10 @@ struct DevelopersSettings: View {
             Section {
                 LabeledContent {
                     switch cli.state {
-                    case .installed: StateLabel(on: true, onText: "Installed")
+                    case .installed: StateLabel(on: true, onText: String(localized: "Installed"))
                     case .elsewhere: Text("Another copy").foregroundStyle(.orange)
                     case .other: Text("Another inaba").foregroundStyle(.orange)
-                    case .missing: StateLabel(on: false, offText: "Not installed")
+                    case .missing: StateLabel(on: false, offText: String(localized: "Not installed"))
                     }
                 } label: {
                     Text("inaba in the terminal")
@@ -814,10 +814,10 @@ final class CommandLineTool {
 
     var detail: String {
         switch state {
-        case .installed: "\(Self.link) runs this app's inaba."
-        case .elsewhere: "\(Self.link) runs the inaba of another copy of the app."
-        case .other: "\(Self.link) is an inaba installed another way."
-        case .missing: "Run inaba from any terminal."
+        case .installed: String(localized: "\(Self.link) runs this app's inaba.")
+        case .elsewhere: String(localized: "\(Self.link) runs the inaba of another copy of the app.")
+        case .other: String(localized: "\(Self.link) is an inaba installed another way.")
+        case .missing: String(localized: "Run inaba from any terminal.")
         }
     }
 
@@ -895,7 +895,7 @@ private struct Updates: View {
             Text("Updates")
         } footer: {
             HStack(alignment: .firstTextBaseline) {
-                Text(busy ? "Working…" : said).textSelection(.enabled)
+                Text(busy ? String(localized: "Working…") : said).textSelection(.enabled)
                 Spacer()
                 Group {
                     if let found, found.available {
@@ -917,7 +917,7 @@ private struct Updates: View {
             Text("Nightly builds are GitHub Actions artifacts: the host fetches them with the gh CLI, as the GitHub account signed in to it there.")
         }
         // Updating restarts the host, which ends other people's turns.
-        .confirmationDialog("Update \(host.status.hostName.isEmpty ? "this Mac" : host.status.hostName)?", isPresented: $upgrading) {
+        .confirmationDialog(host.status.hostName.isEmpty ? "Update this Mac?" : "Update \(host.status.hostName)?", isPresented: $upgrading) {
             Button("Update") { run(upgrade: true) }
             Button("Not now", role: .cancel) {}
         } message: {
@@ -934,9 +934,9 @@ private struct Updates: View {
 
     private var channelName: String {
         switch channel {
-        case "nightly": "Nightly"
-        case "pre-release": "Pre-release"
-        default: "Release"
+        case "nightly": String(localized: "Nightly")
+        case "pre-release": String(localized: "Pre-release")
+        default: String(localized: "Release")
         }
     }
 
@@ -951,12 +951,12 @@ private struct Updates: View {
             do {
                 if upgrade {
                     let r = try await host.rpc("/inaba.v1.SystemService/UpgradeHost", req, as: Inaba_V1_UpgradeHostResponse.self)
-                    said = r.updated ? "Updated to \(r.to); restarting…" : "\(r.to) is the newest."
+                    said = r.updated ? String(localized: "Updated to \(r.to); restarting…") : String(localized: "\(r.to) is the newest.")
                     found = nil
                 } else {
                     let r = try await host.rpc("/inaba.v1.SystemService/CheckUpgrade", req, as: Inaba_V1_CheckUpgradeResponse.self)
                     found = r
-                    said = r.available ? "\(r.latest) is out; this is \(r.current.isEmpty ? "a build of your own" : r.current)." : "\(r.current) is the newest."
+                    said = r.available ? String(localized: "\(r.latest) is out; this is \(r.current.isEmpty ? String(localized: "a build of your own") : r.current).") : String(localized: "\(r.current) is the newest.")
                 }
             } catch {
                 said = error.localizedDescription

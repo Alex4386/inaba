@@ -181,16 +181,16 @@ struct SetupView: View {
                     OpenAtLoginToggle().labelsHidden().toggleStyle(.switch)
                 }
                 PanelDivider()
-                PanelRow(symbol: "server.rack", title: "Server", subtitle: host.status.detail) { StateLabel(on: !host.status.signedOut) }
+                PanelRow(symbol: "server.rack", title: "Server", subtitle: "\(host.status.detail)") { StateLabel(on: !host.status.signedOut, onText: String(localized: "Ready"), offText: String(localized: "Skipped")) }
                 PanelDivider()
-                PanelRow(symbol: "shippingbox", title: "Tools", subtitle: "") { StateLabel(on: !tools.missing) }
+                PanelRow(symbol: "shippingbox", title: "Tools", subtitle: nil) { StateLabel(on: !tools.missing, onText: String(localized: "Ready"), offText: String(localized: "Skipped")) }
             }
         }
     }
 
     // MARK: Pieces
 
-    private func header(_ title: String, _ text: String, big: Bool = false) -> some View {
+    private func header(_ title: LocalizedStringKey, _ text: LocalizedStringKey, big: Bool = false) -> some View {
         VStack(spacing: 8) {
             Text(title).font(.system(size: big ? 30 : 24, weight: .semibold))
             Text(text).font(.body).foregroundStyle(.secondary)
@@ -200,7 +200,7 @@ struct SetupView: View {
         }
     }
 
-    @ViewBuilder private func hint(_ text: String?) -> some View {
+    @ViewBuilder private func hint(_ text: LocalizedStringKey?) -> some View {
         if let text { Text(text).font(.caption).foregroundStyle(.tertiary).multilineTextAlignment(.center) }
     }
 
@@ -245,7 +245,7 @@ struct SetupView: View {
         }
     }
 
-    private func cta(_ title: String, _ symbol: String?, busy: Bool = false, action: @escaping () -> Void) -> some View {
+    private func cta(_ title: LocalizedStringKey, _ symbol: String?, busy: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if busy { ProgressView().controlSize(.mini) }
@@ -270,11 +270,11 @@ struct SetupView: View {
 
     // MARK: What each step is
 
-    private static func about(_ s: Setup.Step) -> (symbol: String, title: String, line: String) {
+    private static func about(_ s: Setup.Step) -> (symbol: String, title: LocalizedStringKey, line: LocalizedStringKey?) {
         switch s {
         case .signIn: return ("server.rack", "Connect to your server", "Sign this Mac in to your inaba server.")
         case .tools: return ("shippingbox", "Tools", "What agents run on: Node, Git and the like.")
-        case .welcome, .finish: return ("hare", "", "")
+        case .welcome, .finish: return ("hare", "", nil)
         }
     }
 

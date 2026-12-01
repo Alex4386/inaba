@@ -78,9 +78,9 @@ struct DashboardView: View {
     }
 
     /// One thing the host relies on; any of them opens Settings, where it is set.
-    private func row(_ title: String, _ symbol: String, _ ok: Bool, on: String, off: String, optional: Bool = false) -> some View {
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ ok: Bool, on: LocalizedStringKey, off: LocalizedStringKey, optional: Bool = false) -> some View {
         SettingsLink {
-            PanelRow(symbol: symbol, title: title, subtitle: "", tint: ok ? .green : .secondary) {
+            PanelRow(symbol: symbol, title: title, subtitle: nil, tint: ok ? .green : .secondary) {
                 HStack(spacing: 6) {
                     Text(ok ? on : off).font(.callout).foregroundStyle(ok || optional ? Color.secondary : Color.orange)
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -128,7 +128,7 @@ struct DashboardView: View {
 /// host, so it asks first, as the web does.
 struct RestartButton: View {
     @Environment(Host.self) private var host
-    let title: String
+    let title: LocalizedStringKey
     var systemImage = ""
     var restart: @MainActor () -> Void = { Host.shared.relaunch() }
     @State private var asking = false
@@ -140,7 +140,7 @@ struct RestartButton: View {
         } label: {
             if systemImage.isEmpty { Text(title) } else { Label(title, systemImage: systemImage) }
         }
-        .confirmationDialog("Restart \(host.status.hostName.isEmpty ? "this Mac" : host.status.hostName)?", isPresented: $asking) {
+        .confirmationDialog(host.status.hostName.isEmpty ? "Restart this Mac?" : "Restart \(host.status.hostName)?", isPresented: $asking) {
             Button("Restart", role: .destructive, action: restart)
             Button("Not now", role: .cancel) {}
         } message: {

@@ -208,7 +208,7 @@ final class Host {
         }
         if login?.deviceCode == begun.deviceCode {
             closeApproval()
-            lastError = "The sign-in expired: sign in again."
+            lastError = String(localized: "The sign-in expired: sign in again.")
         }
         login = nil
     }
@@ -229,7 +229,7 @@ final class Host {
             defer { inaba_free(out) }
             let bytes = out.map { Data(bytes: $0, count: n) } ?? Data()
             if code == 0 { return (bytes, nil) }
-            return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: bytes))?.message ?? "the call failed")
+            return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: bytes))?.message ?? String(localized: "the call failed"))
         }.value
         if let error = res.error { throw HostError(message: error) }
         return try Res(serializedBytes: res.data)
@@ -243,7 +243,7 @@ final class Host {
         defer { inaba_free(out) }
         let data = out.map { Data(bytes: $0, count: n) } ?? Data()
         if code == 0 { return (data, nil) }
-        return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: data))?.message ?? "the call failed")
+        return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: data))?.message ?? String(localized: "the call failed"))
     }
 }
 

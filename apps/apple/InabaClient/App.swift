@@ -124,9 +124,9 @@ extension InabaApp {
     let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
     let centered = NSMutableParagraphStyle()
     centered.alignment = .center
-    let credits = NSMutableAttributedString(string: "Coding agents on this Mac, from anywhere.\n\n",
+    let credits = NSMutableAttributedString(string: String(localized: "Coding agents on this Mac, from anywhere.") + "\n\n",
                                             attributes: [.font: small, .foregroundColor: NSColor.secondaryLabelColor])
-    let links = [("Source code", "https://github.com/Alex4386/inaba"), ("Report an issue", "https://github.com/Alex4386/inaba/issues")]
+    let links = [(String(localized: "Source code"), "https://github.com/Alex4386/inaba"), (String(localized: "Report an issue"), "https://github.com/Alex4386/inaba/issues")]
     for (i, (title, url)) in links.enumerated() {
         if i > 0 { credits.append(NSAttributedString(string: "   ", attributes: [.font: small])) }
         credits.append(NSAttributedString(string: title, attributes: [.font: small, .link: URL(string: url)!]))
@@ -145,17 +145,17 @@ extension InabaApp {
 extension Inaba_V1_EmbedStatus {
     var title: String {
         switch state {
-        case .running: return attached ? "Run by another inaba" : connected ? "Connected" : "Connecting…"
-        case .starting: return "Starting…"
-        case .failed: return signedOut ? "Not signed in" : "Stopped"
-        case .restart: return "Restarting…"
-        default: return "Off"
+        case .running: return attached ? String(localized: "Run by another inaba") : connected ? String(localized: "Connected") : String(localized: "Connecting…")
+        case .starting: return String(localized: "Starting…")
+        case .failed: return signedOut ? String(localized: "Not signed in") : String(localized: "Stopped")
+        case .restart: return String(localized: "Restarting…")
+        default: return String(localized: "Off")
         }
     }
 
     var detail: String {
-        if !hostName.isEmpty { return "\(hostName) on \(URL(string: server)?.host() ?? server)" }
-        return signedOut ? "Sign in to connect this Mac" : ""
+        if !hostName.isEmpty { return String(localized: "\(hostName) on \(URL(string: server)?.host() ?? server)") }
+        return signedOut ? String(localized: "Sign in to connect this Mac") : ""
     }
 
     var tint: Color {
@@ -288,7 +288,7 @@ struct MenuPanel: View {
     }
 
     /// One of the desktop's two permissions; a missing one is asked for, as Settings asks.
-    private func tile(_ title: String, _ detail: String, _ symbol: String, _ on: Bool, ask: @escaping () -> Void) -> some View {
+    private func tile(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String, _ on: Bool, ask: @escaping () -> Void) -> some View {
         Button {
             if !on { ask() }
         } label: {

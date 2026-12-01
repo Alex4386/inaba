@@ -101,11 +101,11 @@ final class Tools {
         // /usr/bin/git is there either way: a stub that asks for the tools until they are installed.
         let git = run("/usr/bin/xcode-select", ["-p"], timeout: 5).map { _ in "/usr/bin/git" }
         let next = [
-            Item(id: "node", title: "Node.js", purpose: "Agents started with npx, the browser's Playwright MCP and the device hub",
+            Item(id: "node", title: "Node.js", purpose: String(localized: "Agents started with npx, the browser's Playwright MCP and the device hub"),
                  symbol: "shippingbox.fill", path: node, ours: node?.hasPrefix(dir.path) ?? false),
-            Item(id: "chrome", title: "Browser", purpose: "The browser each thread's agent drives and you can watch",
+            Item(id: "chrome", title: String(localized: "Browser"), purpose: String(localized: "The browser each thread's agent drives and you can watch"),
                  symbol: "globe", path: chrome, ours: chrome == ourChrome.path),
-            Item(id: "git", title: "Git", purpose: "Worktrees and changes, from Apple's Command Line Tools",
+            Item(id: "git", title: "Git", purpose: String(localized: "Worktrees and changes, from Apple's Command Line Tools"),
                  symbol: "arrow.triangle.branch", path: git),
         ]
         if next.map(\.path) != items.map(\.path) || items.isEmpty { items = next }
@@ -158,7 +158,7 @@ final class Tools {
 
     private struct Failure: LocalizedError {
         let errorDescription: String?
-        init(_ s: String) { errorDescription = s }
+        init(_ s: LocalizedStringResource) { errorDescription = String(localized: s) }
     }
 
     nonisolated private static var arch: String {

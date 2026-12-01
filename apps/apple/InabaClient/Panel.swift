@@ -17,8 +17,8 @@ struct Panel<Content: View>: View {
 /// One row of a panel: what it is, a line on it, and its control or state on the right.
 struct PanelRow<Trailing: View>: View {
     let symbol: String
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
     var tint: Color = .secondary
     @ViewBuilder let trailing: Trailing
 
@@ -31,7 +31,7 @@ struct PanelRow<Trailing: View>: View {
                 .contentTransition(.symbolEffect(.replace))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                if !subtitle.isEmpty {
+                if let subtitle {
                     Text(subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -45,7 +45,7 @@ struct PanelRow<Trailing: View>: View {
 }
 
 extension PanelRow where Trailing == EmptyView {
-    init(symbol: String, title: String, subtitle: String, tint: Color = .secondary) {
+    init(symbol: String, title: LocalizedStringKey, subtitle: LocalizedStringKey?, tint: Color = .secondary) {
         self.init(symbol: symbol, title: title, subtitle: subtitle, tint: tint) { EmptyView() }
     }
 }
