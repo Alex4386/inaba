@@ -14,6 +14,9 @@ struct RootView: View {
     @State private var host: Inaba_V1_Host?
     @State private var workspace: HostWorkspace?
     @State private var openProject: String?
+    @State private var openProjectThreads: String?
+    /// A thread a link opens on another host, picked once that host's change has cleared the one it had.
+    @State private var pendingThread: String?
     @State private var account = false
     @State private var settings = false
     @State private var admin = false
@@ -32,13 +35,16 @@ struct RootView: View {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
         } content: {
-            if let host, let workspace {
-                ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject)
+            // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
+            if let host, let workspace, host.id == workspace.hostID {
+                ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
+                            openProjectThreads: $openProjectThreads)
+                    .id(workspace.hostID)
             } else {
                 ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
             }
         } detail: {
-            if let host, let workspace, let thread {
+            if let host, let workspace, host.id == workspace.hostID, let thread {
                 ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
                     // Read once it has been on screen a moment, so a stream of events sends one mark.
                     .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
@@ -47,7 +53,7 @@ struct RootView: View {
                         guard !Task.isCancelled else { return }
                         await workspace.markSeen(thread)
                     }
-            } else if let host, let workspace {
+            } else if let host, let workspace, host.id == workspace.hostID {
                 HostHome(host: host, workspace: workspace, threadID: $threadID)
             } else {
                 ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
@@ -59,12 +65,16 @@ struct RootView: View {
             reload += 1
         }
         .onChange(of: hostID, initial: true) { old, new in
-            // Another host: its own threads, none picked yet.
-            if old != new, !old.isEmpty { threadID = "" }
+            // Another host: its own threads, none picked yet unless a link asked for one.
+            if old != new {
+                if let pendingThread { threadID = pendingThread } else if !old.isEmpty { threadID = "" }
+            }
+            pendingThread = nil
             workspace = new.isEmpty ? nil : session.inaba.map { HostWorkspace(inaba: $0, hostID: new) }
         }
         // A tapped notification: its host, then its thread, as if picked.
-        .onChange(of: Pusher.shared.opened) { _, link in
+        // Initial too: a notification that launched the app is in before this view is.
+        .onChange(of: Pusher.shared.opened, initial: true) { _, link in
             guard let link else { return }
             Pusher.shared.opened = nil
             open(host: link.host, thread: link.thread)
@@ -76,7 +86,7 @@ struct RootView: View {
             } else if url.pathComponents.contains("invite"), let token = HostAdmin.inviteToken(url.absoluteString) {
                 joining = token
             } else if let route = WorkspaceRoute(url) {
-                open(host: route.host, thread: route.thread, project: route.project)
+                open(host: route.host, thread: route.thread, project: route.project, projectThreads: route.projectThreads)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -114,27 +124,32 @@ struct RootView: View {
         var id: String { value }
     }
 
-    private func open(host: String, thread: String?, project: String? = nil) {
-        hostID = host
-        reload += 1
-        // After the host's change has cleared the thread it had.
-        Task { @MainActor in
+    private func open(host: String, thread: String?, project: String? = nil, projectThreads: Bool = false) {
+        if host == hostID {
             if let thread { threadID = thread }
-            openProject = project
+        } else {
+            pendingThread = thread
+            hostID = host
+        }
+        reload += 1
+        // Once the host's own threads list is up to take it.
+        Task { @MainActor in
+            if projectThreads { openProjectThreads = project } else { openProject = project }
         }
     }
 
     /// Says where this window is every few seconds, so others see it there and pushes about the thread
     /// on screen are held back; a window going away says it is no longer looking.
     private func heartbeat() async {
-        guard let inaba = session.inaba, let workspace, !hostID.isEmpty else { return }
+        guard let inaba = session.inaba, workspace != nil, !hostID.isEmpty else { return }
         if clientID.isEmpty { clientID = UUID().uuidString }
         var req = Inaba_V1_HeartbeatRequest()
         (req.clientID, req.hostID, req.threadID, req.visible) = (clientID, hostID, threadID, scenePhase == .active)
         repeat {
             if let r = try? await inaba.presence.heartbeat(request: req).value() {
                 let me = session.user?.id
-                workspace.people = r.present.filter { $0.userID != me }
+                // The workspace as it is now: it may have been made again for this host since the loop began.
+                if let workspace, workspace.hostID == req.hostID { workspace.people = r.present.filter { $0.userID != me } }
             }
             guard scenePhase != .background else { return }
             try? await Task.sleep(for: .seconds(10))

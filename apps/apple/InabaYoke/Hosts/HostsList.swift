@@ -68,6 +68,11 @@ struct HostsList: View {
             }
         }
         .refreshable { await load() }
+        // Picked elsewhere (a link, a notification, Add Host): the host it names, as far as the list knows it.
+        .onChange(of: selectedID) { _, id in
+            let now = hosts?.first { $0.id == id }
+            if now != selected { selected = now }
+        }
         .task(id: "\(reload) \(scenePhase != .background)") {
             guard scenePhase != .background else { return }
             while !Task.isCancelled {

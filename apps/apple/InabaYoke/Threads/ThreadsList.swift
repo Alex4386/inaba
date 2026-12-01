@@ -12,6 +12,8 @@ struct ThreadsList: View {
     let reload: Int
     /// A project to start a thread in, as a link asks; taken and cleared here.
     @Binding var openProject: String?
+    /// A project whose threads to list, as a link asks; taken and cleared here.
+    @Binding var openProjectThreads: String?
     @AppStorage("projectSort") private var sort = ProjectSort.recent
     /// Projects opened or folded by hand; the others open while a thread of theirs works, asks, or is open.
     @State private var toggled: [String: Bool] = [:]
@@ -21,6 +23,8 @@ struct ThreadsList: View {
     @State private var composing: Compose?
     @State private var addingProject = false
     @State private var allProjects = false
+    /// Where the projects sheet opens: the list, or one project's threads.
+    @State private var projectsPath: [String] = []
     @State private var hostSettings = false
     /// What to open once the sheet in the way has gone.
     @State private var next: Compose?
@@ -69,6 +73,11 @@ struct ThreadsList: View {
             composing = Compose(projectID: id)
             openProject = nil
         }
+        .onChange(of: openProjectThreads, initial: true) { _, id in
+            guard let id else { return }
+            showProjects(id)
+            openProjectThreads = nil
+        }
         .sheet(item: $composing) { c in
             NewThreadView(host: host, projectID: c.projectID) { t in
                 composing = nil
@@ -90,7 +99,7 @@ struct ThreadsList: View {
             }, onNewThread: { id in
                 next = Compose(projectID: id)
                 allProjects = false
-            })
+            }, path: projectsPath)
         }
         .sheet(isPresented: $hostSettings) { SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) } }
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects) { t in
@@ -114,7 +123,7 @@ struct ThreadsList: View {
                 }
                 .contextMenu {
                     ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
-                                onThreads: { allProjects = true }, onSettings: { hostSettings = true })
+                                onThreads: { showProjects(p.id) }, onSettings: { hostSettings = true })
                 }
             }
         }
@@ -124,7 +133,7 @@ struct ThreadsList: View {
             Section("Other Threads") { ForEach(floating, id: \.id) { row($0) } }
         }
         Section {
-            Button { allProjects = true } label: { Label("All Projects", systemImage: "folder") }
+            Button { showProjects() } label: { Label("All Projects", systemImage: "folder") }
         }
     }
 
@@ -229,7 +238,7 @@ struct ThreadsList: View {
                 if mayManage {
                     Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
                 }
-                Button("All Projects", systemImage: "folder") { allProjects = true }
+                Button("All Projects", systemImage: "folder") { showProjects() }
             }
         }
     }
@@ -254,6 +263,12 @@ struct ThreadsList: View {
         if let r = try? await workspace.inaba.host(workspace.hostID).threads.searchThreads(request: .with { $0.query = q }).value() {
             hits = r.hits
         }
+    }
+
+    /// The projects sheet, at a project's threads when one is given.
+    private func showProjects(_ id: String? = nil) {
+        projectsPath = id.map { [$0] } ?? []
+        allProjects = true
     }
 
     private func openNext() {

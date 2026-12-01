@@ -159,12 +159,14 @@ public enum AttachmentLimit: Equatable, Sendable {
     }
 }
 
-/// A web UI address in the app: …/hosts/{host}[/threads/{thread} | /projects/{project}…], the server's
+/// A web UI address in the app: …/hosts/{host}[/threads/{thread} | /projects/{project}[/threads]], the server's
 /// own or yoke's (inaba-yoke://hosts/…).
 public struct WorkspaceRoute: Equatable, Sendable {
     public let host: String
     public var thread: String?
     public var project: String?
+    /// The project's list of threads, rather than starting a thread in it.
+    public var projectThreads = false
 
     public init?(_ url: URL) {
         let parts = ([url.host()].compactMap { $0 } + url.pathComponents).filter { $0 != "/" }
@@ -173,7 +175,9 @@ public struct WorkspaceRoute: Equatable, Sendable {
         if parts.count > h + 3 {
             switch parts[h + 2] {
             case "threads": thread = parts[h + 3]
-            case "projects": project = parts[h + 3]
+            case "projects":
+                project = parts[h + 3]
+                projectThreads = parts.count > h + 4 && parts[h + 4] == "threads"
             default: break
             }
         }

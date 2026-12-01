@@ -9,7 +9,8 @@ struct ProjectsView: View {
     let onNewThread: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var filter = ""
-    @State private var path: [String] = []
+    /// Where it opens: the list, or a project's threads.
+    @State var path: [String] = []
     @State private var adding = false
     @State private var settings = false
 
