@@ -22,7 +22,7 @@ gofmt -l .                 # prints nothing
 go vet ./... && go build ./...
 go test ./...              # at least the packages you touched
 cd web && npx tsc -b --noEmit && npx vitest run
-make gen && git diff --exit-code -- gen web/src/gen apps/macos/Sources/Inaba/Generated
+make gen && git status --porcelain -- gen web/src/gen apps/apple/InabaKit/Sources   # prints nothing
 ```
 
 New logic (a branch, a parser, a rule) leaves a small test next to it. Swift cannot be built on
