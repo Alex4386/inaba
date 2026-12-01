@@ -15,7 +15,7 @@
 
 /* Begin PBXFileReference section */
 		C5264E22F78178FF755A233D /* InabaYoke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InabaYoke.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		906E342AA02D9C0263F6BE51 /* Inaba.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = Inaba.icon; path = ../macos/Inaba.icon; sourceTree = "<group>"; };
+		906E342AA02D9C0263F6BE51 /* Inaba.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = Inaba.icon; path = ../../macos/Inaba.icon; sourceTree = "<group>"; };
 		07878D2D537AC93ED71AB5FA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -112,7 +112,7 @@
 			mainGroup = 37E3226D04DC4C53CE5F610E;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				10476C0D08B494E4D483E3B9 /* XCLocalSwiftPackageReference "../InabaKit" */,
+				10476C0D08B494E4D483E3B9 /* XCLocalSwiftPackageReference "../../InabaKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = CA3FFA4EDCE899051B2C73E0 /* Products */;
@@ -266,9 +266,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		10476C0D08B494E4D483E3B9 /* XCLocalSwiftPackageReference "../InabaKit" */ = {
+		10476C0D08B494E4D483E3B9 /* XCLocalSwiftPackageReference "../../InabaKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../InabaKit;
+			relativePath = ../../InabaKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 

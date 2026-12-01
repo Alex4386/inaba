@@ -1,12 +1,12 @@
 // swift-tools-version:6.0
 // What the Apple apps share, written once: inaba's API as Swift (generated from proto/ by
 // `make gen`, buf.gen.swift.yaml), the client that calls a server and its hosts, and the views
-// both apps draw alike. apps/macos and apps/inaba-yoke depend on it by path.
+// both apps draw alike. apps/macos and apps/inaba-yoke/ios depend on it by path.
 import PackageDescription
 
 let package = Package(
     name: "InabaKit",
-    // macOS: the Makefile's MACOS_MIN, as apps/macos says. iOS: inaba-yoke's deployment target.
+    // macOS: the Makefile's MACOS_MIN, as apps/macos says. iOS: apps/inaba-yoke/ios's deployment target.
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "InabaProto", targets: ["InabaProto"]),

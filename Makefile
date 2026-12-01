@@ -40,9 +40,9 @@ install-app: app
 	ditto build/inaba.app /Applications/inaba.app
 
 # yoke (apps/inaba-yoke), the iPhone and iPad app, built for the Simulator unsigned: a check that it compiles.
-# Run and sign it from Xcode (open apps/inaba-yoke/InabaYoke.xcodeproj).
+# Run and sign it from Xcode (open apps/inaba-yoke/ios/InabaYoke.xcodeproj).
 yoke:
-	xcodebuild -project apps/inaba-yoke/InabaYoke.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
+	xcodebuild -project apps/inaba-yoke/ios/InabaYoke.xcodeproj -scheme InabaYoke -destination 'generic/platform=iOS Simulator' \
 		-derivedDataPath build/yoke CODE_SIGNING_ALLOWED=NO -quiet build
 
 # InabaKit's tests; INABA_TEST_SERVER, INABA_TEST_USER and INABA_TEST_PASSWORD add one against a throwaway server.

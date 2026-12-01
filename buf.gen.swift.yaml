@@ -1,4 +1,4 @@
-# The Swift side of inaba's API, for the Apple apps (apps/macos, apps/inaba-yoke), in apps/InabaKit:
+# The Swift side of inaba's API, for the Apple apps (apps/macos, apps/inaba-yoke/ios), in apps/InabaKit:
 # every message once, in InabaProto, and the Connect clients over them, in InabaClient.
 #   buf generate --template buf.gen.swift.yaml --path proto/inaba
 version: v2
