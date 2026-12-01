@@ -8,9 +8,17 @@ struct AddHostView: View {
     var onHost: (Inaba_V1_Host) -> Void = { _ in }
 
     private static let releases = URL(string: "https://github.com/Alex4386/inaba/releases")!
+    private static let macApp = URL(string: "https://github.com/Alex4386/inaba/releases/latest")!
 
     var body: some View {
         Form {
+            Section {
+                Link(destination: Self.macApp) { Label("Download the inaba App", systemImage: "arrow.down.circle") }
+            } header: {
+                Text("On a Mac?")
+            } footer: {
+                Text("It signs in and connects by itself: the steps below are for a terminal.")
+            }
             Section {
                 Link(destination: Self.releases) { Label("GitHub Releases", systemImage: "arrow.up.right.square") }
             } header: {

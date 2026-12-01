@@ -2857,6 +2857,62 @@
         }
       }
     },
+    "Add a computer to start.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじめるにはコンピュータを追加してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작하려면 컴퓨터를 추가하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加一台电脑即可开始。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入一台電腦即可開始。"
+          }
+        }
+      }
+    },
+    "Add a computer with the inaba app, or `inaba login` in a terminal.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inaba アプリでコンピュータを追加するか、ターミナルで `inaba login` を実行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inaba 앱으로 컴퓨터를 추가하거나, 터미널에서 `inaba login`을 실행하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 inaba 应用添加电脑，或在终端中运行 `inaba login`。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 inaba App 加入電腦，或在終端機中執行 `inaba login`。"
+          }
+        }
+      }
+    },
     "Add a folder on this host for agents to work in.": {
       "localizations": {
         "ja": {
@@ -8251,6 +8307,34 @@
         }
       }
     },
+    "Download the inaba App": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inaba アプリをダウンロード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inaba 앱 다운로드"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载 inaba 应用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載 inaba App"
+          }
+        }
+      }
+    },
     "Each Project (Threads Share)": {
       "localizations": {
         "ja": {
@@ -11495,6 +11579,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "尚未執行。"
+          }
+        }
+      }
+    },
+    "It signs in and connects by itself: the steps below are for a terminal.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリが自動でサインインして接続します。以下の手順はターミナル用です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱이 알아서 로그인하고 연결합니다. 아래 단계는 터미널용입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会自动登录并连接。以下步骤适用于终端。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它會自動登入並連線。以下步驟適用於終端機。"
           }
         }
       }
@@ -16175,6 +16287,34 @@
         }
       }
     },
+    "On a Mac?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac をお使いの場合"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac을 사용 중인가요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Mac？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Mac？"
+          }
+        }
+      }
+    },
     "On the host's clock. No day picked means every day.": {
       "localizations": {
         "ja": {
@@ -20175,34 +20315,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已開始執行"
-          }
-        }
-      }
-    },
-    "Run `inaba login` on a computer to add it as a host.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コンピュータで `inaba login` を実行するとホストとして追加されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "컴퓨터에서 `inaba login`을 실행하면 호스트로 추가됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在电脑上运行 `inaba login` 即可将其添加为主机。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在電腦上執行 `inaba login` 即可將其加入為主機。"
           }
         }
       }

@@ -15,6 +15,7 @@ struct RootView: View {
     /// This window, to the server's presence: one person in two windows is in two places.
     @SceneStorage("client") private var clientID = ""
     @State private var host: Inaba_V1_Host?
+    @State private var noHosts = false
     @State private var workspace: HostWorkspace?
     @State private var openProject: String?
     @State private var openProjectThreads: String?
@@ -33,7 +34,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            HostsList(selectedID: $hostID, selected: $host, reload: reload)
+            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
@@ -43,6 +44,8 @@ struct RootView: View {
                 ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
                             openProjectThreads: $openProjectThreads)
                     .id(workspace.hostID)
+            } else if noHosts {
+                ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
             } else {
                 ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
             }

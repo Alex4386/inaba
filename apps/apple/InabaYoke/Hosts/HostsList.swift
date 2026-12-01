@@ -10,6 +10,8 @@ struct HostsList: View {
     @Environment(\.openThread) private var openThread
     @Binding var selectedID: String
     @Binding var selected: Inaba_V1_Host?
+    /// The server has no host for this account, as the last read said.
+    @Binding var empty: Bool
     let reload: Int
     @State private var hosts: [Inaba_V1_Host]?
     @State private var error = ""
@@ -42,10 +44,9 @@ struct HostsList: View {
                 ContentUnavailableView {
                     Label("No Hosts", systemImage: "server.rack")
                 } description: {
-                    Text("Run `inaba login` on a computer to add it as a host.")
+                    Text("Add a computer with the inaba app, or `inaba login` in a terminal.")
                 } actions: {
                     Button("Add Host") { adding = true }.buttonStyle(.borderedProminent)
-                    Button("Refresh") { Task { await load() } }
                 }
             } else if hosts == nil, !error.isEmpty {
                 ContentUnavailableView {
@@ -139,6 +140,7 @@ struct HostsList: View {
             wasOnline = Set(r.hosts.filter(\.online).map(\.id))
             list.sort { ($0.online ? 0 : 1, $0.name.localizedLowercase) < ($1.online ? 0 : 1, $1.name.localizedLowercase) }
             if list != hosts { hosts = list }
+            empty = list.isEmpty
             error = ""
             if selectedID.isEmpty, let open = list.first(where: { $0.id == lastHost })?.id ?? (list.count == 1 ? list[0].id : nil) {
                 pick(open)
