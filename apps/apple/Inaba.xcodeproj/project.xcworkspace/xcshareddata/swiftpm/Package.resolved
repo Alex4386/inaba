@@ -1,5 +1,5 @@
 {
-  "originHash" : "28b02584f3ec5bb551b83585765040af7a02138849c8c8958d9c123b344ec52a",
+  "originHash" : "45aa726eb9d2a12c4dbed801ec6559f980f388ab77018cc1e56e385d576ae530",
   "pins" : [
     {
       "identity" : "connect-swift",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "af38c32bf2625e96e10c2dd5fbc105984e61a2e5",
         "version" : "1.2.0"
+      }
+    },
+    {
+      "identity" : "runestone",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/simonbs/Runestone.git",
+      "state" : {
+        "revision" : "592434a103a4d1ab83e14f87ac6eef569dd7a99d",
+        "version" : "0.5.2"
       }
     },
     {
@@ -98,6 +107,24 @@
       "state" : {
         "revision" : "b1262db5b6bea699a8260a8c66999436c508ca56",
         "version" : "1.11.2"
+      }
+    },
+    {
+      "identity" : "tree-sitter",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/tree-sitter/tree-sitter",
+      "state" : {
+        "revision" : "98be227227af10cc7a269cb3ffb23686c0610b17",
+        "version" : "0.20.9"
+      }
+    },
+    {
+      "identity" : "treesitterlanguages",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/simonbs/TreeSitterLanguages.git",
+      "state" : {
+        "revision" : "635bf6a95eed5a65de313a6c4de6fcb21e00694e",
+        "version" : "0.1.9"
       }
     }
   ],

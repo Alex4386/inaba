@@ -7,6 +7,29 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3CA39DE7DB55334600656294 /* Runestone in Frameworks */ = {isa = PBXBuildFile; productRef = 1E39760646720D26F865D369 /* Runestone */; };
+		6FD28F7DD7CA93C4711605A4 /* TreeSitterBashRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 7768BD7578C4C382422C3A51 /* TreeSitterBashRunestone */; };
+		36973C9EA1617D3FAB11DB74 /* TreeSitterCRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = EB4F14FC6656DD9BD0F25A7F /* TreeSitterCRunestone */; };
+		0778AA105BF9CF1EAFABC3F8 /* TreeSitterCPPRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 45FC386E505D59A61D17D294 /* TreeSitterCPPRunestone */; };
+		0B2093F2D6AB45595D141C9E /* TreeSitterCSharpRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = F094C3BEA4431446748A22B8 /* TreeSitterCSharpRunestone */; };
+		8F20E5206BC46A9628A445E9 /* TreeSitterCSSRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 7DFE6CA43C42CE43C009778F /* TreeSitterCSSRunestone */; };
+		2A8163D0D98A1A45071F796F /* TreeSitterGoRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = F2DF84E17098367833F0975A /* TreeSitterGoRunestone */; };
+		722747D637E2647BB3000962 /* TreeSitterHTMLRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = EE4C204C902CB67B232E5BC4 /* TreeSitterHTMLRunestone */; };
+		94078F4A7F44F46AFE9A84BC /* TreeSitterJavaRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 0DF427607C1532CBA2103562 /* TreeSitterJavaRunestone */; };
+		505EB3962A6BA6DF007C3406 /* TreeSitterJavaScriptRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = F652AF924E333E0B7F38C01F /* TreeSitterJavaScriptRunestone */; };
+		32AC6EEDFFDEAEE62AB18B02 /* TreeSitterJSONRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 69B684CF9C1076C4951091CC /* TreeSitterJSONRunestone */; };
+		D570F6811664C5F1195F6202 /* TreeSitterMarkdownRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 2209A746DFBABA082A4CB72E /* TreeSitterMarkdownRunestone */; };
+		1657E061B821C6E0F0E68D80 /* TreeSitterMarkdownInlineRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 4CBC57A07FDD513C4C114AE0 /* TreeSitterMarkdownInlineRunestone */; };
+		FB36360EB07DF7E9D4F691BC /* TreeSitterPHPRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 95D9F3D9A31A482A24041B93 /* TreeSitterPHPRunestone */; };
+		DE19A234D261C91352E9B41A /* TreeSitterPythonRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = E4AC685D55D0E5A2B0EF3534 /* TreeSitterPythonRunestone */; };
+		A6646694822385126B32AE92 /* TreeSitterRubyRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 395F3D529A6F427BD3011DD8 /* TreeSitterRubyRunestone */; };
+		6442435513162F5274E5C951 /* TreeSitterRustRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 105F49B8C209F19495F1543F /* TreeSitterRustRunestone */; };
+		0885729784B661CD4595EC94 /* TreeSitterSQLRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 53C517BCA42661CC900F7D18 /* TreeSitterSQLRunestone */; };
+		2FD5146CBD286C94FE9F75FD /* TreeSitterSwiftRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 8712A300A03003071D231948 /* TreeSitterSwiftRunestone */; };
+		283B55B7B929706A58321603 /* TreeSitterTOMLRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 904BACFE1C8860E7C3D19DC5 /* TreeSitterTOMLRunestone */; };
+		7A4E7A36FB7EC76E6FAB3148 /* TreeSitterTSXRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = 86F761F16FE23071DAFB64E0 /* TreeSitterTSXRunestone */; };
+		8B06A3A1D20369CA77D5B534 /* TreeSitterTypeScriptRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = EA248B53E418748A5C600E43 /* TreeSitterTypeScriptRunestone */; };
+		5F0980205A5E33BAEC8E7CB3 /* TreeSitterYAMLRunestone in Frameworks */ = {isa = PBXBuildFile; productRef = B09E3233DB113C30B0A3C083 /* TreeSitterYAMLRunestone */; };
 		0582A89D879E75CAFB5271E8 /* InabaPush in Frameworks */ = {isa = PBXBuildFile; productRef = 500E712AA3C6AEA2D4564750 /* InabaPush */; };
 		06C16B5703E1050CD376EAB8 /* InabaUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39A26C18B945F97AA7249869 /* InabaUI */; };
 		6B1C2D3E4F5A6B7C8D9E0F1A /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 8D3E4F5A6B7C8D9E0F1A2B3C /* SwiftTerm */; };
@@ -133,6 +156,29 @@
 				06C16B5703E1050CD376EAB8 /* InabaUI in Frameworks */,
 				AFC5223AAFC29382436D1E6D /* HighlightSwift in Frameworks */,
 				6B1C2D3E4F5A6B7C8D9E0F1A /* SwiftTerm in Frameworks */,
+				3CA39DE7DB55334600656294 /* Runestone in Frameworks */,
+				6FD28F7DD7CA93C4711605A4 /* TreeSitterBashRunestone in Frameworks */,
+				36973C9EA1617D3FAB11DB74 /* TreeSitterCRunestone in Frameworks */,
+				0778AA105BF9CF1EAFABC3F8 /* TreeSitterCPPRunestone in Frameworks */,
+				0B2093F2D6AB45595D141C9E /* TreeSitterCSharpRunestone in Frameworks */,
+				8F20E5206BC46A9628A445E9 /* TreeSitterCSSRunestone in Frameworks */,
+				2A8163D0D98A1A45071F796F /* TreeSitterGoRunestone in Frameworks */,
+				722747D637E2647BB3000962 /* TreeSitterHTMLRunestone in Frameworks */,
+				94078F4A7F44F46AFE9A84BC /* TreeSitterJavaRunestone in Frameworks */,
+				505EB3962A6BA6DF007C3406 /* TreeSitterJavaScriptRunestone in Frameworks */,
+				32AC6EEDFFDEAEE62AB18B02 /* TreeSitterJSONRunestone in Frameworks */,
+				D570F6811664C5F1195F6202 /* TreeSitterMarkdownRunestone in Frameworks */,
+				1657E061B821C6E0F0E68D80 /* TreeSitterMarkdownInlineRunestone in Frameworks */,
+				FB36360EB07DF7E9D4F691BC /* TreeSitterPHPRunestone in Frameworks */,
+				DE19A234D261C91352E9B41A /* TreeSitterPythonRunestone in Frameworks */,
+				A6646694822385126B32AE92 /* TreeSitterRubyRunestone in Frameworks */,
+				6442435513162F5274E5C951 /* TreeSitterRustRunestone in Frameworks */,
+				0885729784B661CD4595EC94 /* TreeSitterSQLRunestone in Frameworks */,
+				2FD5146CBD286C94FE9F75FD /* TreeSitterSwiftRunestone in Frameworks */,
+				283B55B7B929706A58321603 /* TreeSitterTOMLRunestone in Frameworks */,
+				7A4E7A36FB7EC76E6FAB3148 /* TreeSitterTSXRunestone in Frameworks */,
+				8B06A3A1D20369CA77D5B534 /* TreeSitterTypeScriptRunestone in Frameworks */,
+				5F0980205A5E33BAEC8E7CB3 /* TreeSitterYAMLRunestone in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -188,6 +234,29 @@
 				39A26C18B945F97AA7249869 /* InabaUI */,
 				71929D0CA180FEA931A655C3 /* HighlightSwift */,
 				8D3E4F5A6B7C8D9E0F1A2B3C /* SwiftTerm */,
+				1E39760646720D26F865D369 /* Runestone */,
+				7768BD7578C4C382422C3A51 /* TreeSitterBashRunestone */,
+				EB4F14FC6656DD9BD0F25A7F /* TreeSitterCRunestone */,
+				45FC386E505D59A61D17D294 /* TreeSitterCPPRunestone */,
+				F094C3BEA4431446748A22B8 /* TreeSitterCSharpRunestone */,
+				7DFE6CA43C42CE43C009778F /* TreeSitterCSSRunestone */,
+				F2DF84E17098367833F0975A /* TreeSitterGoRunestone */,
+				EE4C204C902CB67B232E5BC4 /* TreeSitterHTMLRunestone */,
+				0DF427607C1532CBA2103562 /* TreeSitterJavaRunestone */,
+				F652AF924E333E0B7F38C01F /* TreeSitterJavaScriptRunestone */,
+				69B684CF9C1076C4951091CC /* TreeSitterJSONRunestone */,
+				2209A746DFBABA082A4CB72E /* TreeSitterMarkdownRunestone */,
+				4CBC57A07FDD513C4C114AE0 /* TreeSitterMarkdownInlineRunestone */,
+				95D9F3D9A31A482A24041B93 /* TreeSitterPHPRunestone */,
+				E4AC685D55D0E5A2B0EF3534 /* TreeSitterPythonRunestone */,
+				395F3D529A6F427BD3011DD8 /* TreeSitterRubyRunestone */,
+				105F49B8C209F19495F1543F /* TreeSitterRustRunestone */,
+				53C517BCA42661CC900F7D18 /* TreeSitterSQLRunestone */,
+				8712A300A03003071D231948 /* TreeSitterSwiftRunestone */,
+				904BACFE1C8860E7C3D19DC5 /* TreeSitterTOMLRunestone */,
+				86F761F16FE23071DAFB64E0 /* TreeSitterTSXRunestone */,
+				EA248B53E418748A5C600E43 /* TreeSitterTypeScriptRunestone */,
+				B09E3233DB113C30B0A3C083 /* TreeSitterYAMLRunestone */,
 			);
 			productName = InabaYoke;
 			productReference = 25A1BD45292083F5274CC6C3 /* InabaYoke.app */;
@@ -280,6 +349,8 @@
 				C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */,
 				79075E5159CAF72238706687 /* XCRemoteSwiftPackageReference "HighlightSwift" */,
 				7C2D3E4F5A6B7C8D9E0F1A2B /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+				43A29902D432FB72A39D2F69 /* XCRemoteSwiftPackageReference "Runestone" */,
+				70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C5F66C27EBE8C861BB94742C /* Products */;
@@ -679,6 +750,22 @@
 				version = 1.11.2;
 			};
 		};
+		43A29902D432FB72A39D2F69 /* XCRemoteSwiftPackageReference "Runestone" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/simonbs/Runestone.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.5.2;
+			};
+		};
+		70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/simonbs/TreeSitterLanguages.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.1.9;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -731,6 +818,121 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */;
 			productName = InabaProto;
+		};
+		1E39760646720D26F865D369 /* Runestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 43A29902D432FB72A39D2F69 /* XCRemoteSwiftPackageReference "Runestone" */;
+			productName = Runestone;
+		};
+		7768BD7578C4C382422C3A51 /* TreeSitterBashRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterBashRunestone;
+		};
+		EB4F14FC6656DD9BD0F25A7F /* TreeSitterCRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterCRunestone;
+		};
+		45FC386E505D59A61D17D294 /* TreeSitterCPPRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterCPPRunestone;
+		};
+		F094C3BEA4431446748A22B8 /* TreeSitterCSharpRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterCSharpRunestone;
+		};
+		7DFE6CA43C42CE43C009778F /* TreeSitterCSSRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterCSSRunestone;
+		};
+		F2DF84E17098367833F0975A /* TreeSitterGoRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterGoRunestone;
+		};
+		EE4C204C902CB67B232E5BC4 /* TreeSitterHTMLRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterHTMLRunestone;
+		};
+		0DF427607C1532CBA2103562 /* TreeSitterJavaRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterJavaRunestone;
+		};
+		F652AF924E333E0B7F38C01F /* TreeSitterJavaScriptRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterJavaScriptRunestone;
+		};
+		69B684CF9C1076C4951091CC /* TreeSitterJSONRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterJSONRunestone;
+		};
+		2209A746DFBABA082A4CB72E /* TreeSitterMarkdownRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterMarkdownRunestone;
+		};
+		4CBC57A07FDD513C4C114AE0 /* TreeSitterMarkdownInlineRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterMarkdownInlineRunestone;
+		};
+		95D9F3D9A31A482A24041B93 /* TreeSitterPHPRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterPHPRunestone;
+		};
+		E4AC685D55D0E5A2B0EF3534 /* TreeSitterPythonRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterPythonRunestone;
+		};
+		395F3D529A6F427BD3011DD8 /* TreeSitterRubyRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterRubyRunestone;
+		};
+		105F49B8C209F19495F1543F /* TreeSitterRustRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterRustRunestone;
+		};
+		53C517BCA42661CC900F7D18 /* TreeSitterSQLRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterSQLRunestone;
+		};
+		8712A300A03003071D231948 /* TreeSitterSwiftRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterSwiftRunestone;
+		};
+		904BACFE1C8860E7C3D19DC5 /* TreeSitterTOMLRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterTOMLRunestone;
+		};
+		86F761F16FE23071DAFB64E0 /* TreeSitterTSXRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterTSXRunestone;
+		};
+		EA248B53E418748A5C600E43 /* TreeSitterTypeScriptRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterTypeScriptRunestone;
+		};
+		B09E3233DB113C30B0A3C083 /* TreeSitterYAMLRunestone */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70099C9556FD3FFB935BAA8E /* XCRemoteSwiftPackageReference "TreeSitterLanguages" */;
+			productName = TreeSitterYAMLRunestone;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

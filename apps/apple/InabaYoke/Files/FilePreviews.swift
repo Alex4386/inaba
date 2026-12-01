@@ -1,45 +1,152 @@
 import InabaAPI
 import QuickLook
+import Runestone
 import SwiftUI
+import TreeSitterBashRunestone
+import TreeSitterCPPRunestone
+import TreeSitterCRunestone
+import TreeSitterCSSRunestone
+import TreeSitterCSharpRunestone
+import TreeSitterGoRunestone
+import TreeSitterHTMLRunestone
+import TreeSitterJSONRunestone
+import TreeSitterJavaRunestone
+import TreeSitterJavaScriptRunestone
+import TreeSitterMarkdownInlineRunestone
+import TreeSitterMarkdownRunestone
+import TreeSitterPHPRunestone
+import TreeSitterPythonRunestone
+import TreeSitterRubyRunestone
+import TreeSitterRustRunestone
+import TreeSitterSQLRunestone
+import TreeSitterSwiftRunestone
+import TreeSitterTOMLRunestone
+import TreeSitterTSXRunestone
+import TreeSitterTypeScriptRunestone
+import TreeSitterYAMLRunestone
 
-/// Text as it is in the file: monospaced, numbered, scrolling sideways rather than wrapping, with a line asked for
-/// marked and scrolled to.
-struct CodeLines: View {
+/// Text as it is in the file, in Runestone's code view: monospaced, numbered, highlighted for its language and
+/// scrolling sideways rather than wrapping, with the system's find. Read-only (still selectable) unless given a draft
+/// to edit; a line asked for is selected and scrolled to.
+struct CodeView: UIViewRepresentable {
     let text: String
+    /// The file's path, whose name picks the language.
+    let path: String
     var line: Int?
-    @State private var lines: [Substring] = []
+    var draft: Binding<String>?
+    // Read so a change of text size redraws the view with fonts scaled to it.
+    @Environment(\.dynamicTypeSize) private var size
 
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView([.vertical, .horizontal]) {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    let digits = String(lines.count).count
-                    ForEach(lines.indices, id: \.self) { i in
-                        let n = String(i + 1)
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(verbatim: String(repeating: " ", count: digits - n.count) + n).foregroundStyle(.tertiary)
-                            Text(verbatim: lines[i].replacingOccurrences(of: "\t", with: "    ")).fixedSize()
-                        }
-                        .padding(.horizontal, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(i + 1 == line ? Color.yellow.opacity(0.25) : .clear)
-                        .id(i + 1)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("Line \(i + 1): \(String(lines[i]))"))
-                    }
-                }
-                .padding(.vertical, 8)
+    func makeUIView(context: Context) -> TextView {
+        let view = TextView()
+        view.backgroundColor = .systemBackground
+        view.showLineNumbers = true
+        view.lineSelectionDisplayType = .line
+        view.isLineWrappingEnabled = false
+        view.isFindInteractionEnabled = true
+        view.alwaysBounceVertical = true
+        view.autocorrectionType = .no
+        view.autocapitalizationType = .none
+        view.smartQuotesType = .no
+        view.smartDashesType = .no
+        view.smartInsertDeleteType = .no
+        view.spellCheckingType = .no
+        view.editorDelegate = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: TextView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.draft = draft
+        view.isEditable = draft != nil
+        // The draft echoes what was just typed; only text from outside (read, reloaded, discarded) is set again.
+        let shown = draft?.wrappedValue ?? text
+        if shown != coordinator.shown {
+            (coordinator.shown, coordinator.size) = (shown, size)
+            // shortcut: parsed on the main thread, a moment for a file near the 1 MiB read limit; move to a
+            // background queue as Runestone suggests if that shows.
+            if let language = coordinator.treeSitterLanguage(named: (path as NSString).pathExtension) {
+                view.setState(TextViewState(text: shown, theme: CodeTheme(), language: language, languageProvider: coordinator))
+            } else {
+                view.setState(TextViewState(text: shown, theme: CodeTheme()))
             }
-            .font(.footnote.monospaced())
-            .environment(\.layoutDirection, .leftToRight)
-            .task(id: text) {
-                lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-                if let line {
-                    try? await Task.sleep(for: .milliseconds(50))
-                    proxy.scrollTo(line, anchor: .center)
-                }
+        } else if size != coordinator.size {
+            coordinator.size = size
+            view.theme = CodeTheme()
+        }
+        if let line, coordinator.line != line, draft == nil {
+            coordinator.line = line
+            // After the first layout, so there are lines to scroll to.
+            DispatchQueue.main.async { view.goToLine(line - 1, select: .line) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, TextViewDelegate, TreeSitterLanguageProvider {
+        var draft: Binding<String>?
+        var shown: String?
+        var size: DynamicTypeSize?
+        var line: Int?
+
+        func textViewDidChange(_ textView: TextView) {
+            shown = textView.text
+            draft?.wrappedValue = textView.text
+        }
+
+        /// The language for a file extension, or for a name another language embeds (HTML's script and style,
+        /// Markdown's inline text and fenced code); nil is plain text.
+        func treeSitterLanguage(named name: String) -> TreeSitterLanguage? {
+            switch name.lowercased() {
+            case "sh", "bash", "zsh", "shell": .bash
+            case "c", "h": .c
+            case "cc", "cpp", "cxx", "c++", "hh", "hpp", "hxx": .cpp
+            case "cs", "csharp", "c#": .cSharp
+            case "css": .css
+            case "go": .go
+            case "html", "htm": .html
+            case "java": .java
+            case "js", "mjs", "cjs", "javascript": .javaScript
+            case "jsx": .jsx
+            case "json", "jsonc": .json
+            case "md", "markdown": .markdown
+            case "markdown_inline": .markdownInline
+            case "php": .php
+            case "py", "python": .python
+            case "rb", "ruby": .ruby
+            case "rs", "rust": .rust
+            case "sql": .sql
+            case "swift": .swift
+            case "toml": .toml
+            case "ts", "mts", "cts", "typescript": .typeScript
+            case "tsx": .tsx
+            case "yml", "yaml": .yaml
+            default: nil
             }
         }
+    }
+}
+
+/// Runestone's own theme, which follows light and dark, with its fonts scaled to the reader's text size.
+private final class CodeTheme: Runestone.Theme {
+    private let base = DefaultTheme()
+    let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular))
+    var lineNumberFont: UIFont { font }
+    var textColor: UIColor { base.textColor }
+    var gutterBackgroundColor: UIColor { base.gutterBackgroundColor }
+    var gutterHairlineColor: UIColor { base.gutterHairlineColor }
+    var lineNumberColor: UIColor { base.lineNumberColor }
+    var selectedLineBackgroundColor: UIColor { base.selectedLineBackgroundColor }
+    var selectedLinesLineNumberColor: UIColor { base.selectedLinesLineNumberColor }
+    var selectedLinesGutterBackgroundColor: UIColor { base.selectedLinesGutterBackgroundColor }
+    var invisibleCharactersColor: UIColor { base.invisibleCharactersColor }
+    var pageGuideHairlineColor: UIColor { base.pageGuideHairlineColor }
+    var pageGuideBackgroundColor: UIColor { base.pageGuideBackgroundColor }
+    var markedTextBackgroundColor: UIColor { base.markedTextBackgroundColor }
+    func textColor(for highlightName: String) -> UIColor? { base.textColor(for: highlightName) }
+    func fontTraits(for highlightName: String) -> FontTraits { base.fontTraits(for: highlightName) }
+    func highlightedRange(forFoundTextRange range: NSRange, ofStyle style: UITextSearchFoundTextStyle) -> HighlightedRange? {
+        base.highlightedRange(forFoundTextRange: range, ofStyle: style)
     }
 }
 

@@ -102,21 +102,16 @@ struct FileView: View {
                 Button("Try Again") { Task { await load() } }
             }
         } else if let file {
-            if let draft {
-                TextEditor(text: Binding(get: { draft }, set: { self.draft = $0 }))
-                    .font(.body.monospaced())
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .environment(\.layoutDirection, .leftToRight)
-            } else if let text {
-                if let preview, !source {
+            if let text {
+                if let preview, !source, draft == nil {
                     switch preview {
                     case .markdown: MarkdownPreview(text: text, from: path) { linked = $0 }
                     case .csv: TablePreview(rows: FileText.table(text, separator: ","))
                     case .tsv: TablePreview(rows: FileText.table(text, separator: "\t"))
                     }
                 } else {
-                    CodeLines(text: text, line: line)
+                    // One view reads and edits, so Edit keeps the place in the file.
+                    CodeView(text: text, path: path, line: line, draft: draft.map { d in Binding(get: { self.draft ?? d }, set: { self.draft = $0 }) })
                 }
             } else if file.truncated {
                 // A file cut off at 1 MiB would show broken in Quick Look. shortcut: only the first 1 MiB is read, so a
