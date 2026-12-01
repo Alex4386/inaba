@@ -432,6 +432,12 @@ func (s *Store) LookupToken(secret string) (*Token, error) {
 	return first[Token](s.db.Where("hash = ? AND (expires_at IS NULL OR expires_at > ?)", hashSecret(secret), time.Now()))
 }
 
+// ExtendToken moves a token's expiry to ttl from now and returns it.
+func (s *Store) ExtendToken(id string, ttl time.Duration) (time.Time, error) {
+	expires := time.Now().Add(ttl)
+	return expires, s.db.Model(&Token{}).Where("id = ?", id).Update("expires_at", expires).Error
+}
+
 // Tokens lists tokens of a kind. An empty owner lists every owner's.
 func (s *Store) Tokens(kind, owner string) ([]Token, error) {
 	q := s.db.Where("kind = ?", kind).Order("created_at")

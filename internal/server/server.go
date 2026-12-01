@@ -46,6 +46,9 @@ import (
 const (
 	sessionCookie = "inaba_session"
 	sessionTTL    = 30 * 24 * time.Hour
+	// slideAfter is how much of a sign-in's life goes by before using it gives it a whole one
+	// again: a sign-in in use does not run out, and is written at most once a slideAfter.
+	slideAfter = 24 * time.Hour
 )
 
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("-"), bcrypt.DefaultCost)
@@ -401,6 +404,18 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in, or send an API token as a Bearer token")
 			return
 		}
+		// Only sign-ins expire (a browser's, an app's); a token made in settings does not, and stays so.
+		if t.ExpiresAt != nil && time.Until(*t.ExpiresAt) < sessionTTL-slideAfter {
+			if expires, err := s.store.ExtendToken(t.ID, sessionTTL); err != nil {
+				slog.Warn("could not extend a sign-in", "error", err)
+			} else {
+				t.ExpiresAt = &expires
+				// The browser drops its cookie at the age it was given, so it gets the new one.
+				if !bearer {
+					http.SetCookie(w, s.sessionCookie(secret))
+				}
+			}
+		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, &principal{user: u, token: t})))
 	})
 }
@@ -416,7 +431,6 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code, "message": message})
 }
 
-// startSession signs a user in and returns the cookie that carries the session.
 // startSession signs a user in from the browser named by agent and returns the cookie.
 func (s *Server) startSession(u *store.User, agent string) (*http.Cookie, error) {
 	if len(agent) > 256 {
@@ -426,10 +440,15 @@ func (s *Server) startSession(u *store.User, agent string) (*http.Cookie, error)
 	if err != nil {
 		return nil, err
 	}
+	return s.sessionCookie(secret), nil
+}
+
+// sessionCookie carries a browser's sign-in for as long as it lasts.
+func (s *Server) sessionCookie(secret string) *http.Cookie {
 	return &http.Cookie{
 		Name: sessionCookie, Value: secret, Path: "/", MaxAge: int(sessionTTL.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(s.cfg.PublicURL, "https://"),
-	}, nil
+	}
 }
 
 func (s *Server) GetConfig(context.Context, *inabav1.GetConfigRequest) (*inabav1.GetConfigResponse, error) {
