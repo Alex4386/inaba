@@ -73,7 +73,8 @@ struct ConversationScreen: View {
             .navigationTitle(Text(verbatim: conversation.name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .modifier(FindField(conversation: conversation, finding: $finding, always: sizeClass != .compact && conversation.thread.mode != .terminal))
+            // Not in a terminal, which is not the transcript; switching modes builds the screen again anyway.
+            .modifier(FindField(conversation: conversation, finding: $finding, enabled: conversation.thread.mode != .terminal))
             // A column beside the conversation where there is room; on iPhone a sheet of its own, as the inspector's
             // sheet there hangs its toolbar on the screen behind it, leaving the panel with no bar and no Done.
             .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { if !$0 { panel = nil } })) {
@@ -175,9 +176,14 @@ struct ConversationScreen: View {
             }
             toolbarGap(.primaryAction)
         }
+        if #available(iOS 26, *), conversation.thread.mode != .terminal {
+            DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+            toolbarGap(.primaryAction)
+        }
         ToolbarItemGroup(placement: .primaryAction) {
-            // Nothing to find in a terminal, which is not the transcript.
-            if conversation.thread.mode != .terminal {
+            // Before iOS 26 the search waits in a drawer under the bar, and this opens it; from iOS 26 the system's
+            // own search button (below) is the way in. Nothing to find in a terminal, which is not the transcript.
+            if #unavailable(iOS 26), conversation.thread.mode != .terminal {
                 Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
             }
             if sizeClass != .compact, parent == nil {
@@ -286,20 +292,26 @@ extension View {
     }
 }
 
-/// Find in Conversation's field. On iPhone the system puts a search at the bottom, where the composer is, so
-/// there it is only there while finding, from the toolbar's Find button, as Find in Note is.
+/// Find in Conversation's field, always there so the screen keeps its shape. From iOS 26 the system minimizes it to a
+/// search button in the toolbar, which opens the field; before, it waits in a drawer under the navigation bar.
 private struct FindField: ViewModifier {
     @Bindable var conversation: Conversation
     @Binding var finding: Bool
-    let always: Bool
+    let enabled: Bool
 
     func body(content: Content) -> some View {
-        if always || finding {
+        if !enabled {
             content
-                .searchable(text: $conversation.findQuery, isPresented: $finding, placement: .toolbar, prompt: Text("Find in Conversation"))
+        } else if #available(iOS 26, *) {
+            content
+                .searchable(text: $conversation.findQuery, isPresented: $finding, prompt: Text("Find in Conversation"))
+                .searchToolbarBehavior(.minimize)
                 .onSubmit(of: .search) { conversation.findStep(1) }
         } else {
             content
+                .searchable(text: $conversation.findQuery, isPresented: $finding, placement: .navigationBarDrawer(displayMode: .automatic),
+                            prompt: Text("Find in Conversation"))
+                .onSubmit(of: .search) { conversation.findStep(1) }
         }
     }
 }
