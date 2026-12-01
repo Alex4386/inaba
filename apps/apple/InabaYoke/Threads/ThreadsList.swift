@@ -261,6 +261,11 @@ struct ThreadsList: View {
                         Task { if let t = await terminals.open() { openTerminal = t } }
                     }
                 }
+                // Here, on the host's own screen, and not only in the hosts list's row menu, where few look.
+                if host.may(.hostSettings) {
+                    Divider()
+                    Button("Host Settings", systemImage: "gearshape") { hostSettings = true }
+                }
             }
         }
     }
