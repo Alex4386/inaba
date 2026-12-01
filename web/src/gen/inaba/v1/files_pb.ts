@@ -559,8 +559,8 @@ export const FileService: GenService<{
   /**
    * Deletes a file, or a folder with everything in it, from the thread's folder, for
    * good: nothing goes to the trash. A symbolic link is deleted itself, never what it
-   * points at. Never the thread's folder itself, nor anything under .git, nor a folder
-   * holding a .git, such as a clone or a submodule (FAILED_PRECONDITION).
+   * points at. Never the thread's folder itself, nor anything under .git; a folder holding
+   * a repository, such as a clone, goes with everything else in it.
    *
    * @generated from rpc inaba.v1.FileService.DeleteFile
    */

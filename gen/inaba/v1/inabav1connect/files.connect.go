@@ -124,8 +124,8 @@ type FileServiceClient interface {
 	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
 	// Deletes a file, or a folder with everything in it, from the thread's folder, for
 	// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
-	// points at. Never the thread's folder itself, nor anything under .git, nor a folder
-	// holding a .git, such as a clone or a submodule (FAILED_PRECONDITION).
+	// points at. Never the thread's folder itself, nor anything under .git; a folder holding
+	// a repository, such as a clone, goes with everything else in it.
 	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
 	// Renames or moves a file or a folder to another path in the thread's folder. It never
 	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
@@ -160,8 +160,8 @@ type FileServiceHandler interface {
 	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
 	// Deletes a file, or a folder with everything in it, from the thread's folder, for
 	// good: nothing goes to the trash. A symbolic link is deleted itself, never what it
-	// points at. Never the thread's folder itself, nor anything under .git, nor a folder
-	// holding a .git, such as a clone or a submodule (FAILED_PRECONDITION).
+	// points at. Never the thread's folder itself, nor anything under .git; a folder holding
+	// a repository, such as a clone, goes with everything else in it.
 	DeleteFile(context.Context, *v1.DeleteFileRequest) (*v1.DeleteFileResponse, error)
 	// Renames or moves a file or a folder to another path in the thread's folder. It never
 	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link

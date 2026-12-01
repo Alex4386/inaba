@@ -360,32 +360,13 @@ func isGit(folder, name string) bool {
 	return err == nil && os.SameFile(git, it)
 }
 
-// holdsGit is whether a folder has a .git somewhere in it, a repository's history that may
-// not be anywhere else. WalkDir does not follow links, so only what is in the folder counts.
-func holdsGit(dir string) bool {
-	found := false
-	filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && strings.EqualFold(d.Name(), ".git") {
-			found = true
-			return filepath.SkipAll
-		}
-		return nil
-	})
-	return found
-}
-
 func (s *service) DeleteFile(_ context.Context, req *inabav1.DeleteFileRequest) (*inabav1.DeleteFileResponse, error) {
 	path, err := s.entry(req.ThreadId, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	info, err := os.Lstat(path)
-	if err != nil {
+	if _, err := os.Lstat(path); err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, req.Path+" does not exist in the thread's folder")
-	}
-	// ListFolder hides .git, so nothing would warn that a nested clone or submodule goes with it.
-	if info.IsDir() && holdsGit(path) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, req.Path+" holds a git repository, which is not deleted from here")
 	}
 	// RemoveAll removes a link itself, and never goes through links inside a folder.
 	if err := os.RemoveAll(path); err != nil {

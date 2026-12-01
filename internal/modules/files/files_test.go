@@ -231,8 +231,12 @@ func TestDeleteAndRenameStayInsideTheThreadsFolder(t *testing.T) {
 	if err := del("box"); err != nil || !gone("box") {
 		t.Fatalf("delete a folder: %v", err)
 	}
-	if err := del("src"); connect.CodeOf(err) != connect.CodeFailedPrecondition || gone("src/.git/HEAD") {
-		t.Fatalf("deleting a folder holding a repository: %v", err)
+	// A folder holding a repository goes with it, as any folder does: the person was asked, in the app (decisions.md).
+	if err := os.MkdirAll(filepath.Join(dir, "clone", ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := del("clone"); err != nil || !gone("clone") {
+		t.Fatalf("delete a folder holding a repository: %v", err)
 	}
 	if err := del("box"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("deleting what is not there: %v", err)
