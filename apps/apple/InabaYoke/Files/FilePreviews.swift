@@ -34,6 +34,8 @@ struct CodeView: UIViewRepresentable {
     let path: String
     var line: Int?
     var draft: Binding<String>?
+    /// Opens the find bar each time it goes up.
+    var finds = 0
     // Read so a change of text size redraws the view with fonts scaled to it.
     @Environment(\.dynamicTypeSize) private var size
 
@@ -89,9 +91,13 @@ struct CodeView: UIViewRepresentable {
             // After the first layout, so there are lines to scroll to.
             DispatchQueue.main.async { view.center(line: line - 1) }
         }
+        if finds != coordinator.finds {
+            coordinator.finds = finds
+            view.findInteraction?.presentFindNavigator(showingReplace: false)
+        }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(finds: finds) }
 
     final class Coordinator: NSObject, TextViewDelegate, TreeSitterLanguageProvider {
         var draft: Binding<String>?
@@ -99,6 +105,9 @@ struct CodeView: UIViewRepresentable {
         var size: DynamicTypeSize?
         var line: Int?
         var mark: NSRange?
+        var finds: Int
+
+        init(finds: Int) { self.finds = finds }
 
         // Runestone's isEditable only keeps the keyboard away: text selected while reading still takes typing,
         // pasting and the edit menu's Replace, so those are refused until Edit, as is editing beginning at all.
@@ -200,6 +209,13 @@ final class CodeTextView: TextView, UIAccessibilityReadingContent {
     }
 
     func accessibilityPageContent() -> String? { text }
+
+    // The system's Find menu (⌘F, ⌘G, ⇧⌘G), as UITextView answers it: Runestone has the find interaction but not
+    // these actions. They reach here while the text holds the focus.
+    override func find(_ sender: Any?) { findInteraction?.presentFindNavigator(showingReplace: false) }
+    override func findAndReplace(_ sender: Any?) { findInteraction?.presentFindNavigator(showingReplace: isEditable) }
+    override func findNext(_ sender: Any?) { findInteraction?.findNext() }
+    override func findPrevious(_ sender: Any?) { findInteraction?.findPrevious() }
 }
 
 /// Runestone's own theme, which follows light and dark, with its fonts scaled to the reader's text size.

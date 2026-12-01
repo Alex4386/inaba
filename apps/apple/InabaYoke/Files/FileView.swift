@@ -37,8 +37,12 @@ struct FileView: View {
     @State private var saveError: String?
     @State private var deleting: DeletedEntry?
     @State private var problem: String?
+    /// Goes up to open the code view's find bar.
+    @State private var finds = 0
 
     private var preview: FileText.Preview? { FileText.preview(path) }
+    /// Whether the text shows in the code view, rather than a preview, Quick Look or nothing.
+    private var code: Bool { text != nil && (preview == nil || source || draft != nil) }
     private var dirty: Bool { draft != nil && draft != text }
     private var name: String { (path as NSString).lastPathComponent }
 
@@ -103,15 +107,15 @@ struct FileView: View {
             }
         } else if let file {
             if let text {
-                if let preview, !source, draft == nil {
+                if code {
+                    // One view reads and edits, so Edit keeps the place in the file.
+                    CodeView(text: text, path: path, line: line, draft: draft.map { d in Binding(get: { self.draft ?? d }, set: { self.draft = $0 }) }, finds: finds)
+                } else if let preview {
                     switch preview {
                     case .markdown: MarkdownPreview(text: text, from: path) { linked = $0 }
                     case .csv: TablePreview(rows: FileText.table(text, separator: ","))
                     case .tsv: TablePreview(rows: FileText.table(text, separator: "\t"))
                     }
-                } else {
-                    // One view reads and edits, so Edit keeps the place in the file.
-                    CodeView(text: text, path: path, line: line, draft: draft.map { d in Binding(get: { self.draft ?? d }, set: { self.draft = $0 }) })
                 }
             } else if file.truncated {
                 // A file cut off at 1 MiB would show broken in Quick Look. shortcut: only the first 1 MiB is read, so a
@@ -231,6 +235,12 @@ struct FileView: View {
                             .disabled(!dirty)
                     }
                 }
+            }
+        }
+        if code {
+            // For touch; with a keyboard, ⌘F is the system's Find, answered by the code view while it has the focus.
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Find", systemImage: "magnifyingglass") { finds += 1 }
             }
         }
         ToolbarItem(placement: .secondaryAction) {
