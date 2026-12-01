@@ -46,6 +46,7 @@ final class HostSettings {
             let p = try await self.host.rpc("/inaba.v1.ProviderConfigService/ListProviderConfigs", Inaba_V1_ListProviderConfigsRequest(), as: Inaba_V1_ListProviderConfigsResponse.self)
             (self.providers, self.providersFile) = (p.configs, p.path)
         }
+        host.desktopOn = on("desktop")
         // A module that is off serves no settings: nil hides them.
         desktop = on("desktop") ? try? await host.rpc("/inaba.v1.DesktopService/GetDesktopSettings", Inaba_V1_GetDesktopSettingsRequest()) : nil
         browser = on("browser") ? try? await host.rpc("/inaba.v1.BrowserService/GetBrowserSettings", Inaba_V1_GetBrowserSettingsRequest()) : nil
@@ -192,19 +193,9 @@ struct GeneralSettings: View {
         Form {
             Section { OpenAtLoginToggle() }
             Updates()
-            Section {
-                permission("rectangle.inset.filled.on.rectangle", "Screen Recording", "Shows this Mac's screen in the web UI.", access.capture, access.askCapture)
-                permission("cursorarrow.rays", "Accessibility", "Clicks and types on this Mac from the web UI.", access.input, access.askInput)
-                permission("internaldrive", "Full Disk Access", "Optional: folders macOS guards, such as Desktop and Documents.", access.disk, access.askDisk)
-            } header: {
-                Text("Permissions")
-            } footer: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
-                                        : "macOS applies Screen Recording once inaba starts again.")
-                    Spacer()
-                    if !access.capture { RestartButton(title: "Reopen inaba") }
-                }
+            // Screen Recording and Accessibility are the desktop module's, asked for in Modules once it is on.
+            Section("Permissions") {
+                PermissionRow(symbol: "internaldrive", title: "Full Disk Access", detail: "Optional: folders macOS guards, such as Desktop and Documents.", on: access.disk, ask: access.askDisk)
             }
             Section {
                 ForEach(tools.items) { item in tool(item) }
@@ -231,18 +222,6 @@ struct GeneralSettings: View {
         .formStyle(.grouped)
         .frame(minHeight: 480)
         .task { await tools.watch() }
-    }
-
-    private func permission(_ symbol: String, _ title: String, _ detail: String, _ on: Bool, _ ask: @escaping () -> Void) -> some View {
-        LabeledContent {
-            if on {
-                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
-            } else {
-                Button("Allow…", action: ask)
-            }
-        } label: {
-            Label { Text(title); Text(detail) } icon: { RowIcon(symbol: symbol) }
-        }
     }
 
     private func tool(_ item: Tools.Item) -> some View {
@@ -536,19 +515,35 @@ struct AgentEditor: View {
 /// smaller switches, under it, as the HIG has a grouped form's subordinate settings.
 struct ModulesSettings: View {
     @Environment(HostSettings.self) private var settings
+    @Environment(Access.self) private var access
     @State private var resetting: String?
 
     var body: some View {
         HostForm {
             ForEach(settings.modules, id: \.name) { m in
                 Section {
-                    Toggle(isOn: Binding(get: { m.enabled }, set: { on in Task { await settings.setModule(m.name, on) } })) {
+                    Toggle(isOn: Binding(get: { m.enabled }, set: { on in Task {
+                        await settings.setModule(m.name, on)
+                        // Turning the desktop on is the owner's yes: macOS's own prompt follows, for the first permission still missing.
+                        if m.name == "desktop", settings.on("desktop") {
+                            if !access.capture { access.askCapture() } else if !access.input { access.askInput() }
+                        }
+                    } })) {
                         Label {
                             Text(m.title.isEmpty ? m.name : m.title)
                             Text(m.error.isEmpty ? m.description_p : m.error).foregroundStyle(m.error.isEmpty ? Color.secondary : Color.red)
                         } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
                     }
                     if m.enabled { options(m.name) }
+                } footer: {
+                    if m.name == "desktop", m.enabled {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(access.capture ? "Allowed but still off here? Remove inaba in System Settings with −, and allow it again."
+                                                : "macOS applies Screen Recording once inaba starts again.")
+                            Spacer()
+                            if !access.capture { RestartButton(title: "Reopen inaba") }
+                        }
+                    }
                 }
             }
         }
@@ -562,6 +557,8 @@ struct ModulesSettings: View {
     @ViewBuilder private func options(_ module: String) -> some View {
         switch module {
         case "desktop":
+            PermissionRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen Recording", detail: "Shows this Mac's screen in the web UI.", on: access.capture, ask: access.askCapture)
+            PermissionRow(symbol: "cursorarrow.rays", title: "Accessibility", detail: "Clicks and types on this Mac from the web UI.", on: access.input, ask: access.askInput)
             if let d = settings.desktop {
                 sub("Agents may use the screen", "When a thread allows it.", d.agentAccess) { var s = d; s.agentAccess = $0; await settings.save(s) }
                 sub("Keep this Mac awake", "While someone watches or an agent drives the screen.", d.keepAwake) { var s = d; s.keepAwake = $0; await settings.save(s) }
@@ -686,6 +683,27 @@ struct HostForm<Content: View>: View {
             }
             .formStyle(.grouped)
             .frame(minHeight: 420, idealHeight: 560)
+        }
+    }
+}
+
+/// A permission macOS keeps: allowed, or a button that asks for it.
+struct PermissionRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let on: Bool
+    let ask: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            if on {
+                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
+            } else {
+                Button("Allow…", action: ask)
+            }
+        } label: {
+            Label { Text(title); Text(detail) } icon: { RowIcon(symbol: symbol) }
         }
     }
 }

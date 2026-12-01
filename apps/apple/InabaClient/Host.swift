@@ -17,6 +17,10 @@ final class Host {
     /// Asked from Settings: the setup shows its sign-in step though this Mac is signed in.
     var signInAgain = false
     var lastError = ""
+    /// The desktop module is on, so its Screen Recording and Accessibility matter: read from the host
+    /// as it comes up and as Settings change it, and not for a host the CLI runs, which this app gives no desktop.
+    var desktopOn = false
+    var desktopWanted: Bool { desktopOn && !status.attached }
 
     @ObservationIgnored let desktop = Desktop()
 
@@ -60,7 +64,9 @@ final class Host {
     }
 
     private func changed(_ st: Inaba_V1_EmbedStatus) {
+        let cameUp = st.state == .running && status.state != .running
         status = st
+        if cameUp { Task { await loadModules() } }
         // A restart asked from the web UI or the CLI is the app's to carry out: it launches
         // itself again, so an update that replaced the app on disk is what runs next.
         if st.state == .restart { relaunch() }
@@ -81,6 +87,12 @@ final class Host {
                 }
             }
         }
+    }
+
+    /// Whether the desktop module is on, as the host says.
+    func loadModules() async {
+        guard let res = try? await rpc("/inaba.v1.ModuleService/ListModules", Inaba_V1_ListModulesRequest(), as: Inaba_V1_ListModulesResponse.self) else { return }
+        desktopOn = res.modules.contains { $0.name == "desktop" && $0.enabled }
     }
 
     var running: Bool { status.state == .running || status.state == .starting }

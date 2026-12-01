@@ -35,7 +35,7 @@ struct InabaApp: App {
             CommandGroup(replacing: .appInfo) { Button("About inaba") { showAbout() } }
         }
 
-        // The first launch walks through signing in and the desktop's access, once.
+        // The first launch walks through signing in and the tools, once.
         Window("Welcome to inaba", id: Setup.windowID) {
             SetupView().environment(host).environment(access).environment(tools)
         }
@@ -175,9 +175,12 @@ struct MenuPanel: View {
                     .padding(10)
                     .glass(in: .rect(cornerRadius: 16))
 
-                    HStack(spacing: 8) {
-                        tile("Screen", access.capture ? "Shared" : "Not allowed", "rectangle.inset.filled.on.rectangle", access.capture)
-                        tile("Control", access.input ? "Allowed" : "Not allowed", "cursorarrow.rays", access.input)
+                    // The desktop's two permissions matter only while its module is on.
+                    if host.desktopWanted {
+                        HStack(spacing: 8) {
+                            tile("Screen", access.capture ? "Shared" : "Not allowed", "rectangle.inset.filled.on.rectangle", access.capture, ask: access.askCapture)
+                            tile("Control", access.input ? "Allowed" : "Not allowed", "cursorarrow.rays", access.input, ask: access.askInput)
+                        }
                     }
                 }
             }
@@ -214,12 +217,14 @@ struct MenuPanel: View {
         }
         .padding(12)
         .frame(width: 300)
+        // The module may have been turned on or off from the web since.
+        .task { await host.loadModules() }
     }
 
-    /// One of the desktop's two permissions; a missing one opens the setup at its step.
-    private func tile(_ title: String, _ detail: String, _ symbol: String, _ on: Bool) -> some View {
+    /// One of the desktop's two permissions; a missing one is asked for, as Settings asks.
+    private func tile(_ title: String, _ detail: String, _ symbol: String, _ on: Bool, ask: @escaping () -> Void) -> some View {
         Button {
-            if !on { show(Setup.windowID) }
+            if !on { ask() }
         } label: {
             HStack(spacing: 8) {
                 Badge(symbol: symbol, on: on, tint: .blue)

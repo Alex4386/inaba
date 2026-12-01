@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The first launch's setup: sign in, then the two permissions the desktop needs. Each step
-/// notices by itself when it is done and moves on; every step but the last can be skipped.
+/// The first launch's setup: sign in, then the tools agents run on. The desktop's permissions are asked
+/// for when its module is turned on, Full Disk Access is offered in Settings. Each step notices by
+/// itself when it is done and moves on; every step but the last can be skipped.
 enum Setup {
     static let windowID = "setup"
     /// Finished or dismissed: the setup does not open by itself again.
@@ -10,16 +11,12 @@ enum Setup {
         set { UserDefaults.standard.set(newValue, forKey: "setup.done") }
     }
 
-    enum Step: Hashable { case welcome, signIn, screen, control, disk, tools, finish }
+    enum Step: Hashable { case welcome, signIn, tools, finish }
 
-    /// What is left to do: steps already done drop out, so a relaunch (as macOS makes after
-    /// Screen Recording is allowed) picks up where the setup was.
-    @MainActor static func steps(_ host: Host, _ access: Access) -> [Step] {
+    /// What is left to do: steps already done drop out, so a relaunch picks up where the setup was.
+    @MainActor static func steps(_ host: Host) -> [Step] {
         var s: [Step] = UserDefaults.standard.bool(forKey: "setup.welcomed") ? [] : [.welcome]
         if host.status.signedOut || host.signInAgain { s.append(.signIn) }
-        if !access.capture { s.append(.screen) }
-        if !access.input { s.append(.control) }
-        if !access.disk, !UserDefaults.standard.bool(forKey: "setup.disk") { s.append(.disk) }
         Tools.shared.refresh()
         if Tools.shared.missing, !UserDefaults.standard.bool(forKey: "setup.tools") { s.append(.tools) }
         return s + [.finish]
@@ -28,7 +25,6 @@ enum Setup {
 
 struct SetupView: View {
     @Environment(Host.self) private var host
-    @Environment(Access.self) private var access
     @Environment(Tools.self) private var tools
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openWindow) private var openWindow
@@ -57,7 +53,7 @@ struct SetupView: View {
         .frame(width: 680, height: 600)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
-            steps = Setup.steps(host, access)
+            steps = Setup.steps(host)
             at = 0
             host.signInAgain = false
             NSApp.activate()
@@ -65,15 +61,11 @@ struct SetupView: View {
         // Asked from Settings while the setup is open already: it starts over at signing in.
         .onChange(of: host.signInAgain) {
             guard host.signInAgain else { return }
-            steps = Setup.steps(host, access)
+            steps = Setup.steps(host)
             at = 0
             host.signInAgain = false
         }
         .onChange(of: host.signIns) { if step == .signIn { advance(after: 0.8) } }
-        // Each step moves on by itself once macOS says it is done.
-        .onChange(of: access.capture) { if access.capture, step == .screen { advance(after: 0.8) } }
-        .onChange(of: access.input) { if access.input, step == .control { advance(after: 0.8) } }
-        .onChange(of: access.disk) { if access.disk, step == .disk { advance(after: 0.8) } }
         .onChange(of: host.status.signedOut) {
             // The host says it is signed out only once it has tried, maybe after the setup opened.
             if host.status.signedOut, !steps.contains(.signIn) { steps.insert(.signIn, at: min(at + 1, steps.count - 1)) }
@@ -86,7 +78,6 @@ struct SetupView: View {
         switch step {
         case .welcome: welcome
         case .signIn: signIn
-        case .screen, .control, .disk: permission(step)
         case .tools: toolsStep
         case .finish: finish
         }
@@ -96,13 +87,15 @@ struct SetupView: View {
         VStack(spacing: 22) {
             AppMark(size: 88)
             header("Welcome to inaba", "Run coding agents on this Mac, and reach them from anywhere: your browser, your phone, your other Macs.", big: true)
-            Panel {
-                let ahead = steps.filter { $0 != .welcome && $0 != .finish }
-                ForEach(Array(ahead.enumerated()), id: \.element) { i, s in
-                    if i > 0 { PanelDivider() }
-                    let (symbol, title, line) = Self.about(s)
-                    PanelRow(symbol: symbol, title: title, subtitle: line) {
-                        if s == .disk || s == .tools { Text("Optional").font(.caption).foregroundStyle(.tertiary) }
+            let ahead = steps.filter { $0 != .welcome && $0 != .finish }
+            if !ahead.isEmpty {
+                Panel {
+                    ForEach(Array(ahead.enumerated()), id: \.element) { i, s in
+                        if i > 0 { PanelDivider() }
+                        let (symbol, title, line) = Self.about(s)
+                        PanelRow(symbol: symbol, title: title, subtitle: line) {
+                            if s == .tools { Text("Optional").font(.caption).foregroundStyle(.tertiary) }
+                        }
                     }
                 }
             }
@@ -137,30 +130,6 @@ struct SetupView: View {
         }
     }
 
-    private func permission(_ s: Setup.Step) -> some View {
-        let (symbol, _, line) = Self.about(s)
-        let (heading, text, pane, note) = Self.permission(s)
-        let done = allowed(s)
-        return VStack(spacing: 22) {
-            AppMark(size: 64)
-            header(heading, text)
-            Panel {
-                PanelRow(symbol: done ? "checkmark.circle.fill" : symbol, title: pane, subtitle: line, tint: done ? .green : .secondary) {
-                    if done {
-                        StateLabel(on: true, onText: "Allowed")
-                    } else {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("Waiting").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .animation(.smooth, value: done)
-            hint(note)
-        }
-    }
-
     private var toolsStep: some View {
         VStack(spacing: 22) {
             AppMark(size: 64)
@@ -192,12 +161,6 @@ struct SetupView: View {
                 PanelDivider()
                 PanelRow(symbol: "server.rack", title: "Server", subtitle: host.status.detail) { StateLabel(on: !host.status.signedOut) }
                 PanelDivider()
-                PanelRow(symbol: "rectangle.inset.filled.on.rectangle", title: "Screen Recording", subtitle: "") { StateLabel(on: access.capture) }
-                PanelDivider()
-                PanelRow(symbol: "cursorarrow.rays", title: "Accessibility", subtitle: "") { StateLabel(on: access.input) }
-                PanelDivider()
-                PanelRow(symbol: "internaldrive", title: "Full Disk Access", subtitle: "") { StateLabel(on: access.disk) }
-                PanelDivider()
                 PanelRow(symbol: "shippingbox", title: "Tools", subtitle: "") { StateLabel(on: !tools.missing) }
             }
         }
@@ -223,7 +186,7 @@ struct SetupView: View {
     private var footer: some View {
         HStack(spacing: 16) {
             HStack {
-                if [.signIn, .screen, .control, .disk].contains(step) {
+                if step == .signIn {
                     Button("Not now") { advance() }
                 } else if at > 0, step != .finish {
                     Button { withAnimation(.smooth) { at -= 1 } } label: { Label("Back", systemImage: "chevron.left") }
@@ -256,12 +219,6 @@ struct SetupView: View {
                 cta("Waiting…", nil, busy: true) {}.disabled(true)
             } else {
                 cta("Sign In", "arrow.right") { host.signIn() }.disabled(server.isEmpty)
-            }
-        case .screen, .control, .disk:
-            if allowed(step) {
-                cta("Continue", "arrow.right") { advance() }
-            } else {
-                cta("Open Settings", "arrow.up.right") { ask(step) }
             }
         case .tools:
             cta("Continue", "arrow.right") {
@@ -300,48 +257,13 @@ struct SetupView: View {
     private static func about(_ s: Setup.Step) -> (symbol: String, title: String, line: String) {
         switch s {
         case .signIn: return ("server.rack", "Connect to your server", "Sign this Mac in to your inaba server.")
-        case .screen: return ("rectangle.inset.filled.on.rectangle", "Share the screen", "Shown in the web UI only while you look at it.")
-        case .control: return ("cursorarrow.rays", "Mouse and keyboard", "So you, and agents you allow, can click and type.")
-        case .disk: return ("internaldrive", "Full Disk Access", "For folders macOS guards, such as Desktop and Documents.")
         case .tools: return ("shippingbox", "Tools", "What agents run on: Node, Git and the like.")
         case .welcome, .finish: return ("hare", "", "")
         }
     }
 
-    private static func permission(_ s: Setup.Step) -> (heading: String, text: String, pane: String, note: String?) {
-        switch s {
-        case .screen: return ("Share this Mac's screen",
-                              "inaba shows your screen in the web UI only while you look at it there. Turn inaba on under Screen Recording.",
-                              "Screen Recording", "Once it is on, macOS asks to reopen inaba: choose Quit & Reopen, and this setup carries on.")
-        case .control: return ("Let inaba use the mouse and keyboard",
-                               "So you, and agents you allow, can click and type on this Mac from the web UI. Turn inaba on under Accessibility.",
-                               "Accessibility", nil)
-        default: return ("Full Disk Access (Optional)",
-                         "Lets agents work in folders macOS guards, such as Desktop, Documents and Mail. Turn inaba on under Full Disk Access, or add it with +.",
-                         "Full Disk Access", "Optional: without it, macOS asks each time an agent opens one of those folders.")
-        }
-    }
-
-    private func allowed(_ s: Setup.Step) -> Bool {
-        switch s {
-        case .screen: return access.capture
-        case .control: return access.input
-        default: return access.disk
-        }
-    }
-
-    private func ask(_ s: Setup.Step) {
-        switch s {
-        case .screen: access.askCapture()
-        case .control: access.askInput()
-        default: access.askDisk()
-        }
-    }
-
     private func advance(after delay: Double = 0) {
         if step == .welcome { UserDefaults.standard.set(true, forKey: "setup.welcomed") }
-        // Optional: asked once, skipped or not.
-        if step == .disk { UserDefaults.standard.set(true, forKey: "setup.disk") }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             withAnimation(.smooth) { at = min(at + 1, steps.count - 1) }
         }

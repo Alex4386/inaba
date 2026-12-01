@@ -25,6 +25,7 @@ struct DashboardView: View {
         }
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .task { await tools.watch() }
+        .task { await host.loadModules() }
     }
 
     private var overview: some View {
@@ -53,10 +54,13 @@ struct DashboardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("This Mac").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
                     Panel {
-                        row("Screen Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed")
-                        PanelDivider()
-                        row("Accessibility", "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed")
-                        PanelDivider()
+                        // The desktop's two permissions matter only while its module is on.
+                        if host.desktopWanted {
+                            row("Screen Recording", "rectangle.inset.filled.on.rectangle", access.capture, on: "Shared", off: "Not allowed")
+                            PanelDivider()
+                            row("Accessibility", "cursorarrow.rays", access.input, on: "Allowed", off: "Not allowed")
+                            PanelDivider()
+                        }
                         row("Full Disk Access", "internaldrive", access.disk, on: "Allowed", off: "Optional", optional: true)
                         PanelDivider()
                         row("Tools", "shippingbox", !tools.missing, on: "Ready", off: "Some missing", optional: true)
