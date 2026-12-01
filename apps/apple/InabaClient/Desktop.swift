@@ -1,4 +1,5 @@
 import ApplicationServices
+import Carbon.HIToolbox
 import InabaBridge
 import CoreGraphics
 import CoreMedia
@@ -93,6 +94,8 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
     private var streams: [CGDirectDisplayID: SCStream] = [:]
     /// What the host asked of each display it captures, to start it again when macOS ends it.
     private var wanted: [CGDirectDisplayID: Inaba_V1_DesktopCaptureStart] = [:]
+    /// Made here, on the main thread, as the keyboard layout is read there.
+    private let layout = KeyLayout()
 
     override init() {
         super.init()
@@ -358,18 +361,10 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         "ArrowLeft": 0x7B, "ArrowRight": 0x7C, "ArrowDown": 0x7D, "ArrowUp": 0x7E, "Home": 0x73, "End": 0x77, "PageUp": 0x74, "PageDown": 0x79,
         "F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60, "F6": 0x61, "F7": 0x62, "F8": 0x64, "F9": 0x65, "F10": 0x6D, "F11": 0x67, "F12": 0x6F,
     ]
-    // ANSI positions of the characters a shortcut names.
-    private static let ansi: [Character: CGKeyCode] = [
-        "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07, "c": 0x08, "v": 0x09, "b": 0x0B, "q": 0x0C,
-        "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10, "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "6": 0x16, "5": 0x17, "=": 0x18,
-        "9": 0x19, "7": 0x1A, "-": 0x1B, "8": 0x1C, "0": 0x1D, "]": 0x1E, "o": 0x1F, "u": 0x20, "[": 0x21, "i": 0x22, "p": 0x23, "l": 0x25,
-        "j": 0x26, "'": 0x27, "k": 0x28, ";": 0x29, "\\": 0x2A, ",": 0x2B, "/": 0x2C, "n": 0x2D, "m": 0x2E, ".": 0x2F, "`": 0x32,
-    ]
-
     private func key(_ name: String, _ flags: CGEventFlags, action: Inaba_V1_DesktopKey.Action, _ src: CGEventSource?) throws {
         let code: CGKeyCode
         if let c = Self.named[name] { code = c }
-        else if name.count == 1, let c = Self.ansi[Character(name.lowercased())] { code = c }
+        else if name.count == 1, let c = layout.code(Character(name.lowercased()), flags) { code = c }
         else if name.count == 1 && flags.isEmpty { return type(name, src) }
         else { throw DesktopError("no key \(name)") }
         for down in action == .down ? [true] : action == .up ? [false] : [true, false] {
@@ -393,6 +388,67 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
             i += chunk.count
             usleep(4_000)
         }
+    }
+}
+
+/// The key that types each character in the keyboard layout chosen now, so a shortcut such as ⌘Z is
+/// the one its letter names on AZERTY or Dvorak too. macOS reads layouts on the main thread only:
+/// the tables are made there, when the layout changes, and read from the host's threads.
+final class KeyLayout {
+    private let lock = NSLock()
+    private var plain: [Character: CGKeyCode] = [:]
+    /// With ⌘ held, where a layout such as Dvorak – QWERTY ⌘ types other letters.
+    private var command: [Character: CGKeyCode] = [:]
+    /// With Shift or Option held, where AZERTY has its digits and German its brackets.
+    private var shifted: [Character: CGKeyCode] = [:]
+    private var observer: NSObjectProtocol?
+
+    init() {
+        rebuild()
+        observer = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
+        ) { [weak self] _ in self?.rebuild() }
+    }
+
+    func code(_ c: Character, _ flags: CGEventFlags) -> CGKeyCode? {
+        lock.lock()
+        defer { lock.unlock() }
+        let found = flags.contains(.maskCommand) ? command[c] ?? plain[c] : plain[c]
+        // In a shortcut such as ⌘1 on AZERTY only the key matters, so a character typed with Shift or Option
+        // still names its key; without a modifier it is typed as text instead, as pressing the key bare types another.
+        return found ?? (flags.isEmpty ? nil : shifted[c])
+    }
+
+    private func rebuild() {
+        let p = Self.table(modifiers: 0), c = Self.table(modifiers: UInt32(cmdKey >> 8) & 0xFF)
+        let s = Self.table(modifiers: UInt32(shiftKey >> 8) & 0xFF)
+            .merging(Self.table(modifiers: UInt32(optionKey >> 8) & 0xFF)) { shift, _ in shift }
+        lock.lock()
+        (plain, command, shifted) = (p, c, s)
+        lock.unlock()
+    }
+
+    private static func table(modifiers: UInt32) -> [Character: CGKeyCode] {
+        // An input method (Japanese, Korean) may carry no layout of its own: the one it types with is the ASCII-capable one.
+        let data = [TISCopyCurrentKeyboardLayoutInputSource, TISCopyCurrentASCIICapableKeyboardLayoutInputSource].lazy
+            .compactMap { $0()?.takeRetainedValue() }
+            .compactMap { TISGetInputSourceProperty($0, kTISPropertyUnicodeKeyLayoutData) }
+            .map { Unmanaged<CFData>.fromOpaque($0).takeUnretainedValue() as Data }
+            .first
+        guard let data else { return [:] }
+        var out: [Character: CGKeyCode] = [:]
+        data.withUnsafeBytes { raw in
+            guard let layout = raw.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
+            // Highest first, so where two keys type the same character the main block's wins over the keypad's.
+            for code in (0..<128 as Range<UInt16>).reversed() {
+                var dead: UInt32 = 0, length = 0
+                var chars = [UniChar](repeating: 0, count: 4)
+                let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDown), modifiers, UInt32(LMGetKbdType()),
+                                            OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, chars.count, &length, &chars)
+                if status == noErr, length == 1, let ch = String(utf16CodeUnits: chars, count: 1).first { out[ch] = CGKeyCode(code) }
+            }
+        }
+        return out
     }
 }
 
