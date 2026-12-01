@@ -7,7 +7,6 @@ import SwiftUI
 /// messages in them, and projects.
 struct ThreadsList: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let host: Inaba_V1_Host
     let workspace: HostWorkspace
     @Binding var selectedID: String
@@ -241,14 +240,8 @@ struct ThreadsList: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // In a compact width from iOS 26 (iPhone, a narrow iPad window), search and New Thread share the bottom bar, as Mail's search and compose do.
-        if #available(iOS 26, macCatalyst 26, *), sizeClass == .compact {
-            DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) { newThread }
-        } else {
-            ToolbarItem(placement: .primaryAction) { newThread }
-        }
+        // At the top right everywhere, where its owner wants it, beside More.
+        ToolbarItem(placement: .primaryAction) { newThread }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: moreSymbol) {
                 Picker(selection: $sort) {
