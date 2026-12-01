@@ -132,15 +132,9 @@ func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, 
 		// the owner's tabs alone, and another account naming its id sits in a seat of its own.
 		k = "\x00terminal/" + req.HostId + "/" + userID + "/" + req.TerminalId
 	}
-	// Who, if anyone, a client on this thread or terminal is.
-	on := func(client string) (string, bool) {
-		for _, v := range s.present {
-			if v.clientID == client && v.hostID == req.HostId && v.threadID == req.ThreadId && v.terminalID == req.TerminalId && (req.TerminalId == "" || v.userID == userID) && now.Sub(v.seen) <= presenceTTL {
-				return v.userID, true
-			}
-		}
-		return "", false
-	}
+	// Who holds it: a key of present, the account with its client id, so another account naming the same client id
+	// is not taken for the holder.
+	me := userID + "/" + req.ClientId
 	holder := s.seats[k]
 	if req.TerminalId == "" {
 		// The host holds changes to the thread to its driver: it hears of each new one.
@@ -150,28 +144,41 @@ func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, 
 			}
 		}(holder)
 	}
-	holderUser, here := on(holder)
-	if holder != "" && !here {
+	// Whether a present client is on this thread or terminal.
+	here := func(v *presence) bool {
+		return v != nil && v.hostID == req.HostId && v.threadID == req.ThreadId && v.terminalID == req.TerminalId && now.Sub(v.seen) <= presenceTTL
+	}
+	if holder != "" && !here(s.present[holder]) {
 		holder = ""
 		delete(s.seats, k)
 	}
-	if req.Release && holder == req.ClientId {
+	if req.Release && holder == me {
 		holder = ""
 		delete(s.seats, k)
+	}
+	var held *presence
+	if holder != "" {
+		held = s.present[holder]
 	}
 	// From oneself in another tab, or by an administrator; someone else hands it over by releasing it.
-	mayTake := holder == "" || holder == req.ClientId || holderUser == userID || admin
-	if req.Take && mayTake && (holder == "" || holder == req.From || holder == req.ClientId) {
-		holder = req.ClientId
+	mayTake := held == nil || held.userID == userID || admin
+	if req.Take && mayTake && (held == nil || held.clientID == req.From || holder == me) {
+		holder, held = me, s.present[me]
 		s.seats[k] = holder
 	}
-	if req.GiveTo != "" && admin && holder == req.From {
-		if _, ok := on(req.GiveTo); ok {
-			holder = req.GiveTo
-			s.seats[k] = holder
+	if req.GiveTo != "" && admin && held != nil && held.clientID == req.From {
+		for key, v := range s.present {
+			if v.clientID == req.GiveTo && here(v) && (req.TerminalId == "" || v.userID == userID) {
+				holder, held = key, v
+				s.seats[k] = holder
+				break
+			}
 		}
 	}
-	return holder
+	if held == nil {
+		return ""
+	}
+	return held.clientID
 }
 
 // tellSeats tells the host who drives each of its threads now, for it to refuse changes from anyone else. Called
@@ -187,16 +194,10 @@ func (s *Server) tellSeats(hostID string) {
 	// Above any the host was told before a restart of this server, as the time is.
 	s.seatSeq = max(s.seatSeq+1, uint64(now.UnixNano()))
 	req := &inabav1.SetSeatsRequest{Seq: s.seatSeq, Drivers: map[string]string{}}
-	for k, client := range s.seats {
+	for k, holder := range s.seats {
 		thread, ok := strings.CutPrefix(k, hostID+"/")
-		if !ok {
-			continue
-		}
-		for _, v := range s.present {
-			if v.clientID == client && v.hostID == hostID && v.threadID == thread && v.terminalID == "" && now.Sub(v.seen) <= presenceTTL {
-				req.Drivers[thread] = v.userID
-				break
-			}
+		if v := s.present[holder]; ok && v != nil && v.hostID == hostID && v.threadID == thread && v.terminalID == "" && now.Sub(v.seen) <= presenceTTL {
+			req.Drivers[thread] = v.userID
 		}
 	}
 	go func() {

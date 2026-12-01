@@ -96,7 +96,7 @@ type Server struct {
 	ceremonies map[string]*ceremony
 	// present is where each signed-in browser was last, by user and client id.
 	present map[string]*presence
-	// seats is who drives each session, by host and thread id: a client id from present.
+	// seats is who drives each session, by host and thread id: a key of present (account and client id).
 	seats map[string]string
 	// seatSeq orders what hosts are told of seats (tellSeats).
 	seatSeq uint64

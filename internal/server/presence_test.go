@@ -218,6 +218,25 @@ func TestDriverSeat(t *testing.T) {
 	if d := as(rootTok, "root1", map[string]any{"take": true, "from": "bob1"}); d != "root1" {
 		t.Fatalf("an administrator taking the seat: %q", d)
 	}
+	// A client id is the caller's to say: naming alice's does not make bob her, to take or let go of her seat.
+	if d := as(tok, "a", map[string]any{"take": true, "from": "root1"}); d != "root1" {
+		t.Fatalf("alice took an administrator's seat: %q", d)
+	}
+	as(rootTok, "root1", map[string]any{"release": true})
+	if d := as(tok, "a", map[string]any{"take": true}); d != "a" {
+		t.Fatalf("alice on the freed seat: %q", d)
+	}
+	as(bobTok, "a", map[string]any{"release": true})
+	as(bobTok, "a", map[string]any{"take": true, "from": "a"})
+	if d := as(tok, "a", map[string]any{}); d != "a" {
+		t.Fatalf("bob, naming alice's client id, moved her seat: %q", d)
+	}
+	s.mu.Lock()
+	held := s.seats[host.ID+"/t3"]
+	s.mu.Unlock()
+	if held != u.ID+"/a" {
+		t.Fatalf("the seat is held by %q, want alice's", held)
+	}
 }
 
 // The host hears who drives each of its threads as it connects and whenever that changes, newer word after
