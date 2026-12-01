@@ -6,7 +6,7 @@ import { Router } from "wouter";
 import { App } from "./App";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, initialLocale, loadLocale } from "@/lib/i18n";
 import { applyCodeFont, applyUiFont, loadCodeFont } from "@/lib/settings";
 
 // The part of the page not under the on-screen keyboard, for the app to fit in: Safari slides the
@@ -35,6 +35,9 @@ applyUiFont();
 
 // The page draws at once; the editor and terminal measure the code font again once it is in.
 void loadCodeFont();
+// The chosen language is in before the first draw, so the page never shows English first; if it
+// cannot be fetched, the page draws in English rather than not at all.
+await loadLocale(initialLocale()).catch(() => {});
 createRoot(document.getElementById("root")!).render(
   // The theme's dark variant is the `dark` class; "system" follows the OS setting.
   <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

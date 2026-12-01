@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { browserLocale, dictionaries } from "@/lib/i18n";
+import { type Locale, browserLocale, loadLocale, localeNames, translateNow } from "@/lib/i18n";
+import { en } from "@/lib/locales/en";
+import { ja } from "@/lib/locales/ja";
+import { ko } from "@/lib/locales/ko";
+import { zhHans } from "@/lib/locales/zh-Hans";
+import { zhHant } from "@/lib/locales/zh-Hant";
+
+// Every language, read from its file, as the app loads them on demand.
+const dictionaries: Record<Locale, Record<keyof typeof en, string>> = { en, ko, ja, "zh-Hans": zhHans, "zh-Hant": zhHant };
 
 describe("browserLocale", () => {
   it("takes the first language inaba has, Chinese by script or region", () => {
@@ -17,5 +25,15 @@ describe("browserLocale", () => {
 it("every language fills in the placeholders English does", () => {
   const holes = (text: string) => [...text.matchAll(/\{+\w+\}+/g)].map((m) => m[0]).sort();
   for (const [locale, words] of Object.entries(dictionaries))
-    for (const [key, text] of Object.entries(dictionaries.en)) expect(holes(words[key as keyof typeof words]), `${locale} ${key}`).toEqual(holes(text));
+    for (const [key, text] of Object.entries(en)) expect(holes(words[key as keyof typeof words]), `${locale} ${key}`).toEqual(holes(text));
+});
+
+it("loads each language and switches to it, and back to English", async () => {
+  expect(Object.keys(dictionaries).sort()).toEqual(Object.keys(localeNames).sort());
+  for (const locale of Object.keys(localeNames) as Locale[]) {
+    await loadLocale(locale);
+    expect(translateNow("signIn.username"), locale).toBe(dictionaries[locale]["signIn.username"]);
+  }
+  await loadLocale("en");
+  expect(translateNow("signIn.username")).toBe("Username");
 });
