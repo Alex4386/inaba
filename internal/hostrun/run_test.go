@@ -193,6 +193,21 @@ func TestASignedOutHostStops(t *testing.T) {
 	}
 }
 
+// Retries wait from 3 s, doubling up to a minute, each less up to a quarter at random.
+func TestRetryWaitsBackOff(t *testing.T) {
+	step := retryMin
+	for _, want := range []time.Duration{3 * time.Second, 6 * time.Second, 12 * time.Second, 24 * time.Second, 48 * time.Second, time.Minute, time.Minute} {
+		if step != want {
+			t.Fatalf("step %v, want %v", step, want)
+		}
+		var wait time.Duration
+		wait, step = retryWait(step)
+		if wait > want || wait < want*3/4 {
+			t.Fatalf("waited %v at step %v", wait, want)
+		}
+	}
+}
+
 // A second host on the same data refuses before it opens the database or starts a module.
 func TestASecondHostOnTheSameDataRefusesFirst(t *testing.T) {
 	o := options(t)

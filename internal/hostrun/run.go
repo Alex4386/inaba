@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
@@ -219,9 +220,23 @@ func isLoopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// A host that cannot reach the server tries again after retryMin, then twice as long each time up
+// to retryMax.
+const (
+	retryMin = 3 * time.Second
+	retryMax = time.Minute
+)
+
+// retryWait is how long to wait at a step of the backoff, and the next step. Up to a quarter is
+// taken off at random, so hosts a server restart dropped together do not all knock at once.
+func retryWait(step time.Duration) (wait, next time.Duration) {
+	return step - rand.N(step/4), min(2*step, retryMax)
+}
+
 // keepConnected keeps the host attached to the server, reconnecting when the link drops,
 // until ctx ends, with nil, or the server refuses the host's sign-in for good, with ErrSignedOut.
 func keepConnected(ctx context.Context, serverURL string, tokens tokenSource, handler http.Handler, connected func(bool)) error {
+	step := retryMin
 	for ctx.Err() == nil {
 		var l net.Listener
 		token, err := tokens.get(ctx)
@@ -237,6 +252,8 @@ func keepConnected(ctx context.Context, serverURL string, tokens tokenSource, ha
 			return err
 		}
 		if err == nil {
+			// A good connection starts the waits over.
+			step = retryMin
 			slog.Info("connected to the server", "server", serverURL)
 			if connected != nil {
 				connected(true)
@@ -253,7 +270,8 @@ func keepConnected(ctx context.Context, serverURL string, tokens tokenSource, ha
 		if ctx.Err() != nil {
 			return nil
 		}
-		wait := 3 * time.Second
+		var wait time.Duration
+		wait, step = retryWait(step)
 		if errors.Is(err, tunnel.ErrInUse) {
 			// Not a dropped link: it stays refused until the other machine lets go.
 			wait = time.Minute
