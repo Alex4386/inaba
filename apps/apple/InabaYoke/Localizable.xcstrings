@@ -1709,6 +1709,34 @@
         }
       }
     },
+    "A Named Profile": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前付きプロファイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이름 붙인 프로필"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命名的配置文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "具名設定檔"
+          }
+        }
+      }
+    },
     "A New Thread Each Run": {
       "localizations": {
         "ja": {
@@ -4085,6 +4113,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "引數"
+          }
+        }
+      }
+    },
+    "As the Host's Settings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホストの設定に従う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "호스트 설정을 따름"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按主机设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依主機設定"
           }
         }
       }
@@ -8201,6 +8257,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "每個執行緒"
+          }
+        }
+      }
+    },
+    "Each Thread Its Own": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドごとに個別"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드마다 따로"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个线程各自一个"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每個執行緒各自一個"
           }
         }
       }
@@ -14085,6 +14169,34 @@
         }
       }
     },
+    "New Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規スレッド"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 스레드"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新執行緒"
+          }
+        }
+      }
+    },
     "New Token": {
       "localizations": {
         "ja": {
@@ -17221,6 +17333,34 @@
         }
       }
     },
+    "Pick Each Time": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎回選ぶ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매번 고르기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次选择"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次選擇"
+          }
+        }
+      }
+    },
     "Pick a folder on this host for agents to work in.": {
       "localizations": {
         "ja": {
@@ -17357,6 +17497,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "已置頂"
+          }
+        }
+      }
+    },
+    "Pinned projects come first in the threads list, for everyone. Archived ones are left out of it; All Projects still lists them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "固定したプロジェクトは全員のスレッド一覧で先頭に表示されます。アーカイブしたものは一覧から外れますが、「すべてのプロジェクト」には表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고정한 프로젝트는 모두의 스레드 목록에서 맨 위에 옵니다. 보관한 프로젝트는 목록에서 빠지며, 모든 프로젝트에서 여전히 볼 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置顶的项目在所有人的线程列表中排在最前。已归档的项目不在列表中显示，但仍列在“所有项目”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置頂的專案在所有人的執行緒列表中排在最前。已封存的專案不在列表中顯示，但仍列在「所有專案」中。"
           }
         }
       }
@@ -17525,6 +17693,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "個人資料"
+          }
+        }
+      }
+    },
+    "Profile Name": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロファイル名"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 이름"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置文件名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定檔名稱"
           }
         }
       }
@@ -19149,6 +19345,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "要重置 %@ 嗎？"
+          }
+        }
+      }
+    },
+    "Reset Profile": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロファイルをリセット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필 초기화"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置配置文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重設設定檔"
           }
         }
       }
@@ -22625,6 +22849,34 @@
         }
       }
     },
+    "Start In": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始場所"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 위치"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起始位置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起始位置"
+          }
+        }
+      }
+    },
     "Start in Its Terminal": {
       "localizations": {
         "ja": {
@@ -23377,6 +23629,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "用於登入的 API 權杖仍然有效；請在網頁介面中撤銷。"
+          }
+        }
+      }
+    },
+    "The Project's Folder": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトのフォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 폴더"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目文件夹"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專案資料夾"
           }
         }
       }
@@ -24413,6 +24693,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "此裝置"
+          }
+        }
+      }
+    },
+    "This Project's Own": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクト専用"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트 전용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目专用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此專案專用"
           }
         }
       }
@@ -27301,6 +27609,34 @@
         }
       }
     },
+    "What a new thread here starts with; each can still be changed when starting it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここで新規スレッドが始まるときの設定です。開始時にそれぞれ変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기서 새 스레드가 시작할 때의 설정입니다. 시작할 때 각각 바꿀 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处新线程开始时的设置；开始时仍可逐项更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此處新執行緒開始時的設定；開始時仍可逐項更改。"
+          }
+        }
+      }
+    },
     "What everyone who can use this host sees.": {
       "localizations": {
         "ja": {
@@ -27381,6 +27717,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "要在 %@ 中做什麼？"
+          }
+        }
+      }
+    },
+    "What the threads list calls it, for everyone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全員のスレッド一覧に表示される名前です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두의 스레드 목록에 보이는 이름입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有人在线程列表中看到的名称。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有人在執行緒列表中看到的名稱。"
           }
         }
       }
@@ -27665,6 +28029,34 @@
         }
       }
     },
+    "Whose logins this project's threads use; a named profile is shared with every project that names it. Switches go one per line, used instead of the host's of the same name.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトのスレッドが使うログインです。名前付きプロファイルは、その名前を指定したすべてのプロジェクトで共有されます。スイッチは1行に1つずつ書き、ホストの同名のスイッチの代わりに使われます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트의 스레드가 쓰는 로그인입니다. 이름 붙인 프로필은 그 이름을 쓰는 모든 프로젝트가 함께 씁니다. 스위치는 한 줄에 하나씩 쓰며, 같은 이름의 호스트 스위치 대신 쓰입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目的线程使用谁的登录信息；命名的配置文件由所有指定该名称的项目共享。开关每行一个，会替代主机上同名的开关。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此專案的執行緒使用誰的登入資訊；具名設定檔由所有指定該名稱的專案共用。參數每行一個，會取代主機上同名的參數。"
+          }
+        }
+      }
+    },
     "With %@, the files would be larger than 20 MiB together.": {
       "localizations": {
         "ja": {
@@ -27689,6 +28081,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "加上 %@ 後，檔案總大小將超過 20 MiB。"
+          }
+        }
+      }
+    },
+    "Without a picture, its initial on a color of its own.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像がなければ、固有の色の上に頭文字が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진이 없으면 고유 색 위에 첫 글자가 보입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有图片时，显示其首字母和专属颜色。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有圖片時，顯示其首字母和專屬顏色。"
           }
         }
       }
@@ -28473,6 +28893,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止"
+          }
+        }
+      }
+    },
+    "this project's profile": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトのプロファイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트의 프로필"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目的配置文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此專案的設定檔"
           }
         }
       }

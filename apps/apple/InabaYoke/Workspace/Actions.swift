@@ -201,10 +201,10 @@ struct ProjectMenu: View {
         SnoozeMenu(own: workspace.snoozes.project(project.id),
                    set: { p in Task { await workspace.snooze(.project, project.id, p) } },
                    clear: { Task { await workspace.unsnooze(.project, project.id) } })
-        if let onSettings, host.may(.hostSettings) {
-            Button("Project Settings…", systemImage: "gearshape", action: onSettings)
-        }
         if host.may(.manageProjects) {
+            if let onSettings {
+                Button("Project Settings…", systemImage: "gearshape", action: onSettings)
+            }
             Button(project.pinned ? "Unpin" : "Pin to Top", systemImage: project.pinned ? "pin.slash" : "pin") {
                 Task { await workspace.setPinned(project, !project.pinned) }
             }

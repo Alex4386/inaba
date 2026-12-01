@@ -12,7 +12,7 @@ struct ProjectsView: View {
     /// Where it opens: the list, or a project's threads.
     @State var path: [String] = []
     @State private var adding = false
-    @State private var settings = false
+    @State private var settingsFor: Inaba_V1_Project?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -61,7 +61,7 @@ struct ProjectsView: View {
             .navigationTitle("Projects")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { id in
-                ProjectThreadsView(host: host, workspace: workspace, projectID: id, onOpen: onOpen, onNewThread: onNewThread) { settings = true }
+                ProjectThreadsView(host: host, workspace: workspace, projectID: id, onOpen: onOpen, onNewThread: onNewThread) { settingsFor = $0 }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
@@ -76,8 +76,10 @@ struct ProjectsView: View {
                     onNewThread(p.id)
                 }
             }
-            .sheet(isPresented: $settings) { SheetStack { HostSettingsView(host: host, onOpenThread: { id in settings = false; onOpen(id) }) } }
-            .modifier(WorkspaceDialogs(workspace: workspace, enabled: !adding && !settings))
+            .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
+                if let p = settingsFor { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) } }
+            }
+            .modifier(WorkspaceDialogs(workspace: workspace, enabled: !adding && settingsFor == nil))
         }
     }
 
@@ -91,7 +93,7 @@ struct ProjectsView: View {
 
     @ViewBuilder private func menu(_ p: Inaba_V1_Project) -> some View {
         ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { onNewThread(p.id) },
-                    onThreads: { path = [p.id] }, onSettings: { settings = true })
+                    onThreads: { path = [p.id] }, onSettings: { settingsFor = p })
     }
 }
 
@@ -132,7 +134,7 @@ struct ProjectThreadsView: View {
     let projectID: String
     let onOpen: (String) -> Void
     let onNewThread: (String) -> Void
-    let onSettings: () -> Void
+    let onSettings: (Inaba_V1_Project) -> Void
     @State private var filter = ""
 
     var body: some View {
@@ -161,7 +163,7 @@ struct ProjectThreadsView: View {
             if let project {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More", systemImage: "ellipsis.circle") {
-                        ProjectMenu(host: host, workspace: workspace, project: project, onNewThread: { onNewThread(projectID) }, onSettings: onSettings)
+                        ProjectMenu(host: host, workspace: workspace, project: project, onNewThread: { onNewThread(projectID) }, onSettings: { onSettings(project) })
                     }
                 }
             }

@@ -25,15 +25,26 @@ struct AgentOptions: View {
         if let provider, provider.structured, provider.terminal, UIDevice.current.userInterfaceIdiom != .phone {
             Toggle("Start in Its Terminal", isOn: $terminalMode)
         }
-        if !inTerminal {
-            ForEach(ordered, id: \.id) { o in option(o) }
+        if !inTerminal, let provider {
+            SessionOptionRows(options: provider.options, chosen: $chosen)
         }
+    }
+}
+
+/// What an agent offers (model, effort, switches, access mode and the rest), its own values changed by those in chosen:
+/// for a new thread, and for a project's new-thread defaults.
+struct SessionOptionRows: View {
+    let options: [Inaba_V1_SessionOption]
+    @Binding var chosen: [String: String]
+
+    var body: some View {
+        ForEach(ordered, id: \.id) { o in option(o) }
     }
 
     // The options people reach for most come first; the agent's own order breaks ties.
     private var ordered: [Inaba_V1_SessionOption] {
         let rank = { (o: Inaba_V1_SessionOption) in ["model", "thought_level", "mode"].firstIndex(of: o.category) ?? 3 }
-        return (provider?.options ?? []).enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        return options.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
     private func value(_ o: Inaba_V1_SessionOption) -> Binding<String> {

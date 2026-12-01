@@ -25,6 +25,7 @@ struct ThreadsList: View {
     @State private var allProjects = false
     /// Where the projects sheet opens: the list, or one project's threads.
     @State private var projectsPath: [String] = []
+    @State private var projectSettings: Inaba_V1_Project?
     @State private var hostSettings = false
     /// What to open once the sheet in the way has gone.
     @State private var next: Compose?
@@ -102,7 +103,10 @@ struct ThreadsList: View {
             }, path: projectsPath)
         }
         .sheet(isPresented: $hostSettings) { SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) } }
-        .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects) { t in
+        .sheet(isPresented: Binding(get: { projectSettings != nil }, set: { if !$0 { projectSettings = nil } })) {
+            if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) } }
+        }
+        .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
         })
     }
@@ -123,7 +127,7 @@ struct ThreadsList: View {
                 }
                 .contextMenu {
                     ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
-                                onThreads: { showProjects(p.id) }, onSettings: { hostSettings = true })
+                                onThreads: { showProjects(p.id) }, onSettings: { projectSettings = p })
                 }
             }
         }
