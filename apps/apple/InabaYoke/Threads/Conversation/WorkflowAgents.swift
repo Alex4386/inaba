@@ -75,7 +75,8 @@ struct WorkflowAgentState: View {
         if agent.done {
             Image(systemName: "checkmark").foregroundStyle(.green).accessibilityLabel(Text("done"))
         } else if agent.stopped {
-            Image(systemName: "stop.circle").foregroundStyle(.secondary).accessibilityLabel(Text("stopped"))
+            // Red when it says why: a usage limit, an interrupt.
+            Image(systemName: "stop.circle").foregroundStyle(agent.error.isEmpty ? Color.secondary : Color.red).accessibilityLabel(Text("stopped"))
         } else {
             ProgressView().controlSize(.mini).accessibilityLabel(Text("running"))
         }
@@ -95,7 +96,9 @@ struct AgentLine: View {
             if agent.running, !agent.activity.isEmpty {
                 Text(verbatim: agent.activity).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
             }
-            if agent.stopped { Text("stopped").foregroundStyle(.secondary) }
+            if agent.stopped {
+                if agent.error.isEmpty { Text("stopped").foregroundStyle(.secondary) } else { Text(verbatim: agent.error).foregroundStyle(.red).lineLimit(1) }
+            }
             Spacer(minLength: 4)
             if let d = agent.duration(now: now) { Text(verbatim: d).monospacedDigit().foregroundStyle(.secondary) }
             if !agent.command { Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary).accessibilityHidden(true) }
