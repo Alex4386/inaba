@@ -62,12 +62,34 @@ final class HostSettings {
     }
 
     func save(_ config: Inaba_V1_ProviderConfig) async {
+        await run { try await self.store(config) }
+    }
+
+    /// Saves an agent, new or not, and reads the list again; what went wrong is the caller's to show.
+    func store(_ config: Inaba_V1_ProviderConfig) async throws {
         var req = Inaba_V1_SaveProviderConfigRequest()
         req.config = config
-        await run {
-            let saved = try await self.host.rpc("/inaba.v1.ProviderConfigService/SaveProviderConfig", req, as: Inaba_V1_ProviderConfig.self)
-            if let i = self.providers.firstIndex(where: { $0.id == saved.id }) { self.providers[i] = saved }
-        }
+        _ = try await host.rpc("/inaba.v1.ProviderConfigService/SaveProviderConfig", req, as: Inaba_V1_ProviderConfig.self)
+        try await reloadProviders()
+    }
+
+    func remove(_ id: String) async throws {
+        var req = Inaba_V1_DeleteProviderConfigRequest()
+        req.id = id
+        _ = try await host.rpc("/inaba.v1.ProviderConfigService/DeleteProviderConfig", req, as: Inaba_V1_DeleteProviderConfigResponse.self)
+        try await reloadProviders()
+    }
+
+    private func reloadProviders() async throws {
+        let p = try await host.rpc("/inaba.v1.ProviderConfigService/ListProviderConfigs", Inaba_V1_ListProviderConfigsRequest(), as: Inaba_V1_ListProviderConfigsResponse.self)
+        (providers, providersFile) = (p.configs, p.path)
+    }
+
+    /// The ACP registry's agents, to add one from; none when it cannot be reached, leaving "Other…".
+    var registry: [Inaba_V1_AcpAgent] = []
+    func loadRegistry() async {
+        guard registry.isEmpty, host.status.state == .running else { return }
+        registry = (try? await host.rpc("/inaba.v1.ProviderConfigService/ListAcpAgents", Inaba_V1_ListAcpAgentsRequest(), as: Inaba_V1_ListAcpAgentsResponse.self).agents) ?? []
     }
 
     func checkProviders() async {
@@ -240,20 +262,27 @@ struct GeneralSettings: View {
 
 struct AgentsSettings: View {
     @Environment(HostSettings.self) private var settings
+    /// The agent being edited in the sheet, and whether it is one being added.
+    @State private var editing: Inaba_V1_ProviderConfig?
+    @State private var adding = false
 
     var body: some View {
         HostForm {
             Section {
                 ForEach(settings.providers, id: \.id) { p in
-                    Toggle(isOn: Binding(get: { p.enabled }, set: { on in
-                        var c = p
-                        c.enabled = on
-                        Task { await settings.save(c) }
-                    })) {
+                    HStack {
                         Label {
                             Text(p.displayName.isEmpty ? p.id : p.displayName)
                             Text(detail(p)).foregroundStyle(failed(p) ? Color.red : Color.secondary)
                         } icon: { mark(p) }
+                        Spacer()
+                        Button("Edit…") { (editing, adding) = (p, false) }
+                        Toggle("", isOn: Binding(get: { p.enabled }, set: { on in
+                            var c = p
+                            c.enabled = on
+                            Task { await settings.save(c) }
+                        }))
+                        .labelsHidden().toggleStyle(.switch)
                     }
                 }
             } header: {
@@ -261,17 +290,41 @@ struct AgentsSettings: View {
             } footer: {
                 HStack(alignment: .firstTextBaseline) {
                     if !settings.providersFile.isEmpty {
-                        Text("Kept in \(settings.providersFile). Commands and models are set in the web UI.").textSelection(.enabled)
+                        Text("Kept in \(settings.providersFile).").textSelection(.enabled)
                     }
                     Spacer()
+                    Menu("Add Agent") {
+                        ForEach(settings.registry.filter { !$0.command.isEmpty }, id: \.id) { a in
+                            Button(a.name.isEmpty ? a.id : a.name) { (editing, adding) = (newAgent(from: a), true) }
+                        }
+                        if !settings.registry.isEmpty { Divider() }
+                        Button("Other…") { (editing, adding) = (newAgent(from: nil), true) }
+                    }
+                    .fixedSize()
                     Button(settings.checking ? "Checking…" : "Check Again") { Task { await settings.checkProviders() } }.disabled(settings.checking)
                 }
             }
+        }
+        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.config })) { e in
+            AgentEditor(saved: e.config, isNew: adding)
         }
         // Checked once on its own, so each agent says whether it starts without a button press first.
         .task(id: settings.providers.isEmpty) {
             if settings.providers.contains(where: { checkable($0) && !$0.hasStatus }) { await settings.checkProviders() }
         }
+        .task { await settings.loadRegistry() }
+    }
+
+    /// A new agent from the ACP registry's entry, or a blank one, under an id not taken yet.
+    private func newAgent(from a: Inaba_V1_AcpAgent?) -> Inaba_V1_ProviderConfig {
+        var c = Inaba_V1_ProviderConfig()
+        c.enabled = true
+        guard let a else { return c }
+        let want = a.id.lowercased().replacingOccurrences(of: "-acp", with: "", options: [.anchored, .backwards])
+        let taken = Set(settings.providers.map(\.id))
+        c.id = taken.contains(want) ? (2...).lazy.map { "\(want)-\($0)" }.first { !taken.contains($0) }! : want
+        (c.displayName, c.command, c.env) = (a.name, a.command, a.env)
+        return c
     }
 
     /// The shell is not an agent that starts: there is nothing to check.
@@ -294,6 +347,167 @@ struct AgentsSettings: View {
         if !p.hasStatus { return settings.checking ? "Checking that it starts… (npx may download it first)" : p.command.joined(separator: " ") }
         if !p.status.ok { return p.status.error.isEmpty ? "Did not start." : p.status.error }
         return "Starts: " + [p.status.name, p.status.version].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}
+
+/// The sheet's item: a config, told apart by its id (a new one has none yet).
+private struct Editing: Identifiable {
+    let config: Inaba_V1_ProviderConfig
+    var id: String { config.id.isEmpty ? "\u{0}new" : config.id }
+}
+
+/// One agent's settings, as the web UI has them: its name, the commands that start it, its
+/// environment and which of its models the pickers show. Saved with Save; a new one needs an id.
+struct AgentEditor: View {
+    @Environment(HostSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    let saved: Inaba_V1_ProviderConfig
+    let isNew: Bool
+    @State private var draft = Inaba_V1_ProviderConfig()
+    @State private var command = ""
+    @State private var terminal = ""
+    @State private var resume = ""
+    @State private var env: [EnvRow] = []
+    @State private var error = ""
+    @State private var busy = false
+    @State private var removing = false
+
+    struct EnvRow: Identifiable {
+        let id = UUID()
+        var name = ""
+        var value = ""
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    if isNew {
+                        TextField(text: $draft.id, prompt: Text("claude")) {
+                            Text("Id")
+                            Text("Lowercase letters, digits, - and _. Threads keep it, so it cannot change later.")
+                        }
+                    }
+                    TextField("Name", text: $draft.displayName, prompt: Text(draft.id))
+                }
+                if !draft.builtin {
+                    Section("How it starts") {
+                        TextField(text: $command, prompt: Text("npx -y @agentclientprotocol/claude-agent-acp")) {
+                            Text("Command")
+                            Text("Starts the agent speaking ACP on stdio.")
+                        }
+                        TextField(text: $terminal, prompt: Text("claude")) {
+                            Text("Terminal command")
+                            Text("Its own CLI, for terminal mode. Empty leaves terminal mode out.")
+                        }
+                        TextField(text: $resume, prompt: Text("claude --resume {session}")) {
+                            Text("Resume command")
+                            Text("Continues a session in its CLI: {session} becomes the session id.")
+                        }
+                        Toggle(isOn: Binding(get: { !draft.noPromptSuggestions }, set: { draft.noPromptSuggestions = !$0 })) {
+                            Text("Prompt suggestions")
+                            Text("The agent predicts your next prompt, at the cost of a request a turn.")
+                        }
+                    }
+                    Section {
+                        ForEach($env) { $row in
+                            HStack {
+                                TextField("Name", text: $row.name, prompt: Text("NAME")).labelsHidden().font(.body.monospaced())
+                                TextField("Value", text: $row.value, prompt: Text("value")).labelsHidden().font(.body.monospaced())
+                                Button { env.removeAll { $0.id == row.id } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+                            }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Environment")
+                            Spacer()
+                            Button { env.append(EnvRow()) } label: { Image(systemName: "plus") }.buttonStyle(.borderless)
+                        }
+                    }
+                    if !isNew {
+                        Section {
+                            if saved.models.isEmpty {
+                                Text("None yet: the agent lists its models once one of its threads has run here.").foregroundStyle(.secondary)
+                            }
+                            ForEach(saved.models, id: \.value) { m in
+                                Toggle(isOn: Binding(
+                                    get: { !draft.hiddenModels.contains(m.value) },
+                                    set: { on in on ? draft.hiddenModels.removeAll { $0 == m.value } : draft.hiddenModels.append(m.value) })) {
+                                    Text(m.name.isEmpty ? m.value : m.name)
+                                    Text(m.value).font(.caption.monospaced())
+                                }
+                                .controlSize(.mini)
+                            }
+                        } header: {
+                            Text("Models")
+                        } footer: {
+                            Text("Ones turned off are left out of the pickers; a thread already on one keeps it.")
+                        }
+                    }
+                }
+                if !error.isEmpty {
+                    Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                if !isNew, !saved.builtin {
+                    Button("Remove…", role: .destructive) { removing = true }
+                }
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(isNew ? "Add" : "Save") { Task { await save() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(busy || draft.id.isEmpty || (!draft.builtin && words(command).isEmpty)
+                        || isNew && settings.providers.contains { $0.id == draft.id })
+            }
+            .padding(16)
+        }
+        .frame(width: 560, height: 600)
+        .onAppear {
+            draft = saved
+            (command, terminal, resume) = (saved.command.joined(separator: " "), saved.terminal.joined(separator: " "), saved.terminalResume.joined(separator: " "))
+            env = saved.env.sorted { $0.key < $1.key }.map { EnvRow(name: $0.key, value: $0.value) }
+        }
+        .confirmationDialog("Remove \(saved.displayName.isEmpty ? saved.id : saved.displayName)?", isPresented: $removing) {
+            Button("Remove", role: .destructive) { Task { await remove() } }
+        } message: {
+            Text("It is no longer offered for new threads. Its threads stay, and are kept as they are.")
+        }
+    }
+
+    // shortcut: arguments split at spaces, as the web UI does; one holding a space needs the config file.
+    private func words(_ s: String) -> [String] { s.split(whereSeparator: \.isWhitespace).map(String.init) }
+
+    private func save() async {
+        var c = draft
+        if !c.builtin {
+            (c.command, c.terminal, c.terminalResume) = (words(command), words(terminal), words(resume))
+            c.env = Dictionary(env.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0.name.trimmingCharacters(in: .whitespaces), $0.value) }, uniquingKeysWith: { _, b in b })
+        }
+        c.clearStatus()
+        c.models = []
+        busy = true
+        defer { busy = false }
+        do {
+            try await settings.store(c)
+            dismiss()
+            if isNew { await settings.checkProviders() }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func remove() async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await settings.remove(saved.id)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 
