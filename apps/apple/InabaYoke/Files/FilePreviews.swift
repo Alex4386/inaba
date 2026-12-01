@@ -66,18 +66,19 @@ struct CodeView: UIViewRepresentable {
         view.isEditable = draft != nil
         // The draft echoes what was just typed; only text from outside (read, reloaded, discarded) is set again.
         let shown = draft?.wrappedValue ?? text
+        let theme = CodeTheme(size: size)
         if shown != coordinator.shown {
             (coordinator.shown, coordinator.size) = (shown, size)
             // shortcut: parsed on the main thread, a moment for a file near the 1 MiB read limit; move to a
             // background queue as Runestone suggests if that shows.
             if let language = coordinator.treeSitterLanguage(named: (path as NSString).pathExtension) {
-                view.setState(TextViewState(text: shown, theme: CodeTheme(), language: language, languageProvider: coordinator))
+                view.setState(TextViewState(text: shown, theme: theme, language: language, languageProvider: coordinator))
             } else {
-                view.setState(TextViewState(text: shown, theme: CodeTheme()))
+                view.setState(TextViewState(text: shown, theme: theme))
             }
         } else if size != coordinator.size {
             coordinator.size = size
-            view.theme = CodeTheme()
+            view.theme = theme
         }
         // The mark is of the file as read; an edit would move the text under it. Set only when it changes, so a
         // redraw does not wipe the find bar's marks.
@@ -221,7 +222,12 @@ final class CodeTextView: TextView, UIAccessibilityReadingContent {
 /// Runestone's own theme, which follows light and dark, with its fonts scaled to the reader's text size.
 private final class CodeTheme: Runestone.Theme {
     private let base = DefaultTheme()
-    let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular))
+    let font: UIFont
+    // Scaled for the size SwiftUI gives, which redraws the view, not the trait UIKit has at that moment.
+    init(size: DynamicTypeSize) {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular), compatibleWith: traits)
+    }
     var lineNumberFont: UIFont { font }
     var textColor: UIColor { base.textColor }
     var gutterBackgroundColor: UIColor { base.gutterBackgroundColor }
