@@ -51,6 +51,8 @@ final class GitRepo {
         var req = Inaba_V1_GetGitStatusRequest()
         req.threadID = threadID
         let before = taken
+        // Read again with nothing shown yet (Try Again): loading, not the last failure.
+        if status == nil { error = "" }
         switch await git.getStatus(request: req).result {
         case .success(let s):
             if taken == before {
@@ -58,7 +60,10 @@ final class GitRepo {
                 onStatus?(s)
             }
             error = ""
-        case .failure(let e): error = Problem.describe(e)
+        case .failure(let e):
+            // A read cut short, as the view reads again when the thread moves on, is no failure: the next is on its way.
+            guard !Task.isCancelled else { return }
+            error = Problem.describe(e)
         }
         var b = Inaba_V1_ListBranchesRequest()
         b.threadID = threadID
