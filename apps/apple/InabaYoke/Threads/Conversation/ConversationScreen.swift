@@ -68,8 +68,7 @@ struct ConversationScreen: View {
             .navigationTitle(Text(verbatim: conversation.name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            .searchable(text: $conversation.findQuery, isPresented: $finding, placement: .toolbar, prompt: Text("Find in Conversation"))
-            .onSubmit(of: .search) { conversation.findStep(1) }
+            .modifier(FindField(conversation: conversation, finding: $finding, always: sizeClass != .compact))
             .inspector(isPresented: Binding(get: { panel != nil }, set: { if !$0 { panel = nil } })) {
                 NavigationStack {
                     panelContent
@@ -80,7 +79,8 @@ struct ConversationScreen: View {
                                 }
                             }
                             // Only where the inspector is a sheet; as a column it closes by the toolbar's inspector button.
-                            if sizeClass == .compact {
+                            // Only while open: a closed inspector's toolbar still reaches the screen's on iPhone.
+                            if sizeClass == .compact, panel != nil {
                                 ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
                             }
                         }
@@ -126,7 +126,7 @@ struct ConversationScreen: View {
             ContentUnavailableView("In the Terminal", systemImage: "terminal", description: Text("This thread runs in its agent's terminal, which Inaba Yoke does not show yet."))
         } else {
             Transcript()
-                .safeAreaInset(edge: .bottom, spacing: 0) { Composer().background(.bar) }
+                .composerBar { Composer() }
         }
     }
 
@@ -209,6 +209,36 @@ struct ConversationScreen: View {
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
                        parent: OpenPanel { panel = $0 })
         case nil: EmptyView()
+        }
+    }
+}
+
+extension View {
+    /// The composer along the bottom: over the conversation as Liquid Glass, which scrolls under it, where the
+    /// system has it; on a bar of its own before.
+    @ViewBuilder func composerBar(@ViewBuilder _ composer: () -> some View) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            safeAreaBar(edge: .bottom, spacing: 0, content: composer)
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) { composer().background(.bar) }
+        }
+    }
+}
+
+/// Find in Conversation's field. On iPhone the system puts a search at the bottom, where the composer is, so
+/// there it is only there while finding, from the toolbar's Find button, as Find in Note is.
+private struct FindField: ViewModifier {
+    @Bindable var conversation: Conversation
+    @Binding var finding: Bool
+    let always: Bool
+
+    func body(content: Content) -> some View {
+        if always || finding {
+            content
+                .searchable(text: $conversation.findQuery, isPresented: $finding, placement: .toolbar, prompt: Text("Find in Conversation"))
+                .onSubmit(of: .search) { conversation.findStep(1) }
+        } else {
+            content
         }
     }
 }

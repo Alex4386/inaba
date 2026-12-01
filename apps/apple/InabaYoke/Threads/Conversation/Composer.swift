@@ -88,8 +88,7 @@ struct Composer: View {
                 }
             }
             .padding(10)
-            .background(.background.secondary, in: .rect(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.quaternary))
+            .composerBox()
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -519,6 +518,18 @@ extension ComposerInput.Problem {
         case .totalTooLarge: String(localized: "\(name) would take the attachments past \(mib(ComposerInput.maxTotalBytes)) in total.")
         // One this build does not know yet.
         case .unspecified, .UNRECOGNIZED: String(localized: "\(name) cannot be attached: it is empty, too large, or one too many.")
+        }
+    }
+}
+
+private extension View {
+    /// The box around the message: Liquid Glass where the system has it, a filled card before.
+    @ViewBuilder func composerBox() -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+        } else {
+            background(.background.secondary, in: .rect(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.quaternary))
         }
     }
 }
