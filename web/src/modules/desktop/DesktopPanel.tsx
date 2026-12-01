@@ -1,5 +1,5 @@
-import { BotIcon, CoffeeIcon, HandIcon, MonitorIcon, MousePointer2Icon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
+import { BotIcon, CoffeeIcon, HandIcon, KeyboardIcon, MonitorIcon, MousePointer2Icon } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 import { type HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ const MOVE_EVERY_MS = 50;
 
 type SendEvent = NonNullable<NonNullable<Parameters<HostLink["desktop"]["sendDesktopInput"]>[0]["input"]>["event"]>;
 const CLICK_SLOP = 4;
+// The touch keyboard's field keeps one character, so a backspace on "nothing" still deletes something and is heard.
+const SENTINEL = " ";
 
 /** This machine's own screen: watched as it is, and used with the mouse and keyboard while the panel has focus. */
 export function DesktopPanel({ link, driving = true }: { link: HostLink; driving?: boolean }) {
@@ -147,6 +149,30 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
     if (key) send({ event: { case: "key", value: { key, modifiers: modifiers(e), action: DesktopKey_Action.PRESS } } });
   };
 
+  // A touch screen has no keyboard until a field is focused: a hidden one takes the touch keyboard's typing.
+  const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const keys = useRef<HTMLInputElement>(null);
+  const resetKeys = (el: HTMLInputElement) => {
+    el.value = SENTINEL;
+    el.setSelectionRange(1, 1);
+  };
+  const onKeysInput = (e: FormEvent<HTMLInputElement>) => {
+    const ev = e.nativeEvent as InputEvent;
+    // An input method's text is sent whole when it is done, in onCompositionEnd.
+    if (ev.isComposing) return;
+    const el = e.currentTarget;
+    if (ev.inputType === "deleteContentBackward") send({ event: { case: "key", value: { key: "Backspace", modifiers: [], action: DesktopKey_Action.PRESS } } });
+    else if (ev.inputType === "insertLineBreak") send({ event: { case: "key", value: { key: "Enter", modifiers: [], action: DesktopKey_Action.PRESS } } });
+    else if (el.value.length > 1) send({ event: { case: "type", value: { text: el.value.slice(1) } } });
+    resetKeys(el);
+  };
+  const onKeysKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // A key the touch keyboard names (or a tablet's own keyboard) goes as itself; letters come through onKeysInput.
+    if (!namedKeys.has(e.key) || e.key === "Tab") return;
+    e.preventDefault();
+    send({ event: { case: "key", value: { key: e.key, modifiers: modifiers(e), action: DesktopKey_Action.PRESS } } });
+  };
+
   if (!state) return <Spinner className="m-auto" />;
   if (!state.available || !shown) return <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{state.detail || t("desktop.none")}</p>;
   const agent = state.control === DesktopControl.AGENT;
@@ -185,6 +211,23 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
             <CoffeeIcon />
           </Button>
         )}
+        {touch && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t("desktop.keyboard")}
+            title={t("desktop.keyboard")}
+            disabled={!driving || !mine}
+            // Focused in the tap itself, or a phone does not raise its keyboard.
+            onClick={() => {
+              const el = keys.current!;
+              resetKeys(el);
+              el.focus();
+            }}
+          >
+            <KeyboardIcon />
+          </Button>
+        )}
         <Button size="sm" variant={mine ? "secondary" : "ghost"} disabled={!driving} onClick={() => void setControl(mine ? DesktopControl.UNSPECIFIED : DesktopControl.USER)}>
           <HandIcon data-icon="inline-start" />
           {t(mine ? "desktop.giveBack" : "desktop.take")}
@@ -209,6 +252,25 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
             onContextMenu={(e) => e.preventDefault()}
             onWheel={onWheel}
             onKeyDown={onKeyDown}
+          />
+        )}
+        {touch && (
+          <input
+            ref={keys}
+            aria-label={t("desktop.keyboard")}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
+            // Out of sight but focusable: display none would not raise the keyboard; 16px, or iOS zooms in on focus.
+            className="pointer-events-none absolute top-0 left-0 h-px w-px text-base opacity-0"
+            onInput={onKeysInput}
+            onKeyDown={onKeysKeyDown}
+            onCompositionEnd={(e) => {
+              if (e.data) send({ event: { case: "type", value: { text: e.data } } });
+              resetKeys(e.currentTarget);
+            }}
           />
         )}
         {dropped && <ReconnectCard onReconnect={reconnect} />}

@@ -1221,6 +1221,7 @@ export const ja: Record<MessageKey, string> = {
   "desktop.agentUsing": "エージェントが使用中",
   "desktop.take": "操作を引き継ぐ",
   "desktop.giveBack": "返す",
+  "desktop.keyboard": "キーボード",
   "desktop.screen": "{name} の画面。クリックしてから入力すると操作できます",
   "devices.title": "デバイス",
   "devices.insecure": "このページは HTTPS でも localhost でもないため、このブラウザではデバイスの映像をデコードできません。",

@@ -1221,6 +1221,7 @@ export const zhHans: Record<MessageKey, string> = {
   "desktop.agentUsing": "智能体正在使用",
   "desktop.take": "接管控制",
   "desktop.giveBack": "交还",
+  "desktop.keyboard": "键盘",
   "desktop.screen": "{name} 的屏幕；点击后输入即可操作",
   "devices.title": "设备",
   "devices.insecure": "此页面不是 HTTPS 或 localhost，因此此浏览器无法在这里解码设备视频。",

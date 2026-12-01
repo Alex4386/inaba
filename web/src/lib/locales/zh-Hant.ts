@@ -1221,6 +1221,7 @@ export const zhHant: Record<MessageKey, string> = {
   "desktop.agentUsing": "代理正在使用",
   "desktop.take": "接管控制",
   "desktop.giveBack": "交還",
+  "desktop.keyboard": "鍵盤",
   "desktop.screen": "{name} 的螢幕；點擊後輸入即可操作",
   "devices.title": "裝置",
   "devices.insecure": "此頁面不是 HTTPS 或 localhost，因此此瀏覽器無法在這裡解碼裝置影像。",
