@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A terminal on the host: output streams in, and what is typed, and the screen's size, go back to it. A thread's
 /// terminal (THREAD_MODE_TERMINAL, the web's terminal tab) or one of the host's own terminals.
-// shortcut: yoke always drives (sizes and types), as its composer does; the web's driver seat is not taken or
-// watched here, so a browser driving the same terminal and yoke each set the size. Take the seat once yoke has seats.
+// shortcut: a host terminal's seat is not taken or watched here (a thread's is), so a browser driving the same host
+// terminal and yoke each set its size; take that seat as the thread's is.
 struct TerminalPane: View {
     let io: TerminalIO
     /// Someone else drives: the screen follows, and nothing typed or sized goes to the process.

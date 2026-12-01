@@ -43,9 +43,12 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 One target, InabaYoke, for iPhone, iPad and the Mac (Mac Catalyst, sandboxed for the Mac App
 Store). The code is split by feature, as an Android app splits its packages: `App`, `SignIn`,
 `Hosts`, `Threads`, `Workspace`, `Files`, `Git`, `HostSettings`, `Settings`, `Account`, `Admin`.
-Business logic shared with the Go side should go through libinaba's yoke subset, not a Swift copy;
-the subset has not landed yet, and the copies left (`validBranchName`, the diff parsing in
-`Diff.swift`) move there once it does.
+Business logic shared with the Go side should go through libinaba's yoke subset
+(`cmd/libinaba/libinaba.yoke.h`, called through `InabaAPI/Libinaba.swift`), not a Swift copy. The
+copies left to move there: `validBranchName`, the diff parsing in `Diff.swift`, and the driver
+seat's rules in `HostWorkspace.swift` (who may take a seat, when a window takes a free one, and
+whether its holder is another user), copied from `web/src/Thread.tsx` and
+`web/src/components/presence.tsx`.
 
 ## Shipping it to the App Store
 

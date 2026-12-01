@@ -45,6 +45,7 @@ final class HostWorkspace {
         /// Others are on the thread to take it, were it handed back.
         let watched: Bool
         /// Whether this window may take it: a free seat or one's own is anyone's, another user's an administrator's.
+        /// A copy of mayTake in web/src/Thread.tsx; the server holds to the same rule.
         func mayTake(admin: Bool) -> Bool { !byAnotherUser || admin }
     }
 
@@ -75,7 +76,7 @@ final class HostWorkspace {
     }
 
     /// One heartbeat of client on thread, asking of the seat what ask says, from the driver this window saw. A free
-    /// seat it is alone on, it takes, as a web tab does.
+    /// seat it is alone on, it takes: a copy of the auto-take in web/src/Thread.tsx (ThreadView's and useSideSeat's).
     private func heartbeat(client: String, thread: String, visible: Bool, stealth: Bool, ask: Ask?, from: String) async -> Inaba_V1_HeartbeatResponse? {
         var req = Inaba_V1_HeartbeatRequest()
         (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
