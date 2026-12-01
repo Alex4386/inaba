@@ -381,7 +381,7 @@ type AuthServiceClient interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
 	// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
 	// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-	// inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+	// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
 	// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
@@ -429,7 +429,7 @@ type AuthServiceHandler interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
 	// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
 	// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-	// inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+	// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
 	// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.

@@ -107,7 +107,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(list?.projectThreads, true)
         XCTAssertEqual(WorkspaceRoute(URL(string: "https://s.example/ui/hosts/h1/projects/p1")!)?.projectThreads, false)
         XCTAssertNil(WorkspaceRoute(URL(string: "https://s.example/ui/admin")!))
-        XCTAssertEqual(WorkspaceRoute(URL(string: "inaba-yoke://hosts/h2/threads/t2")!)?.thread, "t2")
-        XCTAssertNil(WorkspaceRoute(URL(string: "inaba-yoke://signed-in?code=x")!))
+        XCTAssertEqual(WorkspaceRoute(URL(string: "me.alex4386.inaba://hosts/h2/threads/t2")!)?.thread, "t2")
+        XCTAssertNil(WorkspaceRoute(URL(string: "me.alex4386.inaba://oidc-callback?code=x")!))
     }
 }

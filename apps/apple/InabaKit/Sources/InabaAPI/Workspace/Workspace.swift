@@ -160,7 +160,7 @@ public enum AttachmentLimit: Equatable, Sendable {
 }
 
 /// A web UI address in the app: …/hosts/{host}[/threads/{thread} | /projects/{project}[/threads]], the server's
-/// own or yoke's (inaba-yoke://hosts/…).
+/// own or yoke's (me.alex4386.inaba://hosts/…).
 public struct WorkspaceRoute: Equatable, Sendable {
     public let host: String
     public var thread: String?

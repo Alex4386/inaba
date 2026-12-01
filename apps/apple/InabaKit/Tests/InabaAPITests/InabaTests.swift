@@ -34,7 +34,7 @@ final class SingleSignOnTests: XCTestCase {
     func testAnErrorComesBackAsTheServersReason() async {
         let sso = SingleSignOn(server: URL(string: "https://example.com")!)
         do {
-            _ = try await sso.finish(URL(string: "inaba-yoke://signed-in?error=refused")!, device: "t")
+            _ = try await sso.finish(URL(string: "me.alex4386.inaba://oidc-callback?error=refused")!, device: "t")
             XCTFail("signed in without a code")
         } catch let e as SingleSignOnError {
             XCTAssertEqual(e.reason, "refused")

@@ -115,7 +115,7 @@ func newOIDCFlow(ctx context.Context, cfg Config) (*oidcFlow, error) {
 }
 
 // appCallback is where an app's sign-in ends: fixed, so ?app= cannot send a code anywhere else.
-const appCallback = "inaba-yoke://signed-in"
+const appCallback = "me.alex4386.inaba://oidc-callback"
 
 // appState begins an app's sign-in state. It carries nothing but that: a callback with it and no
 // cookie only learns that the sign-in expired.

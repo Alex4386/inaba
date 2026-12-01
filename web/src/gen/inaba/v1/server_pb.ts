@@ -3398,7 +3398,7 @@ export const AuthService: GenService<{
   /**
    * Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
    * the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-   * inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+   * me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
    * device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
    *
    * @generated from rpc inaba.v1.AuthService.ExchangeAppCode

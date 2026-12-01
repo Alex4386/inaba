@@ -119,7 +119,7 @@ public struct Inaba: Sendable {
 /// (ASWebAuthenticationSession), which comes back to `callbackScheme`; `finish` turns that into a
 /// signed-in Inaba. The verifier never leaves the app, so a code caught on its way is worth nothing.
 public struct SingleSignOn: Sendable {
-    public static let callbackScheme = "inaba-yoke"
+    public static let callbackScheme = "me.alex4386.inaba"
     public let server: URL
     public let url: URL
     let verifier: String
@@ -133,7 +133,7 @@ public struct SingleSignOn: Sendable {
         (self.server, self.url, self.verifier) = (server, u.url!, verifier)
     }
 
-    /// The browser's last address, inaba-yoke://signed-in?code=… or ?error=…, as a signed-in Inaba.
+    /// The browser's last address, me.alex4386.inaba://oidc-callback?code=… or ?error=…, as a signed-in Inaba.
     public func finish(_ callback: URL, device: String) async throws -> (Inaba, Inaba_V1_User) {
         let q = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         guard let code = q.first(where: { $0.name == "code" })?.value else {

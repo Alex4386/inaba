@@ -34,7 +34,7 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
 
     /// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
     /// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-    /// inaba-yoke://signed-in?code=CODE. The code and the verifier make an API token for the
+    /// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
     /// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
     @available(iOS 13, *)
     func `exchangeAppCode`(request: Inaba_V1_ExchangeAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
