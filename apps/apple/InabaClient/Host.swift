@@ -1,4 +1,5 @@
 import AppKit
+import AuthenticationServices
 import InabaBridge
 import Foundation
 import Observation
@@ -121,6 +122,10 @@ final class Host {
         Task.detached { inaba_stop() }
     }
 
+    /// The server's approval page, in the system's sign-in sheet; nil once it is closed or done.
+    @ObservationIgnored private var approval: ASWebAuthenticationSession?
+    @ObservationIgnored private let anchor = SignInAnchor()
+
     /// Opens the server's page that approves this machine, and waits for the approval.
     func signIn() {
         var req = Inaba_V1_EmbedLoginRequest()
@@ -134,16 +139,42 @@ final class Host {
         guard let begun = try? Inaba_V1_EmbedLogin(serializedBytes: res.data) else { return }
         login = begun
         lastError = ""
-        if let url = URL(string: begun.verificationUri) { NSWorkspace.shared.open(url) }
+        if let url = URL(string: begun.verificationUri) { showApproval(url, for: begun.deviceCode) }
         Task { await poll(begun) }
+    }
+
+    /// The approval page in ASWebAuthenticationSession, which shares Safari's sign-in and keeps the
+    /// person in this app. The page never calls back: polling sees the approval and closes it.
+    private func showApproval(_ url: URL, for code: String) {
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "me.alex4386.inaba") { _, _ in
+            Task { @MainActor in
+                // Closed by the person, not by the polling (which lets go of it first): back to signing in, not a failure.
+                let host = Host.shared
+                guard host.approval != nil, host.login?.deviceCode == code else { return }
+                host.approval = nil
+                host.login = nil
+            }
+        }
+        session.presentationContextProvider = anchor
+        approval = session
+        session.start()
+    }
+
+    private func closeApproval() {
+        let session = approval
+        approval = nil
+        session?.cancel()
     }
 
     private func poll(_ begun: Inaba_V1_EmbedLogin) async {
         while login?.deviceCode == begun.deviceCode, Date().timeIntervalSince1970 < Double(begun.expiresAt) {
             try? await Task.sleep(for: .seconds(Int(max(begun.intervalSeconds, 1))))
+            // The sheet was closed meanwhile.
+            guard login?.deviceCode == begun.deviceCode else { return }
             let res = call { out, n in begun.deviceCode.withCString { inaba_login_poll($0, out, n) } }
-            if let error = res.error { lastError = error; login = nil; return }
+            if let error = res.error { closeApproval(); lastError = error; login = nil; return }
             if let r = try? Inaba_V1_EmbedLoginResult(serializedBytes: res.data), !r.pending {
+                closeApproval()
                 // Waited for, not guessed at: a start before the old host has stopped is refused.
                 await Task.detached { inaba_stop() }.value
                 login = nil
@@ -152,7 +183,10 @@ final class Host {
                 return
             }
         }
-        if login?.deviceCode == begun.deviceCode { lastError = "The sign-in expired: sign in again." }
+        if login?.deviceCode == begun.deviceCode {
+            closeApproval()
+            lastError = "The sign-in expired: sign in again."
+        }
         login = nil
     }
 
@@ -187,6 +221,13 @@ final class Host {
         let data = out.map { Data(bytes: $0, count: n) } ?? Data()
         if code == 0 { return (data, nil) }
         return (Data(), (try? Inaba_V1_EmbedError(serializedBytes: data))?.message ?? "the call failed")
+    }
+}
+
+/// The window the sign-in sheet opens over: the one Sign In was pressed in.
+final class SignInAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        MainActor.assumeIsolated { NSApp.keyWindow ?? NSApp.windows.first { $0.isVisible } ?? ASPresentationAnchor() }
     }
 }
 
