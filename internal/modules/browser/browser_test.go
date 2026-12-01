@@ -717,4 +717,25 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 	if again, err := watch("bob", 500); err != nil || again.ViewportWidth != first.ViewportWidth {
 		t.Fatalf("someone else watching the running browser: %v, %v wide, not %v", err, again.GetViewportWidth(), first.ViewportWidth)
 	}
+	// With its last page closed, the browser runs on with none, and someone else is not given one to watch.
+	in := s.running(th.Id)
+	pages, err := pageTargets(in.browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pages {
+		if _, err := (proto.TargetCloseTarget{TargetID: p.TargetID}).Call(in.browser); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Chrome lets a closed page go a moment after it answers.
+	for pages, _ := pageTargets(in.browser); len(pages) > 0 && ctx.Err() == nil; pages, _ = pageTargets(in.browser) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := watch("bob", 500); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("someone else was given a page in the driven thread's browser: %v", err)
+	}
+	if pages, err := pageTargets(in.browser); err != nil || len(pages) != 0 {
+		t.Fatalf("the browser has %d pages after someone else watched it: %v", len(pages), err)
+	}
 }
