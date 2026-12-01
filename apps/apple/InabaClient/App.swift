@@ -61,6 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A relaunch stopped the host before opening the new Inaba: this one goes at once, or both stay open.
+        if MainActor.assumeIsolated({ Host.shared.relaunching }) { return .terminateNow }
         Task.detached {
             inaba_stop()
             await MainActor.run { NSApp.reply(toApplicationShouldTerminate: true) }

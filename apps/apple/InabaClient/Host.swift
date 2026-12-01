@@ -97,7 +97,11 @@ final class Host {
     }
 
     /// Starts inaba again as a new process, as a restart or newly granted Screen Recording needs.
+    /// A relaunch is under way: its host is stopped already, so quitting need not wait to stop it.
+    private(set) var relaunching = false
+
     func relaunch() {
+        relaunching = true
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.createsNewApplicationInstance = true
         cfg.arguments = Array(CommandLine.arguments.dropFirst())
@@ -107,7 +111,12 @@ final class Host {
             NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: cfg) { _, err in
                 Task { @MainActor in
                     // Not relaunched (a bare binary in development, say): start again here instead.
-                    if err != nil { Host.shared.start() } else { NSApp.terminate(nil) }
+                    if err != nil {
+                        Host.shared.relaunching = false
+                        Host.shared.start()
+                    } else {
+                        NSApp.terminate(nil)
+                    }
                 }
             }
         }
