@@ -26,6 +26,8 @@ final class HostWorkspace {
     var ending: Inaba_V1_Thread?
     var removing: Inaba_V1_Project?
     private(set) var forking = false
+    /// Counts reads, so one that started before a change and lands after it does not put back the list from before.
+    private var reads = 0
 
     init(inaba: Inaba, hostID: String) {
         (self.inaba, self.hostID) = (inaba, hostID)
@@ -37,18 +39,22 @@ final class HostWorkspace {
 
     // MARK: Reading
 
-    /// The threads and projects, each as it lands.
+    /// The threads and projects, unless a later read began meanwhile: that one has what is newer.
     func refresh() async {
+        reads += 1
+        let read = reads
         async let t = host.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result
         async let p = host.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).result
-        switch await t {
+        let (threadsRead, projectsRead) = await (t, p)
+        guard read == reads else { return }
+        switch threadsRead {
         case .success(let r):
             let list = newest(r.threads)
             if list != threads { threads = list }
             error = ""
         case .failure(let e): error = Problem.describe(e)
         }
-        if case .success(let r) = await p, r.projects != projects { projects = r.projects }
+        if case .success(let r) = projectsRead, r.projects != projects { projects = r.projects }
     }
 
     /// The account's marks and snoozes, and the host's agents: read when the window comes back.
