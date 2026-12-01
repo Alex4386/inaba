@@ -107,6 +107,13 @@ struct RootView: View {
             reload += 1
             Task { await session.refreshUser() }
         }
+        // The picked host, read here as well as by the list: on iPhone a window restored on a host opens past the
+        // list, which is then never on screen to read it, and the host would stay unknown.
+        .task(id: "\(hostID) \(reload)") {
+            guard !hostID.isEmpty, host?.id != hostID, let inaba = session.inaba,
+                  let r = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value() else { return }
+            if let found = r.hosts.first(where: { $0.id == hostID }) { host = found } else { hostID = "" }
+        }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         .focusedSceneValue(\.refresh) { reload += 1 }
         .focusedSceneValue(\.showSettings) { settings = true }
