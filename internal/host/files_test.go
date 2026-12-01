@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -250,5 +251,44 @@ func TestWatchWorkflowAgentOverSSE(t *testing.T) {
 	}
 	if ev := next(); !strings.HasPrefix(ev, "event: end\n") {
 		t.Fatalf("last event: %q", ev)
+	}
+}
+
+// An agent the model's API refused writes no more and has no result: watching it ends all the same.
+func TestWatchingAStoppedWorkflowAgentEnds(t *testing.T) {
+	workflowPoll = 20 * time.Millisecond
+	t.Cleanup(func() { workflowPoll = 2 * time.Second })
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	dir := filepath.Join(t.TempDir(), "subagents", "workflows", "wf_1")
+	os.MkdirAll(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, "agent-a1.jsonl"), []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"looking"}]}}`+"\n"+
+		`{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your limit"}]}}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "journal.jsonl"), []byte(`{"type":"started","agentId":"a1","label":"x"}`+"\n"), 0o600)
+	raw, _ := structpb.NewValue(map[string]any{"_meta": map[string]any{"claudeCode": map[string]any{"toolResponse": map[string]any{"taskType": "local_workflow", "transcriptDir": dir}}}})
+	tr, _ := h.thread(th.Id)
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "w", Raw: raw}}})
+
+	handler, err := h.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(asServer(handler))
+	t.Cleanup(srv.Close)
+	reqCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(reqCtx, "GET", srv.URL+"/v1/threads/"+th.Id+"/tools/w/agents/a1/watch", nil)
+	req.Header.Set("Accept", "text/event-stream")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	// The whole stream, which ends on its own with the end event; a stream still open runs into the deadline.
+	all, err := io.ReadAll(res.Body)
+	if err != nil || !strings.Contains(string(all), "event: end") {
+		t.Fatalf("stream: %v %q", err, all)
 	}
 }

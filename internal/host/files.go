@@ -187,8 +187,9 @@ func (h *Host) WatchWorkflowAgent(ctx context.Context, req *inabav1.GetWorkflowA
 	var last *inabav1.GetWorkflowAgentResponse
 	var seen os.FileInfo
 	for {
-		// Done is read before the transcript, so the last one sent holds everything.
-		done := slices.ContainsFunc(workflow.Agents(dir), func(a *inabav1.WorkflowAgent) bool { return a.Id == req.AgentId && a.Done })
+		// Done is read before the transcript, so the last one sent holds everything. One stopped
+		// without a result (a usage limit, an interrupt) writes no more either.
+		done := slices.ContainsFunc(workflow.Agents(dir), func(a *inabav1.WorkflowAgent) bool { return a.Id == req.AgentId && (a.Done || a.Stopped) })
 		// A transcript of the same size and time as at the last poll has nothing new to read.
 		st, statErr := os.Stat(filepath.Join(dir, "agent-"+req.AgentId+".jsonl"))
 		if statErr != nil || seen == nil || st.Size() != seen.Size() || !st.ModTime().Equal(seen.ModTime()) {
