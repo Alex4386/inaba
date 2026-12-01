@@ -55,7 +55,9 @@ jobs:
   # Signed with an Apple Distribution certificate and an App Store profile kept as secrets, so the App Store
   # Connect key (NOTARY_*) only uploads, which the Developer role may. Without the certificate (a fork) it is
   # skipped. The profiles, the app's and its notification extension's, last a year: put the new ones in
-  # IOS_PROFILE and IOS_NOTIFICATIONS_PROFILE when Apple says they expire.
+  # IOS_PROFILE and IOS_NOTIFICATIONS_PROFILE (and MAC_CATALYST_*) when Apple says they expire. The Mac
+  # (Catalyst) build is uploaded as well when its profiles and the Mac Installer certificate (MAC_INSTALLER_CERT_*)
+  # are there, as an installer package signed with that certificate.
   testflight:
     name: yoke to TestFlight
     if: github.ref_type == 'tag'
@@ -79,6 +81,10 @@ jobs:
           P12_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
           PROFILE: ${{ secrets.IOS_PROFILE }}
           NOTIFICATIONS_PROFILE: ${{ secrets.IOS_NOTIFICATIONS_PROFILE }}
+          MAC_PROFILE: ${{ secrets.MAC_CATALYST_PROFILE }}
+          MAC_NOTIFICATIONS_PROFILE: ${{ secrets.MAC_CATALYST_NOTIFICATIONS_PROFILE }}
+          INSTALLER_P12: ${{ secrets.MAC_INSTALLER_CERT_P12 }}
+          INSTALLER_P12_PASSWORD: ${{ secrets.MAC_INSTALLER_CERT_PASSWORD }}
           KEY: ${{ secrets.NOTARY_KEY }}
           KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           ISSUER: ${{ secrets.NOTARY_ISSUER }}
@@ -101,15 +107,23 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/dist.p12"
-          # The profiles where Xcode looks; each one's UUID picks it, and the app's team is the team signing.
-          profiles="$HOME/Library/MobileDevice/Provisioning Profiles"
-          mkdir -p "$profiles"
+          if [ -n "$INSTALLER_P12" ]; then
+            echo "$INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
+            security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/productbuild -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
+            rm "$RUNNER_TEMP/installer.p12"
+          fi
+          # The profiles where Xcode looks (its own folder since Xcode 16, and the older one); each one's UUID
+          # picks it, and the app's team is the team signing. A Mac profile is a .provisionprofile.
           install_profile() {
-            echo "$1" | base64 --decode > "$RUNNER_TEMP/p.mobileprovision"
-            security cms -D -i "$RUNNER_TEMP/p.mobileprovision" > "$RUNNER_TEMP/p.plist"
-            local id
+            echo "$1" | base64 --decode > "$RUNNER_TEMP/p.profile"
+            security cms -D -i "$RUNNER_TEMP/p.profile" > "$RUNNER_TEMP/p.plist"
+            local id dir
             id=$(plutil -extract UUID raw "$RUNNER_TEMP/p.plist")
-            cp "$RUNNER_TEMP/p.mobileprovision" "$profiles/$id.mobileprovision"
+            for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+              mkdir -p "$dir"
+              cp "$RUNNER_TEMP/p.profile" "$dir/$id.${2:-mobileprovision}"
+            done
             echo "$id"
           }
           uuid=$(install_profile "$PROFILE")
@@ -140,4 +154,34 @@ jobs:
           echo "$KEY" | base64 --decode > "$key"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/yoke.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath "$RUNNER_TEMP/export" -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          # The Mac build, from the same code: Mac Catalyst, uploaded as an installer package.
+          if [ -z "$MAC_PROFILE" ] || [ -z "$MAC_NOTIFICATIONS_PROFILE" ] || [ -z "$INSTALLER_P12" ]; then
+            echo "::notice::no MAC_CATALYST_PROFILE, MAC_CATALYST_NOTIFICATIONS_PROFILE or MAC_INSTALLER_CERT_P12: not uploading yoke for the Mac"
+          else
+            mac=$(install_profile "$MAC_PROFILE" provisionprofile)
+            mac_notifications=$(install_profile "$MAC_NOTIFICATIONS_PROFILE" provisionprofile)
+            xcodebuild archive -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -configuration Release \
+              -destination 'generic/platform=macOS,variant=Mac Catalyst' -archivePath "$RUNNER_TEMP/yoke-mac.xcarchive" \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$team" YOKE_PROFILE="$mac" YOKE_NOTIFICATIONS_PROFILE="$mac_notifications" \
+              MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD"
+            cat > "$RUNNER_TEMP/export-mac.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$team</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>
+            <key>provisioningProfiles</key><dict>
+              <key>me.alex4386.inaba.yoke</key><string>$mac</string>
+              <key>me.alex4386.inaba.yoke.notifications</key><string>$mac_notifications</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/yoke-mac.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export-mac.plist" \
+              -exportPath "$RUNNER_TEMP/export-mac" -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          fi
           rm "$key"
