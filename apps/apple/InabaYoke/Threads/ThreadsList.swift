@@ -60,15 +60,9 @@ struct ThreadsList: View {
         .navigationTitle(host.name)
         .searchable(text: $query, prompt: Text("Threads, Messages and Projects"))
         .searchFocused($searching)
-        .background {
-            // ⌘K, as the web UI's palette: focuses the search field.
-            Button("Search") { searching = true }
-                .keyboardShortcut("k")
-                .opacity(0)
-                .accessibilityHidden(true)
-        }
         .toolbar { toolbar }
         .focusedSceneValue(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
+        .focusedSceneValue(\.search) { searching = true }
         .refreshable { await workspace.refresh() }
         .task(id: "\(workspace.hostID) \(reload) \(scenePhase != .background)") { await live() }
         .task(id: query) { await search() }

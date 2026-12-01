@@ -77,6 +77,8 @@ extension FocusedValues {
     @Entry var showSettings: (() -> Void)?
     /// Starts a thread on the host in front (⇧⌘N); nil while it has no project to start one in.
     @Entry var newThread: (() -> Void)?
+    /// Focuses the search of the host's threads in front (⌘K, as the web UI's palette; no system command has it).
+    @Entry var search: (() -> Void)?
 }
 
 /// The iPad's keyboard commands, for the window in front.
@@ -84,6 +86,7 @@ struct YokeCommands: Commands {
     @FocusedValue(\.refresh) private var refresh
     @FocusedValue(\.showSettings) private var showSettings
     @FocusedValue(\.newThread) private var newThread
+    @FocusedValue(\.search) private var search
 
     var body: some Commands {
         // Beside the system's New Window, which keeps ⌘N.
@@ -101,6 +104,9 @@ struct YokeCommands: Commands {
             Button("Refresh") { refresh?() }
                 .keyboardShortcut("r")
                 .disabled(refresh == nil)
+            Button("Search") { search?() }
+                .keyboardShortcut("k")
+                .disabled(search == nil)
         }
     }
 }
