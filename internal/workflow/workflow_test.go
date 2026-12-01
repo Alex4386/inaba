@@ -148,3 +148,41 @@ func TestOverlongLinesAreSkipped(t *testing.T) {
 		t.Fatalf("transcript after a long line = %v, %v", steps, err)
 	}
 }
+
+// An agent the model's API refused, or one interrupted, is not running, though the journal has no
+// result for it: what its transcript ends with says so, and why.
+func TestAnAgentThatEndedWithoutAResultIsStopped(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "journal.jsonl", strings.Join([]string{
+		`{"type":"started","agentId":"a1","label":"review","phase":"Review"}`,
+		`{"type":"started","agentId":"a2","label":"unify","phase":"Unify"}`,
+		`{"type":"started","agentId":"a3","label":"translate","phase":"Translate"}`,
+	}, "\n"))
+	write(t, dir, "agent-a1.jsonl", strings.Join([]string{
+		`{"type":"user","timestamp":"2026-12-01T05:00:00Z","message":{"content":"Review it"}}`,
+		`{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your 5-hour limit · resets 2:30pm"}]}}`,
+	}, "\n"))
+	write(t, dir, "agent-a2.jsonl", strings.Join([]string{
+		`{"type":"user","timestamp":"2026-12-01T05:00:00Z","message":{"content":"Unify it"}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./..."}}]}}`,
+		`{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}`,
+	}, "\n"))
+	write(t, dir, "agent-a3.jsonl", strings.Join([]string{
+		`{"type":"user","timestamp":"2026-12-01T05:00:00Z","message":{"content":"Translate it"}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/a.swift"}}]}}`,
+	}, "\n"))
+	got := Agents(dir)
+	if len(got) != 3 {
+		t.Fatalf("%d agents", len(got))
+	}
+	if a := got[0]; !a.Stopped || a.Done || a.Error != "You've hit your 5-hour limit · resets 2:30pm" || a.EndedAt == nil || a.Activity != "" {
+		t.Fatalf("refused: %+v", a)
+	}
+	if a := got[1]; !a.Stopped || a.Error != "Interrupted" || a.EndedAt == nil {
+		t.Fatalf("interrupted: %+v", a)
+	}
+	// Still at work: running, with what it does now.
+	if a := got[2]; a.Stopped || a.Error != "" || a.Activity != "Read: /a.swift" {
+		t.Fatalf("running: %+v", a)
+	}
+}

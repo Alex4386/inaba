@@ -9144,6 +9144,11 @@ components:
                 command:
                     type: boolean
                     description: 'A command the agent sent to the background, not an agent: there is no conversation of its to read.'
+                error:
+                    type: string
+                    description: |-
+                        Why a stopped agent ended without a result, when its transcript says: the model's API
+                         refused it (a usage limit, say), or it was interrupted. Empty for one that only went quiet.
             description: One agent of a background workflow, such as Claude Code's ultracode runs.
         WorkflowStep:
             type: object

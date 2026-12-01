@@ -1171,6 +1171,10 @@ public struct Inaba_V1_WorkflowAgent: Sendable {
   /// A command the agent sent to the background, not an agent: there is no conversation of its to read.
   public var command: Bool = false
 
+  /// Why a stopped agent ended without a result, when its transcript says: the model's API
+  /// refused it (a usage limit, say), or it was interrupted. Empty for one that only went quiet.
+  public var error: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5556,7 +5560,7 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_WorkflowAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WorkflowAgent"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}label\0\u{1}phase\0\u{1}done\0\u{1}activity\0\u{1}result\0\u{3}started_at\0\u{3}ended_at\0\u{1}stopped\0\u{1}command\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}label\0\u{1}phase\0\u{1}done\0\u{1}activity\0\u{1}result\0\u{3}started_at\0\u{3}ended_at\0\u{1}stopped\0\u{1}command\0\u{1}error\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5574,6 +5578,7 @@ extension Inaba_V1_WorkflowAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageI
       case 8: try { try decoder.decodeSingularMessageField(value: &self._endedAt) }()
       case 9: try { try decoder.decodeSingularBoolField(value: &self.stopped) }()
       case 10: try { try decoder.decodeSingularBoolField(value: &self.command) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.error) }()
       default: break
       }
     }
@@ -5614,6 +5619,9 @@ extension Inaba_V1_WorkflowAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     if self.command != false {
       try visitor.visitSingularBoolField(value: self.command, fieldNumber: 10)
     }
+    if !self.error.isEmpty {
+      try visitor.visitSingularStringField(value: self.error, fieldNumber: 11)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5628,6 +5636,7 @@ extension Inaba_V1_WorkflowAgent: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     if lhs._endedAt != rhs._endedAt {return false}
     if lhs.stopped != rhs.stopped {return false}
     if lhs.command != rhs.command {return false}
+    if lhs.error != rhs.error {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

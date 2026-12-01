@@ -47,9 +47,10 @@ func (s *session) watchWorkflow(id, dir string) {
 			last, changed = agents, time.Now()
 			s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Agents: agents}}})
 		}
+		// Stopped ones (a usage limit, an interrupt) are over too, or the watch would wait out the idle limit.
 		allDone := len(agents) > 0
 		for _, a := range agents {
-			allDone = allDone && a.Done
+			allDone = allDone && (a.Done || a.Stopped)
 		}
 		switch {
 		case !allDone:

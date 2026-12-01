@@ -84,9 +84,13 @@ func Agents(dir string) []*inabav1.WorkflowAgent {
 		}
 		path := filepath.Join(dir, "agent-"+a.Id+".jsonl")
 		a.StartedAt = startedAt(path)
-		if a.Done {
+		switch why := ending(path); {
+		case a.Done:
 			a.EndedAt = lastWrite(path)
-		} else {
+		case why != "":
+			// Ended without a result, and the journal says nothing of it: it is not running.
+			a.Stopped, a.Error, a.EndedAt = true, why, lastWrite(path)
+		default:
 			a.Activity = latestActivity(path)
 		}
 	}
@@ -178,6 +182,9 @@ type entry struct {
 	Message struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	// Set on the message Claude Code writes in the model's place when its API refused the call.
+	APIError bool   `json:"isApiErrorMessage"`
+	Error    string `json:"error"`
 }
 
 type block struct {
@@ -202,11 +209,43 @@ func (e entry) blocks() []block {
 	return out
 }
 
-// latestActivity is the newest tool call in an agent's transcript, read from its tail.
-func latestActivity(path string) string {
+// interrupted starts what Claude Code writes as the person's message when an agent is stopped.
+const interrupted = "[Request interrupted"
+
+// ending is why an agent ended without a result, from its transcript's last entry: what the model's
+// API said when it refused the call, or that it was interrupted. "" for one that may still run.
+func ending(path string) string {
+	lines := tailLines(path)
+	for i := len(lines) - 1; i >= 0; i-- {
+		var e entry
+		if len(bytes.TrimSpace(lines[i])) == 0 || json.Unmarshal(lines[i], &e) != nil {
+			continue
+		}
+		var text string
+		for _, b := range e.blocks() {
+			if b.Type == "text" {
+				text += b.Text
+			}
+		}
+		switch {
+		case e.Type == "assistant" && e.APIError:
+			if text = oneLine(text, 300); text == "" {
+				text = e.Error
+			}
+			return text
+		case e.Type == "user" && strings.HasPrefix(strings.TrimSpace(text), interrupted):
+			return "Interrupted"
+		}
+		return ""
+	}
+	return ""
+}
+
+// tailLines is the end of a transcript, as lines; the first may be cut.
+func tailLines(path string) [][]byte {
 	f, err := os.Open(path)
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer f.Close()
 	const tail = 256 << 10
@@ -214,7 +253,12 @@ func latestActivity(path string) string {
 		_, _ = f.Seek(-tail, io.SeekEnd)
 	}
 	data, _ := io.ReadAll(f)
-	lines := bytes.Split(data, []byte("\n"))
+	return bytes.Split(data, []byte("\n"))
+}
+
+// latestActivity is the newest tool call in an agent's transcript, read from its tail.
+func latestActivity(path string) string {
+	lines := tailLines(path)
 	for i := len(lines) - 1; i >= 0; i-- {
 		var e entry
 		if json.Unmarshal(lines[i], &e) != nil || e.Type != "assistant" {

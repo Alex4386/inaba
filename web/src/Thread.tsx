@@ -1472,7 +1472,7 @@ function Chat({
   }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only a change in the agents is news.
   const tools = log.items.filter((it): it is Extract<Item, { type: "tool" }> => it.type === "tool" && it.agents.length > 0);
-  const workflowKey = tools.map((it) => it.id + ":" + it.agents.map((a) => `${a.id}${a.done}${a.stopped}${a.activity}`).join()).join("|");
+  const workflowKey = tools.map((it) => it.id + ":" + it.agents.map((a) => `${a.id}${a.done}${a.stopped}${a.error}${a.activity}`).join()).join("|");
   useEffect(() => {
     onWorkflows?.(tools.map((it) => ({ toolCallId: it.id, agents: it.agents })));
   }, [workflowKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2125,10 +2125,10 @@ function agentDuration(a: WorkflowAgentItem, now: number) {
 
 const agentRunning = (a: WorkflowAgentItem) => !a.done && !a.stopped;
 
-/** A workflow agent's state as an icon: done, stopped before it finished, or running. */
+/** A workflow agent's state as an icon: done, stopped before it finished (red when it says why), or running. */
 function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: string }) {
   if (agent.done) return <CheckIcon className={cn("text-success", className)} />;
-  if (agent.stopped) return <CircleStopIcon className={cn("text-muted-foreground", className)} />;
+  if (agent.stopped) return <CircleStopIcon className={cn(agent.error ? "text-destructive" : "text-muted-foreground", className)} />;
   return <Spinner className={className} />;
 }
 
@@ -2319,7 +2319,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
             <span className="text-foreground shrink-0">{a.label || a.id}</span>
             {a.phase && <span className="shrink-0">{a.phase}</span>}
             {agentRunning(a) && a.activity && <span className="min-w-0 flex-1 truncate font-mono">{a.activity}</span>}
-            {a.stopped && <span className="shrink-0">{t("chat.workflowAgentStopped")}</span>}
+            {a.stopped && (a.error ? <span className="text-destructive min-w-0 flex-1 truncate" title={a.error}>{a.error}</span> : <span className="shrink-0">{t("chat.workflowAgentStopped")}</span>)}
             <span className="ml-auto shrink-0 tabular-nums">{agentDuration(a, now)}</span>
             {!a.command && <ChevronRightIcon className="size-3.5 shrink-0" />}
           </button>
@@ -2365,6 +2365,7 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
         <p className="text-muted-foreground text-xs tabular-nums">
           {[agent.phase, t(agent.done ? "chat.workflowAgentDone" : agent.stopped ? "chat.workflowAgentStopped" : "chat.workflowAgentRunning"), agentDuration(agent, now)].filter(Boolean).join(" · ")}
         </p>
+        {agent.stopped && agent.error && <p className="text-destructive text-xs">{agent.error}</p>}
       </div>
       {/* A column whose steps keep their height, so an opened tool output pushes what follows down. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 *:shrink-0">

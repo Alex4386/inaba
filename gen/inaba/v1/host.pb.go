@@ -2469,7 +2469,10 @@ type WorkflowAgent struct {
 	// It never finished: its session closed, or it wrote nothing for a long while.
 	Stopped bool `protobuf:"varint,9,opt,name=stopped,proto3" json:"stopped,omitempty"`
 	// A command the agent sent to the background, not an agent: there is no conversation of its to read.
-	Command       bool `protobuf:"varint,10,opt,name=command,proto3" json:"command,omitempty"`
+	Command bool `protobuf:"varint,10,opt,name=command,proto3" json:"command,omitempty"`
+	// Why a stopped agent ended without a result, when its transcript says: the model's API
+	// refused it (a usage limit, say), or it was interrupted. Empty for one that only went quiet.
+	Error         string `protobuf:"bytes,11,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2572,6 +2575,13 @@ func (x *WorkflowAgent) GetCommand() bool {
 		return x.Command
 	}
 	return false
+}
+
+func (x *WorkflowAgent) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
 }
 
 // One step of a workflow agent's own conversation.
@@ -10362,7 +10372,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x03raw\x18\x05 \x01(\v2\x16.google.protobuf.ValueR\x03raw\x12\x14\n" +
 	"\x05input\x18\x06 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\a \x01(\tR\x06output\x12/\n" +
-	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\"\xb9\x02\n" +
+	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\"\xcf\x02\n" +
 	"\rWorkflowAgent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
@@ -10375,7 +10385,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\bended_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x18\n" +
 	"\astopped\x18\t \x01(\bR\astopped\x12\x18\n" +
 	"\acommand\x18\n" +
-	" \x01(\bR\acommand\"\x90\x01\n" +
+	" \x01(\bR\acommand\x12\x14\n" +
+	"\x05error\x18\v \x01(\tR\x05error\"\x90\x01\n" +
 	"\fWorkflowStep\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
