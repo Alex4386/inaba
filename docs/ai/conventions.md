@@ -5,6 +5,12 @@
   everything the change needs: callers, tests, every locale, generated code.
 - **One source of truth.** A value, list, limit or rule lives in one place and the rest import
   it. Do not retype a proto value in TS or Swift, a limit in an error message, or a path by hand.
+- **Don't repeat yourself.** Logic written twice is fixed once and broken in the other place. When
+  the code you need already exists, call it; when you are about to copy a block, make it a shared
+  function, component or hook and use it from both places. Before writing a helper, search for one.
+  Across languages, go through `cmd/libinaba` (the Go code over FFI) rather than writing it again
+  in Swift or another language. Only when a platform strictly requires its own version, write it
+  again, say in a comment which code it duplicates, and ask the user before going on.
 - **Proto is a wire format.** Fields are only added, never renumbered or retyped; hosts and
   servers of different versions talk to each other. A new RPC instead of a new meaning for an old
   one (an old host ignores fields it does not know, and would do the wrong thing). After editing a
