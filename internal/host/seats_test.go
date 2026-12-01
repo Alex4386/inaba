@@ -34,8 +34,6 @@ func TestSeatedProceduresNameTheirThread(t *testing.T) {
 	}
 }
 
-// Changes to a thread someone drives are theirs and an administrator's alone, whichever way the call comes; a
-// host whose server never says who drives holds no one to a seat.
 // seatClient serves h's API and returns how to call it as a person, and how to tell it who drives, as the server.
 func seatClient(t *testing.T, h *Host) (transport connect.Transport, as func(user, permissions string) context.Context, tell func(seq uint64, drivers map[string]string)) {
 	t.Helper()
@@ -66,6 +64,8 @@ func seatClient(t *testing.T, h *Host) (transport connect.Transport, as func(use
 // refused is a call refused for the seat, not one let through to the handler, which answers whatever it answers.
 func refused(err error) bool { return connect.CodeOf(err) == connect.CodePermissionDenied }
 
+// Changes to a thread someone drives are theirs and an administrator's alone, whichever way the call comes; a
+// host whose server never says who drives holds no one to a seat.
 func TestSeatHoldsChangesToTheDriver(t *testing.T) {
 	h := New(fakeProvider{})
 	t.Cleanup(h.Close)
