@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"net/http"
-	"net/http/cookiejar"
 	"net/url"
 	"strings"
 	"testing"
@@ -44,20 +44,30 @@ func TestAnAppSignsInByCodeAndVerifier(t *testing.T) {
 	idp := newMockIdP(t, "s3cret")
 	s, srv := newOIDCServer(t, idp, OIDCConfig{})
 	verifier := "a-verifier-the-app-keeps-to-itself-0123456789"
+	// The app's page signs the browser in as the web UI does, single sign-on here.
 	c := browser()
-	_, callback := startLoginAt(t, c, srv, "/auth/oidc/login?app="+challengeOf(verifier))
-	res := get(t, c, callback)
-	loc, _ := url.Parse(res.Header.Get("Location"))
-	if res.StatusCode != http.StatusFound || loc == nil || loc.Scheme+"://"+loc.Host+loc.Path != appCallback || loc.Query().Get("code") == "" {
-		t.Fatalf("callback: %d %q", res.StatusCode, res.Header.Get("Location"))
+	_, callback := startLoginAt(t, c, srv, "/auth/oidc/login?next="+url.QueryEscape("/ui/?app="+challengeOf(verifier)))
+	if res := get(t, c, callback); res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/ui/?app="+challengeOf(verifier) {
+		t.Fatalf("back to the app's page: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	// The browser is not signed in by it: the app is.
-	for _, k := range res.Cookies() {
-		if k.Name == sessionCookie && k.Value != "" {
-			t.Fatal("an app's sign-in left a session in the browser")
+	newCode := func() string {
+		t.Helper()
+		req, _ := http.NewRequest("POST", srv.URL+"/inaba.v1.AuthService/CreateAppCode", strings.NewReader(`{"challenge":"`+challengeOf(verifier)+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", srv.URL)
+		res, err := c.Do(req)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("CreateAppCode: %v %v", res, err)
 		}
+		var body struct{ CallbackUrl string }
+		_ = json.NewDecoder(res.Body).Decode(&body)
+		loc, _ := url.Parse(body.CallbackUrl)
+		if loc == nil || loc.Scheme+"://"+loc.Host+loc.Path != appCallback || loc.Query().Get("code") == "" {
+			t.Fatalf("callback %q", body.CallbackUrl)
+		}
+		return loc.Query().Get("code")
 	}
-	code := loc.Query().Get("code")
+	code := newCode()
 	ctx := context.Background()
 
 	// The code without its verifier gets nothing, and is spent by trying.
@@ -69,10 +79,7 @@ func TestAnAppSignsInByCodeAndVerifier(t *testing.T) {
 	}
 
 	// A fresh one, with its verifier, is a token that signs the user in.
-	c = browser()
-	_, callback = startLoginAt(t, c, srv, "/auth/oidc/login?app="+challengeOf(verifier))
-	loc, _ = url.Parse(get(t, c, callback).Header.Get("Location"))
-	got, err := s.ExchangeAppCode(ctx, &inabav1.ExchangeAppCodeRequest{Code: loc.Query().Get("code"), Verifier: verifier, Name: "yoke on a phone"})
+	got, err := s.ExchangeAppCode(ctx, &inabav1.ExchangeAppCodeRequest{Code: newCode(), Verifier: verifier, Name: "yoke on a phone"})
 	if err != nil || got.Secret == "" || got.Token.GetName() != "yoke on a phone" {
 		t.Fatalf("exchange: %v %v", got, err)
 	}
@@ -94,24 +101,21 @@ func TestAnAppSignsInByCodeAndVerifier(t *testing.T) {
 	}
 }
 
-func TestAnAppsFailedSignInGoesBackToTheApp(t *testing.T) {
+func TestOnlyASignedInBrowserGetsAnAppCode(t *testing.T) {
 	idp := newMockIdP(t, "s3cret")
-	_, srv := newOIDCServer(t, idp, OIDCConfig{AllowedUsers: []string{"nobody@example.com"}})
-	c := browser()
-	_, callback := startLoginAt(t, c, srv, "/auth/oidc/login?app="+challengeOf("v"))
-	res := get(t, c, callback)
-	if loc := res.Header.Get("Location"); res.StatusCode != http.StatusFound || loc != appCallback+"?error=refused" {
-		t.Fatalf("refused: %d %q", res.StatusCode, loc)
+	s, srv := newOIDCServer(t, idp, OIDCConfig{})
+	// Signed out, there is no code to hand.
+	req, _ := http.NewRequest("POST", srv.URL+"/inaba.v1.AuthService/CreateAppCode", strings.NewReader(`{"challenge":"`+challengeOf("v")+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	if res, err := browser().Do(req); err != nil || res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("signed out: %v %v", res, err)
 	}
-	// One whose cookie is gone (an old tab, a browser that dropped it) goes back to the app too.
-	c = browser()
-	_, callback = startLoginAt(t, c, srv, "/auth/oidc/login?app="+challengeOf("v"))
-	c.Jar, _ = cookiejar.New(nil)
-	if loc := get(t, c, callback).Header.Get("Location"); loc != appCallback+"?error=expired" {
-		t.Fatalf("no cookie: %q", loc)
+	// A challenge that is not one is refused.
+	u, err := s.store.OIDCUser("issuer sub", "someone")
+	if err != nil {
+		t.Fatal(err)
 	}
-	// A challenge that is not one is refused before the provider is asked.
-	if res := get(t, browser(), srv.URL+"/auth/oidc/login?app=not-a-challenge"); res.StatusCode != http.StatusBadRequest {
-		t.Fatalf("bad challenge: %d", res.StatusCode)
+	if _, err := s.CreateAppCode(as(u), &inabav1.CreateAppCodeRequest{Challenge: "not-a-challenge"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("bad challenge: %v", err)
 	}
 }

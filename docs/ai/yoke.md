@@ -19,16 +19,13 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   platform's safe (iOS: the Keychain). Never the password. It's named like
   `yoke on iPhone, Dec 1, 2026` (`Session.device`), so it can be found and revoked under API tokens
   in the web UI. If the server stops knowing it (`unauthenticated`), the app signs out.
-- **Signing in**, depending on what the server's `GetConfig` says it has:
-  - **Name and password**: `Login`, then `CreateToken`, then `Logout`, so the password's session
-    doesn't outlive the token's creation. `failed_precondition` means the account has two-step
-    sign-in: ask for the code (`totp_code`).
-  - **Single sign-on**, when `oidc_enabled`: the native app way (RFC 8252, with PKCE). Open
-    `/auth/oidc/login?app=<base64url SHA-256 of a verifier>` in the system's sign-in browser
-    (ASWebAuthenticationSession on iOS, Custom Tabs on Android). It comes back to
-    `me.alex4386.inaba://oidc-callback` with `?code=` (good once, for two minutes) or `?error=`. The code and
-    the verifier go to `ExchangeAppCode` for a token. A caught code is worthless without the verifier.
-  - **An API token** made in the web UI, for passkey accounts.
+- **Signing in**: always on the server's own sign-in page, the native app way (RFC 8252, with PKCE),
+  so it offers whatever the server does (password and two-step, passkey, single sign-on) and the app
+  draws no sign-in form of its own. Open `/ui/?app=<base64url SHA-256 of a verifier>` in the system's
+  sign-in browser (ASWebAuthenticationSession on iOS, Custom Tabs on Android). Once signed in, the page
+  asks before handing over (any app could open it), and `CreateAppCode` sends it back to
+  `me.alex4386.inaba://auth-callback?code=` (good once, for two minutes). The code and the verifier go
+  to `ExchangeAppCode` for a token. A caught code is worthless without the verifier.
 - **Server address**: whatever is typed or pasted. No scheme means `https://`, and anything from
   `/ui` on is cut, so a whole page address works. Plain http only on the local network.
 - **Layout**: hosts, then a host's threads, then a thread. Three columns when the screen is wide

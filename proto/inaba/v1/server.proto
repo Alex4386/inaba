@@ -34,13 +34,21 @@ service AuthService {
   rpc WhoAmI(WhoAmIRequest) returns (User) {
     option (google.api.http) = {get: "/v1/auth/me"};
   }
-  // Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
-  // the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-  // me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
-  // device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+  // Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
+  // base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
+  // and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
+  // API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
   rpc ExchangeAppCode(ExchangeAppCodeRequest) returns (CreateTokenResponse) {
     option (google.api.http) = {
       post: "/v1/auth/app-code"
+      body: "*"
+    };
+  }
+  // Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
+  // app's challenge, and the app's address to send the browser to with it.
+  rpc CreateAppCode(CreateAppCodeRequest) returns (CreateAppCodeResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/app-codes"
       body: "*"
     };
   }
@@ -296,6 +304,16 @@ message ExchangeAppCodeRequest {
   string verifier = 2;
   // The token's name, such as "yoke on Alex's iPhone".
   string name = 3;
+}
+
+message CreateAppCodeRequest {
+  // The app's PKCE challenge: the base64url SHA-256 of its verifier.
+  string challenge = 1;
+}
+
+message CreateAppCodeResponse {
+  // Where the browser goes next: the app's callback with the code.
+  string callback_url = 1;
 }
 
 message CreateTokenResponse {

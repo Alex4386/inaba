@@ -32,12 +32,17 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `whoAmI`(request: Inaba_V1_WhoAmIRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_User>
 
-    /// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
-    /// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-    /// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
-    /// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+    /// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
+    /// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
+    /// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
+    /// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
     @available(iOS 13, *)
     func `exchangeAppCode`(request: Inaba_V1_ExchangeAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
+
+    /// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
+    /// app's challenge, and the app's address to send the browser to with it.
+    @available(iOS 13, *)
+    func `createAppCode`(request: Inaba_V1_CreateAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateAppCodeResponse>
 
     /// Creates an API token for scripts. The secret is returned only here.
     @available(iOS 13, *)
@@ -134,6 +139,11 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
     }
 
     @available(iOS 13, *)
+    public func `createAppCode`(request: Inaba_V1_CreateAppCodeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateAppCodeResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/CreateAppCode", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `createToken`(request: Inaba_V1_CreateTokenRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateTokenResponse> {
         return await self.client.unary(path: "/inaba.v1.AuthService/CreateToken", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -221,6 +231,7 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
             public static let logout = Connect.MethodSpec(name: "Logout", service: "inaba.v1.AuthService", type: .unary)
             public static let whoAmI = Connect.MethodSpec(name: "WhoAmI", service: "inaba.v1.AuthService", type: .unary)
             public static let exchangeAppCode = Connect.MethodSpec(name: "ExchangeAppCode", service: "inaba.v1.AuthService", type: .unary)
+            public static let createAppCode = Connect.MethodSpec(name: "CreateAppCode", service: "inaba.v1.AuthService", type: .unary)
             public static let createToken = Connect.MethodSpec(name: "CreateToken", service: "inaba.v1.AuthService", type: .unary)
             public static let listTokens = Connect.MethodSpec(name: "ListTokens", service: "inaba.v1.AuthService", type: .unary)
             public static let revokeToken = Connect.MethodSpec(name: "RevokeToken", service: "inaba.v1.AuthService", type: .unary)

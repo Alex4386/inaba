@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { Head, pageTitle } from "@/lib/head";
 import { KeyRoundIcon, LanguagesIcon, SearchIcon, ServerOffIcon, SunMoonIcon } from "lucide-react";
 import { signInWithPasskey } from "@/components/profile-panel";
+import { APP_CHALLENGE_KEY, AppSignIn } from "@/components/app-sign-in";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { HostLink, auth, hosts as hostsApi } from "./api";
@@ -60,6 +61,14 @@ export function App() {
 
   if (bootError) return <BootError error={bootError} onRetry={boot} />;
   if (!config || user === undefined) return null;
+  // An app's sign-in page (yoke's): the challenge waits through signing in, which may leave the page.
+  const appParam = new URLSearchParams(location.search).get("app");
+  if (appParam !== null) {
+    sessionStorage.setItem(APP_CHALLENGE_KEY, appParam);
+    history.replaceState(null, "", import.meta.env.BASE_URL);
+  }
+  const appChallenge = sessionStorage.getItem(APP_CHALLENGE_KEY);
+  if (user && appChallenge) return <AppSignIn challenge={appChallenge} name={user.name} onDone={() => setUser({ ...user })} />;
   // A machine's sign-in link: the code waits through signing in, which may leave the page.
   if (location.pathname === `${import.meta.env.BASE_URL}device`) {
     sessionStorage.setItem(DEVICE_CODE_KEY, new URLSearchParams(location.search).get("code") ?? "");

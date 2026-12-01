@@ -37,10 +37,10 @@ paths:
             tags:
                 - AuthService
             description: |-
-                Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
-                 the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-                 me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
-                 device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+                Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
+                 base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
+                 and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
+                 API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
             operationId: AuthService_ExchangeAppCode
             requestBody:
                 content:
@@ -55,6 +55,33 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/CreateTokenResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/auth/app-codes:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
+                 app's challenge, and the app's address to send the browser to with it.
+            operationId: AuthService_CreateAppCode
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateAppCodeRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreateAppCodeResponse'
                 default:
                     description: Default error response
                     content:
@@ -5975,6 +6002,18 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Command'
+        CreateAppCodeRequest:
+            type: object
+            properties:
+                challenge:
+                    type: string
+                    description: 'The app''s PKCE challenge: the base64url SHA-256 of its verifier.'
+        CreateAppCodeResponse:
+            type: object
+            properties:
+                callback_url:
+                    type: string
+                    description: 'Where the browser goes next: the app''s callback with the code.'
         CreateAutomationResponse:
             type: object
             properties:

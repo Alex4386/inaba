@@ -46,6 +46,8 @@ const (
 	// AuthServiceExchangeAppCodeProcedure is the procedure name of the AuthService's ExchangeAppCode
 	// RPC.
 	AuthServiceExchangeAppCodeProcedure = "/inaba.v1.AuthService/ExchangeAppCode"
+	// AuthServiceCreateAppCodeProcedure is the procedure name of the AuthService's CreateAppCode RPC.
+	AuthServiceCreateAppCodeProcedure = "/inaba.v1.AuthService/CreateAppCode"
 	// AuthServiceCreateTokenProcedure is the procedure name of the AuthService's CreateToken RPC.
 	AuthServiceCreateTokenProcedure = "/inaba.v1.AuthService/CreateToken"
 	// AuthServiceListTokensProcedure is the procedure name of the AuthService's ListTokens RPC.
@@ -253,6 +255,13 @@ var (
 			Procedure:  AuthServiceExchangeAppCodeProcedure,
 		}
 	})
+	authServiceCreateAppCodeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("CreateAppCode"),
+			Procedure:  AuthServiceCreateAppCodeProcedure,
+		}
+	})
 	authServiceCreateTokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -379,11 +388,14 @@ type AuthServiceClient interface {
 	Login(context.Context, *v1.LoginRequest) (*v1.User, error)
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
-	// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
-	// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-	// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
-	// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+	// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
+	// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
+	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
+	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
+	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
+	// app's challenge, and the app's address to send the browser to with it.
+	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
 	ListTokens(context.Context, *v1.ListTokensRequest) (*v1.ListTokensResponse, error)
@@ -427,11 +439,14 @@ type AuthServiceHandler interface {
 	Login(context.Context, *v1.LoginRequest) (*v1.User, error)
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
-	// Ends an app's single sign-on: the app opened /auth/oidc/login?app=CHALLENGE, where CHALLENGE is
-	// the base64url SHA-256 of a verifier it keeps, and the server sent it back to
-	// me.alex4386.inaba://oidc-callback?code=CODE. The code and the verifier make an API token for the
-	// device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+	// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
+	// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
+	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
+	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
+	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
+	// app's challenge, and the app's address to send the browser to with it.
+	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
 	ListTokens(context.Context, *v1.ListTokensRequest) (*v1.ListTokensResponse, error)
@@ -467,6 +482,7 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
 		connect.Method{Spec: authServiceWhoAmISpec(), Handler: adapter.whoAmI},
 		connect.Method{Spec: authServiceExchangeAppCodeSpec(), Handler: adapter.exchangeAppCode},
+		connect.Method{Spec: authServiceCreateAppCodeSpec(), Handler: adapter.createAppCode},
 		connect.Method{Spec: authServiceCreateTokenSpec(), Handler: adapter.createToken},
 		connect.Method{Spec: authServiceListTokensSpec(), Handler: adapter.listTokens},
 		connect.Method{Spec: authServiceRevokeTokenSpec(), Handler: adapter.revokeToken},
@@ -511,6 +527,10 @@ func (UnimplementedAuthServiceHandler) WhoAmI(context.Context, *v1.WhoAmIRequest
 
 func (UnimplementedAuthServiceHandler) ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.ExchangeAppCode is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.CreateAppCode is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error) {
@@ -624,6 +644,14 @@ func (c *authServiceClient) WhoAmI(ctx context.Context, req *v1.WhoAmIRequest) (
 func (c *authServiceClient) ExchangeAppCode(ctx context.Context, req *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error) {
 	var res v1.CreateTokenResponse
 	if err := c.client.CallUnary(ctx, authServiceExchangeAppCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) CreateAppCode(ctx context.Context, req *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error) {
+	var res v1.CreateAppCodeResponse
+	if err := c.client.CallUnary(ctx, authServiceCreateAppCodeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -825,6 +853,18 @@ func (h authServiceHandler) exchangeAppCode(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.ExchangeAppCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) createAppCode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateAppCodeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateAppCode(ctx, &req)
 	if err != nil {
 		return err
 	}

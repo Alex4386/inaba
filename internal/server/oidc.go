@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -114,32 +113,17 @@ func newOIDCFlow(ctx context.Context, cfg Config) (*oidcFlow, error) {
 	}, nil
 }
 
-// appCallback is where an app's sign-in ends: fixed, so ?app= cannot send a code anywhere else.
-const appCallback = "me.alex4386.inaba://oidc-callback"
-
-// appState begins an app's sign-in state. It carries nothing but that: a callback with it and no
-// cookie only learns that the sign-in expired.
-const appState = "app-"
-
-// login starts a sign-in. ?next= is the web UI's page to come back to (the host approval page,
-// say); ?app= is an app's PKCE challenge, for a sign-in that ends in the app (ExchangeAppCode).
+// login starts a sign-in. ?next= is the web UI's page to come back to: the host approval page, or
+// an app's sign-in page, which then hands the app its code (CreateAppCode).
 func (f *oidcFlow) login(w http.ResponseWriter, r *http.Request) {
-	next, app := r.URL.Query().Get("next"), r.URL.Query().Get("app")
+	next := r.URL.Query().Get("next")
 	if !safeNext(next) {
 		next = ""
 	}
-	if app != "" && !validChallenge(app) {
-		http.Error(w, "app must be a base64url SHA-256 challenge", http.StatusBadRequest)
-		return
-	}
 	state, pkce, nonce := oauth2.GenerateVerifier(), oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
-	if app != "" {
-		// Marked, so a callback that lost its cookie still ends in the app, not on a web page it cannot leave.
-		state = appState + state
-	}
 	// The cookie ties the callback to the browser that started the sign-in, and keeps where it goes after.
 	http.SetCookie(w, &http.Cookie{
-		Name: oidcStateCookie, Value: strings.Join([]string{state, pkce, nonce, base64.RawURLEncoding.EncodeToString([]byte(next)), app}, "."),
+		Name: oidcStateCookie, Value: strings.Join([]string{state, pkce, nonce, base64.RawURLEncoding.EncodeToString([]byte(next))}, "."),
 		Path: "/auth/oidc", MaxAge: 600, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: f.secure,
 	})
 	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(pkce), oidc.Nonce(nonce)}
@@ -152,24 +136,13 @@ func (f *oidcFlow) login(w http.ResponseWriter, r *http.Request) {
 func (f *oidcFlow) callback(s *Server, w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(oidcStateCookie)
 	parts := strings.Split(cookieValue(c), ".")
-	if err != nil || len(parts) != 5 || parts[0] == "" || r.URL.Query().Get("state") != parts[0] {
-		if strings.HasPrefix(r.URL.Query().Get("state"), appState) {
-			http.Redirect(w, r, appCallback+"?error=expired", http.StatusFound)
-			return
-		}
+	if err != nil || len(parts) != 4 || parts[0] == "" || r.URL.Query().Get("state") != parts[0] {
 		ssoFailed(w, http.StatusBadRequest, "expired")
 		return
 	}
-	pkce, nonce, app := parts[1], parts[2], parts[4]
+	pkce, nonce := parts[1], parts[2]
 	next, _ := base64.RawURLEncoding.DecodeString(parts[3])
 	http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Path: "/auth/oidc", MaxAge: -1})
-	// An app's sign-in that fails goes back to the app, which closes its browser and says why.
-	ssoFailed := ssoFailed
-	if app != "" {
-		ssoFailed = func(w http.ResponseWriter, _ int, code string) {
-			http.Redirect(w, r, appCallback+"?error="+url.QueryEscape(code), http.StatusFound)
-		}
-	}
 
 	tok, err := f.oauth.Exchange(r.Context(), r.URL.Query().Get("code"), oauth2.VerifierOption(pkce))
 	if err != nil {
@@ -211,14 +184,6 @@ func (f *oidcFlow) callback(s *Server, w http.ResponseWriter, r *http.Request) {
 	u, err := s.store.OIDCUser(subject, name)
 	if err == nil && len(f.cfg.AdminGroups) > 0 {
 		u, err = f.syncAdmin(s, u, groups)
-	}
-	if err == nil && app != "" {
-		// No session in this browser: the app gets a code that only its verifier turns into a token.
-		var code string
-		if code, err = s.newAppCode(u.ID, app); err == nil {
-			http.Redirect(w, r, appCallback+"?code="+url.QueryEscape(code), http.StatusFound)
-			return
-		}
 	}
 	var cookie *http.Cookie
 	if err == nil {
