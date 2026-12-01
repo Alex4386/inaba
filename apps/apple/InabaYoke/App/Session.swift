@@ -9,6 +9,8 @@ import UIKit
 final class Session {
     private(set) var inaba: Inaba?
     private(set) var user: Inaba_V1_User?
+    /// Why yoke signed out by itself, for the sign-in to say; nil when the person signed out.
+    private(set) var signedOutReason: String?
 
     /// The last server signed in to, offered again at sign-in.
     var lastServer: String {
@@ -84,7 +86,7 @@ final class Session {
             throw SignInError.notKept
         }
         (lastServer, tokenID) = (server, inaba.tokenID)
-        (self.inaba, self.user) = (watched(inaba), user)
+        (self.inaba, self.user, signedOutReason) = (watched(inaba), user, nil)
     }
 
     /// The sign-in, with any call the server refuses asking it who the token is: one stray refusal
@@ -106,7 +108,11 @@ final class Session {
         guard self.inaba?.token == inaba.token else { return }
         switch res.result {
         case .success(let u): user = u
-        case .failure(let e) where e.code == .unauthenticated: forget()
+        case .failure(let e) where e.code == .unauthenticated:
+            // As Account shows the server: its port too, which tells two servers on one machine apart.
+            let server = [inaba.server.host(), inaba.server.port.map(String.init)].compactMap { $0 }.joined(separator: ":")
+            signedOutReason = String(localized: "Your sign-in to \(server) ended. Sign in again.")
+            forget()
         case .failure: break
         }
     }

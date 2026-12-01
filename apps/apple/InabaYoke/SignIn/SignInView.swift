@@ -20,6 +20,11 @@ struct SignInView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let reason = session.signedOutReason {
+                    Section {
+                        Label(reason, systemImage: "person.crop.circle.badge.exclamationmark")
+                    }
+                }
                 Section {
                     TextField("Server", text: $server, prompt: Text(verbatim: "inaba.example.com"))
                         .textContentType(.URL)

@@ -28439,6 +28439,34 @@
         }
       }
     },
+    "Your sign-in to %@ ended. Sign in again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ からサインアウトされました。もう一度サインインしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 로그인이 해제되었습니다. 다시 로그인하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 %@ 的登录已失效，请重新登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 %@ 的登入已失效，請重新登入。"
+          }
+        }
+      }
+    },
     "all done": {
       "localizations": {
         "ja": {
