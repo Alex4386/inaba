@@ -6,6 +6,7 @@ import { onHost } from "@/api";
 import { AddProviderDialog, AgentIcon, registryIcon } from "@/components/add-provider-dialog";
 import { ConfirmDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
+import { timeAgo } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -88,12 +89,6 @@ export function RuntimeFields({ draft, onDraft }: { draft: ProviderConfig; onDra
   );
 }
 
-/** "3m", the way a status line says how long ago. */
-export function ago(date: Date, now = Date.now()) {
-  const s = Math.max(0, Math.round((now - date.getTime()) / 1000));
-  return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
-}
-
 /** The models the agent offered, each shown in the pickers or left out of them. */
 function Models({ config, onHidden }: { config: ProviderConfig; onHidden: (hidden: string[]) => void }) {
   const { t } = useI18n();
@@ -134,7 +129,7 @@ const editable = (c?: ProviderConfig) => c && JSON.stringify({ ...c, status: und
 
 /** The agents a host offers, from its config file: a list to pick from and the picked one's settings. */
 export function ProvidersPanel({ hostId }: { hostId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const client = useMemo(() => onHost(hostId, ProviderConfigService), [hostId]);
   const [configs, setConfigs] = useState<ProviderConfig[]>();
   const [path, setPath] = useState("");
@@ -234,7 +229,7 @@ export function ProvidersPanel({ hostId }: { hostId: string }) {
         <p className="text-muted-foreground min-w-48 flex-1 text-sm">{t("providers.description", { path })}</p>
         <Button size="sm" variant="ghost" disabled={checking} onClick={() => void check()}>
           {checking ? <Spinner data-icon="inline-start" /> : <RefreshCwIcon data-icon="inline-start" />}
-          {checking ? t("providers.checking") : checkedAt ? t("providers.checkedAgo", { ago: ago(checkedAt) }) : t("providers.check")}
+          {checking ? t("providers.checking") : checkedAt ? t("providers.checkedAgo", { when: timeAgo(checkedAt, locale, t("common.justNow")) }) : t("providers.check")}
         </Button>
       </div>
       <div className="bg-card grid overflow-hidden rounded-xl border md:grid-cols-[17rem_1fr]">

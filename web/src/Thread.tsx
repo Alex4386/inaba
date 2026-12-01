@@ -108,7 +108,7 @@ import { useI18n } from "@/lib/i18n";
 import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
-import { cn, pathNames } from "@/lib/utils";
+import { cn, formatDuration, pathNames } from "@/lib/utils";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyAll, blocks, type Block, type Item, isWork, type Log, millis, type Turn } from "@/lib/thread-log";
 
@@ -2096,13 +2096,8 @@ const attachments = new Map<string, Promise<Attachment>>();
 
 
 
-/** A span of time as people say it: 42s, 3m 5s, 1h 2m. */
-function formatDuration(ms: number) {
-  const seconds = Math.max(1, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
-}
+/** How long a span of milliseconds took, at least a second: 42s, 3m 5s, 1h 2m. */
+const spent = (ms: number, locale: string) => formatDuration(Math.max(1, ms / 1000), locale);
 
 /** The current time, ticking each second while on; for durations that are still growing. */
 function useNow(on: boolean) {
@@ -2117,10 +2112,10 @@ function useNow(on: boolean) {
 }
 
 /** How long a workflow agent ran, or has run so far; "" when the host did not say when it started. */
-function agentDuration(a: WorkflowAgentItem, now: number) {
+function agentDuration(a: WorkflowAgentItem, now: number, locale: string) {
   if (!a.startedAt) return "";
   const end = a.endedAt ? timestampMs(a.endedAt) : a.done || a.stopped ? undefined : now;
-  return end === undefined ? "" : formatDuration(end - timestampMs(a.startedAt));
+  return end === undefined ? "" : spent(end - timestampMs(a.startedAt), locale);
 }
 
 const agentRunning = (a: WorkflowAgentItem) => !a.done && !a.stopped;
@@ -2135,13 +2130,13 @@ function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: 
 // blocks() makes a new work list each render; the same steps in it need no new render.
 const WorkLog = memo(
   function WorkLog({ turn, work, replaying }: { turn: Turn; work: Item[]; replaying: boolean }) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     // A turn without its end while the replay is still coming is history not read yet, not work going on.
     const running = turn.endedAt === undefined && !replaying;
     // What the turn left running in the background once it answered: commands and workflow agents.
     const background = running ? 0 : work.reduce((n, it) => n + (it.type === "tool" ? it.agents.filter(agentRunning).length : 0), 0);
     if (!running && turn.endedAt === undefined && !work.length) return null;
-    const duration = formatDuration((turn.endedAt ?? Date.now()) - turn.startedAt);
+    const duration = spent((turn.endedAt ?? Date.now()) - turn.startedAt, locale);
     return (
       // Open while the agent works, so its steps show as they happen; folded once it has answered.
       <details className="group/work border-border/60 border-b pb-2" open={running}>
@@ -2250,7 +2245,7 @@ type Workflow = { toolCallId: string; agents: WorkflowAgentItem[] };
 
 /** The workflow agents running now, folded under how many; each opens on its own conversation. None, nothing. */
 function RunningAgents({ workflows }: { workflows: Workflow[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ toolCallId: string; id: string }>();
   const running = workflows.flatMap((w) => w.agents.filter(agentRunning).map((agent) => ({ toolCallId: w.toolCallId, agent })));
@@ -2270,7 +2265,7 @@ function RunningAgents({ workflows }: { workflows: Workflow[] }) {
           <button key={toolCallId + a.id} type="button" disabled={a.command} className="enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs" onClick={() => setShown({ toolCallId, id: a.id })}>
             <span className="text-foreground shrink-0">{a.label || a.id}</span>
             {a.activity ? <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">{a.activity}</span> : <span className="flex-1" />}
-            <span className="text-muted-foreground shrink-0 tabular-nums">{agentDuration(a, now)}</span>
+            <span className="text-muted-foreground shrink-0 tabular-nums">{agentDuration(a, now, locale)}</span>
           </button>
         ))}
       </CollapsibleContent>
@@ -2289,7 +2284,7 @@ const WorkflowReader = createContext<((toolCallId: string, agentId: string, sign
  * along, opened to a line per agent; each agent's own conversation opens on its own.
  */
 function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: WorkflowAgentItem[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<string>();
   const done = agents.filter((a) => a.done).length;
@@ -2320,7 +2315,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
             {a.phase && <span className="shrink-0">{a.phase}</span>}
             {agentRunning(a) && a.activity && <span className="min-w-0 flex-1 truncate font-mono">{a.activity}</span>}
             {a.stopped && (a.error ? <span className="text-destructive min-w-0 flex-1 truncate" title={a.error}>{a.error}</span> : <span className="shrink-0">{t("chat.workflowAgentStopped")}</span>)}
-            <span className="ml-auto shrink-0 tabular-nums">{agentDuration(a, now)}</span>
+            <span className="ml-auto shrink-0 tabular-nums">{agentDuration(a, now, locale)}</span>
             {!a.command && <ChevronRightIcon className="size-3.5 shrink-0" />}
           </button>
         ))}
@@ -2334,7 +2329,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
 
 /** One workflow agent's own conversation, read only, kept current while it runs. */
 function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: WorkflowAgentItem }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const now = useNow(agentRunning(agent));
   const read = useContext(WorkflowReader);
   const [steps, setSteps] = useState<WorkflowStep[]>();
@@ -2366,7 +2361,7 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
           {agent.label || agent.id}
         </SheetTitle>
         <p className="text-muted-foreground text-xs tabular-nums">
-          {[agent.phase, t(agent.done ? "chat.workflowAgentDone" : agent.stopped ? "chat.workflowAgentStopped" : "chat.workflowAgentRunning"), agentDuration(agent, now)].filter(Boolean).join(" · ")}
+          {[agent.phase, t(agent.done ? "chat.workflowAgentDone" : agent.stopped ? "chat.workflowAgentStopped" : "chat.workflowAgentRunning"), agentDuration(agent, now, locale)].filter(Boolean).join(" · ")}
         </p>
         {agent.stopped && agent.error && <p className="text-destructive text-xs">{agent.error}</p>}
       </div>

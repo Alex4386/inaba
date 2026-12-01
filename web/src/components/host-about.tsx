@@ -7,7 +7,7 @@ import { hosts as hostsApi, onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Picker } from "@/components/picker";
 import { HostIcon, SystemIcon, hostIcons, platformName } from "@/components/host-icon";
-import { bytes, share, uptime } from "@/components/metrics";
+import { bytes, share } from "@/components/metrics";
 import { timeAgo } from "@/components/project-tree";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
@@ -19,7 +19,7 @@ import type { Host } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { poll } from "@/lib/poll";
 import { type Translate, useI18n } from "@/lib/i18n";
-import { cn, maxName } from "@/lib/utils";
+import { cn, formatDuration, maxName } from "@/lib/utils";
 import { toast } from "sonner";
 
 const maxImage = 256 << 10;
@@ -62,7 +62,7 @@ function Tile({ label, value, detail, share }: { label: string; value: string; d
 
 /** What the machine is and how busy it is, read again every few seconds while shown. */
 function SystemTiles({ hostId }: { hostId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const client = useMemo(() => onHost(hostId, SystemService), [hostId]);
   const [info, setInfo] = useState<SystemInfo>();
   const [failed, setFailed] = useState(false);
@@ -98,7 +98,7 @@ function SystemTiles({ hostId }: { hostId: string }) {
         <Tile label={t("hostAbout.memory")} value={shown(percent(info.memoryUsed, info.memoryTotal))} share={percent(info.memoryUsed, info.memoryTotal)} detail={`${bytes(info.memoryUsed)} / ${bytes(info.memoryTotal)}`} />
         <Tile label={t("hostAbout.disk")} value={shown(percent(info.diskUsed, info.diskTotal))} share={percent(info.diskUsed, info.diskTotal)} detail={`${bytes(info.diskUsed)} / ${bytes(info.diskTotal)}`} />
         <Tile label={t("hostAbout.load")} value={info.load1.toFixed(2)} detail={`${info.load5.toFixed(2)} · ${info.load15.toFixed(2)} ${t("hostAbout.loadHelp")}`} />
-        <Tile label={t("hostAbout.uptime")} value={uptime(Number(info.uptimeSeconds), t)} />
+        <Tile label={t("hostAbout.uptime")} value={formatDuration(Number(info.uptimeSeconds), locale, "minutes")} />
         <Tile label={t("hostAbout.threads")} value={`${info.threadsRunning} / ${info.threads}`} detail={t("hostAbout.threadsHelp")} />
       </div>
     </div>

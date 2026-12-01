@@ -1,7 +1,6 @@
 // Small visualizations for dashboards: a usage meter, a split bar with its legend, and a live sparkline.
 // Colors come from the theme's tokens, so light and dark each get their own; text stays in text tokens.
 import { useState } from "react";
-import type { Translate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** How full something is: calm under 75%, warning to 90%, critical beyond. */
@@ -96,11 +95,3 @@ export function bytes(n: bigint | number) {
 
 /** How much of a total is used, 0 to 1 as Meter takes it; undefined when the total is unknown. */
 export const share = (used: bigint, total: bigint) => (total > 0n ? Number(used) / Number(total) : undefined);
-
-/** Uptime the short way: 3d 4h, 5h 12m, 7m. */
-export function uptime(seconds: number, t: Translate) {
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return d ? t("overview.daysHours", { d: String(d), h: String(h) }) : h ? t("overview.hoursMinutes", { h: String(h), m: String(m) }) : t("overview.minutes", { m: String(m) });
-}

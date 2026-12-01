@@ -5,12 +5,13 @@ import { admin, hosts as hostsApi, onHost } from "@/api";
 import { DataTable, PageHeader, Stat, StatGrid } from "@/components/data-table";
 import { lastSeen } from "@/components/host-about";
 import { HostAvatar, platformName } from "@/components/host-icon";
-import { Meter, share, SplitBar, uptime } from "@/components/metrics";
+import { Meter, share, SplitBar } from "@/components/metrics";
 import { type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host, User } from "@/gen/inaba/v1/server_pb";
 import { showError } from "@/lib/errors";
 import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
+import { formatDuration } from "@/lib/utils";
 
 /** Every online host's live system readings, read again every few seconds. */
 export function useLiveSystems(hosts: Host[] | undefined, every = 5000) {
@@ -133,7 +134,7 @@ export function AdminOverview({ onSection, onHost: openHost }: { onSection: (sec
               header: t("overview.since"), className: "hidden md:table-cell",
               align: "right",
               sortBy: (h) => (h.online ? Number(systems[h.id]?.uptimeSeconds ?? 0) : h.lastSeen ? -timestampDate(h.lastSeen).getTime() : undefined),
-              cell: (h) => <span className="text-muted-foreground text-xs tabular-nums">{h.online && systems[h.id] ? uptime(Number(systems[h.id].uptimeSeconds), t) : "—"}</span>,
+              cell: (h) => <span className="text-muted-foreground text-xs tabular-nums">{h.online && systems[h.id] ? formatDuration(Number(systems[h.id].uptimeSeconds), locale, "minutes") : "—"}</span>,
             },
           ]}
         />

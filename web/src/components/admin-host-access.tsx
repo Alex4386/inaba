@@ -7,7 +7,7 @@ import { DetailFields, DetailPage, DetailSection } from "@/components/detail-pag
 import { lastSeen } from "@/components/host-about";
 import { HostAvatar, platformName } from "@/components/host-icon";
 import { HostInvites } from "@/components/host-invites";
-import { bytes, Meter, share, Sparkline, uptime } from "@/components/metrics";
+import { bytes, Meter, share, Sparkline } from "@/components/metrics";
 import { Picker } from "@/components/picker";
 import { UserAvatar } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
@@ -20,7 +20,7 @@ import { showError } from "@/lib/errors";
 import { poll } from "@/lib/poll";
 import { useI18n } from "@/lib/i18n";
 import { givenRoles, Role } from "@/lib/roles";
-import { cn } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 
 /** The host's live readings every two seconds, with the last minute of CPU use. */
 function useLiveSystem(host?: Host) {
@@ -136,7 +136,7 @@ export function AdminHostAccess({
                     <Stat label={t("overview.cpu")} value={`${Math.round(info.cpuPercent)}%`} icon={CpuIcon} />
                     <Stat label={t("overview.memory")} value={`${bytes(info.memoryUsed)} / ${bytes(info.memoryTotal)}`} icon={MemoryStickIcon} />
                     <Stat label={t("overview.threadsRunning")} value={t("overview.ofThreads", { running: String(info.threadsRunning), total: String(info.threads) })} icon={ActivityIcon} />
-                    <Stat label={t("overview.uptime")} value={uptime(Number(info.uptimeSeconds), t)} icon={ClockIcon} />
+                    <Stat label={t("overview.uptime")} value={formatDuration(Number(info.uptimeSeconds), locale, "minutes")} icon={ClockIcon} />
                   </StatGrid>
                   <div className="grid gap-4 lg:grid-cols-3">
                     <section className="bg-card flex flex-col gap-2 rounded-lg border p-4 lg:col-span-2">
