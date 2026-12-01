@@ -32,6 +32,8 @@ struct ProvidersView: View {
                                 .labelsHidden()
                         }
                         .accessibilityElement(children: .combine)
+                        // Combined, the switch is not reachable on its own; activating the row opens it.
+                        .accessibilityAction(named: Text(c.enabled ? "Turn Off" : "Turn On")) { Task { await toggle(c, !c.enabled) } }
                     }
                 }
             } footer: {
@@ -55,7 +57,11 @@ struct ProvidersView: View {
         .refreshable { await check() }
         .task { await load(checkIfStale: true) }
         .sheet(isPresented: $adding) {
-            SheetStack { AddProviderView(host: host, registry: registry, taken: configs?.map(\.id) ?? []) { await check() } }
+            SheetStack { AddProviderView(host: host, registry: registry, taken: configs?.map(\.id) ?? []) {
+                // Checking starts every agent and can take minutes: the sheet closes once the list is read again.
+                await load()
+                Task { await check() }
+            } }
         }
         .problemAlert($problem)
     }
@@ -170,6 +176,8 @@ struct ProviderDetailView: View {
     @State private var busy = false
     @State private var removing = false
     @State private var problem: String?
+    /// The draft is taken once: coming back from the models screen keeps what was typed.
+    @State private var loaded = false
 
     struct EnvRow: Identifiable {
         let id = UUID()
@@ -179,6 +187,8 @@ struct ProviderDetailView: View {
 
     private var edited: Inaba_V1_ProviderConfig {
         var c = draft
+        // Models are saved on their own screen, and the status is the host's: both as last read.
+        (c.models, c.hiddenModels, c.status) = (saved.models, saved.hiddenModels, saved.status)
         if !c.builtin {
             (c.command, c.terminal, c.terminalResume) = (HostAdmin.words(command), HostAdmin.words(terminal), HostAdmin.words(resume))
             c.env = Dictionary(env.filter { !$0.key.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0.key.trimmingCharacters(in: .whitespaces), $0.value) }, uniquingKeysWith: { _, b in b })
@@ -248,7 +258,9 @@ struct ProviderDetailView: View {
                 if busy { ProgressView() } else { Button("Save") { Task { await save() } }.disabled(edited == saved) }
             }
         }
-        .onAppear(perform: take)
+        .onAppear {
+            if !loaded { take(); loaded = true }
+        }
         .onChange(of: photo) { _, item in Task { await usePhoto(item) } }
         .confirmationDialog(Text("Remove \(saved.id)?"), isPresented: $removing, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { Task { await remove() } }
