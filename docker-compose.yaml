@@ -18,6 +18,8 @@ services:
       - "8080:8080"
       # With INABA_STUN_ENABLE below:
       # - "3478:3478/udp"
+      # With INABA_PUSH__RELAY__SERVE__ENABLE below:
+      # - "8081:8081"
     environment:
       # The URL browsers use to reach the server; needed for passkeys and sign-in links.
       INABA_PUBLIC_URL: ${INABA_PUBLIC_URL:-http://localhost:8080}
@@ -25,6 +27,17 @@ services:
       # INABA_STUN_ENABLE: "true"
       # Behind a reverse proxy, name it, or every request looks like it comes from the proxy:
       # INABA_TRUSTED_PROXIES: 172.16.0.0/12
+      # Notifications for the yoke app go through its push relay, sealed so the relay cannot read them:
+      # INABA_PUSH__RELAY__ENABLE: "true"
+      # Only these relays, which may then be on this network or plain http (default: any https relay):
+      # INABA_PUSH__RELAY__ALLOW: https://inaba-relay.alex4386.me,http://relay.lan:8081
+      # Run a push relay here, for an app you build yourself (key inline, or the path of a mounted .p8):
+      # INABA_PUSH__RELAY__SERVE__ENABLE: "true"
+      # INABA_PUSH__RELAY__SERVE__APNS__KEY: /run/secrets/AuthKey.p8
+      # INABA_PUSH__RELAY__SERVE__APNS__KEY_ID: ABC123DEFG
+      # INABA_PUSH__RELAY__SERVE__APNS__TEAM_ID: ABCDE12345
+      # INABA_PUSH__RELAY__SERVE__APNS__TOPIC: me.alex4386.inaba.yoke
+      # INABA_PUSH__RELAY__SERVE__FCM__CREDENTIALS: /run/secrets/firebase.json
     volumes:
       - inaba-server-data:/data
 

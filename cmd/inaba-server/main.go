@@ -85,6 +85,10 @@ type settings struct {
 			// Enable forwards the apps' notifications to the push relay each device names, signed by
 			// this server; off, the apps get none.
 			Enable bool `koanf:"enable"`
+			// Allow, when set, are the only relays devices may name (by origin), and these may be plain
+			// http or on the server's own network, as a relay on the same LAN is. Empty: any https relay
+			// outside the server's network.
+			Allow []string `koanf:"allow"`
 			// Serve runs a push relay here, for whoever builds the apps and holds their push credentials.
 			Serve struct {
 				Enable bool   `koanf:"enable"`
@@ -107,7 +111,7 @@ type settings struct {
 // lists are the settings the environment gives as comma-separated lists.
 var lists = map[string]bool{
 	"ice_urls": true, "trusted_proxies": true, "frame_ancestors": true,
-	"oidc.scopes": true, "oidc.allowed_domains": true, "oidc.allowed_users": true, "oidc.allowed_groups": true, "oidc.admin_groups": true,
+	"push.relay.allow": true, "oidc.scopes": true, "oidc.allowed_domains": true, "oidc.allowed_users": true, "oidc.allowed_groups": true, "oidc.admin_groups": true,
 }
 
 // flagKeys maps each flag to the setting it overrides.
@@ -118,7 +122,7 @@ var flagKeys = map[string]string{
 	"oidc-scope": "oidc.scopes", "oidc-extra-param": "oidc.extra_params", "oidc-allowed-domain": "oidc.allowed_domains",
 	"oidc-allowed-user": "oidc.allowed_users", "oidc-allowed-group": "oidc.allowed_groups", "oidc-groups-claim": "oidc.groups_claim",
 	"oidc-email-verified-required": "oidc.email_verified_required", "oidc-admin-group": "oidc.admin_groups",
-	"push-relay": "push.relay.enable", "push-relay-serve": "push.relay.serve.enable", "push-relay-listen": "push.relay.serve.listen",
+	"push-relay": "push.relay.enable", "push-relay-allow": "push.relay.allow", "push-relay-serve": "push.relay.serve.enable", "push-relay-listen": "push.relay.serve.listen",
 	"push-apns-key": "push.relay.serve.apns.key", "push-apns-key-id": "push.relay.serve.apns.key_id", "push-apns-team-id": "push.relay.serve.apns.team_id",
 	"push-apns-topic": "push.relay.serve.apns.topic", "push-fcm-credentials": "push.relay.serve.fcm.credentials",
 }
@@ -173,6 +177,11 @@ func loadSettings(cmd *cobra.Command) error {
 	}
 	if cfg.OIDC.Issuer != "" && cfg.OIDC.ClientID == "" {
 		return errors.New("OIDC sign-in needs oidc.client_id as well as oidc.issuer")
+	}
+	for _, a := range cfg.Push.Relay.Allow {
+		if u, err := url.Parse(a); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("push.relay.allow %q is not an http(s) URL", a)
+		}
 	}
 	if sv := cfg.Push.Relay.Serve; sv.Enable {
 		switch {
@@ -314,7 +323,7 @@ func serveCommand() *cobra.Command {
 			if len(srvCfg.ICEURLs) == 0 {
 				slog.Warn("the built-in STUN server is on but not offered to anyone; set public_url, or ice_urls")
 			}
-			srvCfg.PushRelay = cfg.Push.Relay.Enable
+			srvCfg.PushRelay, srvCfg.PushRelays = cfg.Push.Relay.Enable, cfg.Push.Relay.Allow
 			if err := config.PrepareSocket(socketPath()); err != nil {
 				return err
 			}
@@ -412,5 +421,14 @@ func serveCommand() *cobra.Command {
 	f.StringSlice("trusted-proxy", nil, "reverse proxy, as a CIDR or address, whose X-Forwarded-For says who the client is; repeatable")
 	f.StringSlice("frame-ancestor", nil, "page allowed to show the UI in a frame, as a CSP frame-ancestors source (default: 'self'); repeatable")
 	f.Bool("notify-private", false, "let notification channels post to addresses inside this network (loopback, private, link-local)")
+	f.Bool("push-relay", false, "send the apps' notifications to the push relay each device names, sealed and signed by this server")
+	f.StringSlice("push-relay-allow", nil, "the only push relay devices may name, by URL; may be plain http or on this network, as one on the same LAN is; repeatable (default: any https relay outside this network)")
+	f.Bool("push-relay-serve", false, "run a push relay here, with the apps' APNs key or FCM credentials")
+	f.String("push-relay-listen", defaults.Push.Relay.Serve.Listen, "address of the push relay, with --push-relay-serve")
+	f.String("push-apns-key", "", "the APNs .p8 key, or its file; prefer $INABA_PUSH__RELAY__SERVE__APNS__KEY or a systemd credential, since others can see flags")
+	f.String("push-apns-key-id", "", "the APNs key's id")
+	f.String("push-apns-team-id", "", "the team the APNs key is from")
+	f.String("push-apns-topic", defaults.Push.Relay.Serve.APNs.Topic, "the iOS app's bundle id")
+	f.String("push-fcm-credentials", "", "the Firebase service account's JSON, or its file")
 	return cmd
 }

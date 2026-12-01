@@ -1,8 +1,8 @@
 package server
 
 import (
-	"crypto/ed25519"
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
 	"log/slog"
@@ -56,6 +56,34 @@ type notifications struct {
 // that serves the relay (push.relay_enable).
 func (s *Server) PushRelaySecret() ([]byte, error) { return s.store.PushRelaySecret() }
 
+// origin is a URL's scheme://host[:port], lowercased, or "" for one that is not an http(s) URL.
+func origin(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return ""
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host)
+}
+
+// relayListed says whether a relay is one the operator named in push.relay.allow.
+func (s *Server) relayListed(relay string) bool {
+	o := origin(relay)
+	return o != "" && slices.ContainsFunc(s.cfg.PushRelays, func(a string) bool { return origin(a) == o })
+}
+
+// acceptRelay checks the relay a device names: one of push.relay.allow when it is set, else any https one.
+func (s *Server) acceptRelay(relay string) error {
+	switch {
+	case len(relay) > 512 || origin(relay) == "":
+		return connect.NewError(connect.CodeInvalidArgument, "relay_url is not an http(s) URL")
+	case len(s.cfg.PushRelays) > 0 && !s.relayListed(relay):
+		return connect.NewError(connect.CodePermissionDenied, "this server sends only to the push relays its operator allows (push.relay.allow)")
+	case len(s.cfg.PushRelays) == 0 && !strings.HasPrefix(strings.ToLower(relay), "https://"):
+		return connect.NewError(connect.CodeInvalidArgument, "relay_url must be https")
+	}
+	return nil
+}
+
 // setUpPush makes the senders, with the VAPID keys made on first use and kept in the store.
 func (s *Server) setUpPush() error {
 	public, private, err := s.store.VAPIDKeys()
@@ -76,7 +104,7 @@ func (s *Server) setUpPush() error {
 			return err
 		}
 		s.relayKey = base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
-		relay := push.NewRelay(key, s.cfg.NotifyPrivate)
+		relay := push.NewRelay(key, s.relayListed)
 		s.senders["apns"], s.senders["fcm"] = relay, relay
 	}
 	s.channels = push.NewChannels(s.cfg.NotifyPrivate)
@@ -356,8 +384,8 @@ func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.Register
 		if !n.s.cfg.PushRelay {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, "this server sends the apps no notifications: push.relay.enable is off")
 		}
-		if u, err := url.Parse(req.RelayUrl); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(req.RelayUrl) > 512 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "relay_url is not an https URL")
+		if err := n.s.acceptRelay(req.RelayUrl); err != nil {
+			return nil, err
 		}
 		// The relay's handle, base64url; and the X25519 key the app's notifications are sealed to.
 		if req.Endpoint == "" || len(req.Endpoint) > 1024 || strings.Trim(req.Endpoint, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {

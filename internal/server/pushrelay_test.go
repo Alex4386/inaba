@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -58,7 +59,7 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 		sig = r.Header.Get(push.SignatureHeader)
 	}))
 	defer relay.Close()
-	s, err = New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db"), PushRelay: true, NotifyPrivate: true})
+	s, err = New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db"), PushRelay: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 	}
 	relayURL = "http://relay.example"
 	if err := app(n, as(ann), "aGFuZGxl", pub); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("an http relay: %v", err)
+		t.Fatalf("an http relay with no allow list: %v", err)
 	}
 	relayURL = "https://relay.example"
 	if err := app(n, as(ann), "aGFuZGxl", pub); err != nil {
@@ -86,8 +87,21 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 	if len(devices) != 1 || devices[0].Platform != "apns" || devices[0].Relay != "https://relay.example" {
 		t.Fatalf("devices %+v", devices)
 	}
-	// The test's relay is plain http on loopback: the sender is pointed there, past what an app may register.
+	// The test's relay is plain http on loopback: an unlisted one is refused there, at dial time.
 	devices[0].Relay = relay.URL
+	if err := s.senders["apns"].Send(context.Background(), devices[0], push.Message{Title: "x"}); !errors.Is(err, push.ErrPrivate) {
+		t.Fatalf("an unlisted relay inside the network: %v", err)
+	}
+	// Listed, a relay on the same network is taken, http and all, and others are refused.
+	s.cfg.PushRelays = []string{relay.URL}
+	relayURL = relay.URL
+	if err := app(n, as(ann), "aGFuZGxl", pub); err != nil {
+		t.Fatalf("a listed relay: %v", err)
+	}
+	relayURL = "https://relay.example"
+	if err := app(n, as(ann), "aGFuZGxl", pub); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("an unlisted relay with a list: %v", err)
+	}
 	if err := s.senders["apns"].Send(context.Background(), devices[0], push.Message{Title: "Needs you", Body: "Allow it?"}); err != nil {
 		t.Fatal(err)
 	}

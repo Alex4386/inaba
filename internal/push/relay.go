@@ -27,16 +27,18 @@ type RelayRequest struct {
 }
 
 type relay struct {
-	client *http.Client
-	key    ed25519.PrivateKey
+	key ed25519.PrivateKey
+	// public refuses the server's own network; listed may reach it, for the relays the operator named.
+	public, listed *http.Client
+	allowed        func(relay string) bool
 }
 
 // NewRelay sends app notifications through the push relay each device named when it registered
 // (store.PushDevice.Relay), sealed to the device's key and signed with the server's key, the one
-// the device bound its handle to. The relay's address is the app's to choose, so the server's own
-// network is refused unless allowPrivate (notify_private), as for channels.
-func NewRelay(key ed25519.PrivateKey, allowPrivate bool) Sender {
-	return &relay{client: outbound(allowPrivate), key: key}
+// the device bound its handle to. A relay is the app's choice, so the server's own network is
+// refused, unless allowed says the operator listed that relay (push.relay.allow).
+func NewRelay(key ed25519.PrivateKey, allowed func(relay string) bool) Sender {
+	return &relay{key: key, public: outbound(false), listed: outbound(true), allowed: allowed}
 }
 
 // SignatureHeader carries a server's signature of what it asks a relay to send:
@@ -70,7 +72,11 @@ func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(SignatureHeader, Sign(r.key, time.Now(), body))
-	res, err := r.client.Do(req)
+	client := r.public
+	if r.allowed(d.Relay) {
+		client = r.listed
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		return err
 	}

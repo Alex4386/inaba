@@ -101,7 +101,7 @@ func TestAServersNotificationReachesTheDeviceSealed(t *testing.T) {
 	// A server sends through it as push.NewRelay does, and the device opens what it gets.
 	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	d := store.PushDevice{Platform: "apns", Endpoint: handle, Relay: relay.URL, P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())}
-	if err := push.NewRelay(priv, true).Send(context.Background(), d, push.Message{Title: "Needs you", Body: "Allow it?", Tag: "t1", High: true}); err != nil {
+	if err := push.NewRelay(priv, func(string) bool { return true }).Send(context.Background(), d, push.Message{Title: "Needs you", Body: "Allow it?", Tag: "t1", High: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(apns.got) != 1 {

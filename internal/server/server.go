@@ -72,6 +72,10 @@ type Config struct {
 	// PushRelay forwards the apps' notifications to the push relay each device names (internal/pushrelay),
 	// sealed to the device; off, the apps get none and cannot register for them.
 	PushRelay bool
+	// PushRelays, when set, are the only relays devices may name, by origin (scheme://host[:port]);
+	// these may be plain http or inside the server's network, as a relay on the same LAN is. Empty,
+	// any https relay outside the server's network is taken.
+	PushRelays []string
 }
 
 type Server struct {

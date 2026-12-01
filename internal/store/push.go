@@ -28,10 +28,10 @@ type PushDevice struct {
 	// is its X25519 key, which its notifications are sealed to, and Auth is empty.
 	P256dh, Auth string
 	// Relay is the push relay the app's handle is from, as the app said; empty for the web.
-	Relay string
-	Label        string
-	CreatedAt    time.Time
-	LastUsedAt   *time.Time
+	Relay      string
+	Label      string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
 }
 
 // Snooze mutes a project or a thread of a host for one account, until a time or for good.
