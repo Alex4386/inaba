@@ -739,6 +739,13 @@ func (h *Host) UpdateThread(ctx context.Context, req *inabav1.UpdateThreadReques
 	if err != nil {
 		return nil, err
 	}
+	// The agent and its language change the running work, so they are the driver's; a title, a pin or putting the
+	// thread away does not, and is anyone's on the host.
+	if req.Provider != nil || req.Language != nil {
+		if err := h.seats.may(ctx, req.ThreadId); err != nil {
+			return nil, err
+		}
+	}
 	if req.Provider != nil {
 		if err := h.switchProvider(ctx, t, *req.Provider); err != nil {
 			return nil, err

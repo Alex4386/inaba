@@ -154,3 +154,40 @@ func TestSeatKeepsTheDriversTerminalSize(t *testing.T) {
 		t.Fatalf("an administrator's attach left the terminal %d wide", got)
 	}
 }
+
+// Of UpdateThread, only what changes the running work (its agent, its language) is held to the driver; a title, a
+// pin and archiving are anyone's on the host.
+func TestSeatHoldsOnlyTheWorkOfUpdateThread(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	th, err := h.CreateThread(Trusted(context.Background()), &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, as, tell := seatClient(t, h)
+	threads := inabav1connect.NewThreadServiceClient(connect.NewClient(transport))
+	tell(1, map[string]string{th.Id: "alice"})
+	title, on, lang, prov := "Renamed", true, "ja", "fake"
+	for _, c := range []struct {
+		name, user string
+		req        *inabav1.UpdateThreadRequest
+		refused    bool
+	}{
+		{"a title", "bob", &inabav1.UpdateThreadRequest{Title: &title}, false},
+		{"a pin", "bob", &inabav1.UpdateThreadRequest{Pinned: &on}, false},
+		{"archiving", "bob", &inabav1.UpdateThreadRequest{Archived: &on}, false},
+		{"the language", "bob", &inabav1.UpdateThreadRequest{Language: &lang}, true},
+		{"the provider", "bob", &inabav1.UpdateThreadRequest{Provider: &prov}, true},
+		{"a title with the language", "bob", &inabav1.UpdateThreadRequest{Title: &title, Language: &lang}, true},
+		{"the driver's language", "alice", &inabav1.UpdateThreadRequest{Language: &lang}, false},
+	} {
+		c.req.ThreadId = th.Id
+		_, err := threads.UpdateThread(as(c.user, ""), c.req)
+		if refused(err) != c.refused {
+			t.Errorf("%s by %s: %v, want refused %v", c.name, c.user, err, c.refused)
+		}
+		if !c.refused && err != nil {
+			t.Errorf("%s by %s: %v", c.name, c.user, err)
+		}
+	}
+}

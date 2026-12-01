@@ -189,7 +189,7 @@ export function ThreadMenuItems({
   onNewThread?: () => void;
   /** The thread is on screen: it reads as read, and marking it unread would not last. */
   shown?: boolean;
-  /** Not this browser's to change: renaming and ending are the driver's. */
+  /** Not this browser's to change: ending is the driver's (renaming, pinning and archiving are anyone's). */
   locked?: boolean;
   /** What this place shows first. */
   top?: ReactNode;
@@ -249,7 +249,7 @@ export function ThreadMenuItems({
         </DropdownMenuItem>
       )}
       <DropdownMenuSeparator />
-      <DropdownMenuItem disabled={locked} onClick={onRename}>
+      <DropdownMenuItem onClick={onRename}>
         <PencilIcon />
         {t("thread.rename")}
       </DropdownMenuItem>

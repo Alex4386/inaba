@@ -48,7 +48,7 @@ struct ThreadActions: ViewModifier {
 /// place has comes as an option.
 struct ThreadMenu: View {
     @Environment(\.openPanel) private var openPanel
-    /// Someone else drives the open thread: what changes it is off.
+    /// Someone else drives the open thread: what changes its work is off; renaming, pinning and archiving are anyone's.
     @Environment(\.watching) private var watching
     @Environment(Session.self) private var session
     let workspace: HostWorkspace
@@ -110,11 +110,9 @@ struct ThreadMenu: View {
             Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
                 act { await workspace.setPinned(thread, !thread.isPinned, report: $0) }
             }
-            .disabled(watching)
             Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
                 act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
             }
-            .disabled(watching)
             SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
                        set: { p in act { await workspace.snooze(.thread, thread.id, p, report: $0) } },
                        clear: { act { await workspace.unsnooze(.thread, thread.id, report: $0) } })
@@ -124,7 +122,6 @@ struct ThreadMenu: View {
         }
         Section {
             Button("Rename…", systemImage: "pencil", action: rename)
-                .disabled(watching)
             if let settings {
                 Button("Thread Settings…", systemImage: "gearshape", action: settings)
             }

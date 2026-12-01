@@ -15,9 +15,8 @@ import (
 
 // seated are the procedures that change a thread, or act in its folder, for whoever calls: only the one who
 // drives the thread may call them, by the thread_id in the request. Reading, watching, and forking (which makes
-// a thread of one's own) are left to everyone on the host.
+// a thread of one's own) are left to everyone on the host. UpdateThread is held field by field (UpdateThread).
 var seated = map[string]bool{
-	inabav1connect.ThreadServiceUpdateThreadProcedure:       true,
 	inabav1connect.ThreadServiceDeleteThreadProcedure:       true,
 	inabav1connect.ThreadServiceStartTurnProcedure:          true,
 	inabav1connect.ThreadServiceInterruptProcedure:          true,
