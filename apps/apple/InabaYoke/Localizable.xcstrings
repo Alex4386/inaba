@@ -1989,6 +1989,34 @@
         }
       }
     },
+    "A side chat starts once the first turn has ended.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドチャットは最初のターンが終わってから始められます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곁가지 채팅은 첫 턴이 끝난 뒤에 시작할 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一个轮次结束后才能开始旁支聊天。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一個輪次結束後才能開始側邊聊天。"
+          }
+        }
+      }
+    },
     "A test notification is on its way to %@.": {
       "localizations": {
         "ja": {
@@ -4159,6 +4187,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "與遺失驗證器時相同：在重新設定之前，該帳號僅憑密碼登入。"
+          }
+        }
+      }
+    },
+    "Aside: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "質問：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠깐: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顺便一问：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插話：%@"
+          }
+        }
+      }
+    },
+    "Ask a quick aside in a side chat": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイドチャットでちょっと質問"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곁가지 채팅에서 잠깐 물어보기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在旁支聊天中快速提问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在側邊聊天中快速提問"
           }
         }
       }
@@ -9927,6 +10011,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "從此處分叉"
+          }
+        }
+      }
+    },
+    "Fork the conversation into a side chat": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話をサイドチャットに分岐"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화를 곁가지 채팅으로 갈라 내기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将对话分叉到旁支聊天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將對話分支到側邊聊天"
           }
         }
       }
@@ -16707,6 +16819,34 @@
         }
       }
     },
+    "Open as Thread": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドとして開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드로 열기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作为线程打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以執行緒開啟"
+          }
+        }
+      }
+    },
     "Open as a Draft": {
       "localizations": {
         "ja": {
@@ -21967,6 +22107,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "並排"
+          }
+        }
+      }
+    },
+    "Side: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイド：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곁가지: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旁支：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "側邊：%@"
           }
         }
       }

@@ -8,6 +8,8 @@ enum Panel: Hashable {
     case git
     case files
     case info
+    /// A side chat: a fork made by /side or /btw, followed beside the thread it came from. Its title says which.
+    case side(Inaba_V1_Thread)
 }
 
 /// Opens a panel beside the conversation, from anywhere in it.
@@ -35,6 +37,9 @@ extension View {
 /// The open thread's screen: its header, the conversation and the composer, and what opens from them.
 struct ConversationScreen: View {
     @Bindable var conversation: Conversation
+    /// The panel of the screen this one is shown in, as a side chat: its panels, and a /side typed in it, open
+    /// there in place of the side chat, as on the web, not in an inspector inside the inspector.
+    var parent: OpenPanel? = nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var panel: Panel?
@@ -69,6 +74,11 @@ struct ConversationScreen: View {
                 NavigationStack {
                     panelContent
                         .toolbar {
+                            if case .side(let fork) = panel {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Open as Thread", systemImage: "arrow.up.forward.square") { conversation.open(fork.id) }
+                                }
+                            }
                             // Only where the inspector is a sheet; as a column it closes by the toolbar's inspector button.
                             if sizeClass == .compact {
                                 ToolbarItem(placement: .confirmationAction) { Button("Done") { panel = nil } }
@@ -86,7 +96,8 @@ struct ConversationScreen: View {
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,
                                     rename: { _, title in Task { await conversation.rename(title) } },
                                     end: { _ in Task { await conversation.end() } }))
-            .environment(\.openPanel, OpenPanel { panel = $0 })
+            .environment(\.openPanel, parent ?? OpenPanel { panel = $0 })
+            .onAppear { conversation.side = { [parent] fork in if let parent { parent(.side(fork)) } else { panel = .side(fork) } } }
             .environment(\.findQuery, finding ? conversation.findQuery : "")
             .environment(\.openURL, OpenURLAction { url in
                 #if targetEnvironment(macCatalyst)
@@ -97,8 +108,15 @@ struct ConversationScreen: View {
                 return .handled
                 #endif
             })
-            .focusedSceneValue(\.findInConversation) { finding = true }
-            .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
+            // The Find menu follows the main conversation: a side chat does not set them at all, as which of two
+            // scene values wins is not defined.
+            .background {
+                if parent == nil {
+                    Color.clear
+                        .focusedSceneValue(\.findInConversation) { finding = true }
+                        .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
+                }
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in conversation.active = phase == .active }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
     }
@@ -127,11 +145,14 @@ struct ConversationScreen: View {
                 Button("Next Match", systemImage: "chevron.down") { conversation.findStep(1) }
                     .disabled(total == 0)
             }
-            GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
-                panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
+            // A side chat shares its thread's folder, whose badge is already in the main toolbar.
+            if parent == nil {
+                GitStatusBadge(host: conversation.host, threadID: conversation.id, status: conversation.git, reload: conversation.gitReads) {
+                    panel = panel == .changes(from: "", to: "") ? nil : .changes(from: "", to: "")
+                }
             }
             Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
-            if sizeClass != .compact {
+            if sizeClass != .compact, parent == nil {
                 Button("Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
             }
             Menu {
@@ -184,6 +205,9 @@ struct ConversationScreen: View {
         case .git: GitView(host: host, threadID: conversation.id, reload: conversation.gitReads)
         case .files: FilesView(host: host, threadID: conversation.id)
         case .info: ThreadInfoView()
+        case .side(let fork):
+            ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
+                       parent: OpenPanel { panel = $0 })
         case nil: EmptyView()
         }
     }

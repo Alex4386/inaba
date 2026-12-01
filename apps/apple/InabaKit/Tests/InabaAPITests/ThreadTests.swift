@@ -155,6 +155,16 @@ final class ThreadLogTests: XCTestCase {
         XCTAssertEqual(log.items[5], .restarted(at: time.date))
     }
 
+    func testASideChatForksThroughTheLastTurnThatEnded() {
+        XCTAssertNil(ThreadLog().sideForkSeq)
+        // Asked but not yet answered: nothing has ended to fork through.
+        XCTAssertNil(ThreadLog().applying(Array(events[0..<7])).sideForkSeq)
+        XCTAssertEqual(ThreadLog().applying(events).sideForkSeq, 1)
+        // A second turn still running forks through the first.
+        XCTAssertEqual(ThreadLog().applying(events + [ev(9, user("more")), ev(10, .turnStarted(.init())), ev(11, delta("so"))]).sideForkSeq, 1)
+        XCTAssertEqual(ThreadLog().applying(events + [ev(9, user("more")), ev(10, .turnStarted(.init())), ev(11, ended())]).sideForkSeq, 9)
+    }
+
     func testWorkAfterATurnEndedGetsATurnOfItsOwn() {
         let log = ThreadLog().applying(events + [ev(9, delta("report"))])
         guard case .turn(let own) = log.items[log.items.count - 2] else { return XCTFail("no own turn") }
@@ -228,6 +238,7 @@ final class ThreadTextTests: XCTestCase {
     func testTheComposerKnowsItsCommandsTriggersAndCaps() {
         XCTAssertEqual(ComposerInput.builtin("/clear  start over")?.arg, "start over")
         XCTAssertNil(ComposerInput.builtin("/clearer"))
+        XCTAssertEqual(ComposerInput.builtin("/btw why?")?.command, "btw")
         XCTAssertEqual(ComposerInput.trigger("/com"), .command(query: "com"))
         let text = "see @src/ma"
         XCTAssertEqual(ComposerInput.trigger(text), .file(query: "src/ma", start: text.firstIndex(of: "@")!))

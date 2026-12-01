@@ -53,6 +53,8 @@ final class Conversation {
     var active = true { didSet { markSeenSoon() } }
     /// Opens another thread, such as a fork; and leaves this one once it is ended.
     var open: (String) -> Void = { _ in }
+    /// Shows a side chat (/side, /btw) beside the conversation.
+    var side: (Inaba_V1_Thread) -> Void = { _ in }
 
     struct Sending: Identifiable {
         let id = UUID()
@@ -461,23 +463,31 @@ final class Conversation {
             req.options = Dictionary(thread.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a })
             do {
                 let next = try await service.createThread(request: req).value()
-                if !arg.isEmpty {
-                    var turn = Inaba_V1_StartTurnRequest()
-                    (turn.threadID, turn.text) = (next.id, arg)
-                    do {
-                        _ = try await service.startTurn(request: turn).value()
-                    } catch {
-                        // Drops the new thread that never got its message.
-                        var del = Inaba_V1_DeleteThreadRequest()
-                        del.threadID = next.id
-                        _ = await service.deleteThread(request: del)
-                        throw error
-                    }
-                }
+                try await ask(next.id, arg)
                 open(next.id)
             } catch {
                 problem = Problem.describe(error)
                 if !arg.isEmpty { restore("/clear \(arg)", []) }
+            }
+        case "side", "btw":
+            // Forked through the last turn that ended, so asking aside works while the agent is still on the current one.
+            guard let seq = log.sideForkSeq else {
+                problem = String(localized: "A side chat starts once the first turn has ended.")
+                if !arg.isEmpty { restore("/\(name) \(arg)", []) }
+                return
+            }
+            let about = arg.isEmpty ? self.name : String(arg.prefix(40))
+            let title = name == "btw" ? String(localized: "Aside: \(about)") : String(localized: "Side: \(about)")
+            guard let made = await workspace.fork(thread, at: seq, title: title, report: report) else {
+                if !arg.isEmpty { restore("/\(name) \(arg)", []) }
+                return
+            }
+            do {
+                try await ask(made.id, arg)
+                side(made)
+            } catch {
+                problem = Problem.describe(error)
+                if !arg.isEmpty { restore("/\(name) \(arg)", []) }
             }
         case "compact":
             // shortcut: only agents with their own /compact compact.
@@ -490,6 +500,21 @@ final class Conversation {
             if !(await run({ _ = try await self.service.startTurn(request: req).value() })), !arg.isEmpty { restore("/compact \(arg)", []) }
         default:
             break
+        }
+    }
+
+    /// Sends a thread just made its first message, if there is one; a thread that never got it is dropped.
+    private func ask(_ threadID: String, _ text: String) async throws {
+        guard !text.isEmpty else { return }
+        var turn = Inaba_V1_StartTurnRequest()
+        (turn.threadID, turn.text) = (threadID, text)
+        do {
+            _ = try await service.startTurn(request: turn).value()
+        } catch {
+            var del = Inaba_V1_DeleteThreadRequest()
+            del.threadID = threadID
+            _ = await service.deleteThread(request: del)
+            throw error
         }
     }
 

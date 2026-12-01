@@ -34,7 +34,7 @@ struct ThreadTitle: View {
 
 /// One thread: its conversation, followed live, and the composer to answer it, with its changes, files, git and
 /// settings beside it (ConversationScreen). onOpen shows another thread (a fork, /clear's new one) and onEnded
-/// leaves an ended one; without onOpen, the window opens it as if picked.
+/// leaves an ended one; without onOpen, the window opens it as if picked. parent is set when it is a side chat.
 struct ThreadView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openThread) private var openThread
@@ -43,12 +43,13 @@ struct ThreadView: View {
     let thread: Inaba_V1_Thread
     var onOpen: ((String) -> Void)? = nil
     var onEnded: (() -> Void)? = nil
+    var parent: OpenPanel? = nil
     @State private var conversation: Conversation?
 
     var body: some View {
         Group {
             if let conversation, conversation.id == thread.id {
-                ConversationScreen(conversation: conversation).environment(conversation)
+                ConversationScreen(conversation: conversation, parent: parent).environment(conversation)
             } else {
                 ProgressView()
             }

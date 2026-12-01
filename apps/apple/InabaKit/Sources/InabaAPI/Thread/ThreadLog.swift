@@ -20,6 +20,21 @@ public struct ThreadLog: Equatable, Sendable {
         }
     }
 
+    /// Where a side chat (/side, /btw) forks: the message that began the last turn to end, so asking aside works
+    /// while the agent is still on the current one; nil until a turn has ended. As web/src/Thread.tsx's command.
+    public var sideForkSeq: UInt64? {
+        var seq: UInt64?
+        var asked: UInt64?
+        for item in items {
+            switch item {
+            case .user(let u): asked = u.seq
+            case .turn(let t) where t.endedAt != nil: seq = asked
+            default: break
+            }
+        }
+        return seq
+    }
+
     public enum Item: Equatable, Sendable {
         case user(User)
         case assistant(text: String, at: Date, seq: UInt64)
