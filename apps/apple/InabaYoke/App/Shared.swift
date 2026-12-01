@@ -12,9 +12,17 @@ struct SheetStack<Content: View>: View {
     var body: some View {
         NavigationStack {
             content.toolbar {
-                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .close) { CloseButton { dismiss() } }
             }
         }
+    }
+}
+
+extension ToolbarItemPlacement {
+    /// Where a sheet's close button goes: top left on iPhone and iPad, as iOS puts the xmark; on the Mac, where it
+    /// is Done, at the right with the sheet's other way out.
+    static var close: ToolbarItemPlacement {
+        ProcessInfo.processInfo.isMacCatalystApp ? .confirmationAction : .cancellationAction
     }
 }
 

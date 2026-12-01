@@ -248,7 +248,7 @@ struct ConversationScreen: View {
                     // Only in the sheet; as a column it closes by the toolbar's inspector button. And only while open:
                     // the inspector, closed on iPhone, still hangs its toolbar on the screen.
                     if sizeClass == .compact, panel != nil {
-                        ToolbarItem(placement: .topBarTrailing) { CloseButton { panel = nil } }
+                        ToolbarItem(placement: .close) { CloseButton { panel = nil } }
                     }
                 }
         }

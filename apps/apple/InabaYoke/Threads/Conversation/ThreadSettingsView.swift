@@ -60,7 +60,7 @@ struct ThreadSettingsView: View {
             }
             .navigationTitle("Thread Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .close) { CloseButton { dismiss() } } }
         }
         .problemAlert(conversation)
         .task {

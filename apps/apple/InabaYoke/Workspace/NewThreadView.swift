@@ -473,7 +473,7 @@ struct WhereCard: View {
             }
             .navigationTitle("Info")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .close) { CloseButton { dismiss() } } }
         }
     }
 }

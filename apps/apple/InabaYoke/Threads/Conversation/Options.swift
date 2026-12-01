@@ -101,7 +101,7 @@ struct OptionsSheet: View {
             .navigationTitle("Model and Options")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .close) { CloseButton { dismiss() } }
                 if groups.model != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Toggle(isOn: $onlyFavorites) { Label("Favorites", systemImage: onlyFavorites ? "star.fill" : "star") }

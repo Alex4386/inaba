@@ -64,7 +64,7 @@ struct ProjectsView: View {
                 ProjectThreadsView(host: host, workspace: workspace, projectID: id, onOpen: onOpen, onNewThread: onNewThread) { settingsFor = $0 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                ToolbarItem(placement: .close) { CloseButton { dismiss() } }
                 if host.may(.manageProjects) {
                     ToolbarItem(placement: .primaryAction) { Button("Add Project", systemImage: "plus") { adding = true } }
                 }
