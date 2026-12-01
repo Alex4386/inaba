@@ -4,6 +4,7 @@ import InabaBridge
 import Foundation
 import Observation
 import SwiftProtobuf
+import UserNotifications
 
 /// The inaba host running in this app, through libinaba, as the UI sees it.
 @MainActor @Observable
@@ -22,6 +23,8 @@ final class Host {
     /// as it comes up and as Settings change it, and not for a host the CLI runs, which this app gives no desktop.
     var desktopOn = false
     var desktopWanted: Bool { desktopOn && !status.attached }
+    /// The host was signed in and is not any more: the panels say why, and offer to sign in again.
+    private(set) var signedOutMidSession = false
 
     @ObservationIgnored let desktop = Desktop()
 
@@ -66,11 +69,31 @@ final class Host {
 
     private func changed(_ st: Inaba_V1_EmbedStatus) {
         let cameUp = st.state == .running && status.state != .running
+        // Signed in a moment ago (removed on the server, or the sign-in revoked), not a Mac that never was.
+        if st.signedOut, !status.signedOut, !status.server.isEmpty {
+            signedOutMidSession = true
+            notifySignedOut(st.error)
+        } else if !st.signedOut {
+            signedOutMidSession = false
+        }
         status = st
         if cameUp { Task { await loadModules() } }
         // A restart asked from the web UI or the CLI is the app's to carry out: it launches
         // itself again, so an update that replaced the app on disk is what runs next.
         if st.state == .restart { relaunch() }
+    }
+
+    /// One notification, as the app runs out of sight in the menu bar; permission is asked for here,
+    /// the first time there is something to say.
+    private func notifySignedOut(_ why: String) {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "inaba is signed out")
+        content.body = why
+        Task {
+            let center = UNUserNotificationCenter.current()
+            guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+            try? await center.add(UNNotificationRequest(identifier: "signed-out", content: content, trigger: nil))
+        }
     }
 
     /// Starts inaba again as a new process, as a restart or newly granted Screen Recording needs.

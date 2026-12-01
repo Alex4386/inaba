@@ -132,6 +132,28 @@ extension Inaba_V1_EmbedStatus {
     var failure: String { state == .failed && !signedOut ? error : "" }
 }
 
+extension Host {
+    /// What the panels show under the host's state: what stopped it, or, once it was signed in, why it is not any more.
+    var problem: String { status.signedOut ? (signedOutMidSession ? status.error : "") : status.failure }
+
+    var signInTitle: LocalizedStringKey { status.signedOut && !signedOutMidSession ? "Sign In…" : "Sign In Again…" }
+
+    /// The setup at its sign-in step, signed in or not; the caller opens its window.
+    func askSignIn() {
+        Setup.done = false
+        signInAgain = true
+    }
+}
+
+/// Why signing in is not offered here: a host the CLI runs is signed in by the CLI.
+struct SignInElsewhere: View {
+    var body: some View {
+        Text("Another inaba on this Mac runs this host, such as the CLI's: sign it in there, with inaba login.")
+            .font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 extension Badge {
     /// The host's badge, as the menu bar and Settings show it.
     init(host st: Inaba_V1_EmbedStatus, size: CGFloat) {
@@ -185,16 +207,21 @@ struct MenuPanel: View {
                 }
             }
 
-            if !st.failure.isEmpty {
-                Label(st.failure, systemImage: "exclamationmark.triangle.fill")
+            if !host.problem.isEmpty {
+                Label(host.problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.red).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if st.signedOut {
-                Button { show(Setup.windowID) } label: { Label("Sign in…", systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity) }
+                Button {
+                    host.askSignIn()
+                    show(Setup.windowID)
+                } label: { Label(host.signInTitle, systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity) }
                     .prominentGlassButton().controlSize(.large)
+                    .disabled(st.attached)
+                if st.attached { SignInElsewhere().frame(maxWidth: .infinity, alignment: .leading) }
             } else {
                 Button { host.openWebUI() } label: { Label("Open inaba", systemImage: "safari").frame(maxWidth: .infinity) }
                     .prominentGlassButton().controlSize(.large)

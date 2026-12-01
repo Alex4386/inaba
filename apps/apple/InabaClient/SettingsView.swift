@@ -156,8 +156,8 @@ struct AccountSettings: View {
             } footer: {
                 if st.attached {
                     Text("Another inaba on this Mac runs this host, such as the CLI's: the app sets it up, but offers it no screen or control.")
-                } else if !st.failure.isEmpty {
-                    Text(st.failure).foregroundStyle(.red).textSelection(.enabled)
+                } else if !host.problem.isEmpty {
+                    Text(host.problem).foregroundStyle(.red).textSelection(.enabled)
                 }
             }
             Section {
@@ -169,9 +169,8 @@ struct AccountSettings: View {
             } footer: {
                 HStack {
                     Spacer()
-                    Button(st.signedOut ? "Sign In…" : "Sign In Again…") {
-                        Setup.done = false
-                        host.signInAgain = true
+                    Button(host.signInTitle) {
+                        host.askSignIn()
                         openWindow(id: Setup.windowID)
                     }
                     .disabled(st.attached)

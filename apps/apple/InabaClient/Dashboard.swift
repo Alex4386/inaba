@@ -38,14 +38,19 @@ struct DashboardView: View {
                         Text(st.title).font(.system(size: 22, weight: .semibold))
                         if !st.detail.isEmpty { Text(st.detail).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     }
-                    if !st.failure.isEmpty {
-                        Label(st.failure, systemImage: "exclamationmark.triangle.fill")
+                    if !host.problem.isEmpty {
+                        Label(host.problem, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption).foregroundStyle(.red).textSelection(.enabled)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     if st.signedOut {
-                        Button { show(Setup.windowID) } label: { Text("Sign In…").frame(minWidth: 120) }
+                        Button {
+                            host.askSignIn()
+                            show(Setup.windowID)
+                        } label: { Text(host.signInTitle).frame(minWidth: 120) }
                             .buttonStyle(.borderedProminent).controlSize(.large)
+                            .disabled(st.attached)
+                        if st.attached { SignInElsewhere().multilineTextAlignment(.center) }
                     }
                 }
                 .frame(maxWidth: .infinity)
