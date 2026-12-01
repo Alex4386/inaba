@@ -112,7 +112,7 @@ struct NewThreadView: View {
                     .focused($focused)
                     .disabled(starting)
                 if !attachments.isEmpty || reading > 0 {
-                    AttachmentStrip(attachments: $attachments, reading: reading, disabled: starting)
+                    NewThreadAttachments(attachments: $attachments, reading: reading, disabled: starting)
                 }
                 HStack(spacing: 16) {
                     PhotosPicker(selection: $photos, maxSelectionCount: AttachmentLimit.maxCount, matching: .images) {
@@ -262,7 +262,7 @@ struct NewThreadView: View {
                 if worktree {
                     req.worktree = .with { ($0.branch, $0.base) = (branch.trimmingCharacters(in: .whitespaces), base) }
                 }
-                req.language = Bundle.main.preferredLocalizations.first ?? ""
+                req.language = AgentLanguageSetting.tag
                 thread = try await service.threads.createThread(request: req).value()
                 made = thread
             }
@@ -331,7 +331,7 @@ struct NewThreadView: View {
 }
 
 /// The files going with the first message: images as thumbnails, other files by name, each removable.
-struct AttachmentStrip: View {
+struct NewThreadAttachments: View {
     @Binding var attachments: [Inaba_V1_Attachment]
     let reading: Int
     let disabled: Bool
@@ -475,7 +475,7 @@ struct ImportSessionsView: View {
         defer { taking = nil }
         var req = Inaba_V1_CreateThreadRequest()
         (req.provider, req.projectID, req.nativeSessionID, req.title) = (provider.id, project.id, s.id, s.title)
-        req.language = Bundle.main.preferredLocalizations.first ?? ""
+        req.language = AgentLanguageSetting.tag
         switch await service.threads.createThread(request: req).result {
         case .success(let t): onThread(t)
         case .failure(let e): error = Problem.describe(e)

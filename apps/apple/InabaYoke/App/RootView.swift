@@ -17,6 +17,9 @@ struct RootView: View {
     @State private var account = false
     @State private var settings = false
     @State private var admin = false
+    /// A machine's code to approve, or an invite to accept, from a link opened in the app.
+    @State private var approving: String?
+    @State private var joining: String?
     /// Bumped to read the lists again: ⌘R, and coming back to the app.
     @State private var reload = 0
 
@@ -36,7 +39,7 @@ struct RootView: View {
             }
         } detail: {
             if let host, let workspace, let thread {
-                ThreadView(host: host, thread: thread)
+                ThreadView(host: host, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
                     // Read once it has been on screen a moment, so a stream of events sends one mark.
                     .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
                         guard scenePhase == .active else { return }
@@ -63,8 +66,13 @@ struct RootView: View {
         }
         // A web UI address opened in the app.
         .onOpenURL { url in
-            guard let route = WorkspaceRoute(url) else { return }
-            open(host: route.host, thread: route.thread, project: route.project)
+            if let code = HostAdmin.deviceCode(in: url) {
+                approving = code
+            } else if url.pathComponents.contains("invite"), let token = HostAdmin.inviteToken(url.absoluteString) {
+                joining = token
+            } else if let route = WorkspaceRoute(url) {
+                open(host: route.host, thread: route.thread, project: route.project)
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -75,8 +83,14 @@ struct RootView: View {
         .focusedSceneValue(\.refresh) { reload += 1 }
         .focusedSceneValue(\.showAccount) { account = true }
         .sheet(isPresented: $account) { AccountView() }
-        .sheet(isPresented: $settings) { SettingsView() }
-        .sheet(isPresented: $admin) { AdminView() }
+        .sheet(isPresented: $settings) { SheetStack { SettingsView() } }
+        .sheet(isPresented: $admin) { SheetStack { AdminView { h in admin = false; open(host: h.id, thread: nil) } } }
+        .sheet(item: Binding(get: { approving.map(Pending.init) }, set: { approving = $0?.value })) { p in
+            SheetStack { ApproveMachineView(code: p.value) { h in approving = nil; if let h { open(host: h.id, thread: nil) } } }
+        }
+        .sheet(item: Binding(get: { joining.map(Pending.init) }, set: { joining = $0?.value })) { p in
+            SheetStack { AcceptInviteView(token: p.value) { h in joining = nil; open(host: h.id, thread: nil) } }
+        }
     }
 
     private var accountMenu: some View {
@@ -87,6 +101,12 @@ struct RootView: View {
                 Button("Administration…", systemImage: "building.columns") { admin = true }
             }
         }
+    }
+
+    /// A code or token waiting in a sheet.
+    private struct Pending: Identifiable {
+        let value: String
+        var id: String { value }
     }
 
     private func open(host: String, thread: String?, project: String? = nil) {

@@ -75,7 +75,7 @@ struct ProjectsView: View {
                     onNewThread(p.id)
                 }
             }
-            .sheet(isPresented: $settings) { HostSettingsView(host: host) }
+            .sheet(isPresented: $settings) { SheetStack { HostSettingsView(host: host) } }
             .modifier(WorkspaceDialogs(workspace: workspace, enabled: !adding && !settings))
         }
     }

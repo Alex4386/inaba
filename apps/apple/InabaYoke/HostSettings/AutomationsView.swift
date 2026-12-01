@@ -476,8 +476,8 @@ private struct AutomationEditor: View {
             a.threadID = ""
             var n = Inaba_V1_NewThread()
             (n.provider, n.projectID, n.worktree, n.options) = (provider, projectID, worktree, chosen)
-            // shortcut: runs leave the agent's language to it; the account's agent language joins once yoke has that setting.
-            n.language = automation.newThread.language
+            // An automation made here keeps the language it had; a new one runs in the account's agent language.
+            n.language = automation.newThread.language.isEmpty ? AgentLanguageSetting.tag : automation.newThread.language
             a.newThread = n
         }
         busy = true

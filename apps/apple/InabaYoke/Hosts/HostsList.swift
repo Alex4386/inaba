@@ -28,7 +28,7 @@ struct HostsList: View {
                             subtitle(h).font(.caption).foregroundStyle(.secondary)
                         }
                     } icon: {
-                        Badge(symbol: "server.rack", on: h.online, size: 28)
+                        HostIcon(host: h)
                     }
                 }
                 .accessibilityValue(h.online ? Text("Online") : Text("Offline"))
@@ -75,9 +75,17 @@ struct HostsList: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .sheet(isPresented: $adding) { AddHostView() }
+        .sheet(isPresented: $adding) { SheetStack { AddHostView { host in adding = false; selectedID = host.id } } }
         .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
-            if let h = settingsFor { HostSettingsView(host: h) }
+            if let h = settingsFor {
+                SheetStack {
+                    HostSettingsView(host: h, onChanged: { Task { await load() } }, onRemoved: {
+                        settingsFor = nil
+                        if selectedID == h.id { selectedID = "" }
+                        Task { await load() }
+                    })
+                }
+            }
         }
     }
 
