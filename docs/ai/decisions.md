@@ -65,7 +65,9 @@ The line is around people and accounts, not inside a host:
 - One person must not reach a host, account or terminal that is not theirs to reach.
 - Nothing outside (another website, another local user, a forged header, a host's answer served
   from the app's origin) may act as a person or claim more than it was given.
-- Only this repo's own builds are installed by an update.
+- Only this repo's own builds are installed by an update. This repo's GitHub releases are the trust
+  root: an update installs what they hold, with no signature or key of inaba's own on top. Whoever
+  can change a release can change every host; that is the same as being able to push to the repo.
 
 Do not loosen these to make something work.
 
