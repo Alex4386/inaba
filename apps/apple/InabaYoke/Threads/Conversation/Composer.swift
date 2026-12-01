@@ -20,6 +20,7 @@ struct Composer: View {
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
     @State private var tooLong = false
+    @State private var takingPhoto = false
     /// Whether the clipboard holds an image or a file, which asking does not bring up the paste alert.
     @State private var canPaste = false
     @FocusState private var focused: Bool
@@ -69,13 +70,6 @@ struct Composer: View {
                         .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
                         .onChange(of: conversation.text) { dismissed = nil }
                     HStack(spacing: 10) {
-                        // The system's own paste control, outside the attach menu as it cannot be a menu item: it pastes
-                        // without the Allow Paste alert. Only with something to paste, as the keyboard offers it.
-                        if canPaste {
-                            PasteButton(supportedContentTypes: [.image, .fileURL]) { items in Task { @MainActor in paste(items) } }
-                                .buttonBorderShape(.capsule)
-                                .controlSize(.small)
-                        }
                         // Only where there is a → key to press.
                         if let offered, conversation.text.isEmpty, Self.hasKeyboard {
                             Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
@@ -107,6 +101,9 @@ struct Composer: View {
         .onAppear(perform: checkPaste)
         .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in checkPaste() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in checkPaste() }
+        .fullScreenCover(isPresented: $takingPhoto) {
+            CameraPicker { image in Task { await addPhoto(image) } }.ignoresSafeArea()
+        }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .images)
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
@@ -333,11 +330,21 @@ struct Composer: View {
 
     private var attachMenu: some View {
         Menu {
-            Button("Photo Library", systemImage: "photo.on.rectangle") { pickingPhotos = true }
+            // No camera on a Mac or in the Simulator.
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button("Camera", systemImage: "camera") { takingPhoto = true }
+            }
+            Button("Choose Photo", systemImage: "photo.on.rectangle") { pickingPhotos = true }
             Button("Choose Files", systemImage: "folder") { pickingFiles = true }
+            // Read from here, not the system's PasteButton (which cannot be a menu item), so the system may ask
+            // to allow it, unless Settings › Inaba Yoke › Paste from Other Apps allows it.
+            Button("Paste", systemImage: "doc.on.clipboard") { paste(UIPasteboard.general.itemProviders) }
+                .disabled(!canPaste)
         } label: {
             Image(systemName: "plus").font(.title3).frame(width: 30, height: 30)
         }
+        // In the order written, top to bottom, though the menu opens upward from the button.
+        .menuOrder(.fixed)
         .attachButton()
         .accessibilityLabel(Text("Attach Files"))
     }
@@ -390,6 +397,14 @@ struct Composer: View {
             let type = item.supportedContentTypes.first { $0.conforms(to: .image) } ?? .jpeg
             accept("photo-\(i + 1).\(type.preferredFilenameExtension ?? "jpg")", type.preferredMIMEType ?? "image/jpeg", data)
         }
+    }
+
+    /// A photo just taken, made what agents read (JPEG under the host's image cap) off the main thread.
+    private func addPhoto(_ image: UIImage) async {
+        reading += 1
+        defer { reading -= 1 }
+        let (data, type) = await Task.detached { agentReadyImage(image.jpegData(compressionQuality: 0.85) ?? Data(), type: .jpeg) }.value
+        accept("photo.\(type.preferredFilenameExtension ?? "jpg")", type.preferredMIMEType ?? "image/jpeg", data)
     }
 
     /// Read off the main thread, with the spinner up: a file in iCloud Drive not on the device downloads first.
@@ -556,5 +571,34 @@ private extension View {
             background(.background.secondary, in: .rect(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.quaternary))
         }
+    }
+}
+
+/// The camera, for a photo to attach: SwiftUI has none of its own.
+private struct CameraPicker: UIViewControllerRepresentable {
+    let took: (UIImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraPicker
+        init(_ parent: CameraPicker) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage { parent.took(image) }
+            parent.dismiss()
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
     }
 }
