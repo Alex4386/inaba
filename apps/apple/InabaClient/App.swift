@@ -13,7 +13,7 @@ struct InabaApp: App {
     init() {
         Self.takeOverOldIdentity()
         // Signed in, the host starts with the app; signed out, it says so and waits.
-        Task { @MainActor in Host.shared.start() }
+        Task { @MainActor in MoveToApplications.offer(); Host.shared.start() }
     }
 
     var body: some Scene {
