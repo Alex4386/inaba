@@ -1658,14 +1658,25 @@ message UsageSummary {
   repeated ProviderLimits limits = 9;
 }
 
-// What happens on the host that people may want to hear of, for inaba-server to push to
-// their devices. Server-only: the relay refuses it from browsers.
+// inaba-server's own line to the host: what happens on it that people may want to hear of, for
+// the server to push to their devices, and the sign-ins that ended. Server-only: the relay and
+// direct connections refuse it from browsers.
 service AlertService {
   // Streams alerts as they happen, until the call ends. Nothing is replayed.
   rpc WatchAlerts(WatchAlertsRequest) returns (stream Alert);
+  // Ends the direct connections made for sign-ins that are gone, which do not pass the server.
+  rpc EndPeers(EndPeersRequest) returns (EndPeersResponse);
 }
 
 message WatchAlertsRequest {}
+
+message EndPeersRequest {
+  // Every direct connection of this account ends, when set.
+  string user_id = 1;
+  // The direct connections made with these sign-ins (token ids) end.
+  repeated string token_ids = 2;
+}
+message EndPeersResponse {}
 
 message Alert {
   // "turn.ended", "turn.failed", "input.needed", or "thread.deleted", which only tells

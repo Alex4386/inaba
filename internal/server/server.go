@@ -841,9 +841,16 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 			// The host enforces these. Set, never passed through, so a caller cannot claim more.
 			// A webhook call has no account behind it, and so no permissions.
 			var granted []string
-			var user string
+			var user, token, expires string
 			if p := currentUser(pr.In.Context()); p != nil && p.user != nil {
 				user = p.user.ID
+				// A direct connection made with this call skips the server: it is told when the sign-in ends.
+				if p.token != nil {
+					token = p.token.ID
+					if p.token.ExpiresAt != nil {
+						expires = p.token.ExpiresAt.UTC().Format(time.RFC3339)
+					}
+				}
 				// As the host stands now, not as it was when it connected: roles and restrictions change.
 				if h, err := s.store.Host(hostID); err == nil {
 					granted = s.grantsOn(pr.In.Context(), h, p.user)
@@ -851,6 +858,8 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			pr.Out.Header.Set(rpc.PermissionsHeader, strings.Join(granted, ","))
 			pr.Out.Header.Set(rpc.UserHeader, user)
+			pr.Out.Header.Set(rpc.TokenHeader, token)
+			pr.Out.Header.Set(rpc.TokenExpiresHeader, expires)
 		},
 		Transport: &http.Transport{
 			DialContext: func(context.Context, string, string) (net.Conn, error) { return session.Open() },

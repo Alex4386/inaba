@@ -65,6 +65,18 @@ func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, 
 	}
 }
 
+// EndPeers closes the direct connections of sign-ins the server says are gone: they skip the
+// server, which can end only the calls that pass it.
+func (a alerts) EndPeers(_ context.Context, req *inabav1.EndPeersRequest) (*inabav1.EndPeersResponse, error) {
+	a.h.served.mu.Lock()
+	p := a.h.served.peers
+	a.h.served.mu.Unlock()
+	if p != nil {
+		p.end(req.UserId, req.TokenIds)
+	}
+	return &inabav1.EndPeersResponse{}, nil
+}
+
 // alertFor is the alert a thread event makes, nil for one that makes none.
 func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 	th := te.Thread

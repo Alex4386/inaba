@@ -195,6 +195,8 @@ const (
 	UsageServiceGetUsageSummaryProcedure = "/inaba.v1.UsageService/GetUsageSummary"
 	// AlertServiceWatchAlertsProcedure is the procedure name of the AlertService's WatchAlerts RPC.
 	AlertServiceWatchAlertsProcedure = "/inaba.v1.AlertService/WatchAlerts"
+	// AlertServiceEndPeersProcedure is the procedure name of the AlertService's EndPeers RPC.
+	AlertServiceEndPeersProcedure = "/inaba.v1.AlertService/EndPeers"
 )
 
 var (
@@ -2907,12 +2909,21 @@ var (
 			Procedure:  AlertServiceWatchAlertsProcedure,
 		}
 	})
+	alertServiceEndPeersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("AlertService").Methods().ByName("EndPeers"),
+			Procedure:  AlertServiceEndPeersProcedure,
+		}
+	})
 )
 
 // AlertServiceClient is a client for the inaba.v1.AlertService service.
 type AlertServiceClient interface {
 	// Streams alerts as they happen, until the call ends. Nothing is replayed.
 	WatchAlerts(context.Context, *v1.WatchAlertsRequest) (AlertServiceWatchAlertsClientStream, error)
+	// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
+	EndPeers(context.Context, *v1.EndPeersRequest) (*v1.EndPeersResponse, error)
 }
 
 // NewAlertServiceClient constructs a client for the inaba.v1.AlertService service. Multiple service
@@ -2945,6 +2956,8 @@ func (s AlertServiceWatchAlertsClientStream) Close() error {
 type AlertServiceHandler interface {
 	// Streams alerts as they happen, until the call ends. Nothing is replayed.
 	WatchAlerts(context.Context, *v1.WatchAlertsRequest, AlertServiceWatchAlertsServerStream) error
+	// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
+	EndPeers(context.Context, *v1.EndPeersRequest) (*v1.EndPeersResponse, error)
 }
 
 // RegisterAlertServiceHandler registers svc as the inaba.v1.AlertService implementation on server.
@@ -2952,6 +2965,7 @@ func RegisterAlertServiceHandler(server *connect.Server, svc AlertServiceHandler
 	adapter := alertServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: alertServiceWatchAlertsSpec(), Handler: adapter.watchAlerts},
+		connect.Method{Spec: alertServiceEndPeersSpec(), Handler: adapter.endPeers},
 	)
 }
 
@@ -2977,6 +2991,10 @@ func (UnimplementedAlertServiceHandler) WatchAlerts(context.Context, *v1.WatchAl
 	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.AlertService.WatchAlerts is not implemented")
 }
 
+func (UnimplementedAlertServiceHandler) EndPeers(context.Context, *v1.EndPeersRequest) (*v1.EndPeersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AlertService.EndPeers is not implemented")
+}
+
 type alertServiceClient struct {
 	client *connect.Client
 }
@@ -2989,6 +3007,14 @@ func (c *alertServiceClient) WatchAlerts(ctx context.Context, req *v1.WatchAlert
 	return AlertServiceWatchAlertsClientStream{stream: stream}, nil
 }
 
+func (c *alertServiceClient) EndPeers(ctx context.Context, req *v1.EndPeersRequest) (*v1.EndPeersResponse, error) {
+	var res v1.EndPeersResponse
+	if err := c.client.CallUnary(ctx, alertServiceEndPeersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type alertServiceHandler struct{ svc AlertServiceHandler }
 
 func (h alertServiceHandler) watchAlerts(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -2997,4 +3023,16 @@ func (h alertServiceHandler) watchAlerts(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	return h.svc.WatchAlerts(ctx, &req, AlertServiceWatchAlertsServerStream{stream: stream})
+}
+
+func (h alertServiceHandler) endPeers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EndPeersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EndPeers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

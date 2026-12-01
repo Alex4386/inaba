@@ -6,11 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/internal/tunnel"
@@ -116,9 +121,15 @@ func TestSignInsSlideWhileInUse(t *testing.T) {
 	}
 }
 
-// connectFakeHost connects a shared host whose every call streams until the caller goes, and
-// answers its id.
-func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) string {
+// fakeHost is a connected shared host whose every call streams until the caller goes. It hands
+// over the EndPeers calls it gets, and the headers of the others.
+type fakeHost struct {
+	id       string
+	endPeers chan *inabav1.EndPeersRequest
+	calls    chan http.Header
+}
+
+func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) *fakeHost {
 	t.Helper()
 	h, secret, err := s.store.AddHost("h", "")
 	if err != nil {
@@ -129,7 +140,21 @@ func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
+	fh := &fakeHost{id: h.ID, endPeers: make(chan *inabav1.EndPeersRequest, 16), calls: make(chan http.Header, 16)}
 	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == inabav1connect.AlertServiceEndPeersProcedure {
+			body, _ := io.ReadAll(r.Body)
+			req := &inabav1.EndPeersRequest{}
+			if err := proto.Unmarshal(body, req); err != nil {
+				t.Errorf("EndPeers: %v", err)
+			}
+			fh.endPeers <- req
+			w.Header().Set("Content-Type", "application/proto")
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/inaba.v1.ThreadService/") {
+			fh.calls <- r.Header.Clone()
+		}
 		w.WriteHeader(200)
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
@@ -137,7 +162,20 @@ func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) string {
 	for !s.answers(h.ID) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	return h.ID
+	return fh
+}
+
+// told waits for the host to be told to end a sign-in's direct connections.
+func (fh *fakeHost) told(t *testing.T, user string, tokens ...string) {
+	t.Helper()
+	select {
+	case req := <-fh.endPeers:
+		if req.UserId != user || !slices.Equal(req.TokenIds, tokens) {
+			t.Fatalf("EndPeers: %v, want user %q tokens %v", req, user, tokens)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the host was not told to end the direct connections of %q %v", user, tokens)
+	}
 }
 
 // openStream starts a call through the relay and answers a channel closed once it ends.
@@ -182,7 +220,8 @@ var trusted = context.WithValue(context.Background(), trustedKey{}, true)
 // a new password or deleting the account ends them then, not when they next reconnect.
 func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 	s, srv, u := newSignInServer(t)
-	hostID := connectFakeHost(t, s, srv)
+	fh := connectFakeHost(t, s, srv)
+	hostID := fh.id
 	newToken := func(kind, owner string) (*store.Token, string) {
 		tok, secret, err := s.store.NewToken(kind, owner, "t", time.Hour)
 		if err != nil {
@@ -191,23 +230,32 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 		return tok, secret
 	}
 
-	// Revoking a token ends its streams and only its.
+	// Revoking a token ends its streams and only its, and its direct connections to hosts, which
+	// the host knows by the sign-in each relayed call names.
 	revoked, revokedSecret := newToken(store.KindAPI, u.ID)
 	_, otherSecret := newToken(store.KindAPI, u.ID)
-	gone, other := openStream(t, srv, hostID, revokedSecret), openStream(t, srv, hostID, otherSecret)
+	gone := openStream(t, srv, hostID, revokedSecret)
+	if h := <-fh.calls; h.Get(rpc.TokenHeader) != revoked.ID || h.Get(rpc.TokenExpiresHeader) == "" {
+		t.Fatalf("a relayed call names its sign-in as %q, running out %q", h.Get(rpc.TokenHeader), h.Get(rpc.TokenExpiresHeader))
+	}
+	other := openStream(t, srv, hostID, otherSecret)
+	<-fh.calls
 	if _, err := s.RevokeToken(as(u), &inabav1.RevokeTokenRequest{Id: revoked.ID}); err != nil {
 		t.Fatal(err)
 	}
 	ends(t, gone, "a revoked token")
+	fh.told(t, "", revoked.ID)
 	goesOn(t, other, "a revoked token")
 
 	// Signing out ends the browser's.
-	_, session := newToken(store.KindSession, u.ID)
+	signedOut, session := newToken(store.KindSession, u.ID)
 	signedIn := openStream(t, srv, hostID, session)
+	<-fh.calls
 	if code, _ := postJSON(t, http.DefaultClient, srv.URL+"/v1/auth/logout", session, nil); code != 200 {
 		t.Fatalf("logout: %d", code)
 	}
 	ends(t, signedIn, "signing out")
+	fh.told(t, "", signedOut.ID)
 
 	// A new password, set by the account or an administrator, ends its browser sign-ins.
 	for _, c := range []struct {
@@ -224,23 +272,27 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 		}},
 	} {
 		what, change := c.what, c.change
-		_, session := newToken(store.KindSession, u.ID)
+		tok, session := newToken(store.KindSession, u.ID)
 		elsewhere := openStream(t, srv, hostID, session)
+		<-fh.calls
 		if err := change(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
 		ends(t, elsewhere, what)
+		fh.told(t, "", tok.ID)
 	}
 	goesOn(t, other, "a new password")
 
-	// Deleting the account ends every one of its streams, and no one else's.
+	// Deleting the account ends every one of its streams and direct connections, and no one else's.
 	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
 	_, annSecret := newToken(store.KindAPI, ann.ID)
 	annStream := openStream(t, srv, hostID, annSecret)
+	<-fh.calls
 	if _, err := (admin{s}).DeleteUser(trusted, &inabav1.DeleteUserRequest{User: "erin"}); err != nil {
 		t.Fatal(err)
 	}
 	ends(t, other, "a deleted account")
+	fh.told(t, u.ID)
 	goesOn(t, annStream, "a deleted account")
 }
 

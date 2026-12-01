@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -241,6 +242,97 @@ func TestChannelConnBackpressure(t *testing.T) {
 		case <-done:
 		case <-time.After(5 * time.Second):
 			t.Fatal("a closed channel left a read or a waiting write behind")
+		}
+	}
+}
+
+// A direct connection skips the server, so it ends when the server says its sign-in or its
+// account is gone, and as its sign-in runs out.
+func TestPeersEndWithTheirSignIn(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	handler, err := h.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(asServer(handler))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	transport := connecthttp.NewTransport(srv.Client(), srv.URL)
+	peerClient := inabav1connect.NewPeerServiceClient(connect.NewClient(transport))
+	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
+
+	connectAs := func(user, token, expires string) {
+		t.Helper()
+		pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { pc.Close() })
+		if _, err := pc.CreateDataChannel("init", nil); err != nil {
+			t.Fatal(err)
+		}
+		offer, _ := pc.CreateOffer(nil)
+		gathered := webrtc.GatheringCompletePromise(pc)
+		if err := pc.SetLocalDescription(offer); err != nil {
+			t.Fatal(err)
+		}
+		<-gathered
+		// As the server's relay sends it.
+		cctx, info := connect.NewClientContext(ctx)
+		info.RequestHeader().Set(rpc.UserHeader, user)
+		info.RequestHeader().Set(rpc.TokenHeader, token)
+		info.RequestHeader().Set(rpc.TokenExpiresHeader, expires)
+		if _, err := peerClient.Connect(cctx, &inabav1.ConnectRequest{OfferSdp: pc.LocalDescription().SDP}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() string {
+		p := h.served.peers
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		var tokens []string
+		for o := range p.open {
+			tokens = append(tokens, o.token)
+		}
+		slices.Sort(tokens)
+		return strings.Join(tokens, ",")
+	}
+	endPeers := func(req *inabav1.EndPeersRequest) {
+		t.Helper()
+		if _, err := alerts.EndPeers(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	connectAs("ann", "t1", "")
+	connectAs("ann", "t2", "")
+	connectAs("bob", "t3", "")
+	// One from an older server, which names no sign-in, is not ended by a token's ending.
+	connectAs("bob", "", "")
+	if got := open(); got != ",t1,t2,t3" {
+		t.Fatalf("open connections: %q", got)
+	}
+	endPeers(&inabav1.EndPeersRequest{TokenIds: []string{"t1", "nothing", ""}})
+	if got := open(); got != ",t2,t3" {
+		t.Fatalf("after ending t1: %q", got)
+	}
+	endPeers(&inabav1.EndPeersRequest{UserId: "bob"})
+	if got := open(); got != "t2" {
+		t.Fatalf("after ending bob's: %q", got)
+	}
+
+	// One whose sign-in runs out ends then.
+	connectAs("ann", "t3", time.Now().Add(300*time.Millisecond).Format(time.RFC3339Nano))
+	if got := open(); got != "t2,t3" {
+		t.Fatalf("with an expiring one: %q", got)
+	}
+	for open() != "t2" {
+		select {
+		case <-ctx.Done():
+			t.Fatal("a direct connection went on past its sign-in's expiry")
+		case <-time.After(20 * time.Millisecond):
 		}
 	}
 }

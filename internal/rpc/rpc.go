@@ -33,6 +33,14 @@ const PermissionsHeader = "X-Inaba-Permissions"
 // server sets it on every relayed request, replacing whatever the caller sent.
 const UserHeader = "X-Inaba-User"
 
+// TokenHeader and TokenExpiresHeader are the caller's sign-in (its token id) and when it runs
+// out (RFC 3339, empty for never), so a direct connection made with it ends with it. Set by
+// inaba-server like UserHeader; an older server sends neither.
+const (
+	TokenHeader        = "X-Inaba-Token"
+	TokenExpiresHeader = "X-Inaba-Token-Expires"
+)
+
 // HookTokenHeader is how inaba-server passes a webhook caller's Bearer token on to the
 // host, whose relay drops Authorization. The server replaces whatever the caller sent.
 const HookTokenHeader = "X-Inaba-Hook-Token"

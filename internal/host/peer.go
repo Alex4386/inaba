@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,32 @@ type peers struct {
 	inabav1connect.UnimplementedPeerServiceHandler
 	handler http.Handler
 	api     *webrtc.API
+	// open are the connections, with the sign-in each was made for, so one that ends ends them.
+	mu   sync.Mutex
+	open map[*openPeer]struct{}
+}
+
+type openPeer struct {
+	user, token string
+	close       func()
+	// expiry closes it as its sign-in runs out; under peers.mu.
+	expiry *time.Timer
+}
+
+// end closes the connections of user's (all of them, when user is set) and of the tokens named.
+func (p *peers) end(user string, tokens []string) {
+	var ending []*openPeer
+	p.mu.Lock()
+	for o := range p.open {
+		if (user != "" && o.user == user) || (o.token != "" && slices.Contains(tokens, o.token)) {
+			ending = append(ending, o)
+		}
+	}
+	p.mu.Unlock()
+	// Closed outside the lock: closing unregisters.
+	for _, o := range ending {
+		o.close()
+	}
 }
 
 func newPeers(handler http.Handler) *peers {
@@ -57,12 +84,13 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 	// The offer came through the server, which vouched for the caller and their permissions.
 	// Requests on this connection skip the server, so they are held to the same ones.
 	// shortcut: a permission change reaches a direct connection only when it reconnects.
-	var permissions, user string
+	var permissions, user, token, expires string
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		permissions = info.RequestHeader().Get(rpc.PermissionsHeader)
 		user = info.RequestHeader().Get(rpc.UserHeader)
+		token, expires = info.RequestHeader().Get(rpc.TokenHeader), info.RequestHeader().Get(rpc.TokenExpiresHeader)
 	}
-	conns := make(chanListener, 16)
+	conns := newChanListener()
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The alert stream is inaba-server's own line to the host, refused to browsers here as on the relay.
 		if strings.Contains(r.URL.Path, inabav1connect.AlertServiceName) {
@@ -71,16 +99,40 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 		}
 		r.Header.Set(rpc.PermissionsHeader, permissions)
 		r.Header.Set(rpc.UserHeader, user)
+		// So a connection opened over this one ends with the same sign-in.
+		r.Header.Set(rpc.TokenHeader, token)
+		r.Header.Set(rpc.TokenExpiresHeader, expires)
 		p.handler.ServeHTTP(w, r)
 	})}
 	go server.Serve(conns)
+	o := &openPeer{user: user, token: token}
 	closeAll := func() {
+		p.mu.Lock()
+		delete(p.open, o)
+		if o.expiry != nil {
+			o.expiry.Stop()
+		}
+		p.mu.Unlock()
 		_ = pc.Close()
 		_ = server.Close()
 	}
+	o.close = closeAll
+	p.mu.Lock()
+	if p.open == nil {
+		p.open = map[*openPeer]struct{}{}
+	}
+	p.open[o] = struct{}{}
+	// It ends as its sign-in runs out, as the server's calls do. One the person went on using has
+	// slid on by then; the browser connects again, with the new expiry.
+	if at, err := time.Parse(time.RFC3339, expires); err == nil {
+		o.expiry = time.AfterFunc(time.Until(at), closeAll)
+	}
+	p.mu.Unlock()
 	pc.OnConnectionStateChange(func(s webrtc.PeerConnectionState) {
 		if s == webrtc.PeerConnectionStateFailed || s == webrtc.PeerConnectionStateClosed {
-			closeAll()
+			// Not in the callback: a Close here would wait for the callback, as one ending it
+			// from outside (an ended sign-in) is waiting in its own Close.
+			go closeAll()
 		}
 	})
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
@@ -90,11 +142,11 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 				return
 			}
 			if dc.Label() == socketLabel {
-				go bridgeSocket(raw, conns)
+				go bridgeSocket(raw, conns.conns)
 				return
 			}
 			select {
-			case conns <- newChannelConn(raw):
+			case conns.conns <- newChannelConn(raw):
 			default:
 				raw.Close()
 			}
@@ -129,18 +181,31 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 	return &inabav1.ConnectResponse{AnswerSdp: pc.LocalDescription().SDP}, nil
 }
 
-// chanListener hands data channels to an http.Server as connections.
-type chanListener chan net.Conn
+// chanListener hands data channels to an http.Server as connections. Closing it lets the
+// server's Serve return, which the server's Close waits for.
+type chanListener struct {
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
 
-func (l chanListener) Accept() (net.Conn, error) {
-	c, ok := <-l
-	if !ok {
+func newChanListener() *chanListener {
+	return &chanListener{conns: make(chan net.Conn, 16), done: make(chan struct{})}
+}
+
+func (l *chanListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
 		return nil, net.ErrClosed
 	}
-	return c, nil
 }
-func (l chanListener) Close() error   { return nil }
-func (l chanListener) Addr() net.Addr { return channelAddr{} }
+func (l *chanListener) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return nil
+}
+func (l *chanListener) Addr() net.Addr { return channelAddr{} }
 
 type channelAddr struct{}
 

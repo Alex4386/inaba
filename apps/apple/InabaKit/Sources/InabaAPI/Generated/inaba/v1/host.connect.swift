@@ -841,13 +841,18 @@ public final class Inaba_V1_UsageServiceClient: Inaba_V1_UsageServiceClientInter
     }
 }
 
-/// What happens on the host that people may want to hear of, for inaba-server to push to
-/// their devices. Server-only: the relay refuses it from browsers.
+/// inaba-server's own line to the host: what happens on it that people may want to hear of, for
+/// the server to push to their devices, and the sign-ins that ended. Server-only: the relay and
+/// direct connections refuse it from browsers.
 public protocol Inaba_V1_AlertServiceClientInterface: Sendable {
 
     /// Streams alerts as they happen, until the call ends. Nothing is replayed.
     @available(iOS 13, *)
     func `watchAlerts`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_WatchAlertsRequest, Inaba_V1_Alert>
+
+    /// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
+    @available(iOS 13, *)
+    func `endPeers`(request: Inaba_V1_EndPeersRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_EndPeersResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_AlertServiceClientInterface`.
@@ -863,9 +868,15 @@ public final class Inaba_V1_AlertServiceClient: Inaba_V1_AlertServiceClientInter
         return self.client.serverOnlyStream(path: "/inaba.v1.AlertService/WatchAlerts", headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `endPeers`(request: Inaba_V1_EndPeersRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_EndPeersResponse> {
+        return await self.client.unary(path: "/inaba.v1.AlertService/EndPeers", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let watchAlerts = Connect.MethodSpec(name: "WatchAlerts", service: "inaba.v1.AlertService", type: .serverStream)
+            public static let endPeers = Connect.MethodSpec(name: "EndPeers", service: "inaba.v1.AlertService", type: .unary)
         }
     }
 }
