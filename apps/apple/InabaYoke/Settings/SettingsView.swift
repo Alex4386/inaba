@@ -107,17 +107,29 @@ struct SettingsView: View {
                 Link("Support", destination: Links.support)
             }
             if session.user?.admin == true {
-                Section("Administration") {
-                    NavigationLink { AdminOverviewView(onOpenHost: onOpenHost) } label: { Label("Overview", systemImage: "gauge.with.dots.needle.33percent") }
-                    NavigationLink { AccountsView(onOpenHost: onOpenHost) } label: { Label("Accounts", systemImage: "person.2") }
-                    NavigationLink { AdminHostsView(onOpenHost: onOpenHost) } label: { Label("Hosts", systemImage: "server.rack") }
-                    NavigationLink { HousekeepingView() } label: { Label("Housekeeping", systemImage: "trash.slash") }
+                Section {
+                    NavigationLink { AdministrationView(onOpenHost: onOpenHost) } label: { Label("Administration", systemImage: "lock.shield") }
                 }
             }
         }
         .navigationTitle("Settings")
         .task { await session.refreshUser() }
         .task { serverVersion = await session.config(server: session.inaba?.server.absoluteString ?? "")?.version ?? "" }
+    }
+}
+
+/// The server's administration, for administrators: one row at the foot of Settings, its pages behind it.
+private struct AdministrationView: View {
+    var onOpenHost: (Inaba_V1_Host) -> Void
+
+    var body: some View {
+        List {
+            NavigationLink { AdminOverviewView(onOpenHost: onOpenHost) } label: { Label("Overview", systemImage: "gauge.with.dots.needle.33percent") }
+            NavigationLink { AccountsView(onOpenHost: onOpenHost) } label: { Label("Accounts", systemImage: "person.2") }
+            NavigationLink { AdminHostsView(onOpenHost: onOpenHost) } label: { Label("Hosts", systemImage: "server.rack") }
+            NavigationLink { HousekeepingView() } label: { Label("Housekeeping", systemImage: "trash.slash") }
+        }
+        .navigationTitle("Administration")
     }
 }
 
