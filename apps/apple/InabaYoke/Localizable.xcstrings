@@ -2157,63 +2157,7 @@
         }
       }
     },
-    "API Token": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "APIトークン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 토큰"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 令牌"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 權杖"
-          }
-        }
-      }
-    },
     "API Tokens": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "APIトークン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 토큰"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 令牌"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 權杖"
-          }
-        }
-      }
-    },
-    "API token": {
       "localizations": {
         "ja": {
           "stringUnit": {
@@ -12927,34 +12871,6 @@
         }
       }
     },
-    "Make one in the web UI, under your account's API tokens.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Web UIのアカウントの「APIトークン」で作成してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "웹 UI의 계정 > API 토큰에서 만드세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在网页界面的账户 > API 令牌中创建。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在網頁介面的帳號 > API 權杖中建立。"
-          }
-        }
-      }
-    },
     "Manage Hosts": {
       "localizations": {
         "ja": {
@@ -16927,34 +16843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打開設定"
-          }
-        }
-      }
-    },
-    "Or sign in with your name and password below.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "または下の名前とパスワードでサインインしてください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "또는 아래에서 이름과 비밀번호로 로그인하세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "或在下方使用用户名和密码登录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "或在下方使用名稱和密碼登入。"
           }
         }
       }
@@ -22167,34 +22055,6 @@
         }
       }
     },
-    "Sign In with %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@でサインイン"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@(으)로 로그인"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 %@ 登录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 %@ 登入"
-          }
-        }
-      }
-    },
     "Sign Out": {
       "localizations": {
         "ja": {
@@ -22247,34 +22107,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在所有裝置上登出"
-          }
-        }
-      }
-    },
-    "Sign in with": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サインイン方法"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그인 방법"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录方式"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登入方式"
           }
         }
       }
@@ -23931,34 +23763,6 @@
         }
       }
     },
-    "The code from your authenticator app.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "認証アプリに表示されるコードです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인증 앱에 표시된 코드입니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "身份验证器应用中的验证码。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "驗證器 App 中的驗證碼。"
-          }
-        }
-      }
-    },
     "The command starts the agent speaking ACP. The terminal command starts its own CLI, and the resume command continues a session in it: {session} becomes the session's id. Arguments are split at spaces.": {
       "localizations": {
         "ja": {
@@ -24631,62 +24435,6 @@
         }
       }
     },
-    "The sign-in provider did not answer as expected. Try again.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サインインプロバイダの応答が想定と異なりました。もう一度お試しください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그인 제공자가 예상과 다르게 응답했습니다. 다시 시도하세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录提供方未按预期响应。请重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登入提供者未如預期回應。請再試一次。"
-          }
-        }
-      }
-    },
-    "The sign-in took too long. Try again.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "サインインに時間がかかりすぎました。もう一度お試しください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "로그인 시간이 너무 오래 걸렸습니다. 다시 시도하세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录耗时过长。请重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登入耗時過久。請再試一次。"
-          }
-        }
-      }
-    },
     "The turn failed.": {
       "localizations": {
         "ja": {
@@ -24879,34 +24627,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此帳號未在任何地方登入網頁介面。"
-          }
-        }
-      }
-    },
-    "This account may not sign in to this server.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このアカウントはこのサーバにサインインできません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 계정은 이 서버에 로그인할 수 없습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此账户无法登录此服务器。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此帳號無法登入此伺服器。"
           }
         }
       }
@@ -25327,34 +25047,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此伺服器不會向 App 傳送通知。伺服器管理員可以開啟(push.relay.enable)。"
-          }
-        }
-      }
-    },
-    "This server has no account yet. Open the setup link it printed when it started to create the first one.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このサーバーにはまだアカウントがありません。サーバーの起動時に表示されたセットアップリンクを開いて、最初のアカウントを作成してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 서버에는 아직 계정이 없습니다. 서버가 시작할 때 출력한 설정 링크를 열어 첫 계정을 만드세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此服务器还没有账号。打开服务器启动时输出的设置链接来创建第一个账号。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此伺服器還沒有帳號。請開啟伺服器啟動時印出的設定連結，建立第一個帳號。"
           }
         }
       }
@@ -27487,34 +27179,6 @@
         }
       }
     },
-    "Verification code": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認コード"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인증 코드"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "验证码"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "驗證碼"
-          }
-        }
-      }
-    },
     "Version": {
       "localizations": {
         "ja": {
@@ -28719,6 +28383,34 @@
         }
       }
     },
+    "Your server's sign-in page opens. yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버의 로그인 페이지가 열립니다. yoke는 비밀번호가 아니라 이 기기용 API 토큰을 보관합니다. 토큰은 웹 UI의 API 토큰에 나오며, 거기서 취소할 수 있습니다."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーのサインインページが開きます。yoke はパスワードではなく、このデバイス用の API トークンを保持します。トークンは Web UI の API トークンに表示され、そこで取り消せます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将打开你服务器的登录页面。yoke 保存的是此设备的 API 令牌，而不是你的密码；它列在 Web UI 的 API 令牌中，可在那里撤销。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將開啟你伺服器的登入頁面。yoke 保存的是此裝置的 API 權杖，而不是你的密碼；它列在 Web UI 的 API 權杖中，可在那裡撤銷。"
+          }
+        }
+      }
+    },
     "all done": {
       "localizations": {
         "ja": {
@@ -29079,34 +28771,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的設定檔"
-          }
-        }
-      }
-    },
-    "yoke keeps an API token for this device, not your password. It is listed under API tokens in the web UI, where it can be revoked.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yokeはパスワードではなく、このデバイス用のAPIトークンを保存します。Web UIの「APIトークン」に表示され、そこで取り消せます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke는 비밀번호 대신 이 기기용 API 토큰을 보관합니다. 웹 UI의 API 토큰에 표시되며 그곳에서 폐기할 수 있습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 保存的是此设备的 API 令牌，而不是你的密码。它会列在网页界面的 API 令牌中，可在那里撤销。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 儲存的是此裝置的 API 權杖，而不是你的密碼。它會列在網頁介面的 API 權杖中，可在那裡撤銷。"
           }
         }
       }

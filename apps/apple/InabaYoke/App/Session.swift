@@ -35,24 +35,12 @@ final class Session {
         }
     }
 
-    func signIn(server: String, username: String, password: String, totp: String) async throws {
-        let url = try Self.serverURL(server)
-        let (inaba, user) = try await Inaba.signIn(server: url, username: username, password: password, totp: totp, device: Self.device)
-        try await keep(inaba, user, server: url.absoluteString)
-    }
-
-    func signIn(server: String, token: String) async throws {
-        let url = try Self.serverURL(server)
-        let (inaba, user) = try await Inaba.signIn(server: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines))
-        try await keep(inaba, user, server: url.absoluteString)
-    }
-
-    /// Single sign-on: `browse` shows the sign-in page (ASWebAuthenticationSession) and answers its last address.
+    /// Signs in on the server's own page: `browse` shows it (ASWebAuthenticationSession) and answers its last address.
     func signIn(server: String, browse: (URL, String) async throws -> URL) async throws {
         let url = try Self.serverURL(server)
-        let sso = SingleSignOn(server: url)
-        let callback = try await browse(sso.url, SingleSignOn.callbackScheme)
-        let (inaba, user) = try await sso.finish(callback, device: Self.device)
+        let signIn = AppSignIn(server: url)
+        let callback = try await browse(signIn.url, AppSignIn.callbackScheme)
+        let (inaba, user) = try await signIn.finish(callback, device: Self.device)
         try await keep(inaba, user, server: url.absoluteString)
     }
 

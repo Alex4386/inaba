@@ -18,26 +18,25 @@ final class InabaTests: XCTestCase {
     }
 }
 
-final class SingleSignOnTests: XCTestCase {
+final class AppSignInTests: XCTestCase {
     func testTheBrowserGetsTheChallengeNotTheVerifier() throws {
-        let sso = SingleSignOn(server: URL(string: "https://example.com/inaba")!)
-        let u = try XCTUnwrap(URLComponents(url: sso.url, resolvingAgainstBaseURL: false))
-        XCTAssertEqual(u.path, "/inaba/auth/oidc/login")
+        let signIn = AppSignIn(server: URL(string: "https://example.com/inaba")!)
+        let u = try XCTUnwrap(URLComponents(url: signIn.url, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(u.path, "/inaba/ui/")
         let challenge = try XCTUnwrap(u.queryItems?.first { $0.name == "app" }?.value)
         // 32 bytes of SHA-256, base64url, unpadded: what the server checks it against.
         XCTAssertEqual(challenge.count, 43)
         XCTAssertFalse(challenge.contains("=") || challenge.contains("+") || challenge.contains("/"))
-        XCTAssertFalse(sso.url.absoluteString.contains(sso.verifier))
-        XCTAssertNotEqual(SingleSignOn(server: sso.server).verifier, sso.verifier)
+        XCTAssertFalse(signIn.url.absoluteString.contains(signIn.verifier))
+        XCTAssertNotEqual(AppSignIn(server: signIn.server).verifier, signIn.verifier)
     }
 
-    func testAnErrorComesBackAsTheServersReason() async {
-        let sso = SingleSignOn(server: URL(string: "https://example.com")!)
+    func testABrowserThatComesBackWithoutACodeDidNotSignIn() async {
+        let signIn = AppSignIn(server: URL(string: "https://example.com")!)
         do {
-            _ = try await sso.finish(URL(string: "me.alex4386.inaba://oidc-callback?error=refused")!, device: "t")
+            _ = try await signIn.finish(URL(string: "me.alex4386.inaba://auth-callback?error=x")!, device: "t")
             XCTFail("signed in without a code")
-        } catch let e as SingleSignOnError {
-            XCTAssertEqual(e.reason, "refused")
+        } catch is AppSignInError {
         } catch {
             XCTFail("\(error)")
         }

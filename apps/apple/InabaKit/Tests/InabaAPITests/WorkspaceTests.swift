@@ -100,6 +100,6 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(WorkspaceRoute(URL(string: "https://s.example/ui/hosts/h1/projects/p1")!)?.projectThreads, false)
         XCTAssertNil(WorkspaceRoute(URL(string: "https://s.example/ui/admin")!))
         XCTAssertEqual(WorkspaceRoute(URL(string: "me.alex4386.inaba://hosts/h2/threads/t2")!)?.thread, "t2")
-        XCTAssertNil(WorkspaceRoute(URL(string: "me.alex4386.inaba://oidc-callback?code=x")!))
+        XCTAssertNil(WorkspaceRoute(URL(string: "me.alex4386.inaba://auth-callback?code=x")!))
     }
 }

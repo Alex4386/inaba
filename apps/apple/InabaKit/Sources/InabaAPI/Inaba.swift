@@ -107,10 +107,11 @@ public struct Inaba: Sendable {
     }
 }
 
-/// A single sign-on for an app, as RFC 8252 has one: open `url` in the system's sign-in browser
-/// (ASWebAuthenticationSession), which comes back to `callbackScheme`; `finish` turns that into a
-/// signed-in Inaba. The verifier never leaves the app, so a code caught on its way is worth nothing.
-public struct SingleSignOn: Sendable {
+/// An app's sign-in, as RFC 8252 has a native app sign in: open `url`, the server's own sign-in page,
+/// in the system's sign-in browser (ASWebAuthenticationSession), where the person signs in any way the
+/// server offers; it comes back to `callbackScheme` with a code, and `finish` turns that into a signed-in
+/// Inaba. The verifier never leaves the app, so a code caught on its way is worth nothing.
+public struct AppSignIn: Sendable {
     public static let callbackScheme = "me.alex4386.inaba"
     public let server: URL
     public let url: URL
@@ -120,17 +121,15 @@ public struct SingleSignOn: Sendable {
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         let verifier = Data(bytes).base64URL
-        var u = URLComponents(url: server.appending(path: "auth/oidc/login"), resolvingAgainstBaseURL: false)!
+        var u = URLComponents(url: server.appending(path: "ui/"), resolvingAgainstBaseURL: false)!
         u.queryItems = [URLQueryItem(name: "app", value: Data(SHA256.hash(data: Data(verifier.utf8))).base64URL)]
         (self.server, self.url, self.verifier) = (server, u.url!, verifier)
     }
 
-    /// The browser's last address, me.alex4386.inaba://oidc-callback?code=… or ?error=…, as a signed-in Inaba.
+    /// The browser's last address, me.alex4386.inaba://auth-callback?code=…, as a signed-in Inaba.
     public func finish(_ callback: URL, device: String) async throws -> (Inaba, Inaba_V1_User) {
         let q = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        guard let code = q.first(where: { $0.name == "code" })?.value else {
-            throw SingleSignOnError(reason: q.first { $0.name == "error" }?.value ?? "")
-        }
+        guard let code = q.first(where: { $0.name == "code" })?.value else { throw AppSignInError() }
         var req = Inaba_V1_ExchangeAppCodeRequest()
         (req.code, req.verifier, req.name) = (code, verifier, device)
         let made = try await Inaba(server: server, token: nil).auth.exchangeAppCode(request: req).value()
@@ -138,18 +137,8 @@ public struct SingleSignOn: Sendable {
     }
 }
 
-/// Why the server ended a single sign-on, as it tells the web UI (sso_error).
-public struct SingleSignOnError: LocalizedError {
-    public let reason: String
-    public var errorDescription: String? {
-        switch reason {
-        case "refused": "This account may not sign in to this server."
-        case "expired": "The sign-in took too long. Try again."
-        case "provider": "The sign-in provider did not answer as expected. Try again."
-        default: "The sign-in did not finish. Try again."
-        }
-    }
-}
+/// The browser came back without a code.
+public struct AppSignInError: Error {}
 
 extension Data {
     /// Base64url without padding, as PKCE has it.

@@ -16,8 +16,10 @@ It's headed for the App Store. Until then, build it yourself: open `apps/apple/I
 Type or paste your server's address (a whole page address from the web UI works too), then sign in the way your server offers:
 
 - **Name and password**, plus the code from your authenticator app if your account has two-step sign-in.
+- **A passkey**.
 - **Single sign-on**, if your server has it set up.
-- **An API token** you made in the web UI, under your account's API tokens. That's the way in for passkey accounts.
+
+It all happens on your server's own sign-in page, in the sheet iOS shows for signing in, so it's the same as in the browser.
 
 yoke never keeps your password. It makes an API token for the device instead, named like `yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under API tokens in the web UI, and revoking it there signs that device out. Signing out in yoke revokes it too.
 
