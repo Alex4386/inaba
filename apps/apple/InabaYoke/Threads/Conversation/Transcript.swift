@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// The conversation, from the bottom: it follows new events while the reader is at the end, offers a jump
@@ -86,9 +87,8 @@ struct Transcript: View {
                     } label: {
                         Label("Jump to Latest", systemImage: "arrow.down")
                     }
-                    .buttonStyle(.bordered)
+                    .glassButton()
                     .buttonBorderShape(.capsule)
-                    .background(.regularMaterial, in: .capsule)
                     .padding(.bottom, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

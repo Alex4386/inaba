@@ -1,5 +1,6 @@
 import Foundation
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// What went wrong, said for a person: the network's own failures in yoke's words (and language), the
@@ -58,7 +59,7 @@ struct ProblemBanner: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: .rect(cornerRadius: 12))
+            .glass(in: .rect(cornerRadius: 12))
             .padding(.horizontal)
             .padding(.bottom, 8)
             .accessibilityAddTraits(.isStaticText)

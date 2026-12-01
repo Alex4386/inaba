@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// What shows beside the conversation: an inspector column on iPad and the Mac, a sheet on iPhone.
@@ -63,7 +64,9 @@ struct ConversationScreen: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.regularMaterial)
+                    .glass(in: .rect(cornerRadius: 12))
+                    .padding(.horizontal)
+                    .padding(.top, 4)
                 }
             }
             .navigationTitle(Text(verbatim: conversation.name))
@@ -139,7 +142,7 @@ struct ConversationScreen: View {
             }
         } else {
             Transcript()
-                .composerBar { Composer() }
+                .bottomBar { Composer() }
         }
     }
 
@@ -234,9 +237,9 @@ struct ConversationScreen: View {
 }
 
 extension View {
-    /// The composer along the bottom: over the conversation as Liquid Glass, which scrolls under it, where the
-    /// system has it; on a bar of its own before.
-    @ViewBuilder func composerBar(@ViewBuilder _ composer: () -> some View) -> some View {
+    /// Controls along the bottom, as the composer: over the content, which scrolls under them with the system's edge
+    /// effect, where the system has Liquid Glass; on a bar of their own before.
+    @ViewBuilder func bottomBar(@ViewBuilder _ composer: () -> some View) -> some View {
         if #available(iOS 26, macCatalyst 26, *) {
             safeAreaBar(edge: .bottom, spacing: 0, content: composer)
         } else {

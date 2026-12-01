@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// A file of the thread's folder, read first: text with line numbers, Markdown and tables rendered, anything
@@ -132,9 +133,11 @@ struct FileView: View {
 
     @ViewBuilder
     private var banners: some View {
-        VStack(spacing: 0) {
+        // Cards of glass over the file, which may be a preview with no scroll view to soften a bar's edge.
+        VStack(spacing: 6) {
             if let file, file.truncated, text != nil {
                 banner(Text("Only the start is shown: the file is \(Int64(file.size).formatted(.byteCount(style: .file))) and only its first 1 MiB was read, so it can't be saved here."))
+                    .glass(in: .rect(cornerRadius: 12))
             }
             if stale {
                 HStack {
@@ -145,9 +148,11 @@ struct FileView: View {
                     .buttonStyle(.bordered)
                     .padding(.trailing)
                 }
-                .background(Color.orange.opacity(0.15))
+                .glass(tint: .orange, in: .rect(cornerRadius: 12))
             }
         }
+        .padding(.horizontal)
+        .padding(.top, 4)
     }
 
     private func banner(_ text: Text) -> some View {
@@ -155,7 +160,6 @@ struct FileView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(.bar)
     }
 
     @ToolbarContentBuilder

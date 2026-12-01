@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// A host's projects, each with its threads, then the threads outside any project: read again every few
@@ -488,7 +489,7 @@ struct ReconnectingBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial, in: .capsule)
+        .glass(in: .capsule)
         .padding(.top, 4)
         .accessibilityElement(children: .combine)
     }

@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 
 /// Adding a project: browsing the host's folders, from its home, or going straight to a path typed.
@@ -89,17 +90,16 @@ struct ProjectFolderPicker: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .bottomBar {
             Button {
                 Task { await add() }
             } label: {
                 if adding { ProgressView().frame(maxWidth: .infinity) } else { Text("Use This Folder").frame(maxWidth: .infinity) }
             }
-            .buttonStyle(.borderedProminent)
+            .prominentGlassButton()
             .controlSize(.large)
             .disabled(listing == nil || adding)
             .padding()
-            .background(.bar)
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

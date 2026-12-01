@@ -1,5 +1,6 @@
 import InabaAPI
 import PhotosUI
+import InabaUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -21,7 +22,7 @@ struct QueueSection: View {
                     HStack {
                         Text("The queue is paused.").font(.caption).foregroundStyle(.secondary)
                         Button("Resume") { act("resume") { var r = Inaba_V1_ResumeQueueRequest(); r.threadID = conversation.id; _ = try await conversation.service.resumeQueue(request: r).value() } }
-                            .buttonStyle(.bordered)
+                            .glassButton()
                             .controlSize(.small)
                         if busy == "resume" { ProgressView().controlSize(.small) }
                     }

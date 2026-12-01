@@ -1,6 +1,7 @@
 import GameController
 import InabaAPI
 import PhotosUI
+import InabaUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -42,6 +43,7 @@ struct Composer: View {
         VStack(spacing: 8) {
             QueueSection()
             if let offered, offered.count > 1 {
+                // Unclipped: a glass button grows past its frame when pressed.
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(offered.dropFirst(), id: \.self) { p in
@@ -51,12 +53,13 @@ struct Composer: View {
                             } label: {
                                 Text(verbatim: p).lineLimit(1)
                             }
-                            .buttonStyle(.bordered)
+                            .glassButton()
                             .buttonBorderShape(.capsule)
                             .controlSize(.small)
                         }
                     }
                 }
+                .scrollClipDisabled()
                 .accessibilityLabel(Text("Suggested next"))
             }
             if !suggestions.isEmpty { suggestionList(suggestions) }
@@ -345,7 +348,8 @@ struct Composer: View {
         }
         // In the order written, top to bottom, though the menu opens upward from the button.
         .menuOrder(.fixed)
-        .attachButton()
+        .glassButton()
+        .buttonBorderShape(.circle)
         .accessibilityLabel(Text("Attach Files"))
     }
 
@@ -554,15 +558,6 @@ extension ComposerInput.Problem {
 }
 
 private extension View {
-    /// The attach menu's button beside the box: a circle of Liquid Glass where the system has it.
-    @ViewBuilder func attachButton() -> some View {
-        if #available(iOS 26, macCatalyst 26, *) {
-            buttonStyle(.glass).buttonBorderShape(.circle)
-        } else {
-            buttonStyle(.bordered).buttonBorderShape(.circle)
-        }
-    }
-
     /// The box around the message: Liquid Glass where the system has it, a filled card before.
     @ViewBuilder func composerBox() -> some View {
         if #available(iOS 26, macCatalyst 26, *) {
