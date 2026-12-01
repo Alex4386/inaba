@@ -165,9 +165,7 @@ struct CodeView: UIViewRepresentable {
 }
 
 /// Runestone's text view, read by VoiceOver line by line as a page of text, since Runestone draws its lines with no
-/// accessibility of its own. shortcut: VoiceOver reads and can start editing, but cannot move the cursor by
-/// character or word as in the system's text views; give Runestone's text input view UITextInput accessibility if
-/// that is asked for.
+/// accessibility of its own; with VoiceOver on, editing is in the system's text view instead (see FileView).
 final class CodeTextView: TextView, UIAccessibilityReadingContent {
     /// The characters of a line, counted from 0, with its line break; nil past the last line.
     func range(ofLine index: Int) -> NSRange? {

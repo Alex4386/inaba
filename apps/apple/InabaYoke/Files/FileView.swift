@@ -9,6 +9,7 @@ struct FileView: View {
     @Environment(Session.self) private var session
     @Environment(FileRecents.self) private var recents: FileRecents?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let host: Inaba_V1_Host
     let threadID: String
     let path: String
@@ -107,7 +108,15 @@ struct FileView: View {
             }
         } else if let file {
             if let text {
-                if code {
+                if code, let draft, voiceOver {
+                    // Runestone has no accessibility of its own, so VoiceOver edits in the system's text view, which
+                    // reads back what is typed and moves by character and word.
+                    TextEditor(text: Binding(get: { draft }, set: { self.draft = $0 }))
+                        .font(.body.monospaced())
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .environment(\.layoutDirection, .leftToRight)
+                } else if code {
                     // One view reads and edits, so Edit keeps the place in the file.
                     CodeView(text: text, path: path, line: line, draft: draft.map { d in Binding(get: { self.draft ?? d }, set: { self.draft = $0 }) }, finds: finds)
                 } else if let preview {
