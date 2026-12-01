@@ -1,0 +1,462 @@
+import InabaAPI
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The message box: text with / commands and @ file suggestions, attachments, the agent's options, and send and stop.
+struct Composer: View {
+    @Environment(Conversation.self) private var conversation
+    @State private var files: [String] = []
+    @State private var active = 0
+    /// The token closed with Escape, until the one typed changes.
+    @State private var dismissed: ComposerInput.Trigger?
+    /// Whether Stop was pressed for the turn still running; it then offers to force it.
+    @State private var stopping = false
+    @State private var requesting = false
+    @State private var forcing = false
+    @State private var reading = 0
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
+    @State private var pickingFiles = false
+    @State private var tooLong = false
+    @FocusState private var focused: Bool
+
+    private struct Suggestion: Hashable {
+        let label: String
+        let detail: String
+        let insert: String
+        var builtin: String?
+        var file = false
+    }
+
+    var body: some View {
+        @Bindable var conversation = conversation
+        let length = conversation.text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let over = length > ComposerInput.maxPromptChars
+        let offered = self.offered
+        let suggestions = self.suggestions
+        VStack(spacing: 8) {
+            QueueSection()
+            if let offered, offered.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(offered.dropFirst(), id: \.self) { p in
+                            Button {
+                                conversation.text = p
+                                focused = true
+                            } label: {
+                                Text(verbatim: p).lineLimit(1)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
+                        }
+                    }
+                }
+                .accessibilityLabel(Text("Suggested next"))
+            }
+            if !suggestions.isEmpty { suggestionList(suggestions) }
+            VStack(alignment: .leading, spacing: 6) {
+                if !conversation.attachments.isEmpty || reading > 0 { attachmentRow }
+                TextField(text: $conversation.text, prompt: prompt(offered), axis: .vertical) { Text("Message") }
+                    .lineLimit(1...6)
+                    .focused($focused)
+                    .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
+                    .onChange(of: conversation.text) { dismissed = nil }
+                HStack(spacing: 10) {
+                    attachMenu
+                    if let offered, conversation.text.isEmpty {
+                        Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                    }
+                    Spacer(minLength: 0)
+                    OptionsButton()
+                    if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+                    if length > ComposerInput.warnPromptChars {
+                        Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(over ? .red : .secondary)
+                            .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
+                    }
+                    if conversation.busy { stopButton }
+                    sendButton(over: over)
+                }
+            }
+            .padding(10)
+            .background(.background.secondary, in: .rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.quaternary))
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .onDrop(of: [.item], isTargeted: nil) { providers in
+            drop(providers)
+            return true
+        }
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .images)
+        .onChange(of: photos) { _, items in
+            guard !items.isEmpty else { return }
+            photos = []
+            Task { await addPhotos(items) }
+        }
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { addFiles(urls) }
+        }
+        .onChange(of: conversation.busy) { stopping = false }
+        .onChange(of: over) { _, now in
+            if now { AccessibilityNotification.Announcement(String(localized: "The message is longer than \(ComposerInput.maxPromptChars) characters.")).post() }
+        }
+        .alert("Message Too Long", isPresented: $tooLong) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The message is longer than \(ComposerInput.maxPromptChars) characters. Shorten it or attach the text as a file with @.")
+        }
+        .confirmationDialog("The agent has not stopped yet.", isPresented: $forcing, titleVisibility: .visible) {
+            Button("Force Stop", role: .destructive) { stop(force: true) }
+        } message: {
+            Text("Force stopping ends its process; the conversation is kept.")
+        }
+        .task(id: fileQuery) { await searchFiles() }
+    }
+
+    private func prompt(_ offered: [String]?) -> Text {
+        if let first = offered?.first { return Text(verbatim: first) }
+        return conversation.busy ? Text("Message to send when this turn ends") : Text("Message the agent")
+    }
+
+    /// What the agent predicts the person sends next, while nothing is typed and it is idle.
+    private var offered: [String]? {
+        guard !conversation.busy, conversation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, conversation.attachments.isEmpty,
+              let s = conversation.log.suggestions, !s.isEmpty else { return nil }
+        return s
+    }
+
+    private var trigger: ComposerInput.Trigger? {
+        let t = ComposerInput.trigger(conversation.text)
+        if case .file = t, !conversation.filesModule { return nil }
+        return t == dismissed ? nil : t
+    }
+
+    private var fileQuery: String? {
+        if case .file(let q, _) = trigger { q } else { nil }
+    }
+
+    private var suggestions: [Suggestion] {
+        switch trigger {
+        case .command(let query):
+            let q = query.lowercased()
+            let prefixFirst = { (a: String, b: String) in a.lowercased().hasPrefix(q) && !b.lowercased().hasPrefix(q) }
+            // Ours win a name clash with the agent's.
+            let ours = ComposerInput.builtins.filter { $0.contains(q) }.sorted(by: prefixFirst).map {
+                Suggestion(label: "/\($0)", detail: Self.detail($0), insert: "/\($0) ", builtin: $0)
+            }
+            let theirs = conversation.thread.commands
+                .filter { $0.name.lowercased().contains(q) && !ComposerInput.builtins.contains($0.name) }
+                .sorted { prefixFirst($0.name, $1.name) }
+                .map { Suggestion(label: "/\($0.name)", detail: $0.hint.isEmpty ? $0.description_p : "\($0.description_p) · \($0.hint)", insert: "/\($0.name) ") }
+            return ours + theirs
+        case .file:
+            return files.map { Suggestion(label: $0, detail: "", insert: "@\($0) ", file: true) }
+        case nil:
+            return []
+        }
+    }
+
+    private static func detail(_ command: String) -> String {
+        switch command {
+        case "clear": String(localized: "Start over in a new thread")
+        case "model": String(localized: "Choose the model")
+        default: String(localized: "Summarize the conversation to free up context")
+        }
+    }
+
+    /// Waits for a pause in typing before asking the host; a reply to an older query is dropped with its task.
+    private func searchFiles() async {
+        guard let q = fileQuery else { return files = [] }
+        try? await Task.sleep(for: .milliseconds(120))
+        guard !Task.isCancelled else { return }
+        var req = Inaba_V1_SearchFilesRequest()
+        (req.threadID, req.query) = (conversation.id, q)
+        if let r = try? await conversation.inaba.host(conversation.host.id).files.searchFiles(request: req).value(), !Task.isCancelled { files = r.paths }
+    }
+
+    private func suggestionList(_ suggestions: [Suggestion]) -> some View {
+        let ours = suggestions.filter { $0.builtin != nil }
+        let theirs = suggestions.filter { $0.builtin == nil }
+        return List {
+            if !ours.isEmpty {
+                Section("inaba commands") { ForEach(ours, id: \.self) { row($0, suggestions) } }
+            }
+            if !theirs.isEmpty {
+                Section(theirs.first?.file == true ? "Files" : "Commands") { ForEach(theirs, id: \.self) { row($0, suggestions) } }
+            }
+        }
+        .listStyle(.plain)
+        .frame(maxHeight: 220)
+        .clipShape(.rect(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
+    }
+
+    private func row(_ s: Suggestion, _ all: [Suggestion]) -> some View {
+        Button { pick(s) } label: {
+            HStack {
+                Image(systemName: s.builtin != nil ? "sparkles" : s.file ? "at" : "slash.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(verbatim: s.label).lineLimit(1).truncationMode(.head)
+                Text(verbatim: s.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .listRowBackground(all.firstIndex(of: s) == active ? Color.accentColor.opacity(0.15) : nil)
+    }
+
+    private func pick(_ s: Suggestion) {
+        defer { active = 0 }
+        // Commands with nothing to type after them run when picked.
+        if let b = s.builtin, ComposerInput.runsAtOnce.contains(b) {
+            conversation.text = ""
+            return run(b, "")
+        }
+        switch trigger {
+        case .command: conversation.text = s.insert
+        case .file(_, let start): conversation.text = String(conversation.text[..<start]) + s.insert
+        case nil: break
+        }
+        focused = true
+    }
+
+    private func run(_ command: String, _ arg: String) {
+        if command == "model" { return conversation.showingOptions = true }
+        Task { await conversation.command(command, arg) }
+    }
+
+    private func key(_ suggestions: [Suggestion], _ offered: [String]?, _ press: KeyPress) -> KeyPress.Result {
+        if !suggestions.isEmpty {
+            switch press.key {
+            case .upArrow: active = (active - 1 + suggestions.count) % suggestions.count; return .handled
+            case .downArrow: active = (active + 1) % suggestions.count; return .handled
+            case .tab: pick(suggestions[min(active, suggestions.count - 1)]); return .handled
+            case .escape: dismissed = trigger; return .handled
+            case .return where !press.modifiers.contains(.shift): pick(suggestions[min(active, suggestions.count - 1)]); return .handled
+            default: break
+            }
+        }
+        // → on an empty box takes the prediction the placeholder shows, rather than sending it on a stray Return.
+        if press.key == .rightArrow, let first = offered?.first, press.modifiers.isEmpty {
+            conversation.text = first
+            return .handled
+        }
+        guard press.key == .return else { return .ignored }
+        if press.modifiers.contains(.shift) { return .ignored }
+        // ⌘Return stops the running turn and sends now instead of queueing.
+        send(interrupt: press.modifiers.contains(.command) && conversation.busy, takePrediction: false)
+        return .handled
+    }
+
+    private func send(interrupt: Bool, takePrediction: Bool) {
+        guard reading == 0 else { return }
+        if let b = ComposerInput.builtin(conversation.text) {
+            conversation.text = ""
+            return run(b.command, b.arg)
+        }
+        let message = conversation.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? (takePrediction ? offered?.first ?? "" : "")
+            : conversation.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty || !conversation.attachments.isEmpty else { return }
+        guard message.count <= ComposerInput.maxPromptChars else { return tooLong = true }
+        conversation.send(message, conversation.attachments + ComposerInput.mentions(message), interrupt: interrupt)
+        conversation.text = ""
+        conversation.attachments = []
+        conversation.saveDraft()
+    }
+
+    private func sendButton(over: Bool) -> some View {
+        Button { send(interrupt: false, takePrediction: true) } label: {
+            Image(systemName: "arrow.up.circle.fill").font(.title2)
+        }
+        .disabled(over || reading > 0)
+        .accessibilityLabel(over ? Text("Message Too Long") : conversation.busy ? Text("Add to Queue") : Text("Send"))
+        .contextMenu {
+            if conversation.busy {
+                Button("Send Now (Stops the Running Turn)", systemImage: "bolt") { send(interrupt: true, takePrediction: false) }
+            }
+        }
+    }
+
+    private var stopButton: some View {
+        Button {
+            if stopping { forcing = true } else { stop(force: false) }
+        } label: {
+            if requesting {
+                ProgressView()
+            } else {
+                Image(systemName: stopping ? "xmark.octagon.fill" : "stop.circle.fill").font(.title2).foregroundStyle(.red)
+            }
+        }
+        .disabled(requesting)
+        .accessibilityLabel(stopping ? Text("Force Stop") : Text("Stop"))
+    }
+
+    private func stop(force: Bool) {
+        requesting = true
+        Task {
+            if await conversation.interrupt(force: force) { stopping = true }
+            requesting = false
+        }
+    }
+
+    // MARK: Attachments
+
+    private var attachMenu: some View {
+        Menu {
+            Button("Photo Library", systemImage: "photo.on.rectangle") { pickingPhotos = true }
+            Button("Choose Files", systemImage: "folder") { pickingFiles = true }
+            Button("Paste Image", systemImage: "doc.on.clipboard") { paste() }
+        } label: {
+            Image(systemName: "paperclip").font(.title3)
+        }
+        .accessibilityLabel(Text("Attach Files"))
+    }
+
+    private var attachmentRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(conversation.attachments.enumerated()), id: \.offset) { i, a in
+                    ZStack(alignment: .topTrailing) {
+                        if a.mimeType.hasPrefix("image/"), let image = UIImage(data: a.data) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
+                                .accessibilityLabel(Text(verbatim: a.name))
+                        } else {
+                            FileChip(attachment: a).frame(height: 56)
+                        }
+                        Button {
+                            conversation.attachments.remove(at: i)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .gray)
+                        }
+                        .offset(x: 6, y: -6)
+                        .accessibilityLabel(Text("Remove \(a.name)"))
+                    }
+                }
+                if reading > 0 { ProgressView().frame(width: 56, height: 56).background(.fill.tertiary, in: .rect(cornerRadius: 8)) }
+            }
+            .padding(.top, 6)
+            .padding(.trailing, 6)
+        }
+    }
+
+    /// The files that fit beside the attachments held, in order; each one refused is said.
+    private func accept(_ name: String, _ mime: String, _ data: Data) {
+        let held = conversation.attachments
+        if let problem = ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) {
+            let mib = { (n: Int) in "\(n >> 20) MiB" }
+            conversation.problem = switch problem {
+            case .empty: String(localized: "\(name) is empty.")
+            case .tooMany: String(localized: "A message takes at most \(ComposerInput.maxAttachments) attachments; \(name) was left out.")
+            case .imageTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxImageBytes)), the limit for an image.")
+            case .fileTooLarge: String(localized: "\(name) is larger than \(mib(ComposerInput.maxFileBytes)), the limit for a file.")
+            case .totalTooLarge: String(localized: "\(name) would take the attachments past \(mib(ComposerInput.maxTotalBytes)) in total.")
+            }
+            return
+        }
+        var a = Inaba_V1_Attachment()
+        // The host tells images from other files by the type, so an unknown type must not be left empty.
+        (a.name, a.mimeType, a.data) = (name, mime.isEmpty ? "application/octet-stream" : mime, data)
+        conversation.attachments.append(a)
+    }
+
+    private func addPhotos(_ items: [PhotosPickerItem]) async {
+        reading += 1
+        defer { reading -= 1 }
+        for (i, item) in items.enumerated() {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let type = item.supportedContentTypes.first { $0.conforms(to: .image) } ?? .jpeg
+            accept("photo-\(i + 1).\(type.preferredFilenameExtension ?? "jpg")", type.preferredMIMEType ?? "image/jpeg", data)
+        }
+    }
+
+    private func addFiles(_ urls: [URL]) {
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                accept(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", try Data(contentsOf: url))
+            } catch {
+                conversation.problem = Problem.describe(error)
+            }
+        }
+    }
+
+    private func paste() {
+        guard let image = UIPasteboard.general.image, let data = image.pngData() else { return }
+        accept("pasted.png", "image/png", data)
+    }
+
+    private func drop(_ providers: [NSItemProvider]) {
+        reading += 1
+        Task {
+            for p in providers {
+                if let (name, mime, data) = await Self.load(p) { accept(name, mime, data) }
+            }
+            reading -= 1
+        }
+    }
+
+    /// A dropped item's file: its name, type and bytes.
+    private static func load(_ provider: NSItemProvider) async -> (String, String, Data)? {
+        let suggested = provider.suggestedName
+        return await withCheckedContinuation { done in
+            provider.loadFileRepresentation(forTypeIdentifier: UTType.item.identifier) { url, _ in
+                guard let url, let data = try? Data(contentsOf: url) else { return done.resume(returning: nil) }
+                let name = suggested.map { url.pathExtension.isEmpty ? $0 : $0 + "." + url.pathExtension } ?? url.lastPathComponent
+                done.resume(returning: (name, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data))
+            }
+        }
+    }
+}
+
+/// How full the agent's context window is, as a ring, and a rate-limit window past 90%; tapped, the numbers.
+struct UsageMeter: View {
+    let usage: Inaba_V1_Usage
+    @State private var open = false
+    @ScaledMetric private var side = 18.0
+
+    var body: some View {
+        let share = usage.size > 0 ? min(1, Double(usage.used) / Double(usage.size)) : 0
+        let fullest = usage.limits.filter { $0.usedFraction >= 0.9 }.max { $0.usedFraction < $1.usedFraction }
+        if usage.size > 0 || fullest != nil {
+            Button { open = true } label: {
+                HStack(spacing: 4) {
+                    if usage.size > 0 {
+                        ZStack {
+                            Circle().stroke(.quaternary, lineWidth: 2.5)
+                            Circle().trim(from: 0, to: share).stroke(share > 0.8 ? Color.red : .secondary, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: side, height: side)
+                    }
+                    if let fullest {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Text(verbatim: "\(Int((min(1, fullest.usedFraction) * 100).rounded()))%").font(.caption.monospacedDigit()).foregroundStyle(.red)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Context \(Int((share * 100).rounded()))% full"))
+            .popover(isPresented: $open) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if usage.size > 0 {
+                        Text("Context \(Int((share * 100).rounded()))% full (\(usage.used.formatted(.number.notation(.compactName))) of \(usage.size.formatted(.number.notation(.compactName))) tokens)")
+                    }
+                    if usage.cost > 0 {
+                        Text(usage.cost, format: .currency(code: usage.currency.isEmpty ? "USD" : usage.currency))
+                    }
+                    ForEach(usage.limits, id: \.name) { l in
+                        HStack {
+                            Text("\(l.name) limit \(Int((min(1, l.usedFraction) * 100).rounded()))% used").foregroundStyle(l.usedFraction >= 0.9 ? .red : .primary)
+                            if l.hasResetsAt { Text("resets \(l.resetsAt.date.formatted(date: .abbreviated, time: .shortened))").foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                .font(.callout)
+                .padding()
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+}

@@ -1,0 +1,190 @@
+import InabaAPI
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The messages waiting for the running turn, each one editable, movable, sendable at once or removable.
+struct QueueSection: View {
+    @Environment(Conversation.self) private var conversation
+    /// The message a move, send or removal is on its way for; one at a time.
+    @State private var busy: String?
+    @State private var editing: QueuedRef?
+
+    var body: some View {
+        let queue = conversation.thread.queue
+        if !queue.isEmpty {
+            VStack(spacing: 4) {
+                ForEach(Array(queue.enumerated()), id: \.element.id) { i, q in
+                    row(q, at: i, of: queue.count)
+                }
+                if conversation.thread.queuePaused {
+                    HStack {
+                        Text("The queue is paused.").font(.caption).foregroundStyle(.secondary)
+                        Button("Resume") { act("resume") { var r = Inaba_V1_ResumeQueueRequest(); r.threadID = conversation.id; _ = try await conversation.service.resumeQueue(request: r).value() } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        if busy == "resume" { ProgressView().controlSize(.small) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Queued messages"))
+            .sheet(item: $editing) { QueueEditSheet(queued: $0.queued) }
+        }
+    }
+
+    private func row(_ q: Inaba_V1_QueuedMessage, at i: Int, of count: Int) -> some View {
+        HStack(spacing: 8) {
+            Group {
+                if q.resume { Text("inaba was restarted. Restarting the thread…") } else { Text(verbatim: q.text) }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !q.attachments.isEmpty { Image(systemName: "paperclip").accessibilityLabel(Text("Has attachments")) }
+            if busy == q.id { ProgressView().controlSize(.small) }
+            Menu {
+                Button("Move Up", systemImage: "arrow.up") { move(q, to: i - 1) }.disabled(i == 0)
+                Button("Move Down", systemImage: "arrow.down") { move(q, to: i + 1) }.disabled(i == count - 1)
+                Button("Edit", systemImage: "pencil") { editing = QueuedRef(queued: q) }
+                Button("Send Now (Stops the Running Turn)", systemImage: "paperplane") {
+                    act(q.id) { var r = Inaba_V1_SendQueuedNowRequest(); (r.threadID, r.queuedID) = (conversation.id, q.id); _ = try await conversation.service.sendQueuedNow(request: r).value() }
+                }
+                Button("Remove from Queue", systemImage: "xmark", role: .destructive) {
+                    act(q.id) { var r = Inaba_V1_CancelQueuedRequest(); (r.threadID, r.queuedID) = (conversation.id, q.id); _ = try await conversation.service.cancelQueued(request: r).value() }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").accessibilityLabel(Text("Queued message actions"))
+            }
+            .disabled(busy != nil)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .opacity(busy == q.id ? 0.6 : 1)
+    }
+
+    private func move(_ q: Inaba_V1_QueuedMessage, to index: Int) {
+        act(q.id) {
+            var r = Inaba_V1_MoveQueuedRequest()
+            (r.threadID, r.queuedID, r.toIndex) = (conversation.id, q.id, UInt32(max(0, index)))
+            _ = try await conversation.service.moveQueued(request: r).value()
+        }
+    }
+
+    private func act(_ id: String, _ call: @escaping () async throws -> Void) {
+        guard busy == nil else { return }
+        busy = id
+        Task {
+            await conversation.run(call)
+            busy = nil
+        }
+    }
+}
+
+/// A queued message as a sheet's item.
+struct QueuedRef: Identifiable {
+    let queued: Inaba_V1_QueuedMessage
+    var id: String { queued.id }
+}
+
+/// A queued message open for editing: its text, which of its attachments it keeps, and files added.
+struct QueueEditSheet: View {
+    @Environment(Conversation.self) private var conversation
+    @Environment(\.dismiss) private var dismiss
+    let queued: Inaba_V1_QueuedMessage
+    @State private var text = ""
+    @State private var kept: [Int] = []
+    @State private var added: [Inaba_V1_Attachment] = []
+    @State private var saving = false
+    @State private var pickingFiles = false
+    @State private var photos: [PhotosPickerItem] = []
+
+    var body: some View {
+        let empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && kept.isEmpty && added.isEmpty
+        NavigationStack {
+            Form {
+                Section("Message") {
+                    TextField("Queued message", text: $text, axis: .vertical).lineLimit(3...12)
+                }
+                Section("Attachments") {
+                    ForEach(kept, id: \.self) { k in
+                        FileChip(attachment: queued.attachments[k])
+                            .swipeActions { Button("Remove", role: .destructive) { kept.removeAll { $0 == k } } }
+                    }
+                    ForEach(Array(added.enumerated()), id: \.offset) { i, a in
+                        FileChip(attachment: a)
+                            .swipeActions { Button("Remove", role: .destructive) { added.remove(at: i) } }
+                    }
+                    PhotosPicker(selection: $photos, matching: .images) { Label("Add Photos", systemImage: "photo.on.rectangle") }
+                    Button("Add Files", systemImage: "folder") { pickingFiles = true }
+                }
+            }
+            .navigationTitle("Edit Queued Message")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving { ProgressView() } else { Button("Save") { save() }.disabled(empty) }
+                }
+            }
+            .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                guard case .success(let urls) = result else { return }
+                for url in urls {
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    if let data = try? Data(contentsOf: url) { add(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data) }
+                }
+            }
+            .onChange(of: photos) { _, items in
+                guard !items.isEmpty else { return }
+                photos = []
+                Task {
+                    for (i, item) in items.enumerated() {
+                        guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+                        let type = item.supportedContentTypes.first { $0.conforms(to: .image) } ?? .jpeg
+                        add("photo-\(i + 1).\(type.preferredFilenameExtension ?? "jpg")", type.preferredMIMEType ?? "image/jpeg", data)
+                    }
+                }
+            }
+        }
+        .onAppear {
+            text = queued.text
+            kept = Array(queued.attachments.indices)
+        }
+    }
+
+    /// Checked against the same caps as the composer, counting what the message keeps.
+    private func add(_ name: String, _ mime: String, _ data: Data) {
+        let held = kept.map { queued.attachments[$0] } + added
+        if ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) != nil {
+            conversation.problem = String(localized: "\(name) cannot be attached: it is empty, too large, or one too many.")
+            return
+        }
+        var a = Inaba_V1_Attachment()
+        (a.name, a.mimeType, a.data) = (name, mime.isEmpty ? "application/octet-stream" : mime, data)
+        added.append(a)
+    }
+
+    private func save() {
+        guard text.trimmingCharacters(in: .whitespacesAndNewlines).count <= ComposerInput.maxPromptChars else {
+            conversation.problem = String(localized: "The message is longer than \(ComposerInput.maxPromptChars) characters. Shorten it or attach the text as a file with @.")
+            return
+        }
+        saving = true
+        var req = Inaba_V1_EditQueuedRequest()
+        (req.threadID, req.queuedID, req.text) = (conversation.id, queued.id, text)
+        if !added.isEmpty || kept.count != queued.attachments.count {
+            var edit = Inaba_V1_QueuedAttachmentsEdit()
+            (edit.keep, edit.add, edit.seen) = (kept.sorted().map(UInt32.init), added, queued.attachments.map(\.name))
+            req.attachments = edit
+        }
+        Task {
+            // A failure keeps the editor open.
+            if await conversation.run({ _ = try await conversation.service.editQueued(request: req).value() }) { dismiss() }
+            saving = false
+        }
+    }
+}

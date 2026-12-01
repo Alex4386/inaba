@@ -32,25 +32,40 @@ struct ThreadTitle: View {
     }
 }
 
-/// One thread. shortcut: its title and state only; the conversation (ThreadService.Subscribe) is yoke's next part,
-/// and the App Store needs it before submission.
+/// One thread: its conversation, followed live, and the composer to answer it, with its changes, files, git and
+/// settings beside it (ConversationScreen). onOpen shows another thread (a fork, /clear's new one) and onEnded
+/// leaves an ended one; without onOpen, it goes the way a tapped notification does.
 struct ThreadView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
     let thread: Inaba_V1_Thread
+    var onOpen: ((String) -> Void)? = nil
+    var onEnded: (() -> Void)? = nil
+    @State private var conversation: Conversation?
 
     var body: some View {
-        ContentUnavailableView {
-            Label { ThreadTitle(thread: thread) } icon: { Image(systemName: "bubble.left.and.text.bubble.right") }
-        } description: {
-            VStack(spacing: 4) {
-                Text("\(thread.provider) on \(host.name)")
-                // A path reads left to right in every language.
-                Text(verbatim: thread.cwd).font(.footnote.monospaced()).environment(\.layoutDirection, .leftToRight)
+        Group {
+            if let conversation, conversation.id == thread.id {
+                ConversationScreen(conversation: conversation).environment(conversation)
+            } else {
+                ProgressView()
             }
-        } actions: {
-            ThreadStatusLabel(status: thread.status)
         }
-        .navigationTitle(thread.title.isEmpty ? String(localized: "New thread") : thread.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .task(id: thread.id) {
+            guard let inaba = session.inaba else { return }
+            let c = Conversation(host: host, thread: thread, inaba: inaba)
+            let hostID = host.id
+            c.open = { [onOpen] id in
+                if let onOpen { onOpen(id) } else { Pusher.shared.opened = ThreadLink("/hosts/\(hostID)/threads/\(id)") }
+            }
+            // shortcut: without onEnded, an ended thread is only popped off a stack; on iPad it stays shown until another is picked.
+            c.ended = { [onEnded, dismiss] in
+                if let onEnded { onEnded() } else { dismiss() }
+            }
+            conversation = c
+            await c.run()
+            c.saveDraft()
+        }
     }
 }
