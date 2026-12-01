@@ -1,6 +1,6 @@
-# yoke
+# Inaba Yoke
 
-The web UI is fine on a phone. Fine. yoke is the app for when "fine" stops being enough: inaba on your iPhone and iPad (and on the Mac, as the iPad app), and later on Android too.
+The web UI is fine on a phone. Fine. Inaba Yoke is the app for when "fine" stops being enough: inaba on your iPhone and iPad (and on the Mac, as the iPad app), and later on Android too.
 
 | Platform | State |
 | --- | --- |
@@ -21,11 +21,11 @@ Type or paste your server's address (a whole page address from the web UI works 
 
 It all happens on your server's own sign-in page, in the sheet iOS shows for signing in, so it's the same as in the browser.
 
-yoke never keeps your password. It makes an API token for the device instead, named like `yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under API tokens in the web UI, and revoking it there signs that device out. Signing out in yoke revokes it too.
+Inaba Yoke never keeps your password. It makes an API token for the device instead, named like `Inaba Yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under API tokens in the web UI, and revoking it there signs that device out. Signing out in Inaba Yoke revokes it too.
 
 ## Privacy
 
-yoke collects nothing: no analytics, no ads, no tracking, no account with us. The [privacy policy](./YOKE-PRIVACY.md) says it properly.
+Inaba Yoke collects nothing: no analytics, no ads, no tracking, no account with us. The [privacy policy](./YOKE-PRIVACY.md) says it properly.
 
 ### "Data Not Collected"? Really?
 

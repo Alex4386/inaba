@@ -34,7 +34,7 @@ struct SessionsView: View {
                     }
                 }
             } footer: {
-                if sessions?.isEmpty == false { Text("yoke signs in with an API token, so it is listed under API Tokens, not here.") }
+                if sessions?.isEmpty == false { Text("Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.") }
             }
         }
         .overlay {

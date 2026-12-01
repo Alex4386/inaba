@@ -123,7 +123,7 @@ struct ConversationScreen: View {
 
     @ViewBuilder private var content: some View {
         if conversation.thread.mode == .terminal {
-            ContentUnavailableView("In the Terminal", systemImage: "terminal", description: Text("This thread runs in its agent's terminal, which yoke does not show yet."))
+            ContentUnavailableView("In the Terminal", systemImage: "terminal", description: Text("This thread runs in its agent's terminal, which Inaba Yoke does not show yet."))
         } else {
             Transcript()
                 .safeAreaInset(edge: .bottom, spacing: 0) { Composer().background(.bar) }

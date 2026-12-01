@@ -17,6 +17,6 @@
 	<key>YokePushRelay</key>
 	<string>$(YOKE_PUSH_RELAY)</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>yoke connects to the inaba server you enter when it is on your local network.</string>
+	<string>Inaba Yoke connects to the inaba server you enter when it is on your local network.</string>
 </dict>
 </plist>

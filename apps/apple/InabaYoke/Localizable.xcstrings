@@ -2213,6 +2213,34 @@
         }
       }
     },
+    "About Inaba Yoke": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yokeについて"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke에 관하여"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于 Inaba Yoke"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關於 Inaba Yoke"
+          }
+        }
+      }
+    },
     "About inaba": {
       "localizations": {
         "ja": {
@@ -2237,34 +2265,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "關於 inaba"
-          }
-        }
-      }
-    },
-    "About yoke": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yokeについて"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke에 관하여"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关于 yoke"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關於 yoke"
           }
         }
       }
@@ -2885,30 +2885,30 @@
         }
       }
     },
-    "Add a computer with the inaba app, or `inaba login` in a terminal.": {
+    "Add a computer with the Inaba app, or `inaba login` in a terminal.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba アプリでコンピュータを追加するか、ターミナルで `inaba login` を実行してください。"
+            "value": "Inaba アプリでコンピュータを追加するか、ターミナルで `inaba login` を実行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 앱으로 컴퓨터를 추가하거나, 터미널에서 `inaba login`을 실행하세요."
+            "value": "Inaba 앱으로 컴퓨터를 추가하거나, 터미널에서 `inaba login`을 실행하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 inaba 应用添加电脑，或在终端中运行 `inaba login`。"
+            "value": "使用 Inaba 应用添加电脑，或在终端中运行 `inaba login`。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 inaba App 加入電腦，或在終端機中執行 `inaba login`。"
+            "value": "使用 Inaba App 加入電腦，或在終端機中執行 `inaba login`。"
           }
         }
       }
@@ -2969,30 +2969,30 @@
         }
       }
     },
-    "Add one in the web UI: yoke can make passkeys only for servers whose domain is associated with the app.": {
+    "Add one in the web UI: Inaba Yoke can make passkeys only for servers whose domain is associated with the app.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Web UIで追加してください。yokeがパスキーを作成できるのは、ドメインがアプリに関連付けられたサーバだけです。"
+            "value": "Web UIで追加してください。Inaba Yokeがパスキーを作成できるのは、ドメインがアプリに関連付けられたサーバだけです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "웹 UI에서 추가하세요. yoke는 앱과 연결된 도메인의 서버에서만 패스키를 만들 수 있습니다."
+            "value": "웹 UI에서 추가하세요. Inaba Yoke는 앱과 연결된 도메인의 서버에서만 패스키를 만들 수 있습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在网页界面中添加：yoke 只能为域名已与应用关联的服务器创建通行密钥。"
+            "value": "请在网页界面中添加：Inaba Yoke 只能为域名已与应用关联的服务器创建通行密钥。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請在網頁介面中加入：yoke 只能為網域已與 App 關聯的伺服器建立通行密鑰。"
+            "value": "請在網頁介面中加入：Inaba Yoke 只能為網域已與 App 關聯的伺服器建立通行密鑰。"
           }
         }
       }
@@ -8307,30 +8307,30 @@
         }
       }
     },
-    "Download the inaba App": {
+    "Download the Inaba App": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba アプリをダウンロード"
+            "value": "Inaba アプリをダウンロード"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "inaba 앱 다운로드"
+            "value": "Inaba 앱 다운로드"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下载 inaba 应用"
+            "value": "下载 Inaba 应用"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "下載 inaba App"
+            "value": "下載 Inaba App"
           }
         }
       }
@@ -8783,30 +8783,30 @@
         }
       }
     },
-    "Enter the code the inaba app or inaba login shows on the machine.": {
+    "Enter the code the Inaba app or inaba login shows on the machine.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マシンで inaba アプリまたは inaba login が表示するコードを入力してください。"
+            "value": "マシンで Inaba アプリまたは inaba login が表示するコードを入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "해당 컴퓨터에서 inaba 앱이나 inaba login이 표시하는 코드를 입력하세요."
+            "value": "해당 컴퓨터에서 Inaba 앱이나 inaba login이 표시하는 코드를 입력하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入 inaba 应用或 inaba login 在机器上显示的验证码。"
+            "value": "输入 Inaba 应用或 inaba login 在机器上显示的验证码。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入 inaba App 或 inaba login 在機器上顯示的驗證碼。"
+            "value": "輸入 Inaba App 或 inaba login 在機器上顯示的驗證碼。"
           }
         }
       }
@@ -11327,6 +11327,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "在終端機中"
+          }
+        }
+      }
+    },
+    "Inaba Yoke connects to an inaba server you run yourself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke は、自分で運用する inaba サーバに接続します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke는 직접 운영하는 inaba 서버에 연결됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 会连接到你自己运行的 inaba 服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 會連線到你自己執行的 inaba 伺服器。"
+          }
+        }
+      }
+    },
+    "Inaba Yoke on %@, %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@、%2$@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke (%1$@, %2$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@，%2$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@，%2$@）"
+          }
+        }
+      }
+    },
+    "Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba YokeはAPIトークンでサインインするため、ここではなく「APIトークン」に表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke는 API 토큰으로 로그인하므로 여기가 아닌 API 토큰에 표시됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 使用 API 令牌登录，因此它列在 API 令牌中，而不是这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 使用 API 權杖登入，因此它列在 API 權杖中，而不是這裡。"
+          }
+        }
+      }
+    },
+    "Inaba Yoke signs in with this token. Revoking it signs this device out.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yokeはこのトークンでサインインしています。取り消すとこのデバイスはサインアウトします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke는 이 토큰으로 로그인합니다. 폐기하면 이 기기가 로그아웃됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 使用此令牌登录。撤销它会使此设备退出登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 使用此權杖登入。撤銷它會使此裝置登出。"
+          }
+        }
+      }
+    },
+    "Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke自体の言語は「設定」アプリで設定します。エージェントの言語は、新しいスレッドのエージェントが返答、プラン、タイトルで使う言語です。コードとコミットメッセージはプロジェクトに従います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 자체의 언어는 설정 앱에서 정합니다. 에이전트 언어는 새 스레드의 에이전트가 나에게 쓰는 언어로, 답변, 계획, 제목에 쓰입니다. 코드와 커밋 메시지는 프로젝트를 따릅니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 自身的语言在“设置”App 中设置。智能体语言是新线程的智能体与你交流使用的语言：用于回复、计划和标题。代码和提交信息遵循项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 自身的語言在「設定」App 中設定。智慧代理語言是新執行緒的智慧代理與你交流使用的語言：用於回覆、計畫和標題。程式碼和提交訊息遵循專案。"
           }
         }
       }
@@ -17239,30 +17379,30 @@
         }
       }
     },
-    "Passkeys sign you in with your device's lock instead of a password. Add one in the web UI: yoke can make passkeys only for servers whose domain is associated with the app.": {
+    "Passkeys sign you in with your device's lock instead of a password. Add one in the web UI: Inaba Yoke can make passkeys only for servers whose domain is associated with the app.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "パスキーを使うと、パスワードの代わりにデバイスのロック解除でサインインできます。Web UIで追加してください。yokeがパスキーを作成できるのは、ドメインがアプリに関連付けられたサーバだけです。"
+            "value": "パスキーを使うと、パスワードの代わりにデバイスのロック解除でサインインできます。Web UIで追加してください。Inaba Yokeがパスキーを作成できるのは、ドメインがアプリに関連付けられたサーバだけです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "패스키를 사용하면 비밀번호 대신 기기 잠금으로 로그인합니다. 웹 UI에서 추가하세요. yoke는 앱과 연결된 도메인의 서버에서만 패스키를 만들 수 있습니다."
+            "value": "패스키를 사용하면 비밀번호 대신 기기 잠금으로 로그인합니다. 웹 UI에서 추가하세요. Inaba Yoke는 앱과 연결된 도메인의 서버에서만 패스키를 만들 수 있습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通行密钥让你用设备的锁屏方式代替密码登录。请在网页界面中添加：yoke 只能为域名已与应用关联的服务器创建通行密钥。"
+            "value": "通行密钥让你用设备的锁屏方式代替密码登录。请在网页界面中添加：Inaba Yoke 只能为域名已与应用关联的服务器创建通行密钥。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "通行密鑰讓你用裝置的鎖定方式代替密碼登入。請在網頁介面中加入：yoke 只能為網域已與 App 關聯的伺服器建立通行密鑰。"
+            "value": "通行密鑰讓你用裝置的鎖定方式代替密碼登入。請在網頁介面中加入：Inaba Yoke 只能為網域已與 App 關聯的伺服器建立通行密鑰。"
           }
         }
       }
@@ -20515,30 +20655,30 @@
         }
       }
     },
-    "Same as yoke": {
+    "Same as Inaba Yoke": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "yokeと同じ"
+            "value": "Inaba Yokeと同じ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "yoke와 동일"
+            "value": "Inaba Yoke와 동일"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "与 yoke 相同"
+            "value": "与 Inaba Yoke 相同"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "與 yoke 相同"
+            "value": "與 Inaba Yoke 相同"
           }
         }
       }
@@ -24183,30 +24323,30 @@
         }
       }
     },
-    "The machine is signed in. The inaba app connects by itself; from a terminal, run inaba connect.": {
+    "The machine is signed in. The Inaba app connects by itself; from a terminal, run inaba connect.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "マシンがサインインしました。inaba アプリは自動で接続します。ターミナルからは inaba connect を実行してください。"
+            "value": "マシンがサインインしました。Inaba アプリは自動で接続します。ターミナルからは inaba connect を実行してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "컴퓨터가 로그인되었습니다. inaba 앱은 알아서 연결되며, 터미널에서는 inaba connect를 실행하세요."
+            "value": "컴퓨터가 로그인되었습니다. Inaba 앱은 알아서 연결되며, 터미널에서는 inaba connect를 실행하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该机器已登录。inaba 应用会自动连接；在终端中请运行 inaba connect。"
+            "value": "该机器已登录。Inaba 应用会自动连接；在终端中请运行 inaba connect。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "該機器已登入。inaba App 會自動連線；在終端機中請執行 inaba connect。"
+            "value": "該機器已登入。Inaba App 會自動連線；在終端機中請執行 inaba connect。"
           }
         }
       }
@@ -24855,30 +24995,30 @@
         }
       }
     },
-    "This device gets no notifications until yoke opens again.": {
+    "This device gets no notifications until Inaba Yoke opens again.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "yokeを再び開くまで、このデバイスには通知が届きません。"
+            "value": "Inaba Yokeを再び開くまで、このデバイスには通知が届きません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "yoke를 다시 열 때까지 이 기기는 알림을 받지 않습니다."
+            "value": "Inaba Yoke를 다시 열 때까지 이 기기는 알림을 받지 않습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在再次打开 yoke 之前，此设备不会收到通知。"
+            "value": "在再次打开 Inaba Yoke 之前，此设备不会收到通知。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在再次打開 yoke 之前，此裝置不會收到通知。"
+            "value": "在再次打開 Inaba Yoke 之前，此裝置不會收到通知。"
           }
         }
       }
@@ -25219,30 +25359,30 @@
         }
       }
     },
-    "This server is too old for yoke. Update it first.": {
+    "This server is too old for Inaba Yoke. Update it first.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このサーバは古いため yoke では使えません。先にサーバをアップデートしてください。"
+            "value": "このサーバは古いため Inaba Yoke では使えません。先にサーバをアップデートしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 서버는 yoke에서 사용하기에 너무 오래된 버전입니다. 먼저 서버를 업데이트하세요."
+            "value": "이 서버는 Inaba Yoke에서 사용하기에 너무 오래된 버전입니다. 먼저 서버를 업데이트하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此服务器版本过旧，无法用于 yoke。请先更新服务器。"
+            "value": "此服务器版本过旧，无法用于 Inaba Yoke。请先更新服务器。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此伺服器版本過舊，無法用於 yoke。請先更新伺服器。"
+            "value": "此伺服器版本過舊，無法用於 Inaba Yoke。請先更新伺服器。"
           }
         }
       }
@@ -25275,30 +25415,30 @@
         }
       }
     },
-    "This thread runs in its agent's terminal, which yoke does not show yet.": {
+    "This thread runs in its agent's terminal, which Inaba Yoke does not show yet.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このスレッドはエージェントのターミナルで実行されています。yokeではまだターミナルを表示できません。"
+            "value": "このスレッドはエージェントのターミナルで実行されています。Inaba Yokeではまだターミナルを表示できません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 스레드는 에이전트의 터미널에서 실행되며, yoke는 아직 터미널을 표시하지 않습니다."
+            "value": "이 스레드는 에이전트의 터미널에서 실행되며, Inaba Yoke는 아직 터미널을 표시하지 않습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此线程在其智能体的终端中运行，yoke 暂不显示终端。"
+            "value": "此线程在其智能体的终端中运行，Inaba Yoke 暂不显示终端。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此執行緒在其智慧代理的終端機中執行，yoke 暫不顯示終端機。"
+            "value": "此執行緒在其智慧代理的終端機中執行，Inaba Yoke 暫不顯示終端機。"
           }
         }
       }
@@ -26255,30 +26395,30 @@
         }
       }
     },
-    "Turn on notifications in yoke or in the web UI to get them on a device.": {
+    "Turn on notifications in Inaba Yoke or in the web UI to get them on a device.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "デバイスで通知を受け取るには、yokeまたはWeb UIで通知をオンにしてください。"
+            "value": "デバイスで通知を受け取るには、Inaba YokeまたはWeb UIで通知をオンにしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기에서 알림을 받으려면 yoke나 웹 UI에서 알림을 켜세요."
+            "value": "기기에서 알림을 받으려면 Inaba Yoke나 웹 UI에서 알림을 켜세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 yoke 或网页界面中开启通知，以便在设备上接收。"
+            "value": "在 Inaba Yoke 或网页界面中开启通知，以便在设备上接收。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 yoke 或網頁介面中開啟通知，以便在裝置上接收。"
+            "value": "在 Inaba Yoke 或網頁介面中開啟通知，以便在裝置上接收。"
           }
         }
       }
@@ -28607,30 +28747,30 @@
         }
       }
     },
-    "Your server's sign-in page opens. yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.": {
+    "Your server's sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "서버의 로그인 페이지가 열립니다. yoke는 비밀번호가 아니라 이 기기용 API 토큰을 보관합니다. 토큰은 웹 UI의 API 토큰에 나오며, 거기서 취소할 수 있습니다."
+            "value": "서버의 로그인 페이지가 열립니다. Inaba Yoke는 비밀번호가 아니라 이 기기용 API 토큰을 보관합니다. 토큰은 웹 UI의 API 토큰에 나오며, 거기서 취소할 수 있습니다."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバーのサインインページが開きます。yoke はパスワードではなく、このデバイス用の API トークンを保持します。トークンは Web UI の API トークンに表示され、そこで取り消せます。"
+            "value": "サーバーのサインインページが開きます。Inaba Yoke はパスワードではなく、このデバイス用の API トークンを保持します。トークンは Web UI の API トークンに表示され、そこで取り消せます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将打开你服务器的登录页面。yoke 保存的是此设备的 API 令牌，而不是你的密码；它列在 Web UI 的 API 令牌中，可在那里撤销。"
+            "value": "将打开你服务器的登录页面。Inaba Yoke 保存的是此设备的 API 令牌，而不是你的密码；它列在 Web UI 的 API 令牌中，可在那里撤销。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將開啟你伺服器的登入頁面。yoke 保存的是此裝置的 API 權杖，而不是你的密碼；它列在 Web UI 的 API 權杖中，可在那裡撤銷。"
+            "value": "將開啟你伺服器的登入頁面。Inaba Yoke 保存的是此裝置的 API 權杖，而不是你的密碼；它列在 Web UI 的 API 權杖中，可在那裡撤銷。"
           }
         }
       }
@@ -29023,146 +29163,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的設定檔"
-          }
-        }
-      }
-    },
-    "yoke connects to an inaba server you run yourself.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke は、自分で運用する inaba サーバに接続します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke는 직접 운영하는 inaba 서버에 연결됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 会连接到你自己运行的 inaba 服务器。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 會連線到你自己執行的 inaba 伺服器。"
-          }
-        }
-      }
-    },
-    "yoke on %@, %@": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke（%1$@、%2$@）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke (%1$@, %2$@)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke（%1$@，%2$@）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke（%1$@，%2$@）"
-          }
-        }
-      }
-    },
-    "yoke signs in with an API token, so it is listed under API Tokens, not here.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yokeはAPIトークンでサインインするため、ここではなく「APIトークン」に表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke는 API 토큰으로 로그인하므로 여기가 아닌 API 토큰에 표시됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 使用 API 令牌登录，因此它列在 API 令牌中，而不是这里。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 使用 API 權杖登入，因此它列在 API 權杖中，而不是這裡。"
-          }
-        }
-      }
-    },
-    "yoke signs in with this token. Revoking it signs this device out.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yokeはこのトークンでサインインしています。取り消すとこのデバイスはサインアウトします。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke는 이 토큰으로 로그인합니다. 폐기하면 이 기기가 로그아웃됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 使用此令牌登录。撤销它会使此设备退出登录。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 使用此權杖登入。撤銷它會使此裝置登出。"
-          }
-        }
-      }
-    },
-    "yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke自体の言語は「設定」アプリで設定します。エージェントの言語は、新しいスレッドのエージェントが返答、プラン、タイトルで使う言語です。コードとコミットメッセージはプロジェクトに従います。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 자체의 언어는 설정 앱에서 정합니다. 에이전트 언어는 새 스레드의 에이전트가 나에게 쓰는 언어로, 답변, 계획, 제목에 쓰입니다. 코드와 커밋 메시지는 프로젝트를 따릅니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 自身的语言在“设置”App 中设置。智能体语言是新线程的智能体与你交流使用的语言：用于回复、计划和标题。代码和提交信息遵循项目。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yoke 自身的語言在「設定」App 中設定。智慧代理語言是新執行緒的智慧代理與你交流使用的語言：用於回覆、計畫和標題。程式碼和提交訊息遵循專案。"
           }
         }
       }

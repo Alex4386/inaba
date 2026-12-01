@@ -49,7 +49,7 @@ struct DevicesView: View {
         }
         .overlay {
             if let devices, devices.isEmpty {
-                ContentUnavailableView("No Devices", systemImage: "bell.slash", description: Text("Turn on notifications in yoke or in the web UI to get them on a device."))
+                ContentUnavailableView("No Devices", systemImage: "bell.slash", description: Text("Turn on notifications in Inaba Yoke or in the web UI to get them on a device."))
             }
         }
         .loading(devices, error: error, retry: load)
@@ -60,7 +60,7 @@ struct DevicesView: View {
             Button("Remove Device", role: .destructive) { Task { await remove(d) } }
         } message: { d in
             d.id == thisDevice
-                ? Text("This device gets no notifications until yoke opens again.")
+                ? Text("This device gets no notifications until Inaba Yoke opens again.")
                 : Text("It will get no more notifications until it is turned on there again.")
         }
         .alert("Test Sent", isPresented: Binding(get: { sent != nil }, set: { if !$0 { sent = nil } })) {

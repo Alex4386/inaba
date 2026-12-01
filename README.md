@@ -95,7 +95,7 @@ New build out? `inaba update` swaps itself for it (`--channel=pre-release`, or `
 
 ## Apps
 
-The web UI works on a phone. When that stops being enough, there's **yoke**: inaba as an app on iPhone, iPad and Mac. See [docs/YOKE.md](./docs/YOKE.md).
+The web UI works on a phone. When that stops being enough, there's **Inaba Yoke**: inaba as an app on iPhone, iPad and Mac. See [docs/YOKE.md](./docs/YOKE.md).
 
 ## Configure
 

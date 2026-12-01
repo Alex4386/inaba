@@ -60,7 +60,7 @@ struct TokensView: View {
             Button("Revoke Token", role: .destructive) { Task { await revoke(t) } }
         } message: { t in
             t.id == session.inaba?.tokenID
-                ? Text("yoke signs in with this token. Revoking it signs this device out.")
+                ? Text("Inaba Yoke signs in with this token. Revoking it signs this device out.")
                 : Text("Scripts using it will be refused.")
         }
         .problemAlert($problem)

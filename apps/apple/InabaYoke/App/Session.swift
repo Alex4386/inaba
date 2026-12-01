@@ -56,7 +56,7 @@ final class Session {
     func whyNot(server: String) async throws -> String? {
         let url = try Self.serverURL(server)
         guard let config = await config(server: server) else { return String(localized: "Can't reach that server.") }
-        guard await Inaba.signsInApps(server: url) else { return String(localized: "This server is too old for yoke. Update it first.") }
+        guard await Inaba.signsInApps(server: url) else { return String(localized: "This server is too old for Inaba Yoke. Update it first.") }
         if config.needsOnboarding { return String(localized: "This server has no account yet. Open the setup link in its log to create the first one.") }
         return nil
     }
@@ -66,7 +66,7 @@ final class Session {
     static var device: String {
         // On a Mac, UIDevice says iPad: yoke runs there as the iPad app does.
         let model = ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : UIDevice.current.model
-        return String(localized: "yoke on \(model), \(Date.now.formatted(date: .abbreviated, time: .omitted))")
+        return String(localized: "Inaba Yoke on \(model), \(Date.now.formatted(date: .abbreviated, time: .omitted))")
     }
 
     /// Signs out here at once, and revokes the token yoke made on the server, as far as it is reached.

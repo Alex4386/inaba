@@ -52,7 +52,7 @@ struct AccountView: View {
             } footer: {
                 footer
             }
-            Section("About yoke") {
+            Section("About Inaba Yoke") {
                 LabeledContent("Version") { Text(verbatim: Links.version) }
                 if !serverVersion.isEmpty { LabeledContent("Server Version") { Text(verbatim: serverVersion) } }
                 Link("Source Code", destination: URL(string: "https://github.com/Alex4386/inaba")!)

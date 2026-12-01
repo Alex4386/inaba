@@ -13,7 +13,7 @@ struct AddHostView: View {
     var body: some View {
         Form {
             Section {
-                Link(destination: Self.macApp) { Label("Download the inaba App", systemImage: "arrow.down.circle") }
+                Link(destination: Self.macApp) { Label("Download the Inaba App", systemImage: "arrow.down.circle") }
             } header: {
                 Text("On a Mac?")
             } footer: {

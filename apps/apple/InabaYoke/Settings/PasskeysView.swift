@@ -36,13 +36,13 @@ struct PasskeysView: View {
                 }
             } footer: {
                 if passkeys?.isEmpty == false {
-                    Text("Passkeys sign you in with your device's lock instead of a password. Add one in the web UI: yoke can make passkeys only for servers whose domain is associated with the app.")
+                    Text("Passkeys sign you in with your device's lock instead of a password. Add one in the web UI: Inaba Yoke can make passkeys only for servers whose domain is associated with the app.")
                 }
             }
         }
         .overlay {
             if let passkeys, passkeys.isEmpty {
-                ContentUnavailableView("No Passkeys", systemImage: "person.badge.key", description: Text("Add one in the web UI: yoke can make passkeys only for servers whose domain is associated with the app."))
+                ContentUnavailableView("No Passkeys", systemImage: "person.badge.key", description: Text("Add one in the web UI: Inaba Yoke can make passkeys only for servers whose domain is associated with the app."))
             }
         }
         .loading(passkeys, error: error, retry: load)

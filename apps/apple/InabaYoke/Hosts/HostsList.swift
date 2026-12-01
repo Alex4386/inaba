@@ -44,7 +44,7 @@ struct HostsList: View {
                 ContentUnavailableView {
                     Label("No Hosts", systemImage: "server.rack")
                 } description: {
-                    Text("Add a computer with the inaba app, or `inaba login` in a terminal.")
+                    Text("Add a computer with the Inaba app, or `inaba login` in a terminal.")
                 } actions: {
                     Button("Add Host") { adding = true }.buttonStyle(.borderedProminent)
                 }

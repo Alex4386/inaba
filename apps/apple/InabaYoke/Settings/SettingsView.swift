@@ -51,7 +51,7 @@ struct SettingsView: View {
                 }
                 .foregroundStyle(.primary)
                 Picker(selection: $agentLanguage) {
-                    Text("Same as yoke").tag("interface")
+                    Text("Same as Inaba Yoke").tag("interface")
                     Text("Whatever I Write In").tag("auto")
                     ForEach(AgentLanguage.languages, id: \.tag) { Text(verbatim: $0.name).tag($0.tag) }
                 } label: {
@@ -60,7 +60,7 @@ struct SettingsView: View {
             } header: {
                 Text("Language")
             } footer: {
-                Text("yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+                Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
             }
         }
         .navigationTitle("Settings")

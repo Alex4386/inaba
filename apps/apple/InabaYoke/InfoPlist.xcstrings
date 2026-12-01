@@ -7,25 +7,25 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "yoke는 입력한 inaba 서버가 로컬 네트워크에 있을 때 연결합니다."
+            "value": "Inaba Yoke는 입력한 inaba 서버가 로컬 네트워크에 있을 때 연결합니다."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "yokeは、入力したinabaサーバがローカルネットワーク上にあるときに接続します。"
+            "value": "Inaba Yokeは、入力したinabaサーバがローカルネットワーク上にあるときに接続します。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当你输入的 inaba 服务器位于本地网络时，yoke 会连接到它。"
+            "value": "当你输入的 inaba 服务器位于本地网络时，Inaba Yoke 会连接到它。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "當你輸入的 inaba 伺服器位於區域網路時，yoke 會連線到它。"
+            "value": "當你輸入的 inaba 伺服器位於區域網路時，Inaba Yoke 會連線到它。"
           }
         }
       }

@@ -54,7 +54,7 @@ struct SignInView: View {
                     .accessibilityLabel(busy ? Text("Signing In") : Text("Sign In"))
                 } footer: {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Your server's sign-in page opens. yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.")
+                        Text("Your server's sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.")
                         if !error.isEmpty {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                         }
@@ -88,7 +88,7 @@ struct SignInView: View {
                     .clipShape(.rect(cornerRadius: ProcessInfo.processInfo.isMacCatalystApp ? 0 : 18, style: .continuous))
                     .accessibilityHidden(true)
             }
-            Text("yoke connects to an inaba server you run yourself.")
+            Text("Inaba Yoke connects to an inaba server you run yourself.")
                 .font(.body)
                 .foregroundStyle(.primary)
             Link("Don't have a server? Set one up", destination: Links.setUp)

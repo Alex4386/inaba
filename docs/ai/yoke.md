@@ -5,6 +5,9 @@ date: the source comes first** (`apps/apple/InabaYoke`, `apps/apple/InabaKit`, a
 `proto/inaba`). If you find it wrong, or your change makes it wrong, fix it here. The page for
 people is [docs/YOKE.md](../YOKE.md).
 
+Its name is **Inaba Yoke** wherever a person sees it (Home Screen, App Store, its own text, docs
+for people); `yoke` is the short name in code, targets and these notes.
+
 Swift doesn't run on Android, so an Android yoke can't share the Swift code. What every yoke shares
 is the rules below, so they behave the same and nobody reverse-engineers the other one.
 
@@ -17,7 +20,7 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
   the server's own services at its address, a host's at `/hosts/{host_id}`.
 - **Credential**: one API token per device, sent as `Authorization: Bearer <secret>`, kept in the
   platform's safe (iOS: the Keychain). Never the password. It's named like
-  `yoke on iPhone, Dec 1, 2026` (`Session.device`), so it can be found and revoked under API tokens
+  `Inaba Yoke on iPhone, Dec 1, 2026` (`Session.device`), so it can be found and revoked under API tokens
   in the web UI. If the server stops knowing it (`unauthenticated`), the app signs out.
 - **Signing in**: always on the server's own sign-in page, the native app way (RFC 8252, with PKCE),
   so it offers whatever the server does (password and two-step, passkey, single sign-on) and the app
@@ -58,7 +61,7 @@ Already in the app:
 
 What's left, mostly not code:
 
-1. **Signing and TestFlight.** Every `v*` tag uploads yoke to TestFlight (the `testflight` job in
+1. **Signing and TestFlight.** Every `v*` tag uploads Inaba Yoke to TestFlight (the `testflight` job in
    [release.yml](../../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
@@ -74,8 +77,8 @@ What's left, mostly not code:
 2. **A demo server for the reviewer.** Public HTTPS, up for the whole review, a password account
    without two-step sign-in, a host that stays online, and a few threads to look at.
 3. **App Store Connect.** Privacy policy URL (that doc on GitHub), support URL (the issues),
-   screenshots for iPhone 6.9" and iPad 13" taken signed in to the demo server, and a Store name.
-   "yoke" alone is surely taken, so something like "yoke for inaba"; the home screen can still say yoke.
+   screenshots for iPhone 6.9" and iPad 13" taken signed in to the demo server, and the Store name,
+   Inaba Yoke, as the Home Screen says.
 4. **App Privacy: "Data Not Collected".** [docs/YOKE.md](../YOKE.md) says why. It stops being true
    the day the developer runs an inaba server people sign in to: a hosted one, or anything yoke
    talks to by default, crash reporting and analytics included. Then the labels have to say what
@@ -86,7 +89,7 @@ What's left, mostly not code:
    it, even though it only forwards sealed data. The policy does not mention it yet.
 5. **Review notes**, something like:
 
-   > yoke is a client for inaba, a self-hosted server that runs coding agents on the user's own
+   > Inaba Yoke is a client for inaba, a self-hosted server that runs coding agents on the user's own
    > computers (think Home Assistant or Nextcloud apps). Accounts belong to that server; the app
    > creates none. A server's admin may set up single sign-on with their own identity provider,
    > and that's what "Sign In with …" opens. It's not a social login the app offers.

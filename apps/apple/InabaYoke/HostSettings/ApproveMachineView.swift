@@ -53,7 +53,7 @@ struct ApproveMachineView: View {
                     .onSubmit { Task { await look() } }
                     .onChange(of: code) { _, c in if c.count > 9 { code = String(c.prefix(9)) } }
             } footer: {
-                Text("Enter the code the inaba app or inaba login shows on the machine.")
+                Text("Enter the code the Inaba app or inaba login shows on the machine.")
             }
             if !error.isEmpty { Section { Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.foregroundStyle(.red) } }
             Section {
@@ -124,7 +124,7 @@ struct ApproveMachineView: View {
                 Label("Sign-In Denied", systemImage: "hand.raised.fill")
             }
         } description: {
-            Text(host == nil ? "The machine was told no. Nothing was added." : "The machine is signed in. The inaba app connects by itself; from a terminal, run inaba connect.")
+            Text(host == nil ? "The machine was told no. Nothing was added." : "The machine is signed in. The Inaba app connects by itself; from a terminal, run inaba connect.")
         } actions: {
             Button(host == nil ? "Done" : "Open Host") {
                 onDone(host)
