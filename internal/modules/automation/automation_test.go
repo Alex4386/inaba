@@ -264,6 +264,22 @@ func TestAutomationOnADrivenThreadIsTheDrivers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the driver set one up: %v", err)
 	}
+	// Nor is one moved onto it: a change names the thread it will send into.
+	other, err := h.CreateThread(rpc.Trusted(context.Background()), &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bobs, err := client.CreateAutomation(as("bob", rpc.PermAutomations), &inabav1.Automation{Name: "b", Prompt: "y", ThreadId: other.Id})
+	if err != nil {
+		t.Fatalf("someone set one up on a thread no one drives: %v", err)
+	}
+	bobs.Automation.ThreadId = th.Id
+	if _, err := client.UpdateAutomation(as("bob", rpc.PermAutomations), bobs.Automation); !refused(err) {
+		t.Fatalf("someone else moved one onto the driven thread: %v", err)
+	}
+	if _, err := client.UpdateAutomation(as("alice", rpc.PermAutomations), made.Automation); err != nil {
+		t.Fatalf("the driver changed one: %v", err)
+	}
 	run := func(user, permissions string) error {
 		_, err := client.RunAutomation(as(user, permissions), &inabav1.RunAutomationRequest{Id: made.Automation.Id})
 		return err
