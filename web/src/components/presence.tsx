@@ -73,7 +73,7 @@ type Present = {
   take: (from: string) => Promise<Seat | undefined>;
   /** Gives up the seat this browser holds. */
   release: () => Promise<Seat | undefined>;
-  /** An administrator hands the seat, still held by from, to another browser on the thread. */
+  /** An administrator (or the owner, where Host.takesSeats) hands the seat, still held by from, to another browser on the thread. */
   give: (to: string, from: string) => Promise<Seat | undefined>;
   /** Asks again now rather than at the next beat. */
   refresh: () => void;

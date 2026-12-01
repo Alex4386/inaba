@@ -13,6 +13,7 @@ import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
 import { type CheckUpgradeResponse, CheckUpgradeResponseSchema, type SystemInfo, SystemService } from "@/gen/inaba/v1/host_pb";
 import type { Host } from "@/gen/inaba/v1/server_pb";
@@ -202,7 +203,7 @@ export function HostAbout({
       .then(() => void toast.success(t("hostAbout.restarted", { name: host.name })), showError);
   const file = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState<"name" | "look">();
-  const update = (change: { name?: string; icon?: string; image?: string }) => {
+  const update = (change: { name?: string; icon?: string; image?: string; ownerTakesSeats?: boolean }) => {
     setSaving(change.name ? "name" : "look");
     return hostsApi
       .updateHost({ id: host.id, ...change })
@@ -296,6 +297,12 @@ export function HostAbout({
             )}
           </div>
         </div>
+        {/* Only a personal host has an owner; the server lets its owner and administrators change this (canRename). */}
+        {!host.shared && (
+          <Row title={t("hostAbout.ownerTakesSeats")} description={t("hostAbout.ownerTakesSeatsHelp")}>
+            <Switch checked={host.ownerTakesSeats} aria-label={t("hostAbout.ownerTakesSeats")} disabled={!canRename || !!saving} onCheckedChange={(ownerTakesSeats) => void update({ ownerTakesSeats })} />
+          </Row>
+        )}
       </Card>
       <Card>
         <Row title={t("hostAbout.connection")} description={t(connection === "direct" ? "thread.directHelp" : connection === "relayed" ? "thread.relayedHelp" : host.online ? "hostAbout.onlineHelp" : "empty.offlineHelp")}>

@@ -32,7 +32,7 @@ final class HostWorkspace {
     private var reads = 0
 
     /// A thread's driver seat, as presence says: the host takes changes to the thread from its driver's account
-    /// (any of its tabs and apps) and administrators alone.
+    /// (any of its tabs and apps) and administrators alone (and the owner, where the host's settings let them).
     struct Seat: Equatable {
         let thread: String
         /// This window drives.
@@ -44,9 +44,9 @@ final class HostWorkspace {
         let driver: String
         /// Others are on the thread to take it, were it handed back.
         let watched: Bool
-        /// Whether this window may take it: a free seat or one's own is anyone's, another user's an administrator's.
-        /// A copy of mayTake in web/src/Thread.tsx; the server holds to the same rule.
-        func mayTake(admin: Bool) -> Bool { !byAnotherUser || admin }
+        /// Whether this window may take it: a free seat or one's own is anyone's, another user's only for those the
+        /// server says take seats (Host.takesSeats). A copy of mayTake in web/src/Thread.tsx; the server holds to the same rule.
+        func mayTake(takesSeats: Bool) -> Bool { !byAnotherUser || takesSeats }
     }
 
     /// What a heartbeat asks of the seat, as the web's presence does: to take it, hand it back, or (an administrator)

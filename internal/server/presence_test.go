@@ -8,9 +8,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
 )
@@ -364,5 +369,103 @@ func TestTerminalSeat(t *testing.T) {
 	code, _ := postJSON(t, c, srv.URL+"/v1/presence", tok, map[string]any{"clientId": "a", "hostId": host.ID, "terminalId": "x1", "threadId": "t1"})
 	if code != http.StatusBadRequest {
 		t.Fatalf("a terminal and a thread at once: %d", code)
+	}
+}
+
+// A personal host's owner takes someone else's seat, hands it on, and is told to the host as changing that thread,
+// only once the host's settings let them; its other members never do.
+func TestOwnerTakesSeats(t *testing.T) {
+	s, err := New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := s.Handler()
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	account := func(name string) (*store.User, string) {
+		u, _ := s.store.AddLocalUser(name, "pw", false, nil)
+		_, tok, _ := s.store.NewToken(store.KindAPI, u.ID, "t", 0)
+		return u, tok
+	}
+	alice, aliceTok := account("alice")
+	bob, bobTok := account("bob")
+	carol, carolTok := account("carol")
+	h, _, _ := s.store.AddHost("alice-mac", alice.ID)
+	_ = s.store.AddMember(h.ID, bob.ID)
+	_ = s.store.AddMember(h.ID, carol.ID)
+	as := func(tok, client string, body map[string]any) string {
+		t.Helper()
+		body["clientId"], body["hostId"], body["threadId"] = client, h.ID, "t1"
+		code, res := postJSON(t, &http.Client{}, srv.URL+"/v1/presence", tok, body)
+		if code != 200 {
+			t.Fatalf("heartbeat: %d %v", code, res)
+		}
+		d, _ := res["driver"].(string)
+		return d
+	}
+	ctxOf := func(u *store.User) context.Context {
+		return context.WithValue(context.Background(), ctxKey{}, &principal{user: u})
+	}
+	set := func(u *store.User, on bool) error {
+		_, err := s.UpdateHost(ctxOf(u), &inabav1.UpdateHostRequest{Id: h.ID, OwnerTakesSeats: &on})
+		return err
+	}
+	// Both: drive-any is what makes the host hold to it, takes_seats what the clients offer.
+	drivesAny := func(u *store.User) bool {
+		h, _ := s.store.Host(h.ID)
+		grant, told := slices.Contains(s.grantsOn(ctxOf(u), h, u), rpc.PermDriveAny), s.hostFor(ctxOf(u), h).TakesSeats
+		if grant != told {
+			t.Fatalf("%s: drive-any sent %v, takes_seats %v", u.Name, grant, told)
+		}
+		return grant
+	}
+
+	as(aliceTok, "a", map[string]any{})
+	if d := as(bobTok, "b", map[string]any{"take": true}); d != "b" {
+		t.Fatalf("bob on a free seat: %q", d)
+	}
+	// Off, as it starts: the owner is like anyone else.
+	if d := as(aliceTok, "a", map[string]any{"take": true, "from": "b"}); d != "b" {
+		t.Fatalf("the owner took bob's seat with the setting off: %q", d)
+	}
+	if drivesAny(alice) {
+		t.Error("the owner is told to the host as changing others' threads with the setting off")
+	}
+	if err := set(bob, true); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("a member turned the setting on: %v", err)
+	}
+	if err := set(alice, true); err != nil {
+		t.Fatal(err)
+	}
+	if !drivesAny(alice) {
+		t.Error("the owner is not told to the host as changing others' threads with the setting on")
+	}
+	if drivesAny(bob) || drivesAny(carol) {
+		t.Error("a member is told to the host as changing others' threads")
+	}
+	as(carolTok, "c", map[string]any{})
+	if d := as(aliceTok, "a", map[string]any{"giveTo": "c", "from": "b"}); d != "c" {
+		t.Fatalf("the owner handing bob's seat to carol: %q", d)
+	}
+	if d := as(aliceTok, "a", map[string]any{"take": true, "from": "c"}); d != "a" {
+		t.Fatalf("the owner taking carol's seat: %q", d)
+	}
+	if d := as(bobTok, "b", map[string]any{"take": true, "from": "a"}); d != "a" {
+		t.Fatalf("a member took the owner's seat: %q", d)
+	}
+	if err := set(alice, false); err != nil {
+		t.Fatal(err)
+	}
+	as(aliceTok, "a", map[string]any{"release": true})
+	as(bobTok, "b", map[string]any{"take": true})
+	if d := as(aliceTok, "a", map[string]any{"take": true, "from": "b"}); d != "b" || drivesAny(alice) {
+		t.Fatalf("the owner took bob's seat once the setting was off again: %q", d)
+	}
+	// A shared host has no owner to let in.
+	shared, _, _ := s.store.AddHost("shared", "")
+	root, _ := s.store.AddLocalUser("root", "pw", true, nil)
+	on := true
+	if _, err := s.UpdateHost(ctxOf(root), &inabav1.UpdateHostRequest{Id: shared.ID, OwnerTakesSeats: &on}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("set on a shared host: %v", err)
 	}
 }

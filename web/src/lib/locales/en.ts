@@ -78,6 +78,8 @@ export const en = {
   "hostAbout.nameHelp": "What everyone who can use this host sees.",
   "hostAbout.look": "Icon",
   "hostAbout.lookHelp": "How the host is shown in the switcher. The first follows its system.",
+  "hostAbout.ownerTakesSeats": "Owner can take over threads",
+  "hostAbout.ownerTakesSeatsHelp": "Lets the owner take control of a thread someone else is using, as administrators can. When off, whoever is using it keeps control until they hand it back.",
   "hostAbout.system": "Its system",
   "hostAbout.icon.server": "Server",
   "hostAbout.icon.laptop": "Laptop",

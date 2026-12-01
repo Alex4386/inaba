@@ -34,7 +34,8 @@ service that runs strangers' code. Everything below follows from that.
 - People on a host see each other's threads, and act on one no one is driving: answer an agent's
   question or permission prompt, stop a turn, send to the queue, take its driver seat. A thread
   someone drives is theirs to change until they let it go (or go quiet); others watch. Only an
-  administrator takes someone else's seat or changes their thread. The host enforces this on every
+  administrator takes someone else's seat or changes their thread, and a personal host's owner once
+  they allow it in the host's settings (off by default). The host enforces this on every
   call that changes a thread or acts in its folder, the relay's and direct connections' alike, from
   the seats the server tells it of; it checks the account, so one's own tabs and devices pass. Calls
   with no person behind them (webhooks, the agent's own tools, the machine's control socket) pass.
@@ -47,7 +48,9 @@ service that runs strangers' code. Everything below follows from that.
   agent, mid-turn. One person can get in another's way on a shared host; that is sharing, not a
   breach.
 - A host's owner, and the server's administrators, can do anything on any host they reach,
-  including other people's personal hosts. An administrator in stealth is not shown in presence.
+  including other people's personal hosts; the one exception is a thread someone else drives,
+  which its owner takes over only once the host's settings allow it (an administrator always may).
+  An administrator in stealth is not shown in presence.
 
 **Local and machine-to-machine trust**
 

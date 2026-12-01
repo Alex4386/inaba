@@ -7160,6 +7160,14 @@ components:
                     description: |-
                         The caller may rename, remove and restart it: its owner, an administrator, and on a
                          shared host those who may add shared hosts.
+                owner_takes_seats:
+                    type: boolean
+                    description: Its owner may take the driver seat of a thread someone else drives. See UpdateHostRequest.owner_takes_seats.
+                takes_seats:
+                    type: boolean
+                    description: |-
+                        The caller may take the driver seat of a thread someone else drives on it, and hand it to another: an
+                         administrator, and its owner where owner_takes_seats is on. Set where grants is.
         HostAccess:
             type: object
             properties:
@@ -9023,6 +9031,11 @@ components:
                 restricted:
                     type: boolean
                     description: Keeps a shared host to its members, instead of every account. For administrators.
+                owner_takes_seats:
+                    type: boolean
+                    description: |-
+                        Lets a personal host's owner take the driver seat of a thread someone else drives on it, and change that
+                         thread, as an administrator may. For its owner and administrators.
             description: Changes what is set; a field left out stays as it is.
         UpdateProfileRequest:
             type: object

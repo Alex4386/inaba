@@ -75,11 +75,17 @@ func (s *Server) grantsOn(ctx context.Context, h *store.Host, u *store.User) []s
 	if p := s.placeOf(ctx, h); p == placeOwner || p == placeAdmin || h.Owner == "" && slices.Contains(u.Granted(), store.PermSharedHosts) {
 		granted = append(granted, rpc.PermRestart)
 	}
-	// As an administrator alone takes the seat of a thread someone else drives (seat), so alone they change it.
-	if u.Admin {
+	// As whoever takes the seat of a thread someone else drives (seat), so they alone change it.
+	if takesSeats(h, u) {
 		granted = append(granted, rpc.PermDriveAny)
 	}
 	return granted
+}
+
+// takesSeats is whether u may take the seat of a thread someone else drives on h, and hand it on: an
+// administrator, and the host's owner where its settings let them.
+func takesSeats(h *store.Host, u *store.User) bool {
+	return u.Admin || h.OwnerTakesSeats && h.Owner != "" && h.Owner == u.ID
 }
 
 func (s *Server) hostGrants(ctx context.Context, h *store.Host, u *store.User) []string {
@@ -371,6 +377,7 @@ func (s *Server) hostFor(ctx context.Context, h *store.Host) *inabav1.Host {
 	}
 	m.Invited = h.Owner != "" && (m.Role == store.RoleMember || m.Role == store.RoleManager)
 	if p := currentUser(ctx); p != nil && p.user != nil {
+		m.TakesSeats = takesSeats(h, p.user)
 		granted := s.grantsOn(ctx, h, p.user)
 		for permission, name := range permissionNames {
 			if slices.Contains(granted, name) {

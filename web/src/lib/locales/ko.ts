@@ -80,6 +80,8 @@ export const ko: Record<MessageKey, string> = {
   "hostAbout.nameHelp": "이 호스트를 쓰는 모두에게 보이는 이름입니다.",
   "hostAbout.look": "아이콘",
   "hostAbout.lookHelp": "호스트 전환기에 보이는 모습입니다. 첫 번째는 시스템을 따릅니다.",
+  "hostAbout.ownerTakesSeats": "소유자의 제어권 가져오기 허용",
+  "hostAbout.ownerTakesSeatsHelp": "다른 사람이 사용 중인 스레드의 제어권을 관리자처럼 소유자가 가져올 수 있게 합니다. 끄면 사용 중인 사람이 넘겨줄 때까지 제어권이 유지됩니다.",
   "hostAbout.system": "시스템 따라가기",
   "hostAbout.icon.server": "서버",
   "hostAbout.icon.laptop": "노트북",

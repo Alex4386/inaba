@@ -78,6 +78,8 @@ export const ja: Record<MessageKey, string> = {
   "hostAbout.nameHelp": "このホストを使う全員に表示される名前です。",
   "hostAbout.look": "アイコン",
   "hostAbout.lookHelp": "ホスト切り替えでの表示です。最初のものはシステムに合わせます。",
+  "hostAbout.ownerTakesSeats": "オーナーによる操作権の引き継ぎ",
+  "hostAbout.ownerTakesSeatsHelp": "ほかの人が使用中のスレッドの操作権を、管理者と同じようにオーナーが引き継げるようにします。オフのときは、使用中の人が返すまで操作権は移りません。",
   "hostAbout.system": "システムに合わせる",
   "hostAbout.icon.server": "サーバー",
   "hostAbout.icon.laptop": "ノートPC",

@@ -181,7 +181,10 @@ type Host struct {
 	// Restricted keeps a shared host to its members; a personal host always is. Hosts from
 	// before the column existed have it NULL, which reads as open.
 	Restricted bool `gorm:"default:false"`
-	CreatedAt  time.Time
+	// OwnerTakesSeats lets a personal host's owner take the seat of a thread someone else drives on it, as an
+	// administrator may. Off by default: the owner shares the host and leaves others' work to them.
+	OwnerTakesSeats bool `gorm:"default:false"`
+	CreatedAt       time.Time
 }
 
 // Member roles on a host: a member works in its projects; a manager also looks after its settings.

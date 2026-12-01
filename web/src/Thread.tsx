@@ -121,7 +121,7 @@ export function ThreadView({
   onOpen,
   onProject,
   modules,
-  admin = false,
+  takesSeats = false,
   stealth = false,
 }: {
   link: HostLink;
@@ -135,8 +135,9 @@ export function ThreadView({
   onProject?: (project: Project) => void;
   /** The host's modules that are on, whose parts the thread shows. */
   modules: Set<string>;
-  /** An administrator may take the driver seat from anyone, and hand it to anyone. */
-  admin?: boolean;
+  /** May take the driver seat from anyone, and hand it to anyone: an administrator, or the host's owner where its
+   * settings let them (Host.takesSeats). */
+  takesSeats?: boolean;
   /** An administrator in stealth mode: never takes a free seat by itself. */
   stealth?: boolean;
 }) {
@@ -586,8 +587,8 @@ export function ThreadView({
   const changesTab = allTabs(docks).find((tab) => surfaceOf(tab) === "changes");
   const here = people.filter((p) => p.threadId === threadId);
   const other = !!driver && !driving && heldByOther(driver, clients, here);
-  // A free seat is anyone's; one's own other tab hands over; someone else's only an administrator takes.
-  const mayTake = !driver || !other || admin;
+  // A free seat is anyone's; one's own other tab hands over; someone else's only takesSeats takes.
+  const mayTake = !driver || !other || takesSeats;
   const busy = thread.status !== ThreadStatus.IDLE;
   // An agent can move between its structured view and its own terminal; a plain terminal cannot.
   const canSwitch = provider?.structured && provider.terminal;
@@ -796,7 +797,7 @@ export function ThreadView({
                     {t("drive.release")}
                   </DropdownMenuItem>
                 )}
-                {admin && here.length > 0 && (
+                {takesSeats && here.length > 0 && (
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger openOnHover={false}>
                       <UsersIcon />

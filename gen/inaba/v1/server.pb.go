@@ -2759,7 +2759,12 @@ type Host struct {
 	Grants []Permission `protobuf:"varint,17,rep,packed,name=grants,proto3,enum=inaba.v1.Permission" json:"grants,omitempty"`
 	// The caller may rename, remove and restart it: its owner, an administrator, and on a
 	// shared host those who may add shared hosts.
-	Removable     bool `protobuf:"varint,18,opt,name=removable,proto3" json:"removable,omitempty"`
+	Removable bool `protobuf:"varint,18,opt,name=removable,proto3" json:"removable,omitempty"`
+	// Its owner may take the driver seat of a thread someone else drives. See UpdateHostRequest.owner_takes_seats.
+	OwnerTakesSeats bool `protobuf:"varint,19,opt,name=owner_takes_seats,json=ownerTakesSeats,proto3" json:"owner_takes_seats,omitempty"`
+	// The caller may take the driver seat of a thread someone else drives on it, and hand it to another: an
+	// administrator, and its owner where owner_takes_seats is on. Set where grants is.
+	TakesSeats    bool `protobuf:"varint,20,opt,name=takes_seats,json=takesSeats,proto3" json:"takes_seats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2916,6 +2921,20 @@ func (x *Host) GetGrants() []Permission {
 func (x *Host) GetRemovable() bool {
 	if x != nil {
 		return x.Removable
+	}
+	return false
+}
+
+func (x *Host) GetOwnerTakesSeats() bool {
+	if x != nil {
+		return x.OwnerTakesSeats
+	}
+	return false
+}
+
+func (x *Host) GetTakesSeats() bool {
+	if x != nil {
+		return x.TakesSeats
 	}
 	return false
 }
@@ -3905,9 +3924,12 @@ type UpdateHostRequest struct {
 	// image of at most 256 KiB; empty removes it.
 	Image *string `protobuf:"bytes,4,opt,name=image,proto3,oneof" json:"image,omitempty"`
 	// Keeps a shared host to its members, instead of every account. For administrators.
-	Restricted    *bool `protobuf:"varint,5,opt,name=restricted,proto3,oneof" json:"restricted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Restricted *bool `protobuf:"varint,5,opt,name=restricted,proto3,oneof" json:"restricted,omitempty"`
+	// Lets a personal host's owner take the driver seat of a thread someone else drives on it, and change that
+	// thread, as an administrator may. For its owner and administrators.
+	OwnerTakesSeats *bool `protobuf:"varint,6,opt,name=owner_takes_seats,json=ownerTakesSeats,proto3,oneof" json:"owner_takes_seats,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UpdateHostRequest) Reset() {
@@ -3971,6 +3993,13 @@ func (x *UpdateHostRequest) GetImage() string {
 func (x *UpdateHostRequest) GetRestricted() bool {
 	if x != nil && x.Restricted != nil {
 		return *x.Restricted
+	}
+	return false
+}
+
+func (x *UpdateHostRequest) GetOwnerTakesSeats() bool {
+	if x != nil && x.OwnerTakesSeats != nil {
+		return *x.OwnerTakesSeats
 	}
 	return false
 }
@@ -7489,7 +7518,7 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\x18RefreshHostTokenResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9e\x04\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xeb\x04\n" +
 	"\x04Host\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -7513,7 +7542,10 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\tlast_seen\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x12,\n" +
 	"\x06system\x18\x10 \x01(\v2\x14.inaba.v1.SystemInfoR\x06system\x12,\n" +
 	"\x06grants\x18\x11 \x03(\x0e2\x14.inaba.v1.PermissionR\x06grants\x12\x1c\n" +
-	"\tremovable\x18\x12 \x01(\bR\tremovable\"Z\n" +
+	"\tremovable\x18\x12 \x01(\bR\tremovable\x12*\n" +
+	"\x11owner_takes_seats\x18\x13 \x01(\bR\x0fownerTakesSeats\x12\x1f\n" +
+	"\vtakes_seats\x18\x14 \x01(\bR\n" +
+	"takesSeats\"Z\n" +
 	"\x17CreateHostInviteRequest\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x12\n" +
@@ -7575,7 +7607,7 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"\x1a\n" +
 	"\x18RemoveHostMemberResponse\"\x17\n" +
-	"\x15SetHostMemberResponse\"\xc0\x01\n" +
+	"\x15SetHostMemberResponse\"\x87\x02\n" +
 	"\x11UpdateHostRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x17\n" +
@@ -7583,11 +7615,13 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\x05image\x18\x04 \x01(\tH\x02R\x05image\x88\x01\x01\x12#\n" +
 	"\n" +
 	"restricted\x18\x05 \x01(\bH\x03R\n" +
-	"restricted\x88\x01\x01B\a\n" +
+	"restricted\x88\x01\x01\x12/\n" +
+	"\x11owner_takes_seats\x18\x06 \x01(\bH\x04R\x0fownerTakesSeats\x88\x01\x01B\a\n" +
 	"\x05_nameB\a\n" +
 	"\x05_iconB\b\n" +
 	"\x06_imageB\r\n" +
-	"\v_restricted\"?\n" +
+	"\v_restrictedB\x14\n" +
+	"\x12_owner_takes_seats\"?\n" +
 	"\x11CreateHostRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06shared\x18\x02 \x01(\bR\x06shared\"P\n" +

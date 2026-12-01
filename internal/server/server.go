@@ -611,7 +611,7 @@ func (s *Server) hostMessage(h *store.Host) *inabav1.Host {
 	s.mu.Lock()
 	_, online := s.links[h.ID]
 	s.mu.Unlock()
-	m := &inabav1.Host{Id: h.ID, Name: h.Name, Online: online, CreatedAt: timestamppb.New(h.CreatedAt), Shared: h.Owner == "", Os: h.OS, Arch: h.Arch, Icon: h.Icon, Image: h.Image}
+	m := &inabav1.Host{Id: h.ID, Name: h.Name, Online: online, CreatedAt: timestamppb.New(h.CreatedAt), Shared: h.Owner == "", Os: h.OS, Arch: h.Arch, Icon: h.Icon, Image: h.Image, OwnerTakesSeats: h.OwnerTakesSeats}
 	if h.LastSeen != nil {
 		m.LastSeen = timestamppb.New(*h.LastSeen)
 	}
@@ -759,7 +759,7 @@ func (s *Server) UpdateHost(ctx context.Context, req *inabav1.UpdateHostRequest)
 		changes["image"] = *req.Image
 	}
 	find := s.manageable
-	if req.Name != nil || req.Restricted != nil {
+	if req.Name != nil || req.Restricted != nil || req.OwnerTakesSeats != nil {
 		find = s.removable
 	}
 	h, err := find(ctx, req.Id)
@@ -774,6 +774,13 @@ func (s *Server) UpdateHost(ctx context.Context, req *inabav1.UpdateHostRequest)
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a personal host is kept to its members already")
 		}
 		changes["restricted"] = *req.Restricted
+	}
+	if req.OwnerTakesSeats != nil {
+		// A shared host has no owner to let in; removable already keeps it to the owner and administrators.
+		if h.Owner == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "only a personal host has an owner to take seats")
+		}
+		changes["owner_takes_seats"] = *req.OwnerTakesSeats
 	}
 	if len(changes) > 0 {
 		if err := s.store.UpdateHost(h.ID, changes); err != nil {

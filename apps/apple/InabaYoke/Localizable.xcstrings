@@ -13067,6 +13067,34 @@
         }
       }
     },
+    "Lets the owner take control of a thread someone else is using, as administrators can. When off, whoever is using it keeps control until they hand it back.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの人が使用中のスレッドの操作権を、管理者と同じように所有者が引き継げるようにします。オフのときは、使用中の人が返すまで操作権は移りません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 사람이 사용 중인 스레드의 제어권을 관리자처럼 소유자가 가져올 수 있게 합니다. 끄면 사용 중인 사람이 넘겨줄 때까지 제어권이 유지됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让所有者像管理员一样接管他人正在使用的线程。关闭时，控制权保留在使用者手中，直到对方交还。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓擁有者像管理員一樣接手他人正在使用的執行緒。關閉時，控制權會保留在使用者手中，直到對方交還。"
+          }
+        }
+      }
+    },
     "License": {
       "localizations": {
         "ja": {
@@ -17767,6 +17795,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "擁有者"
+          }
+        }
+      }
+    },
+    "Owner Can Take Over Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有者による操作権の引き継ぎ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소유자의 제어권 가져오기 허용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许所有者接管线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許擁有者接手執行緒"
           }
         }
       }

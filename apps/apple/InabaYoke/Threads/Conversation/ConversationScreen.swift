@@ -240,7 +240,7 @@ struct ConversationScreen: View {
     }
 
     /// Who drives the thread instead, and the way in when there is one: a free seat, or one's own other tab or app;
-    /// another user's, only for an administrator.
+    /// another user's, only for an administrator (or the owner, where the host's settings let them).
     private func watchingBanner(_ seat: HostWorkspace.Seat) -> some View {
         HStack {
             Label {
@@ -250,7 +250,8 @@ struct ConversationScreen: View {
             }
             .font(.footnote)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if seat.mayTake(admin: session.user?.admin ?? false) {
+            // Or admin: a server older than takes_seats leaves it false, yet still lets administrators.
+            if seat.mayTake(takesSeats: conversation.host.takesSeats || session.user?.admin == true) {
                 // Bordered, not glass: it sits on the banner's own glass.
                 Button(seat.taken ? "Take Over" : "Take Control") {
                     Task {

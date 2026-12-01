@@ -657,7 +657,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
             />
           </>
         ) : link && threadId ? (
-          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} admin={user.admin} stealth={user.admin && user.stealth} />
+          <ThreadView key={threadId} link={link} host={host} threadId={threadId} onEnded={() => home()} onOpen={openThread} onProject={(p) => navigate(paths.projectThreads(shownHost, p.id))} modules={modulesOn} takesSeats={host?.takesSeats || user.admin} stealth={user.admin && user.stealth} />
         ) : (
           <>
             <Head title={pageTitle(host?.name)} />

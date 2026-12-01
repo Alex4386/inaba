@@ -78,6 +78,8 @@ export const zhHant: Record<MessageKey, string> = {
   "hostAbout.nameHelp": "所有能使用此主機的人看到的名稱。",
   "hostAbout.look": "圖示",
   "hostAbout.lookHelp": "主機在切換器中的樣子。第一個會跟隨其系統。",
+  "hostAbout.ownerTakesSeats": "允許擁有者接手對話",
+  "hostAbout.ownerTakesSeatsHelp": "讓擁有者像管理員一樣接手他人正在使用的對話。關閉時，控制權會保留在使用者手中，直到對方交還。",
   "hostAbout.system": "跟隨系統",
   "hostAbout.icon.server": "伺服器",
   "hostAbout.icon.laptop": "筆電",

@@ -44,6 +44,15 @@ struct HostAboutView: View {
                 Text("How the host is shown in the hosts list. The first follows its system.")
             }
             .disabled(saving)
+            // Only a personal host has an owner; the server lets its owner and administrators change this (removable).
+            if !host.shared {
+                Section {
+                    Toggle("Owner Can Take Over Threads", isOn: Binding(get: { host.ownerTakesSeats }, set: { on in Task { await update { $0.ownerTakesSeats = on } } }))
+                        .disabled(!host.removable || saving)
+                } footer: {
+                    Text("Lets the owner take control of a thread someone else is using, as administrators can. When off, whoever is using it keeps control until they hand it back.")
+                }
+            }
             Section {
                 LabeledContent("Connection") { Text(host.online ? "Online" : "Offline") }
                 LabeledContent("Version") { Text(verbatim: info?.inabaVersion ?? (host.system.inabaVersion.isEmpty ? "—" : host.system.inabaVersion)) }
@@ -177,7 +186,7 @@ struct HostAboutView: View {
         do {
             let updated = try await inaba.hosts.updateHost(request: req).value()
             // The answer is the host as anyone sees it; the caller's own place on it stays.
-            (host.name, host.icon, host.image) = (updated.name, updated.icon, updated.image)
+            (host.name, host.icon, host.image, host.ownerTakesSeats) = (updated.name, updated.icon, updated.image, updated.ownerTakesSeats)
             name = host.name
             onChanged()
         } catch {

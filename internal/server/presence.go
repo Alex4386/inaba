@@ -49,10 +49,13 @@ func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (
 		return nil, connect.NewError(connect.CodeInvalidArgument, "from is a client id of at most 64 characters")
 	}
 	// Only a host the caller can use: someone else's personal host shows no one, and takes no one.
+	takes := p.user.Admin
 	if req.HostId != "" {
-		if _, err := s.reachable(ctx, req.HostId); err != nil {
+		h, err := s.reachable(ctx, req.HostId)
+		if err != nil {
 			return nil, err
 		}
+		takes = takesSeats(h, p.user)
 	}
 	now := time.Now()
 	key := p.user.ID + "/" + req.ClientId
@@ -74,7 +77,7 @@ func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (
 		return res, nil
 	}
 	if req.ThreadId != "" || req.TerminalId != "" {
-		res.Driver = s.seat(req, p.user.ID, p.user.Admin, now)
+		res.Driver = s.seat(req, p.user.ID, takes, now)
 	}
 	// One entry per person and place, however many browser tabs show it.
 	seen := map[[4]string]*inabav1.Presence{}
@@ -116,9 +119,9 @@ func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (
 
 // seat settles who drives the heartbeat's thread, or host terminal, and says who it is. A holder no longer on
 // the thread, having gone elsewhere or gone quiet, lets it go. Called with s.mu held, after
-// the caller's own presence is recorded.
+// the caller's own presence is recorded. takes is whether the caller takes others' seats (takesSeats).
 // shortcut: seats of threads no one comes back to stay in memory; a handful of strings each, until the server restarts.
-func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, now time.Time) string {
+func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, takes bool, now time.Time) string {
 	if s.seats == nil {
 		s.seats = map[string]string{}
 	}
@@ -157,13 +160,14 @@ func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, 
 	if holder != "" {
 		held = s.present[holder]
 	}
-	// From oneself in another tab, or by an administrator; someone else hands it over by releasing it.
-	mayTake := held == nil || held.userID == userID || admin
+	// From oneself in another tab, or by an administrator (or an owner let to); someone else hands it over by
+	// releasing it.
+	mayTake := held == nil || held.userID == userID || takes
 	if req.Take && mayTake && (held == nil || held.clientID == req.From || holder == me) {
 		holder, held = me, s.present[me]
 		s.seats[k] = holder
 	}
-	if req.GiveTo != "" && admin && held != nil && held.clientID == req.From {
+	if req.GiveTo != "" && takes && held != nil && held.clientID == req.From {
 		for key, v := range s.present {
 			if v.clientID == req.GiveTo && here(v) && (req.TerminalId == "" || v.userID == userID) {
 				holder, held = key, v

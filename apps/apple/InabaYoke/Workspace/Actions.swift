@@ -95,7 +95,8 @@ struct ThreadMenu: View {
                         Button("Hand Back Control", systemImage: "hand.raised") { Task { await workspace.askSeat(.release) } }
                     }
                     let here = workspace.people.filter { $0.threadID == thread.id && !$0.clients.isEmpty }
-                    if session.user?.admin == true, !here.isEmpty {
+                    // Or admin: a server older than takes_seats leaves it false, yet still lets administrators.
+                    if conversation.host.takesSeats || session.user?.admin == true, !here.isEmpty {
                         Menu("Give Control To", systemImage: "person.2") {
                             ForEach(here, id: \.userID) { p in
                                 Button(p.name) { Task { await workspace.askSeat(.give(to: p.clients[0])) } }

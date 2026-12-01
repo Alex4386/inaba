@@ -1118,6 +1118,19 @@ public struct Inaba_V1_Host: @unchecked Sendable {
     set {_uniqueStorage()._removable = newValue}
   }
 
+  /// Its owner may take the driver seat of a thread someone else drives. See UpdateHostRequest.owner_takes_seats.
+  public var ownerTakesSeats: Bool {
+    get {return _storage._ownerTakesSeats}
+    set {_uniqueStorage()._ownerTakesSeats = newValue}
+  }
+
+  /// The caller may take the driver seat of a thread someone else drives on it, and hand it to another: an
+  /// administrator, and its owner where owner_takes_seats is on. Set where grants is.
+  public var takesSeats: Bool {
+    get {return _storage._takesSeats}
+    set {_uniqueStorage()._takesSeats = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1478,6 +1491,17 @@ public struct Inaba_V1_UpdateHostRequest: Sendable {
   /// Clears the value of `restricted`. Subsequent reads from it will return its default value.
   public mutating func clearRestricted() {self._restricted = nil}
 
+  /// Lets a personal host's owner take the driver seat of a thread someone else drives on it, and change that
+  /// thread, as an administrator may. For its owner and administrators.
+  public var ownerTakesSeats: Bool {
+    get {return _ownerTakesSeats ?? false}
+    set {_ownerTakesSeats = newValue}
+  }
+  /// Returns true if `ownerTakesSeats` has been explicitly set.
+  public var hasOwnerTakesSeats: Bool {return self._ownerTakesSeats != nil}
+  /// Clears the value of `ownerTakesSeats`. Subsequent reads from it will return its default value.
+  public mutating func clearOwnerTakesSeats() {self._ownerTakesSeats = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1486,6 +1510,7 @@ public struct Inaba_V1_UpdateHostRequest: Sendable {
   fileprivate var _icon: String? = nil
   fileprivate var _image: String? = nil
   fileprivate var _restricted: Bool? = nil
+  fileprivate var _ownerTakesSeats: Bool? = nil
 }
 
 public struct Inaba_V1_CreateHostRequest: Sendable {
@@ -4242,7 +4267,7 @@ extension Inaba_V1_RefreshHostTokenResponse: SwiftProtobuf.Message, SwiftProtobu
 
 extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Host"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}online\0\u{3}created_at\0\u{1}shared\0\u{1}os\0\u{1}arch\0\u{1}icon\0\u{1}image\0\u{1}invited\0\u{3}owner_name\0\u{1}role\0\u{1}restricted\0\u{3}owner_id\0\u{3}last_seen\0\u{1}system\0\u{1}grants\0\u{1}removable\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}online\0\u{3}created_at\0\u{1}shared\0\u{1}os\0\u{1}arch\0\u{1}icon\0\u{1}image\0\u{1}invited\0\u{3}owner_name\0\u{1}role\0\u{1}restricted\0\u{3}owner_id\0\u{3}last_seen\0\u{1}system\0\u{1}grants\0\u{1}removable\0\u{3}owner_takes_seats\0\u{3}takes_seats\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -4263,6 +4288,8 @@ extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     var _system: Inaba_V1_SystemInfo? = nil
     var _grants: [Inaba_V1_Permission] = []
     var _removable: Bool = false
+    var _ownerTakesSeats: Bool = false
+    var _takesSeats: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4291,6 +4318,8 @@ extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       _system = source._system
       _grants = source._grants
       _removable = source._removable
+      _ownerTakesSeats = source._ownerTakesSeats
+      _takesSeats = source._takesSeats
     }
   }
 
@@ -4327,6 +4356,8 @@ extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         case 16: try { try decoder.decodeSingularMessageField(value: &_storage._system) }()
         case 17: try { try decoder.decodeRepeatedEnumField(value: &_storage._grants) }()
         case 18: try { try decoder.decodeSingularBoolField(value: &_storage._removable) }()
+        case 19: try { try decoder.decodeSingularBoolField(value: &_storage._ownerTakesSeats) }()
+        case 20: try { try decoder.decodeSingularBoolField(value: &_storage._takesSeats) }()
         default: break
         }
       }
@@ -4393,6 +4424,12 @@ extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       if _storage._removable != false {
         try visitor.visitSingularBoolField(value: _storage._removable, fieldNumber: 18)
       }
+      if _storage._ownerTakesSeats != false {
+        try visitor.visitSingularBoolField(value: _storage._ownerTakesSeats, fieldNumber: 19)
+      }
+      if _storage._takesSeats != false {
+        try visitor.visitSingularBoolField(value: _storage._takesSeats, fieldNumber: 20)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4420,6 +4457,8 @@ extension Inaba_V1_Host: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         if _storage._system != rhs_storage._system {return false}
         if _storage._grants != rhs_storage._grants {return false}
         if _storage._removable != rhs_storage._removable {return false}
+        if _storage._ownerTakesSeats != rhs_storage._ownerTakesSeats {return false}
+        if _storage._takesSeats != rhs_storage._takesSeats {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -5069,7 +5108,7 @@ extension Inaba_V1_SetHostMemberResponse: SwiftProtobuf.Message, SwiftProtobuf._
 
 extension Inaba_V1_UpdateHostRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpdateHostRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}icon\0\u{1}image\0\u{1}restricted\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}icon\0\u{1}image\0\u{1}restricted\0\u{3}owner_takes_seats\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5082,6 +5121,7 @@ extension Inaba_V1_UpdateHostRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 3: try { try decoder.decodeSingularStringField(value: &self._icon) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self._image) }()
       case 5: try { try decoder.decodeSingularBoolField(value: &self._restricted) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self._ownerTakesSeats) }()
       default: break
       }
     }
@@ -5107,6 +5147,9 @@ extension Inaba_V1_UpdateHostRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     try { if let v = self._restricted {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 5)
     } }()
+    try { if let v = self._ownerTakesSeats {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5116,6 +5159,7 @@ extension Inaba_V1_UpdateHostRequest: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs._icon != rhs._icon {return false}
     if lhs._image != rhs._image {return false}
     if lhs._restricted != rhs._restricted {return false}
+    if lhs._ownerTakesSeats != rhs._ownerTakesSeats {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
