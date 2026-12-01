@@ -131,7 +131,8 @@ struct ConversationScreen: View {
             }
         } else {
             Transcript()
-                .bottomBar { Composer() }
+                // Not while finding: the search field takes the bottom, and the composer would sit over it.
+                .bottomBar { if !finding { Composer() } }
         }
     }
 
