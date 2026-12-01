@@ -37,7 +37,24 @@ service FileService {
       body: "*"
     };
   }
+  // Makes an empty file, or a folder, in the thread's folder, with any folders missing
+  // on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+  rpc CreateFile(CreateFileRequest) returns (CreateFileResponse) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/tree"
+      body: "*"
+    };
+  }
 }
+
+message CreateFileRequest {
+  string thread_id = 1;
+  // Relative to the thread's folder; it may name folders to make on the way, as a/b.
+  string path = 2;
+  // A folder rather than a file.
+  bool folder = 3;
+}
+message CreateFileResponse {}
 
 message WriteFileRequest {
   string thread_id = 1;

@@ -14,7 +14,51 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/files.proto.
  */
 export const file_inaba_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9maWxlcy5wcm90bxIIaW5hYmEudjEiVwoQV3JpdGVGaWxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRkYXRhGAMgASgMEhQKDGJhc2VfdmVyc2lvbhgEIAEoCSIkChFXcml0ZUZpbGVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJIjYKElNlYXJjaEZpbGVzUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDQoFcXVlcnkYAiABKAkiJAoTU2VhcmNoRmlsZXNSZXNwb25zZRINCgVwYXRocxgBIAMoCSJvChBHcmVwRmlsZXNSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCRIWCg5jYXNlX3NlbnNpdGl2ZRgDIAEoCBISCgp3aG9sZV93b3JkGAQgASgIEg0KBXJlZ2V4GAUgASgIIsUBChFHcmVwRmlsZXNSZXNwb25zZRIyCgdtYXRjaGVzGAEgAygLMiEuaW5hYmEudjEuR3JlcEZpbGVzUmVzcG9uc2UuTWF0Y2gSEQoJdHJ1bmNhdGVkGAIgASgIGmkKBU1hdGNoEgwKBHBhdGgYASABKAkSDAoEbGluZRgCIAEoDRIOCgZjb2x1bW4YAyABKA0SDAoEdGV4dBgEIAEoCRITCgttYXRjaF9zdGFydBgFIAEoDRIRCgltYXRjaF9lbmQYBiABKA0iNAoRTGlzdEZvbGRlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkifgoSTGlzdEZvbGRlclJlc3BvbnNlEjMKB2VudHJpZXMYASADKAsyIi5pbmFiYS52MS5MaXN0Rm9sZGVyUmVzcG9uc2UuRW50cnkaMwoFRW50cnkSDAoEbmFtZRgBIAEoCRIOCgZmb2xkZXIYAiABKAgSDAoEc2l6ZRgDIAEoBCIyCg9SZWFkRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkiZQoQUmVhZEZpbGVSZXNwb25zZRIMCgRkYXRhGAEgASgMEhEKCW1pbWVfdHlwZRgCIAEoCRIMCgRzaXplGAMgASgEEhEKCXRydW5jYXRlZBgEIAEoCBIPCgd2ZXJzaW9uGAUgASgJMrMECgtGaWxlU2VydmljZRJxCgtTZWFyY2hGaWxlcxIcLmluYWJhLnYxLlNlYXJjaEZpbGVzUmVxdWVzdBodLmluYWJhLnYxLlNlYXJjaEZpbGVzUmVzcG9uc2UiJYLT5JMCHxIdL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZXMSagoJR3JlcEZpbGVzEhouaW5hYmEudjEuR3JlcEZpbGVzUmVxdWVzdBobLmluYWJhLnYxLkdyZXBGaWxlc1Jlc3BvbnNlIiSC0+STAh4SHC92MS90aHJlYWRzL3t0aHJlYWRfaWR9L2dyZXASbQoKTGlzdEZvbGRlchIbLmluYWJhLnYxLkxpc3RGb2xkZXJSZXF1ZXN0GhwuaW5hYmEudjEuTGlzdEZvbGRlclJlc3BvbnNlIiSC0+STAh4SHC92MS90aHJlYWRzL3t0aHJlYWRfaWR9L3RyZWUSZwoIUmVhZEZpbGUSGS5pbmFiYS52MS5SZWFkRmlsZVJlcXVlc3QaGi5pbmFiYS52MS5SZWFkRmlsZVJlc3BvbnNlIiSC0+STAh4SHC92MS90aHJlYWRzL3t0aHJlYWRfaWR9L2ZpbGUSbQoJV3JpdGVGaWxlEhouaW5hYmEudjEuV3JpdGVGaWxlUmVxdWVzdBobLmluYWJhLnYxLldyaXRlRmlsZVJlc3BvbnNlIieC0+STAiE6ASoaHC92MS90aHJlYWRzL3t0aHJlYWRfaWR9L2ZpbGVCiwEKDGNvbS5pbmFiYS52MUIKRmlsZXNQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations]);
+  fileDesc("ChRpbmFiYS92MS9maWxlcy5wcm90bxIIaW5hYmEudjEiRAoRQ3JlYXRlRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDgoGZm9sZGVyGAMgASgIIhQKEkNyZWF0ZUZpbGVSZXNwb25zZSJXChBXcml0ZUZpbGVSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEgwKBGRhdGEYAyABKAwSFAoMYmFzZV92ZXJzaW9uGAQgASgJIiQKEVdyaXRlRmlsZVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkiNgoSU2VhcmNoRmlsZXNSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCSIkChNTZWFyY2hGaWxlc1Jlc3BvbnNlEg0KBXBhdGhzGAEgAygJIm8KEEdyZXBGaWxlc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg0KBXF1ZXJ5GAIgASgJEhYKDmNhc2Vfc2Vuc2l0aXZlGAMgASgIEhIKCndob2xlX3dvcmQYBCABKAgSDQoFcmVnZXgYBSABKAgixQEKEUdyZXBGaWxlc1Jlc3BvbnNlEjIKB21hdGNoZXMYASADKAsyIS5pbmFiYS52MS5HcmVwRmlsZXNSZXNwb25zZS5NYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgaaQoFTWF0Y2gSDAoEcGF0aBgBIAEoCRIMCgRsaW5lGAIgASgNEg4KBmNvbHVtbhgDIAEoDRIMCgR0ZXh0GAQgASgJEhMKC21hdGNoX3N0YXJ0GAUgASgNEhEKCW1hdGNoX2VuZBgGIAEoDSI0ChFMaXN0Rm9sZGVyUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJ+ChJMaXN0Rm9sZGVyUmVzcG9uc2USMwoHZW50cmllcxgBIAMoCzIiLmluYWJhLnYxLkxpc3RGb2xkZXJSZXNwb25zZS5FbnRyeRozCgVFbnRyeRIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCBIMCgRzaXplGAMgASgEIjIKD1JlYWRGaWxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJlChBSZWFkRmlsZVJlc3BvbnNlEgwKBGRhdGEYASABKAwSEQoJbWltZV90eXBlGAIgASgJEgwKBHNpemUYAyABKAQSEQoJdHJ1bmNhdGVkGAQgASgIEg8KB3ZlcnNpb24YBSABKAkypQUKC0ZpbGVTZXJ2aWNlEnEKC1NlYXJjaEZpbGVzEhwuaW5hYmEudjEuU2VhcmNoRmlsZXNSZXF1ZXN0Gh0uaW5hYmEudjEuU2VhcmNoRmlsZXNSZXNwb25zZSIlgtPkkwIfEh0vdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9maWxlcxJqCglHcmVwRmlsZXMSGi5pbmFiYS52MS5HcmVwRmlsZXNSZXF1ZXN0GhsuaW5hYmEudjEuR3JlcEZpbGVzUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZ3JlcBJtCgpMaXN0Rm9sZGVyEhsuaW5hYmEudjEuTGlzdEZvbGRlclJlcXVlc3QaHC5pbmFiYS52MS5MaXN0Rm9sZGVyUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZRJnCghSZWFkRmlsZRIZLmluYWJhLnYxLlJlYWRGaWxlUmVxdWVzdBoaLmluYWJhLnYxLlJlYWRGaWxlUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZRJtCglXcml0ZUZpbGUSGi5pbmFiYS52MS5Xcml0ZUZpbGVSZXF1ZXN0GhsuaW5hYmEudjEuV3JpdGVGaWxlUmVzcG9uc2UiJ4LT5JMCIToBKhocL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZRJwCgpDcmVhdGVGaWxlEhsuaW5hYmEudjEuQ3JlYXRlRmlsZVJlcXVlc3QaHC5pbmFiYS52MS5DcmVhdGVGaWxlUmVzcG9uc2UiJ4LT5JMCIToBKiIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZUKLAQoMY29tLmluYWJhLnYxQgpGaWxlc1Byb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
+
+/**
+ * @generated from message inaba.v1.CreateFileRequest
+ */
+export type CreateFileRequest = Message<"inaba.v1.CreateFileRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+
+  /**
+   * Relative to the thread's folder; it may name folders to make on the way, as a/b.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * A folder rather than a file.
+   *
+   * @generated from field: bool folder = 3;
+   */
+  folder: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.CreateFileRequest.
+ * Use `create(CreateFileRequestSchema)` to create a new message.
+ */
+export const CreateFileRequestSchema: GenMessage<CreateFileRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 0);
+
+/**
+ * @generated from message inaba.v1.CreateFileResponse
+ */
+export type CreateFileResponse = Message<"inaba.v1.CreateFileResponse"> & {
+};
+
+/**
+ * Describes the message inaba.v1.CreateFileResponse.
+ * Use `create(CreateFileResponseSchema)` to create a new message.
+ */
+export const CreateFileResponseSchema: GenMessage<CreateFileResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 1);
 
 /**
  * @generated from message inaba.v1.WriteFileRequest
@@ -48,7 +92,7 @@ export type WriteFileRequest = Message<"inaba.v1.WriteFileRequest"> & {
  * Use `create(WriteFileRequestSchema)` to create a new message.
  */
 export const WriteFileRequestSchema: GenMessage<WriteFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 0);
+  messageDesc(file_inaba_v1_files, 2);
 
 /**
  * @generated from message inaba.v1.WriteFileResponse
@@ -65,7 +109,7 @@ export type WriteFileResponse = Message<"inaba.v1.WriteFileResponse"> & {
  * Use `create(WriteFileResponseSchema)` to create a new message.
  */
 export const WriteFileResponseSchema: GenMessage<WriteFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 1);
+  messageDesc(file_inaba_v1_files, 3);
 
 /**
  * @generated from message inaba.v1.SearchFilesRequest
@@ -89,7 +133,7 @@ export type SearchFilesRequest = Message<"inaba.v1.SearchFilesRequest"> & {
  * Use `create(SearchFilesRequestSchema)` to create a new message.
  */
 export const SearchFilesRequestSchema: GenMessage<SearchFilesRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 2);
+  messageDesc(file_inaba_v1_files, 4);
 
 /**
  * @generated from message inaba.v1.SearchFilesResponse
@@ -108,7 +152,7 @@ export type SearchFilesResponse = Message<"inaba.v1.SearchFilesResponse"> & {
  * Use `create(SearchFilesResponseSchema)` to create a new message.
  */
 export const SearchFilesResponseSchema: GenMessage<SearchFilesResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 3);
+  messageDesc(file_inaba_v1_files, 5);
 
 /**
  * @generated from message inaba.v1.GrepFilesRequest
@@ -147,7 +191,7 @@ export type GrepFilesRequest = Message<"inaba.v1.GrepFilesRequest"> & {
  * Use `create(GrepFilesRequestSchema)` to create a new message.
  */
 export const GrepFilesRequestSchema: GenMessage<GrepFilesRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 4);
+  messageDesc(file_inaba_v1_files, 6);
 
 /**
  * @generated from message inaba.v1.GrepFilesResponse
@@ -171,7 +215,7 @@ export type GrepFilesResponse = Message<"inaba.v1.GrepFilesResponse"> & {
  * Use `create(GrepFilesResponseSchema)` to create a new message.
  */
 export const GrepFilesResponseSchema: GenMessage<GrepFilesResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 5);
+  messageDesc(file_inaba_v1_files, 7);
 
 /**
  * @generated from message inaba.v1.GrepFilesResponse.Match
@@ -223,7 +267,7 @@ export type GrepFilesResponse_Match = Message<"inaba.v1.GrepFilesResponse.Match"
  * Use `create(GrepFilesResponse_MatchSchema)` to create a new message.
  */
 export const GrepFilesResponse_MatchSchema: GenMessage<GrepFilesResponse_Match> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 5, 0);
+  messageDesc(file_inaba_v1_files, 7, 0);
 
 /**
  * @generated from message inaba.v1.ListFolderRequest
@@ -247,7 +291,7 @@ export type ListFolderRequest = Message<"inaba.v1.ListFolderRequest"> & {
  * Use `create(ListFolderRequestSchema)` to create a new message.
  */
 export const ListFolderRequestSchema: GenMessage<ListFolderRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 6);
+  messageDesc(file_inaba_v1_files, 8);
 
 /**
  * @generated from message inaba.v1.ListFolderResponse
@@ -264,7 +308,7 @@ export type ListFolderResponse = Message<"inaba.v1.ListFolderResponse"> & {
  * Use `create(ListFolderResponseSchema)` to create a new message.
  */
 export const ListFolderResponseSchema: GenMessage<ListFolderResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 7);
+  messageDesc(file_inaba_v1_files, 9);
 
 /**
  * @generated from message inaba.v1.ListFolderResponse.Entry
@@ -291,7 +335,7 @@ export type ListFolderResponse_Entry = Message<"inaba.v1.ListFolderResponse.Entr
  * Use `create(ListFolderResponse_EntrySchema)` to create a new message.
  */
 export const ListFolderResponse_EntrySchema: GenMessage<ListFolderResponse_Entry> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 7, 0);
+  messageDesc(file_inaba_v1_files, 9, 0);
 
 /**
  * @generated from message inaba.v1.ReadFileRequest
@@ -315,7 +359,7 @@ export type ReadFileRequest = Message<"inaba.v1.ReadFileRequest"> & {
  * Use `create(ReadFileRequestSchema)` to create a new message.
  */
 export const ReadFileRequestSchema: GenMessage<ReadFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 8);
+  messageDesc(file_inaba_v1_files, 10);
 
 /**
  * @generated from message inaba.v1.ReadFileResponse
@@ -358,7 +402,7 @@ export type ReadFileResponse = Message<"inaba.v1.ReadFileResponse"> & {
  * Use `create(ReadFileResponseSchema)` to create a new message.
  */
 export const ReadFileResponseSchema: GenMessage<ReadFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 9);
+  messageDesc(file_inaba_v1_files, 11);
 
 /**
  * Reading what is in a thread's folder: finding files to point an agent at with @path,
@@ -421,6 +465,17 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof WriteFileRequestSchema;
     output: typeof WriteFileResponseSchema;
+  },
+  /**
+   * Makes an empty file, or a folder, in the thread's folder, with any folders missing
+   * on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+   *
+   * @generated from rpc inaba.v1.FileService.CreateFile
+   */
+  createFile: {
+    methodKind: "unary";
+    input: typeof CreateFileRequestSchema;
+    output: typeof CreateFileResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_files, 0);

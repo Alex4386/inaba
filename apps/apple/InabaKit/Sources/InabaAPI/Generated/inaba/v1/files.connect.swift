@@ -38,6 +38,11 @@ public protocol Inaba_V1_FileServiceClientInterface: Sendable {
     /// it meanwhile, rather than overwrite that.
     @available(iOS 13, *)
     func `writeFile`(request: Inaba_V1_WriteFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_WriteFileResponse>
+
+    /// Makes an empty file, or a folder, in the thread's folder, with any folders missing
+    /// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+    @available(iOS 13, *)
+    func `createFile`(request: Inaba_V1_CreateFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateFileResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_FileServiceClientInterface`.
@@ -73,6 +78,11 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
         return await self.client.unary(path: "/inaba.v1.FileService/WriteFile", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `createFile`(request: Inaba_V1_CreateFileRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateFileResponse> {
+        return await self.client.unary(path: "/inaba.v1.FileService/CreateFile", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let searchFiles = Connect.MethodSpec(name: "SearchFiles", service: "inaba.v1.FileService", type: .unary)
@@ -80,6 +90,7 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
             public static let listFolder = Connect.MethodSpec(name: "ListFolder", service: "inaba.v1.FileService", type: .unary)
             public static let readFile = Connect.MethodSpec(name: "ReadFile", service: "inaba.v1.FileService", type: .unary)
             public static let writeFile = Connect.MethodSpec(name: "WriteFile", service: "inaba.v1.FileService", type: .unary)
+            public static let createFile = Connect.MethodSpec(name: "CreateFile", service: "inaba.v1.FileService", type: .unary)
         }
     }
 }

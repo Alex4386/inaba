@@ -36,6 +36,8 @@ const (
 	FileServiceReadFileProcedure = "/inaba.v1.FileService/ReadFile"
 	// FileServiceWriteFileProcedure is the procedure name of the FileService's WriteFile RPC.
 	FileServiceWriteFileProcedure = "/inaba.v1.FileService/WriteFile"
+	// FileServiceCreateFileProcedure is the procedure name of the FileService's CreateFile RPC.
+	FileServiceCreateFileProcedure = "/inaba.v1.FileService/CreateFile"
 )
 
 var (
@@ -74,6 +76,13 @@ var (
 			Procedure:  FileServiceWriteFileProcedure,
 		}
 	})
+	fileServiceCreateFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("CreateFile"),
+			Procedure:  FileServiceCreateFileProcedure,
+		}
+	})
 )
 
 // FileServiceClient is a client for the inaba.v1.FileService service.
@@ -92,6 +101,9 @@ type FileServiceClient interface {
 	// at, it refuses with ABORTED when the file changed since, as when the agent edited
 	// it meanwhile, rather than overwrite that.
 	WriteFile(context.Context, *v1.WriteFileRequest) (*v1.WriteFileResponse, error)
+	// Makes an empty file, or a folder, in the thread's folder, with any folders missing
+	// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
 }
 
 // NewFileServiceClient constructs a client for the inaba.v1.FileService service. Multiple service
@@ -116,6 +128,9 @@ type FileServiceHandler interface {
 	// at, it refuses with ABORTED when the file changed since, as when the agent edited
 	// it meanwhile, rather than overwrite that.
 	WriteFile(context.Context, *v1.WriteFileRequest) (*v1.WriteFileResponse, error)
+	// Makes an empty file, or a folder, in the thread's folder, with any folders missing
+	// on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+	CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error)
 }
 
 // RegisterFileServiceHandler registers svc as the inaba.v1.FileService implementation on server.
@@ -127,6 +142,7 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 		connect.Method{Spec: fileServiceListFolderSpec(), Handler: adapter.listFolder},
 		connect.Method{Spec: fileServiceReadFileSpec(), Handler: adapter.readFile},
 		connect.Method{Spec: fileServiceWriteFileSpec(), Handler: adapter.writeFile},
+		connect.Method{Spec: fileServiceCreateFileSpec(), Handler: adapter.createFile},
 	)
 }
 
@@ -151,6 +167,10 @@ func (UnimplementedFileServiceHandler) ReadFile(context.Context, *v1.ReadFileReq
 
 func (UnimplementedFileServiceHandler) WriteFile(context.Context, *v1.WriteFileRequest) (*v1.WriteFileResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.WriteFile is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) CreateFile(context.Context, *v1.CreateFileRequest) (*v1.CreateFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.CreateFile is not implemented")
 }
 
 type fileServiceClient struct {
@@ -192,6 +212,14 @@ func (c *fileServiceClient) ReadFile(ctx context.Context, req *v1.ReadFileReques
 func (c *fileServiceClient) WriteFile(ctx context.Context, req *v1.WriteFileRequest) (*v1.WriteFileResponse, error) {
 	var res v1.WriteFileResponse
 	if err := c.client.CallUnary(ctx, fileServiceWriteFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) CreateFile(ctx context.Context, req *v1.CreateFileRequest) (*v1.CreateFileResponse, error) {
+	var res v1.CreateFileResponse
+	if err := c.client.CallUnary(ctx, fileServiceCreateFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -253,6 +281,18 @@ func (h fileServiceHandler) writeFile(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.WriteFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) createFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateFile(ctx, &req)
 	if err != nil {
 		return err
 	}

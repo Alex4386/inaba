@@ -1,5 +1,5 @@
-// Package files is the files module: finding, listing and reading the files in a
-// thread's folder. It never writes.
+// Package files is the files module: finding, listing, reading, saving and making the
+// files in a thread's folder.
 package files
 
 import (
@@ -226,9 +226,7 @@ func (s *service) WriteFile(_ context.Context, req *inabav1.WriteFileRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	// git's own files stay git's. The resolved path is checked too: where case does not
-	// matter, or through a link, .git has other names.
-	if slices.ContainsFunc(strings.Split(filepath.ToSlash(req.Path)+"/"+filepath.ToSlash(path), "/"), func(p string) bool { return strings.EqualFold(p, ".git") }) {
+	if underGit(req.Path, path) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "files under .git are not saved from here")
 	}
 	mode := os.FileMode(0o644)
@@ -263,6 +261,63 @@ func (s *service) WriteFile(_ context.Context, req *inabav1.WriteFileRequest) (*
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot write there")
 	}
 	return &inabav1.WriteFileResponse{Version: version(req.Data)}, nil
+}
+
+// underGit is whether a path, as given or as resolved, is in git's own files, which stay
+// git's. The resolved path is checked too: where case does not matter, or through a link,
+// .git has other names.
+func underGit(rel, real string) bool {
+	return slices.ContainsFunc(strings.Split(filepath.ToSlash(rel)+"/"+filepath.ToSlash(real), "/"), func(p string) bool { return strings.EqualFold(p, ".git") })
+}
+
+func (s *service) CreateFile(_ context.Context, req *inabav1.CreateFileRequest) (*inabav1.CreateFileResponse, error) {
+	if req.Path == "" || !filepath.IsLocal(req.Path) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, req.Path+" is not a path inside the thread's folder")
+	}
+	// The deepest part of the path already there, resolved inside the folder; what is
+	// missing below it is made step by step, so nothing it makes goes through a link.
+	at, missing := filepath.Clean(req.Path), []string{}
+	var base string
+	for {
+		real, err := s.inside(req.ThreadId, at)
+		if err == nil {
+			base = real
+			break
+		}
+		if connect.CodeOf(err) != connect.CodeNotFound || at == "" {
+			return nil, err
+		}
+		missing = append([]string{filepath.Base(at)}, missing...)
+		if at = filepath.Dir(at); at == "." {
+			at = ""
+		}
+	}
+	if len(missing) == 0 {
+		return nil, connect.NewError(connect.CodeAlreadyExists, req.Path+" already exists")
+	}
+	if underGit(req.Path, base) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "files under .git are not made from here")
+	}
+	path := base
+	for i, name := range missing {
+		path = filepath.Join(path, name)
+		var err error
+		if i < len(missing)-1 || req.Folder {
+			err = os.Mkdir(path, 0o755)
+		} else {
+			var f *os.File
+			// O_EXCL: never an existing file, nor a link planted at the name.
+			if f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err == nil {
+				err = f.Close()
+			}
+		}
+		if errors.Is(err, fs.ErrExist) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, req.Path+" already exists")
+		} else if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot write there")
+		}
+	}
+	return &inabav1.CreateFileResponse{}, nil
 }
 
 func (s *service) SearchFiles(ctx context.Context, req *inabav1.SearchFilesRequest) (*inabav1.SearchFilesResponse, error) {

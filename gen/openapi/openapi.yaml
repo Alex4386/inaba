@@ -5108,6 +5108,44 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+        post:
+            tags:
+                - FileService
+            description: |-
+                Makes an empty file, or a folder, in the thread's folder, with any folders missing
+                 on the way. It never replaces anything: ALREADY_EXISTS when something is there.
+            operationId: FileService_CreateFile
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateFileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreateFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/turns:
         post:
             tags:
@@ -6031,6 +6069,20 @@ components:
                 secret:
                     type: string
                     description: A webhook's signing secret, for checking deliveries. Shown once.
+        CreateFileRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                path:
+                    type: string
+                    description: Relative to the thread's folder; it may name folders to make on the way, as a/b.
+                folder:
+                    type: boolean
+                    description: A folder rather than a file.
+        CreateFileResponse:
+            type: object
+            properties: {}
         CreateHostInviteRequest:
             type: object
             properties:

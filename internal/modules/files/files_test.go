@@ -103,6 +103,44 @@ func TestFilesStayInsideTheThreadsFolder(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(outside, "secret")); string(b) != "x" {
 		t.Fatalf("the file outside changed: %q", b)
 	}
+
+	// Making: an empty file or a folder, with folders on the way, never over anything there.
+	create := func(path string, folder bool) error {
+		_, err := s.CreateFile(ctx, &inabav1.CreateFileRequest{ThreadId: th.Id, Path: path, Folder: folder})
+		return err
+	}
+	if err := create("new/deep/a.txt", false); err != nil {
+		t.Fatalf("new file: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "new", "deep", "a.txt")); err != nil || len(b) != 0 {
+		t.Fatalf("new file on disk: %q %v", b, err)
+	}
+	if err := create("new/box", true); err != nil {
+		t.Fatalf("new folder: %v", err)
+	}
+	if info, err := os.Stat(filepath.Join(dir, "new", "box")); err != nil || !info.IsDir() {
+		t.Fatalf("new folder on disk: %v", err)
+	}
+	for _, path := range []string{"src/main.go", "new/box", "new/deep"} {
+		if err := create(path, false); connect.CodeOf(err) != connect.CodeAlreadyExists {
+			t.Errorf("making %s over what is there: %v", path, err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "src", "main.go")); !strings.Contains(string(b), "func main") {
+		t.Fatalf("an existing file changed: %q", b)
+	}
+	refused := []string{"", "src/.git/x", "../" + filepath.Base(outside) + "/made", "link", "link/x"}
+	if os.Symlink(filepath.Join(outside, "gone"), filepath.Join(dir, "dangling")) == nil {
+		refused = append(refused, "dangling", "dangling/x")
+	}
+	for _, path := range refused {
+		if err := create(path, false); err == nil {
+			t.Errorf("made %s", path)
+		}
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+		t.Fatalf("something was made outside: %v", entries)
+	}
 }
 
 func TestMatchPaths(t *testing.T) {
