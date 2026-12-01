@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type AgentCursor, BrowserControl, type BrowserPage, type PageDialog } from "@/gen/inaba/v1/browser_pb";
 import { errorText, showError } from "@/lib/errors";
+import { usePageShown } from "@/hooks/use-in-sight";
 import { useI18n } from "@/lib/i18n";
 import { type Heard, modifierBits, translator } from "./ime";
 import { inputLine } from "./input-line";
@@ -180,9 +181,10 @@ export function BrowserPanel({
 
   // Watch the chosen page at the window size wanted, coming back after the stream breaks.
   const { attempt, dropped, setDropped, reconnect } = useReconnect();
+  const pageShown = usePageShown();
   useEffect(() => {
     // Only while the panel is shown: behind another tab it has no size, and the picture is the costly part.
-    if (!pageId || !area?.width) return;
+    if (!pageId || !area?.width || !pageShown) return;
     const size = fit ? area : desktop;
     const abort = new AbortController();
     let shown: string | undefined;
@@ -227,7 +229,7 @@ export function BrowserPanel({
       if (shown) URL.revokeObjectURL(shown);
       setDropped(false);
     };
-  }, [link, threadId, pageId, refresh, fit, area, driving, agentHas, attempt, setDropped]);
+  }, [link, threadId, pageId, refresh, fit, area, driving, agentHas, attempt, setDropped, pageShown]);
 
   // Inputs are separate calls; chained, they reach the page in the order they were made.
   const line = useRef<(event: PageInput) => Promise<unknown>>(undefined);

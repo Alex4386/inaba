@@ -4,6 +4,7 @@ import type { HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { type Device, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
+import { usePageShown } from "@/hooks/use-in-sight";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { createStream, type DeviceStream, type Platform, type ScreenSize, type StreamStatus, touchPoint } from "./stream";
@@ -222,8 +223,9 @@ function DeviceScreen({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  // Behind another tab the panel has no size, and the stream, the costly part, stops.
-  const seen = area.width > 0;
+  // Behind another tab the panel has no size, and the stream, the costly part, stops; so it does with the browser tab hidden.
+  const pageShown = usePageShown();
+  const seen = area.width > 0 && pageShown;
   useEffect(() => {
     if (!seen) return;
     const canvas = document.createElement("canvas");

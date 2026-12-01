@@ -4,6 +4,7 @@ import { type HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useInSight } from "@/hooks/use-in-sight";
 import { DesktopButton, DesktopControl, DesktopKey_Action, type DesktopSettings, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -46,10 +47,13 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
 
   // The display's picture, frame by frame, as a thread's browser's is; back after the stream breaks.
   const [image, setImage] = useState<string>();
+  // Only while the panel is seen: behind another tab, or with the browser tab hidden, the picture would stream for no one.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const inSight = useInSight(root);
   const shownId = shown?.id;
   const { attempt, dropped, setDropped, reconnect } = useReconnect();
   useEffect(() => {
-    if (shownId === undefined) return;
+    if (shownId === undefined || !inSight) return;
     const abort = new AbortController();
     let current: string | undefined;
     void (async () => {
@@ -82,7 +86,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
       setImage(undefined);
       setDropped(false);
     };
-  }, [desktop, link, shownId, attempt, setDropped]);
+  }, [desktop, link, shownId, inSight, attempt, setDropped]);
 
   const send = (input: { event: SendEvent }) => {
     // Only while it is ours: given back, the desktop is the agents', and the host refuses the rest.
@@ -149,7 +153,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
   const mine = state.control === DesktopControl.USER;
   const pointer = agent && state.agentPointer?.displayId === shown.id ? state.agentPointer : undefined;
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={setRoot} className="flex h-full min-h-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
         <MonitorIcon className="text-muted-foreground size-4" />
         {state.displays.length > 1 ? (
