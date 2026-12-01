@@ -26,9 +26,14 @@ build:
 # needs cgo; the binaries above are built without it. MACOS_MIN is the app's minimum macOS too
 # (make-app.sh gives it to Xcode; InabaKit's Package.swift platforms must say the same).
 MACOS_MIN = 15.0
+# MAC_ARCHS is what libinaba and inaba.app are built for: both kinds of Mac, as released, each slice built on its
+# own and joined with lipo. `make app MAC_ARCHS=arm64` builds only this Mac's, about twice as fast, to try a change.
+MAC_ARCHS = arm64 x86_64
 libinaba:
 	mkdir -p build
-	CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/libinaba.a ./cmd/libinaba
+	$(foreach a,$(MAC_ARCHS),CGO_ENABLED=1 GOARCH=$(subst x86_64,amd64,$(a)) CC="clang -arch $(a)" MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN) \
+		go build -buildmode=c-archive -ldflags="-X github.com/Alex4386/inaba/internal/version.version=$(VERSION)" -o build/$(a)/libinaba.a ./cmd/libinaba &&) \
+	lipo -create $(MAC_ARCHS:%=build/%/libinaba.a) -output build/libinaba.a
 	cp cmd/libinaba/libinaba.h cmd/libinaba/libinaba.yoke.h build/
 
 # libinaba's yoke subset (cmd/libinaba/libinaba.yoke.h, built with -tags yoke), for yoke and its notification
@@ -53,7 +58,7 @@ libinaba-yoke:
 # inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.
 app: libinaba
-	apps/apple/InabaClient/make-app.sh
+	MAC_ARCHS="$(MAC_ARCHS)" apps/apple/InabaClient/make-app.sh
 install-app: app
 	rm -rf /Applications/inaba.app
 	ditto build/inaba.app /Applications/inaba.app

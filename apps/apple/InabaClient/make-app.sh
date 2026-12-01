@@ -5,6 +5,7 @@
 # Apple Development; - signs ad hoc, as CI does without the certificate's secrets).
 #   apps/apple/InabaClient/make-app.sh && open build/inaba.app
 # VERSION is what the app and its CLI say they are (default: what Go records); `make libinaba` takes it too.
+# MAC_ARCHS is the architectures, as libinaba was built for (default: the Makefile's, both kinds of Mac).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -13,14 +14,19 @@ version=${VERSION:-}
 # macOS is the Makefile's, which libinaba is built for. Both are given to Xcode from there.
 id=$(sed -n 's/^const AppID = "\(.*\)"$/\1/p' "$root/internal/selfupdate/selfupdate.go")
 macos_min=$(sed -n 's/^MACOS_MIN = //p' "$root/Makefile")
-: "${id:?no AppID in internal/selfupdate/selfupdate.go}" "${macos_min:?no MACOS_MIN in the Makefile}"
-# Unsigned from Xcode, for this Mac's architecture only, as libinaba is; signed below.
+archs=${MAC_ARCHS:-$(sed -n 's/^MAC_ARCHS = //p' "$root/Makefile")}
+: "${id:?no AppID in internal/selfupdate/selfupdate.go}" "${macos_min:?no MACOS_MIN in the Makefile}" "${archs:?no MAC_ARCHS in the Makefile}"
+# Unsigned from Xcode, for the architectures libinaba has; signed below.
 xcodebuild -project "$here/../Inaba.xcodeproj" -scheme InabaClient -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$root/build/xcode" -quiet \
-  ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
+  ONLY_ACTIVE_ARCH=NO ARCHS="$archs" CODE_SIGNING_ALLOWED=NO \
   PRODUCT_BUNDLE_IDENTIFIER="$id" MACOSX_DEPLOYMENT_TARGET="$macos_min" MARKETING_VERSION="${version:-0.0.0}" build
-# The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released.
-(cd "$root" && VERSION=$version sh scripts/release-build.sh -o build/inaba-cli ./cmd/inaba)
+# The CLI, for agents' MCP bridge and for the terminal; built without cgo, as released, once for each
+# architecture and joined like the app.
+for a in $archs; do
+  (cd "$root" && GOARCH=$(echo "$a" | sed s/x86_64/amd64/) VERSION=$version sh scripts/release-build.sh -o "build/$a/inaba-cli" ./cmd/inaba)
+done
+lipo -create $(for a in $archs; do echo "$root/build/$a/inaba-cli"; done) -output "$root/build/inaba-cli"
 app="$root/build/inaba.app"
 rm -rf "$app"
 ditto "$root/build/xcode/Build/Products/Release/inaba.app" "$app"
