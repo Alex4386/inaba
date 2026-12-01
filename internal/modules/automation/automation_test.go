@@ -227,3 +227,58 @@ func TestAutomationsRunByHandScheduleAndWebhook(t *testing.T) {
 		t.Fatal("the webhook secret did not survive the restart")
 	}
 }
+
+// An automation is no way into a thread someone else drives: setting one up on it, or running it by hand, is held
+// to the seat like a message. Its schedule and webhook send with no one behind them, and pass.
+func TestAutomationOnADrivenThreadIsTheDrivers(t *testing.T) {
+	h, s := setup(t, "")
+	handler, err := h.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	transport := connecthttp.NewTransport(srv.Client(), srv.URL)
+	client := inabav1connect.NewAutomationServiceClient(connect.NewClient(transport))
+	as := func(user, permissions string) context.Context {
+		cctx, info := connect.NewClientContext(context.Background())
+		info.RequestHeader().Set(rpc.UserHeader, user)
+		info.RequestHeader().Set(rpc.PermissionsHeader, permissions)
+		return cctx
+	}
+	th, err := h.CreateThread(rpc.Trusted(context.Background()), &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
+	if _, err := alerts.SetSeats(context.Background(), &inabav1.SetSeatsRequest{Seq: 1, Drivers: map[string]string{th.Id: "alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	refused := func(err error) bool { return connect.CodeOf(err) == connect.CodePermissionDenied }
+	a := &inabav1.Automation{Name: "x", Prompt: "y", ThreadId: th.Id}
+
+	if _, err := client.CreateAutomation(as("bob", rpc.PermAutomations), a); !refused(err) {
+		t.Fatalf("someone else set one up on the driven thread: %v", err)
+	}
+	made, err := client.CreateAutomation(as("alice", rpc.PermAutomations), a)
+	if err != nil {
+		t.Fatalf("the driver set one up: %v", err)
+	}
+	run := func(user, permissions string) error {
+		_, err := client.RunAutomation(as(user, permissions), &inabav1.RunAutomationRequest{Id: made.Automation.Id})
+		return err
+	}
+	if err := run("bob", rpc.PermAutomations); !refused(err) {
+		t.Fatalf("someone else ran it by hand into the driven thread: %v", err)
+	}
+	if err := run("alice", rpc.PermAutomations); err != nil {
+		t.Fatalf("the driver ran it: %v", err)
+	}
+	if err := run("carol", rpc.PermAutomations+","+rpc.PermDriveAny); err != nil {
+		t.Fatalf("an administrator ran it: %v", err)
+	}
+	// What its schedule does: no person, so the seat does not hold it.
+	if r, err := s.runAutomation(made.Automation.Id, "schedule", nil); err != nil || r.Error != "" {
+		t.Fatalf("a scheduled run: %v %v", r, err)
+	}
+}

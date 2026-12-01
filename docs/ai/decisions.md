@@ -38,7 +38,8 @@ service that runs strangers' code. Everything below follows from that.
   call that changes a thread or acts in its folder, the relay's and direct connections' alike, from
   the seats the server tells it of; it checks the account, so one's own tabs and devices pass. Calls
   with no person behind them (webhooks, the agent's own tools, the machine's control socket) pass.
-  (A host terminal is the one account's that opened it; everyone can open their own.)
+  So do an automation's scheduled and webhook runs, whoever drives the thread then; setting one up
+  on a thread, or running it by hand, is held to that thread's seat like a message. (A host terminal is the one account's that opened it; everyone can open their own.)
 - Taking control of the browser, a device or the desktop takes it from whoever had it, person or
   agent, mid-turn. One person can get in another's way on a shared host; that is sharing, not a
   breach.

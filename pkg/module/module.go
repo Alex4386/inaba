@@ -62,6 +62,9 @@ type Threads interface {
 	Interrupt(context.Context, *inabav1.InterruptRequest) (*inabav1.InterruptResponse, error)
 	// SetLabel sets one of the thread's labels; an empty value removes it.
 	SetLabel(threadID, key, value string) error
+	// MayDrive fails when someone other than the caller in ctx drives the thread, for a module about to act on
+	// it for that person past the API's own check of the seat.
+	MayDrive(ctx context.Context, threadID string) error
 }
 
 // AutomationLabel marks a thread an automation started, with the automation's id; the

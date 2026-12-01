@@ -363,6 +363,17 @@ func (s *service) RunAutomation(ctx context.Context, req *inabav1.RunAutomationR
 	if err := rpc.May(ctx, rpc.PermAutomations); err != nil {
 		return nil, err
 	}
+	s.automations.mu.Lock()
+	var thread string
+	if au := s.automations.list[req.Id]; au != nil {
+		thread = au.a.ThreadId
+	}
+	s.automations.mu.Unlock()
+	// Run by hand, it is the caller sending to the thread now, held to its seat like any message; only its
+	// schedule and webhook send with no one behind them.
+	if err := s.threads.MayDrive(ctx, thread); err != nil {
+		return nil, err
+	}
 	return s.runAutomation(req.Id, "manual", nil)
 }
 

@@ -56,6 +56,9 @@ var seated = map[string]bool{
 	inabav1connect.BrowserServiceAnswerDialogProcedure:      true,
 	inabav1connect.DevicesServiceOpenDeviceProcedure:        true,
 	inabav1connect.DevicesServiceCloseDeviceProcedure:       true,
+	// An automation aimed at a thread sends to it later, on its own: setting one up is acting on that thread.
+	inabav1connect.AutomationServiceCreateAutomationProcedure: true,
+	inabav1connect.AutomationServiceUpdateAutomationProcedure: true,
 }
 
 // seats is who drives each thread, as inaba-server last said. A server from before SetSeats never says, so no
@@ -124,6 +127,11 @@ func (st seatedStream) Receive(msg any) error {
 		return nil
 	}
 	return st.seats.may(st.ctx, r.Get(f).String())
+}
+
+// MayDrive is the seat check, for a module acting on a thread for the person who called it.
+func (h *Host) MayDrive(ctx context.Context, threadID string) error {
+	return h.seats.may(ctx, threadID)
 }
 
 // SetSeats is the server telling who drives each thread now.
