@@ -36,6 +36,7 @@ struct NewThreadView: View {
     @State private var pickingFiles = false
     @State private var importing = false
     @State private var info = false
+    @State private var discarding = false
     @FocusState private var focused: Bool
 
     private var project: Inaba_V1_Project? { projects?.first { $0.id == pickedProject } }
@@ -89,6 +90,12 @@ struct NewThreadView: View {
             .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result { Task { await add(urls) } }
             }
+            .sheet(isPresented: $info) {
+                if let project {
+                    WhereCard(host: host, cwd: project.cwd, git: git)
+                        .presentationDetents([.medium, .large])
+                }
+            }
             .sheet(isPresented: $importing) {
                 if let provider, let project {
                     ImportSessionsView(host: host, provider: provider, project: project) { t in
@@ -115,7 +122,7 @@ struct NewThreadView: View {
                     NewThreadAttachments(attachments: $attachments, reading: reading, disabled: starting)
                 }
                 HStack(spacing: 16) {
-                    PhotosPicker(selection: $photos, maxSelectionCount: AttachmentLimit.maxCount, matching: .images) {
+                    PhotosPicker(selection: $photos, maxSelectionCount: AttachmentLimit.maxCount, matching: .images, preferredItemEncoding: .compatible) {
                         Label("Photos", systemImage: "photo.on.rectangle")
                     }
                     Button("Files", systemImage: "paperclip") { pickingFiles = true }
@@ -169,7 +176,13 @@ struct NewThreadView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { dismiss() }
+            Button("Cancel") {
+                if text.isEmpty && attachments.isEmpty { dismiss() } else { discarding = true }
+            }
+            .confirmationDialog("Discard this message?", isPresented: $discarding, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            }
         }
         ToolbarItem(placement: .confirmationAction) {
             Button {
@@ -191,13 +204,6 @@ struct NewThreadView: View {
                 .disabled(provider?.structured != true || project == nil)
             Button("Where It Runs", systemImage: "info.circle") { info = true }
                 .disabled(project == nil)
-                .popover(isPresented: $info) {
-                    if let project {
-                        WhereCard(host: host, cwd: project.cwd, git: git)
-                            .frame(minWidth: 320, minHeight: 280)
-                            .presentationDetents([.medium])
-                    }
-                }
         }
     }
 
@@ -227,6 +233,8 @@ struct NewThreadView: View {
         guard let project, let service else { return }
         let defaults = project.newThread
         (providerID, chosen, worktree, made) = (defaults.provider, defaults.options, defaults.worktree, nil)
+        // The last project's repository says nothing about this one's.
+        (git, base, branch, branches) = (nil, "", "", [])
         git = try? await service.git.getStatus(request: .with { $0.projectID = project.id }).value()
     }
 
@@ -259,7 +267,8 @@ struct NewThreadView: View {
                 (req.provider, req.projectID, req.mode) = (provider.id, project.id, structured ? .structured : .terminal)
                 // What the form shows is what the thread starts with: the values offered, as changed here.
                 req.options = Dictionary(provider.options.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a }).merging(chosen) { _, new in new }
-                if worktree {
+                // The worktree toggle only shows in a repository, so a project's default cannot ask for one elsewhere.
+                if worktree, git?.repository == true {
                     req.worktree = .with { ($0.branch, $0.base) = (branch.trimmingCharacters(in: .whitespaces), base) }
                 }
                 req.language = AgentLanguageSetting.tag
@@ -284,16 +293,23 @@ struct NewThreadView: View {
         for item in items {
             defer { reading -= 1 }
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-            let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }) ?? .jpeg
-            take(data, name: "image.\(type.preferredFilenameExtension ?? "jpg")", type: type)
+            let picked = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }) ?? .jpeg
+            let (bytes, type) = await Task.detached { agentReadyImage(data, type: picked) }.value
+            take(bytes, name: "image.\(type.preferredFilenameExtension ?? "jpg")", type: type)
         }
     }
 
     private func add(_ urls: [URL]) async {
+        reading += urls.count
         for url in urls {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else { continue }
+            defer { reading -= 1 }
+            // Off the main thread: a file on a slow volume, or not yet downloaded, would hold up the screen.
+            let data = await Task.detached { () -> Data? in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return try? Data(contentsOf: url)
+            }.value
+            guard let data else { continue }
             take(data, name: url.lastPathComponent, type: UTType(filenameExtension: url.pathExtension) ?? .data)
         }
     }
@@ -341,17 +357,21 @@ struct NewThreadAttachments: View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(Array(attachments.enumerated()), id: \.offset) { i, a in
-                    preview(a)
+                    AttachmentPreview(attachment: a, side: size)
                         .frame(width: size, height: size)
                         .clipShape(.rect(cornerRadius: 10))
+                        .contextMenu {
+                            Button("Remove", systemImage: "trash", role: .destructive) { attachments.remove(at: i) }.disabled(disabled)
+                        }
                         .overlay(alignment: .topTrailing) {
                             Button("Remove \(a.name)", systemImage: "xmark.circle.fill") { attachments.remove(at: i) }
                                 .labelStyle(.iconOnly)
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .black.opacity(0.6))
+                                .frame(width: 44, height: 44, alignment: .topTrailing)
+                                .contentShape(.rect)
                                 .buttonStyle(.borderless)
                                 .disabled(disabled)
-                                .offset(x: 6, y: -6)
                         }
                 }
                 ForEach(0..<reading, id: \.self) { _ in
@@ -362,10 +382,26 @@ struct NewThreadAttachments: View {
         }
         .scrollIndicators(.hidden)
     }
+}
 
-    @ViewBuilder private func preview(_ a: Inaba_V1_Attachment) -> some View {
-        if a.mimeType.hasPrefix("image/"), let image = UIImage(data: a.data) {
-            Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(Text(verbatim: a.name))
+/// One file going with the message: an image as a thumbnail made once, not decoded again as the message is typed.
+private struct AttachmentPreview: View {
+    let attachment: Inaba_V1_Attachment
+    let side: CGFloat
+    @Environment(\.displayScale) private var scale
+    @State private var thumbnail: UIImage?
+
+    var body: some View {
+        let a = attachment
+        if a.mimeType.hasPrefix("image/") {
+            Group {
+                if let thumbnail { Image(uiImage: thumbnail).resizable().scaledToFill() } else { Color.secondary.opacity(0.15) }
+            }
+            .accessibilityLabel(Text(verbatim: a.name))
+            .task(id: "\(a.name) \(a.data.count)") {
+                let (data, px) = (a.data, side * scale)
+                thumbnail = await Task.detached { UIImage(data: data)?.preparingThumbnail(of: CGSize(width: px, height: px)) }.value
+            }
         } else {
             VStack(spacing: 2) {
                 Image(systemName: "doc")
@@ -376,6 +412,20 @@ struct NewThreadAttachments: View {
             .background(.quaternary)
         }
     }
+}
+
+/// A photo as agents take it: JPEG when it is another format (an iPhone's HEIC), made smaller while it is over the host's
+/// image cap. Formats agents read (JPEG, PNG, GIF, WebP) under the cap go as they are.
+nonisolated func agentReadyImage(_ data: Data, type: UTType) -> (Data, UTType) {
+    let readable = [UTType.jpeg, .png, .gif, .webP].contains(type)
+    if readable && data.count <= AttachmentLimit.maxImageBytes { return (data, type) }
+    guard var image = UIImage(data: data) else { return (data, type) }
+    var jpeg = image.jpegData(compressionQuality: 0.85) ?? data
+    while jpeg.count > AttachmentLimit.maxImageBytes, let smaller = image.preparingThumbnail(of: CGSize(width: image.size.width * 0.7, height: image.size.height * 0.7)) {
+        image = smaller
+        jpeg = image.jpegData(compressionQuality: 0.85) ?? jpeg
+    }
+    return (jpeg, .jpeg)
 }
 
 /// Where a thread here would run: the host, the folder, and its git branch and changes.
