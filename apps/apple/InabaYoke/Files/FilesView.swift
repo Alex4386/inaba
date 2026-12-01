@@ -30,16 +30,29 @@ struct FilesView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if search.scope != .names {
-                        Menu("Search Options", systemImage: search.filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
+                        Menu("Search Options", systemImage: barSymbol("line.3.horizontal.decrease", filled: search.filtered)) {
                             Toggle("Match Case", isOn: $search.caseSensitive)
                             Toggle("Match Whole Word", isOn: $search.wholeWord)
                             Toggle("Use Regular Expression", isOn: $search.regex)
                         }
+                        // From iOS 26 the symbol stays bare, so an option on shows in the tint, as Mail's filter.
+                        .tint(search.filtered ? .accentColor : nil)
                     }
                     if sizeClass == .regular {
-                        Button("Search in Files", systemImage: "magnifyingglass") { searchFocused = true }
-                            .keyboardShortcut("f", modifiers: [.command, .shift])
+                        if #available(iOS 26, macCatalyst 26, *) {} else {
+                            Button("Search in Files", systemImage: "magnifyingglass") { searchFocused = true }
+                                .keyboardShortcut("f", modifiers: [.command, .shift])
+                        }
                     }
+                }
+            }
+            // From iOS 26 the search's own control is in the bar, so ⌘⇧F is kept without a second magnifying glass.
+            .background {
+                if #available(iOS 26, macCatalyst 26, *) {
+                    Button("Search in Files") { searchFocused = true }
+                        .keyboardShortcut("f", modifiers: [.command, .shift])
+                        .opacity(0)
+                        .accessibilityHidden(true)
                 }
             }
             .environment(recents)
@@ -113,13 +126,13 @@ struct FolderView: View {
                 ProgressView()
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .edgeBar(.bottom) {
             if entries != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
         .navigationTitle(path.isEmpty ? String(localized: "Files") : (path as NSString).lastPathComponent)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis.circle") { actions(in: path, copying: path.isEmpty ? nil : path) }
+                Menu("More", systemImage: moreSymbol) { actions(in: path, copying: path.isEmpty ? nil : path) }
             }
         }
         .alert(creating?.folder == true ? LocalizedStringKey("New Folder") : LocalizedStringKey("New File"), isPresented: Binding(get: { creating != nil }, set: { if !$0 { creating = nil } }), presenting: creating) { c in

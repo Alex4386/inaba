@@ -72,7 +72,7 @@ struct GitActionsMenu: View {
             if repo.busy != nil {
                 ProgressView()
             } else {
-                Label("Git", systemImage: "ellipsis.circle")
+                Label("Git", systemImage: moreSymbol)
             }
         }
         .disabled(repo.busy != nil)
@@ -110,11 +110,11 @@ struct CommitSheet: View {
             .navigationTitle("Commit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
             }
             .onAppear { focused = true }
             // The view behind has its own, but the sheet covers it: a failure is said here.
-            .safeAreaInset(edge: .bottom) {
+            .edgeBar(.bottom) {
                 GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
             }
             .animation(.default, value: repo.notice?.id)
@@ -176,7 +176,7 @@ struct PullRequestSheet: View {
             .navigationTitle("Pull Request")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { CancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if repo.busy == .pullRequest {
                         ProgressView()
@@ -187,12 +187,13 @@ struct PullRequestSheet: View {
                                 if ok { dismiss() }
                             }
                         }
+                        .prominentInBar()
                         .disabled(repo.busy != nil)
                     }
                 }
             }
             // The view behind has its own, but the sheet covers it: a failure is said here.
-            .safeAreaInset(edge: .bottom) {
+            .edgeBar(.bottom) {
                 GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
             }
             .animation(.default, value: repo.notice?.id)
@@ -268,7 +269,7 @@ struct GitForm: View {
         .newBranchAlert(isPresented: $naming, name: $name, repo: repo)
         .sheet(isPresented: $committing) { CommitSheet(repo: repo) }
         .sheet(isPresented: $openingPR) { PullRequestSheet(repo: repo) }
-        .safeAreaInset(edge: .bottom) {
+        .edgeBar(.bottom) {
             GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
         }
         .animation(.default, value: repo.notice?.id)

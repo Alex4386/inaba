@@ -98,7 +98,7 @@ struct ChangesView: View {
                 } message: {
                     Text("Everything in this thread's folder goes back to how it was then, including changes made since. The conversation stays as it is. You can undo this right after.")
                 }
-                .safeAreaInset(edge: .bottom) {
+                .edgeBar(.bottom) {
                     GitNoticeBanner(notice: Binding(get: { repo.notice }, set: { repo.notice = $0 }))
                 }
                 .animation(.default, value: repo.notice?.id)
@@ -208,8 +208,10 @@ struct ChangesView: View {
         if !readOnly {
             ToolbarItem(placement: .topBarTrailing) { GitActionsMenu(repo: repo) }
             if turn == nil, !status.files.isEmpty {
+                if #available(iOS 26, macCatalyst 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Commit…", systemImage: "checkmark.circle") { committing = true }
+                    Button("Commit…", systemImage: barSymbol("checkmark")) { committing = true }
+                        .prominentInBar()
                         .disabled(repo.busy != nil)
                 }
             }
@@ -218,7 +220,7 @@ struct ChangesView: View {
 
     /// What is shown and how: the scope, the layout, and a jump to each file.
     private func viewOptions(_ proxy: ScrollViewProxy) -> some View {
-        Menu("View Options", systemImage: "line.3.horizontal.decrease.circle") {
+        Menu("View Options", systemImage: barSymbol("line.3.horizontal.decrease")) {
             if !allTurns.isEmpty {
                 Picker("Changes Shown", selection: Binding(get: { shownScope }, set: { scope = $0 })) {
                     Text("Uncommitted Changes").tag("")

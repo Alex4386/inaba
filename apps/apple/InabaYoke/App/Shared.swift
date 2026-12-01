@@ -41,10 +41,20 @@ var moreSymbol: String {
     if #available(iOS 26, macCatalyst 26, *) { "ellipsis" } else { "ellipsis.circle" }
 }
 
+/// A bar's symbol: bare from iOS 26, where the bar's glass is its circle; in a circle of its own (filled, for an
+/// option that is on) before it.
+func barSymbol(_ name: String, filled: Bool = false) -> String {
+    if #available(iOS 26, macCatalyst 26, *) { name } else { name + (filled ? ".circle.fill" : ".circle") }
+}
+
 extension View {
     /// A bar over the content's edge: iOS 26's, which the scroll edge effect runs under; an inset before it.
-    @ViewBuilder func edgeBar(_ edge: VerticalEdge, @ViewBuilder _ content: () -> some View) -> some View {
-        if #available(iOS 26, macCatalyst 26, *) { safeAreaBar(edge: edge, content: content) } else { safeAreaInset(edge: edge, content: content) }
+    @ViewBuilder func edgeBar(_ edge: VerticalEdge, spacing: CGFloat? = nil, @ViewBuilder _ content: () -> some View) -> some View {
+        if #available(iOS 26, macCatalyst 26, *) {
+            safeAreaBar(edge: edge, spacing: spacing, content: content)
+        } else {
+            safeAreaInset(edge: edge, spacing: spacing, content: content)
+        }
     }
 
     /// A sheet's confirming button in its bar: tinted glass from iOS 26, as Mail's send; the bar's own style before it.
