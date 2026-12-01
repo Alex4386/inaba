@@ -14,7 +14,7 @@ final class Pusher: NSObject {
     /// The Keychain group the app and its notification extension share the key in.
     static let group = "group.me.alex4386.inaba.yoke"
 
-    enum State: Equatable { case unknown, notOffered, denied, on, failed(String) }
+    enum State: Equatable { case unknown, notOffered, denied, off, on, failed(String) }
     private(set) var state = State.unknown
     /// The thread a tapped notification is about, for the window to open.
     var opened: ThreadLink?
@@ -36,9 +36,19 @@ final class Pusher: NSObject {
     /// Registers for the signed-in server, if it forwards notifications; asks for permission the first time.
     func update(for inaba: Inaba?) async {
         self.inaba = inaba
-        guard let inaba, relay != nil else { return }
-        guard let config = try? await inaba.notifications.getPushConfig(request: Inaba_V1_GetPushConfigRequest()).value(),
-              config.relayEnabled, !config.relayKey.isEmpty else {
+        guard let inaba else { return }
+        guard relay != nil else {
+            state = .notOffered
+            return
+        }
+        let config: Inaba_V1_GetPushConfigResponse
+        do {
+            config = try await inaba.notifications.getPushConfig(request: Inaba_V1_GetPushConfigRequest()).value()
+        } catch {
+            state = .failed(Problem.describe(error))  // offline is not "not offered": Try Again shows
+            return
+        }
+        guard config.relayEnabled, !config.relayKey.isEmpty else {
             state = .notOffered
             return
         }
@@ -73,6 +83,11 @@ final class Pusher: NSObject {
         } catch {
             state = .failed(Problem.describe(error))
         }
+    }
+
+    /// This device was removed in Devices: off until yoke opens again or it is turned on.
+    func removed() {
+        (deviceID, state) = (nil, .off)
     }
 
     func failed(_ error: Error) {

@@ -24445,6 +24445,34 @@
         }
       }
     },
+    "This device was removed from the server's devices.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスはサーバーのデバイス一覧から削除されました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기는 서버의 기기 목록에서 제거되었습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备已从服务器的设备列表中移除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此裝置已從伺服器的裝置列表中移除。"
+          }
+        }
+      }
+    },
     "This host cannot check first; updating fetches the newest build.": {
       "localizations": {
         "ja": {

@@ -19,7 +19,7 @@ struct DevicesView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(verbatim: d.label.isEmpty ? String(localized: "Browser") : d.label)
+                            Text(verbatim: Self.name(d))
                             if d.id == thisDevice { Text("This Device").font(.caption).foregroundStyle(.secondary) }
                         }
                         Group {
@@ -56,7 +56,7 @@ struct DevicesView: View {
         .navigationTitle("Devices")
         .refreshable { await load() }
         .task { await load() }
-        .confirmationDialog(Text(verbatim: removing?.label ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { d in
+        .confirmationDialog(Text(verbatim: removing.map(Self.name) ?? ""), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { d in
             Button("Remove Device", role: .destructive) { Task { await remove(d) } }
         } message: { d in
             d.id == thisDevice
@@ -69,6 +69,10 @@ struct DevicesView: View {
             Text("A test notification is on its way to \(sent ?? "").")
         }
         .problemAlert($problem)
+    }
+
+    static func name(_ d: Inaba_V1_PushDevice) -> String {
+        d.label.isEmpty ? String(localized: "Browser") : d.label
     }
 
     static func platform(_ p: Inaba_V1_PushPlatform) -> String {
@@ -103,7 +107,7 @@ struct DevicesView: View {
         req.id = d.id
         do {
             _ = try await inaba.notifications.testDevice(request: req).value()
-            sent = d.label
+            sent = Self.name(d)
             await load()
         } catch {
             problem = Problem.describe(error)
@@ -117,6 +121,7 @@ struct DevicesView: View {
         do {
             _ = try await inaba.notifications.deleteDevice(request: req).value()
             devices?.removeAll { $0.id == d.id }
+            if d.id == thisDevice { Pusher.shared.removed() }
         } catch {
             problem = Problem.describe(error)
         }
