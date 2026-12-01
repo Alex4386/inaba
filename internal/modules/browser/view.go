@@ -26,15 +26,18 @@ func (s *service) page(ctx context.Context, threadID, pageID string) (*instance,
 			return nil, nil, err
 		}
 		if len(st.Pages) == 0 {
-			p, err := in.browser.Page(proto.TargetCreateTarget{URL: "about:blank"})
-			if err != nil {
-				return nil, nil, connect.NewError(connect.CodeUnavailable, "could not open a page: "+err.Error())
+			t, err := proto.TargetCreateTarget{URL: "about:blank"}.Call(in.browser.Timeout(cdpTimeout))
+			if err == nil {
+				var p *rod.Page
+				if p, err = pageFrom(in.browser, t.TargetID); err == nil {
+					return in, p, nil
+				}
 			}
-			return in, p, nil
+			return nil, nil, connect.NewError(connect.CodeUnavailable, "could not open a page: "+err.Error())
 		}
 		pageID = st.Pages[len(st.Pages)-1].Id
 	}
-	p, err := in.browser.PageFromTarget(proto.TargetTargetID(pageID))
+	p, err := pageFrom(in.browser, proto.TargetTargetID(pageID))
 	if err != nil {
 		return nil, nil, connect.NewError(connect.CodeNotFound, "no such page in the browser")
 	}
@@ -254,13 +257,13 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 		if err != nil {
 			return nil, err
 		}
-		p, err := in.browser.Page(proto.TargetCreateTarget{URL: req.Url})
+		t, err := proto.TargetCreateTarget{URL: req.Url}.Call(in.browser.Timeout(cdpTimeout))
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, "could not open the page: "+err.Error())
 		}
 		st, err := state(in)
 		if st != nil {
-			st.Opened = string(p.TargetID)
+			st.Opened = string(t.TargetID)
 		}
 		return st, err
 	}

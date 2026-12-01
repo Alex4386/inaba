@@ -107,6 +107,11 @@ func (in *instance) idle() bool {
 	return in.users <= 0 && time.Since(in.lastUsed) > idleTimeout
 }
 
+// cdpTimeout bounds one call to the browser. Chrome answering nothing (a page it never finished
+// setting up, a connection that went quiet) would otherwise hold the call, and every call after it
+// that waits on the same browser starting, for good.
+var cdpTimeout = 15 * time.Second
+
 func (in *instance) close() {
 	in.saveSessions()
 	_ = in.browser.Close()
@@ -316,7 +321,10 @@ func (s *service) launch(p plan) (*instance, error) {
 	profile := filepath.Join(s.dir, p.key)
 	clearStaleLock(profile)
 	// leakless watches the host: if it dies without stopping its browsers, they go too.
-	l := withFlags(launcher.New().Bin(bin).Headless(true).
+	// The wait for Chrome to say where it listens is bounded; the browser itself is not bound to it.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*cdpTimeout)
+	defer cancel()
+	l := withFlags(launcher.New().Context(ctx).Bin(bin).Headless(true).
 		UserDataDir(profile).
 		Set("window-size", windowSize), p.flags)
 	u, err := l.Launch()
@@ -324,20 +332,35 @@ func (s *service) launch(p plan) (*instance, error) {
 		l.Kill()
 		return nil, connect.NewError(connect.CodeUnavailable, "could not start the browser: "+err.Error())
 	}
-	// Viewport and device are the page's own business, and Playwright's: no emulation of rod's.
-	b := rod.New().ControlURL(u).NoDefaultDevice()
-	if err := b.Connect(); err != nil {
+	b, err := dial(u)
+	if err != nil {
 		l.Kill()
 		return nil, connect.NewError(connect.CodeUnavailable, "could not reach the browser: "+err.Error())
 	}
 	in := &instance{launcher: l, browser: b, profile: profile, debug: hostOf(u), lastUsed: time.Now()}
 	in.restoreSessions()
 	in.follow()
-	if pages, err := b.Pages(); err == nil && len(pages) == 0 {
-		_, _ = b.Page(proto.TargetCreateTarget{URL: "about:blank"})
+	if pages, err := pageTargets(b); err == nil && len(pages) == 0 {
+		_, _ = proto.TargetCreateTarget{URL: "about:blank"}.Call(b.Timeout(cdpTimeout))
 	}
 	slog.Info("browser started", "browser", p.key, "flags", len(p.flags))
 	return in, nil
+}
+
+// dial connects to the browser at u, giving up after cdpTimeout. Connect asks the browser something
+// with no bound of its own, and its events live as long as the context it was given, so it runs
+// unbounded and is waited on here; the caller kills a browser that never answered, which ends it.
+func dial(u string) (*rod.Browser, error) {
+	// Viewport and device are the page's own business, and Playwright's: no emulation of rod's.
+	b := rod.New().ControlURL(u).NoDefaultDevice()
+	done := make(chan error, 1)
+	go func() { done <- b.Connect() }()
+	select {
+	case err := <-done:
+		return b, err
+	case <-time.After(cdpTimeout):
+		return nil, errors.New("it did not answer")
+	}
 }
 
 // reap stops browsers no one uses, and removes those of threads that are gone.
@@ -415,20 +438,53 @@ func (s *service) CloseBrowser(_ context.Context, req *inabav1.CloseBrowserReque
 
 // state lists the browser's pages, oldest first.
 func state(in *instance) (*inabav1.BrowserState, error) {
-	pages, err := in.browser.Pages()
+	pages, err := pageTargets(in.browser)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, "the browser did not answer: "+err.Error())
 	}
 	res := &inabav1.BrowserState{Control: in.controlNow()}
 	// Chrome lists the newest first.
 	for i := len(pages) - 1; i >= 0; i-- {
-		info, err := pages[i].Info()
-		if err != nil {
-			continue
-		}
-		res.Pages = append(res.Pages, &inabav1.BrowserPage{Id: string(info.TargetID), Url: info.URL, Title: info.Title})
+		res.Pages = append(res.Pages, &inabav1.BrowserPage{Id: string(pages[i].TargetID), Url: pages[i].URL, Title: pages[i].Title})
 	}
 	return res, nil
+}
+
+// pageTargets is the browser's tabs, newest first as Chrome lists them, read within cdpTimeout. Read
+// as targets, not rod's pages: rod keeps each page it makes with the context it was made in, so one
+// made under a bound would stop working once the bound passed.
+func pageTargets(b *rod.Browser) ([]*proto.TargetTargetInfo, error) {
+	res, err := proto.TargetGetTargets{}.Call(b.Timeout(cdpTimeout))
+	if err != nil {
+		return nil, err
+	}
+	var out []*proto.TargetTargetInfo
+	for _, t := range res.TargetInfos {
+		if t.Type == proto.TargetTargetInfoTypePage {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// pageFrom is rod's page for a tab, waited on for cdpTimeout. rod makes it with no bound, as it keeps
+// it for as long as the tab lives (see pageTargets); one that never comes is left to finish or not.
+func pageFrom(b *rod.Browser, id proto.TargetTargetID) (*rod.Page, error) {
+	type found struct {
+		p   *rod.Page
+		err error
+	}
+	done := make(chan found, 1)
+	go func() {
+		p, err := b.PageFromTarget(id)
+		done <- found{p, err}
+	}()
+	select {
+	case f := <-done:
+		return f.p, f.err
+	case <-time.After(cdpTimeout):
+		return nil, errors.New("the browser did not answer")
+	}
 }
 
 // sessionCookies is the file, in a profile, its session cookies are kept in while its browser is
@@ -440,7 +496,7 @@ func (in *instance) saveSessions() {
 	if in.profile == "" {
 		return
 	}
-	cookies, err := in.browser.GetCookies()
+	cookies, err := in.browser.Timeout(cdpTimeout).GetCookies()
 	if err != nil {
 		return
 	}
@@ -470,7 +526,7 @@ func (in *instance) restoreSessions() {
 	for _, p := range params {
 		p.Expires = 0 // still a session cookie
 	}
-	if err := in.browser.SetCookies(params); err != nil {
+	if err := in.browser.Timeout(cdpTimeout).SetCookies(params); err != nil {
 		slog.Warn("could not put a browser's session cookies back", "error", err)
 	}
 }

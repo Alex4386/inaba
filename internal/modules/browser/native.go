@@ -59,9 +59,10 @@ func (in *instance) follow() {
 			go in.native(e.TargetInfo.TargetID)
 		}
 	})()
-	if pages, err := b.Pages(); err == nil {
+	// Each page apart, after the start: one that never answers holds up neither the others nor the start.
+	if pages, err := pageTargets(b); err == nil {
 		for _, p := range pages {
-			in.native(p.TargetID)
+			go in.native(p.TargetID)
 		}
 	}
 }
@@ -81,7 +82,7 @@ func (in *instance) native(id proto.TargetTargetID) {
 	if seen {
 		return
 	}
-	p, err := in.browser.PageFromTarget(id)
+	p, err := pageFrom(in.browser, id)
 	if err != nil {
 		return
 	}
@@ -108,8 +109,8 @@ func (in *instance) native(id proto.TargetTargetID) {
 		in.setDialog(key, nil)
 		return true
 	})()
-	_ = proto.RuntimeAddBinding{Name: nativeBinding}.Call(p)
-	_, _ = proto.PageAddScriptToEvaluateOnNewDocument{Source: nativeScript}.Call(p)
+	_ = proto.RuntimeAddBinding{Name: nativeBinding}.Call(p.Timeout(cdpTimeout))
+	_, _ = proto.PageAddScriptToEvaluateOnNewDocument{Source: nativeScript}.Call(p.Timeout(cdpTimeout))
 }
 
 // endDialog forgets the page's alert, confirm or prompt; a passkey request ends only when the page says so.
