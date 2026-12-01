@@ -226,7 +226,10 @@ private struct McpServerEditor: View {
 
     private func submit() async {
         var m = server
-        (m.name, m.enabled, m.projectIds) = (name.trimmingCharacters(in: .whitespaces), enabled, projects.map(\.id).filter(scoped.contains))
+        // Scoped ids this list does not know (it failed to load, or the project is gone) are kept: none
+        // left would give the server to every thread.
+        let added = projects.map(\.id).filter { scoped.contains($0) && !server.projectIds.contains($0) }
+        (m.name, m.enabled, m.projectIds) = (name.trimmingCharacters(in: .whitespaces), enabled, server.projectIds.filter(scoped.contains) + added)
         if http {
             (m.url, m.headers, m.command, m.args, m.env) = (url.trimmingCharacters(in: .whitespaces), HostAdmin.pairs(headers, separator: ":"), "", [], [:])
         } else {
