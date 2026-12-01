@@ -16,7 +16,7 @@ enum Setup {
     /// Screen Recording is allowed) picks up where the setup was.
     @MainActor static func steps(_ host: Host, _ access: Access) -> [Step] {
         var s: [Step] = UserDefaults.standard.bool(forKey: "setup.welcomed") ? [] : [.welcome]
-        if host.status.signedOut { s.append(.signIn) }
+        if host.status.signedOut || host.signInAgain { s.append(.signIn) }
         if !access.capture { s.append(.screen) }
         if !access.input { s.append(.control) }
         if !access.disk, !UserDefaults.standard.bool(forKey: "setup.disk") { s.append(.disk) }
@@ -59,14 +59,22 @@ struct SetupView: View {
         .onAppear {
             steps = Setup.steps(host, access)
             at = 0
+            host.signInAgain = false
             NSApp.activate()
         }
+        // Asked from Settings while the setup is open already: it starts over at signing in.
+        .onChange(of: host.signInAgain) {
+            guard host.signInAgain else { return }
+            steps = Setup.steps(host, access)
+            at = 0
+            host.signInAgain = false
+        }
+        .onChange(of: host.signIns) { if step == .signIn { advance(after: 0.8) } }
         // Each step moves on by itself once macOS says it is done.
         .onChange(of: access.capture) { if access.capture, step == .screen { advance(after: 0.8) } }
         .onChange(of: access.input) { if access.input, step == .control { advance(after: 0.8) } }
         .onChange(of: access.disk) { if access.disk, step == .disk { advance(after: 0.8) } }
         .onChange(of: host.status.signedOut) {
-            if !host.status.signedOut, step == .signIn { advance(after: 0.8) }
             // The host says it is signed out only once it has tried, maybe after the setup opened.
             if host.status.signedOut, !steps.contains(.signIn) { steps.insert(.signIn, at: min(at + 1, steps.count - 1)) }
         }

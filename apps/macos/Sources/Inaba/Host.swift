@@ -12,6 +12,10 @@ final class Host {
     private(set) var status = Inaba_V1_EmbedStatus()
     private(set) var logs: [Inaba_V1_EmbedLog] = []
     private(set) var login: Inaba_V1_EmbedLogin?
+    /// Counts approved sign-ins, so the setup moves on after one even when the host was signed in before.
+    private(set) var signIns = 0
+    /// Asked from Settings: the setup shows its sign-in step though this Mac is signed in.
+    var signInAgain = false
     var lastError = ""
 
     @ObservationIgnored let desktop = Desktop()
@@ -124,13 +128,15 @@ final class Host {
             let res = call { out, n in begun.deviceCode.withCString { inaba_login_poll($0, out, n) } }
             if let error = res.error { lastError = error; login = nil; return }
             if let r = try? Inaba_V1_EmbedLoginResult(serializedBytes: res.data), !r.pending {
+                // Waited for, not guessed at: a start before the old host has stopped is refused.
+                await Task.detached { inaba_stop() }.value
                 login = nil
-                stop()
-                try? await Task.sleep(for: .milliseconds(500))
                 start()
+                signIns += 1
                 return
             }
         }
+        if login?.deviceCode == begun.deviceCode { lastError = "The sign-in expired: sign in again." }
         login = nil
     }
 

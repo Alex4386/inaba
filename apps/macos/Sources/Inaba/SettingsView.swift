@@ -140,6 +140,7 @@ struct AccountSettings: View {
                     Spacer()
                     Button(st.signedOut ? "Sign In…" : "Sign In Again…") {
                         Setup.done = false
+                        host.signInAgain = true
                         openWindow(id: Setup.windowID)
                     }
                     .disabled(st.attached)
