@@ -122,10 +122,11 @@ func TestSignInsSlideWhileInUse(t *testing.T) {
 }
 
 // fakeHost is a connected shared host whose every call streams until the caller goes. It hands
-// over the EndPeers calls it gets, and the headers of the others.
+// over the EndPeers and SetSeats calls it gets, and the headers of the others.
 type fakeHost struct {
 	id       string
 	endPeers chan *inabav1.EndPeersRequest
+	seats    chan *inabav1.SetSeatsRequest
 	calls    chan http.Header
 }
 
@@ -140,8 +141,18 @@ func connectFakeHost(t *testing.T, s *Server, srv *httptest.Server) *fakeHost {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { l.Close() })
-	fh := &fakeHost{id: h.ID, endPeers: make(chan *inabav1.EndPeersRequest, 16), calls: make(chan http.Header, 16)}
+	fh := &fakeHost{id: h.ID, endPeers: make(chan *inabav1.EndPeersRequest, 16), seats: make(chan *inabav1.SetSeatsRequest, 16), calls: make(chan http.Header, 16)}
 	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == inabav1connect.AlertServiceSetSeatsProcedure {
+			body, _ := io.ReadAll(r.Body)
+			req := &inabav1.SetSeatsRequest{}
+			if err := proto.Unmarshal(body, req); err != nil {
+				t.Errorf("SetSeats: %v", err)
+			}
+			fh.seats <- req
+			w.Header().Set("Content-Type", "application/proto")
+			return
+		}
 		if r.URL.Path == inabav1connect.AlertServiceEndPeersProcedure {
 			body, _ := io.ReadAll(r.Body)
 			req := &inabav1.EndPeersRequest{}

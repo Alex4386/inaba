@@ -61,8 +61,10 @@ type Host struct {
 	// offered is what each provider's agent last said a thread can be set to.
 	offered map[string][]*inabav1.SessionOption
 
-	bus       *bus
-	served    served
+	bus    *bus
+	served served
+	// seats is who drives each thread, which the API holds its changes to.
+	seats     seats
 	moduleCtl atomic.Pointer[ModuleController]
 
 	mu      sync.Mutex

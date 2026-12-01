@@ -205,7 +205,7 @@ func (h *Host) rebuild() error {
 		}
 	}
 
-	server := connect.NewServer()
+	server := connect.NewServer(h.seats.guard)
 	core(server)
 	inabav1connect.RegisterTerminalServiceHandler(server, h)
 	inabav1connect.RegisterGitServiceHandler(server, h)

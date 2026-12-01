@@ -98,6 +98,8 @@ type Server struct {
 	present map[string]*presence
 	// seats is who drives each session, by host and thread id: a client id from present.
 	seats map[string]string
+	// seatSeq orders what hosts are told of seats (tellSeats).
+	seatSeq uint64
 	// logins are machines waiting to be approved as hosts, by user code.
 	logins map[string]*hostLogin
 	// appCodes are apps' single sign-ons waiting for ExchangeAppCode, by code.
@@ -888,6 +890,8 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	old := s.links[hostID]
 	s.links[hostID] = l
+	// A host that restarted knows no seats; one back after this server restarted holds ones it no longer has.
+	s.tellSeats(hostID)
 	s.mu.Unlock()
 	if old != nil {
 		_ = old.session.Close()

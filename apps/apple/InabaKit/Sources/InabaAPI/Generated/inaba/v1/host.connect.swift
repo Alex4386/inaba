@@ -854,6 +854,11 @@ public protocol Inaba_V1_AlertServiceClientInterface: Sendable {
     /// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
     @available(iOS 13, *)
     func `endPeers`(request: Inaba_V1_EndPeersRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_EndPeersResponse>
+
+    /// Says who drives each thread now, every time that changes and when the host connects: the host
+    /// refuses changes to a thread from anyone else, the server's relay and direct connections alike.
+    @available(iOS 13, *)
+    func `setSeats`(request: Inaba_V1_SetSeatsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_SetSeatsResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_AlertServiceClientInterface`.
@@ -874,10 +879,16 @@ public final class Inaba_V1_AlertServiceClient: Inaba_V1_AlertServiceClientInter
         return await self.client.unary(path: "/inaba.v1.AlertService/EndPeers", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `setSeats`(request: Inaba_V1_SetSeatsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_SetSeatsResponse> {
+        return await self.client.unary(path: "/inaba.v1.AlertService/SetSeats", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let watchAlerts = Connect.MethodSpec(name: "WatchAlerts", service: "inaba.v1.AlertService", type: .serverStream)
             public static let endPeers = Connect.MethodSpec(name: "EndPeers", service: "inaba.v1.AlertService", type: .unary)
+            public static let setSeats = Connect.MethodSpec(name: "SetSeats", service: "inaba.v1.AlertService", type: .unary)
         }
     }
 }

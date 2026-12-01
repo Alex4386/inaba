@@ -189,7 +189,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   // Answers asked before this terminal opened are the last place's, which the page above has not reset yet.
   const openedAt = useMemo(() => performance.now(), [id]);
   // A tab taking the seat tells this browser's other tabs at once, so the one that lost it stops typing now, not at its next beat.
-  // shortcut: a tab in another browser still learns at its next beat, up to 10 s; the host does not check the seat.
+  // shortcut: a tab in another browser still learns at its next beat, up to 10 s; the host checks only the account, which is the terminal's owner's in every tab.
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel("inaba.seat");

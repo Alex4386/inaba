@@ -31,9 +31,14 @@ service that runs strangers' code. Everything below follows from that.
 
 - Members and managers of a host get every permission on it: they can use its terminal anyway,
   so holding back any part protects nothing.
-- People on a host see and act on each other's threads: answer an agent's question or permission
-  prompt, stop a turn, send to the queue, take the seat a thread is driven from. (A host terminal
-  is the one account's that opened it; everyone can open their own.)
+- People on a host see each other's threads, and act on one no one is driving: answer an agent's
+  question or permission prompt, stop a turn, send to the queue, take its driver seat. A thread
+  someone drives is theirs to change until they let it go (or go quiet); others watch. Only an
+  administrator takes someone else's seat or changes their thread. The host enforces this on every
+  call that changes a thread or acts in its folder, the relay's and direct connections' alike, from
+  the seats the server tells it of; it checks the account, so one's own tabs and devices pass. Calls
+  with no person behind them (webhooks, the agent's own tools, the machine's control socket) pass.
+  (A host terminal is the one account's that opened it; everyone can open their own.)
 - Taking control of the browser, a device or the desktop takes it from whoever had it, person or
   agent, mid-turn. One person can get in another's way on a shared host; that is sharing, not a
   breach.

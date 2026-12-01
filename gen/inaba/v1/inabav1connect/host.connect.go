@@ -197,6 +197,8 @@ const (
 	AlertServiceWatchAlertsProcedure = "/inaba.v1.AlertService/WatchAlerts"
 	// AlertServiceEndPeersProcedure is the procedure name of the AlertService's EndPeers RPC.
 	AlertServiceEndPeersProcedure = "/inaba.v1.AlertService/EndPeers"
+	// AlertServiceSetSeatsProcedure is the procedure name of the AlertService's SetSeats RPC.
+	AlertServiceSetSeatsProcedure = "/inaba.v1.AlertService/SetSeats"
 )
 
 var (
@@ -2918,6 +2920,13 @@ var (
 			Procedure:  AlertServiceEndPeersProcedure,
 		}
 	})
+	alertServiceSetSeatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("AlertService").Methods().ByName("SetSeats"),
+			Procedure:  AlertServiceSetSeatsProcedure,
+		}
+	})
 )
 
 // AlertServiceClient is a client for the inaba.v1.AlertService service.
@@ -2926,6 +2935,9 @@ type AlertServiceClient interface {
 	WatchAlerts(context.Context, *v1.WatchAlertsRequest) (AlertServiceWatchAlertsClientStream, error)
 	// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
 	EndPeers(context.Context, *v1.EndPeersRequest) (*v1.EndPeersResponse, error)
+	// Says who drives each thread now, every time that changes and when the host connects: the host
+	// refuses changes to a thread from anyone else, the server's relay and direct connections alike.
+	SetSeats(context.Context, *v1.SetSeatsRequest) (*v1.SetSeatsResponse, error)
 }
 
 // NewAlertServiceClient constructs a client for the inaba.v1.AlertService service. Multiple service
@@ -2960,6 +2972,9 @@ type AlertServiceHandler interface {
 	WatchAlerts(context.Context, *v1.WatchAlertsRequest, AlertServiceWatchAlertsServerStream) error
 	// Ends the direct connections made for sign-ins that are gone, which do not pass the server.
 	EndPeers(context.Context, *v1.EndPeersRequest) (*v1.EndPeersResponse, error)
+	// Says who drives each thread now, every time that changes and when the host connects: the host
+	// refuses changes to a thread from anyone else, the server's relay and direct connections alike.
+	SetSeats(context.Context, *v1.SetSeatsRequest) (*v1.SetSeatsResponse, error)
 }
 
 // RegisterAlertServiceHandler registers svc as the inaba.v1.AlertService implementation on server.
@@ -2968,6 +2983,7 @@ func RegisterAlertServiceHandler(server *connect.Server, svc AlertServiceHandler
 	server.Register(
 		connect.Method{Spec: alertServiceWatchAlertsSpec(), Handler: adapter.watchAlerts},
 		connect.Method{Spec: alertServiceEndPeersSpec(), Handler: adapter.endPeers},
+		connect.Method{Spec: alertServiceSetSeatsSpec(), Handler: adapter.setSeats},
 	)
 }
 
@@ -2997,6 +3013,10 @@ func (UnimplementedAlertServiceHandler) EndPeers(context.Context, *v1.EndPeersRe
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AlertService.EndPeers is not implemented")
 }
 
+func (UnimplementedAlertServiceHandler) SetSeats(context.Context, *v1.SetSeatsRequest) (*v1.SetSeatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AlertService.SetSeats is not implemented")
+}
+
 type alertServiceClient struct {
 	client *connect.Client
 }
@@ -3012,6 +3032,14 @@ func (c *alertServiceClient) WatchAlerts(ctx context.Context, req *v1.WatchAlert
 func (c *alertServiceClient) EndPeers(ctx context.Context, req *v1.EndPeersRequest) (*v1.EndPeersResponse, error) {
 	var res v1.EndPeersResponse
 	if err := c.client.CallUnary(ctx, alertServiceEndPeersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *alertServiceClient) SetSeats(ctx context.Context, req *v1.SetSeatsRequest) (*v1.SetSeatsResponse, error) {
+	var res v1.SetSeatsResponse
+	if err := c.client.CallUnary(ctx, alertServiceSetSeatsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3033,6 +3061,18 @@ func (h alertServiceHandler) endPeers(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.EndPeers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h alertServiceHandler) setSeats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSeatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSeats(ctx, &req)
 	if err != nil {
 		return err
 	}

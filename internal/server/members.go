@@ -75,6 +75,10 @@ func (s *Server) grantsOn(ctx context.Context, h *store.Host, u *store.User) []s
 	if p := s.placeOf(ctx, h); p == placeOwner || p == placeAdmin || h.Owner == "" && slices.Contains(u.Granted(), store.PermSharedHosts) {
 		granted = append(granted, rpc.PermRestart)
 	}
+	// As an administrator alone takes the seat of a thread someone else drives (seat), so alone they change it.
+	if u.Admin {
+		granted = append(granted, rpc.PermDriveAny)
+	}
 	return granted
 }
 

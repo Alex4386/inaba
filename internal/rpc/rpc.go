@@ -66,6 +66,9 @@ const (
 	// owner and administrators, and on a shared host to those who may add shared
 	// hosts; it is not one an administrator grants.
 	PermRestart = "restart"
+	// PermDriveAny lets its holder change a thread someone else drives, as it lets them take its
+	// seat. The server sends it to administrators; it is not one an administrator grants.
+	PermDriveAny = "drive-any"
 	// PermHosts is the old name for host settings and housekeeping together, sent too
 	// so hosts that predate the split keep working.
 	PermHosts = "hosts"

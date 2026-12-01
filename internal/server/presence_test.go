@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
@@ -216,6 +218,50 @@ func TestDriverSeat(t *testing.T) {
 	if d := as(rootTok, "root1", map[string]any{"take": true, "from": "bob1"}); d != "root1" {
 		t.Fatalf("an administrator taking the seat: %q", d)
 	}
+}
+
+// The host hears who drives each of its threads as it connects and whenever that changes, newer word after
+// older, so it can hold changes to a thread to its driver; a host terminal's seat is not a thread's.
+func TestHostToldWhoDrives(t *testing.T) {
+	s, srv, u := newSignInServer(t)
+	fh := connectFakeHost(t, s, srv)
+	var seq uint64
+	told := func(want map[string]string) {
+		t.Helper()
+		select {
+		case req := <-fh.seats:
+			if !maps.Equal(req.Drivers, want) || req.Seq <= seq {
+				t.Fatalf("told %v (seq %d after %d), want %v", req.Drivers, req.Seq, seq, want)
+			}
+			seq = req.Seq
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the host was not told %v", want)
+		}
+	}
+	told(map[string]string{})
+	_, tok, _ := s.store.NewToken(store.KindAPI, u.ID, "t", 0)
+	beat := func(body map[string]any) {
+		t.Helper()
+		body["hostId"] = fh.id
+		if code, res := postJSON(t, &http.Client{}, srv.URL+"/v1/presence", tok, body); code != 200 {
+			t.Fatalf("heartbeat: %d %v", code, res)
+		}
+	}
+	beat(map[string]any{"clientId": "a", "threadId": "t1", "take": true})
+	told(map[string]string{"t1": u.ID})
+	// Nothing changed: nothing to say.
+	beat(map[string]any{"clientId": "a", "threadId": "t1"})
+	beat(map[string]any{"clientId": "b", "threadId": "t1", "release": true})
+	beat(map[string]any{"clientId": "b", "terminalId": "term", "take": true})
+	select {
+	case req := <-fh.seats:
+		t.Fatalf("told %v with no thread's seat changed", req.Drivers)
+	case <-time.After(200 * time.Millisecond):
+	}
+	// The holder went to a terminal, so the next heartbeat on t1 frees it.
+	beat(map[string]any{"clientId": "a", "terminalId": "term"})
+	beat(map[string]any{"clientId": "b", "threadId": "t1"})
+	told(map[string]string{})
 }
 
 // A host terminal has a driver seat as a thread does, kept apart from every thread's.

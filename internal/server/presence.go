@@ -2,13 +2,19 @@ package server
 
 import (
 	"context"
+	"log/slog"
+	"net"
+	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 )
 
 // presenceTTL is how long a browser counts as somewhere after its last heartbeat.
@@ -136,6 +142,14 @@ func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, 
 		return "", false
 	}
 	holder := s.seats[k]
+	if req.TerminalId == "" {
+		// The host holds changes to the thread to its driver: it hears of each new one.
+		defer func(was string) {
+			if s.seats[k] != was {
+				s.tellSeats(req.HostId)
+			}
+		}(holder)
+	}
 	holderUser, here := on(holder)
 	if holder != "" && !here {
 		holder = ""
@@ -158,4 +172,42 @@ func (s *Server) seat(req *inabav1.HeartbeatRequest, userID string, admin bool, 
 		}
 	}
 	return holder
+}
+
+// tellSeats tells the host who drives each of its threads now, for it to refuse changes from anyone else. Called
+// with s.mu held, when a seat changes and when the host connects; a holder no longer present is left out.
+// shortcut: a holder that goes quiet is let go here only at the next heartbeat on its thread, so until someone
+// comes back to the thread the host still holds it to them; let seats go as presence is swept if that matters.
+func (s *Server) tellSeats(hostID string) {
+	l := s.links[hostID]
+	if l == nil {
+		return
+	}
+	now := time.Now()
+	// Above any the host was told before a restart of this server, as the time is.
+	s.seatSeq = max(s.seatSeq+1, uint64(now.UnixNano()))
+	req := &inabav1.SetSeatsRequest{Seq: s.seatSeq, Drivers: map[string]string{}}
+	for k, client := range s.seats {
+		thread, ok := strings.CutPrefix(k, hostID+"/")
+		if !ok {
+			continue
+		}
+		for _, v := range s.present {
+			if v.clientID == client && v.hostID == hostID && v.threadID == thread && v.terminalID == "" && now.Sub(v.seen) <= presenceTTL {
+				req.Drivers[thread] = v.userID
+				break
+			}
+		}
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return l.session.Open() }}
+		defer transport.CloseIdleConnections()
+		client := inabav1connect.NewAlertServiceClient(connect.NewClient(connecthttp.NewTransport(&http.Client{Transport: transport}, "http://host")))
+		// A host from before SetSeats answers Unimplemented, and holds no one to a seat, as before.
+		if _, err := client.SetSeats(ctx, req); err != nil && connect.CodeOf(err) != connect.CodeUnimplemented {
+			slog.Info("could not tell a host who drives its threads", "host", hostID, "error", err)
+		}
+	}()
 }

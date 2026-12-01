@@ -1670,9 +1670,20 @@ service AlertService {
   rpc WatchAlerts(WatchAlertsRequest) returns (stream Alert);
   // Ends the direct connections made for sign-ins that are gone, which do not pass the server.
   rpc EndPeers(EndPeersRequest) returns (EndPeersResponse);
+  // Says who drives each thread now, every time that changes and when the host connects: the host
+  // refuses changes to a thread from anyone else, the server's relay and direct connections alike.
+  rpc SetSeats(SetSeatsRequest) returns (SetSeatsResponse);
 }
 
 message WatchAlertsRequest {}
+
+message SetSeatsRequest {
+  // Each driven thread's id, to the account id of whoever drives it. A thread not here is free.
+  map<string, string> drivers = 1;
+  // Rises with every call, so one that arrives late does not undo a newer one.
+  uint64 seq = 2;
+}
+message SetSeatsResponse {}
 
 message EndPeersRequest {
   // Every direct connection of this account ends, when set.
