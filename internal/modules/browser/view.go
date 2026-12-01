@@ -20,32 +20,53 @@ func (s *service) page(ctx context.Context, threadID, pageID string) (*instance,
 	if err != nil {
 		return nil, nil, err
 	}
+	p, err := find(in, pageID, true)
+	return in, p, err
+}
+
+// find is a page of a browser by id, or its newest page; with none, a blank one when it may add one.
+func find(in *instance, pageID string, add bool) (*rod.Page, error) {
 	if pageID == "" {
 		st, err := state(in)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if len(st.Pages) == 0 {
+			if !add {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, "the browser has no page open")
+			}
 			t, err := proto.TargetCreateTarget{URL: "about:blank"}.Call(in.browser.Timeout(cdpTimeout))
 			if err == nil {
 				var p *rod.Page
 				if p, err = pageFrom(in.browser, t.TargetID); err == nil {
-					return in, p, nil
+					return p, nil
 				}
 			}
-			return nil, nil, connect.NewError(connect.CodeUnavailable, "could not open a page: "+err.Error())
+			return nil, connect.NewError(connect.CodeUnavailable, "could not open a page: "+err.Error())
 		}
 		pageID = st.Pages[len(st.Pages)-1].Id
 	}
 	p, err := pageFrom(in.browser, proto.TargetTargetID(pageID))
 	if err != nil {
-		return nil, nil, connect.NewError(connect.CodeNotFound, "no such page in the browser")
+		return nil, connect.NewError(connect.CodeNotFound, "no such page in the browser")
 	}
-	return in, p, nil
+	return p, nil
 }
 
 func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, stream inabav1connect.BrowserServiceWatchPageServerStream) error {
-	in, p, err := s.page(ctx, req.ThreadId, req.PageId)
+	var in *instance
+	var p *rod.Page
+	var err error
+	// Someone else drives the thread: its running browser is watched as it is, not started, given a page or sized.
+	watching := s.threads.MayDrive(ctx, req.ThreadId)
+	if watching != nil {
+		if in = s.running(req.ThreadId); in == nil {
+			return watching
+		}
+		p, err = find(in, req.PageId, false)
+	} else {
+		in, p, err = s.page(ctx, req.ThreadId, req.PageId)
+	}
 	if err != nil {
 		return err
 	}
@@ -96,7 +117,7 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 		}
 	}(changed)
 	// The window stays as the agent has it while it works: a new size would change the page under it.
-	if req.WindowWidth > 0 && req.WindowHeight > 0 && control != inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
+	if watching == nil && req.WindowWidth > 0 && req.WindowHeight > 0 && control != inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
 		// A viewport the agent set would keep the page its size whatever the window, and throw off the measuring below.
 		in.unemulate(pageID)
 		if err := resize(p, int(req.WindowWidth), int(req.WindowHeight)); err != nil {

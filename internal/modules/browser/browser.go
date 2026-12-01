@@ -421,12 +421,24 @@ func (s *service) OpenBrowser(ctx context.Context, req *inabav1.OpenBrowserReque
 	return state(in)
 }
 
+// running is the thread's browser if it runs, or nil; unlike open, it starts none.
+func (s *service) running(threadID string) *instance {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.browsers[s.key(threadID)]
+}
+
+// key is the browser the thread last used, or its own before it has used one.
+func (s *service) key(threadID string) string {
+	if k, ok := s.keyOf[threadID]; ok {
+		return k
+	}
+	return threadID
+}
+
 func (s *service) CloseBrowser(_ context.Context, req *inabav1.CloseBrowserRequest) (*inabav1.CloseBrowserResponse, error) {
 	s.mu.Lock()
-	key := req.ThreadId
-	if k, ok := s.keyOf[req.ThreadId]; ok {
-		key = k
-	}
+	key := s.key(req.ThreadId)
 	in := s.browsers[key]
 	delete(s.browsers, key)
 	s.mu.Unlock()

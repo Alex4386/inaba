@@ -659,3 +659,62 @@ func TestProfilesKeepLoginsUntilReset(t *testing.T) {
 		t.Fatalf("the cookie after a reset: %q", got)
 	}
 }
+
+// On a thread someone else drives, a person watches its running browser as it is, but does not start it or size its
+// window to their own screen.
+func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	// Before the server closes, which waits on the streams.
+	defer cancel()
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	s, err := newService(h, h, module.DataDir(testdir.New(t)), module.Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stop)
+	if err := h.Contribute([]module.Contribution{s.contribution()}); err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := h.Handler()
+	api := httptest.NewServer(handler)
+	t.Cleanup(api.Close)
+	transport := connecthttp.NewTransport(api.Client(), api.URL)
+	client := inabav1connect.NewBrowserServiceClient(connect.NewClient(transport))
+	as := func(user, permissions string) context.Context {
+		cctx, info := connect.NewClientContext(ctx)
+		info.RequestHeader().Set(rpc.UserHeader, user)
+		info.RequestHeader().Set(rpc.PermissionsHeader, permissions)
+		return cctx
+	}
+	th, _ := h.CreateThread(rpc.Trusted(ctx), &inabav1.CreateThreadRequest{Provider: "idle", Cwd: testdir.New(t)})
+	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
+	if _, err := alerts.SetSeats(ctx, &inabav1.SetSeatsRequest{Seq: 1, Drivers: map[string]string{th.Id: "alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	// The first picture says the size of the page as the window has it.
+	watch := func(user string, width uint32) (*inabav1.PageFrame, error) {
+		frames, err := client.WatchPage(as(user, ""), &inabav1.WatchPageRequest{ThreadId: th.Id, WindowWidth: width, WindowHeight: 600})
+		if err != nil {
+			return nil, err
+		}
+		return picture(frames.Receive)
+	}
+
+	if _, err := watch("bob", 500); connect.CodeOf(err) != connect.CodePermissionDenied || s.running(th.Id) != nil {
+		t.Fatalf("someone else started the driven thread's browser: %v", err)
+	}
+	if _, ok := launcher.LookPath(); !ok && os.Getenv("INABA_BROWSER") == "" {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	first, err := watch("alice", 900)
+	if err != nil {
+		t.Fatalf("the driver's browser: %v", err)
+	}
+	if again, err := watch("bob", 500); err != nil || again.ViewportWidth != first.ViewportWidth {
+		t.Fatalf("someone else watching the running browser: %v, %v wide, not %v", err, again.GetViewportWidth(), first.ViewportWidth)
+	}
+}
