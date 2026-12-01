@@ -192,7 +192,10 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
-            Section { OpenAtLoginToggle() }
+            Section {
+                LanguagePicker()
+                OpenAtLoginToggle()
+            }
             Updates()
             // Screen Recording and Accessibility are the desktop module's, asked for in Modules once it is on.
             Section("Permissions") {
@@ -979,6 +982,36 @@ private struct Updates: View {
 }
 
 // MARK: - Pieces
+
+/// The app's language, chosen as System Settings › Language & Region › Applications chooses it, and
+/// asked to relaunch as it asks: macOS applies it when the app opens.
+private struct LanguagePicker: View {
+    @Environment(Host.self) private var host
+    @State private var choice = AppLanguage.chosen() ?? ""
+    @State private var asking = false
+
+    var body: some View {
+        Picker("Language", selection: $choice) {
+            Text("System Default").tag("")
+            ForEach(AppLanguage.localizations(), id: \.self) { Text(verbatim: AppLanguage.name($0)).tag($0) }
+        }
+        .onChange(of: choice) {
+            AppLanguage.choose(choice.isEmpty ? nil : choice)
+            asking = true
+        }
+        .alert("Language setting for Inaba has changed. Do you want to relaunch the app now?", isPresented: $asking) {
+            Button("Relaunch Now") { host.relaunch() }
+            Button("Don’t Relaunch", role: .cancel) {}
+        } message: {
+            // Relaunching restarts the host this app runs, as the Restart button does.
+            if host.status.state == .running, !host.status.attached {
+                Text("Inaba will not use the new language until relaunched. Turns that are running on this Mac will end, for everyone using it.")
+            } else {
+                Text("Inaba will not use the new language until relaunched.")
+            }
+        }
+    }
+}
 
 /// Open at login, as macOS keeps it; in Settings and at the end of the setup.
 struct OpenAtLoginToggle: View {

@@ -42,6 +42,7 @@ let package = Package(
         .target(name: "InabaPush", dependencies: ["LibinabaYoke"]),
         .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
         .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
+        .testTarget(name: "InabaUITests", dependencies: ["InabaUI"]),
     ],
     swiftLanguageModes: [.v5]
 )

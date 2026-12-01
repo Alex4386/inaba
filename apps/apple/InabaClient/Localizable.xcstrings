@@ -1612,6 +1612,34 @@
         }
       }
     },
+    "Don’t Relaunch": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動しない"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재실행하지 않음"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不重启"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不要重新啟動"
+          }
+        }
+      }
+    },
     "Downloading %@ failed": {
       "localizations": {
         "ja": {
@@ -2035,6 +2063,62 @@
         }
       }
     },
+    "Inaba will not use the new language until relaunched.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動するまで、新しい言語はInabaで使用されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba는 재실행되기 전까지 새로운 언어를 사용하지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重启后，Inaba 将使用新语言。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須在重新啟動後 Inaba 才會使用新的語言。"
+          }
+        }
+      }
+    },
+    "Inaba will not use the new language until relaunched. Turns that are running on this Mac will end, for everyone using it.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再起動するまで、新しい言語はInabaで使用されません。このMacで実行中のターンは、使っている全員について終了します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba는 재실행되기 전까지 새로운 언어를 사용하지 않습니다. 이 Mac에서 실행 중인 턴은 사용하는 모든 사람에게서 종료됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重启后，Inaba 将使用新语言。这台 Mac 上正在运行的轮次将会结束，对所有使用者都是如此。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "必須在重新啟動後 Inaba 才會使用新的語言。這台 Mac 上正在執行的輪次將會結束，對所有使用者都是如此。"
+          }
+        }
+      }
+    },
     "Inaba's identity changed with this version: turn this on again if it was.": {
       "localizations": {
         "ja": {
@@ -2395,6 +2479,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存在 %@。"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언어"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語言"
+          }
+        }
+      }
+    },
+    "Language setting for Inaba has changed. Do you want to relaunch the app now?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inabaの言語設定が変更されました。このアプリケーションを今すぐ再起動しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 언어 설정이 변경되었습니다. 앱을 다시 실행하겠습니까?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 的语言设置已更改。你要立即重启该 App 吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba 的語言設定已經更改。你要立即重新啟動 App 嗎？"
           }
         }
       }
@@ -3546,6 +3686,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "就緒"
+          }
+        }
+      }
+    },
+    "Relaunch Now": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ再起動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 재실행"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重启"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新啟動"
           }
         }
       }
@@ -5002,6 +5170,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止"
+          }
+        }
+      }
+    },
+    "System Default": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システムデフォルト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 기본"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统默认"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統預設值"
           }
         }
       }
