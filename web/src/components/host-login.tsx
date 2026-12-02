@@ -1,10 +1,11 @@
-import { CheckIcon, ExternalLinkIcon, LaptopIcon, ShieldAlertIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ExternalLinkIcon, LaptopIcon, ShieldAlertIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { hosts as hostsApi } from "@/api";
 import { Secret } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -199,9 +200,12 @@ function Step({ n, title, optional, children }: { n: number; title: string; opti
   );
 }
 
-/** How to add a host, step by step: get inaba onto the machine, sign it in from its terminal, approve it here, run it. */
+/** How to add a host: the install script in one line, or by hand, step by step: get inaba onto the machine, sign it in from its terminal, approve it here, run it. */
 export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n();
+  const [manual, setManual] = useState(false);
+  // The server's address is where the UI is served from, less its ui/, so one under a path prefix keeps it.
+  const server = (location.origin + import.meta.env.BASE_URL).replace(/\/ui\/$/, "");
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       {/* Four steps outgrow a phone's screen; the dialog scrolls rather than run off it. */}
@@ -210,39 +214,51 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
           <DialogTitle>{t("host.addTitle")}</DialogTitle>
           <DialogDescription>{t("addHost.help")}</DialogDescription>
         </DialogHeader>
-        <Alert>
-          <LaptopIcon />
-          <AlertTitle className="line-clamp-none">{t("addHost.mac")}</AlertTitle>
-          <AlertDescription>
-            <p>{t("addHost.macHelp")}</p>
-            {/* The releases page, not a file: the DMG's name carries the version. */}
-            <a href={`${repository}/releases/latest`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
-              {t("addHost.releases")}
-              <ExternalLinkIcon className="size-3.5" />
-            </a>
-          </AlertDescription>
-        </Alert>
-        <ol className="flex flex-col gap-5">
-          <Step n={1} title={t("addHost.download")}>
-            <p className="text-muted-foreground text-sm">{t("addHost.downloadHelp")}</p>
-            <a href={`${repository}/releases`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
-              {t("addHost.releases")}
-              <ExternalLinkIcon className="size-3.5" />
-            </a>
-          </Step>
-          <Step n={2} title={t("addHost.login")}>
-            {/* The server's address is where the UI is served from, less its ui/, so one under a path prefix keeps it. */}
-            <Secret value={`inaba login --server ${(location.origin + import.meta.env.BASE_URL).replace(/\/ui\/$/, "")}`} />
-          </Step>
-          <Step n={3} title={t("addHost.approve")}>
-            <p className="text-muted-foreground text-sm">{t("addHost.approveHelp")}</p>
-            <Secret value="inaba connect" />
-          </Step>
-          <Step n={4} optional title={t("addHost.ezmode")}>
-            <p className="text-muted-foreground text-sm">{t("addHost.ezmodeHelp")}</p>
-            <Secret value="inaba ezmode install" />
-          </Step>
-        </ol>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">{t("addHost.login")}</p>
+          <Secret value={`curl -fsSL ${server}/install.sh | sh`} />
+          <p className="text-muted-foreground text-sm">{t("addHost.installHelp")}</p>
+        </div>
+        <Collapsible open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
+          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm">
+            {t("addHost.manual")}
+            <ChevronDownIcon className={cn("size-3.5 transition-transform", manual && "rotate-180")} />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="flex flex-col gap-4">
+            <Alert>
+              <LaptopIcon />
+              <AlertTitle className="line-clamp-none">{t("addHost.mac")}</AlertTitle>
+              <AlertDescription>
+                <p>{t("addHost.macHelp")}</p>
+                {/* The releases page, not a file: the DMG's name carries the version. */}
+                <a href={`${repository}/releases/latest`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
+                  {t("addHost.releases")}
+                  <ExternalLinkIcon className="size-3.5" />
+                </a>
+              </AlertDescription>
+            </Alert>
+            <ol className="flex flex-col gap-5">
+              <Step n={1} title={t("addHost.download")}>
+                <p className="text-muted-foreground text-sm">{t("addHost.downloadHelp")}</p>
+                <a href={`${repository}/releases`} target="_blank" rel="noreferrer" className="text-primary inline-flex w-fit items-center gap-1 text-sm underline-offset-4 hover:underline">
+                  {t("addHost.releases")}
+                  <ExternalLinkIcon className="size-3.5" />
+                </a>
+              </Step>
+              <Step n={2} title={t("addHost.login")}>
+                <Secret value={`inaba login --server ${server}`} />
+              </Step>
+              <Step n={3} title={t("addHost.approve")}>
+                <p className="text-muted-foreground text-sm">{t("addHost.approveHelp")}</p>
+                <Secret value="inaba connect" />
+              </Step>
+              <Step n={4} optional title={t("addHost.ezmode")}>
+                <p className="text-muted-foreground text-sm">{t("addHost.ezmodeHelp")}</p>
+                <Secret value="inaba ezmode install" />
+              </Step>
+            </ol>
+          </CollapsibleContent>
+        </Collapsible>
         <DialogFooter>
           <Button onClick={onClose}>{t("common.done")}</Button>
         </DialogFooter>
