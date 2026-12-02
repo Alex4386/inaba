@@ -10,6 +10,7 @@
 #   --server URL     the inaba-server to sign in to (or $INABA_SERVER)
 #   --pre-release    newest prerelease too (or INABA_CHANNEL=pre-release)
 #   --cli            on macOS, the command-line host instead of the app
+# INABA_APP_DIR puts Inaba.app somewhere other than /Applications (~/Applications if that is not writable).
 set -eu
 
 repo=Alex4386/inaba
@@ -94,7 +95,7 @@ download() {
 if [ "$os" = darwin ] && [ -z "$cli" ]; then
 	dmg="inaba-app_${tag}_darwin_universal.dmg"
 	download "$dmg"
-	apps=/Applications
+	apps=${INABA_APP_DIR:-/Applications}
 	[ -w "$apps" ] || { apps=$HOME/Applications; mkdir -p "$apps"; }
 	# An app that is running is quit first, so it is not swapped out from under itself.
 	if pgrep -f '/Inaba.app/Contents/MacOS/' >/dev/null 2>&1; then
