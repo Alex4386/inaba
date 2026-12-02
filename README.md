@@ -72,6 +72,21 @@ This one also prints the one-time link when it starts for the first time.
 
 ### Then, on machines you code on
 
+```sh
+curl -fsSL https://inaba.example.com/install.sh | sh
+```
+
+That's your server handing out the install script, already pointed at itself. It grabs the latest release from GitHub (`--pre-release` if you're brave, after `sh -s --`), checks it against the release's `SHA256SUMS`, signs the machine in (click the link it prints, approve it in the browser) and keeps the host running in the background. On a Mac it installs Inaba.app instead and opens it (`--cli` if you'd rather have the command line one). Run it again to update. Windows? Read on.
+
+Don't trust your own server? Same script, straight from GitHub:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | INABA_SERVER=https://inaba.example.com sh
+```
+
+<details>
+<summary>Or do it by hand</summary>
+
 On a Mac? Grab the DMG from [Releases](https://github.com/Alex4386/inaba/releases/latest), drag Inaba to Applications and open it. It walks you through signing in, then connects by itself. No terminal needed.
 
 Anywhere else, grab `inaba` from the same [Releases](https://github.com/Alex4386/inaba/releases), the one for *that* machine. Then:
@@ -81,9 +96,11 @@ inaba login --server https://inaba.example.com   # click the link it prints, app
 inaba connect
 ```
 
-Open the server in your browser, add a project, start a thread. That's it. Forgot all this already? **Add host** in the web UI walks you through it again.
-
 Don't know how to set up systemd? `inaba ezmode install` runs the host in the background and brings it back after a reboot. It has [its own doc](./docs/EZMODE.md), and a warning.
+
+</details>
+
+Open the server in your browser, add a project, start a thread. That's it. Forgot all this already? **Add host** in the web UI walks you through it again.
 
 > [!TIP]  
 > The server has ezmode too: `inaba-server ezmode install -- --public-url https://inaba.example.com`. Grown-ups get systemd units in [contrib/systemd](./contrib/systemd), each starting with how to install it.  
