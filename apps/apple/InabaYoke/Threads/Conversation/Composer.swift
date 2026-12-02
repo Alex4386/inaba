@@ -389,10 +389,7 @@ struct Composer: View {
                         Button {
                             conversation.attachments.remove(at: i)
                         } label: {
-                            // A small glyph at the corner, over a hit area of 44 points.
                             Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .gray)
-                                .frame(width: 44, height: 44, alignment: .topTrailing)
-                                .contentShape(.rect)
                         }
                         .offset(x: 6, y: -6)
                         .accessibilityLabel(Text("Remove \(a.name)"))
