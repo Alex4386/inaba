@@ -8,6 +8,8 @@ struct ProjectsView: View {
     let onOpen: (String) -> Void
     let onNewThread: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// Handed to this view's sheets: on the Mac they do not inherit it from here.
+    @Environment(Session.self) private var session
     @State private var filter = ""
     /// Where it opens: the list, or a project's threads.
     @State var path: [String] = []
@@ -75,9 +77,10 @@ struct ProjectsView: View {
                     Task { await workspace.refresh() }
                     onNewThread(p.id)
                 }
+                .environment(session)
             }
             .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
-                if let p = settingsFor { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) } }
+                if let p = settingsFor { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) }.environment(session) }
             }
             .modifier(WorkspaceDialogs(workspace: workspace, enabled: !adding && settingsFor == nil))
         }

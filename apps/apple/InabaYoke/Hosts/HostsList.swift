@@ -85,7 +85,8 @@ struct HostsList: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .sheet(isPresented: $adding) { SheetStack { AddHostView { host in adding = false; selectedID = host.id } } }
+        // Given the account outright: on the Mac a sheet from a split view's column does not inherit it.
+        .sheet(isPresented: $adding) { SheetStack { AddHostView { host in adding = false; selectedID = host.id } }.environment(session) }
         .sheet(isPresented: Binding(get: { settingsFor != nil }, set: { if !$0 { settingsFor = nil } })) {
             if let h = settingsFor {
                 SheetStack {
@@ -98,6 +99,7 @@ struct HostsList: View {
                         openThread(h.id, id)
                     })
                 }
+                .environment(session)
             }
         }
     }

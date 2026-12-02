@@ -92,7 +92,7 @@ extension FocusedValues {
     @Entry var findStep: ((Int) -> Void)?
 }
 
-/// The iPad's keyboard commands, for the window in front.
+/// The iPad's keyboard commands and the Mac's menus, for the window in front; on the Mac, Settings… (⌘,) is the only way into Settings.
 struct YokeCommands: Commands {
     @FocusedValue(\.refresh) private var refresh
     @FocusedValue(\.showSettings) private var showSettings

@@ -130,7 +130,7 @@ struct AnswerView: View {
                     Task { await conversation.fork(at: seq, title: String(localized: "\(conversation.name) (fork)")) }
                 }
             }
-            .sheet(isPresented: $selecting) { SelectTextSheet(text: text) }
+            .sheet(isPresented: $selecting) { SelectTextSheet(text: text).environment(conversation) }
             .accessibilityValue(Text(at, format: .dateTime.hour().minute()))
     }
 }
