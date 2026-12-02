@@ -71,6 +71,11 @@ struct ThreadsList: View {
         .toolbar { toolbar }
         .focusedSceneValue(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
         .focusedSceneValue(\.search) { searching = true }
+        .focusedSceneValue(\.hostCommands, HostCommands(
+            addProject: mayManage ? { addingProject = true } : nil,
+            allProjects: { showProjects() },
+            newTerminal: terminals.flatMap { t in t.off ? nil : { Task { if let n = await t.open() { openTerminal = n } } } },
+            settings: host.may(.hostSettings) ? { hostSettings = true } : nil))
         .refreshable { await workspace.refresh() }
         .task(id: "\(workspace.hostID) \(reload) \(scenePhase != .background)") { await live() }
         .task(id: query) { await search() }
@@ -254,14 +259,7 @@ struct ThreadsList: View {
         #endif
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: moreSymbol) {
-                Picker(selection: $sort) {
-                    Text("Most Recent").tag(ProjectSort.recent)
-                    Text("Name").tag(ProjectSort.name)
-                    Text("Date Added").tag(ProjectSort.created)
-                } label: {
-                    Label("Sort Projects", systemImage: "arrow.up.arrow.down")
-                }
-                .pickerStyle(.menu)
+                SortProjectsPicker(sort: $sort)
                 if mayManage {
                     Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
                 }
@@ -318,6 +316,22 @@ struct ThreadsList: View {
     private func openNext() {
         composing = next
         next = nil
+    }
+}
+
+/// How the projects are ordered: in the threads list's More menu and the Host menu.
+struct SortProjectsPicker: View {
+    @Binding var sort: ProjectSort
+
+    var body: some View {
+        Picker(selection: $sort) {
+            Text("Most Recent").tag(ProjectSort.recent)
+            Text("Name").tag(ProjectSort.name)
+            Text("Date Added").tag(ProjectSort.created)
+        } label: {
+            Label("Sort Projects", systemImage: "arrow.up.arrow.down")
+        }
+        .pickerStyle(.menu)
     }
 }
 

@@ -134,6 +134,12 @@ struct ConversationScreen: View {
             // Find items, which take the same keys, act on the text that has the focus.
             .environment(\.codeShown) { codeShown += $0 }
             .background {
+                // The Thread menu follows the main conversation too, as its More menu.
+                if parent == nil {
+                    Color.clear
+                        .focusedSceneValue(\.threadMenu) { AnyView(menuBarThreadMenu) }
+                        .focusedSceneValue(\.threadOptions, conversation.thread.mode != .terminal ? { conversation.showingOptions = true } : nil)
+                }
                 if parent == nil, conversation.thread.mode != .terminal, codeShown == 0 {
                     Color.clear
                         .focusedSceneValue(\.findInConversation) { finding = true }
@@ -235,6 +241,17 @@ struct ConversationScreen: View {
                 }
             }
         }
+    }
+
+    /// The thread's menu in the menu bar's Thread menu, given what it reads from this screen's environment, which the
+    /// menu bar does not have.
+    private var menuBarThreadMenu: some View {
+        ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
+                   rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
+                   onOpen: conversation.open, conversation: conversation, settings: { settings = true })
+            .environment(\.openPanel, OpenPanel { panel = $0 })
+            .environment(\.watching, watching)
+            .environment(session)
     }
 
     /// A side chat holds its fork's seat under a client id of its own, as the web's side pane does, and lets it go

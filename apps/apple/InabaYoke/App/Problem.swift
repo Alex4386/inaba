@@ -91,6 +91,26 @@ extension FocusedValues {
     @Entry var findInConversation: (() -> Void)?
     /// Moves to the next (1) or previous (-1) match of the conversation in front (⌘G, ⇧⌘G); nil while nothing matches.
     @Entry var findStep: ((Int) -> Void)?
+    /// Adds a host (Host › Add Host…).
+    @Entry var addHost: (() -> Void)?
+    /// The Host menu's commands for the host in front.
+    @Entry var hostCommands: HostCommands?
+    /// The Thread menu: the open thread's own menu, as its More menu has it.
+    @Entry var threadMenu: (() -> AnyView)?
+    /// Stops the running turn (⌘.), or sends what is typed now, stopping it (⌘Return); nil while no turn runs or the
+    /// message box is not focused, so ⌘. keeps cancelling a sheet over it.
+    @Entry var stopTurn: (() -> Void)?
+    @Entry var sendNow: (() -> Void)?
+    /// Opens the thread's Model and Options.
+    @Entry var threadOptions: (() -> Void)?
+}
+
+/// What the Host menu does for the host in front; each left out where it cannot be done there.
+struct HostCommands {
+    var addProject: (() -> Void)?
+    let allProjects: () -> Void
+    var newTerminal: (() -> Void)?
+    var settings: (() -> Void)?
 }
 
 /// The iPad's keyboard commands and the Mac's menus, for the window in front; on the Mac, Settings… (⌘,) is the only way into Settings.
@@ -101,6 +121,13 @@ struct YokeCommands: Commands {
     @FocusedValue(\.search) private var search
     @FocusedValue(\.findInConversation) private var findInConversation
     @FocusedValue(\.findStep) private var findStep
+    @FocusedValue(\.addHost) private var addHost
+    @FocusedValue(\.hostCommands) private var host
+    @FocusedValue(\.threadMenu) private var threadMenu
+    @FocusedValue(\.stopTurn) private var stopTurn
+    @FocusedValue(\.sendNow) private var sendNow
+    @FocusedValue(\.threadOptions) private var threadOptions
+    @AppStorage("projectSort") private var sort = ProjectSort.recent
 
     var body: some Commands {
         // Beside the system's New Window, which keeps ⌘N.
@@ -135,6 +162,38 @@ struct YokeCommands: Commands {
             Button("Previous Match") { findStep?(-1) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(findStep == nil)
+        }
+        // Every toolbar and More menu command in the menu bar as well, as a toolbar can be hidden or changed, in
+        // menus of their own after View, as Mail's Mailbox and Message: the host in front, then its open thread.
+        CommandMenu("Host") {
+            Button("Add Host…") { addHost?() }
+                .disabled(addHost == nil)
+            Divider()
+            Button("Add Project…") { host?.addProject?() }
+                .disabled(host?.addProject == nil)
+            Button("All Projects") { host?.allProjects() }
+                .disabled(host == nil)
+            SortProjectsPicker(sort: $sort)
+            Divider()
+            Button("New Terminal") { host?.newTerminal?() }
+                .disabled(host?.newTerminal == nil)
+            Divider()
+            Button("Host Settings…") { host?.settings?() }
+                .disabled(host?.settings == nil)
+        }
+        CommandMenu("Thread") {
+            Button("Stop") { stopTurn?() }
+                .keyboardShortcut(".")
+                .disabled(stopTurn == nil)
+            Button("Send Now") { sendNow?() }
+                .keyboardShortcut(.return)
+                .disabled(sendNow == nil)
+            Button("Model and Options…") { threadOptions?() }
+                .disabled(threadOptions == nil)
+            if let threadMenu {
+                Divider()
+                threadMenu()
+            }
         }
     }
 }

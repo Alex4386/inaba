@@ -133,6 +133,9 @@ struct Composer: View {
         .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { addFiles(urls) }
         }
+        // The Thread menu's Stop and Send Now, while the message box has the focus; Stop as its button does.
+        .focusedValue(\.stopTurn, conversation.busy && !requesting ? { if stopping { forcing = true } else { stop(force: false) } } : nil)
+        .focusedValue(\.sendNow, conversation.busy ? { send(interrupt: true, takePrediction: false) } : nil)
         .onChange(of: conversation.busy) { stopping = false }
         .onChange(of: over) { _, now in
             if now { AccessibilityNotification.Announcement(String(localized: "The message is longer than \(ComposerInput.maxPromptChars) characters.")).post() }

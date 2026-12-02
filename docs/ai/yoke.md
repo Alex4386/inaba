@@ -60,7 +60,8 @@ Already in the app:
 - The [privacy policy](../YOKE-PRIVACY.md) and support links, in Settings and below the sign-in.
 - English, Korean, Japanese and Chinese (both scripts).
 - Dynamic Type, VoiceOver, and the iPad and Mac things: every orientation, windows, and the
-  system's shortcuts (⌘N a new window, ⌘, Settings, ⌘R Refresh, ⇧⌘N a new thread).
+  system's shortcuts (⌘N a new window, ⌘, Settings, ⌘R Refresh, ⇧⌘N a new thread, ⌥⌘I the inspector),
+  and Host and Thread menus with every toolbar and More menu command (⌘. Stop, ⌘Return Send Now).
 
 What's left, mostly not code:
 
