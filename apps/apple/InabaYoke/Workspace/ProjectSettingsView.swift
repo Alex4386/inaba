@@ -163,7 +163,8 @@ private struct ProjectBrowserSection: View {
         Group {
             if let s = model.value {
                 Section {
-                    Picker("Profile", selection: Binding(get: { mode }, set: { m in
+                    // Keyed apart from the person's Profile: a browser profile is プロファイル/配置文件, a person's プロフィール/个人资料.
+                    Picker(String(localized: "projectBrowser.profile", defaultValue: "Profile"), selection: Binding(get: { mode }, set: { m in
                         mode = m
                         // A named profile waits for its name; the others apply at once.
                         if m != .named { Task { await store() } }

@@ -11919,6 +11919,40 @@
         }
       }
     },
+    "invites.revoke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revoke"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取り消す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "취소"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤銷"
+          }
+        }
+      }
+    },
     "Invite…": {
       "localizations": {
         "ja": {
@@ -18639,6 +18673,40 @@
         }
       }
     },
+    "projectBrowser.profile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロファイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로필"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定檔"
+          }
+        }
+      }
+    },
     "Projects": {
       "localizations": {
         "ja": {
@@ -20694,7 +20762,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모두 폐기"
+            "value": "모두 취소"
           }
         },
         "zh-Hans": {
@@ -20722,7 +20790,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모두 폐기(%lld)"
+            "value": "모두 취소(%lld)"
           }
         },
         "zh-Hans": {

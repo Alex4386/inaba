@@ -104,11 +104,12 @@ struct InvitesSection: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
+                // Keyed apart from the tokens' Revoke: Korean cancels an invite (취소) but revokes a token (폐기).
                 .swipeActions {
-                    Button("Revoke", role: .destructive) { revoking = i }
+                    Button(String(localized: "invites.revoke", defaultValue: "Revoke"), role: .destructive) { revoking = i }
                 }
                 .contextMenu {
-                    Button("Revoke", systemImage: "trash", role: .destructive) { revoking = i }
+                    Button(String(localized: "invites.revoke", defaultValue: "Revoke"), systemImage: "trash", role: .destructive) { revoking = i }
                 }
             }
             Button("Invite…", systemImage: "plus") { creating = true }
@@ -125,7 +126,7 @@ struct InvitesSection: View {
             SheetStack { CreateInviteView(host: host) }.presentationDetents([.medium, .large])
         }
         .confirmationDialog("Revoke this invite?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible, presenting: revoking) { i in
-            Button("Revoke", role: .destructive) { Task { await revoke(i) } }
+            Button(String(localized: "invites.revoke", defaultValue: "Revoke"), role: .destructive) { Task { await revoke(i) } }
         } message: { _ in
             Text("The link stops working. Anyone who already joined stays.")
         }
