@@ -123,11 +123,15 @@ struct ThreadsList: View {
             SheetStack { HostSettingsView(host: host, openAbout: hostSettingsAbout, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
         }
         // Only those who may update the host are told (removable is the same permission); a host too old to
-        // check by itself answers Unimplemented, and so tells nothing.
+        // check by itself answers Unimplemented, and so tells nothing. Asked hourly, as the web does, since a Mac
+        // window can stay in the foreground for days.
         .task(id: "\(host.id) \(host.removable) \(host.online) \(scenePhase != .background)") {
             guard host.removable, host.online, scenePhase != .background else { return }
-            let c = try? await workspace.inaba.host(host.id).system.getUpdateCheck(request: Inaba_V1_GetUpdateCheckRequest()).value()
-            update = c?.tell == true ? c : nil
+            while !Task.isCancelled {
+                let c = try? await workspace.inaba.host(host.id).system.getUpdateCheck(request: Inaba_V1_GetUpdateCheckRequest()).value()
+                update = c?.tell == true ? c : nil
+                try? await Task.sleep(for: .seconds(60 * 60))
+            }
         }
         .alert("Update Available", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { u in
             Button("Ignore", role: .cancel) {
