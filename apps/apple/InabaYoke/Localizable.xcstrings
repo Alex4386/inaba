@@ -25119,6 +25119,34 @@
         }
       }
     },
+    "The agent sends a notification": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが通知を送信したとき"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 알림을 보낼 때"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体发送通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理程式傳送通知"
+          }
+        }
+      }
+    },
     "The agent waits for an answer": {
       "localizations": {
         "ja": {

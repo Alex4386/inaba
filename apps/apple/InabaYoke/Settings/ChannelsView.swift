@@ -260,6 +260,7 @@ enum ChannelKind: String, CaseIterable, Identifiable {
         case "turn.ended": String(localized: "A turn finished")
         case "turn.failed": String(localized: "A turn failed")
         case "input.needed": String(localized: "The agent waits for an answer")
+        case "agent.notified": String(localized: "The agent sends a notification")
         default: e
         }
     }
