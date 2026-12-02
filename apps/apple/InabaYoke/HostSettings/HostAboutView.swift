@@ -196,7 +196,7 @@ struct HostAboutView: View {
 }
 
 /// Updating the host's inaba from a channel, checked first, and restarting it, as iOS Settings has Software Update.
-private struct HostUpdateSection: View {
+struct HostUpdateSection: View {
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
     let current: String

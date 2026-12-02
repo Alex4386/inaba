@@ -30,8 +30,8 @@ struct ThreadsList: View {
     @State private var projectsPath: [String] = []
     @State private var projectSettings: Inaba_V1_Project?
     @State private var hostSettings = false
-    /// Whether host settings open at About, as the update alert's Update asks.
-    @State private var hostSettingsAbout = false
+    /// Whether host settings open at Software Update, as the update alert's Update asks.
+    @State private var hostSettingsUpdate = false
     /// What the host's automatic update check found, while it is to be told.
     @State private var update: Inaba_V1_UpdateCheck?
     /// What to open once the sheet in the way has gone.
@@ -119,8 +119,8 @@ struct ThreadsList: View {
             }, path: projectsPath)
             .environment(session)
         }
-        .sheet(isPresented: $hostSettings, onDismiss: { hostSettingsAbout = false }) {
-            SheetStack { HostSettingsView(host: host, openAbout: hostSettingsAbout, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
+        .sheet(isPresented: $hostSettings, onDismiss: { hostSettingsUpdate = false }) {
+            SheetStack { HostSettingsView(host: host, openUpdate: hostSettingsUpdate, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
         }
         // Only those who may update the host are told (removable is the same permission); a host too old to
         // check by itself answers Unimplemented, and so tells nothing. Asked hourly, as the web does, since a Mac
@@ -139,7 +139,7 @@ struct ThreadsList: View {
                 Task { _ = try? await workspace.inaba.host(host.id).system.ignoreUpdate(request: .with { $0.version = u.latest }).value() }
             }
             Button("Update") {
-                hostSettingsAbout = true
+                hostSettingsUpdate = true
                 hostSettings = true
             }
         } message: { u in

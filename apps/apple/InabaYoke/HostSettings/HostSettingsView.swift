@@ -11,15 +11,15 @@ struct HostSettingsView: View {
     var onRemoved: () -> Void = {}
     var onOpenThread: (String) -> Void = { _ in }
     @State private var removing: Inaba_V1_Host?
-    /// About pushed at once, as the update alert's Update opens it.
-    @State private var showingAbout: Bool
+    /// Software Update pushed at once, as the update alert's Update opens it.
+    @State private var showingUpdate: Bool
     @Environment(Session.self) private var session
     /// The host's archive policy, nil until read or when it could not be.
     @State private var archiveDays: UInt32?
     @State private var problem: String?
 
-    init(host: Inaba_V1_Host, openAbout: Bool = false, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
-        (given, _host, _showingAbout) = (host, State(initialValue: host), State(initialValue: openAbout))
+    init(host: Inaba_V1_Host, openUpdate: Bool = false, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
+        (given, _host, _showingUpdate) = (host, State(initialValue: host), State(initialValue: openUpdate))
         (self.onChanged, self.onRemoved, self.onOpenThread) = (onChanged, onRemoved, onOpenThread)
     }
 
@@ -80,7 +80,10 @@ struct HostSettingsView: View {
         .removeHostDialog($removing) { _ in onRemoved() }
         // The caller reads its hosts again every few seconds: one coming online opens its settings.
         .onChange(of: given) { _, h in host = h }
-        .navigationDestination(isPresented: $showingAbout) { HostAboutView(host: $host, onChanged: onChanged) }
+        .navigationDestination(isPresented: $showingUpdate) {
+            // About's own update rows, on a page of their own, as Settings' General has Software Update: they sit at About's foot.
+            Form { HostUpdateSection(host: host, current: host.system.updateChannel) }.navigationTitle("Software Update")
+        }
         .task(id: host.online) { await loadArchiveDays() }
         .problemAlert($problem)
     }
