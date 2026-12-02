@@ -1,11 +1,48 @@
 import InabaAPI
 import SwiftUI
 
-/// How to add a host, step by step, and approving a machine or joining a host from here too.
-/// onHost gets a host approved or joined, to open it.
+/// How to add a host: the install script in one line, the steps by hand a level down, and joining
+/// a host from here too. onHost gets a host approved or joined, to open it.
 struct AddHostView: View {
     @Environment(Session.self) private var session
     var onHost: (Inaba_V1_Host) -> Void = { _ in }
+
+    var body: some View {
+        Form {
+            Section {
+                CommandRow(command: "curl -fsSL \(session.inaba?.server.absoluteString ?? "")/install.sh | sh")
+            } header: {
+                Text("Run This on That Machine")
+            } footer: {
+                Text("Linux or macOS. It installs inaba and signs it in: approve the link it prints, and it runs in the background from then on. On a Mac it installs the Inaba app, which walks you through. Run it again to update.")
+            }
+            Section {
+                NavigationLink {
+                    ManualSetupView(onHost: onHost)
+                } label: {
+                    Label("Set Up by Hand", systemImage: "list.number")
+                }
+            } footer: {
+                Text("For Windows, or to do it step by step.")
+            }
+            Section {
+                NavigationLink {
+                    AcceptInviteView(onJoined: onHost)
+                } label: {
+                    Label("Join with an Invite", systemImage: "envelope.open")
+                }
+            } footer: {
+                Text("Someone sent you an invite link to their host? Open it, or paste it here.")
+            }
+        }
+        .navigationTitle("Add a Host")
+    }
+}
+
+/// Adding a host step by step, where the install script does not go, and approving the machine from here.
+private struct ManualSetupView: View {
+    @Environment(Session.self) private var session
+    let onHost: (Inaba_V1_Host) -> Void
 
     private static let releases = URL(string: "https://github.com/Alex4386/inaba/releases")!
     private static let macApp = URL(string: "https://github.com/Alex4386/inaba/releases/latest")!
@@ -48,17 +85,8 @@ struct AddHostView: View {
             } footer: {
                 Text("Runs it in the background and brings it back after a reboot: systemd on Linux, launchd on macOS, Task Scheduler on Windows. inaba ezmode uninstall undoes it.")
             }
-            Section {
-                NavigationLink {
-                    AcceptInviteView(onJoined: onHost)
-                } label: {
-                    Label("Join with an Invite", systemImage: "envelope.open")
-                }
-            } footer: {
-                Text("Someone sent you an invite link to their host? Open it, or paste it here.")
-            }
         }
-        .navigationTitle("Add a Host")
+        .navigationTitle("Set Up by Hand")
     }
 }
 

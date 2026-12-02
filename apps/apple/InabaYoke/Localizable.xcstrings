@@ -10183,6 +10183,34 @@
         }
       }
     },
+    "For Windows, or to do it step by step.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows の場合や、手順を追って設定する場合はこちら。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows에서 설정하거나 단계별로 직접 진행할 때 사용합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适用于 Windows，或想逐步手动设置时。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用於 Windows，或想逐步手動設定時。"
+          }
+        }
+      }
+    },
     "Force Stop": {
       "localizations": {
         "ja": {
@@ -13405,6 +13433,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %1$lld 行：%2$@"
+          }
+        }
+      }
+    },
+    "Linux or macOS. It installs inaba and signs it in: approve the link it prints, and it runs in the background from then on. On a Mac it installs the Inaba app, which walks you through. Run it again to update.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linux または macOS。inaba をインストールしてサインインします。表示されたリンクで承認すると、以降はバックグラウンドで動作します。Mac では Inaba アプリをインストールし、アプリが手順を案内します。もう一度実行するとアップデートされます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linux 또는 macOS. inaba를 설치하고 로그인합니다. 출력된 링크에서 승인하면 그때부터 백그라운드에서 실행됩니다. Mac에서는 Inaba 앱을 설치하고, 앱이 나머지 과정을 안내합니다. 다시 실행하면 업데이트됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linux 或 macOS。它会安装 inaba 并登录：批准它输出的链接后，就会一直在后台运行。在 Mac 上会安装 Inaba 应用，由应用引导你完成设置。再次运行即可更新。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linux 或 macOS。它會安裝 inaba 並登入：核准它印出的連結後，就會一直在背景執行。在 Mac 上會安裝 Inaba App，由 App 引導你完成設定。再次執行即可更新。"
           }
         }
       }
@@ -21283,6 +21339,34 @@
         }
       }
     },
+    "Run This on That Machine": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのマシンで実行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 컴퓨터에서 실행"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在该机器上运行"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在該機器上執行"
+          }
+        }
+      }
+    },
     "Runs": {
       "localizations": {
         "ja": {
@@ -22455,6 +22539,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "設定密碼…"
+          }
+        }
+      }
+    },
+    "Set Up by Hand": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動で設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수동으로 설정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動設定"
           }
         }
       }
