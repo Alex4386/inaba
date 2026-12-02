@@ -14,6 +14,10 @@ struct Transcript: View {
     @State private var height: CGFloat = 0
     @State private var seen: CGFloat = 0
     @State private var followed: UInt64 = 0
+    /// Where the conversation is scrolled to. Set to a view, it is placed once that view is laid out, so older turns
+    /// read in above can be laid out first and the reader put back where they were.
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var scrolling = false
 
     private struct Geometry: Equatable {
         var height: CGFloat
@@ -24,99 +28,100 @@ struct Transcript: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    if conversation.log.items.isEmpty { empty }
-                    if conversation.moreAbove, !conversation.log.items.isEmpty, let why = conversation.olderError {
-                        VStack(spacing: 6) {
-                            Text("Earlier messages could not be read.").font(.footnote)
-                            Text(verbatim: why).font(.caption).foregroundStyle(.secondary)
-                            Button("Try Again") { conversation.retryOlder() }.controlSize(.small)
-                        }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if conversation.log.items.isEmpty { empty }
+                if conversation.moreAbove, !conversation.log.items.isEmpty, let why = conversation.olderError {
+                    VStack(spacing: 6) {
+                        Text("Earlier messages could not be read.").font(.footnote)
+                        Text(verbatim: why).font(.caption).foregroundStyle(.secondary)
+                        Button("Try Again") { conversation.retryOlder() }.controlSize(.small)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if conversation.moreAbove, !conversation.log.items.isEmpty {
+                    ProgressView()
                         .frame(maxWidth: .infinity)
-                    } else if conversation.moreAbove, !conversation.log.items.isEmpty {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel(Text("Loading the conversation…"))
-                            // Again whenever more was read and the reader is still at the top, so a short screen
-                            // fills up, and once Find, which holds it back, is closed.
-                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries) \(top)") {
-                                // Once what was just read in has been laid out, and the reader moved down past it.
-                                try? await Task.sleep(for: .milliseconds(150))
-                                guard top, !Task.isCancelled else { return }
-                                let (anchor, from) = (conversation.blocks.first?.key, conversation.first)
-                                await conversation.loadOlder()
-                                if let anchor, conversation.first != from { proxy.scrollTo(anchor, anchor: .top) }
-                            }
-                    }
-                    ForEach(conversation.blocks, id: \.key) { b in
-                        Group {
-                            switch b.block {
-                            case .work(let turn, let work): WorkLog(key: b.key, turn: turn, work: work)
-                            case .item(let item): ItemRow(item: item)
-                            }
+                        .accessibilityLabel(Text("Loading the conversation…"))
+                        // Once each time the reader comes to rest at the top, as they are put back below what was
+                        // read in; again as more is read while all of it is in view, so a short screen fills up;
+                        // and once Find, which holds it back, is closed.
+                        .task(id: "\(top && !scrolling) \(height <= seen ? conversation.first ?? 0 : 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries)") {
+                            guard top, !scrolling else { return }
+                            let (anchor, from) = (position.viewID(type: String.self) ?? conversation.blocks.first?.key, conversation.first)
+                            await conversation.loadOlder()
+                            if let anchor, conversation.first != from { position.scrollTo(id: anchor, anchor: .top) }
                         }
-                        .id(b.key)
+                }
+                ForEach(conversation.blocks, id: \.key) { b in
+                    Group {
+                        switch b.block {
+                        case .work(let turn, let work): WorkLog(key: b.key, turn: turn, work: work)
+                        case .item(let item): ItemRow(item: item)
+                        }
                     }
-                    ForEach(conversation.sending) { SendingBubble(sending: $0) }
-                    Color.clear.frame(height: 1).id(Self.bottom)
+                    .id(b.key)
                 }
-                .padding()
-                .frame(maxWidth: 780)
-                .frame(maxWidth: .infinity)
+                ForEach(conversation.sending) { SendingBubble(sending: $0) }
+                Color.clear.frame(height: 1).id(Self.bottom)
             }
-            .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
-            .onScrollGeometryChange(for: Geometry.self) { g in
-                Geometry(height: g.contentSize.height, seen: g.containerSize.height - g.contentInsets.bottom,
-                         fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom,
-                         fromTop: g.contentOffset.y + g.contentInsets.top)
-            } action: { _, g in
-                top = g.fromTop < 300
-                // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
-                // taller composer), keep a reader at the bottom there, rather than leave them "behind" without scrolling.
-                if g.height != height || g.seen != seen {
-                    (height, seen) = (g.height, g.seen)
-                    if near { proxy.scrollTo(Self.bottom, anchor: .bottom) }
-                    return
-                }
-                // A conversation shorter than the screen is all in view: its bottom is always seen, whatever the offset.
-                near = g.fromBottom < 80 || g.height <= g.seen
-                if near { behind = false }
-            }
-            .onChange(of: conversation.log.lastSeq) { _, seq in
-                // Older turns read in above are not news.
-                let grew = seq != followed
-                followed = seq
-                if near { proxy.scrollTo(Self.bottom, anchor: .bottom) } else if grew { behind = true }
-            }
-            .onChange(of: conversation.sending.count) { _, n in
-                if n > 0 {
-                    near = true
-                    proxy.scrollTo(Self.bottom, anchor: .bottom)
-                }
-            }
-            .onChange(of: conversation.findTarget) { _, key in
-                guard let key else { return }
-                withAnimation { proxy.scrollTo(key, anchor: .center) }
-            }
-            .overlay(alignment: .bottom) {
-                if behind {
-                    Button {
-                        withAnimation { proxy.scrollTo(Self.bottom, anchor: .bottom) }
-                        behind = false
-                    } label: {
-                        Label("Jump to Latest", systemImage: "arrow.down")
-                    }
-                    .glassButton()
-                    .buttonBorderShape(.capsule)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .animation(.snappy, value: behind)
+            .scrollTargetLayout()
+            .padding()
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
         }
+        .scrollPosition($position, anchor: .top)
+        .defaultScrollAnchor(.bottom)
+        .scrollDismissesKeyboard(.interactively)
+        // Placing the reader while they scroll would fight them.
+        .onScrollPhaseChange { _, phase in scrolling = phase.isScrolling }
+        .onScrollGeometryChange(for: Geometry.self) { g in
+            Geometry(height: g.contentSize.height, seen: g.containerSize.height - g.contentInsets.bottom,
+                     fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom,
+                     fromTop: g.contentOffset.y + g.contentInsets.top)
+        } action: { _, g in
+            top = g.fromTop < 300
+            // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
+            // taller composer), keep a reader at the bottom there, rather than leave them "behind" without scrolling.
+            if g.height != height || g.seen != seen {
+                (height, seen) = (g.height, g.seen)
+                if near { position.scrollTo(id: Self.bottom, anchor: .bottom) }
+                return
+            }
+            // A conversation shorter than the screen is all in view: its bottom is always seen, whatever the offset.
+            near = g.fromBottom < 80 || g.height <= g.seen
+            if near { behind = false }
+        }
+        .onChange(of: conversation.log.lastSeq) { _, seq in
+            // Older turns read in above are not news.
+            let grew = seq != followed
+            followed = seq
+            if near { position.scrollTo(id: Self.bottom, anchor: .bottom) } else if grew { behind = true }
+        }
+        .onChange(of: conversation.sending.count) { _, n in
+            if n > 0 {
+                near = true
+                position.scrollTo(id: Self.bottom, anchor: .bottom)
+            }
+        }
+        .onChange(of: conversation.findTarget) { _, key in
+            guard let key else { return }
+            withAnimation { position.scrollTo(id: key, anchor: .center) }
+        }
+        .overlay(alignment: .bottom) {
+            if behind {
+                Button {
+                    withAnimation { position.scrollTo(id: Self.bottom, anchor: .bottom) }
+                    behind = false
+                } label: {
+                    Label("Jump to Latest", systemImage: "arrow.down")
+                }
+                .glassButton()
+                .buttonBorderShape(.capsule)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: behind)
     }
 
     private static let bottom = "bottom"
