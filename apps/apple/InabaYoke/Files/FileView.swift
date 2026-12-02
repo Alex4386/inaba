@@ -76,7 +76,7 @@ struct FileView: View {
                 Text(verbatim: saveError ?? "")
             }
             // Once the file is deleted there is nothing left to show here.
-            .deleteConfirmation($deleting, host: host, threadID: threadID) { failed in
+            .deleteConfirmation($deleting, host: host, threadID: threadID) { _, failed in
                 if let failed { problem = failed } else { draft = nil; dismiss() }
             }
             .problemAlert($problem)

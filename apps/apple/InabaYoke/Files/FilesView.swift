@@ -78,6 +78,7 @@ final class FileRecents {
 
 /// One folder of the thread's folder: its folders, then its files. The top one also lists the files opened lately.
 struct FolderView: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(Session.self) private var session
     @Environment(FileRecents.self) private var recents: FileRecents?
     let host: Inaba_V1_Host
@@ -132,7 +133,7 @@ struct FolderView: View {
         .navigationTitle(path.isEmpty ? String(localized: "Files") : (path as NSString).lastPathComponent)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: moreSymbol) { actions(in: path, copying: path.isEmpty ? nil : path) }
+                Menu("More", systemImage: moreSymbol) { moreMenu }
             }
         }
         .alert(creating?.folder == true ? LocalizedStringKey("New Folder") : LocalizedStringKey("New File"), isPresented: Binding(get: { creating != nil }, set: { if !$0 { creating = nil } }), presenting: creating) { c in
@@ -149,8 +150,8 @@ struct FolderView: View {
             Button("Rename") { Task { await rename(p) } }
             Button("Cancel", role: .cancel) {}
         }
-        .deleteConfirmation($deleting, host: host, threadID: threadID) { problem in
-            if let problem { error = problem } else { Task { await load() } }
+        .deleteConfirmation($deleting, host: host, threadID: threadID) { deleted, problem in
+            if let problem { error = problem } else if deleted.path == path { dismiss() } else { Task { await load() } }
         }
         .navigationDestination(item: $made) { p in
             FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
@@ -192,6 +193,17 @@ struct FolderView: View {
                 Button("Rename…", systemImage: "pencil") { (renaming, newName) = (full, e.name) }
                 Button("Delete…", systemImage: "trash", role: .destructive) { deleting = DeletedEntry(path: full, folder: e.folder) }
             }
+        }
+    }
+
+    /// The toolbar's: the folder's actions, and deleting the folder on screen, as an open file's More menu deletes the
+    /// file; the top of the thread's folder is not one to delete.
+    @ViewBuilder
+    private var moreMenu: some View {
+        actions(in: path, copying: path.isEmpty ? nil : path)
+        if !readOnly, !path.isEmpty {
+            Divider()
+            Button("Delete…", systemImage: "trash", role: .destructive) { deleting = DeletedEntry(path: path, folder: true) }
         }
     }
 
@@ -263,7 +275,7 @@ struct DeletedEntry {
 
 extension View {
     /// Asks before deleting a file or folder for good, naming it, then deletes it; done gets why it could not be, or nil once it is gone.
-    func deleteConfirmation(_ entry: Binding<DeletedEntry?>, host: Inaba_V1_Host, threadID: String, done: @escaping (String?) -> Void) -> some View {
+    func deleteConfirmation(_ entry: Binding<DeletedEntry?>, host: Inaba_V1_Host, threadID: String, done: @escaping (DeletedEntry, String?) -> Void) -> some View {
         modifier(DeleteConfirmation(entry: entry, host: host, threadID: threadID, done: done))
     }
 }
@@ -274,7 +286,7 @@ private struct DeleteConfirmation: ViewModifier {
     @Binding var entry: DeletedEntry?
     let host: Inaba_V1_Host
     let threadID: String
-    let done: (String?) -> Void
+    let done: (DeletedEntry, String?) -> Void
     private var name: String { ((entry?.path ?? "") as NSString).lastPathComponent }
 
     func body(content: Content) -> some View {
@@ -295,9 +307,9 @@ private struct DeleteConfirmation: ViewModifier {
         switch await files.deleteFile(request: req).result {
         case .success:
             recents?.forget(e.path)
-            done(nil)
+            done(e, nil)
         case .failure(let err):
-            done(Problem.describe(err))
+            done(e, Problem.describe(err))
         }
     }
 }
