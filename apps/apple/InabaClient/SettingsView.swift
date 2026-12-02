@@ -933,6 +933,10 @@ final class CommandLineTool {
 private struct Updates: View {
     @Environment(Host.self) private var host
     @State private var channel = ""
+    /// The channel the running build came from, as the host says; the picker may name another.
+    @State private var installed = ""
+    /// How often the host checks by itself, nil until it says, and left so by a host too old to.
+    @State private var checkEvery: UInt32?
     @State private var found: Inaba_V1_CheckUpgradeResponse?
     @State private var said = ""
     @State private var busy = false
@@ -941,13 +945,30 @@ private struct Updates: View {
 
     var body: some View {
         Section {
-            LabeledContent("Version") { Text(host.status.version.isEmpty ? "—" : host.status.version).textSelection(.enabled) }
+            LabeledContent("Version") {
+                Text(verbatim: [host.status.version.isEmpty ? "—" : host.status.version, installed.isEmpty ? "" : name(installed)].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .textSelection(.enabled)
+            }
             Picker("Channel", selection: $channel) {
                 Text("Release").tag("release")
                 Text("Pre-release").tag("pre-release")
                 Text("Nightly").tag("nightly")
             }
             .disabled(busy || !host.running)
+            if let checkEvery {
+                // The hours the host's automatic check may be set to (the host's updateEvery).
+                Picker(selection: Binding(get: { checkEvery }, set: { setCheckEvery($0) })) {
+                    Text("Never").tag(UInt32(0))
+                    Text("Every Hour").tag(UInt32(1))
+                    Text("Every 6 Hours").tag(UInt32(6))
+                    Text("Every Day").tag(UInt32(24))
+                    Text("Every Week").tag(UInt32(168))
+                } label: {
+                    Text("Check Automatically")
+                    Text("The host asks GitHub for a newer build of its channel this often, which lets GitHub see its IP address. Nightly builds are not checked.")
+                }
+                .disabled(!host.running)
+            }
         } header: {
             Text("Updates")
         } footer: {
@@ -984,16 +1005,32 @@ private struct Updates: View {
         .task(id: host.status.state == .running) {
             guard channel.isEmpty, host.status.state == .running else { return }
             let info = try? await host.rpc("/inaba.v1.SystemService/GetSystemInfo", Inaba_V1_GetSystemInfoRequest(), as: Inaba_V1_SystemInfo.self)
-            channel = info?.updateChannel.isEmpty == false ? info!.updateChannel : "release"
+            installed = info?.updateChannel ?? ""
+            channel = installed.isEmpty ? "release" : installed
+            checkEvery = (try? await host.rpc("/inaba.v1.SystemService/GetUpdateCheck", Inaba_V1_GetUpdateCheckRequest(), as: Inaba_V1_UpdateCheck.self))?.everyHours
         }
         .onChange(of: channel) { found = nil; said = "" }
     }
 
-    private var channelName: String {
+    private var channelName: String { name(channel) }
+
+    private func name(_ channel: String) -> String {
         switch channel {
         case "nightly": String(localized: "Nightly")
         case "pre-release": String(localized: "Pre-release")
         default: String(localized: "Release")
+        }
+    }
+
+    private func setCheckEvery(_ hours: UInt32) {
+        var req = Inaba_V1_UpdateCheck()
+        req.everyHours = hours
+        Task {
+            do {
+                checkEvery = try await host.rpc("/inaba.v1.SystemService/SetUpdateCheck", req, as: Inaba_V1_UpdateCheck.self).everyHours
+            } catch {
+                said = error.localizedDescription
+            }
         }
     }
 
