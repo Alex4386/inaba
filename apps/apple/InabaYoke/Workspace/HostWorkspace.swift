@@ -58,14 +58,14 @@ final class HostWorkspace {
     /// Says where the window is, and asks of the seat what ask says; a free seat it is alone on, it takes, as a web
     /// tab does. Answers nil when presence could not be reached.
     @discardableResult
-    func beat(client: String, thread: String, visible: Bool, me: String?, stealth: Bool, ask: Ask? = nil) async -> Inaba_V1_HeartbeatResponse? {
+    func beat(client: String, thread: String, me: String?, stealth: Bool, ask: Ask? = nil) async -> Inaba_V1_HeartbeatResponse? {
         // An answer to a beat sent before the latest take or hand-over, or before the window moved to another thread,
         // is older than that one's, and would undo it.
         if ask != nil || thread != last?.thread { asks += 1 }
         last = (client, thread, me, stealth)
         let asked = asks
         let from = seat?.thread == thread ? seat?.driver ?? "" : ""
-        guard let r = await heartbeat(client: client, thread: thread, visible: visible, stealth: stealth, ask: ask, from: from) else { return nil }
+        guard let r = await heartbeat(client: client, thread: thread, stealth: stealth, ask: ask, from: from) else { return nil }
         guard asked == asks else { return r }
         people = r.present.filter { $0.userID != me }
         // Another user's, unless the driver is one of this account's own clients: among the thread's and in no one
@@ -80,9 +80,9 @@ final class HostWorkspace {
 
     /// One heartbeat of client on thread, asking of the seat what ask says, from the driver this window saw. A free
     /// seat it is alone on, it takes: a copy of the auto-take in web/src/Thread.tsx (ThreadView's and useSideSeat's).
-    private func heartbeat(client: String, thread: String, visible: Bool, stealth: Bool, ask: Ask?, from: String) async -> Inaba_V1_HeartbeatResponse? {
+    private func heartbeat(client: String, thread: String, stealth: Bool, ask: Ask?, from: String) async -> Inaba_V1_HeartbeatResponse? {
         var req = Inaba_V1_HeartbeatRequest()
-        (req.clientID, req.hostID, req.threadID, req.visible) = (client, hostID, thread, visible)
+        (req.clientID, req.hostID, req.threadID) = (client, hostID, thread)
         switch ask {
         case .take: (req.take, req.from) = (true, from)
         case .release: req.release = true
@@ -107,7 +107,7 @@ final class HostWorkspace {
     @discardableResult
     func askSeat(_ ask: Ask) async -> Bool {
         guard let seat, let last else { return false }
-        await beat(client: last.client, thread: seat.thread, visible: true, me: last.me, stealth: last.stealth, ask: ask)
+        await beat(client: last.client, thread: seat.thread, me: last.me, stealth: last.stealth, ask: ask)
         return self.seat?.mine == true
     }
 
@@ -115,16 +115,16 @@ final class HostWorkspace {
     /// closing does.
     func leave() async {
         guard let last else { return }
-        await beat(client: last.client, thread: "", visible: false, me: last.me, stealth: last.stealth)
+        await beat(client: last.client, thread: "", me: last.me, stealth: last.stealth)
     }
 
     /// Holds the seat of a side chat's fork under a client id of its own, as the web's side pane does (useSideSeat in
     /// web/src/Thread.tsx): whoever else opens the fork finds it there and watches. Answers whether it drives the
     /// fork, false when presence could not be reached; nil before the window has said where it is.
-    func sideSeat(fork: String, visible: Bool, release: Bool = false) async -> Bool? {
+    func sideSeat(fork: String, release: Bool = false) async -> Bool? {
         guard let last else { return nil }
         let client = last.client + ".side"
-        guard let r = await heartbeat(client: client, thread: fork, visible: visible, stealth: last.stealth, ask: release ? .release : nil, from: "") else { return false }
+        guard let r = await heartbeat(client: client, thread: fork, stealth: last.stealth, ask: release ? .release : nil, from: "") else { return false }
         return r.driver == client
     }
 

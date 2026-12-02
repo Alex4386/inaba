@@ -5465,8 +5465,8 @@ type HeartbeatRequest struct {
 	Release bool `protobuf:"varint,8,opt,name=release,proto3" json:"release,omitempty"`
 	// An administrator hands the seat, still held by from, to this client on the thread.
 	GiveTo string `protobuf:"bytes,9,opt,name=give_to,json=giveTo,proto3" json:"give_to,omitempty"`
-	// Whether the page is on screen now. Only a browser showing the thread holds back pushes
-	// about it; one left open in a background tab does not.
+	// Whether the page is on screen now. Unused: older servers held back pushes about a thread
+	// shown on screen; pushes now go out either way. Kept as clients and servers of both kinds mix.
 	Visible bool `protobuf:"varint,10,opt,name=visible,proto3" json:"visible,omitempty"`
 	// A host terminal it has open, whose driver seat take, from, release and give_to then
 	// ask about, as they do a thread's.

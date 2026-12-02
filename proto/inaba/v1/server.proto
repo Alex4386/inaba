@@ -894,8 +894,8 @@ message HeartbeatRequest {
   bool release = 8;
   // An administrator hands the seat, still held by from, to this client on the thread.
   string give_to = 9;
-  // Whether the page is on screen now. Only a browser showing the thread holds back pushes
-  // about it; one left open in a background tab does not.
+  // Whether the page is on screen now. Unused: older servers held back pushes about a thread
+  // shown on screen; pushes now go out either way. Kept as clients and servers of both kinds mix.
   bool visible = 10;
   // A host terminal it has open, whose driver seat take, from, release and give_to then
   // ask about, as they do a thread's.

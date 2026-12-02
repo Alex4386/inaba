@@ -102,24 +102,16 @@ func TestFanOut(t *testing.T) {
 		t.Fatalf("input breaks through: %v", got)
 	}
 
-	// Bob has the thread open in a background tab: he does not see it, so he is pushed.
+	// Bob has the thread on screen: he is pushed all the same.
 	failed := &inabav1.Alert{Event: "turn.failed", ThreadId: "t1", Error: "boom"}
-	s.mu.Lock()
-	s.present = map[string]*presence{bob.ID + "/c": {userID: bob.ID, hostID: h.ID, threadID: "t1", clientID: "c", seen: time.Now()}}
-	s.mu.Unlock()
+	if _, err := s.Heartbeat(as(bob), &inabav1.HeartbeatRequest{ClientId: "c", HostId: h.ID, ThreadId: "t1", Visible: true}); err != nil {
+		t.Fatal(err)
+	}
 	s.fanOut(h.ID, failed)
 	want = []string{ann.ID + ":Failed: boom", bob.ID + ":Failed: boom"}
 	slices.Sort(want)
 	if got := f.take(); !slices.Equal(got, want) {
-		t.Fatalf("background tab: %v", got)
-	}
-	// On screen, he sees it already.
-	s.mu.Lock()
-	s.present[bob.ID+"/c"].visible = true
-	s.mu.Unlock()
-	s.fanOut(h.ID, failed)
-	if got := f.take(); !slices.Equal(got, []string{ann.ID + ":Failed: boom"}) {
-		t.Fatalf("viewer skipped: %v", got)
+		t.Fatalf("viewer: %v", got)
 	}
 	s.mu.Lock()
 	s.present = nil
@@ -348,14 +340,17 @@ func TestChannels(t *testing.T) {
 	if got := take(); !slices.Equal(got, []string{"/all:input.needed"}) {
 		t.Fatalf("question through snooze: %v", got)
 	}
-	// Looking at the thread, Ann hears nothing anywhere.
+	// Looking at the thread, Ann hears it all the same.
 	s.mu.Lock()
-	s.present = map[string]*presence{ann.ID + "/c": {userID: ann.ID, hostID: h.ID, threadID: "t1", clientID: "c", seen: time.Now(), visible: true}}
+	s.present = map[string]*presence{ann.ID + "/c": {userID: ann.ID, hostID: h.ID, threadID: "t1", clientID: "c", seen: time.Now()}}
 	s.mu.Unlock()
 	s.fanOut(h.ID, &inabav1.Alert{Event: "input.needed", ThreadId: "t1", ProjectId: "p1"})
-	if got := take(); len(got) != 0 {
+	if got := take(); !slices.Equal(got, []string{"/all:input.needed"}) {
 		t.Fatalf("viewing: %v", got)
 	}
+	s.mu.Lock()
+	s.present = nil
+	s.mu.Unlock()
 
 	// Turned off, it hears nothing but tests; a test's outcome is kept.
 	if c, err := n.UpdateChannel(as(ann), &inabav1.NotificationChannel{Id: id, Label: "off"}); err != nil || c.Enabled || c.Label != "off" || c.GetWebhook().GetUrl() != srv.URL+"/all" {

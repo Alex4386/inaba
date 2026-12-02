@@ -262,11 +262,11 @@ struct ConversationScreen: View {
         let (workspace, fork) = (conversation.workspace, conversation.id)
         sideDrives = nil
         repeat {
-            let now = await workspace.sideSeat(fork: fork, visible: scenePhase == .active)
+            let now = await workspace.sideSeat(fork: fork)
             if let now, !Task.isCancelled { sideDrives = now }
             try? await Task.sleep(for: .seconds(10))
         } while !Task.isCancelled
-        Task { await workspace.sideSeat(fork: fork, visible: false, release: true) }
+        Task { await workspace.sideSeat(fork: fork, release: true) }
     }
 
     /// Who drives the thread instead, and the way in when there is one: a free seat, or one's own other tab or app;

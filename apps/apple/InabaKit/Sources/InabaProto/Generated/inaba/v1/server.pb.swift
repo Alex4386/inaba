@@ -2005,8 +2005,8 @@ public struct Inaba_V1_HeartbeatRequest: Sendable {
   /// An administrator hands the seat, still held by from, to this client on the thread.
   public var giveTo: String = String()
 
-  /// Whether the page is on screen now. Only a browser showing the thread holds back pushes
-  /// about it; one left open in a background tab does not.
+  /// Whether the page is on screen now. Unused: older servers held back pushes about a thread
+  /// shown on screen; pushes now go out either way. Kept as clients and servers of both kinds mix.
   public var visible: Bool = false
 
   /// A host terminal it has open, whose driver seat take, from, release and give_to then

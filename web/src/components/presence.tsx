@@ -1,17 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { create, toJsonString } from "@bufbuild/protobuf";
 import { EyeIcon } from "lucide-react";
 import { presence } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { HeartbeatRequestSchema, type Presence, PresenceService } from "@/gen/inaba/v1/server_pb";
+import type { Presence } from "@/gen/inaba/v1/server_pb";
 import { useI18n } from "@/lib/i18n";
 import { closeNotifications } from "@/lib/push";
 import { cn } from "@/lib/utils";
-
-// The hidden-tab heartbeat goes out by hand with keepalive, which the Connect client cannot ask for.
-const HEARTBEAT_PATH = `/${PresenceService.typeName}/${PresenceService.method.heartbeat.name}`;
 
 // The tab id's sessionStorage key, and the channel duplicated tabs settle it on.
 const CLIENT_KEY = "inaba.client";
@@ -99,11 +95,10 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
       return;
     }
     let live = true;
-    // Where this tab is, as both the beat and the hidden-tab notice say it; read at each call, as CLIENT may change after start.
-    const place = (visible: boolean) => ({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", visible });
     const beat = (ask: Ask = {}) => {
       const sentAt = performance.now();
-      return presence.heartbeat({ ...place(document.visibilityState === "visible"), ...ask }).then(
+      // CLIENT is read at each call, as it may change after start.
+      return presence.heartbeat({ clientId: CLIENT, hostId, threadId: threadId ?? "", projectId: projectId ?? "", terminalId: terminalId ?? "", ...ask }).then(
         (r) => {
           if (!live) return undefined;
           const next = { driver: r.driver, sentAt };
@@ -121,17 +116,11 @@ export function usePresence(hostId: string | undefined, threadId: string | undef
     // A closed or left page says so at once, so its driver seat frees without waiting for presence to forget it.
     const gone = () => navigator.sendBeacon("/v1/presence", new Blob([JSON.stringify({ clientId: CLIENT, hostId })], { type: "application/json" }));
     window.addEventListener("pagehide", gone);
-    // Hidden or shown again says so at once: pushes about this thread are held back only while it is on screen.
-    // Hiding is sent right away with keepalive, since a page going to the background may be frozen before
-    // a normal request leaves; it is not waited on, as nothing on the page changes for it.
+    // Shown again, it says where it is at once and clears the notifications about the thread now on screen.
     const shown = () => {
-      if (document.visibilityState === "visible") {
-        void beatRef.current();
-        if (threadId) void closeNotifications(threadId).catch(() => {});
-        return;
-      }
-      const body = toJsonString(HeartbeatRequestSchema, create(HeartbeatRequestSchema, place(false)));
-      void fetch(HEARTBEAT_PATH, { method: "POST", keepalive: true, credentials: "include", headers: { "Content-Type": "application/json" }, body }).catch(() => {});
+      if (document.visibilityState !== "visible") return;
+      void beatRef.current();
+      if (threadId) void closeNotifications(threadId).catch(() => {});
     };
     if (threadId && document.visibilityState === "visible") void closeNotifications(threadId).catch(() => {});
     document.addEventListener("visibilitychange", shown);

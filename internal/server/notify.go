@@ -202,7 +202,7 @@ func urgent(al *inabav1.Alert) bool {
 }
 
 // fanOut pushes an alert to the devices and channels of everyone who can see the host, but for those who
-// snoozed the thread or its project and those looking at the thread right now. A snooze mutes
+// snoozed the thread or its project, even to those looking at the thread right now. A snooze mutes
 // finished turns; a question or a failure still gets through, since a blocked agent that
 // stays silent stalls the work. It returns once every device push has gone or timed out;
 // channel deliveries go on after it.
@@ -222,7 +222,7 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 	msg := alertMessage(hostID, al)
 	var wg sync.WaitGroup
 	for _, u := range users {
-		if s.viewing(u, hostID, al.ThreadId) || (!urgent(al) && s.snoozed(u, hostID, al)) {
+		if !urgent(al) && s.snoozed(u, hostID, al) {
 			continue
 		}
 		devices, err := s.store.Devices(u)
@@ -278,23 +278,6 @@ func (s *Server) send(d store.PushDevice, msg push.Message) error {
 		_ = s.store.TouchDevice(d.ID)
 	}
 	return err
-}
-
-// viewing says whether the user has the thread open and on screen right now, so a push would
-// only repeat what they see. A tab in the background does not count.
-func (s *Server) viewing(userID, hostID, threadID string) bool {
-	if threadID == "" {
-		return false
-	}
-	now := time.Now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, p := range s.present {
-		if p.userID == userID && p.hostID == hostID && p.threadID == threadID && p.visible && now.Sub(p.seen) <= presenceTTL {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *Server) snoozed(userID, hostID string, al *inabav1.Alert) bool {

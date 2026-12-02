@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
 /// view collapses by itself. What is picked is kept per window, by id, and comes back with it. While a
-/// thread is on screen it is marked read, and the server is told so it holds back pushes about it.
+/// thread is on screen it is marked read.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -161,8 +161,8 @@ struct RootView: View {
         }
     }
 
-    /// Says where this window is every few seconds, so others see it there and pushes about the thread
-    /// on screen are held back; a window going away says it is no longer looking.
+    /// Says where this window is every few seconds, so others see it there; a window going away says it is no
+    /// longer looking.
     private func heartbeat() async {
         guard workspace != nil, !hostID.isEmpty else { return }
         if clientID.isEmpty { clientID = UUID().uuidString }
@@ -170,7 +170,7 @@ struct RootView: View {
         repeat {
             // The workspace as it is now: it may have been made again for this host since the loop began.
             if let workspace, workspace.hostID == host {
-                await workspace.beat(client: clientID, thread: thread, visible: scenePhase == .active, me: session.user?.id, stealth: session.user?.stealth ?? false)
+                await workspace.beat(client: clientID, thread: thread, me: session.user?.id, stealth: session.user?.stealth ?? false)
             }
             guard scenePhase != .background else { return }
             try? await Task.sleep(for: .seconds(10))

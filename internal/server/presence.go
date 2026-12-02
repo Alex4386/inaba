@@ -30,8 +30,6 @@ type presence struct {
 	passed bool
 	// stealth is an administrator others are not shown.
 	stealth bool
-	// visible is the page on screen at the last heartbeat; only then does it hold back pushes.
-	visible bool
 }
 
 func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (*inabav1.HeartbeatResponse, error) {
@@ -71,7 +69,7 @@ func (s *Server) Heartbeat(ctx context.Context, req *inabav1.HeartbeatRequest) (
 	}
 	old := s.present[key]
 	passed := (old != nil && old.passed && old.threadID == req.ThreadId && old.terminalID == req.TerminalId && !req.Take) || req.Release
-	s.present[key] = &presence{passed: passed, stealth: p.user.Admin && p.user.Stealth, userID: p.user.ID, name: displayName(p.user), avatar: avatarURL(p.user), hostID: req.HostId, threadID: req.ThreadId, projectID: req.ProjectId, terminalID: req.TerminalId, clientID: req.ClientId, visible: req.Visible, seen: now}
+	s.present[key] = &presence{passed: passed, stealth: p.user.Admin && p.user.Stealth, userID: p.user.ID, name: displayName(p.user), avatar: avatarURL(p.user), hostID: req.HostId, threadID: req.ThreadId, projectID: req.ProjectId, terminalID: req.TerminalId, clientID: req.ClientId, seen: now}
 	res := &inabav1.HeartbeatResponse{}
 	if req.HostId == "" {
 		return res, nil

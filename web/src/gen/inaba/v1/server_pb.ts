@@ -2459,8 +2459,8 @@ export type HeartbeatRequest = Message<"inaba.v1.HeartbeatRequest"> & {
   giveTo: string;
 
   /**
-   * Whether the page is on screen now. Only a browser showing the thread holds back pushes
-   * about it; one left open in a background tab does not.
+   * Whether the page is on screen now. Unused: older servers held back pushes about a thread
+   * shown on screen; pushes now go out either way. Kept as clients and servers of both kinds mix.
    *
    * @generated from field: bool visible = 10;
    */
