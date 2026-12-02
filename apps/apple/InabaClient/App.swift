@@ -13,7 +13,13 @@ struct InabaApp: App {
     init() {
         Self.takeOverOldIdentity()
         // Signed in, the host starts with the app; signed out, it says so and waits.
-        Task { @MainActor in MoveToApplications.offer(); CommandLineTool().repair(); Host.shared.start() }
+        // The terminal's inaba comes first, without holding up the host while macOS asks for a password.
+        Task { @MainActor in
+            MoveToApplications.offer()
+            CommandLineTool.shared.repair()
+            Task { await CommandLineTool.shared.installAtLaunch() }
+            Host.shared.start()
+        }
     }
 
     var body: some Scene {

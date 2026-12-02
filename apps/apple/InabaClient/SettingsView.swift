@@ -772,7 +772,7 @@ struct RowIcon: View {
 /// The command line, as Tailscale offers its own: `inaba` in /usr/local/bin, a link to the CLI inside
 /// this app, so a terminal runs the same inaba the app does, and an update of the app updates it too.
 struct DevelopersSettings: View {
-    @State private var cli = CommandLineTool()
+    @State private var cli = CommandLineTool.shared
     @State private var replacing = false
 
     var body: some View {
@@ -841,6 +841,8 @@ struct DevelopersSettings: View {
 /// /usr/local/bin/inaba, and whether it is this app's.
 @MainActor @Observable
 final class CommandLineTool {
+    /// One for the app: what the launch's install says shows in the setup and in Settings alike.
+    static let shared = CommandLineTool()
     static let link = "/usr/local/bin/inaba"
     enum State { case missing, installed, elsewhere, other }
 
@@ -885,6 +887,16 @@ final class CommandLineTool {
         else { return }
         try? fm.removeItem(atPath: Self.link)
         try? fm.createSymbolicLink(atPath: Self.link, withDestinationPath: target)
+    }
+
+    /// At launch, before the setup: a Mac without an inaba gets this app's, asking for a password once.
+    /// One installed another way, or another copy's, is left to Settings; a cancelled prompt is not asked again.
+    func installAtLaunch() async {
+        look()
+        guard state == .missing, !unstable, !UserDefaults.standard.bool(forKey: "cli.declined") else { return }
+        await install()
+        // Still missing with no error: the person cancelled the password prompt.
+        if state == .missing, error.isEmpty { UserDefaults.standard.set(true, forKey: "cli.declined") }
     }
 
     func install() async {

@@ -48,6 +48,7 @@ struct SetupView: View {
             }
             .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
             .id(step)
+            cliLine
             footer
         }
         .frame(width: 680, height: 600)
@@ -189,6 +190,21 @@ struct SetupView: View {
     }
 
     // MARK: Pieces
+
+    /// The launch installing the terminal's inaba, and what went wrong if it could not.
+    @ViewBuilder private var cliLine: some View {
+        let cli = CommandLineTool.shared
+        Group {
+            if cli.busy {
+                Label { Text("Installing inaba for the terminal…") } icon: { ProgressView().controlSize(.small) }
+            } else if !cli.error.isEmpty {
+                Label("Couldn't install inaba for the terminal. Try again in Settings › Developers.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary)
+        .padding(.bottom, 12)
+    }
 
     private func header(_ title: LocalizedStringKey, _ text: LocalizedStringKey, big: Bool = false) -> some View {
         VStack(spacing: 8) {
