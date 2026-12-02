@@ -127,13 +127,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@は別のコピーのアプリのinabaを実行します。"
+            "value": "%@は、このアプリの別のコピーにあるinabaを実行します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@은(는) 다른 앱 사본의 inaba를 실행합니다."
+            "value": "%@은(는) 이 앱의 다른 사본에 있는 inaba를 실행합니다."
           }
         },
         "zh-Hans": {
@@ -201,7 +201,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ACP 登錄檔"
+            "value": "ACP 登錄庫"
           }
         }
       }
@@ -758,13 +758,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浏览器描述文件"
+            "value": "浏览器配置文件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "瀏覽器描述檔"
+            "value": "瀏覽器設定檔"
           }
         }
       }
@@ -1757,7 +1757,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ghでナイトリービルドを取得しますか?"
+            "value": "ghでナイトリービルドを取得しますか？"
           }
         },
         "ko": {
@@ -2124,25 +2124,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再起動するまで、新しい言語はInabaで使用されません。このMacで実行中のターンは、使っている全員について終了します。"
+            "value": "再起動するまで、新しい言語はInabaで使用されません。このMacで実行中のターンは、使っている全員分が終了します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inaba는 재실행되기 전까지 새로운 언어를 사용하지 않습니다. 이 Mac에서 실행 중인 턴은 사용하는 모든 사람에게서 종료됩니다."
+            "value": "Inaba는 재실행되기 전까지 새로운 언어를 사용하지 않습니다. 이 Mac을 쓰는 모든 사람의 실행 중인 턴이 끝납니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重启后，Inaba 将使用新语言。这台 Mac 上正在运行的轮次将会结束，对所有使用者都是如此。"
+            "value": "重启后，Inaba 将使用新语言。所有使用者在这台 Mac 上正在运行的轮次都将结束。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "必須在重新啟動後 Inaba 才會使用新的語言。這台 Mac 上正在執行的輪次將會結束，對所有使用者都是如此。"
+            "value": "必須在重新啟動後 Inaba 才會使用新的語言。所有使用者在這台 Mac 上執行中的輪次都會結束。"
           }
         }
       }
@@ -2292,25 +2292,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "最新の%@ビルドを取得し、そのビルドで再起動します。実行中のターンは、使っている全員について終了します。すでにそのビルドを実行中の場合は何も起きません。"
+            "value": "最新の%@ビルドを取得し、そのビルドで再起動します。このホストで実行中のターンは、使っている全員分が終了します。すでにそのビルドなら何も変わりません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "최신 %@ 빌드를 가져와 그 빌드로 다시 시작합니다. 실행 중인 턴은 사용하는 모든 사람에게서 종료됩니다. 이미 그 빌드를 실행 중이면 아무 일도 일어나지 않습니다."
+            "value": "최신 %@ 빌드를 받아 그 빌드로 다시 시작합니다. 이 호스트를 쓰는 모든 사람의 실행 중인 턴이 끝납니다. 이미 그 빌드라면 아무것도 바뀌지 않습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它会获取最新的%@并重新启动到该版本。其上正在运行的轮次将会结束，对所有使用者都是如此。如果已在运行该版本，则不会发生任何变化。"
+            "value": "将获取最新的%@并以其重新启动。所有使用者在其上正在运行的轮次都将结束。如果已在运行该版本，则不会有任何变化。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "它會取得最新的%@並重新啟動到該版本。其上正在執行的輪次將會結束，對所有使用者都是如此。如果已在執行該版本，則不會發生任何變化。"
+            "value": "將取得最新的%@並以它重新啟動。所有使用者在其上執行中的輪次都會結束。若已在執行該版本，則不會有任何變更。"
           }
         }
       }
@@ -2332,13 +2332,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新线程将不再提供它。它的线程会保留，保持原样。"
+            "value": "新对话将不再提供它。它的对话会保留，保持原样。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新執行緒將不再提供它。它的執行緒會保留，維持原樣。"
+            "value": "新對話將不再提供它。它的對話會保留，維持原樣。"
           }
         }
       }
@@ -2550,7 +2550,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inaba 언어 설정이 변경되었습니다. 앱을 다시 실행하겠습니까?"
+            "value": "Inaba 언어 설정이 변경되었습니다. 지금 앱을 재실행하겠습니까?"
           }
         },
         "zh-Hans": {
@@ -2600,25 +2600,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "手放す"
+            "value": "切り離す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "놓아주기"
+            "value": "연결 해제"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放开"
+            "value": "断开"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "放開"
+            "value": "中斷連線"
           }
         }
       }
@@ -2668,13 +2668,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "小写字母、数字、- 和 _。线程会保留它，因此以后无法更改。"
+            "value": "小写字母、数字、- 和 _。对话会保留它，因此以后无法更改。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "小寫字母、數字、- 和 _。執行緒會保留它，因此之後無法更改。"
+            "value": "小寫字母、數字、- 和 _。對話會保留它，因此之後無法更改。"
           }
         }
       }
@@ -2951,13 +2951,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无：该智能体的线程在此运行过一次后会列出其模型。"
+            "value": "暂无：该智能体的对话在此运行过一次后会列出其模型。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "暫無：該代理程式的執行緒在此執行過一次後會列出其模型。"
+            "value": "暫無：該代理程式的對話在此執行過一次後會列出其模型。"
           }
         }
       }
@@ -3091,13 +3091,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关"
+            "value": "关闭"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關"
+            "value": "關閉"
           }
         }
       }
@@ -3119,13 +3119,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关：线程无法使用。"
+            "value": "已关闭：对话无法使用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關：執行緒無法使用。"
+            "value": "已關閉：對話無法使用。"
           }
         }
       }
@@ -3147,13 +3147,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开"
+            "value": "打开"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開"
+            "value": "開啟"
           }
         }
       }
@@ -3287,13 +3287,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个线程一个"
+            "value": "每个对话一个"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個執行緒一個"
+            "value": "每個對話一個"
           }
         }
       }
@@ -3315,13 +3315,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭的模型不会出现在选择器中；已在使用它的线程会保留。"
+            "value": "关闭的模型不会出现在选择器中；已在使用它的对话会保留。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關閉的模型不會出現在選擇器中；已在使用它的執行緒會保留。"
+            "value": "關閉的模型不會出現在選擇器中；已在使用它的對話會保留。"
           }
         }
       }
@@ -3595,13 +3595,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "线程允许时，可使用手机和模拟器。"
+            "value": "对话允许时，可使用手机和模拟器。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "執行緒允許時，可使用手機和模擬器。"
+            "value": "對話允許時，可使用手機和模擬器。"
           }
         }
       }
@@ -3651,13 +3651,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "描述文件 %@"
+            "value": "配置文件 %@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "描述檔 %@"
+            "value": "設定檔 %@"
           }
         }
       }
@@ -3835,7 +3835,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@を削除しますか?"
+            "value": "%@を削除しますか？"
           }
         },
         "ko": {
@@ -3947,7 +3947,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@にあるinabaを置き換えますか?"
+            "value": "%@にあるinabaを置き換えますか？"
           }
         },
         "ko": {
@@ -4009,7 +4009,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "재설정"
+            "value": "초기화"
           }
         },
         "zh-Hans": {
@@ -4031,25 +4031,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロファイル%@をリセットしますか?"
+            "value": "プロファイル%@をリセットしますか？"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 프로필을 재설정할까요?"
+            "value": "%@ 프로필을 초기화할까요?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要重置描述文件 %@ 吗？"
+            "value": "要重置配置文件 %@ 吗？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要重置描述檔 %@ 嗎？"
+            "value": "要重置設定檔 %@ 嗎？"
           }
         }
       }
@@ -4065,7 +4065,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "재설정…"
+            "value": "초기화…"
           }
         },
         "zh-Hans": {
@@ -4115,7 +4115,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@を再起動しますか?"
+            "value": "%@を再起動しますか？"
           }
         },
         "ko": {
@@ -4199,7 +4199,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このMacのホストを再起動しますか?"
+            "value": "このMacのホストを再起動しますか？"
           }
         },
         "ko": {
@@ -4927,25 +4927,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一部なし"
+            "value": "一部未インストール"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "일부 없음"
+            "value": "일부 설치 안 됨"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少部分"
+            "value": "部分未安装"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "缺少部分"
+            "value": "部分未安裝"
           }
         }
       }
@@ -5067,7 +5067,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "stdioでACPを話すエージェントを起動します。"
+            "value": "stdioでACPを使って通信するエージェントを起動します。"
           }
         },
         "ko": {
@@ -5387,13 +5387,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个线程的智能体操控、你可以观看的浏览器"
+            "value": "每个对话的智能体操控、你可以观看的浏览器"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每個執行緒的代理程式操控、你可以觀看的瀏覽器"
+            "value": "每個對話的代理程式操控、你可以觀看的瀏覽器"
           }
         }
       }
@@ -5683,25 +5683,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "実行中のターンは、使っている全員について終了します。数秒で戻ります。"
+            "value": "このホストで実行中のターンは、使っている全員分が終了します。数秒で復帰します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "실행 중인 턴은 사용하는 모든 사람에게서 종료됩니다. 몇 초 후에 다시 돌아옵니다."
+            "value": "이 호스트를 쓰는 모든 사람의 실행 중인 턴이 끝납니다. 몇 초 뒤에 다시 돌아옵니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其上正在运行的轮次将会结束，对所有使用者都是如此。几秒后即可恢复。"
+            "value": "所有使用者在其上正在运行的轮次都将结束。几秒后即可恢复。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "其上正在執行的輪次將會結束，對所有使用者都是如此。幾秒後即可恢復。"
+            "value": "所有使用者在其上執行中的輪次都會結束。幾秒後就會恢復。"
           }
         }
       }
@@ -5739,7 +5739,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@をアップデートしますか?"
+            "value": "%@をアップデートしますか？"
           }
         },
         "ko": {
@@ -5767,7 +5767,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このMacのホストをアップデートしますか?"
+            "value": "このMacのホストをアップデートしますか？"
           }
         },
         "ko": {
@@ -5879,25 +5879,25 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このアプリのものを使う"
+            "value": "このアプリのinabaを使う"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 앱의 것 사용"
+            "value": "이 앱의 inaba 사용"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用此 App 的"
+            "value": "使用此 App 的 inaba"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用此 App 的"
+            "value": "使用此 App 的 inaba"
           }
         }
       }
@@ -6115,13 +6115,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在线程允许时。"
+            "value": "在对话允许时。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在執行緒允許時。"
+            "value": "在對話允許時。"
           }
         }
       }
@@ -6137,7 +6137,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "브라우저가 로그인 정보와 쿠키를 보관하는 곳입니다. 아래에서 재설정할 때까지 유지됩니다."
+            "value": "브라우저가 로그인 정보와 쿠키를 보관하는 곳입니다. 아래에서 초기화할 때까지 유지됩니다."
           }
         },
         "zh-Hans": {
