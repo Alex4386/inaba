@@ -108,7 +108,7 @@ struct NewThreadView: View {
                 Button("OK") {}
             } message: { Text(verbatim: $0) }
         }
-        .asksBeforeSwipeDismiss(!text.isEmpty || !attachments.isEmpty) { discarding = true }
+        .interactiveDismissDisabled(!text.isEmpty || !attachments.isEmpty)
     }
 
     private var message: some View {

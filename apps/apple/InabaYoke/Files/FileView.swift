@@ -55,7 +55,7 @@ struct FileView: View {
             .navigationBarBackButtonHidden(draft != nil)
             // shortcut: only the swipe that closes the panel's sheet asks first; its Done and moving to another panel
             // or thread do not, until the edits are told to the screen that holds the panel.
-            .asksBeforeSwipeDismiss(dirty) { discarding = true }
+            .interactiveDismissDisabled(dirty)
             .toolbar { toolbar }
             .edgeBar(.top, spacing: 0) { banners }
             .confirmationDialog("Stop editing without saving your changes?", isPresented: $discarding, titleVisibility: .visible) {
