@@ -107,10 +107,13 @@ func TestPeopleAndAgentsTakeTurns(t *testing.T) {
 	if send("press"); len(holders()) != 1 || holders()[0].Control != inabav1.DeviceControl_DEVICE_CONTROL_AGENT || holders()[0].AgentThreadId != "t1" {
 		t.Fatalf("acting did not take the device: %v", holders())
 	}
-	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", Control: inabav1.DeviceControl_DEVICE_CONTROL_AGENT}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", Control: inabav1.DeviceControl_DEVICE_CONTROL_USER}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatal("taken with no thread, past its seat")
+	}
+	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", ThreadId: "t1", Control: inabav1.DeviceControl_DEVICE_CONTROL_AGENT}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatal("a person handed the device to the agent")
 	}
-	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", Control: inabav1.DeviceControl_DEVICE_CONTROL_USER}); err != nil {
+	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", ThreadId: "t1", Control: inabav1.DeviceControl_DEVICE_CONTROL_USER}); err != nil {
 		t.Fatal(err)
 	}
 	before := len(seen)
@@ -120,7 +123,7 @@ func TestPeopleAndAgentsTakeTurns(t *testing.T) {
 	if send("screenshot"); len(seen) != before+1 {
 		t.Fatal("reading waited on a person")
 	}
-	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d"}); err != nil {
+	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", ThreadId: "t1"}); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := send("press"); code != http.StatusOK || len(seen) != before+2 {
@@ -138,7 +141,7 @@ func TestATakenDeviceNoOneWatchesIsGivenBack(t *testing.T) {
 	t.Cleanup(func() { unwatchedGrace = 10 * time.Second })
 	s := &service{state: &inabav1.DeviceState{}, changed: make(chan struct{})}
 	s.view("d", 1)
-	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", Control: inabav1.DeviceControl_DEVICE_CONTROL_USER}); err != nil {
+	if _, err := s.SetDeviceControl(rpc.Trusted(context.Background()), &inabav1.SetDeviceControlRequest{DeviceId: "d", ThreadId: "t1", Control: inabav1.DeviceControl_DEVICE_CONTROL_USER}); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(50 * time.Millisecond)

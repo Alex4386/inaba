@@ -110,8 +110,9 @@ func (s *service) SetDeviceControl(ctx context.Context, req *inabav1.SetDeviceCo
 	if req.Control == inabav1.DeviceControl_DEVICE_CONTROL_AGENT {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "an agent takes a device by using it; take it, or give it back")
 	}
-	if req.DeviceId == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "name the device")
+	// The thread names whose driver seat the call is held to (seats.go), which an empty one would skip.
+	if req.DeviceId == "" || req.ThreadId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name the device and the thread")
 	}
 	s.mu.Lock()
 	s.setControl(req.DeviceId, req.Control, "")
