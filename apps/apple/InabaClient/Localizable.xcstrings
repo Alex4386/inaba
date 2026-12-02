@@ -926,7 +926,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请确认它与打开的页面中的代码一致。"
+            "value": "请确认它与打开的页面中的验证码一致。"
           }
         },
         "zh-Hant": {
@@ -1041,13 +1041,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chrome 开关"
+            "value": "Chrome 启动参数"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chrome 開關"
+            "value": "Chrome 參數"
           }
         }
       }
@@ -1097,7 +1097,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "代码"
+            "value": "验证码"
           }
         },
         "zh-Hant": {
@@ -1769,13 +1769,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要用 gh 获取每夜构建吗？"
+            "value": "使用 gh 获取每夜版构建？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要用 gh 取得每夜建置嗎？"
+            "value": "要使用 gh 取得每夜版嗎？"
           }
         }
       }
@@ -2304,7 +2304,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将获取最新的%@并以其重新启动。所有使用者在其上正在运行的轮次都将结束。如果已在运行该版本，则不会有任何变化。"
+            "value": "将获取最新的 %@ 构建并以其重启。所有使用者在其上正在运行的轮次都将结束。如果已在运行该构建，则不会有任何变化。"
           }
         },
         "zh-Hant": {
@@ -2811,13 +2811,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每夜构建"
+            "value": "每夜版"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每夜建置"
+            "value": "每夜版"
           }
         }
       }
@@ -2839,13 +2839,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每夜构建是 GitHub Actions 产物：主机使用 gh CLI，以其上登录的 GitHub 账户获取。"
+            "value": "每夜版构建是 GitHub Actions 产物：主机使用 gh CLI，以其上登录的 GitHub 账户获取。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每夜建置是 GitHub Actions 產物：主機使用 gh CLI，以其上登入的 GitHub 帳號取得。"
+            "value": "每夜版是 GitHub Actions 產物：主機使用 gh CLI，以其上登入的 GitHub 帳號取得。"
           }
         }
       }
@@ -2873,7 +2873,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚無日誌"
+            "value": "尚無記錄"
           }
         }
       }
@@ -3029,7 +3029,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "나중에"
+            "value": "지금 안 함"
           }
         },
         "zh-Hans": {
@@ -3041,7 +3041,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "稍後"
+            "value": "稍後再說"
           }
         }
       }
@@ -3461,7 +3461,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可選"
+            "value": "選用"
           }
         }
       }
@@ -3489,7 +3489,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可選。Inaba 會將它們放在自己的檔案夾中；此 Mac 上已有的會直接使用。"
+            "value": "選用。Inaba 會將它們放在自己的檔案夾中；此 Mac 上已有的會直接使用。"
           }
         }
       }
@@ -3517,7 +3517,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可選：macOS 保護的檔案夾，例如「桌面」和「文件」。"
+            "value": "選用：macOS 保護的檔案夾，例如「桌面」和「文件」。"
           }
         }
       }
@@ -3623,13 +3623,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "预发布"
+            "value": "预发布版"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "預先發行"
+            "value": "預覽版"
           }
         }
       }
@@ -3667,7 +3667,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロンプトの候補"
+            "value": "プロンプトの提案"
           }
         },
         "ko": {
@@ -3981,7 +3981,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "문제 보고"
+            "value": "문제 리포트"
           }
         },
         "zh-Hans": {
@@ -4099,7 +4099,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新启动"
+            "value": "重启"
           }
         },
         "zh-Hant": {
@@ -4127,7 +4127,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要重新启动 %@ 吗？"
+            "value": "要重启 %@ 吗？"
           }
         },
         "zh-Hant": {
@@ -4155,7 +4155,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新启动主机"
+            "value": "重启主机"
           }
         },
         "zh-Hant": {
@@ -4183,7 +4183,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新启动主机以使用已安装的工具。"
+            "value": "重启主机以使用已安装的工具。"
           }
         },
         "zh-Hant": {
@@ -4211,7 +4211,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要重新启动此 Mac 上的主机吗？"
+            "value": "要重启此 Mac 上的主机吗？"
           }
         },
         "zh-Hant": {
@@ -4239,7 +4239,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在重新启动…"
+            "value": "正在重启…"
           }
         },
         "zh-Hant": {
@@ -4273,7 +4273,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "恢復指令"
+            "value": "繼續指令"
           }
         }
       }
@@ -5477,7 +5477,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "主機啟動後，日誌會顯示在這裡。"
+            "value": "主機啟動後，記錄會顯示在這裡。"
           }
         }
       }
@@ -5835,7 +5835,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已更新到 %@；正在重新启动…"
+            "value": "已更新到 %@；正在重启…"
           }
         },
         "zh-Hant": {
