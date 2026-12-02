@@ -1030,7 +1030,7 @@ export const zhHans: Record<MessageKey, string> = {
   "snooze.forever": "直到我取消静音",
   "snooze.on": "静音至 {time}",
   "snooze.onForever": "已静音",
-  "snooze.off": "取消静音（至 {time}）",
+  "snooze.off": "取消静音（已静音至 {time}）",
   "snooze.offForever": "取消静音",
   "snooze.byProject": "已按项目静音",
   "new.changes": "已更改的文件：{count}",
