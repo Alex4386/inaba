@@ -110,10 +110,13 @@ func (s *Server) setUpPush() error {
 	return nil
 }
 
+// alertRetryMax is the longest wait before the host's alert stream is opened again.
+const alertRetryMax = time.Minute
+
 // watchAlerts follows what happens on a host that just connected and pushes it to the people
-// who can see the host, until the tunnel closes.
-// shortcut: alerts are not queued while the tunnel is down, so a thread deleted then keeps its snoozes, as a deleted project always does (only ids, and they mute nothing); add a host-side outbox when missed pushes matter.
-// shortcut: a stream that breaks while the tunnel stays up is not opened again, so that host pushes nothing until it reconnects; retry with backoff if hosts gain write timeouts.
+// who can see the host, until the tunnel closes. A stream that breaks while the tunnel stays up
+// is opened again, after a wait that grows while it keeps breaking.
+// shortcut: alerts are not queued while the tunnel is down or the stream is being opened again, so those go unpushed, and a thread deleted then keeps its snoozes, as a deleted project always does (only ids, and they mute nothing); add a host-side outbox when missed pushes matter.
 func (s *Server) watchAlerts(hostID string, l *link) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -127,22 +130,43 @@ func (s *Server) watchAlerts(hostID string, l *link) {
 	conn, done := l.client()
 	defer done()
 	client := inabav1connect.NewAlertServiceClient(conn)
-	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{})
-	if err != nil {
-		if ctx.Err() == nil {
+	wait := time.Second
+	for {
+		opened := time.Now()
+		err := s.followAlerts(ctx, hostID, client)
+		if ctx.Err() != nil {
+			return
+		}
+		if connect.CodeOf(err) == connect.CodeUnimplemented {
 			// An older host has no alert service; it works on, without pushes.
 			slog.Info("the host sends no alerts", "host", hostID, "error", err)
+			return
 		}
-		return
+		// A stream that held a while broke by chance: open it again soon.
+		if time.Since(opened) > alertRetryMax {
+			wait = time.Second
+		}
+		slog.Info("stopped hearing the host's alerts; listening again", "host", hostID, "error", err, "in", wait)
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return
+		}
+		wait = min(2*wait, alertRetryMax)
+	}
+}
+
+// followAlerts pushes the alerts of one stream from the host, until it ends.
+func (s *Server) followAlerts(ctx context.Context, hostID string, client inabav1connect.AlertServiceClient) error {
+	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{})
+	if err != nil {
+		return err
 	}
 	defer stream.Close()
 	for {
 		al, err := stream.Receive()
 		if err != nil {
-			if ctx.Err() == nil {
-				slog.Info("stopped hearing the host's alerts", "host", hostID, "error", err)
-			}
-			return
+			return err
 		}
 		if !s.admitAlert(hostID, al) {
 			slog.Warn("the host sends too many alerts; dropped one", "host", hostID, "event", al.Event)

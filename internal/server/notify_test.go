@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,9 +18,12 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
+	"github.com/Alex4386/inaba/internal/tunnel"
 )
 
 // fakeSender records who was pushed to, and answers ErrGone for endpoints marked gone.
@@ -386,4 +390,62 @@ func TestChannels(t *testing.T) {
 	if _, err := n.DeleteChannel(as(ann), &inabav1.DeleteChannelRequest{Id: id}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// oneAlert is a host's alert service whose streams each send a finished turn, then stay open.
+type oneAlert struct {
+	inabav1connect.UnimplementedAlertServiceHandler
+}
+
+func (oneAlert) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, stream inabav1connect.AlertServiceWatchAlertsServerStream) error {
+	if err := stream.Send(&inabav1.Alert{Event: "turn.ended", ThreadId: "t1"}); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	return nil
+}
+
+// A host's alert stream cut while its tunnel stays up is opened again, and what comes on it is pushed.
+func TestAlertStreamReopens(t *testing.T) {
+	s, srv, u := newSignInServer(t)
+	f := &fakeSender{}
+	s.senders = map[string]push.Sender{"web": f}
+	if err := s.store.RegisterDevice(&store.PushDevice{UserID: u.ID, Platform: "web", Endpoint: "https://fcm.googleapis.com/erin"}); err != nil {
+		t.Fatal(err)
+	}
+	h, secret, err := s.store.AddHost("h", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := connect.NewServer()
+	inabav1connect.RegisterAlertServiceHandler(server, oneAlert{})
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	l, err := tunnel.Dial(context.Background(), srv.URL, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	var watches atomic.Int32
+	go http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The first stream is cut once it is answered, as a dropped connection leaves it: no alert, no end.
+		if r.URL.Path == inabav1connect.AlertServiceWatchAlertsProcedure && watches.Add(1) == 1 {
+			w.Header().Set("Content-Type", "application/connect+proto")
+			w.WriteHeader(http.StatusOK)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}
+		mux.ServeHTTP(w, r)
+	}))
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if got := f.take(); len(got) > 0 {
+			if !slices.Equal(got, []string{u.ID + ":Finished"}) || watches.Load() != 2 || !s.answers(h.ID) {
+				t.Fatalf("pushed %v after %d streams", got, watches.Load())
+			}
+			return
+		}
+	}
+	t.Fatalf("nothing pushed after %d streams", watches.Load())
 }
