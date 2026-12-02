@@ -22,6 +22,7 @@ import { Logo } from "@/components/logo";
 import { RecentThreads } from "@/components/recent-threads";
 import { Welcome } from "@/components/onboarding";
 import { Alert, AlertDescription } from "@/components/reui/alert";
+import { UpdateBanner } from "@/components/update-banner";
 import { AutomationsView } from "./modules/automations/AutomationsView";
 import { HostTerminalPage, TerminalTree } from "./components/terminals";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
@@ -594,6 +595,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarResizeRail />
       </Sidebar>
       <SidebarInset className="min-h-0 min-w-0">
+        {host && <UpdateBanner host={host} onOpen={() => setHostSettings({ host, section: "about" })} />}
         {away && host && (
           <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
             <Spinner className="size-3.5" />

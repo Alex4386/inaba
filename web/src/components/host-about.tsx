@@ -140,6 +140,9 @@ function LastKnownSystem({ host }: { host: Host }) {
 const channels = ["release", "pre-release", "nightly"] as const;
 type Channel = (typeof channels)[number];
 
+/** The hours a host's automatic update check may be set to (host's updateEvery), each with a hostAbout.every.<hours> label; 0 is never. */
+const checkEvery = ["0", "1", "6", "24", "168"] as const;
+
 /** A host's name, how it is shown, what it runs on, and how it connects. */
 export function HostAbout({
   host,
@@ -167,6 +170,18 @@ export function HostAbout({
   const [askGh, setAskGh] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [busy, setBusy] = useState<"check" | "upgrade">();
+  // How often the host checks by itself; unset until it says, and left so by a host too old to.
+  const [autoCheck, setAutoCheck] = useState<string>();
+  useEffect(() => {
+    if (!canRestart || !host.online) return;
+    onHost(host.id, SystemService)
+      .getUpdateCheck({})
+      .then((c) => setAutoCheck(String(c.everyHours)), () => {});
+  }, [host.id, host.online, canRestart]);
+  const pickAutoCheck = (every: string) =>
+    onHost(host.id, SystemService)
+      .setUpdateCheck({ everyHours: Number(every) })
+      .then((c) => setAutoCheck(String(c.everyHours)), showError);
   const pickChannel = (c: Channel) => {
     setChannel(c);
     setChecked(undefined);
@@ -347,6 +362,18 @@ export function HostAbout({
                 </span>
               )}
             </div>
+          </Row>
+        )}
+        {canRestart && autoCheck !== undefined && (
+          <Row title={t("hostAbout.autoCheck")} description={t("hostAbout.autoCheckHelp")}>
+            <Picker
+              value={autoCheck}
+              onChange={(every) => void pickAutoCheck(every)}
+              label={t("hostAbout.autoCheck")}
+              className="w-36"
+              disabled={!host.online}
+              options={checkEvery.map((h) => ({ value: h, label: t(`hostAbout.every.${h}`) }))}
+            />
           </Row>
         )}
         {canRestart && (
