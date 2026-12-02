@@ -6,7 +6,7 @@
 #
 # Linux, or macOS with --cli: puts inaba in $INABA_BIN_DIR (~/.local/bin), signs it in to the server
 # and runs it in the background with `inaba ezmode install`. macOS: installs Inaba.app and opens it.
-# Run it again to update in place. Flags go after `sh -s --`:
+# Windows has install.ps1, which this points to there. Run it again to update in place. Flags go after `sh -s --`:
 #   --server URL     the inaba-server to sign in to (or $INABA_SERVER)
 #   --pre-release    newest prerelease too (or INABA_CHANNEL=pre-release)
 #   --release        published releases only, stopping if there is none (or INABA_CHANNEL=release);
@@ -47,6 +47,10 @@ case $channel in release | pre-release) ;; *) die "INABA_CHANNEL is release or p
 case $(uname -s) in
 Linux) os=linux ;;
 Darwin) os=darwin ;;
+MINGW* | MSYS* | CYGWIN* | Windows_NT)
+	ps1=https://raw.githubusercontent.com/$repo/main/scripts/install.ps1
+	[ -z "$server" ] || ps1=${server%/}/install.ps1
+	die "Windows has its own installer; in PowerShell, run: irm $ps1 | iex" ;;
 *) die "this script knows Linux and macOS; grab inaba for $(uname -s) from https://github.com/$repo/releases" ;;
 esac
 case $(uname -m) in
