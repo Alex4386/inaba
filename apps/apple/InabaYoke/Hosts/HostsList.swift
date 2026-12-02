@@ -49,7 +49,7 @@ struct HostsList: View {
                 } description: {
                     Text("Add a computer with the Inaba app, or `inaba login` in a terminal.")
                 } actions: {
-                    Button("Add Host") { adding = true }.prominentGlassButton()
+                    Button("Add Host") { adding = true }.buttonStyle(.borderedProminent)
                 }
             } else if hosts == nil, !error.isEmpty {
                 ContentUnavailableView {

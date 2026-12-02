@@ -45,7 +45,7 @@ struct AcceptInviteView: View {
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .prominentGlassButton()
+                    .buttonStyle(.borderedProminent)
                     .disabled(busy)
                 }
                 .listRowBackground(Color.clear)

@@ -101,21 +101,20 @@ struct ApproveMachineView: View {
             }
             if !error.isEmpty { Section { Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }.foregroundStyle(.red) } }
             Section {
-                glassGroup {
-                    VStack(spacing: 8) {
-                        Button { Task { await act(approve: true) } } label: {
-                            Text("Approve").frame(maxWidth: .infinity)
-                        }
-                        .prominentGlassButton()
-                        .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        Button(role: .destructive) { Task { await act(approve: false) } } label: {
-                            Text("Deny").frame(maxWidth: .infinity)
-                        }
-                        .glassButton()
-                        .disabled(busy)
+                // Bordered, not glass: they sit in the form's content, not in a bar.
+                VStack(spacing: 8) {
+                    Button { Task { await act(approve: true) } } label: {
+                        Text("Approve").frame(maxWidth: .infinity)
                     }
-                    .controlSize(.large)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(role: .destructive) { Task { await act(approve: false) } } label: {
+                        Text("Deny").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(busy)
                 }
+                .controlSize(.large)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -136,7 +135,7 @@ struct ApproveMachineView: View {
                 onDone(host)
                 // Pushed from Add a Host, nobody else takes it away when denied.
                 if host == nil { dismiss() }
-            }.prominentGlassButton()
+            }.buttonStyle(.borderedProminent)
         }
     }
 
