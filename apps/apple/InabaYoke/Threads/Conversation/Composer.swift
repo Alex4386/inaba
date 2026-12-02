@@ -17,6 +17,8 @@ struct Composer: View {
     @State private var requesting = false
     @State private var forcing = false
     @State private var reading = 0
+    /// Files left out of the last ones added, and why: said beside the attachments, not in an alert.
+    @State private var refused: [String] = []
     @State private var photos: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
@@ -67,6 +69,11 @@ struct Composer: View {
                 attachMenu
                 VStack(alignment: .leading, spacing: 6) {
                     if !conversation.attachments.isEmpty || reading > 0 { attachmentRow }
+                    if !refused.isEmpty {
+                        Label { Text(verbatim: refused.joined(separator: "\n")) } icon: { Image(systemName: "exclamationmark.circle") }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     TextField(text: $conversation.text, prompt: prompt(offered), axis: .vertical) { Text("Message") }
                         .lineLimit(1...6)
                         .focused($focused)
@@ -303,6 +310,7 @@ struct Composer: View {
         conversation.send(message, conversation.attachments + ComposerInput.mentions(message), interrupt: interrupt)
         conversation.text = ""
         conversation.attachments = []
+        refused = []
         conversation.saveDraft()
     }
 
@@ -398,7 +406,7 @@ struct Composer: View {
     private func accept(_ name: String, _ mime: String, _ data: Data) {
         let held = conversation.attachments
         if let problem = ComposerInput.problem(size: data.count, mimeType: mime, heldCount: held.count, heldBytes: ComposerInput.bytes(held)) {
-            conversation.problem = problem.message(name)
+            refused.append(problem.message(name))
             return
         }
         var a = Inaba_V1_Attachment()
@@ -408,7 +416,7 @@ struct Composer: View {
     }
 
     private func addPhotos(_ items: [PhotosPickerItem]) async {
-        reading += 1
+        startReading()
         defer { reading -= 1 }
         for (i, item) in items.enumerated() {
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
@@ -419,15 +427,21 @@ struct Composer: View {
 
     /// A photo just taken, made what agents read (JPEG under the host's image cap) off the main thread.
     private func addPhoto(_ image: UIImage) async {
-        reading += 1
+        startReading()
         defer { reading -= 1 }
         let (data, type) = await Task.detached { agentReadyImage(image.jpegData(compressionQuality: 0.85) ?? Data(), type: .jpeg) }.value
         accept("photo.\(type.preferredFilenameExtension ?? "jpg")", type.preferredMIMEType ?? "image/jpeg", data)
     }
 
+    /// What was refused before goes once something new is added.
+    private func startReading() {
+        if reading == 0 { refused = [] }
+        reading += 1
+    }
+
     /// Read off the main thread, with the spinner up: a file in iCloud Drive not on the device downloads first.
     private func addFiles(_ urls: [URL]) {
-        reading += 1
+        startReading()
         Task {
             for url in urls {
                 let read = await Task.detached {
@@ -437,7 +451,7 @@ struct Composer: View {
                 }.value
                 switch read {
                 case .success(let data): accept(url.lastPathComponent, UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "", data)
-                case .failure(let error): conversation.problem = Problem.describe(error)
+                case .failure(let error): refused.append("\(url.lastPathComponent): \(Problem.describe(error))")
                 }
             }
             reading -= 1
@@ -449,7 +463,7 @@ struct Composer: View {
     }
 
     private func paste(_ items: [NSItemProvider]) {
-        reading += 1
+        startReading()
         Task {
             for p in await pasted(items) {
                 switch p {
@@ -462,7 +476,7 @@ struct Composer: View {
     }
 
     private func drop(_ providers: [NSItemProvider]) {
-        reading += 1
+        startReading()
         Task {
             for p in providers {
                 if let (name, mime, data) = await Self.load(p) { accept(name, mime, data) }
