@@ -405,6 +405,9 @@ private struct FindField: ViewModifier {
             content
                 .searchable(text: $conversation.findQuery, isPresented: $finding, prompt: Text("Find in Conversation"))
                 .searchToolbarBehavior(.minimize)
+                // The bar stays while finding, as it holds the match count, Previous and Next Match, and More;
+                // by default the system hides it for as long as the search is presented.
+                .searchPresentationToolbarBehavior(.avoidHidingContent)
                 .onSubmit(of: .search) { conversation.findStep(1) }
         } else {
             content
