@@ -53,6 +53,15 @@ struct ProfileView: View {
                     }
                 }
             }
+            // At the foot of the account's own page, as the Settings app's account page has it. Not confirmed: signing
+            // out loses nothing and ends nobody's work (decisions.md); the window goes back to the sign-in by itself.
+            Section {
+                Button("Sign Out", role: .destructive) { session.signOut() }
+            } footer: {
+                session.inaba?.tokenID == nil
+                    ? Text("The API token you signed in with stays; revoke it in the web UI.")
+                    : Text("Signing out revokes this device's API token.")
+            }
         }
         .navigationTitle("Profile")
         .onAppear { name = session.user?.displayName ?? "" }

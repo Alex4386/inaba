@@ -10,7 +10,6 @@ struct SettingsView: View {
 
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
-    @Environment(\.dismiss) private var dismiss
     /// Goes to a host, from administration's lists.
     var onOpenHost: (Inaba_V1_Host) -> Void = { _ in }
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
@@ -85,17 +84,6 @@ struct SettingsView: View {
                 } else {
                     Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
                 }
-            }
-            Section {
-                // Not confirmed: signing out loses nothing and ends nobody's work (decisions.md).
-                Button("Sign Out", role: .destructive) {
-                    dismiss()
-                    session.signOut()
-                }
-            } footer: {
-                session.inaba?.tokenID == nil
-                    ? Text("The API token you signed in with stays; revoke it in the web UI.")
-                    : Text("Signing out revokes this device's API token.")
             }
             Section("About") {
                 LabeledContent("App Version") { Text(verbatim: Links.version) }
