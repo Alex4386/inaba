@@ -29,7 +29,7 @@ Fine. I'll make my own and I'll use my own.
 - **Git**: diffs per turn, a worktree per thread, commit, push, pull and PRs. So you can see exactly which turn deleted your tests
 - **Friends**: see who is in the thread, pass the keyboard around, invite people to your machine with a role. Choose your friends wisely, they get a shell
 - **Proper authentication**: OIDC, or local accounts with passwords, passkeys and 2FA. You know, logging in. Unlike *someone's* invented-out "pairing" mechanism
-- **No telemetry**: unlike *someone* collecting it to their own server, unfortunately in inaba your data only stays in yours[^stun]. Aw man~
+- **No telemetry**: unlike *someone* collecting it to their own server, unfortunately in inaba your data only stays in yours[^stun][^update]. Aw man~
 - **Push notifications**, so you can go touch grass while the agent works: to your browser, or ntfy, Discord, Slack, Telegram or a signed webhook. Snooze them when the grass is nice
 - **Everything is an API** (REST / Connect). The docs are at `/docs` of your server. Extend whatever you want
   - Live things stream over plain HTTP too, as JSON lines, or as server-sent events with `Accept: text/event-stream`: a thread's events (`/v1/hosts/{host}/threads/{thread}/events/watch`), its terminal (`…/terminal/output`) and shells (`…/shells/{shell}/output`), its browser (`…/browser/frames`), and an ultracode agent's conversation (`…/tools/{call}/agents/{agent}/watch`)
@@ -154,3 +154,5 @@ The work of others it carries is in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICE
 
 [^stun]: Okay, one thing. To connect your browser and host directly, both ask a STUN server for their public IP, so whoever runs it gets to know that IP (and nothing else). By default that's Cloudflare, or whichever provider you put in `ice_urls`, such as Google. Self-host it and not even that leaves: turn on `stun_enable` with `ice_urls` left empty, and only your own server is asked.
     The stuff you'd expect still goes where it goes: agents talk to their own AI providers, web push goes through your browser's vendor, and the agent list comes from the ACP registry.
+
+[^update]: And another. Checking for an update and fetching one ask GitHub, so GitHub sees the host's IP address and an `inaba-update` user agent. That happens when you update, or check, by hand, and on the automatic check in the host's settings, which is off until you turn it on. A nightly build is fetched with `gh`, as the GitHub account signed in to it.
