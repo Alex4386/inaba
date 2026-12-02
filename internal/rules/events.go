@@ -6,6 +6,8 @@ const (
 	EventTurnEnded   = "turn.ended"
 	EventTurnFailed  = "turn.failed"
 	EventInputNeeded = "input.needed"
+	// EventAgentNotified is the agent telling its people something with inaba's notify_user tool.
+	EventAgentNotified = "agent.notified"
 	// EventThreadDeleted only tells the server to forget the thread's snoozes.
 	EventThreadDeleted = "thread.deleted"
 )

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -22,9 +23,10 @@ type alerts struct {
 	h *Host
 }
 
-// WatchAlerts streams finished and failed turns and questions as they happen, and deleted
-// threads so the server can forget their snoozes. Forked copies of events are left out.
-func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, stream inabav1connect.AlertServiceWatchAlertsServerStream) error {
+// WatchAlerts streams finished and failed turns, questions and, to a server that asks for them,
+// what agents tell their people, as they happen, and deleted threads so the server can forget
+// their snoozes. Forked copies of events are left out.
+func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest, stream inabav1connect.AlertServiceWatchAlertsServerStream) error {
 	h := a.h
 	ch := make(chan *inabav1.Alert, alertBacklog)
 	offer := func(al *inabav1.Alert) {
@@ -35,12 +37,13 @@ func (a alerts) WatchAlerts(ctx context.Context, _ *inabav1.WatchAlertsRequest, 
 		}
 	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
-		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil
+		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified()
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
 			return
 		}
-		if al := h.alertFor(te); al != nil {
+		// An older server would word an event it does not know as "Finished".
+		if al := h.alertFor(te); al != nil && (al.Event != rules.EventAgentNotified || slices.Contains(req.Events, al.Event)) {
 			offer(al)
 		}
 	})
@@ -97,6 +100,9 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 		}
 	case te.Event.GetPermissionRequest() != nil, te.Event.GetFormRequest() != nil:
 		al.Event = rules.EventInputNeeded
+	case te.Event.GetNotice().GetNotified():
+		n := te.Event.GetNotice()
+		al.Event, al.Title, al.Message = rules.EventAgentNotified, n.Title, n.Description
 	default:
 		return nil
 	}

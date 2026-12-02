@@ -2054,9 +2054,12 @@ func (x *Plan) GetRemoved() bool {
 type Notice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// info, warning or error.
-	Severity      string `protobuf:"bytes,1,opt,name=severity,proto3" json:"severity,omitempty"`
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Severity    string `protobuf:"bytes,1,opt,name=severity,proto3" json:"severity,omitempty"`
+	Title       string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
+	// agent.notified: title is the agent's own (may be empty) and description what it said.
+	Notified      bool `protobuf:"varint,4,opt,name=notified,proto3" json:"notified,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2110,6 +2113,13 @@ func (x *Notice) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *Notice) GetNotified() bool {
+	if x != nil {
+		return x.Notified
+	}
+	return false
 }
 
 // What the person might say next, offered after a turn; empty withdraws the last ones.
@@ -9561,7 +9571,10 @@ func (x *UsageSummary) GetLimits() []*UsageSummary_ProviderLimits {
 }
 
 type WatchAlertsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Events newer than turn.ended, turn.failed, input.needed and thread.deleted that the server
+	// takes, such as agent.notified. An older server names none and is sent none of them.
+	Events        []string `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9594,6 +9607,13 @@ func (x *WatchAlertsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use WatchAlertsRequest.ProtoReflect.Descriptor instead.
 func (*WatchAlertsRequest) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_host_proto_rawDescGZIP(), []int{143}
+}
+
+func (x *WatchAlertsRequest) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
 }
 
 type SetSeatsRequest struct {
@@ -9778,8 +9798,8 @@ func (*EndPeersResponse) Descriptor() ([]byte, []int) {
 
 type Alert struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "turn.ended", "turn.failed", "input.needed", or "thread.deleted", which only tells
-	// the server to forget the thread's snoozes.
+	// "turn.ended", "turn.failed", "input.needed", "agent.notified" (only to a server that asks
+	// for it), or "thread.deleted", which only tells the server to forget the thread's snoozes.
 	Event       string `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
 	ThreadId    string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	ProjectId   string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -9788,8 +9808,12 @@ type Alert struct {
 	// The thread was started by an automation.
 	Automation bool `protobuf:"varint,6,opt,name=automation,proto3" json:"automation,omitempty"`
 	// Why the turn failed, for turn.failed.
-	Error         string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=at,proto3" json:"at,omitempty"`
+	Error string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=at,proto3" json:"at,omitempty"`
+	// What the agent said, for agent.notified.
+	Message string `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	// The title the agent gave what it said, for agent.notified; may be empty.
+	Title         string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9878,6 +9902,20 @@ func (x *Alert) GetAt() *timestamppb.Timestamp {
 		return x.At
 	}
 	return nil
+}
+
+func (x *Alert) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *Alert) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type SessionOption_Choice struct {
@@ -10760,11 +10798,12 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x05Entry\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12\x1a\n" +
 	"\bpriority\x18\x02 \x01(\tR\bpriority\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"\\\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\"x\n" +
 	"\x06Notice\x12\x1a\n" +
 	"\bseverity\x18\x01 \x01(\tR\bseverity\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"5\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
+	"\bnotified\x18\x04 \x01(\bR\bnotified\"5\n" +
 	"\x11PromptSuggestions\x12 \n" +
 	"\vsuggestions\x18\x01 \x03(\tR\vsuggestions\"@\n" +
 	"\x0fCommandsChanged\x12-\n" +
@@ -11343,8 +11382,9 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12,\n" +
 	"\x06limits\x18\x02 \x03(\v2\x14.inaba.v1.UsageLimitR\x06limits\x12;\n" +
 	"\vreported_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"reportedAt\"\x14\n" +
-	"\x12WatchAlertsRequest\"\xa1\x01\n" +
+	"reportedAt\",\n" +
+	"\x12WatchAlertsRequest\x12\x16\n" +
+	"\x06events\x18\x01 \x03(\tR\x06events\"\xa1\x01\n" +
 	"\x0fSetSeatsRequest\x12@\n" +
 	"\adrivers\x18\x01 \x03(\v2&.inaba.v1.SetSeatsRequest.DriversEntryR\adrivers\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x1a:\n" +
@@ -11355,7 +11395,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x0fEndPeersRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\ttoken_ids\x18\x02 \x03(\tR\btokenIds\"\x12\n" +
-	"\x10EndPeersResponse\"\x81\x02\n" +
+	"\x10EndPeersResponse\"\xb1\x02\n" +
 	"\x05Alert\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
@@ -11367,7 +11407,10 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"automation\x18\x06 \x01(\bR\n" +
 	"automation\x12\x14\n" +
 	"\x05error\x18\a \x01(\tR\x05error\x12*\n" +
-	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at*_\n" +
+	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
+	"\amessage\x18\t \x01(\tR\amessage\x12\x14\n" +
+	"\x05title\x18\n" +
+	" \x01(\tR\x05title*_\n" +
 	"\n" +
 	"ThreadMode\x12\x1b\n" +
 	"\x17THREAD_MODE_UNSPECIFIED\x10\x00\x12\x1a\n" +

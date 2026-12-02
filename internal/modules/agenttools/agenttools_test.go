@@ -96,7 +96,7 @@ func TestAgentsHandWorkToSessions(t *testing.T) {
 	me := connectAs(t, s, boss.Id)
 
 	tools, err := me.session.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 6 {
+	if err != nil || len(tools.Tools) != 7 {
 		t.Fatalf("tools: %v %v", tools, err)
 	}
 
@@ -150,6 +150,22 @@ func TestAgentsHandWorkToSessions(t *testing.T) {
 	sibling, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "echo", ProjectId: project.Id, Title: "sibling"})
 	if msg := me.call("send_message", map[string]any{"id": sibling.Id, "message": "x"}, nil); !strings.Contains(msg, "not one you started") {
 		t.Fatalf("driving another's thread: %q", msg)
+	}
+
+	// A notification goes into its own thread's log, marked to be pushed as agent.notified.
+	if msg := me.call("notify_user", map[string]any{"message": "", "title": "x"}, nil); msg == "" {
+		t.Fatal("an empty notification was sent")
+	}
+	if msg := me.call("notify_user", map[string]any{"message": strings.Repeat("a", maxNotifyMessage+1)}, nil); !strings.Contains(msg, "too long") {
+		t.Fatalf("a long notification: %q", msg)
+	}
+	if msg := me.call("notify_user", map[string]any{"message": "half done", "title": "Build"}, nil); msg != "" {
+		t.Fatal(msg)
+	}
+	events, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: boss.Id})
+	last := events.Events[len(events.Events)-1].GetNotice()
+	if !last.GetNotified() || last.Title != "Build" || last.Description != "half done" {
+		t.Fatalf("the notice: %v", last)
 	}
 
 	// Work handed on stops being handed on past the depth limit.

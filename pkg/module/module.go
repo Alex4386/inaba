@@ -62,6 +62,9 @@ type Threads interface {
 	Interrupt(context.Context, *inabav1.InterruptRequest) (*inabav1.InterruptResponse, error)
 	// SetLabel sets one of the thread's labels; an empty value removes it.
 	SetLabel(threadID, key, value string) error
+	// Notify puts what the thread's agent says to its people in the thread's log, and sends it
+	// to their devices and channels as agent.notified; title may be empty.
+	Notify(threadID, title, message string) error
 	// MayDrive fails when someone other than the caller in ctx drives the thread, for a module about to act on
 	// it for that person past the API's own check of the seat.
 	MayDrive(ctx context.Context, threadID string) error

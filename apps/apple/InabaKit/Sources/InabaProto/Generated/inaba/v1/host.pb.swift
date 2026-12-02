@@ -965,6 +965,10 @@ public struct Inaba_V1_Notice: Sendable {
 
   public var description_p: String = String()
 
+  /// The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
+  /// agent.notified: title is the agent's own (may be empty) and description what it said.
+  public var notified: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3822,6 +3826,10 @@ public struct Inaba_V1_WatchAlertsRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// Events newer than turn.ended, turn.failed, input.needed and thread.deleted that the server
+  /// takes, such as agent.notified. An older server names none and is sent none of them.
+  public var events: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3884,8 +3892,8 @@ public struct Inaba_V1_Alert: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// "turn.ended", "turn.failed", "input.needed", or "thread.deleted", which only tells
-  /// the server to forget the thread's snoozes.
+  /// "turn.ended", "turn.failed", "input.needed", "agent.notified" (only to a server that asks
+  /// for it), or "thread.deleted", which only tells the server to forget the thread's snoozes.
   public var event: String = String()
 
   public var threadID: String = String()
@@ -3910,6 +3918,12 @@ public struct Inaba_V1_Alert: Sendable {
   public var hasAt: Bool {return self._at != nil}
   /// Clears the value of `at`. Subsequent reads from it will return its default value.
   public mutating func clearAt() {self._at = nil}
+
+  /// What the agent said, for agent.notified.
+  public var message: String = String()
+
+  /// The title the agent gave what it said, for agent.notified; may be empty.
+  public var title: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5423,7 +5437,7 @@ extension Inaba_V1_Plan.Entry: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 extension Inaba_V1_Notice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Notice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}severity\0\u{1}title\0\u{1}description\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}severity\0\u{1}title\0\u{1}description\0\u{1}notified\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5434,6 +5448,7 @@ extension Inaba_V1_Notice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       case 1: try { try decoder.decodeSingularStringField(value: &self.severity) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.title) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.notified) }()
       default: break
       }
     }
@@ -5449,6 +5464,9 @@ extension Inaba_V1_Notice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if !self.description_p.isEmpty {
       try visitor.visitSingularStringField(value: self.description_p, fieldNumber: 3)
     }
+    if self.notified != false {
+      try visitor.visitSingularBoolField(value: self.notified, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5456,6 +5474,7 @@ extension Inaba_V1_Notice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if lhs.severity != rhs.severity {return false}
     if lhs.title != rhs.title {return false}
     if lhs.description_p != rhs.description_p {return false}
+    if lhs.notified != rhs.notified {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -10863,18 +10882,29 @@ extension Inaba_V1_UsageSummary.ProviderLimits: SwiftProtobuf.Message, SwiftProt
 
 extension Inaba_V1_WatchAlertsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WatchAlertsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}events\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.events) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.events.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.events, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_WatchAlertsRequest, rhs: Inaba_V1_WatchAlertsRequest) -> Bool {
+    if lhs.events != rhs.events {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -10990,7 +11020,7 @@ extension Inaba_V1_EndPeersResponse: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Alert"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0\u{1}message\0\u{1}title\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -11006,6 +11036,8 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       case 6: try { try decoder.decodeSingularBoolField(value: &self.automation) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.error) }()
       case 8: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      case 9: try { try decoder.decodeSingularStringField(value: &self.message) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.title) }()
       default: break
       }
     }
@@ -11040,6 +11072,12 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     try { if let v = self._at {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
     } }()
+    if !self.message.isEmpty {
+      try visitor.visitSingularStringField(value: self.message, fieldNumber: 9)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -11052,6 +11090,8 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if lhs.automation != rhs.automation {return false}
     if lhs.error != rhs.error {return false}
     if lhs._at != rhs._at {return false}
+    if lhs.message != rhs.message {return false}
+    if lhs.title != rhs.title {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

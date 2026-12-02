@@ -315,6 +315,9 @@ message Notice {
   string severity = 1;
   string title = 2;
   string description = 3;
+  // The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
+  // agent.notified: title is the agent's own (may be empty) and description what it said.
+  bool notified = 4;
 }
 
 // What the person might say next, offered after a turn; empty withdraws the last ones.
@@ -1720,7 +1723,11 @@ service AlertService {
   rpc SetSeats(SetSeatsRequest) returns (SetSeatsResponse);
 }
 
-message WatchAlertsRequest {}
+message WatchAlertsRequest {
+  // Events newer than turn.ended, turn.failed, input.needed and thread.deleted that the server
+  // takes, such as agent.notified. An older server names none and is sent none of them.
+  repeated string events = 1;
+}
 
 message SetSeatsRequest {
   // Each driven thread's id, to the account id of whoever drives it. A thread not here is free.
@@ -1739,8 +1746,8 @@ message EndPeersRequest {
 message EndPeersResponse {}
 
 message Alert {
-  // "turn.ended", "turn.failed", "input.needed", or "thread.deleted", which only tells
-  // the server to forget the thread's snoozes.
+  // "turn.ended", "turn.failed", "input.needed", "agent.notified" (only to a server that asks
+  // for it), or "thread.deleted", which only tells the server to forget the thread's snoozes.
   string event = 1;
   string thread_id = 2;
   string project_id = 3;
@@ -1751,4 +1758,8 @@ message Alert {
   // Why the turn failed, for turn.failed.
   string error = 7;
   google.protobuf.Timestamp at = 8;
+  // What the agent said, for agent.notified.
+  string message = 9;
+  // The title the agent gave what it said, for agent.notified; may be empty.
+  string title = 10;
 }

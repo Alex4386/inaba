@@ -1,5 +1,6 @@
 // Package agenttools is the agent tools module: an MCP server that lets a thread's
-// agent work with inaba itself, handing work to new threads and reading their answers.
+// agent work with inaba itself, handing work to new threads and reading their answers,
+// and tell its people something through their notifications.
 package agenttools
 
 import (
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -26,7 +28,7 @@ import (
 var Module = module.Module{
 	Name:        "agent-tools",
 	Title:       "Tools for agents",
-	Description: "Lets each thread's agent hand work to new threads, follow them and read their answers, through an MCP server of inaba's.",
+	Description: "Lets each thread's agent hand work to new threads, follow them and read their answers, and send its people a notification, through an MCP server of inaba's.",
 	Default:     true,
 	Option: fx.Options(
 		fx.Provide(newService),
@@ -91,6 +93,7 @@ func (s *service) serverFor(r *http.Request) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{Name: "wait_for_thread", Description: "Wait until a thread finishes its turn or asks a question, then get its answer. If it is still working when the wait ends, call again."}, t.wait)
 	mcp.AddTool(server, &mcp.Tool{Name: "read_thread", Description: "Read a thread's latest turns: what it was asked and what it answered."}, t.read)
 	mcp.AddTool(server, &mcp.Tool{Name: "stop_thread", Description: "Stop the turn a thread you started is running."}, t.stop)
+	mcp.AddTool(server, &mcp.Tool{Name: "notify_user", Description: "Send your people a notification on their phones and other devices, and their chat channels, while you keep working; tapping it opens this thread. Use it sparingly: for a progress report on long work, a result they are waiting for, or when something needs their attention but not an answer right now. To ask something you need answered before you go on, ask in the conversation instead. They are told anyway when your turn ends, so do not notify only to say you are done."}, t.notify)
 	return server
 }
 
@@ -379,6 +382,34 @@ func (t *tools) stop(_ context.Context, _ *mcp.CallToolRequest, in stopIn) (*mcp
 		return nil, stopOut{}, errors.New(message(err))
 	}
 	return nil, stopOut{}, nil
+}
+
+// How long a notification may be, in characters: it has to read at a glance on a lock screen.
+const maxNotifyTitle, maxNotifyMessage = 60, 300
+
+type notifyIn struct {
+	Message string `json:"message" jsonschema:"what to tell them, in a sentence or two; 300 characters at most"`
+	Title   string `json:"title,omitempty" jsonschema:"a few words to head it, 60 characters at most; your thread's title when left out"`
+}
+type notifyOut struct{}
+
+func (t *tools) notify(_ context.Context, _ *mcp.CallToolRequest, in notifyIn) (*mcp.CallToolResult, notifyOut, error) {
+	if _, _, err := t.get(""); err != nil {
+		return nil, notifyOut{}, err
+	}
+	title, msg := strings.TrimSpace(in.Title), strings.TrimSpace(in.Message)
+	switch {
+	case msg == "":
+		return nil, notifyOut{}, errors.New("say something in message")
+	case utf8.RuneCountInString(msg) > maxNotifyMessage:
+		return nil, notifyOut{}, fmt.Errorf("the message is too long; keep it under %d characters", maxNotifyMessage)
+	case utf8.RuneCountInString(title) > maxNotifyTitle:
+		return nil, notifyOut{}, fmt.Errorf("the title is too long; keep it under %d characters", maxNotifyTitle)
+	}
+	if err := t.threads.Notify(t.me, title, msg); err != nil {
+		return nil, notifyOut{}, errors.New(message(err))
+	}
+	return nil, notifyOut{}, nil
 }
 
 // message is an error as a person reads it.

@@ -7853,6 +7853,11 @@ components:
                     type: string
                 description:
                     type: string
+                notified:
+                    type: boolean
+                    description: |-
+                        The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
+                         agent.notified: title is the agent's own (may be empty) and description what it said.
             description: Something the agent wants the person to notice, such as a limit coming up.
         NotificationChannel:
             type: object

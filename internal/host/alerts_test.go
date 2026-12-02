@@ -60,6 +60,10 @@ func TestWatchAlerts(t *testing.T) {
 		t.Fatalf("alert = %v", al)
 	}
 	waitIdle(t, threads, th.Id)
+	// A server that did not ask for agent.notified is not sent it: next comes the deletion.
+	if err := h.Notify(th.Id, "", "half done"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := threads.DeleteThread(ctx, &inabav1.DeleteThreadRequest{ThreadId: th.Id}); err != nil {
 		t.Fatal(err)
 	}
@@ -68,25 +72,31 @@ func TestWatchAlerts(t *testing.T) {
 	}
 }
 
-// A question and a failure alert; a turn someone stopped does not.
+// A question, a failure and what the agent tells its people alert; a turn someone stopped and a plain notice do not.
 func TestAlertFor(t *testing.T) {
 	h := New(fakeProvider{})
 	t.Cleanup(h.Close)
 	th := &inabav1.Thread{Id: "t1"}
+	notice := func(n *inabav1.Notice) *inabav1.Event {
+		return &inabav1.Event{Payload: &inabav1.Event_Notice{Notice: n}}
+	}
 	for _, c := range []struct {
-		event *inabav1.Event
-		want  string
+		event                *inabav1.Event
+		want, message, title string
 	}{
-		{&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{}}}, "input.needed"},
-		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Error: "boom"}}}, "turn.failed"},
-		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "cancelled"}}}, ""},
+		{&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{Title: "Run make"}}}, "input.needed", "", ""},
+		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Error: "boom"}}}, "turn.failed", "", ""},
+		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "cancelled"}}}, "", "", ""},
+		{notice(&inabav1.Notice{Title: "Limit soon"}), "", "", ""},
+		{notice(&inabav1.Notice{Description: "half done", Notified: true}), "agent.notified", "half done", ""},
+		{notice(&inabav1.Notice{Title: "Tests", Description: "all pass", Notified: true}), "agent.notified", "all pass", "Tests"},
 	} {
-		got := ""
+		var got, message, title string
 		if al := h.alertFor(module.ThreadEvent{Thread: th, Event: c.event}); al != nil {
-			got = al.Event
+			got, message, title = al.Event, al.Message, al.Title
 		}
-		if got != c.want {
-			t.Fatalf("%v: %q", c.event, got)
+		if got != c.want || message != c.message || title != c.title {
+			t.Fatalf("%v: %q %q %q", c.event, got, message, title)
 		}
 	}
 }

@@ -125,6 +125,15 @@ func (h *Host) SetLabel(threadID, key, value string) error {
 	return nil
 }
 
+func (h *Host) Notify(threadID, title, message string) error {
+	t, err := h.thread(threadID)
+	if err != nil {
+		return err
+	}
+	t.emit(&inabav1.Event{Payload: &inabav1.Event_Notice{Notice: &inabav1.Notice{Severity: "info", Title: title, Description: message, Notified: true}}})
+	return nil
+}
+
 // ModuleController turns the host's modules on and off. The host asks it for
 // ModuleService; it gives the host what the running modules serve, by Contribute.
 type ModuleController interface {
