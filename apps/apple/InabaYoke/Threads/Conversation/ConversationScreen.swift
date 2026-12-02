@@ -176,10 +176,9 @@ struct ConversationScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // From iOS 26 the system's title and subtitle say it (Subtitle); before, a header of two lines, light on the
-        // terminal's dark screen, which the bar floats over, and out of the bar's glass, as it is a title, not a control.
+        // terminal's dark screen, which the bar floats over.
         if #unavailable(iOS 26) {
             ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
-                .withoutSharedBackground()
         }
         // Groups of their own, each in its own glass, as the system groups related items: finding, the terminal's
         // restart, the changes, and the screen's own buttons.
