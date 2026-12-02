@@ -216,7 +216,10 @@ export function AddHostDialog({ open, onClose }: { open: boolean; onClose: () =>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{t("addHost.login")}</p>
+          <p className="text-muted-foreground text-xs">{t("addHost.unix")}</p>
           <Secret value={`curl -fsSL ${server}/install.sh | sh`} />
+          <p className="text-muted-foreground text-xs">Windows</p>
+          <Secret value={`irm ${server}/install.ps1 | iex`} />
           <p className="text-muted-foreground text-sm">{t("addHost.installHelp")}</p>
         </div>
         <Collapsible open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
