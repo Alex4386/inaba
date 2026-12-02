@@ -241,7 +241,13 @@ struct ThreadsList: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // At the top right everywhere, where its owner wants it, beside More.
+        #if targetEnvironment(macCatalyst)
+        // Out of the shared glass on the Mac: AppKit throws laying out a disabled button in a toolbar group there
+        // (NSToolbarItemGroupLayoutWrapper), which crashed the app as soon as a host's threads showed.
+        ToolbarItem(placement: .primaryAction) { newThread }.withoutSharedBackground()
+        #else
         ToolbarItem(placement: .primaryAction) { newThread }
+        #endif
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: moreSymbol) {
                 Picker(selection: $sort) {
