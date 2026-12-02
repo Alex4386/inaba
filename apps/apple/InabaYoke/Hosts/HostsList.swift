@@ -19,10 +19,6 @@ struct HostsList: View {
     @State private var wasOnline: Set<String> = []
     @State private var adding = false
     @State private var settingsFor: Inaba_V1_Host?
-    @AppStorage("lastHost") private var lastHost = ""
-    /// The last or lone host is opened by itself once, on the window's first read: on iPhone, going back to the
-    /// list clears the pick, and every later read opening it again would push the host back in.
-    @State private var restored = false
 
     var body: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { pick($0 ?? "") })) {
@@ -135,7 +131,6 @@ struct HostsList: View {
     private func pick(_ id: String) {
         selectedID = id
         selected = hosts?.first { $0.id == id }
-        if !id.isEmpty { lastHost = id }
     }
 
     private func load() async {
@@ -149,10 +144,6 @@ struct HostsList: View {
             if list != hosts { hosts = list }
             empty = list.isEmpty
             error = ""
-            if !restored, selectedID.isEmpty, let open = list.first(where: { $0.id == lastHost })?.id ?? (list.count == 1 ? list[0].id : nil) {
-                pick(open)
-            }
-            restored = true
             // The picked host as just read (or as the window last had it), so its state is current.
             let now = list.first { $0.id == selectedID }
             if now != selected { selected = now }
