@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 import UIKit
 
@@ -101,7 +102,8 @@ struct Avatar: View {
     let name: String
     var size: CGFloat = 30
     @State private var image: UIImage?
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+    @ScaledMetric(relativeTo: .body) private var metric = 1.0
+    private var scale: CGFloat { metric * idiomScale }
 
     var body: some View {
         Group {

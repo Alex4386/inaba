@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 import UIKit
 
@@ -284,7 +285,8 @@ struct WorkspaceDialogs: ViewModifier {
 /// A project's picture, or its initial on a colour made from its id, the same everywhere.
 struct ProjectIcon: View {
     let project: Inaba_V1_Project
-    @ScaledMetric(relativeTo: .body) private var size = 22.0
+    @ScaledMetric(relativeTo: .body) private var metric = 22.0
+    private var size: CGFloat { metric * idiomScale }
     private static let pictures = NSCache<NSString, UIImage>()
 
     var body: some View {

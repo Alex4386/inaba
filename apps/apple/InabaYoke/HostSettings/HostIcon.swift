@@ -30,7 +30,8 @@ struct HostIcon: View {
         icons.first { $0.name == host.icon }?.symbol ?? systemSymbol(os: host.os)
     }
 
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+    @ScaledMetric(relativeTo: .body) private var metric = 1.0
+    private var scale: CGFloat { metric * idiomScale }
 
     var body: some View {
         if !host.image.isEmpty {

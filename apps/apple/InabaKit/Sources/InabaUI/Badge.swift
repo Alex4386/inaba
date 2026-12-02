@@ -1,5 +1,9 @@
 import SwiftUI
 
+/// What sizes tuned beside iOS text are multiplied by: the Mac idiom draws body text at 13 pt to iOS's 17, which
+/// @ScaledMetric does not know, so icons sized for iOS stand too large beside Mac text.
+public let idiomScale: CGFloat = ProcessInfo.processInfo.isMacCatalystApp ? 13.0 / 17.0 : 1
+
 /// A round symbol filled with its colour when on, as Control Center draws its modules.
 public struct Badge: View {
     let image: Image
@@ -7,7 +11,8 @@ public struct Badge: View {
     var tint: Color
     var size: CGFloat
     /// Grows with the reader's text size, as the label beside it does.
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+    @ScaledMetric(relativeTo: .body) private var metric = 1.0
+    private var scale: CGFloat { metric * idiomScale }
 
     public init(image: Image, on: Bool, tint: Color = .accentColor, size: CGFloat = 30) {
         (self.image, self.on, self.tint, self.size) = (image, on, tint, size)

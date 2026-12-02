@@ -500,7 +500,8 @@ struct SearchHitRow: View {
 /// Who else is here: up to three initials, then how many more.
 struct PeopleStack: View {
     let people: [Inaba_V1_Presence]
-    @ScaledMetric(relativeTo: .caption) private var size = 18.0
+    @ScaledMetric(relativeTo: .caption) private var metric = 18.0
+    private var size: CGFloat { metric * idiomScale }
 
     var body: some View {
         // One circle a person, however many tabs they have open.
