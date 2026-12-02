@@ -106,7 +106,10 @@ jobs:
           # Never locked by itself while the job runs: a locked keychain asks for its password on a screen no one sees.
           security set-keychain-settings "$kc"
           security unlock-keychain -p "$pass" "$kc"
-          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          # The Mac installer certificate is issued on this same key, so the key comes in once, here, with what
+          # signs the installer too: imported again from the installer's .p12 it is a duplicate, and keeps this
+          # access, which left productbuild waiting on a prompt (alpha.8's keychain dump: one key, codesign only).
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
           # This keychain alone: productbuild, signing the Mac installer, also looked through the runner's locked login
           # keychain, and SecurityAgent sat waiting on a prompt for it (alpha.7's spindump).
