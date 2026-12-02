@@ -32,6 +32,8 @@ struct ThreadsList: View {
     @State private var hostSettings = false
     /// Whether host settings open at Software Update, as the update alert's Update asks.
     @State private var hostSettingsUpdate = false
+    /// Bumped as host settings close, where the automatic check may have been turned on, so the update alert asks again at once.
+    @State private var updateAsks = 0
     /// What the host's automatic update check found, while it is to be told.
     @State private var update: Inaba_V1_UpdateCheck?
     /// What to open once the sheet in the way has gone.
@@ -119,13 +121,13 @@ struct ThreadsList: View {
             }, path: projectsPath)
             .environment(session)
         }
-        .sheet(isPresented: $hostSettings, onDismiss: { hostSettingsUpdate = false }) {
+        .sheet(isPresented: $hostSettings, onDismiss: { hostSettingsUpdate = false; updateAsks += 1 }) {
             SheetStack { HostSettingsView(host: host, openUpdate: hostSettingsUpdate, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
         }
         // Only those who may update the host are told (removable is the same permission); a host too old to
         // check by itself answers Unimplemented, and so tells nothing. Asked hourly, as the web does, since a Mac
         // window can stay in the foreground for days.
-        .task(id: "\(host.id) \(host.removable) \(host.online) \(scenePhase != .background)") {
+        .task(id: "\(host.id) \(host.removable) \(host.online) \(scenePhase != .background) \(updateAsks)") {
             guard host.removable, host.online, scenePhase != .background else { return }
             while !Task.isCancelled {
                 let c = try? await workspace.inaba.host(host.id).system.getUpdateCheck(request: Inaba_V1_GetUpdateCheckRequest()).value()
