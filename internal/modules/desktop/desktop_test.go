@@ -218,10 +218,25 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 			return cancel
 		}
 	}
+	ended := func() {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+			s.mu.Lock()
+			casts := len(s.casts)
+			s.mu.Unlock()
+			if casts == 0 {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the capture went on with no one watching")
+			}
+		}
+	}
 	// A still screen still beats, so a viewer can tell it from a dead connection.
 	defer func(was time.Duration) { heartbeat = was }(heartbeat)
 	heartbeat = 20 * time.Millisecond
 	beatCtx, stopBeat := context.WithCancel(context.Background())
+	defer stopBeat()
 	beats, err := client.WatchDisplay(beatCtx, &inabav1.DesktopCaptureStart{DisplayId: 7})
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +251,12 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 		}
 	}
 	stopBeat()
+	// The beat's viewer leaves on the server a moment after the client goes: counted, it would be a third.
+	ended()
 	stopA, stopB := open(), open()
+	// Open streams would hold srv.Close until the test times out, were a check below to fail.
+	defer stopA()
+	defer stopB()
 	s.mu.Lock()
 	casts := len(s.casts)
 	s.mu.Unlock()
@@ -246,17 +266,7 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 	}
 	stopA()
 	stopB()
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		s.mu.Lock()
-		casts = len(s.casts)
-		s.mu.Unlock()
-		if casts == 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the capture went on with no one watching")
-		}
-	}
+	ended()
 }
 
 func TestNoDesktopSaysWhy(t *testing.T) {
