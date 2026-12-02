@@ -34,23 +34,27 @@ struct RootView: View {
         NavigationSplitView {
             HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
                 #if !targetEnvironment(macCatalyst)
-                // On the Mac, the app menu's Settings… (⌘,), as Mail has it: the sidebar's part of the toolbar keeps
-                // only its toggle.
+                // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
                 #endif
         } content: {
-            // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
-            if let host, let workspace, host.id == workspace.hostID {
-                ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
-                            openProjectThreads: $openProjectThreads)
-                    .id(workspace.hostID)
-            } else if noHosts {
-                ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
-            } else {
-                ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
+            Group {
+                // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
+                if let host, let workspace, host.id == workspace.hostID {
+                    ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
+                                openProjectThreads: $openProjectThreads)
+                        .id(workspace.hostID)
+                } else if noHosts {
+                    ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
+                } else {
+                    ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
+                }
             }
+            // Room for its part of the toolbar, which with the sidebar hidden also holds the window's buttons, the
+            // sidebar's toggle and the title, and which the system does not shrink to the column.
+            .navigationSplitViewColumnWidth(min: 400, ideal: 400)
         } detail: {
             Group {
                 if let host, let workspace, host.id == workspace.hostID, let thread {
@@ -69,10 +73,6 @@ struct RootView: View {
                 }
             }
         }
-        #if targetEnvironment(macCatalyst)
-        // The window's title, which the Mac shows over the threads list, as Mail its mailbox: the host's name, not the app's.
-        .navigationTitle(Text(verbatim: host?.name ?? ""))
-        #endif
         // A host removed from its settings or its row: this window leaves it if it was on it.
         .environment(\.hostRemoved) { id in
             if hostID == id { hostID = "" }
