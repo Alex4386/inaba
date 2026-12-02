@@ -33,9 +33,12 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
+                #if !targetEnvironment(macCatalyst)
+                // On the Mac, Settings is the app menu's Settings… (⌘,); the sidebar's toolbar has no room for it.
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
+                #endif
         } content: {
             // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
             if let host, let workspace, host.id == workspace.hostID {
@@ -126,7 +129,8 @@ struct RootView: View {
         }
     }
 
-    /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
+    /// Settings, where the account, notifications, about and an administrator's administration all are: one tap on
+    /// iPhone and iPad; on the Mac, the app menu's Settings… (⌘,).
     private var accountMenu: some View {
         Button("Settings", systemImage: "person.crop.circle") { settings = true }
     }
