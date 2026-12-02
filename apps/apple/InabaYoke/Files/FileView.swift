@@ -28,7 +28,6 @@ struct FileView: View {
     @State private var saving = false
     @State private var stale = false
     @State private var source = false
-    @State private var leaving = false
     @State private var discarding = false
     @State private var reloading = false
     /// A file of the folder a Markdown link opened.
@@ -52,18 +51,13 @@ struct FileView: View {
         content
             .navigationTitle(name)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(dirty)
+            // While editing, Cancel is the way out of the edit, as in a sheet; Back comes back with the file read.
+            .navigationBarBackButtonHidden(draft != nil)
             // shortcut: only the swipe that closes the panel's sheet asks first; its Done and moving to another panel
             // or thread do not, until the edits are told to the screen that holds the panel.
             .interactiveDismissDisabled(dirty)
             .toolbar { toolbar }
             .edgeBar(.top, spacing: 0) { banners }
-            .confirmationDialog("Leave this file without saving your changes?", isPresented: $leaving, titleVisibility: .visible) {
-                Button("Leave Without Saving", role: .destructive) { draft = nil; dismiss() }
-                Button("Keep Editing", role: .cancel) {}
-            } message: {
-                Text("What you changed here since the last save is lost.")
-            }
             .confirmationDialog("Stop editing without saving your changes?", isPresented: $discarding, titleVisibility: .visible) {
                 Button("Discard Changes", role: .destructive) { draft = nil }
                 Button("Keep Editing", role: .cancel) {}
@@ -194,11 +188,6 @@ struct FileView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if dirty {
-            ToolbarItem(placement: .navigation) {
-                Button("Back", systemImage: "chevron.backward") { leaving = true }
-            }
-        }
         if preview != nil, text != nil, draft == nil {
             ToolbarItem(placement: .principal) {
                 Picker("How to Show the File", selection: $source) {
@@ -216,7 +205,7 @@ struct FileView: View {
                 }
             } else {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") {
+                    CancelButton {
                         if dirty { discarding = true } else { draft = nil }
                     }
                 }
