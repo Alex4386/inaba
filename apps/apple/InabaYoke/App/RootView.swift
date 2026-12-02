@@ -33,6 +33,7 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
+                .macInlineTitle()
                 #if !targetEnvironment(macCatalyst)
                 // On the Mac, Settings is the app menu's Settings… (⌘,); the sidebar's toolbar has no room for it.
                 .toolbar {
@@ -45,6 +46,7 @@ struct RootView: View {
                 ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
                             openProjectThreads: $openProjectThreads)
                     .id(workspace.hostID)
+                    .macInlineTitle()
             } else if noHosts {
                 ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
             } else {

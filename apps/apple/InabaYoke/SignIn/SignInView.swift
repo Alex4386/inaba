@@ -66,6 +66,7 @@ struct SignInView: View {
             .contentMargins(.horizontal, max(20, (width - Self.formWidth) / 2), for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .navigationTitle("Sign In")
+            .macInlineTitle()
             .onAppear {
                 server = session.lastServer
                 focused = server.isEmpty

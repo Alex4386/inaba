@@ -15,7 +15,20 @@ struct SheetStack<Content: View>: View {
             content.toolbar {
                 ToolbarItem(placement: .close) { CloseButton { dismiss() } }
             }
+            .macInlineTitle()
         }
+    }
+}
+
+extension View {
+    /// The title in the bar on the Mac, whose windows have no large titles; iPhone and iPad keep theirs. Pages
+    /// pushed after it follow it.
+    func macInlineTitle() -> some View {
+        #if targetEnvironment(macCatalyst)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
     }
 }
 
