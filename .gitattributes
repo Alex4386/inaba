@@ -1,3 +1,6 @@
 # Shell scripts run with LF line ends wherever they were checked out: a Windows checkout would give
 # them CRLF, and inaba-server, built there, would serve install.sh that sh cannot read.
 *.sh text eol=lf
+# install.ps1 too: inaba-server fills in its address by matching whole lines, and serves the same bytes
+# whichever OS built it. PowerShell reads LF scripts as well as CRLF ones.
+*.ps1 text eol=lf
