@@ -41,6 +41,15 @@ service DevicesService {
       body: "*"
     };
   }
+  // Takes a device from the agent, which then waits, or gives it back. Only
+  // DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+  // using it. Needs the threads-anywhere permission.
+  rpc SetDeviceControl(SetDeviceControlRequest) returns (DeviceState) {
+    option (google.api.http) = {
+      post: "/v1/devices/{device_id}/control"
+      body: "*"
+    };
+  }
   // The host's device settings. Needs the host-settings permission.
   rpc GetDevicesSettings(GetDevicesSettingsRequest) returns (DevicesSettings) {
     option (google.api.http) = {get: "/v1/devices/settings"};
@@ -115,6 +124,34 @@ message DeviceState {
   // As last listed.
   repeated Device devices = 4;
   repeated DeviceSession sessions = 5;
+  // Who has each device someone has; a device not named is no one's.
+  repeated DeviceHolder holders = 6;
+}
+
+// Who has a device. While the agent does, people watch; while a person does, the agent's
+// commands wait until it is given back.
+enum DeviceControl {
+  // No one: people use it as they like, and the agent takes it by using it.
+  DEVICE_CONTROL_UNSPECIFIED = 0;
+  // An agent is using it, until its turn ends or someone takes it.
+  DEVICE_CONTROL_AGENT = 1;
+  // Someone took it from the agent, until they give it back or no one watches any more.
+  DEVICE_CONTROL_USER = 2;
+}
+
+// Who has one device.
+message DeviceHolder {
+  string device_id = 1;
+  DeviceControl control = 2;
+  // The thread whose agent has it, while one does.
+  string agent_thread_id = 3;
+}
+
+message SetDeviceControlRequest {
+  string device_id = 1;
+  DeviceControl control = 2;
+  // The thread it is taken from, whose driver seat the call is held to.
+  string thread_id = 3;
 }
 
 message WatchDeviceStateRequest {}

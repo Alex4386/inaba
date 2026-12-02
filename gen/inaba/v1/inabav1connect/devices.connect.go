@@ -38,6 +38,9 @@ const (
 	// DevicesServiceShutdownDeviceProcedure is the procedure name of the DevicesService's
 	// ShutdownDevice RPC.
 	DevicesServiceShutdownDeviceProcedure = "/inaba.v1.DevicesService/ShutdownDevice"
+	// DevicesServiceSetDeviceControlProcedure is the procedure name of the DevicesService's
+	// SetDeviceControl RPC.
+	DevicesServiceSetDeviceControlProcedure = "/inaba.v1.DevicesService/SetDeviceControl"
 	// DevicesServiceGetDevicesSettingsProcedure is the procedure name of the DevicesService's
 	// GetDevicesSettings RPC.
 	DevicesServiceGetDevicesSettingsProcedure = "/inaba.v1.DevicesService/GetDevicesSettings"
@@ -82,6 +85,13 @@ var (
 			Procedure:  DevicesServiceShutdownDeviceProcedure,
 		}
 	})
+	devicesServiceSetDeviceControlSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_devices_proto.Services().ByName("DevicesService").Methods().ByName("SetDeviceControl"),
+			Procedure:  DevicesServiceSetDeviceControlProcedure,
+		}
+	})
 	devicesServiceGetDevicesSettingsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -113,6 +123,10 @@ type DevicesServiceClient interface {
 	CloseDevice(context.Context, *v1.CloseDeviceRequest) (*v1.CloseDeviceResponse, error)
 	// Turns a device off, ending everyone's use of it. Needs the threads-anywhere permission.
 	ShutdownDevice(context.Context, *v1.ShutdownDeviceRequest) (*v1.ShutdownDeviceResponse, error)
+	// Takes a device from the agent, which then waits, or gives it back. Only
+	// DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+	// using it. Needs the threads-anywhere permission.
+	SetDeviceControl(context.Context, *v1.SetDeviceControlRequest) (*v1.DeviceState, error)
 	// The host's device settings. Needs the host-settings permission.
 	GetDevicesSettings(context.Context, *v1.GetDevicesSettingsRequest) (*v1.DevicesSettings, error)
 	// Replaces the host's device settings. Needs the host-settings permission.
@@ -161,6 +175,10 @@ type DevicesServiceHandler interface {
 	CloseDevice(context.Context, *v1.CloseDeviceRequest) (*v1.CloseDeviceResponse, error)
 	// Turns a device off, ending everyone's use of it. Needs the threads-anywhere permission.
 	ShutdownDevice(context.Context, *v1.ShutdownDeviceRequest) (*v1.ShutdownDeviceResponse, error)
+	// Takes a device from the agent, which then waits, or gives it back. Only
+	// DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+	// using it. Needs the threads-anywhere permission.
+	SetDeviceControl(context.Context, *v1.SetDeviceControlRequest) (*v1.DeviceState, error)
 	// The host's device settings. Needs the host-settings permission.
 	GetDevicesSettings(context.Context, *v1.GetDevicesSettingsRequest) (*v1.DevicesSettings, error)
 	// Replaces the host's device settings. Needs the host-settings permission.
@@ -177,6 +195,7 @@ func RegisterDevicesServiceHandler(server *connect.Server, svc DevicesServiceHan
 		connect.Method{Spec: devicesServiceOpenDeviceSpec(), Handler: adapter.openDevice},
 		connect.Method{Spec: devicesServiceCloseDeviceSpec(), Handler: adapter.closeDevice},
 		connect.Method{Spec: devicesServiceShutdownDeviceSpec(), Handler: adapter.shutdownDevice},
+		connect.Method{Spec: devicesServiceSetDeviceControlSpec(), Handler: adapter.setDeviceControl},
 		connect.Method{Spec: devicesServiceGetDevicesSettingsSpec(), Handler: adapter.getDevicesSettings},
 		connect.Method{Spec: devicesServiceSaveDevicesSettingsSpec(), Handler: adapter.saveDevicesSettings},
 	)
@@ -219,6 +238,10 @@ func (UnimplementedDevicesServiceHandler) CloseDevice(context.Context, *v1.Close
 
 func (UnimplementedDevicesServiceHandler) ShutdownDevice(context.Context, *v1.ShutdownDeviceRequest) (*v1.ShutdownDeviceResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.DevicesService.ShutdownDevice is not implemented")
+}
+
+func (UnimplementedDevicesServiceHandler) SetDeviceControl(context.Context, *v1.SetDeviceControlRequest) (*v1.DeviceState, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.DevicesService.SetDeviceControl is not implemented")
 }
 
 func (UnimplementedDevicesServiceHandler) GetDevicesSettings(context.Context, *v1.GetDevicesSettingsRequest) (*v1.DevicesSettings, error) {
@@ -268,6 +291,14 @@ func (c *devicesServiceClient) CloseDevice(ctx context.Context, req *v1.CloseDev
 func (c *devicesServiceClient) ShutdownDevice(ctx context.Context, req *v1.ShutdownDeviceRequest) (*v1.ShutdownDeviceResponse, error) {
 	var res v1.ShutdownDeviceResponse
 	if err := c.client.CallUnary(ctx, devicesServiceShutdownDeviceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *devicesServiceClient) SetDeviceControl(ctx context.Context, req *v1.SetDeviceControlRequest) (*v1.DeviceState, error) {
+	var res v1.DeviceState
+	if err := c.client.CallUnary(ctx, devicesServiceSetDeviceControlSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -341,6 +372,18 @@ func (h devicesServiceHandler) shutdownDevice(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ShutdownDevice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h devicesServiceHandler) setDeviceControl(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetDeviceControlRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetDeviceControl(ctx, &req)
 	if err != nil {
 		return err
 	}

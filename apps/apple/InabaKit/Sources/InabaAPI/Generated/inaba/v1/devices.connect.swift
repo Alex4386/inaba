@@ -39,6 +39,12 @@ public protocol Inaba_V1_DevicesServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `shutdownDevice`(request: Inaba_V1_ShutdownDeviceRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ShutdownDeviceResponse>
 
+    /// Takes a device from the agent, which then waits, or gives it back. Only
+    /// DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+    /// using it. Needs the threads-anywhere permission.
+    @available(iOS 13, *)
+    func `setDeviceControl`(request: Inaba_V1_SetDeviceControlRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeviceState>
+
     /// The host's device settings. Needs the host-settings permission.
     @available(iOS 13, *)
     func `getDevicesSettings`(request: Inaba_V1_GetDevicesSettingsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DevicesSettings>
@@ -82,6 +88,11 @@ public final class Inaba_V1_DevicesServiceClient: Inaba_V1_DevicesServiceClientI
     }
 
     @available(iOS 13, *)
+    public func `setDeviceControl`(request: Inaba_V1_SetDeviceControlRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DeviceState> {
+        return await self.client.unary(path: "/inaba.v1.DevicesService/SetDeviceControl", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `getDevicesSettings`(request: Inaba_V1_GetDevicesSettingsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DevicesSettings> {
         return await self.client.unary(path: "/inaba.v1.DevicesService/GetDevicesSettings", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -98,6 +109,7 @@ public final class Inaba_V1_DevicesServiceClient: Inaba_V1_DevicesServiceClientI
             public static let openDevice = Connect.MethodSpec(name: "OpenDevice", service: "inaba.v1.DevicesService", type: .unary)
             public static let closeDevice = Connect.MethodSpec(name: "CloseDevice", service: "inaba.v1.DevicesService", type: .unary)
             public static let shutdownDevice = Connect.MethodSpec(name: "ShutdownDevice", service: "inaba.v1.DevicesService", type: .unary)
+            public static let setDeviceControl = Connect.MethodSpec(name: "SetDeviceControl", service: "inaba.v1.DevicesService", type: .unary)
             public static let getDevicesSettings = Connect.MethodSpec(name: "GetDevicesSettings", service: "inaba.v1.DevicesService", type: .unary)
             public static let saveDevicesSettings = Connect.MethodSpec(name: "SaveDevicesSettings", service: "inaba.v1.DevicesService", type: .unary)
         }

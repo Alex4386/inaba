@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/devices.proto.
  */
 export const file_inaba_v1_devices: GenFile = /*@__PURE__*/
-  fileDesc("ChZpbmFiYS92MS9kZXZpY2VzLnByb3RvEghpbmFiYS52MSJnCgZEZXZpY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhAKCHBsYXRmb3JtGAQgASgJEg4KBmJvb3RlZBgFIAEoCBIQCghwaHlzaWNhbBgGIAEoCCJ3Cg1EZXZpY2VTZXNzaW9uEhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDAoEdXNlchgDIAEoCRINCgVhZ2VudBgEIAEoCBIjCgV0b3VjaBgFIAEoCzIULmluYWJhLnYxLkFnZW50VG91Y2giXgoKQWdlbnRUb3VjaBIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEg4KBmFjdGlvbhgFIAEoCRILCgNzZXEYBiABKAQiqAEKC0RldmljZVN0YXRlEhAKCHJldmlzaW9uGAEgASgEEikKBnN0YXR1cxgCIAEoDjIZLmluYWJhLnYxLkRldmljZUh1YlN0YXR1cxIOCgZkZXRhaWwYAyABKAkSIQoHZGV2aWNlcxgEIAMoCzIQLmluYWJhLnYxLkRldmljZRIpCghzZXNzaW9ucxgFIAMoCzIXLmluYWJhLnYxLkRldmljZVNlc3Npb24iGQoXV2F0Y2hEZXZpY2VTdGF0ZVJlcXVlc3QiIgoRRGV2aWNlTGlzdFJlcXVlc3QSDQoFcmV0cnkYASABKAgiOQoRT3BlbkRldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCSJIChJPcGVuRGV2aWNlUmVzcG9uc2USIAoGZGV2aWNlGAEgASgLMhAuaW5hYmEudjEuRGV2aWNlEhAKCGh1Yl9wYXRoGAIgASgJIjoKEkNsb3NlRGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIhUKE0Nsb3NlRGV2aWNlUmVzcG9uc2UiKgoVU2h1dGRvd25EZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCSIYChZTaHV0ZG93bkRldmljZVJlc3BvbnNlIhsKGUdldERldmljZXNTZXR0aW5nc1JlcXVlc3QiQQoPRGV2aWNlc1NldHRpbmdzEhQKDGFnZW50X2FjY2VzcxgBIAEoCBIYChBhbmRyb2lkX3Nka19wYXRoGAIgASgJKrEBCg9EZXZpY2VIdWJTdGF0dXMSIQodREVWSUNFX0hVQl9TVEFUVVNfVU5TUEVDSUZJRUQQABIgChxERVZJQ0VfSFVCX1NUQVRVU19JTlNUQUxMSU5HEAESHgoaREVWSUNFX0hVQl9TVEFUVVNfU1RBUlRJTkcQAhIbChdERVZJQ0VfSFVCX1NUQVRVU19SRUFEWRADEhwKGERFVklDRV9IVUJfU1RBVFVTX0ZBSUxFRBAEMoUGCg5EZXZpY2VzU2VydmljZRJOChBXYXRjaERldmljZVN0YXRlEiEuaW5hYmEudjEuV2F0Y2hEZXZpY2VTdGF0ZVJlcXVlc3QaFS5pbmFiYS52MS5EZXZpY2VTdGF0ZTABElYKC0xpc3REZXZpY2VzEhsuaW5hYmEudjEuRGV2aWNlTGlzdFJlcXVlc3QaFS5pbmFiYS52MS5EZXZpY2VTdGF0ZSITgtPkkwINEgsvdjEvZGV2aWNlcxJwCgpPcGVuRGV2aWNlEhsuaW5hYmEudjEuT3BlbkRldmljZVJlcXVlc3QaHC5pbmFiYS52MS5PcGVuRGV2aWNlUmVzcG9uc2UiJ4LT5JMCIToBKiIcL3YxL2RldmljZXMve2RldmljZV9pZH0vb3BlbhJ0CgtDbG9zZURldmljZRIcLmluYWJhLnYxLkNsb3NlRGV2aWNlUmVxdWVzdBodLmluYWJhLnYxLkNsb3NlRGV2aWNlUmVzcG9uc2UiKILT5JMCIjoBKiIdL3YxL2RldmljZXMve2RldmljZV9pZH0vY2xvc2USgAEKDlNodXRkb3duRGV2aWNlEh8uaW5hYmEudjEuU2h1dGRvd25EZXZpY2VSZXF1ZXN0GiAuaW5hYmEudjEuU2h1dGRvd25EZXZpY2VSZXNwb25zZSIrgtPkkwIlOgEqIiAvdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9zaHV0ZG93bhJyChJHZXREZXZpY2VzU2V0dGluZ3MSIy5pbmFiYS52MS5HZXREZXZpY2VzU2V0dGluZ3NSZXF1ZXN0GhkuaW5hYmEudjEuRGV2aWNlc1NldHRpbmdzIhyC0+STAhYSFC92MS9kZXZpY2VzL3NldHRpbmdzEmwKE1NhdmVEZXZpY2VzU2V0dGluZ3MSGS5pbmFiYS52MS5EZXZpY2VzU2V0dGluZ3MaGS5pbmFiYS52MS5EZXZpY2VzU2V0dGluZ3MiH4LT5JMCGToBKhoUL3YxL2RldmljZXMvc2V0dGluZ3NCjQEKDGNvbS5pbmFiYS52MUIMRGV2aWNlc1Byb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
+  fileDesc("ChZpbmFiYS92MS9kZXZpY2VzLnByb3RvEghpbmFiYS52MSJnCgZEZXZpY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhAKCHBsYXRmb3JtGAQgASgJEg4KBmJvb3RlZBgFIAEoCBIQCghwaHlzaWNhbBgGIAEoCCJ3Cg1EZXZpY2VTZXNzaW9uEhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDAoEdXNlchgDIAEoCRINCgVhZ2VudBgEIAEoCBIjCgV0b3VjaBgFIAEoCzIULmluYWJhLnYxLkFnZW50VG91Y2giXgoKQWdlbnRUb3VjaBIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBEg4KBmFjdGlvbhgFIAEoCRILCgNzZXEYBiABKAQi0QEKC0RldmljZVN0YXRlEhAKCHJldmlzaW9uGAEgASgEEikKBnN0YXR1cxgCIAEoDjIZLmluYWJhLnYxLkRldmljZUh1YlN0YXR1cxIOCgZkZXRhaWwYAyABKAkSIQoHZGV2aWNlcxgEIAMoCzIQLmluYWJhLnYxLkRldmljZRIpCghzZXNzaW9ucxgFIAMoCzIXLmluYWJhLnYxLkRldmljZVNlc3Npb24SJwoHaG9sZGVycxgGIAMoCzIWLmluYWJhLnYxLkRldmljZUhvbGRlciJkCgxEZXZpY2VIb2xkZXISEQoJZGV2aWNlX2lkGAEgASgJEigKB2NvbnRyb2wYAiABKA4yFy5pbmFiYS52MS5EZXZpY2VDb250cm9sEhcKD2FnZW50X3RocmVhZF9pZBgDIAEoCSJpChdTZXREZXZpY2VDb250cm9sUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkSKAoHY29udHJvbBgCIAEoDjIXLmluYWJhLnYxLkRldmljZUNvbnRyb2wSEQoJdGhyZWFkX2lkGAMgASgJIhkKF1dhdGNoRGV2aWNlU3RhdGVSZXF1ZXN0IiIKEURldmljZUxpc3RSZXF1ZXN0Eg0KBXJldHJ5GAEgASgIIjkKEU9wZW5EZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkiSAoST3BlbkRldmljZVJlc3BvbnNlEiAKBmRldmljZRgBIAEoCzIQLmluYWJhLnYxLkRldmljZRIQCghodWJfcGF0aBgCIAEoCSI6ChJDbG9zZURldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCSIVChNDbG9zZURldmljZVJlc3BvbnNlIioKFVNodXRkb3duRGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiGAoWU2h1dGRvd25EZXZpY2VSZXNwb25zZSIbChlHZXREZXZpY2VzU2V0dGluZ3NSZXF1ZXN0IkEKD0RldmljZXNTZXR0aW5ncxIUCgxhZ2VudF9hY2Nlc3MYASABKAgSGAoQYW5kcm9pZF9zZGtfcGF0aBgCIAEoCSqxAQoPRGV2aWNlSHViU3RhdHVzEiEKHURFVklDRV9IVUJfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIAocREVWSUNFX0hVQl9TVEFUVVNfSU5TVEFMTElORxABEh4KGkRFVklDRV9IVUJfU1RBVFVTX1NUQVJUSU5HEAISGwoXREVWSUNFX0hVQl9TVEFUVVNfUkVBRFkQAxIcChhERVZJQ0VfSFVCX1NUQVRVU19GQUlMRUQQBCpiCg1EZXZpY2VDb250cm9sEh4KGkRFVklDRV9DT05UUk9MX1VOU1BFQ0lGSUVEEAASGAoUREVWSUNFX0NPTlRST0xfQUdFTlQQARIXChNERVZJQ0VfQ09OVFJPTF9VU0VSEAIy/wYKDkRldmljZXNTZXJ2aWNlEk4KEFdhdGNoRGV2aWNlU3RhdGUSIS5pbmFiYS52MS5XYXRjaERldmljZVN0YXRlUmVxdWVzdBoVLmluYWJhLnYxLkRldmljZVN0YXRlMAESVgoLTGlzdERldmljZXMSGy5pbmFiYS52MS5EZXZpY2VMaXN0UmVxdWVzdBoVLmluYWJhLnYxLkRldmljZVN0YXRlIhOC0+STAg0SCy92MS9kZXZpY2VzEnAKCk9wZW5EZXZpY2USGy5pbmFiYS52MS5PcGVuRGV2aWNlUmVxdWVzdBocLmluYWJhLnYxLk9wZW5EZXZpY2VSZXNwb25zZSIngtPkkwIhOgEqIhwvdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9vcGVuEnQKC0Nsb3NlRGV2aWNlEhwuaW5hYmEudjEuQ2xvc2VEZXZpY2VSZXF1ZXN0Gh0uaW5hYmEudjEuQ2xvc2VEZXZpY2VSZXNwb25zZSIogtPkkwIiOgEqIh0vdjEvZGV2aWNlcy97ZGV2aWNlX2lkfS9jbG9zZRKAAQoOU2h1dGRvd25EZXZpY2USHy5pbmFiYS52MS5TaHV0ZG93bkRldmljZVJlcXVlc3QaIC5pbmFiYS52MS5TaHV0ZG93bkRldmljZVJlc3BvbnNlIiuC0+STAiU6ASoiIC92MS9kZXZpY2VzL3tkZXZpY2VfaWR9L3NodXRkb3duEngKEFNldERldmljZUNvbnRyb2wSIS5pbmFiYS52MS5TZXREZXZpY2VDb250cm9sUmVxdWVzdBoVLmluYWJhLnYxLkRldmljZVN0YXRlIiqC0+STAiQ6ASoiHy92MS9kZXZpY2VzL3tkZXZpY2VfaWR9L2NvbnRyb2wScgoSR2V0RGV2aWNlc1NldHRpbmdzEiMuaW5hYmEudjEuR2V0RGV2aWNlc1NldHRpbmdzUmVxdWVzdBoZLmluYWJhLnYxLkRldmljZXNTZXR0aW5ncyIcgtPkkwIWEhQvdjEvZGV2aWNlcy9zZXR0aW5ncxJsChNTYXZlRGV2aWNlc1NldHRpbmdzEhkuaW5hYmEudjEuRGV2aWNlc1NldHRpbmdzGhkuaW5hYmEudjEuRGV2aWNlc1NldHRpbmdzIh+C0+STAhk6ASoaFC92MS9kZXZpY2VzL3NldHRpbmdzQo0BCgxjb20uaW5hYmEudjFCDERldmljZXNQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations]);
 
 /**
  * @generated from message inaba.v1.Device
@@ -199,6 +199,13 @@ export type DeviceState = Message<"inaba.v1.DeviceState"> & {
    * @generated from field: repeated inaba.v1.DeviceSession sessions = 5;
    */
   sessions: DeviceSession[];
+
+  /**
+   * Who has each device someone has; a device not named is no one's.
+   *
+   * @generated from field: repeated inaba.v1.DeviceHolder holders = 6;
+   */
+  holders: DeviceHolder[];
 };
 
 /**
@@ -207,6 +214,66 @@ export type DeviceState = Message<"inaba.v1.DeviceState"> & {
  */
 export const DeviceStateSchema: GenMessage<DeviceState> = /*@__PURE__*/
   messageDesc(file_inaba_v1_devices, 3);
+
+/**
+ * Who has one device.
+ *
+ * @generated from message inaba.v1.DeviceHolder
+ */
+export type DeviceHolder = Message<"inaba.v1.DeviceHolder"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: inaba.v1.DeviceControl control = 2;
+   */
+  control: DeviceControl;
+
+  /**
+   * The thread whose agent has it, while one does.
+   *
+   * @generated from field: string agent_thread_id = 3;
+   */
+  agentThreadId: string;
+};
+
+/**
+ * Describes the message inaba.v1.DeviceHolder.
+ * Use `create(DeviceHolderSchema)` to create a new message.
+ */
+export const DeviceHolderSchema: GenMessage<DeviceHolder> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_devices, 4);
+
+/**
+ * @generated from message inaba.v1.SetDeviceControlRequest
+ */
+export type SetDeviceControlRequest = Message<"inaba.v1.SetDeviceControlRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: inaba.v1.DeviceControl control = 2;
+   */
+  control: DeviceControl;
+
+  /**
+   * The thread it is taken from, whose driver seat the call is held to.
+   *
+   * @generated from field: string thread_id = 3;
+   */
+  threadId: string;
+};
+
+/**
+ * Describes the message inaba.v1.SetDeviceControlRequest.
+ * Use `create(SetDeviceControlRequestSchema)` to create a new message.
+ */
+export const SetDeviceControlRequestSchema: GenMessage<SetDeviceControlRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_devices, 5);
 
 /**
  * @generated from message inaba.v1.WatchDeviceStateRequest
@@ -219,7 +286,7 @@ export type WatchDeviceStateRequest = Message<"inaba.v1.WatchDeviceStateRequest"
  * Use `create(WatchDeviceStateRequestSchema)` to create a new message.
  */
 export const WatchDeviceStateRequestSchema: GenMessage<WatchDeviceStateRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 4);
+  messageDesc(file_inaba_v1_devices, 6);
 
 /**
  * @generated from message inaba.v1.DeviceListRequest
@@ -238,7 +305,7 @@ export type DeviceListRequest = Message<"inaba.v1.DeviceListRequest"> & {
  * Use `create(DeviceListRequestSchema)` to create a new message.
  */
 export const DeviceListRequestSchema: GenMessage<DeviceListRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 5);
+  messageDesc(file_inaba_v1_devices, 7);
 
 /**
  * @generated from message inaba.v1.OpenDeviceRequest
@@ -262,7 +329,7 @@ export type OpenDeviceRequest = Message<"inaba.v1.OpenDeviceRequest"> & {
  * Use `create(OpenDeviceRequestSchema)` to create a new message.
  */
 export const OpenDeviceRequestSchema: GenMessage<OpenDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 6);
+  messageDesc(file_inaba_v1_devices, 8);
 
 /**
  * @generated from message inaba.v1.OpenDeviceResponse
@@ -287,7 +354,7 @@ export type OpenDeviceResponse = Message<"inaba.v1.OpenDeviceResponse"> & {
  * Use `create(OpenDeviceResponseSchema)` to create a new message.
  */
 export const OpenDeviceResponseSchema: GenMessage<OpenDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 7);
+  messageDesc(file_inaba_v1_devices, 9);
 
 /**
  * @generated from message inaba.v1.CloseDeviceRequest
@@ -309,7 +376,7 @@ export type CloseDeviceRequest = Message<"inaba.v1.CloseDeviceRequest"> & {
  * Use `create(CloseDeviceRequestSchema)` to create a new message.
  */
 export const CloseDeviceRequestSchema: GenMessage<CloseDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 8);
+  messageDesc(file_inaba_v1_devices, 10);
 
 /**
  * @generated from message inaba.v1.CloseDeviceResponse
@@ -322,7 +389,7 @@ export type CloseDeviceResponse = Message<"inaba.v1.CloseDeviceResponse"> & {
  * Use `create(CloseDeviceResponseSchema)` to create a new message.
  */
 export const CloseDeviceResponseSchema: GenMessage<CloseDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 9);
+  messageDesc(file_inaba_v1_devices, 11);
 
 /**
  * @generated from message inaba.v1.ShutdownDeviceRequest
@@ -339,7 +406,7 @@ export type ShutdownDeviceRequest = Message<"inaba.v1.ShutdownDeviceRequest"> & 
  * Use `create(ShutdownDeviceRequestSchema)` to create a new message.
  */
 export const ShutdownDeviceRequestSchema: GenMessage<ShutdownDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 10);
+  messageDesc(file_inaba_v1_devices, 12);
 
 /**
  * @generated from message inaba.v1.ShutdownDeviceResponse
@@ -352,7 +419,7 @@ export type ShutdownDeviceResponse = Message<"inaba.v1.ShutdownDeviceResponse"> 
  * Use `create(ShutdownDeviceResponseSchema)` to create a new message.
  */
 export const ShutdownDeviceResponseSchema: GenMessage<ShutdownDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 11);
+  messageDesc(file_inaba_v1_devices, 13);
 
 /**
  * @generated from message inaba.v1.GetDevicesSettingsRequest
@@ -365,7 +432,7 @@ export type GetDevicesSettingsRequest = Message<"inaba.v1.GetDevicesSettingsRequ
  * Use `create(GetDevicesSettingsRequestSchema)` to create a new message.
  */
 export const GetDevicesSettingsRequestSchema: GenMessage<GetDevicesSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 12);
+  messageDesc(file_inaba_v1_devices, 14);
 
 /**
  * @generated from message inaba.v1.DevicesSettings
@@ -392,7 +459,7 @@ export type DevicesSettings = Message<"inaba.v1.DevicesSettings"> & {
  * Use `create(DevicesSettingsSchema)` to create a new message.
  */
 export const DevicesSettingsSchema: GenMessage<DevicesSettings> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_devices, 13);
+  messageDesc(file_inaba_v1_devices, 15);
 
 /**
  * How the host's device hub stands.
@@ -437,6 +504,41 @@ export enum DeviceHubStatus {
  */
 export const DeviceHubStatusSchema: GenEnum<DeviceHubStatus> = /*@__PURE__*/
   enumDesc(file_inaba_v1_devices, 0);
+
+/**
+ * Who has a device. While the agent does, people watch; while a person does, the agent's
+ * commands wait until it is given back.
+ *
+ * @generated from enum inaba.v1.DeviceControl
+ */
+export enum DeviceControl {
+  /**
+   * No one: people use it as they like, and the agent takes it by using it.
+   *
+   * @generated from enum value: DEVICE_CONTROL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * An agent is using it, until its turn ends or someone takes it.
+   *
+   * @generated from enum value: DEVICE_CONTROL_AGENT = 1;
+   */
+  AGENT = 1,
+
+  /**
+   * Someone took it from the agent, until they give it back or no one watches any more.
+   *
+   * @generated from enum value: DEVICE_CONTROL_USER = 2;
+   */
+  USER = 2,
+}
+
+/**
+ * Describes the enum inaba.v1.DeviceControl.
+ */
+export const DeviceControlSchema: GenEnum<DeviceControl> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_devices, 1);
 
 /**
  * The module runs Expo's device hub (the expo-device-hub npm package) on the host, which it
@@ -499,6 +601,18 @@ export const DevicesService: GenService<{
     methodKind: "unary";
     input: typeof ShutdownDeviceRequestSchema;
     output: typeof ShutdownDeviceResponseSchema;
+  },
+  /**
+   * Takes a device from the agent, which then waits, or gives it back. Only
+   * DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+   * using it. Needs the threads-anywhere permission.
+   *
+   * @generated from rpc inaba.v1.DevicesService.SetDeviceControl
+   */
+  setDeviceControl: {
+    methodKind: "unary";
+    input: typeof SetDeviceControlRequestSchema;
+    output: typeof DeviceStateSchema;
   },
   /**
    * The host's device settings. Needs the host-settings permission.

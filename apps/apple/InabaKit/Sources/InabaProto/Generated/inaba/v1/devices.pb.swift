@@ -73,6 +73,52 @@ public enum Inaba_V1_DeviceHubStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// Who has a device. While the agent does, people watch; while a person does, the agent's
+/// commands wait until it is given back.
+public enum Inaba_V1_DeviceControl: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// No one: people use it as they like, and the agent takes it by using it.
+  case unspecified // = 0
+
+  /// An agent is using it, until its turn ends or someone takes it.
+  case agent // = 1
+
+  /// Someone took it from the agent, until they give it back or no one watches any more.
+  case user // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .agent
+    case 2: self = .user
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .agent: return 1
+    case .user: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_DeviceControl] = [
+    .unspecified,
+    .agent,
+    .user,
+  ]
+
+}
+
 public struct Inaba_V1_Device: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -177,6 +223,44 @@ public struct Inaba_V1_DeviceState: Sendable {
   public var devices: [Inaba_V1_Device] = []
 
   public var sessions: [Inaba_V1_DeviceSession] = []
+
+  /// Who has each device someone has; a device not named is no one's.
+  public var holders: [Inaba_V1_DeviceHolder] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Who has one device.
+public struct Inaba_V1_DeviceHolder: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var deviceID: String = String()
+
+  public var control: Inaba_V1_DeviceControl = .unspecified
+
+  /// The thread whose agent has it, while one does.
+  public var agentThreadID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_SetDeviceControlRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var deviceID: String = String()
+
+  public var control: Inaba_V1_DeviceControl = .unspecified
+
+  /// The thread it is taken from, whose driver seat the call is held to.
+  public var threadID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -325,6 +409,10 @@ fileprivate let _protobuf_package = "inaba.v1"
 
 extension Inaba_V1_DeviceHubStatus: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DEVICE_HUB_STATUS_UNSPECIFIED\0\u{1}DEVICE_HUB_STATUS_INSTALLING\0\u{1}DEVICE_HUB_STATUS_STARTING\0\u{1}DEVICE_HUB_STATUS_READY\0\u{1}DEVICE_HUB_STATUS_FAILED\0")
+}
+
+extension Inaba_V1_DeviceControl: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DEVICE_CONTROL_UNSPECIFIED\0\u{1}DEVICE_CONTROL_AGENT\0\u{1}DEVICE_CONTROL_USER\0")
 }
 
 extension Inaba_V1_Device: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -493,7 +581,7 @@ extension Inaba_V1_AgentTouch: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 extension Inaba_V1_DeviceState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DeviceState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}revision\0\u{1}status\0\u{1}detail\0\u{1}devices\0\u{1}sessions\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}revision\0\u{1}status\0\u{1}detail\0\u{1}devices\0\u{1}sessions\0\u{1}holders\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -506,6 +594,7 @@ extension Inaba_V1_DeviceState: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 3: try { try decoder.decodeSingularStringField(value: &self.detail) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.devices) }()
       case 5: try { try decoder.decodeRepeatedMessageField(value: &self.sessions) }()
+      case 6: try { try decoder.decodeRepeatedMessageField(value: &self.holders) }()
       default: break
       }
     }
@@ -527,6 +616,9 @@ extension Inaba_V1_DeviceState: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if !self.sessions.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.sessions, fieldNumber: 5)
     }
+    if !self.holders.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.holders, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -536,6 +628,87 @@ extension Inaba_V1_DeviceState: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.detail != rhs.detail {return false}
     if lhs.devices != rhs.devices {return false}
     if lhs.sessions != rhs.sessions {return false}
+    if lhs.holders != rhs.holders {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_DeviceHolder: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DeviceHolder"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_id\0\u{1}control\0\u{3}agent_thread_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.deviceID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.control) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.agentThreadID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.deviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.deviceID, fieldNumber: 1)
+    }
+    if self.control != .unspecified {
+      try visitor.visitSingularEnumField(value: self.control, fieldNumber: 2)
+    }
+    if !self.agentThreadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentThreadID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_DeviceHolder, rhs: Inaba_V1_DeviceHolder) -> Bool {
+    if lhs.deviceID != rhs.deviceID {return false}
+    if lhs.control != rhs.control {return false}
+    if lhs.agentThreadID != rhs.agentThreadID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SetDeviceControlRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetDeviceControlRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_id\0\u{1}control\0\u{3}thread_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.deviceID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.control) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.deviceID.isEmpty {
+      try visitor.visitSingularStringField(value: self.deviceID, fieldNumber: 1)
+    }
+    if self.control != .unspecified {
+      try visitor.visitSingularEnumField(value: self.control, fieldNumber: 2)
+    }
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SetDeviceControlRequest, rhs: Inaba_V1_SetDeviceControlRequest) -> Bool {
+    if lhs.deviceID != rhs.deviceID {return false}
+    if lhs.control != rhs.control {return false}
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -1,9 +1,9 @@
-import { BotIcon, ChevronLeftIcon, HomeIcon, PowerIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
+import { BotIcon, ChevronLeftIcon, HandIcon, HomeIcon, PowerIcon, RefreshCwIcon, RotateCcwIcon, SmartphoneIcon, SquareIcon, XIcon } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { type Device, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
+import { type Device, DeviceControl, DeviceHubStatus, type DeviceSession, type DeviceState } from "@/gen/inaba/v1/devices_pb";
 import { usePageShown } from "@/hooks/use-in-sight";
 import { showError } from "@/lib/errors";
 import { type MessageKey, useI18n } from "@/lib/i18n";
@@ -81,6 +81,9 @@ export function DevicesPanel({
   useEffect(() => onTitle(shown?.name), [shown?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // The thread's agent's use of it, with where it last touched.
   const agent = state?.sessions.find((s) => s.threadId === threadId && s.deviceId === shownId && s.agent);
+  // Who has it, as the desktop's control: an agent using it, or a person who took it from one.
+  const control = state?.holders.find((h) => h.deviceId === shownId)?.control ?? DeviceControl.UNSPECIFIED;
+  const setControl = (c: DeviceControl) => link.devices.setDeviceControl({ deviceId: shownId, threadId, control: c }).then(setState, showError);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -94,6 +97,8 @@ export function DevicesPanel({
           link={link}
           device={shown}
           agent={agent}
+          control={control}
+          onControl={(c) => void setControl(c)}
           driving={driving}
           busy={busy}
           onClose={() => void close(shown)}
@@ -193,6 +198,8 @@ function DeviceScreen({
   link,
   device,
   agent,
+  control,
+  onControl,
   driving,
   busy,
   onClose,
@@ -201,6 +208,8 @@ function DeviceScreen({
   link: HostLink;
   device: Device;
   agent?: DeviceSession;
+  control: DeviceControl;
+  onControl: (control: DeviceControl) => void;
   driving: boolean;
   busy: boolean;
   onClose: () => void;
@@ -255,7 +264,10 @@ function DeviceScreen({
     ? { width: frame.height, height: frame.width, left: (frame.width - frame.height) / 2, top: (frame.height - frame.width) / 2, transform: `rotate(${rotation}deg)` }
     : { width: frame.width, height: frame.height, transform: rotation ? `rotate(${rotation}deg)` : undefined };
 
-  const using = driving && input;
+  const agentHas = control === DeviceControl.AGENT;
+  const mine = control === DeviceControl.USER;
+  // While an agent has the device, people watch until they take it.
+  const using = driving && input && !agentHas;
   // Where the agent last touched, as parts of the picture as shown.
   const touchAt = agent?.touch && touchPoint(agent.touch, platform, screen);
   const finger = useRef<{ id: number; x: number; y: number }>(undefined);
@@ -282,11 +294,17 @@ function DeviceScreen({
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
         <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium">{device.name}</span>
-        {agent && (
+        {agentHas && (
           <span className="text-muted-foreground flex shrink-0 items-center gap-1 px-1 text-xs">
             <BotIcon className="size-3.5" />
             {t("devices.agentUsing")}
           </span>
+        )}
+        {(agentHas || mine) && (
+          <Button size="sm" variant={mine ? "secondary" : "ghost"} disabled={!driving} onClick={() => onControl(mine ? DeviceControl.UNSPECIFIED : DeviceControl.USER)}>
+            <HandIcon data-icon="inline-start" />
+            {t(mine ? "devices.giveBack" : "devices.take")}
+          </Button>
         )}
         {buttons
           .filter((b) => b.show)

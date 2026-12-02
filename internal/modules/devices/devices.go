@@ -87,6 +87,12 @@ type service struct {
 	opening map[string]*openCall
 	// stopping is done once daemons stopped by turning agent access off are.
 	stopping sync.WaitGroup
+	// stopTurns ends its hearing of ended turns.
+	stopTurns func()
+	// People watching each device, and the timers that give back one they took once none do.
+	// Guarded by mu.
+	viewers   map[string]int
+	unwatched map[string]*time.Timer
 }
 
 var nodeVersion = regexp.MustCompile(`^v(\d+)\.(\d+)\.`)
@@ -135,12 +141,20 @@ func (s *service) start() error {
 		return err
 	}
 	s.stopFollow = s.events.OnDelete(s.forget)
+	s.stopTurns = s.events.Follow(func(e *inabav1.Event) bool { return e.GetTurnEnded() != nil }, func(e module.ThreadEvent) {
+		if !e.Copied {
+			s.agentDone(e.Thread.GetId())
+		}
+	})
 	return nil
 }
 
 func (s *service) stop() {
 	if s.stopFollow != nil {
 		s.stopFollow()
+	}
+	if s.stopTurns != nil {
+		s.stopTurns()
 	}
 	s.mu.Lock()
 	s.stopped = true
@@ -442,6 +456,9 @@ func (s *service) dropSessions(drop func(*inabav1.DeviceSession) bool) {
 		}
 	}
 	s.release(dropped)
+	for _, e := range dropped {
+		s.agentDoneLocked(e.ThreadId, e.DeviceId)
+	}
 	if len(kept) != len(s.state.Sessions) {
 		s.update(func(st *inabav1.DeviceState) { st.Sessions = kept })
 	}
@@ -502,6 +519,10 @@ func (s *service) ShutdownDevice(ctx context.Context, req *inabav1.ShutdownDevic
 		return nil, connect.NewError(connect.CodeUnavailable, err.Error())
 	}
 	s.dropSessions(func(e *inabav1.DeviceSession) bool { return e.DeviceId == d.Id })
+	// Turned off, it is no one's.
+	s.mu.Lock()
+	s.setControl(d.Id, inabav1.DeviceControl_DEVICE_CONTROL_UNSPECIFIED, "")
+	s.mu.Unlock()
 	_, _ = s.list(ctx, false)
 	return &inabav1.ShutdownDeviceResponse{}, nil
 }

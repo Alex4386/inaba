@@ -1256,6 +1256,8 @@ export const zhHans: Record<MessageKey, string> = {
   "devices.shutdown": "关机",
   "devices.close": "关闭",
   "devices.agentUsing": "智能体正在使用",
+  "devices.take": "取得控制权",
+  "devices.giveBack": "交还",
   "devices.screen": "{name} 的屏幕",
   "devices.connecting": "正在连接视频…",
   "devices.reconnecting": "正在重新连接…",

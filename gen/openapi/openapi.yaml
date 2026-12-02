@@ -768,6 +768,46 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/devices/{device_id}/control:
+        post:
+            tags:
+                - DevicesService
+            description: |-
+                Takes a device from the agent, which then waits, or gives it back. Only
+                 DEVICE_CONTROL_USER and DEVICE_CONTROL_UNSPECIFIED are asked for: the agent takes a device by
+                 using it. Needs the threads-anywhere permission.
+            operationId: DevicesService_SetDeviceControl
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: device_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetDeviceControlRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DeviceState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/devices/{device_id}/open:
         post:
             tags:
@@ -6600,6 +6640,18 @@ components:
                 physical:
                     type: boolean
                     description: A real phone, not a simulator or emulator.
+        DeviceHolder:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                control:
+                    type: integer
+                    format: enum
+                agent_thread_id:
+                    type: string
+                    description: The thread whose agent has it, while one does.
+            description: Who has one device.
         DeviceSession:
             type: object
             properties:
@@ -6640,6 +6692,11 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/DeviceSession'
+                holders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeviceHolder'
+                    description: Who has each device someone has; a device not named is no one's.
         DevicesSettings:
             type: object
             properties:
@@ -8531,6 +8588,17 @@ components:
                     type: integer
                     description: DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
                     format: enum
+        SetDeviceControlRequest:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                control:
+                    type: integer
+                    format: enum
+                thread_id:
+                    type: string
+                    description: The thread it is taken from, whose driver seat the call is held to.
         SetHostMemberRequest:
             type: object
             properties:

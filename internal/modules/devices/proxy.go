@@ -125,6 +125,13 @@ func (s *service) serveHub(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(png)
 		return
 	}
+	// A device's socket is open while someone watches it, so a device they took is given back once none do.
+	// shortcut: a person's input while an agent has the device is held back only by the panel, as the
+	// socket also carries Android's picture; filter its messages here should that need enforcing.
+	if device := r.URL.Query().Get("device"); upgrade && device != "" {
+		s.view(device, 1)
+		defer s.view(device, -1)
+	}
 	target, _ := url.Parse(h.origin)
 	(&httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {

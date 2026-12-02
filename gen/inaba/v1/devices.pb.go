@@ -84,6 +84,60 @@ func (DeviceHubStatus) EnumDescriptor() ([]byte, []int) {
 	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{0}
 }
 
+// Who has a device. While the agent does, people watch; while a person does, the agent's
+// commands wait until it is given back.
+type DeviceControl int32
+
+const (
+	// No one: people use it as they like, and the agent takes it by using it.
+	DeviceControl_DEVICE_CONTROL_UNSPECIFIED DeviceControl = 0
+	// An agent is using it, until its turn ends or someone takes it.
+	DeviceControl_DEVICE_CONTROL_AGENT DeviceControl = 1
+	// Someone took it from the agent, until they give it back or no one watches any more.
+	DeviceControl_DEVICE_CONTROL_USER DeviceControl = 2
+)
+
+// Enum value maps for DeviceControl.
+var (
+	DeviceControl_name = map[int32]string{
+		0: "DEVICE_CONTROL_UNSPECIFIED",
+		1: "DEVICE_CONTROL_AGENT",
+		2: "DEVICE_CONTROL_USER",
+	}
+	DeviceControl_value = map[string]int32{
+		"DEVICE_CONTROL_UNSPECIFIED": 0,
+		"DEVICE_CONTROL_AGENT":       1,
+		"DEVICE_CONTROL_USER":        2,
+	}
+)
+
+func (x DeviceControl) Enum() *DeviceControl {
+	p := new(DeviceControl)
+	*p = x
+	return p
+}
+
+func (x DeviceControl) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeviceControl) Descriptor() protoreflect.EnumDescriptor {
+	return file_inaba_v1_devices_proto_enumTypes[1].Descriptor()
+}
+
+func (DeviceControl) Type() protoreflect.EnumType {
+	return &file_inaba_v1_devices_proto_enumTypes[1]
+}
+
+func (x DeviceControl) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeviceControl.Descriptor instead.
+func (DeviceControl) EnumDescriptor() ([]byte, []int) {
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{1}
+}
+
 type Device struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A simulator's UDID, an emulator's serial or AVD name, or a phone's serial.
@@ -350,8 +404,10 @@ type DeviceState struct {
 	// What the hub is doing or why it failed, for people to read.
 	Detail string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	// As last listed.
-	Devices       []*Device        `protobuf:"bytes,4,rep,name=devices,proto3" json:"devices,omitempty"`
-	Sessions      []*DeviceSession `protobuf:"bytes,5,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	Devices  []*Device        `protobuf:"bytes,4,rep,name=devices,proto3" json:"devices,omitempty"`
+	Sessions []*DeviceSession `protobuf:"bytes,5,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	// Who has each device someone has; a device not named is no one's.
+	Holders       []*DeviceHolder `protobuf:"bytes,6,rep,name=holders,proto3" json:"holders,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -421,6 +477,136 @@ func (x *DeviceState) GetSessions() []*DeviceSession {
 	return nil
 }
 
+func (x *DeviceState) GetHolders() []*DeviceHolder {
+	if x != nil {
+		return x.Holders
+	}
+	return nil
+}
+
+// Who has one device.
+type DeviceHolder struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Control  DeviceControl          `protobuf:"varint,2,opt,name=control,proto3,enum=inaba.v1.DeviceControl" json:"control,omitempty"`
+	// The thread whose agent has it, while one does.
+	AgentThreadId string `protobuf:"bytes,3,opt,name=agent_thread_id,json=agentThreadId,proto3" json:"agent_thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceHolder) Reset() {
+	*x = DeviceHolder{}
+	mi := &file_inaba_v1_devices_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceHolder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceHolder) ProtoMessage() {}
+
+func (x *DeviceHolder) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_devices_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceHolder.ProtoReflect.Descriptor instead.
+func (*DeviceHolder) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *DeviceHolder) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *DeviceHolder) GetControl() DeviceControl {
+	if x != nil {
+		return x.Control
+	}
+	return DeviceControl_DEVICE_CONTROL_UNSPECIFIED
+}
+
+func (x *DeviceHolder) GetAgentThreadId() string {
+	if x != nil {
+		return x.AgentThreadId
+	}
+	return ""
+}
+
+type SetDeviceControlRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Control  DeviceControl          `protobuf:"varint,2,opt,name=control,proto3,enum=inaba.v1.DeviceControl" json:"control,omitempty"`
+	// The thread it is taken from, whose driver seat the call is held to.
+	ThreadId      string `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDeviceControlRequest) Reset() {
+	*x = SetDeviceControlRequest{}
+	mi := &file_inaba_v1_devices_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDeviceControlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDeviceControlRequest) ProtoMessage() {}
+
+func (x *SetDeviceControlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_devices_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDeviceControlRequest.ProtoReflect.Descriptor instead.
+func (*SetDeviceControlRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetDeviceControlRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *SetDeviceControlRequest) GetControl() DeviceControl {
+	if x != nil {
+		return x.Control
+	}
+	return DeviceControl_DEVICE_CONTROL_UNSPECIFIED
+}
+
+func (x *SetDeviceControlRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
 type WatchDeviceStateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -429,7 +615,7 @@ type WatchDeviceStateRequest struct {
 
 func (x *WatchDeviceStateRequest) Reset() {
 	*x = WatchDeviceStateRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[4]
+	mi := &file_inaba_v1_devices_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -441,7 +627,7 @@ func (x *WatchDeviceStateRequest) String() string {
 func (*WatchDeviceStateRequest) ProtoMessage() {}
 
 func (x *WatchDeviceStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[4]
+	mi := &file_inaba_v1_devices_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -454,7 +640,7 @@ func (x *WatchDeviceStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDeviceStateRequest.ProtoReflect.Descriptor instead.
 func (*WatchDeviceStateRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{4}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{6}
 }
 
 type DeviceListRequest struct {
@@ -467,7 +653,7 @@ type DeviceListRequest struct {
 
 func (x *DeviceListRequest) Reset() {
 	*x = DeviceListRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[5]
+	mi := &file_inaba_v1_devices_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -479,7 +665,7 @@ func (x *DeviceListRequest) String() string {
 func (*DeviceListRequest) ProtoMessage() {}
 
 func (x *DeviceListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[5]
+	mi := &file_inaba_v1_devices_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -492,7 +678,7 @@ func (x *DeviceListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeviceListRequest.ProtoReflect.Descriptor instead.
 func (*DeviceListRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{5}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeviceListRequest) GetRetry() bool {
@@ -513,7 +699,7 @@ type OpenDeviceRequest struct {
 
 func (x *OpenDeviceRequest) Reset() {
 	*x = OpenDeviceRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[6]
+	mi := &file_inaba_v1_devices_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -525,7 +711,7 @@ func (x *OpenDeviceRequest) String() string {
 func (*OpenDeviceRequest) ProtoMessage() {}
 
 func (x *OpenDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[6]
+	mi := &file_inaba_v1_devices_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -538,7 +724,7 @@ func (x *OpenDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenDeviceRequest.ProtoReflect.Descriptor instead.
 func (*OpenDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{6}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OpenDeviceRequest) GetDeviceId() string {
@@ -567,7 +753,7 @@ type OpenDeviceResponse struct {
 
 func (x *OpenDeviceResponse) Reset() {
 	*x = OpenDeviceResponse{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[7]
+	mi := &file_inaba_v1_devices_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +765,7 @@ func (x *OpenDeviceResponse) String() string {
 func (*OpenDeviceResponse) ProtoMessage() {}
 
 func (x *OpenDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[7]
+	mi := &file_inaba_v1_devices_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +778,7 @@ func (x *OpenDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenDeviceResponse.ProtoReflect.Descriptor instead.
 func (*OpenDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{7}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OpenDeviceResponse) GetDevice() *Device {
@@ -619,7 +805,7 @@ type CloseDeviceRequest struct {
 
 func (x *CloseDeviceRequest) Reset() {
 	*x = CloseDeviceRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[8]
+	mi := &file_inaba_v1_devices_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +817,7 @@ func (x *CloseDeviceRequest) String() string {
 func (*CloseDeviceRequest) ProtoMessage() {}
 
 func (x *CloseDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[8]
+	mi := &file_inaba_v1_devices_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +830,7 @@ func (x *CloseDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseDeviceRequest.ProtoReflect.Descriptor instead.
 func (*CloseDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{8}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CloseDeviceRequest) GetDeviceId() string {
@@ -669,7 +855,7 @@ type CloseDeviceResponse struct {
 
 func (x *CloseDeviceResponse) Reset() {
 	*x = CloseDeviceResponse{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[9]
+	mi := &file_inaba_v1_devices_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -681,7 +867,7 @@ func (x *CloseDeviceResponse) String() string {
 func (*CloseDeviceResponse) ProtoMessage() {}
 
 func (x *CloseDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[9]
+	mi := &file_inaba_v1_devices_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +880,7 @@ func (x *CloseDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseDeviceResponse.ProtoReflect.Descriptor instead.
 func (*CloseDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{9}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{11}
 }
 
 type ShutdownDeviceRequest struct {
@@ -706,7 +892,7 @@ type ShutdownDeviceRequest struct {
 
 func (x *ShutdownDeviceRequest) Reset() {
 	*x = ShutdownDeviceRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[10]
+	mi := &file_inaba_v1_devices_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +904,7 @@ func (x *ShutdownDeviceRequest) String() string {
 func (*ShutdownDeviceRequest) ProtoMessage() {}
 
 func (x *ShutdownDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[10]
+	mi := &file_inaba_v1_devices_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +917,7 @@ func (x *ShutdownDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{10}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ShutdownDeviceRequest) GetDeviceId() string {
@@ -749,7 +935,7 @@ type ShutdownDeviceResponse struct {
 
 func (x *ShutdownDeviceResponse) Reset() {
 	*x = ShutdownDeviceResponse{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[11]
+	mi := &file_inaba_v1_devices_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +947,7 @@ func (x *ShutdownDeviceResponse) String() string {
 func (*ShutdownDeviceResponse) ProtoMessage() {}
 
 func (x *ShutdownDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[11]
+	mi := &file_inaba_v1_devices_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +960,7 @@ func (x *ShutdownDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{11}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{13}
 }
 
 type GetDevicesSettingsRequest struct {
@@ -785,7 +971,7 @@ type GetDevicesSettingsRequest struct {
 
 func (x *GetDevicesSettingsRequest) Reset() {
 	*x = GetDevicesSettingsRequest{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[12]
+	mi := &file_inaba_v1_devices_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +983,7 @@ func (x *GetDevicesSettingsRequest) String() string {
 func (*GetDevicesSettingsRequest) ProtoMessage() {}
 
 func (x *GetDevicesSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[12]
+	mi := &file_inaba_v1_devices_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -810,7 +996,7 @@ func (x *GetDevicesSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDevicesSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetDevicesSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{12}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{14}
 }
 
 type DevicesSettings struct {
@@ -826,7 +1012,7 @@ type DevicesSettings struct {
 
 func (x *DevicesSettings) Reset() {
 	*x = DevicesSettings{}
-	mi := &file_inaba_v1_devices_proto_msgTypes[13]
+	mi := &file_inaba_v1_devices_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +1024,7 @@ func (x *DevicesSettings) String() string {
 func (*DevicesSettings) ProtoMessage() {}
 
 func (x *DevicesSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_devices_proto_msgTypes[13]
+	mi := &file_inaba_v1_devices_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +1037,7 @@ func (x *DevicesSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevicesSettings.ProtoReflect.Descriptor instead.
 func (*DevicesSettings) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{13}
+	return file_inaba_v1_devices_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DevicesSettings) GetAgentAccess() bool {
@@ -893,13 +1079,22 @@ const file_inaba_v1_devices_proto_rawDesc = "" +
 	"\x05width\x18\x03 \x01(\x01R\x05width\x12\x16\n" +
 	"\x06height\x18\x04 \x01(\x01R\x06height\x12\x16\n" +
 	"\x06action\x18\x05 \x01(\tR\x06action\x12\x10\n" +
-	"\x03seq\x18\x06 \x01(\x04R\x03seq\"\xd5\x01\n" +
+	"\x03seq\x18\x06 \x01(\x04R\x03seq\"\x87\x02\n" +
 	"\vDeviceState\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x04R\brevision\x121\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x19.inaba.v1.DeviceHubStatusR\x06status\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x12*\n" +
 	"\adevices\x18\x04 \x03(\v2\x10.inaba.v1.DeviceR\adevices\x123\n" +
-	"\bsessions\x18\x05 \x03(\v2\x17.inaba.v1.DeviceSessionR\bsessions\"\x19\n" +
+	"\bsessions\x18\x05 \x03(\v2\x17.inaba.v1.DeviceSessionR\bsessions\x120\n" +
+	"\aholders\x18\x06 \x03(\v2\x16.inaba.v1.DeviceHolderR\aholders\"\x86\x01\n" +
+	"\fDeviceHolder\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x121\n" +
+	"\acontrol\x18\x02 \x01(\x0e2\x17.inaba.v1.DeviceControlR\acontrol\x12&\n" +
+	"\x0fagent_thread_id\x18\x03 \x01(\tR\ragentThreadId\"\x86\x01\n" +
+	"\x17SetDeviceControlRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x121\n" +
+	"\acontrol\x18\x02 \x01(\x0e2\x17.inaba.v1.DeviceControlR\acontrol\x12\x1b\n" +
+	"\tthread_id\x18\x03 \x01(\tR\bthreadId\"\x19\n" +
 	"\x17WatchDeviceStateRequest\")\n" +
 	"\x11DeviceListRequest\x12\x14\n" +
 	"\x05retry\x18\x01 \x01(\bR\x05retry\"M\n" +
@@ -925,14 +1120,19 @@ const file_inaba_v1_devices_proto_rawDesc = "" +
 	"\x1cDEVICE_HUB_STATUS_INSTALLING\x10\x01\x12\x1e\n" +
 	"\x1aDEVICE_HUB_STATUS_STARTING\x10\x02\x12\x1b\n" +
 	"\x17DEVICE_HUB_STATUS_READY\x10\x03\x12\x1c\n" +
-	"\x18DEVICE_HUB_STATUS_FAILED\x10\x042\x85\x06\n" +
+	"\x18DEVICE_HUB_STATUS_FAILED\x10\x04*b\n" +
+	"\rDeviceControl\x12\x1e\n" +
+	"\x1aDEVICE_CONTROL_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14DEVICE_CONTROL_AGENT\x10\x01\x12\x17\n" +
+	"\x13DEVICE_CONTROL_USER\x10\x022\xff\x06\n" +
 	"\x0eDevicesService\x12N\n" +
 	"\x10WatchDeviceState\x12!.inaba.v1.WatchDeviceStateRequest\x1a\x15.inaba.v1.DeviceState0\x01\x12V\n" +
 	"\vListDevices\x12\x1b.inaba.v1.DeviceListRequest\x1a\x15.inaba.v1.DeviceState\"\x13\x82\xd3\xe4\x93\x02\r\x12\v/v1/devices\x12p\n" +
 	"\n" +
 	"OpenDevice\x12\x1b.inaba.v1.OpenDeviceRequest\x1a\x1c.inaba.v1.OpenDeviceResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/devices/{device_id}/open\x12t\n" +
 	"\vCloseDevice\x12\x1c.inaba.v1.CloseDeviceRequest\x1a\x1d.inaba.v1.CloseDeviceResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/devices/{device_id}/close\x12\x80\x01\n" +
-	"\x0eShutdownDevice\x12\x1f.inaba.v1.ShutdownDeviceRequest\x1a .inaba.v1.ShutdownDeviceResponse\"+\x82\xd3\xe4\x93\x02%:\x01*\" /v1/devices/{device_id}/shutdown\x12r\n" +
+	"\x0eShutdownDevice\x12\x1f.inaba.v1.ShutdownDeviceRequest\x1a .inaba.v1.ShutdownDeviceResponse\"+\x82\xd3\xe4\x93\x02%:\x01*\" /v1/devices/{device_id}/shutdown\x12x\n" +
+	"\x10SetDeviceControl\x12!.inaba.v1.SetDeviceControlRequest\x1a\x15.inaba.v1.DeviceState\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/devices/{device_id}/control\x12r\n" +
 	"\x12GetDevicesSettings\x12#.inaba.v1.GetDevicesSettingsRequest\x1a\x19.inaba.v1.DevicesSettings\"\x1c\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/devices/settings\x12l\n" +
 	"\x13SaveDevicesSettings\x12\x19.inaba.v1.DevicesSettings\x1a\x19.inaba.v1.DevicesSettings\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\x1a\x14/v1/devices/settingsB\x8d\x01\n" +
 	"\fcom.inaba.v1B\fDevicesProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
@@ -949,50 +1149,58 @@ func file_inaba_v1_devices_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_devices_proto_rawDescData
 }
 
-var file_inaba_v1_devices_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_inaba_v1_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_inaba_v1_devices_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_inaba_v1_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_inaba_v1_devices_proto_goTypes = []any{
 	(DeviceHubStatus)(0),              // 0: inaba.v1.DeviceHubStatus
-	(*Device)(nil),                    // 1: inaba.v1.Device
-	(*DeviceSession)(nil),             // 2: inaba.v1.DeviceSession
-	(*AgentTouch)(nil),                // 3: inaba.v1.AgentTouch
-	(*DeviceState)(nil),               // 4: inaba.v1.DeviceState
-	(*WatchDeviceStateRequest)(nil),   // 5: inaba.v1.WatchDeviceStateRequest
-	(*DeviceListRequest)(nil),         // 6: inaba.v1.DeviceListRequest
-	(*OpenDeviceRequest)(nil),         // 7: inaba.v1.OpenDeviceRequest
-	(*OpenDeviceResponse)(nil),        // 8: inaba.v1.OpenDeviceResponse
-	(*CloseDeviceRequest)(nil),        // 9: inaba.v1.CloseDeviceRequest
-	(*CloseDeviceResponse)(nil),       // 10: inaba.v1.CloseDeviceResponse
-	(*ShutdownDeviceRequest)(nil),     // 11: inaba.v1.ShutdownDeviceRequest
-	(*ShutdownDeviceResponse)(nil),    // 12: inaba.v1.ShutdownDeviceResponse
-	(*GetDevicesSettingsRequest)(nil), // 13: inaba.v1.GetDevicesSettingsRequest
-	(*DevicesSettings)(nil),           // 14: inaba.v1.DevicesSettings
+	(DeviceControl)(0),                // 1: inaba.v1.DeviceControl
+	(*Device)(nil),                    // 2: inaba.v1.Device
+	(*DeviceSession)(nil),             // 3: inaba.v1.DeviceSession
+	(*AgentTouch)(nil),                // 4: inaba.v1.AgentTouch
+	(*DeviceState)(nil),               // 5: inaba.v1.DeviceState
+	(*DeviceHolder)(nil),              // 6: inaba.v1.DeviceHolder
+	(*SetDeviceControlRequest)(nil),   // 7: inaba.v1.SetDeviceControlRequest
+	(*WatchDeviceStateRequest)(nil),   // 8: inaba.v1.WatchDeviceStateRequest
+	(*DeviceListRequest)(nil),         // 9: inaba.v1.DeviceListRequest
+	(*OpenDeviceRequest)(nil),         // 10: inaba.v1.OpenDeviceRequest
+	(*OpenDeviceResponse)(nil),        // 11: inaba.v1.OpenDeviceResponse
+	(*CloseDeviceRequest)(nil),        // 12: inaba.v1.CloseDeviceRequest
+	(*CloseDeviceResponse)(nil),       // 13: inaba.v1.CloseDeviceResponse
+	(*ShutdownDeviceRequest)(nil),     // 14: inaba.v1.ShutdownDeviceRequest
+	(*ShutdownDeviceResponse)(nil),    // 15: inaba.v1.ShutdownDeviceResponse
+	(*GetDevicesSettingsRequest)(nil), // 16: inaba.v1.GetDevicesSettingsRequest
+	(*DevicesSettings)(nil),           // 17: inaba.v1.DevicesSettings
 }
 var file_inaba_v1_devices_proto_depIdxs = []int32{
-	3,  // 0: inaba.v1.DeviceSession.touch:type_name -> inaba.v1.AgentTouch
+	4,  // 0: inaba.v1.DeviceSession.touch:type_name -> inaba.v1.AgentTouch
 	0,  // 1: inaba.v1.DeviceState.status:type_name -> inaba.v1.DeviceHubStatus
-	1,  // 2: inaba.v1.DeviceState.devices:type_name -> inaba.v1.Device
-	2,  // 3: inaba.v1.DeviceState.sessions:type_name -> inaba.v1.DeviceSession
-	1,  // 4: inaba.v1.OpenDeviceResponse.device:type_name -> inaba.v1.Device
-	5,  // 5: inaba.v1.DevicesService.WatchDeviceState:input_type -> inaba.v1.WatchDeviceStateRequest
-	6,  // 6: inaba.v1.DevicesService.ListDevices:input_type -> inaba.v1.DeviceListRequest
-	7,  // 7: inaba.v1.DevicesService.OpenDevice:input_type -> inaba.v1.OpenDeviceRequest
-	9,  // 8: inaba.v1.DevicesService.CloseDevice:input_type -> inaba.v1.CloseDeviceRequest
-	11, // 9: inaba.v1.DevicesService.ShutdownDevice:input_type -> inaba.v1.ShutdownDeviceRequest
-	13, // 10: inaba.v1.DevicesService.GetDevicesSettings:input_type -> inaba.v1.GetDevicesSettingsRequest
-	14, // 11: inaba.v1.DevicesService.SaveDevicesSettings:input_type -> inaba.v1.DevicesSettings
-	4,  // 12: inaba.v1.DevicesService.WatchDeviceState:output_type -> inaba.v1.DeviceState
-	4,  // 13: inaba.v1.DevicesService.ListDevices:output_type -> inaba.v1.DeviceState
-	8,  // 14: inaba.v1.DevicesService.OpenDevice:output_type -> inaba.v1.OpenDeviceResponse
-	10, // 15: inaba.v1.DevicesService.CloseDevice:output_type -> inaba.v1.CloseDeviceResponse
-	12, // 16: inaba.v1.DevicesService.ShutdownDevice:output_type -> inaba.v1.ShutdownDeviceResponse
-	14, // 17: inaba.v1.DevicesService.GetDevicesSettings:output_type -> inaba.v1.DevicesSettings
-	14, // 18: inaba.v1.DevicesService.SaveDevicesSettings:output_type -> inaba.v1.DevicesSettings
-	12, // [12:19] is the sub-list for method output_type
-	5,  // [5:12] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	2,  // 2: inaba.v1.DeviceState.devices:type_name -> inaba.v1.Device
+	3,  // 3: inaba.v1.DeviceState.sessions:type_name -> inaba.v1.DeviceSession
+	6,  // 4: inaba.v1.DeviceState.holders:type_name -> inaba.v1.DeviceHolder
+	1,  // 5: inaba.v1.DeviceHolder.control:type_name -> inaba.v1.DeviceControl
+	1,  // 6: inaba.v1.SetDeviceControlRequest.control:type_name -> inaba.v1.DeviceControl
+	2,  // 7: inaba.v1.OpenDeviceResponse.device:type_name -> inaba.v1.Device
+	8,  // 8: inaba.v1.DevicesService.WatchDeviceState:input_type -> inaba.v1.WatchDeviceStateRequest
+	9,  // 9: inaba.v1.DevicesService.ListDevices:input_type -> inaba.v1.DeviceListRequest
+	10, // 10: inaba.v1.DevicesService.OpenDevice:input_type -> inaba.v1.OpenDeviceRequest
+	12, // 11: inaba.v1.DevicesService.CloseDevice:input_type -> inaba.v1.CloseDeviceRequest
+	14, // 12: inaba.v1.DevicesService.ShutdownDevice:input_type -> inaba.v1.ShutdownDeviceRequest
+	7,  // 13: inaba.v1.DevicesService.SetDeviceControl:input_type -> inaba.v1.SetDeviceControlRequest
+	16, // 14: inaba.v1.DevicesService.GetDevicesSettings:input_type -> inaba.v1.GetDevicesSettingsRequest
+	17, // 15: inaba.v1.DevicesService.SaveDevicesSettings:input_type -> inaba.v1.DevicesSettings
+	5,  // 16: inaba.v1.DevicesService.WatchDeviceState:output_type -> inaba.v1.DeviceState
+	5,  // 17: inaba.v1.DevicesService.ListDevices:output_type -> inaba.v1.DeviceState
+	11, // 18: inaba.v1.DevicesService.OpenDevice:output_type -> inaba.v1.OpenDeviceResponse
+	13, // 19: inaba.v1.DevicesService.CloseDevice:output_type -> inaba.v1.CloseDeviceResponse
+	15, // 20: inaba.v1.DevicesService.ShutdownDevice:output_type -> inaba.v1.ShutdownDeviceResponse
+	5,  // 21: inaba.v1.DevicesService.SetDeviceControl:output_type -> inaba.v1.DeviceState
+	17, // 22: inaba.v1.DevicesService.GetDevicesSettings:output_type -> inaba.v1.DevicesSettings
+	17, // 23: inaba.v1.DevicesService.SaveDevicesSettings:output_type -> inaba.v1.DevicesSettings
+	16, // [16:24] is the sub-list for method output_type
+	8,  // [8:16] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_devices_proto_init() }
@@ -1005,8 +1213,8 @@ func file_inaba_v1_devices_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_devices_proto_rawDesc), len(file_inaba_v1_devices_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   14,
+			NumEnums:      2,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

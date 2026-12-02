@@ -66,7 +66,7 @@ func (s *service) serverFor(r *http.Request) *mcp.Server {
 	t := &deviceTools{s: s, thread: r.PathValue("thread")}
 	server := mcp.NewServer(&mcp.Implementation{Name: "devices", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "device_list", Description: "List the iOS Simulators and Android Emulators on this host, and what is open in this thread's Device panel. Call before `device_open` when you do not know a device id."}, t.list)
-	mcp.AddTool(server, &mcp.Tool{Name: "device_open", Description: "Open a simulator or emulator for this thread. Pass `deviceId` from `device_list`. Boots it if needed and shows it in the user's Device panel. Returns the `agent-device` CLI call pinned to that device. Drive the device with that CLI."}, t.open)
+	mcp.AddTool(server, &mcp.Tool{Name: "device_open", Description: "Open a simulator or emulator for this thread. Pass `deviceId` from `device_list`. Boots it if needed and shows it in the user's Device panel. Returns the `agent-device` CLI call pinned to that device. Drive the device with that CLI. The user is watching and can take the device from you; your commands then wait until it is given back."}, t.open)
 	mcp.AddTool(server, &mcp.Tool{Name: "device_screenshot", Description: "Get a PNG of an open device's screen. For taps and text, use the `agent-device` CLI."}, t.screenshot)
 	mcp.AddTool(server, &mcp.Tool{Name: "device_close", Description: "Remove a device from this thread's Device panel. `shutdown=true` also turns it off."}, t.close)
 	return server
@@ -309,6 +309,7 @@ func quickStart(d *inabav1.Device, command string) string {
 		"  " + run("install <app> <path-to-.app-or-.apk>"),
 		fmt.Sprintf("Prefer snapshot refs over coordinates. Run %s help <command> for flags and %s help workflow for guides.", exe, exe),
 		"Do not use simctl, idb, adb or ssh for those actions. They stay fine for builds, installs, code sync, Metro, port forwards, logs, test runners and what this command cannot do; come back to it for every UI action and screenshot so the user can watch.",
+		"The user can take the device from you: a command that answers \"The user has taken the device\" did nothing. Run it again to keep waiting, or tell the user you are waiting.",
 		"Each device_open returns its own command; opening another device does not retarget this one.",
 		"The command is removed when the device closes or inaba restarts. If it is missing, call device_open again.",
 		note,

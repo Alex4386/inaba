@@ -1269,6 +1269,8 @@ export const en = {
   "devices.shutdown": "Turn off",
   "devices.close": "Close",
   "devices.agentUsing": "The agent is using it",
+  "devices.take": "Take control",
+  "devices.giveBack": "Give back",
   "devices.screen": "{name} screen",
   "devices.connecting": "Connecting video…",
   "devices.reconnecting": "Reconnecting…",

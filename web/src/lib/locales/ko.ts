@@ -1271,6 +1271,8 @@ export const ko: Record<MessageKey, string> = {
   "devices.shutdown": "끄기",
   "devices.close": "닫기",
   "devices.agentUsing": "에이전트가 사용 중",
+  "devices.take": "제어권 가져오기",
+  "devices.giveBack": "제어권 돌려주기",
   "devices.screen": "{name} 화면",
   "devices.connecting": "영상 연결 중…",
   "devices.reconnecting": "다시 연결하는 중…",

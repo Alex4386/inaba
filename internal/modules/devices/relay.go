@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"time"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
@@ -53,16 +54,70 @@ func (s *service) startRelay() error {
 				}
 				r.Body = io.NopCloser(bytes.NewReader(body))
 				var req struct {
-					Params rpcCommand `json:"params"`
+					ID     json.RawMessage `json:"id"`
+					Method string          `json:"method"`
+					Params rpcCommand      `json:"params"`
 				}
 				if json.Unmarshal(body, &req) == nil && req.Params.Session != "" {
 					r = r.WithContext(context.WithValue(r.Context(), rpcKey{}, req.Params))
+					if req.Method == "agent_device.command" && !passive[req.Params.Command] && !s.agentMay(r.Context(), req.Params.Session) {
+						taken(w, req.ID)
+						return
+					}
 				}
 			}
 			proxy.ServeHTTP(w, r)
 		}))
 	}()
 	return nil
+}
+
+// callBudget is how long an agent's command waits for a device a person has taken before it
+// answers that nothing was done, as the desktop's input does.
+var callBudget = 45 * time.Second
+
+// passive is agent-device's commands that only read, which go on while a person has the device.
+// shortcut: named by hand from agent-device's command list, any other waits; read the daemon's own
+// list of state-changing commands should it come to export one.
+var passive = map[string]bool{
+	"apps": true, "appstate": true, "artifacts": true, "audio": true, "audit": true, "capabilities": true,
+	"devices": true, "diff": true, "doctor": true, "events": true, "get": true, "is": true, "logs": true,
+	"network": true, "perf": true, "record": true, "screenshot": true, "session": true, "snapshot": true,
+	"trace": true, "wait": true,
+}
+
+// agentMay is a thread's agent acting on the device its session drives: it takes the device, or
+// waits up to callBudget while a person has it, and says whether it may go on. Commands of
+// sessions that are not an agent's pass.
+func (s *service) agentMay(ctx context.Context, session string) bool {
+	s.mu.Lock()
+	var thread, device string
+	for _, e := range s.state.Sessions {
+		if e.Agent && agentSession(e.ThreadId, e.DeviceId) == session {
+			thread, device = e.ThreadId, e.DeviceId
+		}
+	}
+	s.mu.Unlock()
+	if thread == "" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(ctx, callBudget)
+	defer cancel()
+	return s.agentActs(ctx, thread, device) == nil
+}
+
+// taken answers a command that waited out its budget on a device a person has, in the daemon's
+// own error shape, whose message and hint agent-device prints for the agent to read.
+func taken(w http.ResponseWriter, id json.RawMessage) {
+	const message = "The user has taken the device and has not given it back yet. Nothing was done."
+	const hint = "Run the command again to keep waiting, or tell the user you are waiting."
+	if len(id) == 0 {
+		id = json.RawMessage("null")
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusInternalServerError)
+	_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{
+		"code": -32000, "message": message, "data": map[string]any{"code": "COMMAND_FAILED", "message": message, "hint": hint}}})
 }
 
 func (s *service) relayURL() string { return "http://" + s.relayListener.Addr().String() }

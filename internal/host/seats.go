@@ -55,6 +55,7 @@ var seated = map[string]bool{
 	inabav1connect.BrowserServiceAnswerDialogProcedure:      true,
 	inabav1connect.DevicesServiceOpenDeviceProcedure:        true,
 	inabav1connect.DevicesServiceCloseDeviceProcedure:       true,
+	inabav1connect.DevicesServiceSetDeviceControlProcedure:  true,
 	// An automation aimed at a thread sends to it later, on its own: setting one up is acting on that thread.
 	inabav1connect.AutomationServiceCreateAutomationProcedure: true,
 	inabav1connect.AutomationServiceUpdateAutomationProcedure: true,
