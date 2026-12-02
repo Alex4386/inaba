@@ -69,6 +69,7 @@ final class Host {
 
     private func changed(_ st: Inaba_V1_EmbedStatus) {
         let cameUp = st.state == .running && status.state != .running
+        let restarting = st.state == .restart && status.state != .restart
         // Signed in a moment ago (removed on the server, or the sign-in revoked), not a Mac that never was.
         if st.signedOut, !status.signedOut, !status.server.isEmpty {
             signedOutMidSession = true
@@ -80,7 +81,8 @@ final class Host {
         if cameUp { Task { await loadModules() } }
         // A restart asked from the web UI or the CLI is the app's to carry out: it launches
         // itself again, so an update that replaced the app on disk is what runs next.
-        if st.state == .restart { relaunch() }
+        // Once, as it starts: more status can come while it restarts, and each relaunch opens another Inaba.
+        if restarting { relaunch() }
     }
 
     /// One notification, as the app runs out of sight in the menu bar; permission is asked for here,
@@ -101,6 +103,8 @@ final class Host {
     private(set) var relaunching = false
 
     func relaunch() {
+        // One at a time: a second, from the button while the host's own restart is under way, would open a second Inaba.
+        guard !relaunching else { return }
         relaunching = true
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.createsNewApplicationInstance = true
