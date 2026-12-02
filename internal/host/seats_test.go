@@ -117,10 +117,12 @@ func TestSeatHoldsChangesToTheDriver(t *testing.T) {
 
 // A thread's terminal is watched by others at its driver's size: attaching does not resize it, as Resize would not.
 func TestSeatKeepsTheDriversTerminalSize(t *testing.T) {
+	// Made before the host, so it is removed after the host has closed the terminal: Windows cannot remove a folder a process is in.
+	dir := t.TempDir()
 	h := New(fakeProvider{})
 	t.Cleanup(h.Close)
 	ctx := Trusted(context.Background())
-	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: dir})
 	if err != nil {
 		t.Fatal(err)
 	}

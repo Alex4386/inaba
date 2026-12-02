@@ -143,13 +143,16 @@ func (c *conPTY) Resize(cols, rows uint16) error {
 	return windows.ResizePseudoConsole(c.console, windows.Coord{X: int16(cols), Y: int16(rows)})
 }
 
-// End ends the process and all it started; follow then ends the output.
+// End ends the process and all it started, and returns once it has exited, as on Unix: until
+// then it holds its folder, which Windows will not remove. follow then ends the output.
 func (c *conPTY) End() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.job != 0 {
 		_ = windows.TerminateJobObject(c.job, 1)
 	}
+	c.mu.Unlock()
+	// Not under the lock: follow takes it before exited closes.
+	<-c.exited
 }
 
 func (c *conPTY) Wait() {
