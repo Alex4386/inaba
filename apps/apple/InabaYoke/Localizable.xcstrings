@@ -8750,7 +8750,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入驗證器 App 中的驗證碼以關閉兩步驟登入。"
+            "value": "輸入驗證器 App 中的驗證碼以關閉兩步驟驗證。"
           }
         }
       }
@@ -19630,7 +19630,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "호스트 삭제"
+            "value": "호스트 제거"
           }
         },
         "zh-Hans": {
@@ -19770,7 +19770,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "사진 삭제"
+            "value": "사진 제거"
           }
         },
         "zh-Hans": {
@@ -19798,7 +19798,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "프로젝트 삭제"
+            "value": "프로젝트 제거"
           }
         },
         "zh-Hans": {
@@ -19854,7 +19854,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "프로바이더 삭제"
+            "value": "프로바이더 제거"
           }
         },
         "zh-Hans": {
@@ -19882,7 +19882,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "대기열에서 삭제"
+            "value": "대기열에서 제거"
           }
         },
         "zh-Hans": {
@@ -20778,7 +20778,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "모든 초대를 폐기할까요?"
+            "value": "모든 초대를 취소할까요?"
           }
         },
         "zh-Hans": {
@@ -20806,7 +20806,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 초대를 폐기할까요?"
+            "value": "이 초대를 취소할까요?"
           }
         },
         "zh-Hans": {
@@ -23556,7 +23556,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "出错了"
+            "value": "无法完成操作"
           }
         },
         "zh-Hant": {
@@ -27146,7 +27146,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關閉兩步驟登入"
+            "value": "關閉兩步驟驗證"
           }
         }
       }
@@ -27258,7 +27258,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要關閉兩步驟登入嗎？"
+            "value": "要關閉兩步驟驗證嗎？"
           }
         }
       }
@@ -27454,7 +27454,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "兩步驟"
+            "value": "兩步驟驗證"
           }
         }
       }
@@ -27482,7 +27482,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "兩步驟登入"
+            "value": "兩步驟驗證"
           }
         }
       }
@@ -27800,7 +27800,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ミュートを解除（%@まで）"
+            "value": "ミュートを解除（%@までミュート中）"
           }
         },
         "ko": {
@@ -27812,7 +27812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消静音（至 %@）"
+            "value": "取消静音（已静音至 %@）"
           }
         },
         "zh-Hant": {
