@@ -42,6 +42,7 @@ import (
 	"github.com/Alex4386/inaba/internal/tunnel"
 	"github.com/Alex4386/inaba/internal/version"
 	"github.com/Alex4386/inaba/internal/webui"
+	"github.com/Alex4386/inaba/scripts"
 )
 
 const (
@@ -232,6 +233,13 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
+	})
+	// curl -fsSL <server>/install.sh | sh: open to anyone, as on GitHub, and it signs the machine in here.
+	install := installScript(s.link(""))
+	mux.HandleFunc("GET /install.sh", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = io.WriteString(w, install)
 	})
 	mux.HandleFunc("GET /openapi.yaml", serveYAML(openapi.Document))
 	mux.Handle("GET /docs", http.RedirectHandler("/ui/docs.html", http.StatusFound))
@@ -971,6 +979,13 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 	r = r.Clone(r.Context())
 	r.URL.Path, r.URL.RawPath = hostPath, ""
 	l.proxy.ServeHTTP(w, r)
+}
+
+// installScript is scripts/install.sh with the server's address as the one it signs in to by
+// default, single-quoted for the shell.
+func installScript(server string) string {
+	quoted := "'" + strings.ReplaceAll(server, "'", `'\''`) + "'"
+	return strings.Replace(scripts.Install, "\ndefault_server=''\n", "\ndefault_server="+quoted+"\n", 1)
 }
 
 func serveYAML(doc []byte) http.HandlerFunc {

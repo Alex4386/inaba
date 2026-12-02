@@ -25,7 +25,7 @@ COPY cmd/ cmd/
 COPY internal/ internal/
 COPY pkg/ pkg/
 COPY gen/ gen/
-COPY scripts/release-build.sh scripts/
+COPY scripts/release-build.sh scripts/install.sh scripts/install.go scripts/
 COPY --from=web /src/internal/webui/dist/ internal/webui/dist/
 ARG TARGETOS TARGETARCH
 # The build has no .git to read the version from, so it is passed in.

@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -28,7 +29,35 @@ import (
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/internal/tunnel"
 	"github.com/Alex4386/inaba/pkg/provider"
+	"github.com/Alex4386/inaba/scripts"
 )
+
+// The script served signs in to the server's own address by default, whatever its characters.
+func TestInstallScriptServer(t *testing.T) {
+	if installScript("") != scripts.Install {
+		t.Fatal("with no address, the script is served as it is")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh here")
+	}
+	for _, server := range []string{"https://inaba.example.com", `https://a.example/it's "$(id)"\`} {
+		script := installScript(server)
+		line := ""
+		for l := range strings.Lines(script) {
+			if strings.HasPrefix(l, "default_server=") {
+				line = l
+			}
+		}
+		if line == "" || script == scripts.Install {
+			t.Fatalf("%s: the placeholder was not filled", server)
+		}
+		out, err := exec.Command(sh, "-c", line+`printf %s "$default_server"`).Output()
+		if err != nil || string(out) != server {
+			t.Errorf("%s: the script has %q (%v)", server, out, err)
+		}
+	}
+}
 
 type echoProvider struct{}
 
@@ -96,6 +125,11 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 		t.Fatalf("robots.txt: %v %v", res, err)
 	} else if body, _ := io.ReadAll(res.Body); string(body) != "User-agent: *\nDisallow: /\n" {
 		t.Fatalf("robots.txt: %q", body)
+	}
+	if res, err := http.Get(srv.URL + "/install.sh"); err != nil || res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/x-shellscript") {
+		t.Fatalf("install.sh: %v %v", res, err)
+	} else if body, _ := io.ReadAll(res.Body); string(body) != scripts.Install {
+		t.Fatal("install.sh: a server that does not know its address serves the script as it is")
 	}
 
 	jar, _ := cookiejar.New(nil)
