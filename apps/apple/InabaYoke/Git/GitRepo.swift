@@ -195,7 +195,7 @@ struct GitNoticeBanner: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .material(in: .rect(cornerRadius: 12))
+            .glass(in: .rect(cornerRadius: 12))
             .padding(.horizontal)
             .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))

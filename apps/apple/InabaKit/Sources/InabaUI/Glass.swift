@@ -7,14 +7,8 @@ extension View {
         if #available(macOS 26.0, iOS 26.0, *) {
             glassEffect(tint.map { Glass.regular.tint($0.opacity(0.35)) } ?? .regular, in: shape)
         } else {
-            material(tint: tint, in: shape)
+            background((tint ?? .clear).opacity(0.15), in: shape).background(.regularMaterial, in: shape)
         }
-    }
-
-    /// A standard material, for what sits in the content layer, as a banner that only informs: Liquid Glass is for
-    /// controls and navigation.
-    public func material(tint: Color? = nil, in shape: some Shape) -> some View {
-        background((tint ?? .clear).opacity(0.15), in: shape).background(.regularMaterial, in: shape)
     }
 
     @ViewBuilder public func prominentGlassButton() -> some View {
