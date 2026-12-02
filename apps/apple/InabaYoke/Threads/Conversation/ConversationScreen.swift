@@ -87,6 +87,9 @@ struct ConversationScreen: View {
                 }
             }
             .navigationTitle(Text(verbatim: conversation.name))
+            .modifier(Subtitle(text: subtitle))
+            // Light on the terminal's dark screen, which the bar floats over, as the host's terminals have it.
+            .toolbarColorScheme(conversation.thread.mode == .terminal ? .dark : nil, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             // Not in a terminal, which is not the transcript; switching modes builds the screen again anyway.
@@ -167,10 +170,12 @@ struct ConversationScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // Light on the terminal's dark screen, which the bar floats over.
-        // A title, not a control: out of the bar's glass.
-        ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
-            .withoutSharedBackground()
+        // From iOS 26 the system's title and subtitle say it (Subtitle); before, a header of two lines, light on the
+        // terminal's dark screen, which the bar floats over, and out of the bar's glass, as it is a title, not a control.
+        if #unavailable(iOS 26) {
+            ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
+                .withoutSharedBackground()
+        }
         // Groups of their own, each in its own glass, as the system groups related items: finding, the terminal's
         // restart, the changes, and the screen's own buttons.
         if finding {
@@ -285,7 +290,7 @@ struct ConversationScreen: View {
                 }
                 Text(verbatim: conversation.name).font(.headline).lineLimit(1)
             }
-            Text(verbatim: [conversation.project?.name, state].compactMap { $0 }.joined(separator: " · "))
+            Text(verbatim: subtitle)
                 .font(.caption)
                 .foregroundStyle(conversation.failed ? .red : .secondary)
                 .lineLimit(1)
@@ -293,6 +298,9 @@ struct ConversationScreen: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
+
+    /// The project, and what the thread is doing now or how it was left.
+    private var subtitle: String { [conversation.project?.name, state].compactMap { $0 }.joined(separator: " · ") }
 
     /// One line on what the thread is doing now, or how it was left.
     private var state: String {
@@ -387,5 +395,14 @@ private struct FindField: ViewModifier {
                             prompt: Text("Find in Conversation"))
                 .onSubmit(of: .search) { conversation.findStep(1) }
         }
+    }
+}
+
+/// The system's subtitle under the title, from iOS 26, where it has one.
+private struct Subtitle: ViewModifier {
+    let text: String
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) { content.navigationSubtitle(Text(verbatim: text)) } else { content }
     }
 }
