@@ -665,7 +665,7 @@ export const ja: Record<MessageKey, string> = {
   "auto.trigger.webhook": "webhook から",
   "auto.trigger.manual": "手動",
   "auto.copyUrl": "webhook アドレスをコピー",
-  "auto.newSecret": "新しい webhook シークレット",
+  "auto.newSecret": "webhook シークレットを再生成",
   "auto.secretTitle": "Webhook",
   "auto.secretHelp": "今すぐシークレットをコピーしてください。再表示はされません。アドレスは POST リクエストを受け付けます。",
   "auto.url": "アドレス",

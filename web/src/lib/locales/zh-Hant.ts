@@ -377,7 +377,7 @@ export const zhHant: Record<MessageKey, string> = {
   "projectBrowser.perThread": "每個對話各自一份",
   "projectBrowser.named": "命名設定檔",
   "projectBrowser.profileName": "設定檔名稱",
-  "projectBrowser.reset": "重設設定檔",
+  "projectBrowser.reset": "重置設定檔",
   "projectBrowser.resetHelp": "讓此專案的瀏覽器登出所有網站。",
   "projectBrowser.resetShared": "讓使用設定檔 {name} 的所有專案登出所有網站。",
   "projectBrowser.thisProject": "此專案的設定檔",

@@ -372,7 +372,7 @@ export const ko: Record<MessageKey, string> = {
   "hostAbout.lastKnown": "마지막으로 알려진 시스템",
   "hostAbout.lastSeen": "마지막 접속 {when}",
   "hostAbout.neverConnected": "연결된 적 없음",
-  "hostAbout.usedThen": "사용(당시)",
+  "hostAbout.usedThen": "사용됨(당시 기준)",
   "projectBrowser.flagsHelp": "한 줄에 하나씩, --proxy-server=http://127.0.0.1:8080처럼 적습니다. 호스트의 같은 이름 플래그 대신 쓰입니다.",
   "projectBrowser.profile": "프로필",
   "projectBrowser.profileHelp": "이 프로젝트의 스레드가 어떤 로그인을 쓸지 정합니다. 이름 붙은 프로필은 같은 이름을 고른 모든 프로젝트가 함께 씁니다.",
