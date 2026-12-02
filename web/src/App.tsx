@@ -742,7 +742,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         canRename={hostSettings ? mayRemove(hostSettings.host) : false}
         onHostChanged={refreshHosts}
         section={hostSettings?.section}
-        onSection={(section) => setHostSettings((now) => now && { ...now, section })}
+        // Moving between sections drops toUpdate, so coming back to About does not jump to its update rows again.
+        onSection={(section) => setHostSettings((now) => now && { ...now, section, toUpdate: false })}
         onClose={() => setHostSettings(undefined)}
         onModulesChanged={refreshModules}
         onUpdateCheck={() => setUpdateAsk((n) => n + 1)}
