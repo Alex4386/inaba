@@ -72,17 +72,36 @@ This one also prints the one-time link when it starts for the first time.
 
 ### Then, on machines you code on
 
+macOS and Linux:
+
 ```sh
 curl -fsSL https://inaba.example.com/install.sh | sh
 ```
 
-That's your server handing out the install script, already pointed at itself. It grabs the latest release from GitHub (the latest prerelease if your server runs one or no release is out yet, or `--pre-release` after `sh -s --` if you're brave; `--release` holds out for a real one), checks it against the release's `SHA256SUMS`, signs the machine in (click the link it prints, approve it in the browser) and keeps the host running in the background. On a Mac it installs Inaba.app instead and opens it (`--cli` if you'd rather have the command line one). Run it again to update. Windows? Read on.
+Windows (PowerShell):
 
-Don't trust your own server? Same script, straight from GitHub:
+```powershell
+irm https://inaba.example.com/install.ps1 | iex
+```
+
+It installs the latest release from GitHub, signs the machine in to your server and keeps the host running; on a Mac it installs Inaba.app. Run it again to update.
+
+<details>
+<summary>Want a pre-release or another channel?</summary>
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | INABA_SERVER=https://inaba.example.com sh
+curl -fsSL https://inaba.example.com/install.sh | sh -s -- --pre-release   # newest pre-release
+curl -fsSL https://inaba.example.com/install.sh | sh -s -- --release       # real releases only, no pre-release fallback
+curl -fsSL https://inaba.example.com/install.sh | sh -s -- --cli           # Mac, command line only, no app
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | INABA_SERVER=https://inaba.example.com sh   # straight from GitHub
 ```
+
+```powershell
+$env:INABA_CHANNEL = 'pre-release'; irm https://inaba.example.com/install.ps1 | iex   # or 'release'
+$env:INABA_SERVER = 'https://inaba.example.com'; irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex   # straight from GitHub
+```
+
+</details>
 
 <details>
 <summary>Or do it by hand</summary>
