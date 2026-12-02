@@ -86,6 +86,42 @@ func TestRegisterDeviceMovesOwner(t *testing.T) {
 	}
 }
 
+// The app brings a new relay handle each time it registers; with the same key it is the same device, and
+// copies of it an older server kept are dropped.
+func TestAnAppIsOneDeviceWhateverHandleItBrings(t *testing.T) {
+	s := openTest(t)
+	for _, h := range []string{"h1", "h2", "h3"} {
+		// As an older server kept them: one row for each handle.
+		if err := s.db.Create(&PushDevice{ID: newID(), UserID: "ann", Platform: "apns", Endpoint: h, P256dh: "key"}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	other := &PushDevice{UserID: "ann", Platform: "apns", Endpoint: "x1", P256dh: "other"}
+	if err := s.RegisterDevice(other); err != nil {
+		t.Fatal(err)
+	}
+	d := &PushDevice{UserID: "ann", Platform: "apns", Endpoint: "h4", P256dh: "key", Label: "iPhone"}
+	if err := s.RegisterDevice(d); err != nil {
+		t.Fatal(err)
+	}
+	ds, _ := s.Devices("ann")
+	if len(ds) != 2 {
+		t.Fatalf("devices: %+v", ds)
+	}
+	for _, x := range ds {
+		if x.P256dh == "key" && (x.ID != d.ID || x.Endpoint != "h4") {
+			t.Fatalf("the install's device: %+v", x)
+		}
+	}
+	again := &PushDevice{UserID: "ann", Platform: "apns", Endpoint: "h5", P256dh: "key"}
+	if err := s.RegisterDevice(again); err != nil || again.ID != d.ID {
+		t.Fatalf("again: %v, %s vs %s", err, again.ID, d.ID)
+	}
+	if ds, _ := s.Devices("ann"); len(ds) != 2 {
+		t.Fatalf("after a new handle: %+v", ds)
+	}
+}
+
 // A snooze that woke is not listed, and housekeeping drops it; removing a member or host drops theirs.
 func TestSnoozeExpiryAndCascades(t *testing.T) {
 	// Wake times come in as UTC from the API while queries use the local zone; SQLite compares

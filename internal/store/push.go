@@ -134,11 +134,26 @@ func (s *Store) PushSigningKey() (ed25519.PrivateKey, error) {
 func (s *Store) RegisterDevice(d *PushDevice) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		old, err := first[PushDevice](tx.Where("endpoint = ?", d.Endpoint))
+		// An app's relay handle is new each time it registers; its key, made once on the device, stays. So the
+		// same install is one device whatever handle it brings, and copies an older server kept for it go.
+		byKey := d.Platform != "web" && d.P256dh != ""
+		if errors.Is(err, ErrNotFound) && byKey {
+			old, err = first[PushDevice](tx.Where("platform = ? AND p256dh = ?", d.Platform, d.P256dh))
+		}
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
+		keep := ""
+		if old != nil {
+			keep = old.ID
+		}
+		if byKey {
+			if err := tx.Where("platform = ? AND p256dh = ? AND id <> ?", d.Platform, d.P256dh, keep).Delete(&PushDevice{}).Error; err != nil {
+				return err
+			}
+		}
 		var n int64
-		if err := tx.Model(&PushDevice{}).Where("user_id = ? AND endpoint <> ?", d.UserID, d.Endpoint).Count(&n).Error; err != nil {
+		if err := tx.Model(&PushDevice{}).Where("user_id = ? AND id <> ?", d.UserID, keep).Count(&n).Error; err != nil {
 			return err
 		}
 		if n >= MaxDevices {
@@ -149,7 +164,7 @@ func (s *Store) RegisterDevice(d *PushDevice) error {
 			return tx.Create(d).Error
 		}
 		d.ID, d.CreatedAt, d.LastUsedAt = old.ID, old.CreatedAt, old.LastUsedAt
-		return tx.Model(old).Select("user_id", "token_id", "platform", "p256dh", "auth", "label", "relay").Updates(d).Error
+		return tx.Model(old).Select("user_id", "token_id", "platform", "endpoint", "p256dh", "auth", "label", "relay").Updates(d).Error
 	})
 }
 
