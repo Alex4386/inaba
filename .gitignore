@@ -26,6 +26,7 @@
 *.tsbuildinfo
 .DS_Store
 .claude/settings.local.json
+.claude/worktrees/
 # Downloaded by scripts/expand-banner.sh.
 /docs/fonts/
 /scripts/expand-banner/node_modules/
