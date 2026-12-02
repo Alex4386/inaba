@@ -49,8 +49,8 @@ func TestUpdateCheck(t *testing.T) {
 	if _, err := h.SetUpdateCheck(context.Background(), &inabav1.UpdateCheck{EveryHours: 24}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("set without the restart permission: %v", err)
 	}
-	if c, err := h.SetUpdateCheck(ctx, &inabav1.UpdateCheck{EveryHours: 24}); err != nil || c.EveryHours != 24 {
-		t.Fatalf("setting it: %v %v", c, err)
+	if c, err := h.SetUpdateCheck(ctx, &inabav1.UpdateCheck{EveryHours: 24}); err != nil || c.EveryHours != 24 || c.Latest != v1 || !c.Tell {
+		t.Fatalf("turning it on did not check at once: %v %v", c, err)
 	}
 	h.checkForUpdate(t0)
 	if c, _ := h.GetUpdateCheck(ctx, &inabav1.GetUpdateCheckRequest{}); c.Latest != v1 || !c.Available || !c.CheckedAt.AsTime().Equal(t0) {

@@ -142,6 +142,9 @@ func (h *Host) SetUpdateCheck(ctx context.Context, req *inabav1.UpdateCheck) (*i
 	if err := h.saveSetting(updateHoursKey, strconv.FormatUint(uint64(req.EveryHours), 10)); err != nil {
 		return nil, err
 	}
+	// Turned on, or due sooner, it checks now rather than at the loop's next tick an hour off,
+	// and before answering, so the caller's next ask already hears what it found.
+	h.checkForUpdate(time.Now())
 	return h.updateCheck(ctx), nil
 }
 
