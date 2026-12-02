@@ -18,6 +18,7 @@ extension Inaba_V1_WorkflowAgent {
 /// The agents a background workflow spawned: one folded line saying how many and how far along, opened to a
 /// line per agent; each agent's own conversation opens in a sheet.
 struct WorkflowAgentsRow: View {
+    @Environment(Conversation.self) private var conversation
     let toolCallID: String
     let agents: [Inaba_V1_WorkflowAgent]
     @State private var open = false
@@ -56,7 +57,7 @@ struct WorkflowAgentsRow: View {
         .padding(10)
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.quaternary))
         .sheet(item: Binding(get: { shown.flatMap { id in agents.first { $0.id == id } }.map(AgentRef.init) }, set: { shown = $0?.agent.id })) { ref in
-            AgentTranscript(toolCallID: toolCallID, agent: agents.first { $0.id == ref.agent.id } ?? ref.agent)
+            AgentTranscript(toolCallID: toolCallID, agent: agents.first { $0.id == ref.agent.id } ?? ref.agent).environment(conversation)
         }
     }
 
@@ -206,7 +207,7 @@ struct RunningAgentsSection: View {
             }
             .sheet(item: Binding(get: { shown.flatMap { s in running.first { $0.0 == s.tool && $0.1.id == s.agent } }.map { RunningRef(tool: $0.0, agent: $0.1) } },
                                  set: { shown = $0.map { ($0.tool, $0.agent.id) } })) { ref in
-                AgentTranscript(toolCallID: ref.tool, agent: ref.agent)
+                AgentTranscript(toolCallID: ref.tool, agent: ref.agent).environment(conversation)
             }
         }
     }

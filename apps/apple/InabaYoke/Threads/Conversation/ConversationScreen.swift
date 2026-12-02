@@ -105,9 +105,9 @@ struct ConversationScreen: View {
             } message: {
                 Text("The agent restarts on the same conversation. Anything only its current process holds, such as MCP servers started during this session, is lost. Chat controls stay off until you switch back.")
             }
-            .sheet(isPresented: $settings) { ThreadSettingsView() }
+            .sheet(isPresented: $settings) { ThreadSettingsView().environment(conversation) }
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
-            .sheet(isPresented: $conversation.showingOptions) { OptionsSheet() }
+            .sheet(isPresented: $conversation.showingOptions) { OptionsSheet().environment(conversation) }
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
             .problemAlert(conversation)
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,
@@ -323,6 +323,9 @@ struct ConversationScreen: View {
                 }
         }
         .problemAlert(conversation)
+        // Given, not inherited, as with the sheets above: on the Mac the inspector column is hosted apart from the
+        // screen, and a redraw there must not depend on the environment reaching it.
+        .environment(conversation)
     }
 
     @ViewBuilder private var panelContent: some View {

@@ -34,7 +34,7 @@ struct QueueSection: View {
             .glass(in: .rect(cornerRadius: 16))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Queued messages"))
-            .sheet(item: $editing) { QueueEditSheet(queued: $0.queued) }
+            .sheet(item: $editing) { QueueEditSheet(queued: $0.queued).environment(conversation) }
         }
     }
 
