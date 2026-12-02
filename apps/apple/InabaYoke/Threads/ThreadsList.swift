@@ -7,6 +7,8 @@ import SwiftUI
 /// messages in them, and projects.
 struct ThreadsList: View {
     @Environment(\.scenePhase) private var scenePhase
+    /// Handed to this list's sheets: on the Mac they do not inherit it from here, and opening one crashed the app.
+    @Environment(Session.self) private var session
     let host: Inaba_V1_Host
     let workspace: HostWorkspace
     @Binding var selectedID: String
@@ -88,6 +90,7 @@ struct ThreadsList: View {
                 selectedID = t.id
                 Task { await workspace.refresh() }
             }
+            .environment(session)
         }
         .sheet(isPresented: $addingProject, onDismiss: openNext) {
             AddProjectView(host: host) { p in
@@ -95,6 +98,7 @@ struct ThreadsList: View {
                 addingProject = false
                 Task { await workspace.refresh() }
             }
+            .environment(session)
         }
         .sheet(isPresented: $allProjects, onDismiss: openNext) {
             ProjectsView(host: host, workspace: workspace, onOpen: { id in
@@ -104,10 +108,13 @@ struct ThreadsList: View {
                 next = Compose(projectID: id)
                 allProjects = false
             }, path: projectsPath)
+            .environment(session)
         }
-        .sheet(isPresented: $hostSettings) { SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) } }
+        .sheet(isPresented: $hostSettings) {
+            SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
+        }
         .sheet(isPresented: Binding(get: { projectSettings != nil }, set: { if !$0 { projectSettings = nil } })) {
-            if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) } }
+            if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) }.environment(session) }
         }
         .navigationDestination(item: $openTerminal) { t in
             if let terminals { HostTerminalScreen(terminals: terminals, terminal: t) }
