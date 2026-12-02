@@ -6545,7 +6545,8 @@ type NotificationChannel struct {
 	//	*NotificationChannel_Telegram
 	Config isNotificationChannel_Config `protobuf_oneof:"config"`
 	// Which events to send: turn.ended (a turn finished), turn.failed (it ended in an
-	// error), input.needed (the agent waits for an answer). Empty for all of them.
+	// error), input.needed (the agent waits for an answer), agent.notified (the agent sent a
+	// notification, such as a progress report). Empty for all of them, and any added later.
 	Events []string `protobuf:"bytes,9,rep,name=events,proto3" json:"events,omitempty"`
 	// Only for threads automations started.
 	AutomationsOnly bool `protobuf:"varint,10,opt,name=automations_only,json=automationsOnly,proto3" json:"automations_only,omitempty"`

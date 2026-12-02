@@ -14,4 +14,4 @@ const (
 
 // ChannelEvents are the events a notification channel can be sent, in the order they are offered.
 // A channel that names none is sent them all, and any added later.
-var ChannelEvents = []string{EventTurnEnded, EventTurnFailed, EventInputNeeded}
+var ChannelEvents = []string{EventTurnEnded, EventTurnFailed, EventInputNeeded, EventAgentNotified}

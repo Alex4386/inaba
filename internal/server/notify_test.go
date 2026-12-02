@@ -95,6 +95,11 @@ func TestFanOut(t *testing.T) {
 	if got := f.take(); !slices.Equal(got, []string{bob.ID + ":Finished"}) {
 		t.Fatalf("ann snoozed: %v", got)
 	}
+	// What the agent says waits like a finished turn: it is no question.
+	s.fanOut(h.ID, &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ProjectId: "p1", Message: "half done"})
+	if got := f.take(); !slices.Equal(got, []string{bob.ID + ":half done"}) {
+		t.Fatalf("agent's note, ann snoozed: %v", got)
+	}
 	s.fanOut(h.ID, &inabav1.Alert{Event: "input.needed", ThreadId: "t1", ProjectId: "p1"})
 	want = []string{ann.ID + ":Needs your input", bob.ID + ":Needs your input"}
 	slices.Sort(want)
@@ -250,6 +255,17 @@ func TestAlertTags(t *testing.T) {
 	if again := alertMessage("h", &inabav1.Alert{Event: "input.needed", ThreadId: "t1"}); again.Tag != q.Tag {
 		t.Fatal("a newer question on the thread should replace the older one")
 	}
+	// What the agent says has its own tag, heads it with its title or else the thread's, and does not stay on screen.
+	note := alertMessage("h", &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ProjectName: "p", ThreadTitle: "work", Title: "Build", Message: "half done", Automation: true})
+	if note.Tag == q.Tag || note.Tag == done.Tag || note.High || note.Title != "p · Build" || note.Body != "Automation · half done" {
+		t.Fatalf("agent's note: %+v", note)
+	}
+	if untitled := alertMessage("h", &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ThreadTitle: "work", Message: "x"}); untitled.Title != "work" {
+		t.Fatalf("untitled note: %+v", untitled)
+	}
+	if done := alertMessage("h", &inabav1.Alert{Event: "turn.ended", ThreadTitle: "work", Title: "stray"}); done.Title != "work" {
+		t.Fatalf("only the agent's note takes its title: %+v", done)
+	}
 }
 
 func TestChannels(t *testing.T) {
@@ -328,6 +344,11 @@ func TestChannels(t *testing.T) {
 	s.fanOut(h.ID, &inabav1.Alert{Event: "input.needed", ThreadId: "t1", ProjectId: "p1", Automation: true})
 	if got := take(); !slices.Equal(got, []string{"/all:input.needed"}) {
 		t.Fatalf("events filter: %v", got)
+	}
+	// A channel that names no events gets the agent's notes too; one that names others does not.
+	s.fanOut(h.ID, &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ProjectId: "p1", Automation: true, Message: "half done"})
+	if got := take(); !slices.Equal(got, []string{"/all:agent.notified"}) {
+		t.Fatalf("agent's note: %v", got)
 	}
 
 	// A snooze mutes finished turns on channels too, but not questions.

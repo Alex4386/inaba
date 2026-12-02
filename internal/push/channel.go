@@ -140,6 +140,12 @@ func webhook(ctx context.Context, c *store.Channel, e Event) (*http.Request, err
 	if al.Error != "" {
 		body["error"] = al.Error
 	}
+	if al.Title != "" {
+		body["title"] = al.Title
+	}
+	if al.Message != "" {
+		body["message"] = al.Message
+	}
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, err

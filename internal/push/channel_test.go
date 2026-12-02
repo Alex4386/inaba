@@ -73,7 +73,7 @@ func TestWebhookSignature(t *testing.T) {
 	cs := NewChannels(true)
 	cs.retryDelays = []time.Duration{0, 0, 0}
 	c := &store.Channel{Kind: "webhook", URL: srv.URL, Secret: "s3cret"}
-	status, err := cs.Send(c, Event{HostID: "h", Alert: &inabav1.Alert{Event: "turn.failed", ThreadId: "t1", Error: "boom", Automation: true}, Delivery: "d1"})
+	status, err := cs.Send(c, Event{HostID: "h", Alert: &inabav1.Alert{Event: "turn.failed", ThreadId: "t1", Error: "boom", Automation: true, Message: "said", Title: "head"}, Delivery: "d1"})
 	if err != nil || status != 200 || tries != 2 {
 		t.Fatalf("status %d, tries %d: %v", status, tries, err)
 	}
@@ -83,13 +83,13 @@ func TestWebhookSignature(t *testing.T) {
 		t.Fatalf("headers: %v", got)
 	}
 	var payload struct {
-		Event, Error string
-		Thread       struct {
+		Event, Error, Message, Title string
+		Thread                       struct {
 			ID         string `json:"id"`
 			Automation bool
 		}
 	}
-	if err := json.Unmarshal(body, &payload); err != nil || payload.Event != "turn.failed" || payload.Error != "boom" || payload.Thread.ID != "t1" || !payload.Thread.Automation {
+	if err := json.Unmarshal(body, &payload); err != nil || payload.Event != "turn.failed" || payload.Error != "boom" || payload.Message != "said" || payload.Title != "head" || payload.Thread.ID != "t1" || !payload.Thread.Automation {
 		t.Fatalf("payload %s: %v", body, err)
 	}
 }

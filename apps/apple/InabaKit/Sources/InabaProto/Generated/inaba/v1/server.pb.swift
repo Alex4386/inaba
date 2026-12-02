@@ -2386,7 +2386,8 @@ public struct Inaba_V1_NotificationChannel: Sendable {
   }
 
   /// Which events to send: turn.ended (a turn finished), turn.failed (it ended in an
-  /// error), input.needed (the agent waits for an answer). Empty for all of them.
+  /// error), input.needed (the agent waits for an answer), agent.notified (the agent sent a
+  /// notification, such as a progress report). Empty for all of them, and any added later.
   public var events: [String] = []
 
   /// Only for threads automations started.

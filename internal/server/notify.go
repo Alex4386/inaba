@@ -158,7 +158,7 @@ func (s *Server) watchAlerts(hostID string, l *link) {
 
 // followAlerts pushes the alerts of one stream from the host, until it ends.
 func (s *Server) followAlerts(ctx context.Context, hostID string, client inabav1connect.AlertServiceClient) error {
-	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{})
+	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventAgentNotified}})
 	if err != nil {
 		return err
 	}
@@ -297,6 +297,9 @@ func (s *Server) snoozed(userID, hostID string, al *inabav1.Alert) bool {
 // shortcut: the text is English, made here; send the event and let the service worker word it when a second language matters.
 func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 	title := al.ThreadTitle
+	if al.Event == rules.EventAgentNotified && al.Title != "" {
+		title = al.Title
+	}
 	if title == "" {
 		title = "Thread"
 	}
@@ -312,6 +315,8 @@ func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 		m.Body, m.High = "Needs your input", true
 	case rules.EventTurnFailed:
 		m.Body = "Failed: " + al.Error
+	case rules.EventAgentNotified:
+		m.Body = al.Message
 	default:
 		m.Body = "Finished"
 	}
