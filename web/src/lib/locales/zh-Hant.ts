@@ -579,6 +579,7 @@ export const zhHant: Record<MessageKey, string> = {
   "notify.event.turn.ended": "輪次結束時",
   "notify.event.turn.failed": "輪次失敗時",
   "notify.event.input.needed": "代理程式等待回覆時",
+  "notify.event.agent.notified": "代理程式傳送通知時",
   "notify.allEvents": "所有事件",
   "notify.automationsOnly": "僅限自動化啟動的對話",
   "notify.test": "測試",

@@ -579,6 +579,7 @@ export const ja: Record<MessageKey, string> = {
   "notify.event.turn.ended": "ターンが終了した",
   "notify.event.turn.failed": "ターンが失敗した",
   "notify.event.input.needed": "エージェントが回答を待っている",
+  "notify.event.agent.notified": "エージェントが通知を送信した",
   "notify.allEvents": "すべてのイベント",
   "notify.automationsOnly": "オートメーションが開始したスレッドのみ",
   "notify.test": "テスト",

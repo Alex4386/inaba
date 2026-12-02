@@ -579,6 +579,7 @@ export const zhHans: Record<MessageKey, string> = {
   "notify.event.turn.ended": "轮次已完成",
   "notify.event.turn.failed": "轮次失败",
   "notify.event.input.needed": "智能体在等待回复",
+  "notify.event.agent.notified": "智能体发送了通知",
   "notify.allEvents": "所有事件",
   "notify.automationsOnly": "仅限自动化启动的对话",
   "notify.test": "测试",

@@ -583,6 +583,7 @@ export const ko: Record<MessageKey, string> = {
   "notify.event.turn.ended": "턴이 끝났을 때",
   "notify.event.turn.failed": "턴이 실패했을 때",
   "notify.event.input.needed": "에이전트가 응답을 기다릴 때",
+  "notify.event.agent.notified": "에이전트가 알림을 보낼 때",
   "notify.allEvents": "모든 이벤트",
   "notify.automationsOnly": "자동화가 시작한 스레드만",
   "notify.test": "테스트",

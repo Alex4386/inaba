@@ -46,7 +46,7 @@ const kinds: Record<Kind, { icon: LucideIcon; fields: { name: string; type: "url
     ],
   },
 };
-const events = ["turn.ended", "turn.failed", "input.needed"] as const;
+const events = ["turn.ended", "turn.failed", "input.needed", "agent.notified"] as const;
 
 type ChannelInit = MessageInitShape<typeof NotificationChannelSchema>;
 
@@ -199,7 +199,7 @@ function ChannelDialog({ open, onClose, onCreate }: { open: boolean; onClose: ()
     setBusy(true);
     try {
       const value = Object.fromEntries(kinds[kind].fields.map((f) => [f.name, (fields[f.name] ?? "").trim()]));
-      // All three is the same as none named, which also takes events added later.
+      // All of them is the same as none named, which also takes events added later.
       await onCreate({ label, config: { case: kind, value } as ChannelInit["config"], events: chosen.length === events.length ? [] : chosen, automationsOnly });
       onClose();
     } catch (e) {

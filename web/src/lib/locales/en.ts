@@ -581,6 +581,7 @@ export const en = {
   "notify.event.turn.ended": "A turn finished",
   "notify.event.turn.failed": "A turn failed",
   "notify.event.input.needed": "The agent waits for an answer",
+  "notify.event.agent.notified": "The agent sends a notification",
   "notify.allEvents": "All events",
   "notify.automationsOnly": "Only threads automations started",
   "notify.test": "Test",
