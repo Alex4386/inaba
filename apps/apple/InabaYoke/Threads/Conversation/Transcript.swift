@@ -74,10 +74,12 @@ struct Transcript: View {
         .scrollDismissesKeyboard(.interactively)
         // Placing the reader while they scroll would fight them.
         .onScrollPhaseChange { _, phase in scrolling = phase.isScrolling }
+        // The visible rect runs under the bars at either end, so what is seen of the conversation is that less the
+        // insets the bars and keyboard put there.
         .onScrollGeometryChange(for: Geometry.self) { g in
-            Geometry(height: g.contentSize.height, seen: g.containerSize.height - g.contentInsets.bottom,
-                     fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom,
-                     fromTop: g.contentOffset.y + g.contentInsets.top)
+            let v = g.visibleRect, i = g.contentInsets
+            return Geometry(height: g.contentSize.height, seen: v.height - i.top - i.bottom,
+                            fromBottom: g.contentSize.height - (v.maxY - i.bottom), fromTop: v.minY + i.top)
         } action: { _, g in
             top = g.fromTop < 300
             // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
