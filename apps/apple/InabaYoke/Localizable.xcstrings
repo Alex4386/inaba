@@ -4359,34 +4359,6 @@
         }
       }
     },
-    "Back": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "戻る"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "뒤로"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回"
-          }
-        }
-      }
-    },
     "Back from the terminal.": {
       "localizations": {
         "ja": {
@@ -11835,34 +11807,6 @@
         }
       }
     },
-    "Inspector": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インスペクタ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인스펙터"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查器"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "檢閱器"
-          }
-        }
-      }
-    },
     "Invite": {
       "localizations": {
         "ja": {
@@ -13011,34 +12955,6 @@
         }
       }
     },
-    "Leave Without Saving": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存せずに閉じる"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "저장하지 않고 나가기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不保存并离开"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不儲存並離開"
-          }
-        }
-      }
-    },
     "Leave the title empty to take the title and description from the commits.": {
       "localizations": {
         "ja": {
@@ -13063,34 +12979,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "留空標題則從提交中取得標題和描述。"
-          }
-        }
-      }
-    },
-    "Leave this file without saving your changes?": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "変更を保存せずにこのファイルを閉じますか?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "변경 사항을 저장하지 않고 이 파일을 나갈까요?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不保存更改并离开此文件吗？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不儲存變更並離開此檔案嗎？"
           }
         }
       }
