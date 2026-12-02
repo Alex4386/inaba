@@ -98,8 +98,10 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 			// Cut short by a restart and going on by itself; it has not finished.
 			return nil
 		}
-	case te.Event.GetPermissionRequest() != nil, te.Event.GetFormRequest() != nil:
-		al.Event = rules.EventInputNeeded
+	case te.Event.GetPermissionRequest() != nil:
+		al.Event, al.Message = rules.EventInputNeeded, te.Event.GetPermissionRequest().Title
+	case te.Event.GetFormRequest() != nil:
+		al.Event, al.Message = rules.EventInputNeeded, te.Event.GetFormRequest().Message
 	case te.Event.GetNotice().GetNotified():
 		n := te.Event.GetNotice()
 		al.Event, al.Title, al.Message = rules.EventAgentNotified, n.Title, n.Description

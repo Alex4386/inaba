@@ -9810,7 +9810,7 @@ type Alert struct {
 	// Why the turn failed, for turn.failed.
 	Error string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=at,proto3" json:"at,omitempty"`
-	// What the agent said, for agent.notified.
+	// What the agent said, for agent.notified, or the question asked, for input.needed; may be empty.
 	Message string `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
 	// The title the agent gave what it said, for agent.notified; may be empty.
 	Title         string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`

@@ -84,7 +84,10 @@ func TestAlertFor(t *testing.T) {
 		event                *inabav1.Event
 		want, message, title string
 	}{
-		{&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{Title: "Run make"}}}, "input.needed", "", ""},
+		// Tool permissions, plan approval included, and questions and pages to open, which come as forms.
+		{&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{Title: "Run make"}}}, "input.needed", "Run make", ""},
+		{&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{Message: "Which one?"}}}, "input.needed", "Which one?", ""},
+		{&inabav1.Event{Payload: &inabav1.Event_FormRequest{FormRequest: &inabav1.FormRequest{Message: "Sign in", Url: "https://example.com"}}}, "input.needed", "Sign in", ""},
 		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{Error: "boom"}}}, "turn.failed", "", ""},
 		{&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "cancelled"}}}, "", "", ""},
 		{notice(&inabav1.Notice{Title: "Limit soon"}), "", "", ""},

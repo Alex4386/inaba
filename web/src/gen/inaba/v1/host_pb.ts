@@ -5184,7 +5184,7 @@ export type Alert = Message<"inaba.v1.Alert"> & {
   at?: Timestamp;
 
   /**
-   * What the agent said, for agent.notified.
+   * What the agent said, for agent.notified, or the question asked, for input.needed; may be empty.
    *
    * @generated from field: string message = 9;
    */
