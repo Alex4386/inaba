@@ -230,6 +230,8 @@ struct GeneralSettings: View {
                     Text("Folder")
                     Text(host.dataDir.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                 }
+                // What leaves this Mac, and for whom: GitHub sees the address an update check comes from.
+                Link("Privacy Policy", destination: URL(string: "https://github.com/Alex4386/inaba/blob/main/docs/CLIENT-PRIVACY.md")!)
             }
         }
         .formStyle(.grouped)

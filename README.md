@@ -93,6 +93,8 @@ Don't know how to set up systemd? `inaba ezmode install` runs the host in the ba
 
 New build out? `inaba update` swaps itself for it (`--channel=pre-release`, or `--channel=nightly` with the [gh CLI](https://cli.github.com) signed in) and restarts the host. It asks first; `-y` doesn't, for your cron job. Running the Mac app? It swaps the whole `Inaba.app`. In a container? Pull the new image instead. Edited the config by hand? `inaba restart`. Own the host? Both are on its About page too, channel picker included.
 
+Updates come from GitHub, which sees the address they're asked from. What the client sends where is in its [privacy policy](./docs/CLIENT-PRIVACY.md).
+
 ## Apps
 
 The web UI works on a phone. When that stops being enough, there's **Inaba Yoke**: inaba as an app on iPhone, iPad and Mac. See [docs/YOKE.md](./docs/YOKE.md).
