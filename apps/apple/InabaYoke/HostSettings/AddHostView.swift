@@ -10,11 +10,12 @@ struct AddHostView: View {
     var body: some View {
         Form {
             Section {
-                CommandRow(command: "curl -fsSL \(session.inaba?.server.absoluteString ?? "")/install.sh | sh")
+                CommandRow(command: "curl -fsSL \(server)/install.sh | sh", label: Text("macOS and Linux"))
+                CommandRow(command: "irm \(server)/install.ps1 | iex", label: Text(verbatim: "Windows"))
             } header: {
                 Text("Run This on That Machine")
             } footer: {
-                Text("Linux or macOS. It installs inaba and signs it in: approve the link it prints, and it runs in the background from then on. On a Mac it installs the Inaba app, which walks you through. Run it again to update.")
+                Text("It installs inaba and signs it in: approve the link it prints, and it runs in the background from then on. On a Mac it installs the Inaba app, which walks you through. Run it again to update.")
             }
             Section {
                 NavigationLink {
@@ -23,7 +24,7 @@ struct AddHostView: View {
                     Label("Set Up by Hand", systemImage: "list.number")
                 }
             } footer: {
-                Text("For Windows, or to do it step by step.")
+                Text("To do it step by step.")
             }
             Section {
                 NavigationLink {
@@ -37,6 +38,8 @@ struct AddHostView: View {
         }
         .navigationTitle("Add a Host")
     }
+
+    private var server: String { session.inaba?.server.absoluteString ?? "" }
 }
 
 /// Adding a host step by step, where the install script does not go, and approving the machine from here.
@@ -90,13 +93,17 @@ private struct ManualSetupView: View {
     }
 }
 
-/// A command to run on the machine, to copy or send there.
+/// A command to run on the machine, to copy or send there, under the label of the systems it is for.
 private struct CommandRow: View {
     let command: String
+    var label: Text?
 
     var body: some View {
         HStack {
-            Text(verbatim: command).font(.callout.monospaced()).textSelection(.enabled)
+            VStack(alignment: .leading, spacing: 2) {
+                if let label { label.font(.caption).foregroundStyle(.secondary) }
+                Text(verbatim: command).font(.callout.monospaced()).textSelection(.enabled)
+            }
             Spacer()
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = command }
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
