@@ -27,6 +27,9 @@ struct YokeApp: App {
                 await Pusher.shared.update(for: session.inaba)
             }
         }
-        .commands { YokeCommands() }
+        .commands {
+            YokeCommands()
+            InspectorCommands()
+        }
     }
 }

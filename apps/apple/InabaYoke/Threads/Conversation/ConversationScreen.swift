@@ -93,7 +93,8 @@ struct ConversationScreen: View {
             .modifier(FindField(conversation: conversation, finding: $finding, enabled: conversation.thread.mode != .terminal))
             // A column beside the conversation where there is room; on iPhone a sheet of its own, as the inspector's
             // sheet there hangs its toolbar on the screen behind it, leaving the panel with no bar and no Done.
-            .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { if !$0 { panel = nil } })) {
+            // Shown too by the system's View › Show Inspector (⌥⌘I), which opens the thread's info.
+            .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { panel = $0 ? panel ?? .info : nil })) {
                 panelStack.inspectorColumnWidth(min: 320, ideal: 440)
             }
             .sheet(isPresented: Binding(get: { panel != nil && sizeClass == .compact }, set: { if !$0 { panel = nil } })) {
@@ -215,7 +216,7 @@ struct ConversationScreen: View {
                 Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
             }
             if sizeClass != .compact, parent == nil {
-                Button("Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
+                Button(panel == nil ? "Show Inspector" : "Hide Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
             }
             Menu {
                 ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
