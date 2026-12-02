@@ -542,7 +542,8 @@ struct UsageMeter: View {
                 }
                 .font(.callout)
                 .padding()
-                .presentationCompactAdaptation(.popover)
+                // A sheet where the width is compact, as the system adapts a popover there.
+                .presentationDetents([.medium])
             }
         }
     }
