@@ -27,6 +27,7 @@ export function HostSettingsDialog({
   canRename,
   onHostChanged,
   onModulesChanged,
+  onUpdateCheck,
   onOpenThread,
 }: {
   host?: Host;
@@ -46,6 +47,8 @@ export function HostSettingsDialog({
   onHostChanged: () => void;
   /** A module was turned on or off. */
   onModulesChanged: () => void;
+  /** Its automatic update check was set. */
+  onUpdateCheck: () => void;
   /** A thread on this host was picked, such as from Usage. */
   onOpenThread: (id: string) => void;
 }) {
@@ -88,7 +91,7 @@ export function HostSettingsDialog({
     >
       {(current) =>
         !host ? null : current === "about" ? (
-          <HostAbout key={host.id} host={host} connection={connection} canRename={canRename} canRestart={canRename} toUpdate={toUpdate} onChanged={onHostChanged} />
+          <HostAbout key={host.id} host={host} connection={connection} canRename={canRename} canRestart={canRename} toUpdate={toUpdate} onChanged={onHostChanged} onUpdateCheck={onUpdateCheck} />
         ) : current === "sharing" ? (
           <HostSharing key={host.id} host={host} />
         ) : !host.online ? (

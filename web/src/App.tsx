@@ -373,6 +373,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const automating = onAutomations;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
+  // Bumped when About sets the automatic update check, so the banner asks again at once rather than within the hour.
+  const [updateAsk, setUpdateAsk] = useState(0);
   const [hostSettings, setHostSettings] = useState<{ host: Host; section: HostSection; project?: string; toUpdate?: boolean }>();
   const [removingHost, setRemovingHost] = useState<Host>();
   const [settings, setSettings] = useState<SettingsSection>();
@@ -595,7 +597,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarResizeRail />
       </Sidebar>
       <SidebarInset className="min-h-0 min-w-0">
-        {host && <UpdateBanner host={host} onOpen={() => setHostSettings({ host, section: "about", toUpdate: true })} />}
+        {host && <UpdateBanner key={updateAsk} host={host} onOpen={() => setHostSettings({ host, section: "about", toUpdate: true })} />}
         {away && host && (
           <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
             <Spinner className="size-3.5" />
@@ -743,6 +745,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         onSection={(section) => setHostSettings((now) => now && { ...now, section })}
         onClose={() => setHostSettings(undefined)}
         onModulesChanged={refreshModules}
+        onUpdateCheck={() => setUpdateAsk((n) => n + 1)}
         onOpenThread={(id) => {
           const h = hostSettings?.host.id;
           setHostSettings(undefined);

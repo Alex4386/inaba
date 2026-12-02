@@ -151,6 +151,7 @@ export function HostAbout({
   canRestart,
   toUpdate,
   onChanged,
+  onUpdateCheck,
 }: {
   host: Host;
   connection?: "direct" | "relayed";
@@ -160,6 +161,8 @@ export function HostAbout({
   /** Opened to update it, as from the update banner: its software update rows are brought into view and focused. */
   toUpdate?: boolean;
   onChanged: () => void;
+  /** The automatic update check was set, and may have just found a build. */
+  onUpdateCheck?: () => void;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(host.name);
@@ -184,7 +187,10 @@ export function HostAbout({
   const pickAutoCheck = (every: string) =>
     onHost(host.id, SystemService)
       .setUpdateCheck({ everyHours: Number(every) })
-      .then((c) => setAutoCheck(String(c.everyHours)), showError);
+      .then((c) => {
+        setAutoCheck(String(c.everyHours));
+        onUpdateCheck?.();
+      }, showError);
   const pickChannel = (c: Channel) => {
     setChannel(c);
     setChecked(undefined);
