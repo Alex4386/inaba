@@ -373,7 +373,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   const automating = onAutomations;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
-  const [hostSettings, setHostSettings] = useState<{ host: Host; section: HostSection; project?: string }>();
+  const [hostSettings, setHostSettings] = useState<{ host: Host; section: HostSection; project?: string; toUpdate?: boolean }>();
   const [removingHost, setRemovingHost] = useState<Host>();
   const [settings, setSettings] = useState<SettingsSection>();
   const [palette, setPalette] = useState<PalettePage>();
@@ -595,7 +595,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         <SidebarResizeRail />
       </Sidebar>
       <SidebarInset className="min-h-0 min-w-0">
-        {host && <UpdateBanner host={host} onOpen={() => setHostSettings({ host, section: "about" })} />}
+        {host && <UpdateBanner host={host} onOpen={() => setHostSettings({ host, section: "about", toUpdate: true })} />}
         {away && host && (
           <div role="status" className="bg-warning/15 text-foreground flex h-8 shrink-0 items-center justify-center gap-2 border-b px-3 text-xs">
             <Spinner className="size-3.5" />
@@ -736,6 +736,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
         host={hostList?.find((h) => h.id === hostSettings?.host.id) ?? hostSettings?.host}
         connection={hostSettings?.host.id === host?.id && link ? (link.direct ? "direct" : "relayed") : undefined}
         project={hostSettings?.project}
+        toUpdate={hostSettings?.toUpdate}
         canRename={hostSettings ? mayRemove(hostSettings.host) : false}
         onHostChanged={refreshHosts}
         section={hostSettings?.section}

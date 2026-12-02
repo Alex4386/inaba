@@ -149,6 +149,7 @@ export function HostAbout({
   connection,
   canRename,
   canRestart,
+  toUpdate,
   onChanged,
 }: {
   host: Host;
@@ -156,6 +157,8 @@ export function HostAbout({
   canRename: boolean;
   /** Whether the caller may restart it: its owner or an administrator (the server's grantsOn). */
   canRestart: boolean;
+  /** Opened to update it, as from the update banner: its software update rows are brought into view and focused. */
+  toUpdate?: boolean;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
@@ -217,6 +220,13 @@ export function HostAbout({
       .restartHost({})
       .then(() => void toast.success(t("hostAbout.restarted", { name: host.name })), showError);
   const file = useRef<HTMLInputElement>(null);
+  const updateRows = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!toUpdate) return;
+    // A frame on, after the dialog has put focus on its first control as it opens. Focus scrolls them into view.
+    const f = requestAnimationFrame(() => updateRows.current?.focus());
+    return () => cancelAnimationFrame(f);
+  }, [toUpdate]);
   const [saving, setSaving] = useState<"name" | "look">();
   const update = (change: { name?: string; icon?: string; image?: string; ownerTakesSeats?: boolean }) => {
     setSaving(change.name ? "name" : "look");
@@ -330,51 +340,53 @@ export function HostAbout({
           <code className="text-muted-foreground text-xs">{host.id}</code>
         </Row>
         {canRestart && (
-          <Row title={t("hostAbout.upgrade")} description={t("hostAbout.upgradeHelp")}>
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex gap-2">
-                <Picker
-                  value={channel}
-                  onChange={pickChannel}
-                  label={t("hostAbout.channel")}
-                  className="w-36"
-                  options={channels.map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
-                />
-                {checked?.available ? (
-                  <Button type="button" disabled={!host.online || !!busy} onClick={() => setUpgrading(true)}>
-                    {busy === "upgrade" ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
-                    {t(busy === "upgrade" ? "hostAbout.upgrading" : "hostAbout.upgrade")}
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" disabled={!host.online || !!busy} onClick={() => (channel === "nightly" ? setAskGh(true) : check())}>
-                    {busy === "check" ? <Spinner data-icon="inline-start" /> : <SearchIcon data-icon="inline-start" />}
-                    {t(busy === "check" ? "hostAbout.checking" : "hostAbout.check")}
-                  </Button>
+          <div ref={updateRows} tabIndex={-1} role="group" aria-label={t("hostAbout.upgrade")} className="divide-y outline-none">
+            <Row title={t("hostAbout.upgrade")} description={t("hostAbout.upgradeHelp")}>
+              <div className="flex flex-col items-end gap-2">
+                <div className="flex gap-2">
+                  <Picker
+                    value={channel}
+                    onChange={pickChannel}
+                    label={t("hostAbout.channel")}
+                    className="w-36"
+                    options={channels.map((c) => ({ value: c, label: t(`hostAbout.channel.${c}`) }))}
+                  />
+                  {checked?.available ? (
+                    <Button type="button" disabled={!host.online || !!busy} onClick={() => setUpgrading(true)}>
+                      {busy === "upgrade" ? <Spinner data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
+                      {t(busy === "upgrade" ? "hostAbout.upgrading" : "hostAbout.upgrade")}
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="outline" disabled={!host.online || !!busy} onClick={() => (channel === "nightly" ? setAskGh(true) : check())}>
+                      {busy === "check" ? <Spinner data-icon="inline-start" /> : <SearchIcon data-icon="inline-start" />}
+                      {t(busy === "check" ? "hostAbout.checking" : "hostAbout.check")}
+                    </Button>
+                  )}
+                </div>
+                {checked && (
+                  <span className="text-muted-foreground text-xs" role="status">
+                    {checked.available
+                      ? checked.latest
+                        ? t("hostAbout.available", { version: checked.latest })
+                        : t("hostAbout.cannotCheck")
+                      : t("hostAbout.upToDate", { name: host.name, channel: t(`hostAbout.channel.${channel}`) })}
+                  </span>
                 )}
               </div>
-              {checked && (
-                <span className="text-muted-foreground text-xs" role="status">
-                  {checked.available
-                    ? checked.latest
-                      ? t("hostAbout.available", { version: checked.latest })
-                      : t("hostAbout.cannotCheck")
-                    : t("hostAbout.upToDate", { name: host.name, channel: t(`hostAbout.channel.${channel}`) })}
-                </span>
-              )}
-            </div>
-          </Row>
-        )}
-        {canRestart && autoCheck !== undefined && (
-          <Row title={t("hostAbout.autoCheck")} description={t("hostAbout.autoCheckHelp")}>
-            <Picker
-              value={autoCheck}
-              onChange={(every) => void pickAutoCheck(every)}
-              label={t("hostAbout.autoCheck")}
-              className="w-36"
-              disabled={!host.online}
-              options={checkEvery.map((h) => ({ value: h, label: t(`hostAbout.every.${h}`) }))}
-            />
-          </Row>
+            </Row>
+            {autoCheck !== undefined && (
+              <Row title={t("hostAbout.autoCheck")} description={t("hostAbout.autoCheckHelp")}>
+                <Picker
+                  value={autoCheck}
+                  onChange={(every) => void pickAutoCheck(every)}
+                  label={t("hostAbout.autoCheck")}
+                  className="w-36"
+                  disabled={!host.online}
+                  options={checkEvery.map((h) => ({ value: h, label: t(`hostAbout.every.${h}`) }))}
+                />
+              </Row>
+            )}
+          </div>
         )}
         {canRestart && (
           <Row title={t("hostAbout.restart")} description={t("hostAbout.restartHelp")}>

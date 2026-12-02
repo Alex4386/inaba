@@ -23,6 +23,7 @@ export function HostSettingsDialog({
   onClose,
   connection,
   project: initialProject,
+  toUpdate,
   canRename,
   onHostChanged,
   onModulesChanged,
@@ -35,6 +36,8 @@ export function HostSettingsDialog({
   onClose: () => void;
   /** A project to open straight to, under Projects. */
   project?: string;
+  /** Opened to update the host: About shows its software update rows. */
+  toUpdate?: boolean;
   /** How this browser reaches the host, when it is the one in use. */
   connection?: "direct" | "relayed";
   /** Whether the account may rename the host, which its settings alone do not allow. */
@@ -85,7 +88,7 @@ export function HostSettingsDialog({
     >
       {(current) =>
         !host ? null : current === "about" ? (
-          <HostAbout key={host.id} host={host} connection={connection} canRename={canRename} canRestart={canRename} onChanged={onHostChanged} />
+          <HostAbout key={host.id} host={host} connection={connection} canRename={canRename} canRestart={canRename} toUpdate={toUpdate} onChanged={onHostChanged} />
         ) : current === "sharing" ? (
           <HostSharing key={host.id} host={host} />
         ) : !host.online ? (
