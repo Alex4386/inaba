@@ -68,17 +68,6 @@ struct RootView: View {
                     ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
                 }
             }
-            #if targetEnvironment(macCatalyst)
-            .toolbar {
-                // At the head of the reading column on the Mac, as Mail's compose button, standing alone: AppKit throws
-                // laying out a disabled button grouped with others (NSToolbarItemGroupLayoutWrapper).
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("New Thread", systemImage: "square.and.pencil") { openProject = "" }
-                        .disabled(workspace?.canStart != true)
-                }
-                .withoutSharedBackground()
-            }
-            #endif
         }
         #if targetEnvironment(macCatalyst)
         // The window's title, which the Mac shows over the threads list, as Mail its mailbox: the host's name, not the app's.

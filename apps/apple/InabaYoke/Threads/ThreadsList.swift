@@ -252,12 +252,7 @@ struct ThreadsList: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // At the top right on iPhone and iPad, where its owner wants it, beside More.
-        // On the Mac, over the reading column instead, as Mail's compose button (RootView).
-        #if !targetEnvironment(macCatalyst)
-        ToolbarItem(placement: .primaryAction) { newThread }
-        #endif
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: moreSymbol) {
                 SortProjectsPicker(sort: $sort)
                 if mayManage {
@@ -276,11 +271,13 @@ struct ThreadsList: View {
                 }
             }
         }
-    }
-
-    private var newThread: some View {
-        Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
-            .disabled(!canStart)
+        ToolbarItem(placement: .primaryAction) {
+            Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
+                // Not while the projects are still being read, which its sheet does for itself: on the Mac, AppKit
+                // throws adding a toolbar button to a split view disabled (NSToolbarItemGroupLayoutWrapper).
+                .disabled(workspace.projects != nil && !canStart)
+                .prominentGlassButton()
+        }
     }
 
     /// Reads the lists every few seconds while the window is up; the account's marks and snoozes each time it comes back.
