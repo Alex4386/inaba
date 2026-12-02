@@ -26,6 +26,7 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/host"
 	"github.com/Alex4386/inaba/internal/modules"
+	"github.com/Alex4386/inaba/internal/selfupdate"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/internal/tunnel"
 	"github.com/Alex4386/inaba/pkg/provider"
@@ -34,7 +35,7 @@ import (
 
 // The script served signs in to the server's own address by default, whatever its characters.
 func TestInstallScriptServer(t *testing.T) {
-	if installScript("") != scripts.Install {
+	if installScript("", selfupdate.Release) != scripts.Install {
 		t.Fatal("with no address, the script is served as it is")
 	}
 	sh, err := exec.LookPath("sh")
@@ -42,7 +43,7 @@ func TestInstallScriptServer(t *testing.T) {
 		t.Skip("no sh here")
 	}
 	for _, server := range []string{"https://inaba.example.com", `https://a.example/it's "$(id)"\`} {
-		script := installScript(server)
+		script := installScript(server, selfupdate.Release)
 		line := ""
 		for l := range strings.Lines(script) {
 			if strings.HasPrefix(l, "default_server=") {
@@ -56,6 +57,9 @@ func TestInstallScriptServer(t *testing.T) {
 		if err != nil || string(out) != server {
 			t.Errorf("%s: the script has %q (%v)", server, out, err)
 		}
+	}
+	if !strings.Contains(installScript("", selfupdate.PreRelease), "\nchannel=${INABA_CHANNEL:-pre-release}\n") {
+		t.Error("a prerelease server's script does not default to prereleases")
 	}
 }
 

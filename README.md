@@ -76,7 +76,7 @@ This one also prints the one-time link when it starts for the first time.
 curl -fsSL https://inaba.example.com/install.sh | sh
 ```
 
-That's your server handing out the install script, already pointed at itself. It grabs the latest release from GitHub (`--pre-release` if you're brave, after `sh -s --`), checks it against the release's `SHA256SUMS`, signs the machine in (click the link it prints, approve it in the browser) and keeps the host running in the background. On a Mac it installs Inaba.app instead and opens it (`--cli` if you'd rather have the command line one). Run it again to update. Windows? Read on.
+That's your server handing out the install script, already pointed at itself. It grabs the latest release from GitHub (the latest prerelease if your server runs one, or `--pre-release` after `sh -s --` if you're brave), checks it against the release's `SHA256SUMS`, signs the machine in (click the link it prints, approve it in the browser) and keeps the host running in the background. On a Mac it installs Inaba.app instead and opens it (`--cli` if you'd rather have the command line one). Run it again to update. Windows? Read on.
 
 Don't trust your own server? Same script, straight from GitHub:
 

@@ -38,6 +38,7 @@ import (
 	"github.com/Alex4386/inaba/gen/openapi"
 	"github.com/Alex4386/inaba/internal/push"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/selfupdate"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/tunnel"
 	"github.com/Alex4386/inaba/internal/version"
@@ -235,7 +236,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
 	})
 	// curl -fsSL <server>/install.sh | sh: open to anyone, as on GitHub, and it signs the machine in here.
-	install := installScript(s.link(""))
+	install := installScript(s.link(""), selfupdate.ChannelOf(version.String()))
 	mux.HandleFunc("GET /install.sh", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
@@ -982,10 +983,15 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 }
 
 // installScript is scripts/install.sh with the server's address as the one it signs in to by
-// default, single-quoted for the shell.
-func installScript(server string) string {
+// default, single-quoted for the shell, and a prerelease server's channel as the default, so its
+// hosts get a build that speaks to it while only prereleases exist.
+func installScript(server, channel string) string {
 	quoted := "'" + strings.ReplaceAll(server, "'", `'\''`) + "'"
-	return strings.Replace(scripts.Install, "\ndefault_server=''\n", "\ndefault_server="+quoted+"\n", 1)
+	script := strings.Replace(scripts.Install, "\ndefault_server=''\n", "\ndefault_server="+quoted+"\n", 1)
+	if channel == selfupdate.PreRelease {
+		script = strings.Replace(script, "\nchannel=${INABA_CHANNEL:-release}\n", "\nchannel=${INABA_CHANNEL:-pre-release}\n", 1)
+	}
+	return script
 }
 
 func serveYAML(doc []byte) http.HandlerFunc {
