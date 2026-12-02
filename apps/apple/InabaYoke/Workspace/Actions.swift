@@ -39,7 +39,7 @@ struct ThreadActions: ViewModifier {
             }
             .contextMenu {
                 ThreadMenu(workspace: workspace, thread: thread, rename: { workspace.renaming = thread }, end: { workspace.ending = thread }, onOpen: onOpen,
-                           markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread)
+                           inContextMenu: true, markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread)
             }
     }
 }
@@ -62,6 +62,9 @@ struct ThreadMenu: View {
     /// The open thread: what lies beside it is offered, a failure is said over it, and it is read again after a change.
     var conversation: Conversation?
     var settings: (() -> Void)?
+    /// A row's context menu, which leaves out what cannot be done now rather than dimming it, as context menus do;
+    /// the More menu dims it, so it can be found.
+    var inContextMenu = false
     /// Offers Mark as Unread: the thread has moved on and is not on screen.
     var markUnread = false
     /// Starts another thread in a project.
@@ -116,6 +119,7 @@ struct ThreadMenu: View {
                 act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
             }
             SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
+                       inContextMenu: inContextMenu,
                        set: { p in act { await workspace.snooze(.thread, thread.id, p, report: $0) } },
                        clear: { act { await workspace.unsnooze(.thread, thread.id, report: $0) } })
             if markUnread {
@@ -127,10 +131,12 @@ struct ThreadMenu: View {
             if let settings {
                 Button("Thread Settings…", systemImage: "gearshape", action: settings)
             }
-            Button("Fork Thread", systemImage: "arrow.triangle.branch") {
-                act { if let f = await workspace.fork(thread, report: $0) { onOpen(f.id) } }
+            if !inContextMenu || !(thread.isWorking || workspace.forking) {
+                Button("Fork Thread", systemImage: "arrow.triangle.branch") {
+                    act { if let f = await workspace.fork(thread, report: $0) { onOpen(f.id) } }
+                }
+                .disabled(thread.isWorking || workspace.forking)
             }
-            .disabled(thread.isWorking || workspace.forking)
             Menu("Copy", systemImage: "doc.on.doc") {
                 Button("Thread ID") { UIPasteboard.general.string = thread.id }
                 Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
@@ -139,9 +145,11 @@ struct ThreadMenu: View {
                 }
             }
         }
-        Section {
-            Button("End Thread…", systemImage: "trash", role: .destructive, action: end)
-                .disabled(watching)
+        if !inContextMenu || !watching {
+            Section {
+                Button("End Thread…", systemImage: "trash", role: .destructive, action: end)
+                    .disabled(watching)
+            }
         }
     }
 
@@ -189,6 +197,8 @@ struct ThreadDialogs: ViewModifier {
 struct SnoozeMenu: View {
     let own: Muted?
     var byProject: Muted?
+    /// Leaves out Muted by Project, which cannot be pressed, as a context menu does.
+    var inContextMenu = false
     let set: (SnoozePreset) -> Void
     let clear: () -> Void
 
@@ -202,7 +212,7 @@ struct SnoozeMenu: View {
                 }
             }
         } else if byProject != nil {
-            Button("Muted by Project", systemImage: "bell.slash") {}.disabled(true)
+            if !inContextMenu { Button("Muted by Project", systemImage: "bell.slash") {}.disabled(true) }
         } else {
             Menu("Mute", systemImage: "bell.slash") {
                 Button("For 1 Hour") { set(.hour) }
