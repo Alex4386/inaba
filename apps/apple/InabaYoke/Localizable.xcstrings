@@ -19899,6 +19899,34 @@
         }
       }
     },
+    "Remove leftover snapshots?": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残っているスナップショットを削除しますか?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남은 스냅샷을 삭제할까요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除残留的快照吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除殘留的快照嗎？"
+          }
+        }
+      }
+    },
     "Remove leftover worktrees?": {
       "localizations": {
         "ja": {
@@ -25439,6 +25467,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法連線至登錄檔；精選代理程式仍可使用。"
+          }
+        }
+      }
+    },
+    "The restore points of threads that have ended are deleted. They can't be brought back.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了したスレッドの復元ポイントが削除されます。元に戻すことはできません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종료된 스레드의 복원 지점이 삭제되며, 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已结束线程的还原点将被删除，且无法恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已結束執行緒的還原點將被刪除，且無法復原。"
           }
         }
       }

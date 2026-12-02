@@ -10,6 +10,7 @@ struct HousekeepingView: View {
     @State private var kept: Inaba_V1_Housekeeping?
     @State private var busy = ""
     @State private var confirmWorktrees = false
+    @State private var confirmSnapshots = false
     @State private var notice: String?
     @State private var problem: String?
 
@@ -73,7 +74,7 @@ struct HousekeepingView: View {
                             Text(verbatim: s.repository).font(.caption.monospaced()).lineLimit(2)
                         }
                     }
-                    action("Remove Leftover Snapshots", id: "snapshots", role: .destructive) { var r = Inaba_V1_CleanUpRequest(); r.leftoverSnapshots = true; await cleanHost(r) }
+                    action("Remove Leftover Snapshots", id: "snapshots", role: .destructive) { confirmSnapshots = true }
                         .disabled(!k.snapshots.contains { $0.leftoverRefs > 0 })
                 }
             }
@@ -89,6 +90,12 @@ struct HousekeepingView: View {
             }
         } message: {
             Text("Worktrees no thread uses are deleted from the host's disk. Their branches stay.")
+        }
+        // Restore points cannot be made again, and this is rare: asked first, as the worktrees are.
+        .confirmationDialog("Remove leftover snapshots?", isPresented: $confirmSnapshots, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { Task { var r = Inaba_V1_CleanUpRequest(); r.leftoverSnapshots = true; await cleanHost(r) } }
+        } message: {
+            Text("The restore points of threads that have ended are deleted. They can't be brought back.")
         }
         .alert("Some Things Were Kept", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK", role: .cancel) {}
