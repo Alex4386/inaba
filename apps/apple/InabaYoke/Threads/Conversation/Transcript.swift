@@ -7,6 +7,9 @@ import SwiftUI
 struct Transcript: View {
     @Environment(Conversation.self) private var conversation
     @State private var near = true
+    /// The reader is at the top, where older turns are read in. The spinner there stays drawn a little past the
+    /// screen, so its being drawn does not say the reader is there.
+    @State private var top = false
     @State private var behind = false
     @State private var height: CGFloat = 0
     @State private var seen: CGFloat = 0
@@ -17,6 +20,7 @@ struct Transcript: View {
         /// What is seen of it: the screen less the keyboard and the composer's bar, which change as the reader types.
         var seen: CGFloat
         var fromBottom: CGFloat
+        var fromTop: CGFloat
     }
 
     var body: some View {
@@ -35,9 +39,12 @@ struct Transcript: View {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(Text("Loading the conversation…"))
-                            // Again whenever more was read and it is still in view, so a short screen fills up,
-                            // and once Find, which holds it back, is closed.
-                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries)") {
+                            // Again whenever more was read and the reader is still at the top, so a short screen
+                            // fills up, and once Find, which holds it back, is closed.
+                            .task(id: "\(conversation.first ?? 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries) \(top)") {
+                                // Once what was just read in has been laid out, and the reader moved down past it.
+                                try? await Task.sleep(for: .milliseconds(150))
+                                guard top, !Task.isCancelled else { return }
                                 let (anchor, from) = (conversation.blocks.first?.key, conversation.first)
                                 await conversation.loadOlder()
                                 if let anchor, conversation.first != from { proxy.scrollTo(anchor, anchor: .top) }
@@ -63,8 +70,10 @@ struct Transcript: View {
             .scrollDismissesKeyboard(.interactively)
             .onScrollGeometryChange(for: Geometry.self) { g in
                 Geometry(height: g.contentSize.height, seen: g.containerSize.height - g.contentInsets.bottom,
-                         fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom)
+                         fromBottom: g.contentSize.height - g.contentOffset.y - g.containerSize.height + g.contentInsets.bottom,
+                         fromTop: g.contentOffset.y + g.contentInsets.top)
             } action: { _, g in
+                top = g.fromTop < 300
                 // What grows after it is drawn (an image fetched, a long answer), and less of it seen (the keyboard, a
                 // taller composer), keep a reader at the bottom there, rather than leave them "behind" without scrolling.
                 if g.height != height || g.seen != seen {
