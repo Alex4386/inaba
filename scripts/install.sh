@@ -9,6 +9,8 @@
 # Run it again to update in place. Flags go after `sh -s --`:
 #   --server URL     the inaba-server to sign in to (or $INABA_SERVER)
 #   --pre-release    newest prerelease too (or INABA_CHANNEL=pre-release)
+#   --release        published releases only, stopping if there is none (or INABA_CHANNEL=release);
+#                    otherwise the newest prerelease is taken when no release is out yet
 #   --cli            on macOS, the command-line host instead of the app
 # INABA_APP_DIR puts Inaba.app somewhere other than /Applications (~/Applications if that is not writable).
 set -eu
@@ -18,6 +20,8 @@ repo=Alex4386/inaba
 default_server=''
 server=${INABA_SERVER:-$default_server}
 channel=${INABA_CHANNEL:-release}
+# Asked for by name: no falling back to a prerelease.
+chosen=${INABA_CHANNEL:+1}
 bin_dir=${INABA_BIN_DIR:-$HOME/.local/bin}
 cli=
 
@@ -31,7 +35,8 @@ while [ $# -gt 0 ]; do
 	case $1 in
 	--server) [ $# -gt 1 ] || die "--server needs a URL"; server=$2; shift ;;
 	--server=*) server=${1#--server=} ;;
-	--pre-release) channel=pre-release ;;
+	--pre-release) channel=pre-release chosen=1 ;;
+	--release) channel=release chosen=1 ;;
 	--cli) cli=1 ;;
 	*) die "unknown option $1" ;;
 	esac
@@ -74,12 +79,20 @@ trap 'rm -rf "$tmp"' EXIT
 # A release's tag_name, prerelease and published_at come in that order, before its first nested object;
 # a draft's published_at is null, so it does not match.
 fetch "https://api.github.com/repos/$repo/releases?per_page=50" "$tmp/releases.json"
-pre='(true|false)'
-[ "$channel" = pre-release ] || pre=false
-tag=$(tr -d '\n' <"$tmp/releases.json" |
-	grep -oE '"tag_name": *"[^"]*"[^{]*"prerelease": *'"$pre"'[^{]*"published_at": *"[^"]*"' |
-	sed 's/^"tag_name": *"\([^"]*\)".*"published_at": *"\([^"]*\)"$/\2 \1/' | sort -r | head -n1 | cut -d' ' -f2)
-[ -n "$tag" ] || die "found no $channel on https://github.com/$repo/releases (only prereleases? pass --pre-release)"
+# newest PRERELEASE: the newest tag whose prerelease is PRERELEASE, an extended regexp.
+newest() {
+	tr -d '\n' <"$tmp/releases.json" |
+		grep -oE '"tag_name": *"[^"]*"[^{]*"prerelease": *'"$1"'[^{]*"published_at": *"[^"]*"' |
+		sed 's/^"tag_name": *"\([^"]*\)".*"published_at": *"\([^"]*\)"$/\2 \1/' | sort -r | head -n1 | cut -d' ' -f2
+}
+if [ "$channel" = pre-release ]; then tag=$(newest '(true|false)'); else tag=$(newest false); fi
+if [ -z "$tag" ] && [ -z "$chosen" ]; then
+	tag=$(newest true)
+	[ -z "$tag" ] || say "No release is out yet: installing the newest prerelease, $tag."
+fi
+hint=
+[ "$channel" = pre-release ] || [ -z "$chosen" ] || hint=" (only prereleases? pass --pre-release)"
+[ -n "$tag" ] || die "found no $channel on https://github.com/$repo/releases$hint"
 
 # download NAME: fetches a file of the release and checks it against the release's SHA256SUMS.
 download() {
