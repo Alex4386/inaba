@@ -97,8 +97,10 @@ struct ConversationScreen: View {
             // A column beside the conversation where there is room; on iPhone a sheet of its own, as the inspector's
             // sheet there hangs its toolbar on the screen behind it, leaving the panel with no bar and no Done.
             // Shown too by the system's View › Show Inspector (⌥⌘I), which opens the thread's info.
+            // Empty on iPhone: there the inspector, never shown, still builds its content into the screen, and a second
+            // panel with its own search (Files) took the screen's search, leaving Find drawn under the bar once it closed.
             .inspector(isPresented: Binding(get: { panel != nil && sizeClass != .compact }, set: { panel = $0 ? panel ?? .info : nil })) {
-                panelStack.inspectorColumnWidth(min: 320, ideal: 440)
+                if sizeClass != .compact { panelStack.inspectorColumnWidth(min: 320, ideal: 440) }
             }
             .sheet(isPresented: Binding(get: { panel != nil && sizeClass == .compact }, set: { if !$0 { panel = nil } })) {
                 panelStack
@@ -340,9 +342,8 @@ struct ConversationScreen: View {
                             Button("Open as Thread", systemImage: "arrow.up.forward.square") { conversation.open(fork.id) }
                         }
                     }
-                    // Only in the sheet; as a column it closes by the toolbar's inspector button. And only while open:
-                    // the inspector, closed on iPhone, still hangs its toolbar on the screen.
-                    if sizeClass == .compact, panel != nil {
+                    // Only in the sheet; as a column it closes by the toolbar's inspector button.
+                    if sizeClass == .compact {
                         ToolbarItem(placement: .close) { CloseButton { panel = nil } }
                     }
                 }
