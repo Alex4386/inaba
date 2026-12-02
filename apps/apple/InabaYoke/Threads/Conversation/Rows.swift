@@ -142,16 +142,18 @@ struct ThoughtRow: View {
     @State private var open = false
 
     var body: some View {
-        StepRow(symbol: "brain") {
-            Text(plain(text, find: find)).lineLimit(open ? nil : 4)
+        // A button, not a tap gesture, so it shows when pressed and takes the keyboard's focus.
+        Button { open.toggle() } label: {
+            StepRow(symbol: "brain") {
+                Text(plain(text, find: find)).lineLimit(open ? nil : 4)
+            }
+            .contentShape(.rect)
         }
-        .contentShape(.rect)
-        .onTapGesture { open.toggle() }
+        .buttonStyle(.plain)
         // Opened when what is found is in it, so a match past the fourth line is not counted unseen.
         .onChange(of: find, initial: true) { _, q in
             if !ThreadText.matches(of: q.trimmingCharacters(in: .whitespaces), in: text).isEmpty { open = true }
         }
-        .accessibilityAddTraits(.isButton)
         .accessibilityHint(open ? Text("Shows less") : Text("Shows all of it"))
     }
 }
@@ -198,26 +200,33 @@ struct ToolRow: View {
 
     private var more: Bool { !tool.output.isEmpty || !tool.images.isEmpty || (!tool.input.isEmpty && tool.input != tool.title) }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            StepRow(symbol: Self.symbol(tool.kind), tint: tool.status == "failed" ? .red : .secondary) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(plain(tool.title.isEmpty ? (tool.kind.isEmpty ? "tool" : tool.kind) : tool.title, find: find))
-                        .font(tool.kind == "execute" ? .footnote.monospaced() : nil)
-                        .lineLimit(open ? nil : 1)
-                        .truncationMode(.tail)
-                    // Only a failure is worth a word; the rest is the normal course of things.
-                    if tool.status == "failed" { Text("failed").font(.caption).foregroundStyle(.red) }
-                    if more {
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").imageScale(.small).rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
-                    }
+    private var header: some View {
+        StepRow(symbol: Self.symbol(tool.kind), tint: tool.status == "failed" ? .red : .secondary) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(plain(tool.title.isEmpty ? (tool.kind.isEmpty ? "tool" : tool.kind) : tool.title, find: find))
+                    .font(tool.kind == "execute" ? .footnote.monospaced() : nil)
+                    .lineLimit(open ? nil : 1)
+                    .truncationMode(.tail)
+                // Only a failure is worth a word; the rest is the normal course of things.
+                if tool.status == "failed" { Text("failed").font(.caption).foregroundStyle(.red) }
+                if more {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").imageScale(.small).rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
                 }
             }
-            .contentShape(.rect)
-            .onTapGesture { if more { withAnimation(.snappy) { open.toggle() } } }
-            .accessibilityAddTraits(more ? .isButton : [])
-            .accessibilityValue(open ? Text("Expanded") : Text(verbatim: ""))
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // A button, not a tap gesture, so it shows when pressed and takes the keyboard's focus.
+            if more {
+                Button { withAnimation(.snappy) { open.toggle() } } label: { header.contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(open ? Text("Expanded") : Text(verbatim: ""))
+            } else {
+                header
+            }
             // Images alone, as a picture the agent read, open to the images without an empty box above them.
             if open, (!tool.input.isEmpty && tool.input != tool.title) || !tool.output.isEmpty || tool.images.isEmpty {
                 ScrollView([.vertical, .horizontal]) {
