@@ -16,8 +16,10 @@ func Open(path string, models ...any) (*gorm.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	// WAL and a busy timeout let a CLI command write while the server is running.
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	// WAL and a busy timeout let a CLI command write while the server is running. Transactions begin
+	// IMMEDIATE: a deferred one that reads first and then writes gets SQLITE_BUSY at once, without
+	// waiting out the timeout, when another connection writes in between.
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"
 	// Callers report their own errors; a missing row is not worth a log line.
 	g, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {

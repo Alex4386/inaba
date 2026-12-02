@@ -146,3 +146,38 @@ func TestPermissionsFromBeforeTheSplitExpand(t *testing.T) {
 		t.Fatalf("cleared: %v", u.Granted())
 	}
 }
+
+// A transaction that reads before it writes waits for another write rather than failing with
+// "database is locked", as revoking a token did while its stream marked it used.
+func TestTransactionsWaitForOtherWrites(t *testing.T) {
+	s, err := Open(filepath.Join(testdir.New(t), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for range 50 {
+		tok, _, err := s.NewToken(KindAPI, "ann", "t", time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, tok.ID)
+	}
+	done := make(chan error)
+	go func() {
+		for _, id := range ids {
+			if _, err := s.ExtendToken(id, time.Hour); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	for _, id := range ids {
+		if err := s.DeleteToken(id, "ann"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
