@@ -905,6 +905,8 @@ final class CommandLineTool {
 
     func remove() async {
         await run("rm -f \(Self.link)")
+        // Removed on purpose: the next launch does not put it back.
+        if state == .missing { UserDefaults.standard.set(true, forKey: "cli.declined") }
     }
 
     /// Runs it as this user where it may, else as an administrator, asked for by macOS.
