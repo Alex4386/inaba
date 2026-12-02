@@ -103,11 +103,14 @@ jobs:
           kc="$RUNNER_TEMP/yoke.keychain-db" pass=$(uuidgen)
           echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
           security create-keychain -p "$pass" "$kc"
-          security set-keychain-settings -lut 3600 "$kc"
+          # Never locked by itself while the job runs: a locked keychain asks for its password on a screen no one sees.
+          security set-keychain-settings "$kc"
           security unlock-keychain -p "$pass" "$kc"
           security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          # This keychain alone: productbuild, signing the Mac installer, also looked through the runner's locked login
+          # keychain, and SecurityAgent sat waiting on a prompt for it (alpha.7's spindump).
+          security list-keychains -d user -s "$kc"
           # The default keychain too: productbuild, which the Mac export runs to sign the installer, reads it, and the
           # runner's own is locked, so it waited on a prompt for it until the job was stopped.
           security default-keychain -d user -s "$kc"
@@ -204,7 +207,8 @@ jobs:
               fi
               wait $pid
             }
-            { security list-keychains -d user; security default-keychain -d user; security find-identity -v "$kc"; } > "$RUNNER_TEMP/distribution/keychains.txt" 2>&1
+            # What the keychains hold, and the installer key's access (no secrets: -a prints access, not the key).
+            { security list-keychains -d user; security default-keychain -d user; security find-identity -v "$kc"; security show-keychain-info "$kc"; perl -e 'alarm 20; exec @ARGV' security dump-keychain -a "$kc" | grep -v -i "data:"; } > "$RUNNER_TEMP/distribution/keychains.txt" 2>&1
             stamped=yes; signs || stamped=no
             if [ $stamped = no ]; then
               signs --timestamp=none && echo "::error::productbuild signs without a timestamp but hangs asking for one" || echo "::error::productbuild hangs signing even without a timestamp"
