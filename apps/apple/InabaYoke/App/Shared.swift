@@ -162,3 +162,73 @@ extension Color {
         return Color(hue: Double(hue) / 360, saturation: 0.55, brightness: 0.65)
     }
 }
+
+extension View {
+    /// Holds the sheet this is in while `held`, as interactiveDismissDisabled does, and calls `attempted` when a swipe
+    /// tries to close it, so the sheet can ask first, as its Cancel does: the system's sheets say what would be lost
+    /// rather than bounce back. SwiftUI has no modifier for the attempt, so this listens to the sheet's presentation.
+    func asksBeforeSwipeDismiss(_ held: Bool, attempted: @escaping () -> Void) -> some View {
+        interactiveDismissDisabled(held).background(DismissAttempt(attempted: attempted).frame(width: 0, height: 0))
+    }
+}
+
+/// Sits in a sheet and stands in for its presentation's delegate, passing every call on to the one SwiftUI set.
+private struct DismissAttempt: UIViewControllerRepresentable {
+    let attempted: () -> Void
+
+    func makeUIViewController(context: Context) -> Listener { Listener(attempted: attempted) }
+    func updateUIViewController(_ listener: Listener, context: Context) {
+        listener.attempted = attempted
+        listener.attach()
+    }
+
+    final class Listener: UIViewController, UIAdaptivePresentationControllerDelegate {
+        var attempted: () -> Void
+        private weak var original: UIAdaptivePresentationControllerDelegate?
+        private weak var attachedTo: UIPresentationController?
+
+        init(attempted: @escaping () -> Void) {
+            self.attempted = attempted
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            attach()
+        }
+
+        // Gone from the sheet (a file popped from the panel's stack): SwiftUI's delegate gets its place back, as the
+        // presentation holds its delegate weakly and SwiftUI would no longer hear the sheet close.
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            if let pc = attachedTo, pc.delegate === self { pc.delegate = original }
+            attachedTo = nil
+        }
+
+        /// The sheet's controller is the outermost one above this; a view not in a sheet (an inspector column) has none.
+        func attach() {
+            var top: UIViewController = self
+            while let p = top.parent { top = p }
+            guard top.presentingViewController != nil, let pc = top.presentationController, pc.delegate !== self else { return }
+            original = pc.delegate
+            pc.delegate = self
+            attachedTo = pc
+        }
+
+        func presentationControllerDidAttemptToDismiss(_ pc: UIPresentationController) {
+            attempted()
+            original?.presentationControllerDidAttemptToDismiss?(pc)
+        }
+
+        // Everything else the delegate is asked goes to SwiftUI's, as if this were not here.
+        override func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || original?.responds(to: selector) == true
+        }
+
+        override func forwardingTarget(for selector: Selector!) -> Any? {
+            original?.responds(to: selector) == true ? original : super.forwardingTarget(for: selector)
+        }
+    }
+}
