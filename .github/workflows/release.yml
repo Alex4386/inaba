@@ -116,7 +116,7 @@ jobs:
             echo "$INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
             # -A: any tool may use the key, in this keychain of the run's own. With productbuild and codesign only,
             # the export's productbuild waited an hour on what looks like a prompt for the key, which no one sees here.
-            security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -A
+            security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -A -T /usr/bin/productbuild -T /usr/bin/productsign
             security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$kc" > /dev/null
             rm "$RUNNER_TEMP/installer.p12"
           fi
@@ -188,6 +188,28 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
+            # The installer signing the export runs (productbuild --sign) has hung twice with no output. Tried alone first,
+            # with and without a timestamp, each given three minutes; one that hangs leaves a spindump of where it waits,
+            # and what the keychains hold, in the distribution logs, and the export is not attempted.
+            mkdir -p "$RUNNER_TEMP/distribution"
+            app=$(ls -d "$RUNNER_TEMP/yoke-mac.xcarchive/Products/Applications/"*.app | head -1)
+            signs() {
+              productbuild --sign "3rd Party Mac Developer Installer" "$@" --component "$app" /Applications "$RUNNER_TEMP/probe.pkg" &
+              pid=$! n=0
+              while kill -0 $pid 2>/dev/null && [ $n -lt 180 ]; do sleep 1; n=$((n + 1)); done
+              if kill -0 $pid 2>/dev/null; then
+                echo "::warning::productbuild --sign $* hung"
+                sudo spindump $pid 10 -file "$RUNNER_TEMP/distribution/spindump$*.txt" >/dev/null 2>&1 || true
+                kill $pid; return 1
+              fi
+              wait $pid
+            }
+            { security list-keychains -d user; security default-keychain -d user; security find-identity -v "$kc"; } > "$RUNNER_TEMP/distribution/keychains.txt" 2>&1
+            stamped=yes; signs || stamped=no
+            if [ $stamped = no ]; then
+              signs --timestamp=none && echo "::error::productbuild signs without a timestamp but hangs asking for one" || echo "::error::productbuild hangs signing even without a timestamp"
+              exit 1
+            fi
             # Given up after 20 minutes (perl's alarm, as macOS has no timeout), so a stuck export fails with its logs.
             perl -e 'alarm shift; exec @ARGV' 1200 \
             xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/yoke-mac.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export-mac.plist" \
