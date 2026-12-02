@@ -76,12 +76,11 @@ struct ConversationScreen: View {
                         Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                             .font(.footnote)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        // Bordered, not glass: it sits on the banner's own glass.
                         Button("Try Again") { conversation.retry() }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .glass(in: .rect(cornerRadius: 12))
+                    .material(in: .rect(cornerRadius: 12))
                     .padding(.horizontal)
                     .padding(.top, 4)
                 }
@@ -264,7 +263,6 @@ struct ConversationScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Or admin: a server older than takes_seats leaves it false, yet still lets administrators.
             if seat.mayTake(takesSeats: conversation.host.takesSeats || session.user?.admin == true) {
-                // Bordered, not glass: it sits on the banner's own glass.
                 Button(seat.taken ? "Take Over" : "Take Control") {
                     Task {
                         if await !conversation.workspace.askSeat(.take) { conversation.problem = String(localized: "Couldn't take control; someone else has it.") }
@@ -275,7 +273,7 @@ struct ConversationScreen: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glass(in: .rect(cornerRadius: 12))
+        .material(in: .rect(cornerRadius: 12))
         .padding(.horizontal)
         .padding(.top, 4)
     }

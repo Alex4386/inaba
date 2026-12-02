@@ -151,44 +151,27 @@ struct FileView: View {
 
     @ViewBuilder
     private var banners: some View {
-        // Cards of glass over the file, which may be a preview with no scroll view to soften a bar's edge.
-        if #available(iOS 26, macCatalyst 26, *) {
-            // Reload is a glass button beside its card, not on it; spaced wider than the group's 8 points so the
-            // shapes share their light without melting into one.
-            glassGroup {
-                VStack(spacing: 10) {
-                    truncatedBanner
-                    if stale {
-                        HStack(spacing: 10) {
-                            staleBanner.glass(tint: .orange, in: .rect(cornerRadius: 12))
-                            reloadButton.glassButton().buttonBorderShape(.capsule)
-                        }
-                    }
+        // Cards of a standard material over the file, which may be a preview with no scroll view to soften a bar's
+        // edge: they inform, and glass is for controls.
+        VStack(spacing: 6) {
+            truncatedBanner
+            if stale {
+                HStack {
+                    staleBanner
+                    reloadButton.buttonStyle(.bordered).padding(.trailing)
                 }
-                .padding(.horizontal)
-                .padding(.top, 4)
+                .material(tint: .orange, in: .rect(cornerRadius: 12))
             }
-        } else {
-            VStack(spacing: 6) {
-                truncatedBanner
-                if stale {
-                    HStack {
-                        staleBanner
-                        reloadButton.buttonStyle(.bordered).padding(.trailing)
-                    }
-                    .glass(tint: .orange, in: .rect(cornerRadius: 12))
-                }
-            }
-            .padding(.horizontal)
-            .padding(.top, 4)
         }
+        .padding(.horizontal)
+        .padding(.top, 4)
     }
 
     @ViewBuilder
     private var truncatedBanner: some View {
         if let file, file.truncated, text != nil {
             banner(Text("Only the start is shown: the file is \(Int64(file.size).formatted(.byteCount(style: .file))) and only its first 1 MiB was read, so it can't be saved here."))
-                .glass(in: .rect(cornerRadius: 12))
+                .material(in: .rect(cornerRadius: 12))
         }
     }
 

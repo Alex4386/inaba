@@ -530,7 +530,7 @@ struct ReconnectingBanner: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glass(in: .capsule)
+        .material(in: .capsule)
         .padding(.top, 4)
         .accessibilityElement(children: .combine)
     }
