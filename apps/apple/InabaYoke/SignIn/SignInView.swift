@@ -47,7 +47,7 @@ struct SignInView: View {
                         if !error.isEmpty {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                         }
-                        Link("Privacy Policy", destination: Links.privacy).font(.footnote)
+                        Link("Privacy Policy", destination: Links.privacy).font(.footnote).buttonStyle(.borderless)
                     }
                 }
             }
@@ -95,6 +95,8 @@ struct SignInView: View {
                 .foregroundStyle(.primary)
             Link("Don't have a server? Set one up", destination: Links.setUp)
                 .font(.body)
+                // Text, not a grey push button, in the Mac's form.
+                .buttonStyle(.borderless)
         }
         .multilineTextAlignment(.center)
         .textCase(nil)
