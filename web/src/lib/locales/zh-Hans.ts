@@ -115,7 +115,7 @@ export const zhHans: Record<MessageKey, string> = {
   "hostAbout.upgradeNightly": "每夜版构建是 GitHub Actions 产物：主机使用 gh CLI 获取，所用的是该主机上 gh 已登录的 GitHub 账户。",
   "hostAbout.check": "检查更新",
   "hostAbout.autoCheck": "自动检查更新",
-  "hostAbout.autoCheckHelp": "定期在 GitHub 上检查该渠道的最新构建，GitHub 会因此看到此主机的 IP 地址。不检查每夜版。",
+  "hostAbout.autoCheckHelp": "定期在 GitHub 上检查该通道的最新构建，GitHub 会因此看到此主机的 IP 地址。不检查每夜版。",
   "hostAbout.every.0": "永不",
   "hostAbout.every.1": "每小时",
   "hostAbout.every.6": "每 6 小时",

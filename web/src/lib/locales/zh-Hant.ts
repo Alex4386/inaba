@@ -115,7 +115,7 @@ export const zhHant: Record<MessageKey, string> = {
   "hostAbout.upgradeNightly": "每夜版是 GitHub Actions 成品：主機會用 gh CLI 下載，使用該主機上 gh 已登入的 GitHub 帳號。",
   "hostAbout.check": "檢查更新",
   "hostAbout.autoCheck": "自動檢查更新",
-  "hostAbout.autoCheckHelp": "定期在 GitHub 上檢查該管道的最新版本，GitHub 會因此看到此主機的 IP 位址。不檢查每夜版。",
+  "hostAbout.autoCheckHelp": "定期在 GitHub 上檢查該通道的最新版本，GitHub 會因此看到此主機的 IP 位址。不檢查每夜版。",
   "hostAbout.every.0": "永不",
   "hostAbout.every.1": "每小時",
   "hostAbout.every.6": "每 6 小時",
