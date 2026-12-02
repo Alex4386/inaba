@@ -313,6 +313,9 @@ func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 	switch al.Event {
 	case rules.EventInputNeeded:
 		m.Body, m.High = "Needs your input", true
+		if al.Message != "" {
+			m.Body += ": " + al.Message
+		}
 	case rules.EventTurnFailed:
 		m.Body = "Failed: " + al.Error
 	case rules.EventAgentNotified:

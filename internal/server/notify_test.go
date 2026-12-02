@@ -255,6 +255,9 @@ func TestAlertTags(t *testing.T) {
 	if again := alertMessage("h", &inabav1.Alert{Event: "input.needed", ThreadId: "t1"}); again.Tag != q.Tag {
 		t.Fatal("a newer question on the thread should replace the older one")
 	}
+	if asked := alertMessage("h", &inabav1.Alert{Event: "input.needed", Message: "Run make?"}); asked.Body != "Needs your input: Run make?" {
+		t.Fatalf("a question says what it asks: %q", asked.Body)
+	}
 	// What the agent says has its own tag, heads it with its title or else the thread's, and does not stay on screen.
 	note := alertMessage("h", &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ProjectName: "p", ThreadTitle: "work", Title: "Build", Message: "half done", Automation: true})
 	if note.Tag == q.Tag || note.Tag == done.Tag || note.High || note.Title != "p · Build" || note.Body != "Automation · half done" {
