@@ -67,9 +67,11 @@ struct HostsList: View {
             if hosts != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
         .navigationTitle("Hosts")
-        // At the foot of the list, as Notes' New Folder.
+        // On the Mac beside the sidebar's toggle, as Notes' New Folder.
         .toolbar {
-            ToolbarItem(placement: .bottomBar) { Button("Add Host", systemImage: "plus") { adding = true } }
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Add Host", systemImage: "plus") { adding = true }
+            }
         }
         .focusedSceneValue(\.addHost) { adding = true }
         .refreshable { await load() }
