@@ -3303,6 +3303,71 @@ public struct Inaba_V1_DeleteProviderConfigResponse: Sendable {
   public init() {}
 }
 
+public struct Inaba_V1_GetUpdateCheckRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_UpdateCheck: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Hours between checks: 1, 6, 24 or 168; 0, the default, never checks by itself. The
+  /// check asks GitHub, as an update does, and skips nightly builds, which need the gh
+  /// sign-in each time.
+  public var everyHours: UInt32 = 0
+
+  /// The version the host runs, the newest build of its channel when one was found, and
+  /// whether that is not the one running.
+  public var current: String = String()
+
+  public var latest: String = String()
+
+  public var available: Bool = false
+
+  public var channel: String = String()
+
+  public var checkedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _checkedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_checkedAt = newValue}
+  }
+  /// Returns true if `checkedAt` has been explicitly set.
+  public var hasCheckedAt: Bool {return self._checkedAt != nil}
+  /// Clears the value of `checkedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearCheckedAt() {self._checkedAt = nil}
+
+  /// The version the caller's account chose not to hear about.
+  public var ignored: String = String()
+
+  /// Whether to tell the caller of latest: the check is on, latest is not what runs, and
+  /// the caller has not ignored it.
+  public var tell: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _checkedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public struct Inaba_V1_IgnoreUpdateRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var version: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public struct Inaba_V1_GetSystemInfoRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -9883,6 +9948,124 @@ extension Inaba_V1_DeleteProviderConfigResponse: SwiftProtobuf.Message, SwiftPro
   }
 
   public static func ==(lhs: Inaba_V1_DeleteProviderConfigResponse, rhs: Inaba_V1_DeleteProviderConfigResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GetUpdateCheckRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetUpdateCheckRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GetUpdateCheckRequest, rhs: Inaba_V1_GetUpdateCheckRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_UpdateCheck: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".UpdateCheck"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}every_hours\0\u{1}current\0\u{1}latest\0\u{1}available\0\u{1}channel\0\u{3}checked_at\0\u{1}ignored\0\u{1}tell\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.everyHours) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.current) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.latest) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.available) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.channel) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._checkedAt) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.ignored) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.tell) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.everyHours != 0 {
+      try visitor.visitSingularUInt32Field(value: self.everyHours, fieldNumber: 1)
+    }
+    if !self.current.isEmpty {
+      try visitor.visitSingularStringField(value: self.current, fieldNumber: 2)
+    }
+    if !self.latest.isEmpty {
+      try visitor.visitSingularStringField(value: self.latest, fieldNumber: 3)
+    }
+    if self.available != false {
+      try visitor.visitSingularBoolField(value: self.available, fieldNumber: 4)
+    }
+    if !self.channel.isEmpty {
+      try visitor.visitSingularStringField(value: self.channel, fieldNumber: 5)
+    }
+    try { if let v = self._checkedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    if !self.ignored.isEmpty {
+      try visitor.visitSingularStringField(value: self.ignored, fieldNumber: 7)
+    }
+    if self.tell != false {
+      try visitor.visitSingularBoolField(value: self.tell, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_UpdateCheck, rhs: Inaba_V1_UpdateCheck) -> Bool {
+    if lhs.everyHours != rhs.everyHours {return false}
+    if lhs.current != rhs.current {return false}
+    if lhs.latest != rhs.latest {return false}
+    if lhs.available != rhs.available {return false}
+    if lhs.channel != rhs.channel {return false}
+    if lhs._checkedAt != rhs._checkedAt {return false}
+    if lhs.ignored != rhs.ignored {return false}
+    if lhs.tell != rhs.tell {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_IgnoreUpdateRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".IgnoreUpdateRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}version\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.version) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.version.isEmpty {
+      try visitor.visitSingularStringField(value: self.version, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_IgnoreUpdateRequest, rhs: Inaba_V1_IgnoreUpdateRequest) -> Bool {
+    if lhs.version != rhs.version {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

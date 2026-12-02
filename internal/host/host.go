@@ -77,6 +77,10 @@ type Host struct {
 	restarting sync.Once
 	// upgrading is held while UpgradeHost replaces the binary.
 	upgrading sync.Mutex
+	// found is what the last check for an update found; under mu.
+	found foundUpdate
+	// checking is held through an automatic check, so two never both decide it is time.
+	checking sync.Mutex
 }
 
 // ProviderInfo is how a provider is presented, from the host's config.

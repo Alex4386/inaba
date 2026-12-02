@@ -190,6 +190,14 @@ const (
 	SystemServiceUpgradeHostProcedure = "/inaba.v1.SystemService/UpgradeHost"
 	// SystemServiceCheckUpgradeProcedure is the procedure name of the SystemService's CheckUpgrade RPC.
 	SystemServiceCheckUpgradeProcedure = "/inaba.v1.SystemService/CheckUpgrade"
+	// SystemServiceGetUpdateCheckProcedure is the procedure name of the SystemService's GetUpdateCheck
+	// RPC.
+	SystemServiceGetUpdateCheckProcedure = "/inaba.v1.SystemService/GetUpdateCheck"
+	// SystemServiceSetUpdateCheckProcedure is the procedure name of the SystemService's SetUpdateCheck
+	// RPC.
+	SystemServiceSetUpdateCheckProcedure = "/inaba.v1.SystemService/SetUpdateCheck"
+	// SystemServiceIgnoreUpdateProcedure is the procedure name of the SystemService's IgnoreUpdate RPC.
+	SystemServiceIgnoreUpdateProcedure = "/inaba.v1.SystemService/IgnoreUpdate"
 	// UsageServiceGetUsageSummaryProcedure is the procedure name of the UsageService's GetUsageSummary
 	// RPC.
 	UsageServiceGetUsageSummaryProcedure = "/inaba.v1.UsageService/GetUsageSummary"
@@ -2677,6 +2685,27 @@ var (
 			Procedure:  SystemServiceCheckUpgradeProcedure,
 		}
 	})
+	systemServiceGetUpdateCheckSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("SystemService").Methods().ByName("GetUpdateCheck"),
+			Procedure:  SystemServiceGetUpdateCheckProcedure,
+		}
+	})
+	systemServiceSetUpdateCheckSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("SystemService").Methods().ByName("SetUpdateCheck"),
+			Procedure:  SystemServiceSetUpdateCheckProcedure,
+		}
+	})
+	systemServiceIgnoreUpdateSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("SystemService").Methods().ByName("IgnoreUpdate"),
+			Procedure:  SystemServiceIgnoreUpdateProcedure,
+		}
+	})
 )
 
 // SystemServiceClient is a client for the inaba.v1.SystemService service.
@@ -2695,6 +2724,14 @@ type SystemServiceClient interface {
 	// Finds the newest build of a channel, as UpgradeHost would, and says whether it is
 	// newer than the one running, changing nothing. The same people as UpgradeHost may.
 	CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error)
+	// How often the host looks for a newer build of its own channel by itself, the newest
+	// it found, and the version the caller chose not to hear about. The same people as
+	// UpgradeHost may.
+	GetUpdateCheck(context.Context, *v1.GetUpdateCheckRequest) (*v1.UpdateCheck, error)
+	// Sets every_hours; the rest is read only.
+	SetUpdateCheck(context.Context, *v1.UpdateCheck) (*v1.UpdateCheck, error)
+	// Stops telling the caller's account of this version; a newer one is told of again.
+	IgnoreUpdate(context.Context, *v1.IgnoreUpdateRequest) (*v1.UpdateCheck, error)
 }
 
 // NewSystemServiceClient constructs a client for the inaba.v1.SystemService service. Multiple
@@ -2719,6 +2756,14 @@ type SystemServiceHandler interface {
 	// Finds the newest build of a channel, as UpgradeHost would, and says whether it is
 	// newer than the one running, changing nothing. The same people as UpgradeHost may.
 	CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error)
+	// How often the host looks for a newer build of its own channel by itself, the newest
+	// it found, and the version the caller chose not to hear about. The same people as
+	// UpgradeHost may.
+	GetUpdateCheck(context.Context, *v1.GetUpdateCheckRequest) (*v1.UpdateCheck, error)
+	// Sets every_hours; the rest is read only.
+	SetUpdateCheck(context.Context, *v1.UpdateCheck) (*v1.UpdateCheck, error)
+	// Stops telling the caller's account of this version; a newer one is told of again.
+	IgnoreUpdate(context.Context, *v1.IgnoreUpdateRequest) (*v1.UpdateCheck, error)
 }
 
 // RegisterSystemServiceHandler registers svc as the inaba.v1.SystemService implementation on
@@ -2730,6 +2775,9 @@ func RegisterSystemServiceHandler(server *connect.Server, svc SystemServiceHandl
 		connect.Method{Spec: systemServiceRestartHostSpec(), Handler: adapter.restartHost},
 		connect.Method{Spec: systemServiceUpgradeHostSpec(), Handler: adapter.upgradeHost},
 		connect.Method{Spec: systemServiceCheckUpgradeSpec(), Handler: adapter.checkUpgrade},
+		connect.Method{Spec: systemServiceGetUpdateCheckSpec(), Handler: adapter.getUpdateCheck},
+		connect.Method{Spec: systemServiceSetUpdateCheckSpec(), Handler: adapter.setUpdateCheck},
+		connect.Method{Spec: systemServiceIgnoreUpdateSpec(), Handler: adapter.ignoreUpdate},
 	)
 }
 
@@ -2750,6 +2798,18 @@ func (UnimplementedSystemServiceHandler) UpgradeHost(context.Context, *v1.Upgrad
 
 func (UnimplementedSystemServiceHandler) CheckUpgrade(context.Context, *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.CheckUpgrade is not implemented")
+}
+
+func (UnimplementedSystemServiceHandler) GetUpdateCheck(context.Context, *v1.GetUpdateCheckRequest) (*v1.UpdateCheck, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.GetUpdateCheck is not implemented")
+}
+
+func (UnimplementedSystemServiceHandler) SetUpdateCheck(context.Context, *v1.UpdateCheck) (*v1.UpdateCheck, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.SetUpdateCheck is not implemented")
+}
+
+func (UnimplementedSystemServiceHandler) IgnoreUpdate(context.Context, *v1.IgnoreUpdateRequest) (*v1.UpdateCheck, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.SystemService.IgnoreUpdate is not implemented")
 }
 
 type systemServiceClient struct {
@@ -2783,6 +2843,30 @@ func (c *systemServiceClient) UpgradeHost(ctx context.Context, req *v1.UpgradeHo
 func (c *systemServiceClient) CheckUpgrade(ctx context.Context, req *v1.UpgradeHostRequest) (*v1.CheckUpgradeResponse, error) {
 	var res v1.CheckUpgradeResponse
 	if err := c.client.CallUnary(ctx, systemServiceCheckUpgradeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *systemServiceClient) GetUpdateCheck(ctx context.Context, req *v1.GetUpdateCheckRequest) (*v1.UpdateCheck, error) {
+	var res v1.UpdateCheck
+	if err := c.client.CallUnary(ctx, systemServiceGetUpdateCheckSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *systemServiceClient) SetUpdateCheck(ctx context.Context, req *v1.UpdateCheck) (*v1.UpdateCheck, error) {
+	var res v1.UpdateCheck
+	if err := c.client.CallUnary(ctx, systemServiceSetUpdateCheckSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *systemServiceClient) IgnoreUpdate(ctx context.Context, req *v1.IgnoreUpdateRequest) (*v1.UpdateCheck, error) {
+	var res v1.UpdateCheck
+	if err := c.client.CallUnary(ctx, systemServiceIgnoreUpdateSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2832,6 +2916,42 @@ func (h systemServiceHandler) checkUpgrade(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.CheckUpgrade(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h systemServiceHandler) getUpdateCheck(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetUpdateCheckRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetUpdateCheck(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h systemServiceHandler) setUpdateCheck(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateCheck
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetUpdateCheck(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h systemServiceHandler) ignoreUpdate(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.IgnoreUpdateRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.IgnoreUpdate(ctx, &req)
 	if err != nil {
 		return err
 	}

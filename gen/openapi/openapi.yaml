@@ -3169,6 +3169,98 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/hosts/{host_id}/system/update-check:
+        get:
+            tags:
+                - SystemService
+            description: |-
+                How often the host looks for a newer build of its own channel by itself, the newest
+                 it found, and the version the caller chose not to hear about. The same people as
+                 UpgradeHost may.
+            operationId: SystemService_GetUpdateCheck
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UpdateCheck'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+        put:
+            tags:
+                - SystemService
+            description: Sets every_hours; the rest is read only.
+            operationId: SystemService_SetUpdateCheck
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateCheck'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UpdateCheck'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+    /v1/hosts/{host_id}/system/update-check:ignore:
+        post:
+            tags:
+                - SystemService
+            description: Stops telling the caller's account of this version; a newer one is told of again.
+            operationId: SystemService_IgnoreUpdate
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IgnoreUpdateRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UpdateCheck'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/hosts/{host_id}/system/upgrade:
         post:
             tags:
@@ -7343,6 +7435,11 @@ components:
                     type: boolean
                     description: Uncommitted changes in it, which removing it would lose.
             description: A git worktree inaba made for a thread, in the host's data folder.
+        IgnoreUpdateRequest:
+            type: object
+            properties:
+                version:
+                    type: string
         InterruptRequest:
             type: object
             properties:
@@ -9079,6 +9176,38 @@ components:
                 total_tokens:
                     type: string
             description: The tokens one turn used, as the agent reported them when the turn ended.
+        UpdateCheck:
+            type: object
+            properties:
+                every_hours:
+                    type: integer
+                    description: |-
+                        Hours between checks: 1, 6, 24 or 168; 0, the default, never checks by itself. The
+                         check asks GitHub, as an update does, and skips nightly builds, which need the gh
+                         sign-in each time.
+                    format: uint32
+                current:
+                    type: string
+                    description: |-
+                        The version the host runs, the newest build of its channel when one was found, and
+                         whether that is not the one running.
+                latest:
+                    type: string
+                available:
+                    type: boolean
+                channel:
+                    type: string
+                checked_at:
+                    type: string
+                    format: date-time
+                ignored:
+                    type: string
+                    description: The version the caller's account chose not to hear about.
+                tell:
+                    type: boolean
+                    description: |-
+                        Whether to tell the caller of latest: the check is on, latest is not what runs, and
+                         the caller has not ignored it.
         UpdateHostRequest:
             type: object
             properties:

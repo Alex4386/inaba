@@ -114,9 +114,11 @@ func (h *Host) bringBack(meta *inabav1.Thread) {
 	}
 }
 
-// archiveLoop applies the archive policy now and then, until stop closes.
+// archiveLoop applies the archive policy, and checks for an update when that is on, now
+// and then, until stop closes.
 func (h *Host) archiveLoop(stop <-chan struct{}) {
 	h.archiveQuiet(time.Now())
+	h.checkForUpdate(time.Now())
 	t := time.NewTicker(archiveEvery)
 	defer t.Stop()
 	for {
@@ -125,6 +127,7 @@ func (h *Host) archiveLoop(stop <-chan struct{}) {
 			return
 		case now := <-t.C:
 			h.archiveQuiet(now)
+			h.checkForUpdate(now)
 		}
 	}
 }

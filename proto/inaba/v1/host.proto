@@ -1525,6 +1525,51 @@ service SystemService {
       body: "*"
     };
   }
+  // How often the host looks for a newer build of its own channel by itself, the newest
+  // it found, and the version the caller chose not to hear about. The same people as
+  // UpgradeHost may.
+  rpc GetUpdateCheck(GetUpdateCheckRequest) returns (UpdateCheck) {
+    option (google.api.http) = {get: "/v1/system/update-check"};
+  }
+  // Sets every_hours; the rest is read only.
+  rpc SetUpdateCheck(UpdateCheck) returns (UpdateCheck) {
+    option (google.api.http) = {
+      put: "/v1/system/update-check"
+      body: "*"
+    };
+  }
+  // Stops telling the caller's account of this version; a newer one is told of again.
+  rpc IgnoreUpdate(IgnoreUpdateRequest) returns (UpdateCheck) {
+    option (google.api.http) = {
+      post: "/v1/system/update-check:ignore"
+      body: "*"
+    };
+  }
+}
+
+message GetUpdateCheckRequest {}
+
+message UpdateCheck {
+  // Hours between checks: 1, 6, 24 or 168; 0, the default, never checks by itself. The
+  // check asks GitHub, as an update does, and skips nightly builds, which need the gh
+  // sign-in each time.
+  uint32 every_hours = 1;
+  // The version the host runs, the newest build of its channel when one was found, and
+  // whether that is not the one running.
+  string current = 2;
+  string latest = 3;
+  bool available = 4;
+  string channel = 5;
+  google.protobuf.Timestamp checked_at = 6;
+  // The version the caller's account chose not to hear about.
+  string ignored = 7;
+  // Whether to tell the caller of latest: the check is on, latest is not what runs, and
+  // the caller has not ignored it.
+  bool tell = 8;
+}
+
+message IgnoreUpdateRequest {
+  string version = 1;
 }
 
 message GetSystemInfoRequest {}

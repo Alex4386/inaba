@@ -75,6 +75,7 @@ func (h *Host) UpgradeHost(ctx context.Context, req *inabav1.UpgradeHostRequest)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
+	h.noteLatest(channel, b, time.Now())
 	res := &inabav1.UpgradeHostResponse{From: now, To: now, Channel: channel}
 	if b.Current(now) {
 		return res, nil
@@ -94,22 +95,19 @@ func (h *Host) CheckUpgrade(ctx context.Context, req *inabav1.UpgradeHostRequest
 	if rpc.May(ctx, rpc.PermRestart) != nil {
 		return nil, connect.NewError(connect.CodePermissionDenied, "only the host's owner or an administrator can update it")
 	}
-	t, err := selfupdate.Here()
-	if err != nil {
-		return nil, err
-	}
-	if why := t.Refusal(); why != "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, why)
-	}
 	now := version.String()
 	channel, err := upgradeChannel(req, now)
 	if err != nil {
 		return nil, err
 	}
-	b, err := selfupdate.Latest(ctx, channel, t.Kind)
+	b, err := latestBuild(ctx, channel)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		if connect.CodeOf(err) == connect.CodeUnknown {
+			err = connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		return nil, err
 	}
+	h.noteLatest(channel, b, time.Now())
 	return &inabav1.CheckUpgradeResponse{Current: now, Latest: b.Version, Available: !b.Current(now), Channel: channel}, nil
 }
 

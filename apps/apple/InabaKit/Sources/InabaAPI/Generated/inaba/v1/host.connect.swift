@@ -774,6 +774,20 @@ public protocol Inaba_V1_SystemServiceClientInterface: Sendable {
     /// newer than the one running, changing nothing. The same people as UpgradeHost may.
     @available(iOS 13, *)
     func `checkUpgrade`(request: Inaba_V1_UpgradeHostRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CheckUpgradeResponse>
+
+    /// How often the host looks for a newer build of its own channel by itself, the newest
+    /// it found, and the version the caller chose not to hear about. The same people as
+    /// UpgradeHost may.
+    @available(iOS 13, *)
+    func `getUpdateCheck`(request: Inaba_V1_GetUpdateCheckRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_UpdateCheck>
+
+    /// Sets every_hours; the rest is read only.
+    @available(iOS 13, *)
+    func `setUpdateCheck`(request: Inaba_V1_UpdateCheck, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_UpdateCheck>
+
+    /// Stops telling the caller's account of this version; a newer one is told of again.
+    @available(iOS 13, *)
+    func `ignoreUpdate`(request: Inaba_V1_IgnoreUpdateRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_UpdateCheck>
 }
 
 /// Concrete implementation of `Inaba_V1_SystemServiceClientInterface`.
@@ -804,12 +818,30 @@ public final class Inaba_V1_SystemServiceClient: Inaba_V1_SystemServiceClientInt
         return await self.client.unary(path: "/inaba.v1.SystemService/CheckUpgrade", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `getUpdateCheck`(request: Inaba_V1_GetUpdateCheckRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_UpdateCheck> {
+        return await self.client.unary(path: "/inaba.v1.SystemService/GetUpdateCheck", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setUpdateCheck`(request: Inaba_V1_UpdateCheck, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_UpdateCheck> {
+        return await self.client.unary(path: "/inaba.v1.SystemService/SetUpdateCheck", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `ignoreUpdate`(request: Inaba_V1_IgnoreUpdateRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_UpdateCheck> {
+        return await self.client.unary(path: "/inaba.v1.SystemService/IgnoreUpdate", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let getSystemInfo = Connect.MethodSpec(name: "GetSystemInfo", service: "inaba.v1.SystemService", type: .unary)
             public static let restartHost = Connect.MethodSpec(name: "RestartHost", service: "inaba.v1.SystemService", type: .unary)
             public static let upgradeHost = Connect.MethodSpec(name: "UpgradeHost", service: "inaba.v1.SystemService", type: .unary)
             public static let checkUpgrade = Connect.MethodSpec(name: "CheckUpgrade", service: "inaba.v1.SystemService", type: .unary)
+            public static let getUpdateCheck = Connect.MethodSpec(name: "GetUpdateCheck", service: "inaba.v1.SystemService", type: .unary)
+            public static let setUpdateCheck = Connect.MethodSpec(name: "SetUpdateCheck", service: "inaba.v1.SystemService", type: .unary)
+            public static let ignoreUpdate = Connect.MethodSpec(name: "IgnoreUpdate", service: "inaba.v1.SystemService", type: .unary)
         }
     }
 }
