@@ -13,7 +13,7 @@ struct ThreadsList: View {
     let workspace: HostWorkspace
     @Binding var selectedID: String
     let reload: Int
-    /// A project to start a thread in, as a link asks; taken and cleared here.
+    /// A project to start a thread in, as a link asks, or "" for none picked; taken and cleared here.
     @Binding var openProject: String?
     /// A project whose threads to list, as a link asks; taken and cleared here.
     @Binding var openProjectThreads: String?
@@ -42,7 +42,7 @@ struct ThreadsList: View {
     private var threads: [Inaba_V1_Thread] { workspace.threads ?? [] }
     private var mayManage: Bool { host.may(.manageProjects) }
     /// A thread is started in a project, so there has to be one.
-    private var canStart: Bool { workspace.projects?.contains { !$0.archived } == true }
+    private var canStart: Bool { workspace.canStart }
 
     var body: some View {
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
@@ -76,7 +76,7 @@ struct ThreadsList: View {
         .task(id: query) { await search() }
         .onChange(of: openProject, initial: true) { _, id in
             guard let id else { return }
-            composing = Compose(projectID: id)
+            composing = Compose(projectID: id.isEmpty ? nil : id)
             openProject = nil
         }
         .onChange(of: openProjectThreads, initial: true) { _, id in
@@ -247,12 +247,9 @@ struct ThreadsList: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // At the top right everywhere, where its owner wants it, beside More.
-        #if targetEnvironment(macCatalyst)
-        // Out of the shared glass on the Mac: AppKit throws laying out a disabled button in a toolbar group there
-        // (NSToolbarItemGroupLayoutWrapper), which crashed the app as soon as a host's threads showed.
-        ToolbarItem(placement: .primaryAction) { newThread }.withoutSharedBackground()
-        #else
+        // At the top right on iPhone and iPad, where its owner wants it, beside More.
+        // On the Mac, over the reading column instead, as Mail's compose button (RootView).
+        #if !targetEnvironment(macCatalyst)
         ToolbarItem(placement: .primaryAction) { newThread }
         #endif
         ToolbarItem(placement: .topBarTrailing) {

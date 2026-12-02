@@ -33,38 +33,57 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView {
             HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
-                .macInlineTitle()
+                #if !targetEnvironment(macCatalyst)
+                // On the Mac, the app menu's Settings… (⌘,), as Mail has it: the sidebar's part of the toolbar keeps
+                // only its toggle.
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
+                #endif
         } content: {
             // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
             if let host, let workspace, host.id == workspace.hostID {
                 ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
                             openProjectThreads: $openProjectThreads)
                     .id(workspace.hostID)
-                    .macInlineTitle()
             } else if noHosts {
                 ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
             } else {
                 ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
             }
         } detail: {
-            if let host, let workspace, host.id == workspace.hostID, let thread {
-                ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
-                    // Read once it has been on screen a moment, so a stream of events sends one mark.
-                    .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
-                        guard scenePhase == .active else { return }
-                        try? await Task.sleep(for: .seconds(1))
-                        guard !Task.isCancelled else { return }
-                        await workspace.markSeen(thread)
-                    }
-            } else if let host, let workspace, host.id == workspace.hostID {
-                HostHome(host: host, workspace: workspace, threadID: $threadID)
-            } else {
-                ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
+            Group {
+                if let host, let workspace, host.id == workspace.hostID, let thread {
+                    ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
+                        // Read once it has been on screen a moment, so a stream of events sends one mark.
+                        .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
+                            guard scenePhase == .active else { return }
+                            try? await Task.sleep(for: .seconds(1))
+                            guard !Task.isCancelled else { return }
+                            await workspace.markSeen(thread)
+                        }
+                } else if let host, let workspace, host.id == workspace.hostID {
+                    HostHome(host: host, workspace: workspace, threadID: $threadID)
+                } else {
+                    ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
+                }
             }
+            #if targetEnvironment(macCatalyst)
+            .toolbar {
+                // At the head of the reading column on the Mac, as Mail's compose button, standing alone: AppKit throws
+                // laying out a disabled button grouped with others (NSToolbarItemGroupLayoutWrapper).
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("New Thread", systemImage: "square.and.pencil") { openProject = "" }
+                        .disabled(workspace?.canStart != true)
+                }
+                .withoutSharedBackground()
+            }
+            #endif
         }
+        #if targetEnvironment(macCatalyst)
+        // The window's title, which the Mac shows over the threads list, as Mail its mailbox: the host's name, not the app's.
+        .navigationTitle(Text(verbatim: host?.name ?? ""))
+        #endif
         // A host removed from its settings or its row: this window leaves it if it was on it.
         .environment(\.hostRemoved) { id in
             if hostID == id { hostID = "" }

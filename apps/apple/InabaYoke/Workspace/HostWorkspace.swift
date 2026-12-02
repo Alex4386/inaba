@@ -10,6 +10,8 @@ final class HostWorkspace {
     let hostID: String
     private(set) var threads: [Inaba_V1_Thread]?
     private(set) var projects: [Inaba_V1_Project]?
+    /// A thread can be started: there is a project, not archived, to start it in.
+    var canStart: Bool { projects?.contains { !$0.archived } == true }
     /// The host's agents; nil until read.
     private(set) var providers: [Inaba_V1_Provider]?
     /// Seen up to which event, by thread; nil until read.
