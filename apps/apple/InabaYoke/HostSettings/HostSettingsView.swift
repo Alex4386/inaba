@@ -11,13 +11,15 @@ struct HostSettingsView: View {
     var onRemoved: () -> Void = {}
     var onOpenThread: (String) -> Void = { _ in }
     @State private var removing: Inaba_V1_Host?
+    /// About pushed at once, as the update alert's Update opens it.
+    @State private var showingAbout: Bool
     @Environment(Session.self) private var session
     /// The host's archive policy, nil until read or when it could not be.
     @State private var archiveDays: UInt32?
     @State private var problem: String?
 
-    init(host: Inaba_V1_Host, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
-        (given, _host) = (host, State(initialValue: host))
+    init(host: Inaba_V1_Host, openAbout: Bool = false, onChanged: @escaping () -> Void = {}, onRemoved: @escaping () -> Void = {}, onOpenThread: @escaping (String) -> Void = { _ in }) {
+        (given, _host, _showingAbout) = (host, State(initialValue: host), State(initialValue: openAbout))
         (self.onChanged, self.onRemoved, self.onOpenThread) = (onChanged, onRemoved, onOpenThread)
     }
 
@@ -78,6 +80,7 @@ struct HostSettingsView: View {
         .removeHostDialog($removing) { _ in onRemoved() }
         // The caller reads its hosts again every few seconds: one coming online opens its settings.
         .onChange(of: given) { _, h in host = h }
+        .navigationDestination(isPresented: $showingAbout) { HostAboutView(host: $host, onChanged: onChanged) }
         .task(id: host.online) { await loadArchiveDays() }
         .problemAlert($problem)
     }

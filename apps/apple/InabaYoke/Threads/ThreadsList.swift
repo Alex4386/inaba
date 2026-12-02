@@ -30,6 +30,10 @@ struct ThreadsList: View {
     @State private var projectsPath: [String] = []
     @State private var projectSettings: Inaba_V1_Project?
     @State private var hostSettings = false
+    /// Whether host settings open at About, as the update alert's Update asks.
+    @State private var hostSettingsAbout = false
+    /// What the host's automatic update check found, while it is to be told.
+    @State private var update: Inaba_V1_UpdateCheck?
     /// What to open once the sheet in the way has gone.
     @State private var next: Compose?
     @AppStorage("welcomeDismissed") private var dismissedWelcome = ""
@@ -115,8 +119,27 @@ struct ThreadsList: View {
             }, path: projectsPath)
             .environment(session)
         }
-        .sheet(isPresented: $hostSettings) {
-            SheetStack { HostSettingsView(host: host, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
+        .sheet(isPresented: $hostSettings, onDismiss: { hostSettingsAbout = false }) {
+            SheetStack { HostSettingsView(host: host, openAbout: hostSettingsAbout, onOpenThread: { id in hostSettings = false; selectedID = id }) }.environment(session)
+        }
+        // Only those who may update the host are told (removable is the same permission); a host too old to
+        // check by itself answers Unimplemented, and so tells nothing.
+        .task(id: "\(host.id) \(host.removable) \(host.online) \(scenePhase != .background)") {
+            guard host.removable, host.online, scenePhase != .background else { return }
+            let c = try? await workspace.inaba.host(host.id).system.getUpdateCheck(request: Inaba_V1_GetUpdateCheckRequest()).value()
+            update = c?.tell == true ? c : nil
+        }
+        .alert("Update Available", isPresented: Binding(get: { update != nil }, set: { if !$0 { update = nil } }), presenting: update) { u in
+            Button("Ignore", role: .cancel) {
+                // Ignored for this account on the host, so the web does not tell of it either, until a newer one.
+                Task { _ = try? await workspace.inaba.host(host.id).system.ignoreUpdate(request: .with { $0.version = u.latest }).value() }
+            }
+            Button("Update") {
+                hostSettingsAbout = true
+                hostSettings = true
+            }
+        } message: { u in
+            Text("\(host.name) can be updated to \(u.latest).")
         }
         .sheet(isPresented: Binding(get: { projectSettings != nil }, set: { if !$0 { projectSettings = nil } })) {
             if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) }.environment(session) }

@@ -208,8 +208,13 @@ private struct HostUpdateSection: View {
     @State private var confirmRestart = false
     @State private var notice: String?
     @State private var problem: String?
+    /// How often the host checks by itself, nil until it says, and left so by a host too old to.
+    @State private var checkEvery: UInt32?
 
     private static let channels: [(String, LocalizedStringKey)] = [("release", "Release"), ("pre-release", "Pre-release"), ("nightly", "Nightly")]
+
+    /// The hours the host's automatic check may be set to (the host's updateEvery); 0 never.
+    private static let checkChoices: [(UInt32, LocalizedStringKey)] = [(0, "Never"), (1, "Every Hour"), (6, "Every 6 Hours"), (24, "Every Day"), (168, "Every Week")]
 
     var body: some View {
         Section {
@@ -240,6 +245,7 @@ private struct HostUpdateSection: View {
         } footer: {
             Text("Fetches the newest build of a channel from GitHub and restarts onto it.")
         }
+        .task { checkEvery = try? await session.inaba?.host(host.id).system.getUpdateCheck(request: Inaba_V1_GetUpdateCheckRequest()).value().everyHours }
         .onAppear { if Self.channels.contains(where: { $0.0 == current }) { channel = current } }
         .confirmationDialog("Fetch nightly builds with gh?", isPresented: $askGh, titleVisibility: .visible) {
             Button("Use gh") { Task { await check() } }
@@ -250,6 +256,15 @@ private struct HostUpdateSection: View {
             Button("Update", role: .destructive) { Task { await upgrade() } }
         } message: {
             Text("It fetches the newest build and restarts onto it. Turns that are running on it will end, for everyone using it.")
+        }
+        if let checkEvery {
+            Section {
+                Picker("Check Automatically", selection: Binding(get: { checkEvery }, set: { h in Task { await setCheckEvery(h) } })) {
+                    ForEach(Self.checkChoices, id: \.0) { Text($0.1).tag($0.0) }
+                }
+            } footer: {
+                Text("The host asks GitHub for a newer build of its channel this often, which lets GitHub see its IP address. Nightly builds are not checked.")
+            }
         }
         Section {
             Button("Restart Host", role: .destructive) { confirmRestart = true }
@@ -271,6 +286,15 @@ private struct HostUpdateSection: View {
         var r = Inaba_V1_UpgradeHostRequest()
         (r.channel, r.useGh) = (channel, channel == "nightly")
         return r
+    }
+
+    private func setCheckEvery(_ hours: UInt32) async {
+        guard let inaba = session.inaba else { return }
+        do {
+            checkEvery = try await inaba.host(host.id).system.setUpdateCheck(request: .with { $0.everyHours = hours }).value().everyHours
+        } catch {
+            problem = Problem.describe(error)
+        }
     }
 
     private func check() async {
