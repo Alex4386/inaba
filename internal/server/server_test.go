@@ -63,6 +63,41 @@ func TestInstallScriptServer(t *testing.T) {
 	}
 }
 
+// install.ps1 is filled in the same way, quoted for PowerShell.
+func TestInstallPowerShellServer(t *testing.T) {
+	if installPowerShell("", selfupdate.Release) != scripts.InstallPS {
+		t.Fatal("with no address, the script is served as it is")
+	}
+	if !strings.Contains(installPowerShell("", selfupdate.PreRelease), "\n$defaultChannel = 'pre-release'\n") {
+		t.Error("a prerelease server's script does not default to prereleases")
+	}
+	for _, server := range []string{"https://inaba.example.com", "https://a.example/it's \"$(id)\"\\`’‘"} {
+		script := installPowerShell(server, selfupdate.Release)
+		line := ""
+		for l := range strings.Lines(script) {
+			if strings.HasPrefix(l, "$defaultServer = ") {
+				line = l
+			}
+		}
+		if line == "" || script == scripts.InstallPS {
+			t.Fatalf("%s: the placeholder was not filled", server)
+		}
+		pwsh, err := exec.LookPath("pwsh")
+		if err != nil {
+			continue
+		}
+		// As a file, so no command line's quoting comes between, and written out as UTF-8 whatever the console's code page.
+		file := filepath.Join(t.TempDir(), "line.ps1")
+		if err := os.WriteFile(file, []byte("\ufeff"+line+"[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n[Console]::Out.Write($defaultServer)\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(pwsh, "-NoProfile", "-NonInteractive", "-File", file).Output()
+		if err != nil || string(out) != server {
+			t.Errorf("%s: the script has %q (%v)", server, out, err)
+		}
+	}
+}
+
 type echoProvider struct{}
 
 func (echoProvider) ID() string { return "echo" }

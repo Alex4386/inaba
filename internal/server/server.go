@@ -242,6 +242,13 @@ func (s *Server) Handler() (http.Handler, error) {
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = io.WriteString(w, install)
 	})
+	// irm <server>/install.ps1 | iex: the same for Windows.
+	installPS := installPowerShell(s.link(""), selfupdate.ChannelOf(version.String()))
+	mux.HandleFunc("GET /install.ps1", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = io.WriteString(w, installPS)
+	})
 	mux.HandleFunc("GET /openapi.yaml", serveYAML(openapi.Document))
 	mux.Handle("GET /docs", http.RedirectHandler("/ui/docs.html", http.StatusFound))
 	if s.oidc != nil {
@@ -990,6 +997,17 @@ func installScript(server, channel string) string {
 	script := strings.Replace(scripts.Install, "\ndefault_server=''\n", "\ndefault_server="+quoted+"\n", 1)
 	if channel == selfupdate.PreRelease {
 		script = strings.Replace(script, "\nchannel=${INABA_CHANNEL:-release}\n", "\nchannel=${INABA_CHANNEL:-pre-release}\n", 1)
+	}
+	return script
+}
+
+// installPowerShell is scripts/install.ps1 filled in as installScript fills install.sh. In a
+// PowerShell single-quoted string a quote is doubled, and the curly single quotes count as quotes too.
+func installPowerShell(server, channel string) string {
+	quoted := "'" + strings.NewReplacer("'", "''", "\u2018", "\u2018\u2018", "\u2019", "\u2019\u2019", "\u201a", "\u201a\u201a", "\u201b", "\u201b\u201b").Replace(server) + "'"
+	script := strings.Replace(scripts.InstallPS, "\n$defaultServer = ''\n", "\n$defaultServer = "+quoted+"\n", 1)
+	if channel == selfupdate.PreRelease {
+		script = strings.Replace(script, "\n$defaultChannel = 'release'\n", "\n$defaultChannel = 'pre-release'\n", 1)
 	}
 	return script
 }
