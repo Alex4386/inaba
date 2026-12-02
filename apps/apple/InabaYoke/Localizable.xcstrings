@@ -4124,13 +4124,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有问题，尽管问"
+            "value": "有什么需要尽管说"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有問題，儘管問"
+            "value": "有什麼需要儘管說"
           }
         }
       }
@@ -10082,7 +10082,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "직접 켤 때까지"
+            "value": "직접 해제할 때까지"
           }
         },
         "zh-Hans": {
@@ -17430,7 +17430,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開對話"
+            "value": "開啟對話"
           }
         }
       }
@@ -18252,7 +18252,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定"
+            "value": "ピン留め"
           }
         },
         "ko": {
@@ -18308,7 +18308,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定済み"
+            "value": "ピン留め"
           }
         },
         "ko": {
@@ -24110,7 +24110,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다음 제안"
+            "value": "추천 메시지"
           }
         },
         "zh-Hans": {
@@ -26568,7 +26568,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この期間何も起きなかったスレッドは、自動でアーカイブされます。固定中や作業中のスレッドは除きます。アーカイブは元に戻せます。"
+            "value": "この期間何も起きなかったスレッドは、自動でアーカイブされます。ピン留め中や作業中のスレッドは除きます。アーカイブは元に戻せます。"
           }
         },
         "ko": {
@@ -27856,7 +27856,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "固定を解除"
+            "value": "ピン留めを解除"
           }
         },
         "ko": {
@@ -29872,7 +29872,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "開きました"
+            "value": "表示済み"
           }
         },
         "ko": {
@@ -29890,7 +29890,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已打開"
+            "value": "已開啟"
           }
         }
       }
