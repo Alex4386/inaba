@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -252,15 +253,24 @@ func (h *Host) rebuild() error {
 	return nil
 }
 
-// sessionMCP is the MCP servers the running modules give an agent session of the thread.
+// sessionMCP is the MCP servers the running modules give an agent session of the thread,
+// less what its project goes without.
 func (h *Host) sessionMCP(thread *inabav1.Thread) []provider.MCPServer {
 	h.served.mu.Lock()
 	contributions := h.served.contributions
 	h.served.mu.Unlock()
+	var project *inabav1.Project
+	if id := thread.GetProjectId(); id != "" && h.projects != nil {
+		if p, err := h.projects.Get(id); err != nil {
+			slog.Warn("could not read the thread's project for its tools", "thread", thread.Id, "error", err.Error())
+		} else if p != nil {
+			project = p.message()
+		}
+	}
 	var out []provider.MCPServer
 	for _, c := range contributions {
-		if c.MCPServers != nil {
-			out = append(out, c.MCPServers(thread)...)
+		if c.MCPServers != nil && !slices.Contains(project.GetTools().GetOffModules(), c.Module) {
+			out = append(out, c.MCPServers(thread, project)...)
 		}
 	}
 	return out

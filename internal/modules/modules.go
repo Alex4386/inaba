@@ -5,6 +5,7 @@ package modules
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -155,7 +156,11 @@ func (m *Manager) find(name string) (module.Module, bool) {
 
 // state is how a module stands; the caller holds m.mu.
 func (m *Manager) state(mod module.Module) *inabav1.Module {
-	return &inabav1.Module{Name: mod.Name, Title: mod.Title, Description: mod.Description, Enabled: m.enabled[mod.Name], Error: m.failed[mod.Name]}
+	agentTools := false
+	if r := m.running[mod.Name]; r != nil {
+		agentTools = slices.ContainsFunc(r.contributions, func(c module.Contribution) bool { return c.MCPServers != nil })
+	}
+	return &inabav1.Module{Name: mod.Name, Title: mod.Title, Description: mod.Description, Enabled: m.enabled[mod.Name], Error: m.failed[mod.Name], AgentTools: agentTools}
 }
 
 // start runs one module in an app of its own, so one that fails leaves the others
@@ -208,7 +213,10 @@ func (m *Manager) contribute() error {
 	var all []module.Contribution
 	for _, mod := range m.catalog {
 		if r := m.running[mod.Name]; r != nil {
-			all = append(all, r.contributions...)
+			for _, c := range r.contributions {
+				c.Module = mod.Name
+				all = append(all, c)
+			}
 		}
 	}
 	return m.h.Contribute(all)

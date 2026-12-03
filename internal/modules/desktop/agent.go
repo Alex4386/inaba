@@ -58,7 +58,7 @@ func (s *service) agentAccess() bool {
 }
 
 // mcpFor gives the thread's agent the desktop tools, when the host lets agents use its desktop.
-func (s *service) mcpFor(thread *inabav1.Thread) []provider.MCPServer {
+func (s *service) mcpFor(thread *inabav1.Thread, _ *inabav1.Project) []provider.MCPServer {
 	if !s.agentAccess() || s.agent.tools == nil {
 		return nil
 	}

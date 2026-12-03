@@ -32,6 +32,8 @@ type Project struct {
 	Archived bool `gorm:"default:false"`
 	// NewThread is the NewThreadDefaults message as JSON, in the column it always had.
 	NewThread string `gorm:"column:new_thread"`
+	// Tools is the ProjectTools message as JSON.
+	Tools     string
 	CreatedAt time.Time
 }
 
@@ -41,6 +43,12 @@ func (p *Project) message() *inabav1.Project {
 		d := &inabav1.NewThreadDefaults{}
 		if protojson.Unmarshal([]byte(p.NewThread), d) == nil {
 			m.NewThread = d
+		}
+	}
+	if p.Tools != "" {
+		tools := &inabav1.ProjectTools{}
+		if protojson.Unmarshal([]byte(p.Tools), tools) == nil {
+			m.Tools = tools
 		}
 	}
 	return m
@@ -163,6 +171,13 @@ func (h *Host) UpdateProject(ctx context.Context, req *inabav1.UpdateProjectRequ
 			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 		}
 		changes["new_thread"] = string(b)
+	}
+	if req.Tools != nil {
+		b, err := protojson.Marshal(req.Tools)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		changes["tools"] = string(b)
 	}
 	if len(changes) > 0 {
 		found, err := h.projects.Update(req.ProjectId, changes)

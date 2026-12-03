@@ -230,7 +230,7 @@ func (s *service) contribution() module.Contribution {
 }
 
 // mcpFor gives the thread's agent Playwright MCP, on the thread's browser.
-func (s *service) mcpFor(thread *inabav1.Thread) []provider.MCPServer {
+func (s *service) mcpFor(thread *inabav1.Thread, _ *inabav1.Project) []provider.MCPServer {
 	return []provider.MCPServer{{
 		Name:    "browser",
 		Command: "npx",

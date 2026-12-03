@@ -581,12 +581,42 @@ public struct Inaba_V1_Project: Sendable {
   /// Put away: left out of the sidebar until someone asks to see what is archived.
   public var archived: Bool = false
 
+  /// What of the host's tools the project's agents go without.
+  public var tools: Inaba_V1_ProjectTools {
+    get {return _tools ?? Inaba_V1_ProjectTools()}
+    set {_tools = newValue}
+  }
+  /// Returns true if `tools` has been explicitly set.
+  public var hasTools: Bool {return self._tools != nil}
+  /// Clears the value of `tools`. Subsequent reads from it will return its default value.
+  public mutating func clearTools() {self._tools = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
   fileprivate var _newThread: Inaba_V1_NewThreadDefaults? = nil
+  fileprivate var _tools: Inaba_V1_ProjectTools? = nil
+}
+
+/// The tools a project's agents go without, of those the host's modules give agents. Everything not
+/// listed is given, so a module or MCP server added later reaches the project too. Read as a thread's
+/// agent session starts, so a running session keeps what it started with.
+public struct Inaba_V1_ProjectTools: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Modules whose tools the agents go without, by Module.name, such as "browser".
+  public var offModules: [String] = []
+
+  /// MCP servers of the "mcp" module the agents go without, by McpServer.id.
+  public var offMcpServers: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// The choices a new thread in a project starts with; each can still be changed there.
@@ -2360,6 +2390,16 @@ public struct Inaba_V1_UpdateProjectRequest: Sendable {
   /// Clears the value of `archived`. Subsequent reads from it will return its default value.
   public mutating func clearArchived() {self._archived = nil}
 
+  /// Replaces the project's whole ProjectTools.
+  public var tools: Inaba_V1_ProjectTools {
+    get {return _tools ?? Inaba_V1_ProjectTools()}
+    set {_tools = newValue}
+  }
+  /// Returns true if `tools` has been explicitly set.
+  public var hasTools: Bool {return self._tools != nil}
+  /// Clears the value of `tools`. Subsequent reads from it will return its default value.
+  public mutating func clearTools() {self._tools = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2369,6 +2409,7 @@ public struct Inaba_V1_UpdateProjectRequest: Sendable {
   fileprivate var _pinned: Bool? = nil
   fileprivate var _newThread: Inaba_V1_NewThreadDefaults? = nil
   fileprivate var _archived: Bool? = nil
+  fileprivate var _tools: Inaba_V1_ProjectTools? = nil
 }
 
 public struct Inaba_V1_DeleteProjectRequest: Sendable {
@@ -2743,6 +2784,9 @@ public struct Inaba_V1_Module: Sendable {
 
   /// Why it could not start when it is enabled but not running.
   public var error: String = String()
+
+  /// It runs and gives the agents of the host's threads tools, which a project can go without (ProjectTools).
+  public var agentTools: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -4658,7 +4702,7 @@ extension Inaba_V1_QueuedMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 extension Inaba_V1_Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Project"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}cwd\0\u{3}created_at\0\u{1}icon\0\u{1}pinned\0\u{3}new_thread\0\u{1}archived\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}cwd\0\u{3}created_at\0\u{1}icon\0\u{1}pinned\0\u{3}new_thread\0\u{1}archived\0\u{1}tools\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -4674,6 +4718,7 @@ extension Inaba_V1_Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
       case 6: try { try decoder.decodeSingularBoolField(value: &self.pinned) }()
       case 7: try { try decoder.decodeSingularMessageField(value: &self._newThread) }()
       case 8: try { try decoder.decodeSingularBoolField(value: &self.archived) }()
+      case 9: try { try decoder.decodeSingularMessageField(value: &self._tools) }()
       default: break
       }
     }
@@ -4708,6 +4753,9 @@ extension Inaba_V1_Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
     if self.archived != false {
       try visitor.visitSingularBoolField(value: self.archived, fieldNumber: 8)
     }
+    try { if let v = self._tools {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4720,6 +4768,42 @@ extension Inaba_V1_Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
     if lhs.pinned != rhs.pinned {return false}
     if lhs._newThread != rhs._newThread {return false}
     if lhs.archived != rhs.archived {return false}
+    if lhs._tools != rhs._tools {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ProjectTools: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ProjectTools"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}off_modules\0\u{3}off_mcp_servers\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.offModules) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.offMcpServers) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.offModules.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.offModules, fieldNumber: 1)
+    }
+    if !self.offMcpServers.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.offMcpServers, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ProjectTools, rhs: Inaba_V1_ProjectTools) -> Bool {
+    if lhs.offModules != rhs.offModules {return false}
+    if lhs.offMcpServers != rhs.offMcpServers {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7967,7 +8051,7 @@ extension Inaba_V1_ListDirectoryResponse.Entry: SwiftProtobuf.Message, SwiftProt
 
 extension Inaba_V1_UpdateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UpdateProjectRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}name\0\u{1}icon\0\u{1}pinned\0\u{3}new_thread\0\u{1}archived\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{1}name\0\u{1}icon\0\u{1}pinned\0\u{3}new_thread\0\u{1}archived\0\u{1}tools\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7981,6 +8065,7 @@ extension Inaba_V1_UpdateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._M
       case 4: try { try decoder.decodeSingularBoolField(value: &self._pinned) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._newThread) }()
       case 6: try { try decoder.decodeSingularBoolField(value: &self._archived) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._tools) }()
       default: break
       }
     }
@@ -8009,6 +8094,9 @@ extension Inaba_V1_UpdateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     try { if let v = self._archived {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
     } }()
+    try { if let v = self._tools {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8019,6 +8107,7 @@ extension Inaba_V1_UpdateProjectRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs._pinned != rhs._pinned {return false}
     if lhs._newThread != rhs._newThread {return false}
     if lhs._archived != rhs._archived {return false}
+    if lhs._tools != rhs._tools {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -8802,7 +8891,7 @@ extension Inaba_V1_GitCommitResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 extension Inaba_V1_Module: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Module"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}title\0\u{1}description\0\u{1}enabled\0\u{1}error\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}title\0\u{1}description\0\u{1}enabled\0\u{1}error\0\u{3}agent_tools\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8815,6 +8904,7 @@ extension Inaba_V1_Module: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       case 3: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.error) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.agentTools) }()
       default: break
       }
     }
@@ -8836,6 +8926,9 @@ extension Inaba_V1_Module: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if !self.error.isEmpty {
       try visitor.visitSingularStringField(value: self.error, fieldNumber: 5)
     }
+    if self.agentTools != false {
+      try visitor.visitSingularBoolField(value: self.agentTools, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8845,6 +8938,7 @@ extension Inaba_V1_Module: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if lhs.description_p != rhs.description_p {return false}
     if lhs.enabled != rhs.enabled {return false}
     if lhs.error != rhs.error {return false}
+    if lhs.agentTools != rhs.agentTools {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

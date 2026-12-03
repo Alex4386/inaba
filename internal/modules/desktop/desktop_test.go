@@ -81,7 +81,7 @@ func newTest(t *testing.T, access bool) (*service, *fake) {
 
 func dial(t *testing.T, s *service, thread string) *mcp.ClientSession {
 	t.Helper()
-	got := s.mcpFor(&inabav1.Thread{Id: thread})
+	got := s.mcpFor(&inabav1.Thread{Id: thread}, nil)
 	if len(got) != 1 {
 		t.Fatalf("tools: %v", got)
 	}
@@ -104,7 +104,7 @@ func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any)
 
 func TestAgentsGetNoDesktopUntilAllowed(t *testing.T) {
 	s, _ := newTest(t, false)
-	if got := s.mcpFor(&inabav1.Thread{Id: "t1"}); len(got) != 0 {
+	if got := s.mcpFor(&inabav1.Thread{Id: "t1"}, nil); len(got) != 0 {
 		t.Fatalf("access off, but the thread got %v", got)
 	}
 	// Off is also what a host that never saved settings has.

@@ -334,7 +334,7 @@ func TestABrowserForEachThread(t *testing.T) {
 	s.mu.Unlock()
 
 	// What the agent's Playwright does: discover the browser through the proxy and drive it.
-	mcp := s.mcpFor(th)
+	mcp := s.mcpFor(th, nil)
 	args := strings.Join(mcp[0].Args, " ")
 	endpoint := mcp[0].Args[slices.Index(mcp[0].Args, "--cdp-endpoint")+1]
 	if mcp[0].Command != "npx" || !strings.HasPrefix(endpoint, "http://127.0.0.1:") || !strings.Contains(args, "--output-dir "+filepath.Join(s.dir, th.Id+"-output")) {

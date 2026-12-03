@@ -40,9 +40,12 @@ type Contribution struct {
 	// Routes are plain HTTP handlers by ServeMux pattern, such as a webhook. They
 	// are served outside the API, with no permission check of the host's.
 	Routes map[string]http.Handler
-	// MCPServers adds MCP servers to an agent session as it starts, for the thread.
-	// It must be quick: the session waits for it.
-	MCPServers func(thread *inabav1.Thread) []provider.MCPServer
+	// MCPServers adds MCP servers to an agent session as it starts, for the thread and
+	// its project (nil outside one). The host leaves them all out for a project that goes
+	// without the module's tools. It must be quick: the session waits for it.
+	MCPServers func(thread *inabav1.Thread, project *inabav1.Project) []provider.MCPServer
+	// Module is the name of the module it is from, set by the host.
+	Module string
 }
 
 // Provide puts a Contribution constructor into the group the host collects.

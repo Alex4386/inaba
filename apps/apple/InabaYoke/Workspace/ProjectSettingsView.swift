@@ -76,6 +76,7 @@ struct ProjectSettingsView: View {
             } footer: {
                 Text("What a new thread here starts with; each can still be changed when starting it.")
             }
+            ProjectToolsSection(host: host, projectID: project.id, tools: project.tools) { t in change({ $0.tools = t }) { $0.tools = t } }
             if host.may(.hostSettings) {
                 ProjectBrowserSection(host: host, projectID: project.id)
             }
@@ -143,6 +144,71 @@ struct ProjectSettingsView: View {
                 await workspace.refresh()
                 if let p = workspace.project(id) { (project, name) = (p, p.name) }
             }
+        }
+    }
+}
+
+/// Which of the tools the host gives agents this project's agents get: each module's, and each MCP server's. As the web
+/// UI's, the servers are listed only to those who may see the host's settings.
+private struct ProjectToolsSection: View {
+    @Environment(Session.self) private var session
+    let host: Inaba_V1_Host
+    let projectID: String
+    let tools: Inaba_V1_ProjectTools
+    let set: (Inaba_V1_ProjectTools) -> Void
+    @State private var modules: [Inaba_V1_Module] = []
+    @State private var servers: [Inaba_V1_McpServer] = []
+
+    var body: some View {
+        Group {
+            if !modules.isEmpty {
+                Section {
+                    ForEach(modules, id: \.name) { m in
+                        let moduleOn = !tools.offModules.contains(m.name)
+                        Toggle(isOn: Binding(get: { moduleOn }, set: { on in set(with { $0.offModules = toggled($0.offModules, m.name, on) }) })) {
+                            Text(verbatim: m.title.isEmpty ? m.name : m.title)
+                            Text(verbatim: m.description_p)
+                        }
+                        if m.name == "mcp" {
+                            ForEach(servers, id: \.id) { s in
+                                Toggle(isOn: Binding(get: { moduleOn && !tools.offMcpServers.contains(s.id) },
+                                                     set: { on in set(with { $0.offMcpServers = toggled($0.offMcpServers, s.id, on) }) })) {
+                                    Text(verbatim: s.name)
+                                    Text("MCP Server: \(s.url.isEmpty ? s.command : s.url)")
+                                }
+                                .disabled(!moduleOn)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Agent Tools")
+                } footer: {
+                    Text("What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.")
+                }
+            }
+        }
+        .task { await load() }
+    }
+
+    private func with(_ edit: (inout Inaba_V1_ProjectTools) -> Void) -> Inaba_V1_ProjectTools {
+        var t = tools
+        edit(&t)
+        return t
+    }
+
+    private func toggled(_ off: [String], _ key: String, _ on: Bool) -> [String] {
+        on ? off.filter { $0 != key } : off + [key]
+    }
+
+    private func load() async {
+        guard let inaba = session.inaba else { return }
+        let h = inaba.host(host.id)
+        if let r = try? await h.modules.listModules(request: Inaba_V1_ListModulesRequest()).value() {
+            modules = r.modules.filter(\.agentTools)
+        }
+        // Only for those who may see the host's settings, and only with the MCP module on.
+        if host.may(.hostSettings), let r = try? await h.mcp.listMcpServers(request: Inaba_V1_ListMcpServersRequest()).value() {
+            servers = r.servers.filter { $0.enabled && ($0.projectIds.isEmpty || $0.projectIds.contains(projectID)) }
         }
     }
 }

@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { ChevronRightIcon, CopyIcon, ImageIcon } from "lucide-react";
-import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { HousekeepingService, NewThreadDefaultsSchema, type Project, ProjectService, type Provider, ThreadService } from "@/gen/inaba/v1/host_pb";
+import { HousekeepingService, type Module, ModuleService, NewThreadDefaultsSchema, type Project, ProjectService, type ProjectTools, ProjectToolsSchema, type Provider, ThreadService } from "@/gen/inaba/v1/host_pb";
+import { type McpServer, McpService } from "@/gen/inaba/v1/mcp_pb";
 import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
 import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
@@ -32,11 +33,11 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
   }, [hostId]);
   const [saving, setSaving] = useState<"name" | "icon" | "other">();
   // What was just chosen, shown until the host's copy is read back, so a control does not snap back meanwhile.
-  const [pending, setPending] = useState<{ pinned?: boolean; newThread?: NonNullable<Project["newThread"]> }>({});
+  const [pending, setPending] = useState<{ pinned?: boolean; newThread?: NonNullable<Project["newThread"]>; tools?: ProjectTools }>({});
   const defaults = pending.newThread ?? project.newThread ?? create(NewThreadDefaultsSchema, {});
-  const update = (change: { name?: string; icon?: string; pinned?: boolean; newThread?: typeof defaults }) => {
+  const update = (change: { name?: string; icon?: string; pinned?: boolean; newThread?: typeof defaults; tools?: ProjectTools }) => {
     setSaving(change.name !== undefined ? "name" : change.icon !== undefined ? "icon" : "other");
-    setPending({ pinned: change.pinned, newThread: change.newThread });
+    setPending({ pinned: change.pinned, newThread: change.newThread, tools: change.tools });
     return projects
       .updateProject({ projectId: project.id, ...change })
       .then(onChanged, showError)
@@ -127,6 +128,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
           />
         </Row>
       </Card>
+      <AgentTools hostId={hostId} projectId={project.id} tools={pending.tools ?? project.tools ?? create(ProjectToolsSchema, {})} onSet={(tools) => void update({ tools })} />
       <ProjectBrowser hostId={hostId} projectId={project.id} />
       <Card>
         <Row title={t("project.remove")} description={t("project.removeDescription")}>
@@ -146,6 +148,51 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
         onConfirm={() => projects.deleteProject({ projectId: project.id }).then(() => (onChanged(), onBack()), showError)}
       />
     </div>
+  );
+}
+
+/** Which of the tools the host gives agents this project's agents get: each module's, and each MCP server's. */
+function AgentTools({ hostId, projectId, tools, onSet }: { hostId: string; projectId: string; tools: ProjectTools; onSet: (tools: ProjectTools) => void }) {
+  const { t } = useI18n();
+  const [modules, setModules] = useState<Module[]>([]);
+  const [servers, setServers] = useState<McpServer[]>([]);
+  useEffect(() => {
+    onHost(hostId, ModuleService).listModules({}).then((r) => setModules(r.modules.filter((m) => m.agentTools)), showError);
+    // Only for those who may see the host's settings, and only with the MCP module on.
+    onHost(hostId, McpService)
+      .listMcpServers({})
+      .then((r) => setServers(r.servers.filter((s) => s.enabled && (s.projectIds.length === 0 || s.projectIds.includes(projectId)))), () => setServers([]));
+  }, [hostId, projectId]);
+  if (modules.length === 0) return null;
+  const toggle = (list: string[], key: string, on: boolean) => (on ? list.filter((k) => k !== key) : [...list, key]);
+  return (
+    <>
+      <h3 className="px-1 text-sm font-semibold">{t("projectTools.title")}</h3>
+      <p className="text-muted-foreground px-1 text-sm">{t("projectTools.help")}</p>
+      <Card>
+        {modules.map((m) => {
+          const moduleOn = !tools.offModules.includes(m.name);
+          return (
+            <Fragment key={m.name}>
+              <Row title={m.title || m.name} description={m.description}>
+                <Switch checked={moduleOn} aria-label={m.title || m.name} onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offModules: toggle(tools.offModules, m.name, on) }))} />
+              </Row>
+              {m.name === "mcp" &&
+                servers.map((s) => (
+                  <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
+                    <Switch
+                      checked={moduleOn && !tools.offMcpServers.includes(s.id)}
+                      disabled={!moduleOn}
+                      aria-label={s.name}
+                      onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
+                    />
+                  </Row>
+                ))}
+            </Fragment>
+          );
+        })}
+      </Card>
+    </>
   );
 }
 

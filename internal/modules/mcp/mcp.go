@@ -80,13 +80,13 @@ func (s *service) contribution() module.Contribution {
 	}
 }
 
-// forThread is the servers that apply to the thread, as an agent takes them.
-func (s *service) forThread(thread *inabav1.Thread) []provider.MCPServer {
+// forThread is the servers that apply to the thread, as an agent takes them, less those its project goes without.
+func (s *service) forThread(thread *inabav1.Thread, project *inabav1.Project) []provider.MCPServer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []provider.MCPServer
 	for _, m := range s.sorted() {
-		if !m.Enabled || (len(m.ProjectIds) > 0 && !slices.Contains(m.ProjectIds, thread.GetProjectId())) {
+		if !m.Enabled || (len(m.ProjectIds) > 0 && !slices.Contains(m.ProjectIds, thread.GetProjectId())) || slices.Contains(project.GetTools().GetOffMcpServers(), m.Id) {
 			continue
 		}
 		out = append(out, provider.MCPServer{Name: m.Name, Command: m.Command, Args: m.Args, Env: m.Env, URL: m.Url, Headers: m.Headers})

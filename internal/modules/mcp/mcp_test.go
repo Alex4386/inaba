@@ -64,7 +64,9 @@ func TestSessionsGetTheServersThatApplyToThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Contribute([]module.Contribution{s.contribution()}); err != nil {
+	contribution := s.contribution()
+	contribution.Module = "mcp"
+	if err := h.Contribute([]module.Contribution{contribution}); err != nil {
 		t.Fatal(err)
 	}
 	project, _ := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: t.TempDir()})
@@ -110,6 +112,22 @@ func TestSessionsGetTheServersThatApplyToThem(t *testing.T) {
 		t.Fatalf("a thread outside the project got %v", n)
 	}
 
+	// A project goes without a server, then without the module's tools at all.
+	for _, c := range []struct {
+		tools *inabav1.ProjectTools
+		want  int
+	}{{&inabav1.ProjectTools{OffMcpServers: []string{everywhere.Id}}, 1}, {&inabav1.ProjectTools{OffModules: []string{"mcp"}}, 0}} {
+		if _, err := h.UpdateProject(ctx, &inabav1.UpdateProjectRequest{ProjectId: project.Id, Tools: c.tools}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "rec", ProjectId: project.Id}); err != nil {
+			t.Fatal(err)
+		}
+		if n := names(rec.last()); len(n) != c.want || (c.want == 1 && n[0] != "docs") {
+			t.Fatalf("with %v the project's thread got %v", c.tools, n)
+		}
+	}
+
 	// Turned off, a server is no longer given; the servers outlive the process.
 	everywhere.Enabled = false
 	if _, err := s.UpdateMcpServer(ctx, everywhere); err != nil {
@@ -119,7 +137,7 @@ func TestSessionsGetTheServersThatApplyToThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := again.forThread(&inabav1.Thread{ProjectId: project.Id}); len(got) != 1 || got[0].Name != "docs" {
+	if got := again.forThread(&inabav1.Thread{ProjectId: project.Id}, nil); len(got) != 1 || got[0].Name != "docs" {
 		t.Fatalf("after a reload: %+v", got)
 	}
 }

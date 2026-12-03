@@ -7780,6 +7780,9 @@ components:
                 error:
                     type: string
                     description: Why it could not start when it is enabled but not running.
+                agent_tools:
+                    type: boolean
+                    description: It runs and gives the agents of the host's threads tools, which a project can go without (ProjectTools).
         MoveQueuedRequest:
             type: object
             properties:
@@ -8129,7 +8132,28 @@ components:
                 archived:
                     type: boolean
                     description: 'Put away: left out of the sidebar until someone asks to see what is archived.'
+                tools:
+                    allOf:
+                        - $ref: '#/components/schemas/ProjectTools'
+                    description: What of the host's tools the project's agents go without.
             description: A folder on the host that threads are grouped under.
+        ProjectTools:
+            type: object
+            properties:
+                off_modules:
+                    type: array
+                    items:
+                        type: string
+                    description: Modules whose tools the agents go without, by Module.name, such as "browser".
+                off_mcp_servers:
+                    type: array
+                    items:
+                        type: string
+                    description: MCP servers of the "mcp" module the agents go without, by McpServer.id.
+            description: |-
+                The tools a project's agents go without, of those the host's modules give agents. Everything not
+                 listed is given, so a module or MCP server added later reaches the project too. Read as a thread's
+                 agent session starts, so a running session keeps what it started with.
         PromptSuggestions:
             type: object
             properties:
@@ -9267,6 +9291,10 @@ components:
                     $ref: '#/components/schemas/NewThreadDefaults'
                 archived:
                     type: boolean
+                tools:
+                    allOf:
+                        - $ref: '#/components/schemas/ProjectTools'
+                    description: Replaces the project's whole ProjectTools.
         UpdateThreadRequest:
             type: object
             properties:

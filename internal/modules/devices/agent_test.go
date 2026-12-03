@@ -35,11 +35,11 @@ func TestTheDeviceToolsFollowAgentAccess(t *testing.T) {
 	}
 	defer s.stopAgent()
 	thread := &inabav1.Thread{Id: "t1"}
-	if got := s.contribution().MCPServers(thread); len(got) != 0 {
+	if got := s.contribution().MCPServers(thread, nil); len(got) != 0 {
 		t.Fatalf("agent access off, but the thread got %v", got)
 	}
 	s.settings.AgentAccess = true
-	got := s.contribution().MCPServers(thread)
+	got := s.contribution().MCPServers(thread, nil)
 	if len(got) != 1 {
 		t.Fatalf("agent access on, but the thread got %v", got)
 	}

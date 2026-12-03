@@ -30606,6 +30606,90 @@
           }
         }
       }
+    },
+    "Agent Tools": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのツール"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 도구"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体工具"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理程式工具"
+          }
+        }
+      }
+    },
+    "What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このホストがエージェントに渡すツールのうち、このプロジェクトのエージェントが使うもの。スレッドはエージェントの起動時に受け取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 호스트가 에이전트에게 주는 도구 중 이 프로젝트의 에이전트가 받을 것입니다. 스레드는 에이전트가 시작될 때 받습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此主机提供给智能体的工具中，此项目的智能体可使用哪些。对话在其智能体启动时获得这些工具。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此主機提供給代理程式的工具中，此專案的代理程式可使用哪些。對話會在其代理程式啟動時取得這些工具。"
+          }
+        }
+      }
+    },
+    "MCP Server: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPサーバ：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 서버: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 服务器：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 伺服器：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

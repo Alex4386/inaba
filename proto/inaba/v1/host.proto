@@ -213,6 +213,18 @@ message Project {
   NewThreadDefaults new_thread = 7;
   // Put away: left out of the sidebar until someone asks to see what is archived.
   bool archived = 8;
+  // What of the host's tools the project's agents go without.
+  ProjectTools tools = 9;
+}
+
+// The tools a project's agents go without, of those the host's modules give agents. Everything not
+// listed is given, so a module or MCP server added later reaches the project too. Read as a thread's
+// agent session starts, so a running session keeps what it started with.
+message ProjectTools {
+  // Modules whose tools the agents go without, by Module.name, such as "browser".
+  repeated string off_modules = 1;
+  // MCP servers of the "mcp" module the agents go without, by McpServer.id.
+  repeated string off_mcp_servers = 2;
 }
 
 // The choices a new thread in a project starts with; each can still be changed there.
@@ -970,6 +982,8 @@ message UpdateProjectRequest {
   optional bool pinned = 4;
   NewThreadDefaults new_thread = 5;
   optional bool archived = 6;
+  // Replaces the project's whole ProjectTools.
+  ProjectTools tools = 7;
 }
 
 message DeleteProjectRequest {
@@ -1228,6 +1242,8 @@ message Module {
   bool enabled = 4;
   // Why it could not start when it is enabled but not running.
   string error = 5;
+  // It runs and gives the agents of the host's threads tools, which a project can go without (ProjectTools).
+  bool agent_tools = 6;
 }
 message ListModulesRequest {}
 message ListModulesResponse {

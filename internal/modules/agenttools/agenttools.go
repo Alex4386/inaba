@@ -75,7 +75,7 @@ func (s *service) stop() {
 }
 
 func (s *service) contribution() module.Contribution {
-	return module.Contribution{MCPServers: func(thread *inabav1.Thread) []provider.MCPServer {
+	return module.Contribution{MCPServers: func(thread *inabav1.Thread, _ *inabav1.Project) []provider.MCPServer {
 		return []provider.MCPServer{{Name: "inaba", URL: s.endpoint(thread.Id)}}
 	}}
 }
