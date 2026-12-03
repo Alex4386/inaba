@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -97,6 +98,10 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 		case ended.StopReason == hostRestarted:
 			// Cut short by a restart and going on by itself; it has not finished.
 			return nil
+		default:
+			if t, err := h.thread(th.GetId()); err == nil {
+				al.Message = t.lastWords(te.Event.GetSeq())
+			}
 		}
 	case te.Event.GetPermissionRequest() != nil:
 		al.Event, al.Message = rules.EventInputNeeded, te.Event.GetPermissionRequest().Title
@@ -114,4 +119,32 @@ func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 		}
 	}
 	return al
+}
+
+// maxLastWords is the most of an agent's last words an alert carries: a notification shows a line or two.
+const maxLastWords = 500
+
+// lastWords is what the agent said last in the turn that ended at seq, after its last tool call or
+// question, on one line and cut short; "" when it said nothing after them.
+func (t *thread) lastWords(seq uint64) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var parts []string
+back:
+	for i := t.index(seq) - 1; i >= 0; i-- {
+		switch p := t.events[i].Payload.(type) {
+		case *inabav1.Event_TextDelta:
+			if p.TextDelta.Kind != inabav1.TextDelta_KIND_THOUGHT {
+				parts = append(parts, p.TextDelta.Text)
+			}
+		case *inabav1.Event_ToolCall, *inabav1.Event_UserMessage, *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest:
+			break back
+		}
+	}
+	slices.Reverse(parts)
+	words := strings.Join(strings.Fields(strings.Join(parts, "")), " ")
+	if r := []rune(words); len(r) > maxLastWords {
+		words = string(r[:maxLastWords-1]) + "…"
+	}
+	return words
 }

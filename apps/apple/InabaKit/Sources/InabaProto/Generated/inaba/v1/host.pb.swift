@@ -3997,7 +3997,8 @@ public struct Inaba_V1_Alert: Sendable {
   /// Clears the value of `at`. Subsequent reads from it will return its default value.
   public mutating func clearAt() {self._at = nil}
 
-  /// What the agent said, for agent.notified, or the question asked, for input.needed; may be empty.
+  /// What the agent said, for agent.notified; the question asked, for input.needed; or what it said
+  /// last, on one line and cut short, for turn.ended. May be empty.
   public var message: String = String()
 
   /// The title the agent gave what it said, for agent.notified; may be empty.

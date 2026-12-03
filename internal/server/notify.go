@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -321,7 +322,8 @@ func alertMessage(hostID string, al *inabav1.Alert) push.Message {
 	case rules.EventAgentNotified:
 		m.Body = al.Message
 	default:
-		m.Body = "Finished"
+		// What the agent said last, from a host that sends it; else only that it finished.
+		m.Body = cmp.Or(al.Message, "Finished")
 	}
 	if al.Automation {
 		m.Body = "Automation · " + m.Body

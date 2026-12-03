@@ -1789,7 +1789,8 @@ message Alert {
   // Why the turn failed, for turn.failed.
   string error = 7;
   google.protobuf.Timestamp at = 8;
-  // What the agent said, for agent.notified, or the question asked, for input.needed; may be empty.
+  // What the agent said, for agent.notified; the question asked, for input.needed; or what it said
+  // last, on one line and cut short, for turn.ended. May be empty.
   string message = 9;
   // The title the agent gave what it said, for agent.notified; may be empty.
   string title = 10;

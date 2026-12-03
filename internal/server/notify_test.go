@@ -266,6 +266,9 @@ func TestAlertTags(t *testing.T) {
 	if untitled := alertMessage("h", &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ThreadTitle: "work", Message: "x"}); untitled.Title != "work" {
 		t.Fatalf("untitled note: %+v", untitled)
 	}
+	if said := alertMessage("h", &inabav1.Alert{Event: "turn.ended", Message: "Fixed the bug."}); said.Body != "Fixed the bug." || done.Body != "Finished" {
+		t.Fatalf("a finished turn says what the agent said last, or else that it finished: %q %q", said.Body, done.Body)
+	}
 	if done := alertMessage("h", &inabav1.Alert{Event: "turn.ended", ThreadTitle: "work", Title: "stray"}); done.Title != "work" {
 		t.Fatalf("only the agent's note takes its title: %+v", done)
 	}

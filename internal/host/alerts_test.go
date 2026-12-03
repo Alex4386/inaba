@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -56,7 +57,7 @@ func TestWatchAlerts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if al.Event != "turn.ended" || al.ThreadId != th.Id || al.ThreadTitle != "hi" || al.Automation {
+	if al.Event != "turn.ended" || al.ThreadId != th.Id || al.ThreadTitle != "hi" || al.Automation || al.Message != "echo hi resumed=" {
 		t.Fatalf("alert = %v", al)
 	}
 	waitIdle(t, threads, th.Id)
@@ -101,5 +102,32 @@ func TestAlertFor(t *testing.T) {
 		if got != c.want || message != c.message || title != c.title {
 			t.Fatalf("%v: %q %q %q", c.event, got, message, title)
 		}
+	}
+}
+
+// A finished turn's alert carries what the agent said after its last tool call, on one line and cut short.
+func TestLastWords(t *testing.T) {
+	text := func(seq uint64, s string, kind inabav1.TextDelta_Kind) *inabav1.Event {
+		return &inabav1.Event{Seq: seq, Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: s, Kind: kind}}}
+	}
+	th := &thread{events: []*inabav1.Event{
+		{Seq: 1, Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: "fix it"}}},
+		text(2, "Looking.", inabav1.TextDelta_KIND_MESSAGE),
+		{Seq: 3, Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c"}}},
+		text(4, "Fixed the\n\nbug ", inabav1.TextDelta_KIND_MESSAGE),
+		text(5, "(should I?)", inabav1.TextDelta_KIND_THOUGHT),
+		text(6, " in main.go.", inabav1.TextDelta_KIND_UNSPECIFIED),
+		{Seq: 7, Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}},
+		text(8, "next turn", inabav1.TextDelta_KIND_MESSAGE),
+	}}
+	if got := th.lastWords(7); got != "Fixed the bug in main.go." {
+		t.Fatalf("last words %q", got)
+	}
+	if got := th.lastWords(3); got != "" {
+		t.Fatalf("after a tool call with nothing said %q", got)
+	}
+	th.events = append(th.events[:7], text(8, strings.Repeat("a", maxLastWords+10), inabav1.TextDelta_KIND_MESSAGE))
+	if got := []rune(th.lastWords(8)); len(got) != maxLastWords || got[len(got)-1] != '…' {
+		t.Fatalf("cut to %d runes", len(got))
 	}
 }
