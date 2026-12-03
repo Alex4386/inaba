@@ -3,6 +3,7 @@ import {
   BotIcon,
   CheckIcon,
   ChevronDownIcon,
+  FoldVerticalIcon,
   ChevronUpIcon,
   DownloadIcon,
   ExternalLinkIcon,
@@ -2587,6 +2588,32 @@ const ItemView = memo(function ItemView({
           <span className="font-medium">{item.title}</span> {item.description && <span className="wrap-anywhere">{item.description}</span>}
         </Row>
       );
+    case "compaction": {
+      const label =
+        item.status === "in_progress"
+          ? t("compact.running")
+          : item.status === "completed"
+            ? t("compact.done")
+            : item.status === "failed"
+              ? item.error
+                ? t("compact.failedWhy", { error: item.error })
+                : t("compact.failed")
+              : t("compact.cancelled");
+      return (
+        <Row icon={item.status === "in_progress" ? <Spinner /> : <FoldVerticalIcon />} className={item.status === "failed" ? "text-destructive" : undefined}>
+          {item.summary ? (
+            <details>
+              <summary className="cursor-pointer">{label}</summary>
+              <div className="text-foreground mt-1">
+                <Markdown>{item.summary}</Markdown>
+              </div>
+            </details>
+          ) : (
+            <span className="wrap-anywhere">{label}</span>
+          )}
+        </Row>
+      );
+    }
     case "turn":
       return null;
     case "raw":

@@ -658,3 +658,27 @@ func TestWithdrawnRequestTakesNoAnswer(t *testing.T) {
 		t.Fatalf("pending left: %v", s.pending)
 	}
 }
+
+// A compaction comes through as its start and its end, the end with the summary streamed before it or given whole.
+func TestCompaction(t *testing.T) {
+	var got []string
+	s := &session{summaries: map[sdk.CompactionId]string{}, emit: func(e *inabav1.Event) {
+		c := e.GetCompaction()
+		got = append(got, c.GetId()+":"+c.GetStatus()+":"+c.GetSummary()+":"+c.GetError())
+	}}
+	for _, u := range []string{
+		`{"sessionUpdate":"compaction_update","compactionId":"c1","status":"in_progress"}`,
+		`{"sessionUpdate":"compaction_summary_chunk","compactionId":"c1","content":{"type":"text","text":"we "}}`,
+		`{"sessionUpdate":"compaction_summary_chunk","compactionId":"c1","content":{"type":"text","text":"did it"}}`,
+		`{"sessionUpdate":"compaction_update","compactionId":"c1","status":"completed"}`,
+		`{"sessionUpdate":"compaction_update","compactionId":"c2","status":"completed","summary":[{"type":"text","text":"whole"}]}`,
+		`{"sessionUpdate":"compaction_update","compactionId":"c3","status":"failed","error":"too long"}`,
+	} {
+		if !s.onUpdateLine([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":` + u + `}}` + "\n")) {
+			t.Fatalf("not taken: %s", u)
+		}
+	}
+	if want := "c1:in_progress::,c1:completed:we did it:,c2:completed:whole:,c3:failed::too long"; strings.Join(got, ",") != want {
+		t.Fatalf("got %v", got)
+	}
+}

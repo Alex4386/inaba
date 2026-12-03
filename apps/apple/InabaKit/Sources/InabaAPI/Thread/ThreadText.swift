@@ -37,6 +37,7 @@ public enum ThreadText {
         case .assistant(let text, _, _), .thought(let text, _), .error(let text, _): [text]
         case .tool(let t): [t.title]
         case .notice(_, let title, let description): [title, description]
+        case .compaction(let c): [c.summary, c.error]
         case .permission(let p): [p.title]
         case .form(let f): [f.message]
         case .plan(let p): p.markdown.map { [$0] } ?? p.entries.map(\.content)

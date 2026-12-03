@@ -264,7 +264,22 @@ message Event {
     FormRequest form_request = 28;
     Notice notice = 29;
     PromptSuggestions prompt_suggestions = 30;
+    Compaction compaction = 31;
   }
+}
+
+// The agent compacting its context: it replaces the conversation so far with a summary, by itself
+// as the context fills up, or when asked with /compact. Sent as it starts and again as it ends, with
+// the same id; an agent that only says it is done sends just the second.
+message Compaction {
+  // The agent's own, for the two to be matched.
+  string id = 1;
+  // in_progress, completed, failed or cancelled.
+  string status = 2;
+  // What the conversation was replaced with, as the person may read it; on completed, when the agent gives it.
+  string summary = 3;
+  // Why it failed.
+  string error = 4;
 }
 
 // The agent named the thread. It becomes the thread's title unless someone named it

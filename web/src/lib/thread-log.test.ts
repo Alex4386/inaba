@@ -92,6 +92,25 @@ describe("plans, notices and suggestions", () => {
   });
 });
 
+describe("compactions", () => {
+  const ev = (seq: bigint, payload: MessageInitShape<typeof EventSchema>["payload"]) => create(EventSchema, { seq, time, payload });
+  const compactions = (log: Log) => log.items.flatMap((it) => (it.type === "compaction" ? [[it.id, it.status, it.summary]] : []));
+
+  it("shows each once, as it last stood, and ends one left going with its turn", () => {
+    const log = applyAll(empty, [
+      ev(1n, { case: "turnStarted", value: {} }),
+      ev(2n, { case: "compaction", value: { id: "a", status: "in_progress" } }),
+      ev(3n, { case: "compaction", value: { id: "a", status: "completed", summary: "we did it" } }),
+      ev(4n, { case: "compaction", value: { id: "b", status: "in_progress" } }),
+      ev(5n, { case: "turnEnded", value: {} }),
+    ]);
+    expect(compactions(log)).toEqual([
+      ["a", "completed", "we did it"],
+      ["b", "cancelled", ""],
+    ]);
+  });
+});
+
 describe("rewinds", () => {
   const ev = (seq: bigint, payload: MessageInitShape<typeof EventSchema>["payload"]) => create(EventSchema, { seq, time, payload });
   const two = [

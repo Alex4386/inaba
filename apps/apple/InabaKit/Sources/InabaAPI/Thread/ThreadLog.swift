@@ -44,6 +44,8 @@ public struct ThreadLog: Equatable, Sendable {
         case plan(Plan)
         /// Something the agent wants noticed, such as a limit coming up.
         case notice(severity: String, title: String, description: String)
+        /// The agent compacting its context, by itself or on /compact.
+        case compaction(Compaction)
         /// A line of the UI's own.
         case note(Note)
         /// inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
@@ -62,6 +64,14 @@ public struct ThreadLog: Equatable, Sendable {
         public var at: Date
         public var seq: UInt64
         public var attachments: [Inaba_V1_Attachment]
+    }
+
+    public struct Compaction: Equatable, Sendable {
+        public var id: String
+        /// in_progress, completed, failed or cancelled.
+        public var status: String
+        public var summary: String
+        public var error: String
     }
 
     public struct Plan: Equatable, Sendable {
@@ -284,6 +294,13 @@ private struct Fold {
             if turn >= 0, case .turn(var t) = log.items[turn] {
                 t.endedAt = at
                 log.items[turn] = .turn(t)
+                // A compaction the agent never said the end of, as when it died, is over with the turn.
+                for j in (turn + 1)..<log.items.count {
+                    if case .compaction(var c) = log.items[j], c.status == "in_progress" {
+                        c.status = "cancelled"
+                        log.items[j] = .compaction(c)
+                    }
+                }
             }
             if !e.error.isEmpty {
                 log.items.append(.error(text: e.error, at: at))
@@ -308,6 +325,14 @@ private struct Fold {
             }
         case .notice(let n):
             log.items.append(.notice(severity: n.severity, title: n.title, description: n.description_p))
+        case .compaction(let c):
+            // Its end takes the place of its start.
+            let next = ThreadLog.Item.compaction(.init(id: c.id, status: c.status, summary: c.summary, error: c.error))
+            if let i = log.items.lastIndex(where: { if case .compaction(let x) = $0 { x.id == c.id } else { false } }) {
+                log.items[i] = next
+            } else {
+                log.items.append(next)
+            }
         case .promptSuggestions(let s):
             log.suggestions = s.suggestions.isEmpty ? nil : s.suggestions
         case .turnChanges(let c):

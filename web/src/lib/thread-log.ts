@@ -13,6 +13,8 @@ export type Item =
   | { type: "plan"; id: string; entries: Plan_Entry[]; markdown?: string }
   // Something the agent wants noticed, such as a limit coming up.
   | { type: "notice"; severity: string; title: string; description: string }
+  // The agent compacting its context, by itself or on /compact; status is in_progress, completed, failed or cancelled.
+  | { type: "compaction"; id: string; status: string; summary: string; error: string }
   // A line of the UI's own, kept as a message key so it follows the language setting.
   | { type: "note"; key: MessageKey; values?: Record<string, string> }
   // inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
@@ -172,6 +174,11 @@ function fold(f: Fold, event: Event) {
     case "turnEnded": {
       const i = f.turn;
       if (i >= 0) items[i] = { ...(items[i] as Extract<Item, { type: "turn" }>), endedAt: millis(event) };
+      // A compaction the agent never said the end of, as when it died, is over with the turn.
+      for (let j = i + 1; i >= 0 && j < items.length; j++) {
+        const it = items[j];
+        if (it.type === "compaction" && it.status === "in_progress") items[j] = { ...it, status: "cancelled" };
+      }
       if (p.value.error) items.push({ type: "error", text: p.value.error, at: millis(event) });
       // Cut short by the host's restart and going on: the next turn says so. The reasons are
       // the ones TurnEnded.stopReason documents.
@@ -195,6 +202,14 @@ function fold(f: Fold, event: Event) {
     case "notice":
       items.push({ type: "notice", severity: p.value.severity, title: p.value.title, description: p.value.description });
       break;
+    case "compaction": {
+      // Its end takes the place of its start.
+      const i = items.findLastIndex((it) => it.type === "compaction" && it.id === p.value.id);
+      const next: Item = { type: "compaction", id: p.value.id, status: p.value.status, summary: p.value.summary, error: p.value.error };
+      if (i >= 0) items[i] = next;
+      else items.push(next);
+      break;
+    }
     case "promptSuggestions":
       f.suggestions = p.value.suggestions.length ? p.value.suggestions : undefined;
       break;

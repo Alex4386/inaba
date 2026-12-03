@@ -143,6 +143,21 @@ final class ThreadLogTests: XCTestCase {
         XCTAssertNil(log.applying([ev(9, user("ok"))]).suggestions)
     }
 
+    func testACompactionShowsOnceAsItLastStoodAndEndsWithItsTurn() {
+        func compaction(_ id: String, _ status: String, _ summary: String = "") -> Inaba_V1_Event.OneOf_Payload {
+            .compaction(.with { ($0.id, $0.status, $0.summary) = (id, status, summary) })
+        }
+        let log = ThreadLog().applying([
+            ev(1, .turnStarted(.init())),
+            ev(2, compaction("a", "in_progress")),
+            ev(3, compaction("a", "completed", "we did it")),
+            ev(4, compaction("b", "in_progress")),
+            ev(5, .turnEnded(.init())),
+        ])
+        let got = log.items.compactMap { if case .compaction(let c) = $0 { [c.id, c.status, c.summary] } else { nil } }
+        XCTAssertEqual(got, [["a", "completed", "we did it"], ["b", "cancelled", ""]])
+    }
+
     private let two = [ev(1, user("one")), ev(2, delta("a")), ev(3, user("two")), ev(4, delta("b")), ev(5, .promptSuggestions(.with { $0.suggestions = ["more"] }))]
 
     func testARewindCutsAtItsMessageNotesItOnceAndDropsSuggestions() {

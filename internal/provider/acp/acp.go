@@ -99,6 +99,8 @@ type session struct {
 	turnUsage *inabav1.TurnUsage
 	// The tool calls whose background workflow is being watched.
 	watching map[string]bool
+	// The summaries of compactions in progress, as their chunks came, by id.
+	summaries map[sdk.CompactionId]string
 
 	// closed is closed with the session, ending what watches for it.
 	closed    chan struct{}
@@ -158,7 +160,7 @@ func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
-	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, closed: make(chan struct{})}
+	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{})}
 	out := s.updatesOut(stdout)
 	s.conn = sdk.NewClientSideConnection(client{s}, stdin, out)
 	// The SDK stops reading for good on a line too long for it; the relay must not block writing to it.
@@ -177,6 +179,8 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 				ConfigOptions:     &sdk.SessionConfigOptionsCapabilities{Boolean: &sdk.BooleanConfigOptionCapabilities{}},
 				Notices:           &sdk.NoticeCapabilities{},
 				PromptSuggestions: suggestionsCapability(s.noSuggestions),
+				// The agent compacting its context gets updates of its own, rather than a tool call.
+				Compaction: &sdk.CompactionCapabilities{},
 			},
 			// Forms the agent asks the person to fill in, such as Claude's AskUserQuestion, and
 			// pages to open, such as an MCP server's sign-in.
@@ -568,6 +572,34 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: plan}})
 	case u.PlanRemoved != nil:
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: &inabav1.Plan{Id: string(u.PlanRemoved.PlanId), Removed: true}}})
+	case u.CompactionSummaryChunk != nil:
+		c := u.CompactionSummaryChunk
+		if c.Content.Text != nil {
+			s.mu.Lock()
+			s.summaries[c.CompactionId] += c.Content.Text.Text
+			s.mu.Unlock()
+		}
+	case u.CompactionUpdate != nil:
+		c := u.CompactionUpdate
+		ev := &inabav1.Compaction{Id: string(c.CompactionId), Status: string(c.Status)}
+		ev.Error, _ = c.Error.Value()
+		if c.Status != sdk.CompactionStatusInProgress {
+			// The summary comes whole with the end, or only as the chunks before it.
+			s.mu.Lock()
+			ev.Summary = s.summaries[c.CompactionId]
+			delete(s.summaries, c.CompactionId)
+			s.mu.Unlock()
+			if blocks, ok := c.Summary.Value(); ok {
+				var text strings.Builder
+				for _, b := range blocks {
+					if b.Text != nil {
+						text.WriteString(b.Text.Text)
+					}
+				}
+				ev.Summary = text.String()
+			}
+		}
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_Compaction{Compaction: ev}})
 	case u.Notice != nil:
 		n := &inabav1.Notice{Severity: string(u.Notice.Severity), Title: u.Notice.Title}
 		if u.Notice.Description != nil {

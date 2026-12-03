@@ -6251,6 +6251,25 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Command'
+        Compaction:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: The agent's own, for the two to be matched.
+                status:
+                    type: string
+                    description: in_progress, completed, failed or cancelled.
+                summary:
+                    type: string
+                    description: What the conversation was replaced with, as the person may read it; on completed, when the agent gives it.
+                error:
+                    type: string
+                    description: Why it failed.
+            description: |-
+                The agent compacting its context: it replaces the conversation so far with a summary, by itself
+                 as the context fills up, or when asked with /compact. Sent as it starts and again as it ends, with
+                 the same id; an agent that only says it is done sends just the second.
         CreateAppCodeRequest:
             type: object
             properties:
@@ -6896,6 +6915,8 @@ components:
                     $ref: '#/components/schemas/Notice'
                 prompt_suggestions:
                     $ref: '#/components/schemas/PromptSuggestions'
+                compaction:
+                    $ref: '#/components/schemas/Compaction'
         ExchangeAppCodeRequest:
             type: object
             properties:

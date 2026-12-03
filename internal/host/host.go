@@ -310,7 +310,7 @@ func (t *thread) emit(e *inabav1.Event) {
 func activity(e *inabav1.Event) bool {
 	switch e.Payload.(type) {
 	case *inabav1.Event_UserMessage, *inabav1.Event_TextDelta, *inabav1.Event_ToolCall, *inabav1.Event_Plan,
-		*inabav1.Event_PermissionRequest, *inabav1.Event_PermissionResolved, *inabav1.Event_FormRequest, *inabav1.Event_Notice,
+		*inabav1.Event_PermissionRequest, *inabav1.Event_PermissionResolved, *inabav1.Event_FormRequest, *inabav1.Event_Notice, *inabav1.Event_Compaction,
 		*inabav1.Event_TurnStarted, *inabav1.Event_TurnEnded, *inabav1.Event_TurnChanges, *inabav1.Event_Rewound:
 		return true
 	}

@@ -28,6 +28,7 @@ struct ItemRow: View {
                     tint: severity == "error" ? .red : severity == "warning" ? .orange : .secondary) {
                 Text(verbatim: title).bold() + Text(verbatim: description.isEmpty ? "" : " " + description)
             }
+        case .compaction(let c): CompactionRow(compaction: c)
         case .tool(let t): ToolRow(tool: t)
         case .permission(let p): PermissionCard(permission: p)
         case .form(let f): FormCard(form: f)
@@ -42,6 +43,40 @@ struct ItemRow: View {
             .foregroundStyle(.secondary)
         case .turn:
             EmptyView()
+        }
+    }
+}
+
+/// The agent compacting its context: under way, or how it went, with the summary it left to unfold.
+struct CompactionRow: View {
+    let compaction: ThreadLog.Compaction
+
+    private var label: Text {
+        switch compaction.status {
+        case "in_progress": Text("Compacting the conversation…")
+        case "completed": Text("Conversation compacted")
+        case "failed" where compaction.error.isEmpty: Text("Could not compact the conversation")
+        case "failed": Text("Could not compact the conversation: \(compaction.error)")
+        default: Text("Compaction stopped")
+        }
+    }
+
+    var body: some View {
+        if compaction.status == "in_progress" {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                label.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        } else if compaction.summary.isEmpty {
+            StepRow(symbol: "arrow.down.right.and.arrow.up.left", tint: compaction.status == "failed" ? .red : .secondary) { label }
+        } else {
+            DisclosureGroup {
+                MarkdownText(text: compaction.summary)
+            } label: {
+                StepRow(symbol: "arrow.down.right.and.arrow.up.left") { label }
+            }
         }
     }
 }
