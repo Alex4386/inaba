@@ -31083,34 +31083,6 @@
         }
       }
     },
-    "What this project's agents are told: the host's instructions that are on here, then the project's own. A thread gets them when its agent starts.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このプロジェクトのエージェントに伝える内容です。ここでオンのホストの指示に続けて、プロジェクト独自の指示を伝えます。スレッドはエージェントの起動時に受け取ります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 프로젝트의 에이전트가 받는 내용입니다. 여기서 켜진 호스트 지시문 다음에 프로젝트 자체 지시문이 이어집니다. 스레드는 에이전트가 시작될 때 받습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此项目的智能体收到的内容：在此开启的主机指令，之后是项目自己的指令。对话在其智能体启动时获得。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此專案的代理程式收到的內容：在此開啟的主機指示，之後是專案自己的指示。對話會在其代理程式啟動時取得。"
-          }
-        }
-      }
-    },
     "The Host's": {
       "localizations": {
         "ja": {

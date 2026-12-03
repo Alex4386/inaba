@@ -3,8 +3,8 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// One project's own settings, as the web UI's: its name and picture, pinning and archiving it, its folder, what its new
-/// threads start with, and its browser; and removing it. Each change is saved as it is made, for everyone on the host.
+/// One project's own settings, as the web UI's: its name and picture, pinning and archiving it, its folder, and removing
+/// it here; what its new threads start with, its agent tools, instructions and browser each on a page of its own. Each change is saved as it is made, for everyone on the host.
 struct ProjectSettingsView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -16,11 +16,14 @@ struct ProjectSettingsView: View {
     @State private var photo: PhotosPickerItem?
     @State private var problem: String?
     @State private var removing = false
+    @State private var modules: [Inaba_V1_Module] = []
 
     private var service: InabaHost? { session.inaba?.host(host.id) }
     private var defaults: Inaba_V1_NewThreadDefaults { project.newThread }
     private var provider: Inaba_V1_Provider? { workspace.providers?.first { $0.id == defaults.provider } }
     private var newName: String { name.trimmingCharacters(in: .whitespaces) }
+    /// A module's page is linked only where it runs.
+    private func runs(_ name: String) -> Bool { modules.contains { $0.name == name && $0.enabled && $0.error.isEmpty } }
 
     var body: some View {
         Form {
@@ -59,27 +62,56 @@ struct ProjectSettingsView: View {
                 }
                 Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = project.cwd }
             }
+            // Split as the web UI's tabs are, so each part is found without scrolling past the rest.
             Section {
-                Picker("Agent", selection: Binding(get: { defaults.provider }, set: { id in setDefaults { ($0.provider, $0.options) = (id, [:]) } })) {
-                    Text("Pick Each Time").tag("")
-                    ForEach(workspace.providers ?? [], id: \.id) { p in Text(verbatim: p.shownName).tag(p.id) }
+                NavigationLink {
+                    Form {
+                        Section {
+                            Picker("Agent", selection: Binding(get: { defaults.provider }, set: { id in setDefaults { ($0.provider, $0.options) = (id, [:]) } })) {
+                                Text("Pick Each Time").tag("")
+                                ForEach(workspace.providers ?? [], id: \.id) { p in Text(verbatim: p.shownName).tag(p.id) }
+                            }
+                            if let provider {
+                                SessionOptionRows(options: provider.options, chosen: Binding(get: { defaults.options }, set: { o in setDefaults { $0.options = o } }))
+                            }
+                            Picker("Start In", selection: Binding(get: { defaults.worktree }, set: { on in setDefaults { $0.worktree = on } })) {
+                                Text("The Project's Folder").tag(false)
+                                Text("New Worktree").tag(true)
+                            }
+                        } footer: {
+                            Text("What a new thread here starts with; each can still be changed when starting it.")
+                        }
+                    }
+                    .navigationTitle("New Threads")
+                } label: {
+                    Label("New Threads", systemImage: "plus.bubble")
                 }
-                if let provider {
-                    SessionOptionRows(options: provider.options, chosen: Binding(get: { defaults.options }, set: { o in setDefaults { $0.options = o } }))
+                let toolModules = modules.filter(\.agentTools)
+                if !toolModules.isEmpty {
+                    NavigationLink {
+                        Form {
+                            ProjectToolsSection(host: host, projectID: project.id, modules: toolModules, tools: project.tools) { t in change({ $0.tools = t }) { $0.tools = t } }
+                        }
+                        .navigationTitle("Agent Tools")
+                    } label: {
+                        Label("Agent Tools", systemImage: "wrench.and.screwdriver")
+                    }
                 }
-                Picker("Start In", selection: Binding(get: { defaults.worktree }, set: { on in setDefaults { $0.worktree = on } })) {
-                    Text("The Project's Folder").tag(false)
-                    Text("New Worktree").tag(true)
+                if runs("instructions") {
+                    NavigationLink {
+                        ProjectInstructionsView(host: host, projectID: project.id)
+                    } label: {
+                        Label("Instructions", systemImage: "text.quote")
+                    }
                 }
-            } header: {
-                Text("New Threads")
-            } footer: {
-                Text("What a new thread here starts with; each can still be changed when starting it.")
-            }
-            ProjectToolsSection(host: host, projectID: project.id, tools: project.tools) { t in change({ $0.tools = t }) { $0.tools = t } }
-            ProjectInstructionsSection(host: host, projectID: project.id)
-            if host.may(.hostSettings) {
-                ProjectBrowserSection(host: host, projectID: project.id)
+                if runs("browser"), host.may(.hostSettings) {
+                    NavigationLink {
+                        Form { ProjectBrowserSection(host: host, projectID: project.id) }
+                            .navigationTitle("Browser")
+                    } label: {
+                        Label("Browser", systemImage: "globe")
+                    }
+                }
             }
             Section {
                 Button("Remove Project…", systemImage: "trash", role: .destructive) { removing = true }
@@ -101,6 +133,9 @@ struct ProjectSettingsView: View {
         .onAppear { name = project.name }
         .onChange(of: photo) { _, item in Task { await usePhoto(item) } }
         .task { if workspace.providers == nil { await workspace.refreshAccount() } }
+        .task {
+            if let r = try? await service?.modules.listModules(request: Inaba_V1_ListModulesRequest()).value() { modules = r.modules }
+        }
         .problemAlert($problem)
     }
 
@@ -155,37 +190,34 @@ private struct ProjectToolsSection: View {
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
     let projectID: String
+    /// The host's modules that give agents tools.
+    let modules: [Inaba_V1_Module]
     let tools: Inaba_V1_ProjectTools
     let set: (Inaba_V1_ProjectTools) -> Void
-    @State private var modules: [Inaba_V1_Module] = []
     @State private var servers: [Inaba_V1_McpServer] = []
 
     var body: some View {
         Group {
-            if !modules.isEmpty {
-                Section {
-                    ForEach(modules, id: \.name) { m in
-                        let moduleOn = !tools.offModules.contains(m.name)
-                        Toggle(isOn: Binding(get: { moduleOn }, set: { on in set(with { $0.offModules = toggled($0.offModules, m.name, on) }) })) {
-                            Text(verbatim: m.title.isEmpty ? m.name : m.title)
-                            Text(verbatim: m.description_p)
-                        }
-                        if m.name == "mcp" {
-                            ForEach(servers, id: \.id) { s in
-                                Toggle(isOn: Binding(get: { moduleOn && !tools.offMcpServers.contains(s.id) },
-                                                     set: { on in set(with { $0.offMcpServers = toggled($0.offMcpServers, s.id, on) }) })) {
-                                    Text(verbatim: s.name)
-                                    Text("MCP Server: \(s.url.isEmpty ? s.command : s.url)")
-                                }
-                                .disabled(!moduleOn)
+            Section {
+                ForEach(modules, id: \.name) { m in
+                    let moduleOn = !tools.offModules.contains(m.name)
+                    Toggle(isOn: Binding(get: { moduleOn }, set: { on in set(with { $0.offModules = toggled($0.offModules, m.name, on) }) })) {
+                        Text(verbatim: m.title.isEmpty ? m.name : m.title)
+                        Text(verbatim: m.description_p)
+                    }
+                    if m.name == "mcp" {
+                        ForEach(servers, id: \.id) { s in
+                            Toggle(isOn: Binding(get: { moduleOn && !tools.offMcpServers.contains(s.id) },
+                                                 set: { on in set(with { $0.offMcpServers = toggled($0.offMcpServers, s.id, on) }) })) {
+                                Text(verbatim: s.name)
+                                Text("MCP Server: \(s.url.isEmpty ? s.command : s.url)")
                             }
+                            .disabled(!moduleOn)
                         }
                     }
-                } header: {
-                    Text("Agent Tools")
-                } footer: {
-                    Text("What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.")
                 }
+            } footer: {
+                Text("What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.")
             }
         }
         .task { await load() }
@@ -204,40 +236,9 @@ private struct ProjectToolsSection: View {
     private func load() async {
         guard let inaba = session.inaba else { return }
         let h = inaba.host(host.id)
-        if let r = try? await h.modules.listModules(request: Inaba_V1_ListModulesRequest()).value() {
-            modules = r.modules.filter(\.agentTools)
-        }
         // Only for those who may see the host's settings, and only with the MCP module on.
         if host.may(.hostSettings), let r = try? await h.mcp.listMcpServers(request: Inaba_V1_ListMcpServersRequest()).value() {
             servers = r.servers.filter { $0.enabled && ($0.projectIds.isEmpty || $0.projectIds.contains(projectID)) }
-        }
-    }
-}
-
-/// A link to what this project's agents are told, where the host has the instructions module.
-private struct ProjectInstructionsSection: View {
-    @Environment(Session.self) private var session
-    let host: Inaba_V1_Host
-    let projectID: String
-    @State private var available = false
-
-    var body: some View {
-        Group {
-            if available {
-                Section {
-                    NavigationLink {
-                        ProjectInstructionsView(host: host, projectID: projectID)
-                    } label: {
-                        Label("Instructions", systemImage: "text.quote")
-                    }
-                } footer: {
-                    Text("What this project's agents are told: the host's instructions that are on here, then the project's own. A thread gets them when its agent starts.")
-                }
-            }
-        }
-        .task {
-            guard let inaba = session.inaba else { return }
-            available = (try? await inaba.host(host.id).instructions.getInstructions(request: Inaba_V1_GetInstructionsRequest()).value()) != nil
         }
     }
 }
