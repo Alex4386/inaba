@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { HousekeepingService, type Module, ModuleService, NewThreadDefaultsSchema, type Project, ProjectService, type ProjectTools, ProjectToolsSchema, type Provider, ThreadService } from "@/gen/inaba/v1/host_pb";
+import { InstructionService, type Instructions, ProjectInstructionsSchema } from "@/gen/inaba/v1/instructions_pb";
 import { type McpServer, McpService } from "@/gen/inaba/v1/mcp_pb";
 import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
 import { copyText } from "@/lib/clipboard";
@@ -129,6 +131,7 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
         </Row>
       </Card>
       <AgentTools hostId={hostId} projectId={project.id} tools={pending.tools ?? project.tools ?? create(ProjectToolsSchema, {})} onSet={(tools) => void update({ tools })} />
+      <ProjectInstructionsCard hostId={hostId} projectId={project.id} />
       <ProjectBrowser hostId={hostId} projectId={project.id} />
       <Card>
         <Row title={t("project.remove")} description={t("project.removeDescription")}>
@@ -191,6 +194,63 @@ function AgentTools({ hostId, projectId, tools, onSet }: { hostId: string; proje
             </Fragment>
           );
         })}
+      </Card>
+    </>
+  );
+}
+
+/** What this project's agents are told: which of the host's instructions, and its own after them. */
+function ProjectInstructionsCard({ hostId, projectId }: { hostId: string; projectId: string }) {
+  const { t } = useI18n();
+  const client = useMemo(() => onHost(hostId, InstructionService), [hostId]);
+  // Undefined without the instructions module on the host.
+  const [set, setSet] = useState<Instructions>();
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const own = set?.projects[projectId] ?? create(ProjectInstructionsSchema, {});
+  useEffect(() => {
+    client.getInstructions({}).then((s) => (setSet(s), setText(s.projects[projectId]?.text ?? "")), () => setSet(undefined));
+  }, [client, projectId]);
+  if (!set) return null;
+  const store = (change: { text?: string; off?: string[] }) => {
+    setSaving(true);
+    return client
+      .saveProjectInstructions({ projectId, instructions: create(ProjectInstructionsSchema, { ...own, ...change }) })
+      .then(setSet, showError)
+      .finally(() => setSaving(false));
+  };
+  const host = set.host.filter((i) => i.enabled);
+  return (
+    <>
+      <h3 className="px-1 text-sm font-semibold">{t("instructions.title")}</h3>
+      <p className="text-muted-foreground px-1 text-sm">{t("instructions.projectHelp")}</p>
+      <Card>
+        {host.map((i) => (
+          <Row key={i.id} title={i.name} description={i.text}>
+            <Switch
+              checked={!own.off.includes(i.id)}
+              disabled={saving}
+              aria-label={i.name}
+              onCheckedChange={(on) => void store({ off: on ? own.off.filter((id) => id !== i.id) : [...own.off, i.id] })}
+            />
+          </Row>
+        ))}
+        <form
+          className="grid gap-2 px-4 py-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void store({ text });
+          }}
+        >
+          <label htmlFor={`project-instructions-${projectId}`} className="text-sm font-medium">
+            {t("instructions.projectOwn")}
+          </label>
+          <Textarea id={`project-instructions-${projectId}`} value={text} onChange={(e) => setText(e.target.value)} rows={5} />
+          <Button type="submit" variant="outline" className="justify-self-end" disabled={saving || text.trim() === own.text}>
+            {saving && <Spinner data-icon="inline-start" />}
+            {t("common.save")}
+          </Button>
+        </form>
       </Card>
     </>
   );

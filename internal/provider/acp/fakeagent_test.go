@@ -75,8 +75,14 @@ func (a *fakeAgentImpl) NewSession(_ context.Context, req sdk.NewSessionRequest)
 	a.mu.Lock()
 	a.mcp = got
 	a.system = ""
-	if p := req.SystemPrompt; p != nil && p.Mode == sdk.SystemPromptModeAppend && len(p.Content) > 0 && p.Content[0].Text != nil {
-		a.system = p.Content[0].Text.Text
+	if p := req.SystemPrompt; p != nil && p.Mode == sdk.SystemPromptModeAppend {
+		var parts []string
+		for _, c := range p.Content {
+			if c.Text != nil {
+				parts = append(parts, c.Text.Text)
+			}
+		}
+		a.system = strings.Join(parts, "|")
 	}
 	a.mu.Unlock()
 	// Commands come after the session exists, as a notification.

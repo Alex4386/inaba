@@ -206,7 +206,7 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 	// Only to an agent that takes instructions of the client's; others keep their own way.
 	var instructions *sdk.SystemPrompt
 	if init.AgentCapabilities.SessionCapabilities.SystemPrompt != nil {
-		instructions = languagePrompt(cfg.Language)
+		instructions = systemPrompt(cfg.Language, cfg.Instructions)
 	}
 
 	if cfg.Replay && !init.AgentCapabilities.LoadSession {
@@ -248,11 +248,27 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 	return nil
 }
 
-// languagePrompt is what an agent is told, on top of its own instructions, of the language it talks
-// to people in; nil for none. What it writes for the project itself follows the project.
-func languagePrompt(tag string) *sdk.SystemPrompt {
-	if tag == "" {
+// systemPrompt is what an agent is told on top of its own instructions: the language it talks to
+// people in, then the instructions of the host's modules; nil for neither.
+func systemPrompt(tag, instructions string) *sdk.SystemPrompt {
+	var content []sdk.ContentBlock
+	if text := languagePrompt(tag); text != "" {
+		content = append(content, sdk.TextBlock(text))
+	}
+	if instructions != "" {
+		content = append(content, sdk.TextBlock(instructions))
+	}
+	if len(content) == 0 {
 		return nil
+	}
+	return &sdk.SystemPrompt{Mode: sdk.SystemPromptModeAppend, Content: content}
+}
+
+// languagePrompt is what an agent is told of the language it talks to people in; empty for
+// none. What it writes for the project itself follows the project.
+func languagePrompt(tag string) string {
+	if tag == "" {
+		return ""
 	}
 	name := tag
 	if t, err := language.Parse(tag); err == nil {
@@ -260,9 +276,8 @@ func languagePrompt(tag string) *sdk.SystemPrompt {
 			name = n + " (" + tag + ")"
 		}
 	}
-	text := "Talk to the user in " + name + ": your replies, questions, plans and the titles you give this session, " +
+	return "Talk to the user in " + name + ": your replies, questions, plans and the titles you give this session, " +
 		"unless they ask for another language. Code, comments, commit messages and other files follow the project's own conventions."
-	return &sdk.SystemPrompt{Mode: sdk.SystemPromptModeAppend, Content: []sdk.ContentBlock{sdk.TextBlock(text)}}
 }
 
 // MCPBridge is the command that serves an HTTP MCP server on stdio, given its address

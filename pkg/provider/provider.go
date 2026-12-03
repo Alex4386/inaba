@@ -23,6 +23,8 @@ type Config struct {
 	NativeSessionID string
 	// MCP servers to give the agent for this session, on top of its own.
 	MCPServers []MCPServer
+	// Instructions to give the agent for this session, on top of its own; empty for none.
+	Instructions string
 	// The language the agent talks to people in, as a BCP 47 tag; empty leaves it to the agent.
 	Language string
 	// Bring the resumed session's conversation in as events: a thread taking up a session started

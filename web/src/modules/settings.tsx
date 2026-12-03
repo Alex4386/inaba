@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BrowserSettingsPanel } from "@/modules/browser/BrowserSettingsPanel";
 import { DesktopSettingsPanel } from "@/modules/desktop/DesktopSettingsPanel";
 import { DevicesSettingsPanel } from "@/modules/devices/DevicesSettingsPanel";
+import { InstructionsPanel } from "@/modules/instructions/InstructionsPanel";
 import { McpServersPanel } from "@/modules/mcp/McpServersPanel";
 
 /** Each module's own settings page, opened from its row under Modules; a module not here has none. */
@@ -9,5 +10,6 @@ export const moduleSettings: Record<string, { component: (props: { hostId: strin
   browser: { component: BrowserSettingsPanel },
   desktop: { component: DesktopSettingsPanel },
   devices: { component: DevicesSettingsPanel },
+  instructions: { component: InstructionsPanel },
   mcp: { component: McpServersPanel },
 };

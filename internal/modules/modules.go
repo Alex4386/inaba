@@ -21,6 +21,7 @@ import (
 	"github.com/Alex4386/inaba/internal/modules/desktop"
 	"github.com/Alex4386/inaba/internal/modules/devices"
 	"github.com/Alex4386/inaba/internal/modules/files"
+	"github.com/Alex4386/inaba/internal/modules/instructions"
 	"github.com/Alex4386/inaba/internal/modules/mcp"
 	"github.com/Alex4386/inaba/internal/modules/sideshell"
 	"github.com/Alex4386/inaba/internal/modules/terminal"
@@ -28,7 +29,7 @@ import (
 )
 
 // Builtin is every module this binary carries.
-var Builtin = []module.Module{files.Module, sideshell.Module, terminal.Module, automation.Module, mcp.Module, browser.Module, devices.Module, desktop.Module, agenttools.Module}
+var Builtin = []module.Module{files.Module, sideshell.Module, terminal.Module, automation.Module, mcp.Module, instructions.Module, browser.Module, devices.Module, desktop.Module, agenttools.Module}
 
 // How long a module gets to start or stop.
 const lifecycleTimeout = 30 * time.Second

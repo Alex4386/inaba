@@ -77,6 +77,7 @@ struct ProjectSettingsView: View {
                 Text("What a new thread here starts with; each can still be changed when starting it.")
             }
             ProjectToolsSection(host: host, projectID: project.id, tools: project.tools) { t in change({ $0.tools = t }) { $0.tools = t } }
+            ProjectInstructionsSection(host: host, projectID: project.id)
             if host.may(.hostSettings) {
                 ProjectBrowserSection(host: host, projectID: project.id)
             }
@@ -209,6 +210,74 @@ private struct ProjectToolsSection: View {
         // Only for those who may see the host's settings, and only with the MCP module on.
         if host.may(.hostSettings), let r = try? await h.mcp.listMcpServers(request: Inaba_V1_ListMcpServersRequest()).value() {
             servers = r.servers.filter { $0.enabled && ($0.projectIds.isEmpty || $0.projectIds.contains(projectID)) }
+        }
+    }
+}
+
+/// What this project's agents are told, as the web UI's: which of the host's instructions, and its own after them; shown
+/// only where the host has the instructions module.
+private struct ProjectInstructionsSection: View {
+    @Environment(Session.self) private var session
+    let host: Inaba_V1_Host
+    let projectID: String
+    @State private var loaded: Inaba_V1_Instructions?
+    @State private var text = ""
+    @State private var saving = false
+    @State private var problem: String?
+
+    private var own: Inaba_V1_ProjectInstructions { loaded?.projects[projectID] ?? .init() }
+
+    var body: some View {
+        Group {
+            if let loaded {
+                Section {
+                    ForEach(loaded.host.filter(\.enabled), id: \.id) { i in
+                        Toggle(isOn: Binding(get: { !own.off.contains(i.id) }, set: { on in
+                            var next = own
+                            next.off = on ? next.off.filter { $0 != i.id } : next.off + [i.id]
+                            Task { await store(next) }
+                        })) {
+                            Text(verbatim: i.name)
+                            Text(verbatim: i.text).lineLimit(2)
+                        }
+                    }
+                    TextField("This Project's Instructions", text: $text, axis: .vertical).lineLimit(3...12)
+                    if text.trimmingCharacters(in: .whitespacesAndNewlines) != own.text {
+                        Button("Save Instructions") {
+                            var next = own
+                            next.text = text
+                            Task { await store(next) }
+                        }
+                    }
+                } header: {
+                    Text("Instructions")
+                } footer: {
+                    Text("What this project's agents are told: the host's instructions that are on here, then the project's own. A thread gets them when its agent starts.")
+                }
+                .disabled(saving)
+            }
+        }
+        .task { await load() }
+        .problemAlert($problem)
+    }
+
+    private func load() async {
+        guard let inaba = session.inaba,
+              let r = try? await inaba.host(host.id).instructions.getInstructions(request: Inaba_V1_GetInstructionsRequest()).value() else { return }
+        loaded = r
+        text = r.projects[projectID]?.text ?? ""
+    }
+
+    private func store(_ next: Inaba_V1_ProjectInstructions) async {
+        guard let inaba = session.inaba else { return }
+        var req = Inaba_V1_SaveProjectInstructionsRequest()
+        (req.projectID, req.instructions) = (projectID, next)
+        saving = true
+        defer { saving = false }
+        do {
+            loaded = try await inaba.host(host.id).instructions.saveProjectInstructions(request: req).value()
+        } catch {
+            problem = Problem.describe(error)
         }
     }
 }

@@ -44,6 +44,10 @@ type Contribution struct {
 	// its project (nil outside one). The host leaves them all out for a project that goes
 	// without the module's tools. It must be quick: the session waits for it.
 	MCPServers func(thread *inabav1.Thread, project *inabav1.Project) []provider.MCPServer
+	// Instructions is what an agent session of the thread is told on top of the agent's own
+	// instructions, for the thread and its project (nil outside one); empty for nothing. It
+	// must be quick: the session waits for it.
+	Instructions func(thread *inabav1.Thread, project *inabav1.Project) string
 	// Module is the name of the module it is from, set by the host.
 	Module string
 }

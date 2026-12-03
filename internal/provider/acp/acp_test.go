@@ -332,15 +332,17 @@ func TestFileURI(t *testing.T) {
 }
 
 // A thread's language reaches an agent that takes the client's instructions, named so it
-// need not know the tag; a thread without one adds nothing.
+// need not know the tag, and the modules' instructions after it; a thread with neither adds nothing.
 func TestLanguageIsToldToTheAgent(t *testing.T) {
-	for _, c := range []struct{ language, want string }{
-		{"ko", "system: Talk to the user in Korean (ko):"},
-		{"", "system: "},
+	for _, c := range []struct{ language, instructions, want string }{
+		{"ko", "", "system: Talk to the user in Korean (ko):"},
+		{"", "", "system: "},
+		{"", "Run the tests.", "system: Run the tests."},
+		{"ko", "Run the tests.", "system: Talk to the user in Korean (ko):"},
 	} {
 		rec := &recorder{notify: make(chan struct{}, 1)}
 		cfg := providerConfig(t, "")
-		cfg.Language = c.language
+		cfg.Language, cfg.Instructions = c.language, c.instructions
 		sess, err := fakeProvider(t).Open(context.Background(), cfg, rec.emit)
 		if err != nil {
 			t.Fatal(err)
@@ -356,7 +358,7 @@ func TestLanguageIsToldToTheAgent(t *testing.T) {
 		}
 		rec.mu.Unlock()
 		sess.Close()
-		if !strings.HasPrefix(text, c.want) || (c.language == "" && text != c.want) {
+		if !strings.HasPrefix(text, c.want) || (c.language == "" && text != c.want) || (c.instructions != "" && !strings.HasSuffix(text, "|"+c.instructions) && c.language != "") {
 			t.Errorf("language %q: the agent was told %q", c.language, text)
 		}
 	}

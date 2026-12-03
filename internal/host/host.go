@@ -161,8 +161,8 @@ type thread struct {
 	show func([]*inabav1.SessionOption) []*inabav1.SessionOption
 	// bus takes the thread's events to the modules that follow them.
 	bus *bus
-	// mcp is the MCP servers modules give the thread's agent sessions.
-	mcp func(*inabav1.Thread) []provider.MCPServer
+	// fromModules is what modules give the thread's agent sessions: MCP servers and instructions.
+	fromModules func(*inabav1.Thread) ([]provider.MCPServer, string)
 	// copying is set while a fork copies events in: history, not news.
 	copying bool
 	// background is how many of each background workflow's agents run, by the tool call that started it.
@@ -486,8 +486,8 @@ func (t *thread) openSession(ctx context.Context) error {
 	t.mu.Lock()
 	cfg.Replay, cfg.CatchUp, cfg.Held = t.importing, t.catchUp, t.held
 	t.mu.Unlock()
-	if t.mcp != nil {
-		cfg.MCPServers = t.mcp(meta)
+	if t.fromModules != nil {
+		cfg.MCPServers, cfg.Instructions = t.fromModules(meta)
 	}
 	sess, err := t.prov.Open(ctx, cfg, t.emit)
 	if err != nil {
@@ -643,13 +643,13 @@ func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadReques
 		}
 	}
 	t := &thread{
-		prov:    prov,
-		save:    h.save,
-		learned: h.learn(req.Provider),
-		show:    func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(req.Provider, o) },
-		bus:     h.bus,
-		mcp:     h.sessionMCP,
-		changed: make(chan struct{}),
+		prov:        prov,
+		save:        h.save,
+		learned:     h.learn(req.Provider),
+		show:        func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(req.Provider, o) },
+		bus:         h.bus,
+		fromModules: h.sessionExtras,
+		changed:     make(chan struct{}),
 		// Taking up a session from elsewhere brings its conversation in as it opens.
 		importing: req.NativeSessionId != "",
 		meta: &inabav1.Thread{

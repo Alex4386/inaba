@@ -181,6 +181,7 @@ public struct InabaHost: Sendable {
     public var hostTerminals: Inaba_V1_HostTerminalServiceClient { .init(client: client) }
     public var automation: Inaba_V1_AutomationServiceClient { .init(client: client) }
     public var mcp: Inaba_V1_McpServiceClient { .init(client: client) }
+    public var instructions: Inaba_V1_InstructionServiceClient { .init(client: client) }
     public var usage: Inaba_V1_UsageServiceClient { .init(client: client) }
     public var alerts: Inaba_V1_AlertServiceClient { .init(client: client) }
     public var housekeeping: Inaba_V1_HousekeepingServiceClient { .init(client: client) }

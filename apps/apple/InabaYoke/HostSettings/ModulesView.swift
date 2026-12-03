@@ -54,6 +54,7 @@ struct ModulesView: View {
         case "desktop": AnyView(DesktopSettingsView(host: host))
         case "devices": AnyView(DevicesSettingsView(host: host))
         case "mcp": AnyView(McpServersView(host: host))
+        case "instructions": AnyView(InstructionsView(host: host))
         default: nil
         }
     }

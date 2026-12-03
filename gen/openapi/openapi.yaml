@@ -1436,6 +1436,48 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/instructions:
+        get:
+            tags:
+                - InstructionService
+            operationId: InstructionService_GetInstructions
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Instructions'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - InstructionService
+            description: Replaces the host's instructions; needs the host settings permission.
+            operationId: InstructionService_SaveHostInstructions
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SaveHostInstructionsRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Instructions'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/invites:
         post:
             tags:
@@ -2890,6 +2932,37 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/GitStatus'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/projects/{project_id}/instructions:
+        put:
+            tags:
+                - InstructionService
+            description: Replaces a project's; needs the projects permission.
+            operationId: InstructionService_SaveProjectInstructions
+            parameters:
+                - name: project_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SaveProjectInstructionsRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Instructions'
                 default:
                     description: Default error response
                     content:
@@ -7461,6 +7534,34 @@ components:
             properties:
                 version:
                     type: string
+        Instruction:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: Set by the host for a new one.
+                name:
+                    type: string
+                    description: What people know it by; the agent is not shown it.
+                text:
+                    type: string
+                    description: What the agent is told.
+                enabled:
+                    type: boolean
+            description: One of the host's instructions.
+        Instructions:
+            type: object
+            properties:
+                host:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Instruction'
+                    description: The host's, in the order they are told.
+                projects:
+                    type: object
+                    additionalProperties:
+                        $ref: '#/components/schemas/ProjectInstructions'
+                    description: By project id.
         InterruptRequest:
             type: object
             properties:
@@ -8158,6 +8259,17 @@ components:
                         - $ref: '#/components/schemas/ProjectTools'
                     description: What of the host's tools the project's agents go without.
             description: A folder on the host that threads are grouped under.
+        ProjectInstructions:
+            type: object
+            properties:
+                text:
+                    type: string
+                off:
+                    type: array
+                    items:
+                        type: string
+                    description: Instruction.id of the host's instructions the project goes without.
+            description: A project's own instructions, told after the host's, and the host's it goes without.
         ProjectTools:
             type: object
             properties:
@@ -8596,6 +8708,20 @@ components:
             properties:
                 id:
                     type: string
+        SaveHostInstructionsRequest:
+            type: object
+            properties:
+                host:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Instruction'
+        SaveProjectInstructionsRequest:
+            type: object
+            properties:
+                project_id:
+                    type: string
+                instructions:
+                    $ref: '#/components/schemas/ProjectInstructions'
         Schedule:
             type: object
             properties:
@@ -9773,6 +9899,12 @@ tags:
       description: |-
         Upkeep of a host: what inaba leaves on its disk, and clearing what is no longer
          needed. For accounts allowed to manage hosts.
+    - name: InstructionService
+      description: |-
+        What the agents of the host's threads are told on top of their own instructions: the host's,
+         for every project, and each project's own. A project can go without some of the host's. A thread
+         gets them when its agent starts, as its system prompt, from agents that take one; a change
+         reaches a running thread the next time its agent is started.
     - name: McpService
       description: |-
         MCP servers the host gives the agents of its threads, on top of the agents' own.

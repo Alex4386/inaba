@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+// Instructions: the instructions module of a host. inaba-server proxies it under
+// /hosts/{host_id}/, like the rest of the host API.
+package inaba.v1;
+
+import "google/api/annotations.proto";
+
+// What the agents of the host's threads are told on top of their own instructions: the host's,
+// for every project, and each project's own. A project can go without some of the host's. A thread
+// gets them when its agent starts, as its system prompt, from agents that take one; a change
+// reaches a running thread the next time its agent is started.
+service InstructionService {
+  rpc GetInstructions(GetInstructionsRequest) returns (Instructions) {
+    option (google.api.http) = {get: "/v1/instructions"};
+  }
+  // Replaces the host's instructions; needs the host settings permission.
+  rpc SaveHostInstructions(SaveHostInstructionsRequest) returns (Instructions) {
+    option (google.api.http) = {
+      put: "/v1/instructions"
+      body: "*"
+    };
+  }
+  // Replaces a project's; needs the projects permission.
+  rpc SaveProjectInstructions(SaveProjectInstructionsRequest) returns (Instructions) {
+    option (google.api.http) = {
+      put: "/v1/projects/{project_id}/instructions"
+      body: "*"
+    };
+  }
+}
+
+// One of the host's instructions.
+message Instruction {
+  // Set by the host for a new one.
+  string id = 1;
+  // What people know it by; the agent is not shown it.
+  string name = 2;
+  // What the agent is told.
+  string text = 3;
+  bool enabled = 4;
+}
+
+// A project's own instructions, told after the host's, and the host's it goes without.
+message ProjectInstructions {
+  string text = 1;
+  // Instruction.id of the host's instructions the project goes without.
+  repeated string off = 2;
+}
+
+message Instructions {
+  // The host's, in the order they are told.
+  repeated Instruction host = 1;
+  // By project id.
+  map<string, ProjectInstructions> projects = 2;
+}
+
+message GetInstructionsRequest {}
+message SaveHostInstructionsRequest {
+  repeated Instruction host = 1;
+}
+message SaveProjectInstructionsRequest {
+  string project_id = 1;
+  ProjectInstructions instructions = 2;
+}

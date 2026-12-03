@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -253,9 +254,9 @@ func (h *Host) rebuild() error {
 	return nil
 }
 
-// sessionMCP is the MCP servers the running modules give an agent session of the thread,
-// less what its project goes without.
-func (h *Host) sessionMCP(thread *inabav1.Thread) []provider.MCPServer {
+// sessionExtras is what the running modules give an agent session of the thread: MCP servers,
+// less what its project goes without, and instructions.
+func (h *Host) sessionExtras(thread *inabav1.Thread) ([]provider.MCPServer, string) {
 	h.served.mu.Lock()
 	contributions := h.served.contributions
 	h.served.mu.Unlock()
@@ -268,12 +269,18 @@ func (h *Host) sessionMCP(thread *inabav1.Thread) []provider.MCPServer {
 		}
 	}
 	var out []provider.MCPServer
+	var said []string
 	for _, c := range contributions {
 		if c.MCPServers != nil && !slices.Contains(project.GetTools().GetOffModules(), c.Module) {
 			out = append(out, c.MCPServers(thread, project)...)
 		}
+		if c.Instructions != nil {
+			if text := c.Instructions(thread, project); text != "" {
+				said = append(said, text)
+			}
+		}
 	}
-	return out
+	return out, strings.Join(said, "\n\n")
 }
 
 func (h *Host) routes() map[string]http.Handler {
