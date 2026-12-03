@@ -1,0 +1,370 @@
+import SwiftUI
+
+// MARK: - MCP servers
+
+/// The MCP servers the host gives its threads' agents, as the web UI and Inaba Yoke list them: each turned on and
+/// off here, edited in a sheet. A project can still go without one in its own settings.
+struct McpServersSection: View {
+    @Environment(Host.self) private var host
+    @State private var servers: [Inaba_V1_McpServer] = []
+    @State private var projects: [Inaba_V1_Project] = []
+    @State private var editing: Inaba_V1_McpServer?
+    @State private var error = ""
+
+    var body: some View {
+        Section {
+            ForEach(servers, id: \.id) { m in
+                HStack {
+                    Label {
+                        Text(verbatim: m.name)
+                        Text(verbatim: m.url.isEmpty ? ([m.command] + m.args).joined(separator: " ") : m.url).lineLimit(1)
+                        Text(verbatim: scope(m))
+                    } icon: { RowIcon(symbol: m.url.isEmpty ? "terminal" : "globe", tint: m.enabled ? .accentColor : .gray) }
+                    Spacer()
+                    Button("Edit…") { editing = m }
+                    Toggle("", isOn: Binding(get: { m.enabled }, set: { on in
+                        var next = m
+                        next.enabled = on
+                        Task { await run { try await save(next) } }
+                    }))
+                    .labelsHidden().toggleStyle(.switch)
+                }
+            }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+        } header: {
+            Text("MCP Servers")
+        } footer: {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Given to the agents of this host's threads on top of their own, when their agent starts. A project can go without one in its settings.")
+                Spacer()
+                Button("Add MCP Server…") {
+                    var m = Inaba_V1_McpServer()
+                    m.enabled = true
+                    editing = m
+                }
+            }
+        }
+        .task { await load() }
+        .sheet(item: Binding(get: { editing.map(EditingServer.init) }, set: { editing = $0?.server })) { e in
+            McpServerEditor(server: e.server, projects: projects, save: save, remove: remove)
+        }
+    }
+
+    private struct EditingServer: Identifiable {
+        let server: Inaba_V1_McpServer
+        var id: String { server.id.isEmpty ? "\u{0}new" : server.id }
+    }
+
+    private func scope(_ m: Inaba_V1_McpServer) -> String {
+        m.projectIds.isEmpty ? String(localized: "Every thread") : m.projectIds.map { id in projects.first { $0.id == id }?.name ?? id }.joined(separator: ", ")
+    }
+
+    private func load() async {
+        await run {
+            servers = try await host.rpc("/inaba.v1.McpService/ListMcpServers", Inaba_V1_ListMcpServersRequest(), as: Inaba_V1_ListMcpServersResponse.self).servers
+        }
+        projects = (try? await host.rpc("/inaba.v1.ProjectService/ListProjects", Inaba_V1_ListProjectsRequest(), as: Inaba_V1_ListProjectsResponse.self).projects) ?? []
+    }
+
+    /// Saves one, new or changed, and reads the list again; throws so the editor stays open on a failure.
+    private func save(_ m: Inaba_V1_McpServer) async throws {
+        _ = try await host.rpc(m.id.isEmpty ? "/inaba.v1.McpService/CreateMcpServer" : "/inaba.v1.McpService/UpdateMcpServer", m, as: Inaba_V1_McpServer.self)
+        await load()
+    }
+
+    private func remove(_ m: Inaba_V1_McpServer) async throws {
+        var req = Inaba_V1_DeleteMcpServerRequest()
+        req.id = m.id
+        _ = try await host.rpc("/inaba.v1.McpService/DeleteMcpServer", req, as: Inaba_V1_DeleteMcpServerResponse.self)
+        await load()
+    }
+
+    private func run(_ f: () async throws -> Void) async {
+        do {
+            try await f()
+            error = ""
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Adding or changing an MCP server: a command with its arguments and environment, or an address with headers; and which projects get it.
+private struct McpServerEditor: View {
+    let server: Inaba_V1_McpServer
+    let projects: [Inaba_V1_Project]
+    let save: (Inaba_V1_McpServer) async throws -> Void
+    let remove: (Inaba_V1_McpServer) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var http = false
+    @State private var command = ""
+    @State private var args = ""
+    @State private var env = ""
+    @State private var url = ""
+    @State private var headers = ""
+    @State private var scoped: Set<String> = []
+    @State private var busy = false
+    @State private var removing = false
+    @State private var error = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                    Picker("Runs As", selection: $http) {
+                        Text("Command").tag(false)
+                        Text("Address").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text("A command the agent starts on this host, or an address it reaches over HTTP.")
+                }
+                if http {
+                    Section {
+                        TextField("Address", text: $url, prompt: Text(verbatim: "https://example.com/mcp"))
+                        lines("Headers", $headers, prompt: "Authorization: Bearer …")
+                    } footer: {
+                        Text("Streamable HTTP. Agents that cannot use HTTP servers leave it out.")
+                    }
+                } else {
+                    Section {
+                        TextField("Command", text: $command, prompt: Text(verbatim: "npx")).font(.body.monospaced())
+                        lines("Arguments", $args, prompt: "-y\n@modelcontextprotocol/server-everything")
+                        lines("Environment", $env, prompt: "KEY=value")
+                    } footer: {
+                        Text("Arguments one per line.")
+                    }
+                }
+                if !projects.isEmpty {
+                    Section {
+                        ForEach(projects, id: \.id) { p in
+                            Toggle(p.name, isOn: Binding(get: { scoped.contains(p.id) }, set: { on in
+                                if on { scoped.insert(p.id) } else { scoped.remove(p.id) }
+                            }))
+                        }
+                    } header: {
+                        Text("Projects")
+                    } footer: {
+                        Text("Only threads in the chosen projects get it; none chosen means every thread.")
+                    }
+                }
+                if !error.isEmpty {
+                    Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                if !server.id.isEmpty {
+                    Button("Remove…", role: .destructive) { removing = true }
+                }
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(server.id.isEmpty ? "Add" : "Save") { Task { await submit() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || (http ? url : command).trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(16)
+        }
+        .frame(width: 560, height: 600)
+        .onAppear(perform: take)
+        .confirmationDialog("Remove \(server.name)?", isPresented: $removing) {
+            Button("Remove", role: .destructive) { Task { await act { try await remove(server) } } }
+        } message: {
+            Text("Threads stop getting it the next time their agent starts.")
+        }
+    }
+
+    private func lines(_ label: LocalizedStringKey, _ text: Binding<String>, prompt: String) -> some View {
+        TextField(label, text: text, prompt: Text(verbatim: prompt), axis: .vertical)
+            .lineLimit(2...8).font(.body.monospaced())
+    }
+
+    private func take() {
+        let m = server
+        (name, http, command, args, url) = (m.name, !m.url.isEmpty, m.command, m.args.joined(separator: "\n"), m.url)
+        env = m.env.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
+        headers = m.headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
+        scoped = Set(m.projectIds)
+    }
+
+    private func submit() async {
+        var m = server
+        // Scoped ids this list does not know (it failed to load, or the project is gone) are kept: none
+        // left would give the server to every thread.
+        let added = projects.map(\.id).filter { scoped.contains($0) && !server.projectIds.contains($0) }
+        m.projectIds = server.projectIds.filter(scoped.contains) + added
+        m.name = name.trimmingCharacters(in: .whitespaces)
+        if http {
+            (m.url, m.headers, m.command, m.args, m.env) = (url.trimmingCharacters(in: .whitespaces), Self.pairs(headers, ":"), "", [], [:])
+        } else {
+            let a = args.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            (m.command, m.args, m.env, m.url, m.headers) = (command.trimmingCharacters(in: .whitespaces), a, Self.pairs(env, "="), "", [:])
+        }
+        await act { try await save(m) }
+    }
+
+    private func act(_ f: () async throws -> Void) async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await f()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// "KEY=value" or "Name: value" lines to a map; a line without the separator is a key with no value.
+    private static func pairs(_ text: String, _ separator: Character) -> [String: String] {
+        var out: [String: String] = [:]
+        for line in text.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: separator, maxSplits: 1)
+            let key = parts.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            if !key.isEmpty { out[key] = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : "" }
+        }
+        return out
+    }
+}
+
+// MARK: - Instructions
+
+/// The host's instructions to its threads' agents, for every project, as the web UI and Inaba Yoke list them: each turned
+/// on and off here, edited in a sheet, saved whole. A project goes without some, and adds its own, in its settings.
+struct InstructionsSection: View {
+    @Environment(Host.self) private var host
+    @State private var items: [Inaba_V1_Instruction] = []
+    @State private var editing: Inaba_V1_Instruction?
+    @State private var error = ""
+
+    var body: some View {
+        Section {
+            ForEach(items, id: \.id) { i in
+                HStack {
+                    Label {
+                        Text(verbatim: i.name)
+                        Text(verbatim: i.text).lineLimit(2)
+                    } icon: { RowIcon(symbol: "text.quote", tint: i.enabled ? .accentColor : .gray) }
+                    Spacer()
+                    Button("Edit…") { editing = i }
+                    Toggle("", isOn: Binding(get: { i.enabled }, set: { on in
+                        var next = i
+                        next.enabled = on
+                        Task { await run { try await put(next) } }
+                    }))
+                    .labelsHidden().toggleStyle(.switch)
+                }
+            }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+        } header: {
+            Text("Instructions")
+        } footer: {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Told to the agents of every project, in this order, when their agent starts; a project can go without some and add its own in its settings.")
+                Spacer()
+                Button("Add Instruction…") {
+                    var i = Inaba_V1_Instruction()
+                    i.enabled = true
+                    editing = i
+                }
+            }
+        }
+        .task { await run { items = try await host.rpc("/inaba.v1.InstructionService/GetInstructions", Inaba_V1_GetInstructionsRequest(), as: Inaba_V1_Instructions.self).host } }
+        .sheet(item: Binding(get: { editing.map(EditingInstruction.init) }, set: { editing = $0?.instruction })) { e in
+            InstructionEditor(instruction: e.instruction, save: put) { i in try await save(items.filter { $0.id != i.id }) }
+        }
+    }
+
+    private struct EditingInstruction: Identifiable {
+        let instruction: Inaba_V1_Instruction
+        var id: String { instruction.id.isEmpty ? "\u{0}new" : instruction.id }
+    }
+
+    /// Saves the host's items whole; throws so the editor stays open on a failure.
+    private func save(_ next: [Inaba_V1_Instruction]) async throws {
+        var req = Inaba_V1_SaveHostInstructionsRequest()
+        req.host = next
+        items = try await host.rpc("/inaba.v1.InstructionService/SaveHostInstructions", req, as: Inaba_V1_Instructions.self).host
+    }
+
+    /// In place of the one with its id, or added at the end.
+    private func put(_ i: Inaba_V1_Instruction) async throws {
+        try await save(i.id.isEmpty ? items + [i] : items.map { $0.id == i.id ? i : $0 })
+    }
+
+    private func run(_ f: () async throws -> Void) async {
+        do {
+            try await f()
+            error = ""
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+private struct InstructionEditor: View {
+    let instruction: Inaba_V1_Instruction
+    let save: (Inaba_V1_Instruction) async throws -> Void
+    let remove: (Inaba_V1_Instruction) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var text = ""
+    @State private var busy = false
+    @State private var removing = false
+    @State private var error = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                } footer: {
+                    Text("Told to the agents of every project that does not go without it.")
+                }
+                Section("What the Agent Is Told") {
+                    TextEditor(text: $text).font(.body).frame(minHeight: 260).labelsHidden()
+                }
+                if !error.isEmpty {
+                    Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                if !instruction.id.isEmpty {
+                    Button("Remove…", role: .destructive) { removing = true }
+                }
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(instruction.id.isEmpty ? "Add" : "Save") {
+                    var i = instruction
+                    (i.name, i.text) = (name, text)
+                    Task { await act { try await save(i) } }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(16)
+        }
+        .frame(width: 560, height: 520)
+        .onAppear { (name, text) = (instruction.name, instruction.text) }
+        .confirmationDialog("Remove \(instruction.name)?", isPresented: $removing) {
+            Button("Remove", role: .destructive) { Task { await act { try await remove(instruction) } } }
+        } message: {
+            Text("Threads stop being told it the next time their agent starts.")
+        }
+    }
+
+    private func act(_ f: () async throws -> Void) async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await f()
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}

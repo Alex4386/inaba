@@ -582,7 +582,11 @@ struct ModulesSettings: View {
                     } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
                 }
             }
-            if m.enabled {
+            if m.enabled, m.name == "mcp" {
+                McpServersSection()
+            } else if m.enabled, m.name == "instructions" {
+                InstructionsSection()
+            } else if m.enabled {
                 Section {
                     options(m.name)
                 } footer: {
@@ -673,6 +677,8 @@ struct ModulesSettings: View {
         case "desktop": return "display"
         case "browser": return "globe"
         case "devices": return "iphone"
+        case "mcp": return "server.rack"
+        case "instructions": return "text.quote"
         default: return "puzzlepiece.extension"
         }
     }
