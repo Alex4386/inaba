@@ -64,6 +64,7 @@ export function AdminPage({
   me,
   hosts,
   onOpenHost,
+  onHostSettings,
   onAddHost,
   onItem,
 }: {
@@ -77,6 +78,8 @@ export function AdminPage({
   hosts: Host[];
   /** Goes into a host, anyone's. */
   onOpenHost: (host: Host) => void;
+  /** Opens a host's settings, anyone's. */
+  onHostSettings: (host: Host) => void;
   /** Opens an account or host in its section, on a tab; none goes back to the list. */
   onItem: (section: AdminSection, id?: string, tab?: string) => void;
 }) {
@@ -113,7 +116,7 @@ export function AdminPage({
             )
           ) : section === "hosts" ? (
             item ? (
-              <AdminHostAccess key={item} id={item} tab={tab} onTab={(next) => onItem("hosts", item, next)} onName={onName} onOpen={onOpenHost} onOpenAccount={(id) => onItem("accounts", id)} />
+              <AdminHostAccess key={item} id={item} tab={tab} onTab={(next) => onItem("hosts", item, next)} onName={onName} onOpen={onOpenHost} onSettings={onHostSettings} onOpenAccount={(id) => onItem("accounts", id)} />
             ) : (
               <AdminHostsPanel onDetail={(id) => onItem("hosts", id)} onAdd={onAddHost} />
             )

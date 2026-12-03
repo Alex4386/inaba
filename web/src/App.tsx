@@ -619,6 +619,7 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               setVisited(h);
               navigate(`/hosts/${h.id}`);
             }}
+            onHostSettings={(h) => setHostSettings({ host: h, section: "about" })}
           />
           </>
         ) : link && onProjects ? (

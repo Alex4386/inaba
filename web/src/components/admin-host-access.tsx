@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { ActivityIcon, ArrowRightIcon, ClockIcon, CpuIcon, MemoryStickIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
+import { ActivityIcon, ArrowRightIcon, ClockIcon, CpuIcon, MemoryStickIcon, SettingsIcon, Trash2Icon, UserPlusIcon, UsersIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { admin, hosts as hostsApi, onHost } from "@/api";
 import { DataTable, Stat, StatGrid } from "@/components/data-table";
@@ -54,6 +54,7 @@ export function AdminHostAccess({
   tab,
   onTab,
   onOpen,
+  onSettings,
   onOpenAccount,
   onName,
 }: {
@@ -62,6 +63,8 @@ export function AdminHostAccess({
   onTab: (tab: string) => void;
   /** Goes into the host's workspace. */
   onOpen: (host: Host) => void;
+  /** Opens the host's own settings, as its owner sees them. */
+  onSettings: (host: Host) => void;
   onOpenAccount: (userId: string) => void;
   /** Tells the page which host this is, for its breadcrumb. */
   onName?: (name: string) => void;
@@ -117,10 +120,16 @@ export function AdminHostAccess({
         </>
       }
       actions={
-        <Button onClick={() => onOpen(host)}>
-          {t("adminHosts.goToWorkspace")}
-          <ArrowRightIcon data-icon="inline-end" />
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => onSettings(host)}>
+            <SettingsIcon data-icon="inline-start" />
+            {t("host.settings")}
+          </Button>
+          <Button onClick={() => onOpen(host)}>
+            {t("adminHosts.goToWorkspace")}
+            <ArrowRightIcon data-icon="inline-end" />
+          </Button>
+        </>
       }
       activeTab={tab}
       onTab={onTab}
