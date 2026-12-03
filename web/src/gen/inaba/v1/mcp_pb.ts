@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/mcp.proto.
  */
 export const file_inaba_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChJpbmFiYS92MS9tY3AucHJvdG8SCGluYWJhLnYxIuECCglNY3BTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEg8KB2NvbW1hbmQYBCABKAkSDAoEYXJncxgFIAMoCRIpCgNlbnYYBiADKAsyHC5pbmFiYS52MS5NY3BTZXJ2ZXIuRW52RW50cnkSCwoDdXJsGAcgASgJEjEKB2hlYWRlcnMYCCADKAsyIC5pbmFiYS52MS5NY3BTZXJ2ZXIuSGVhZGVyc0VudHJ5EhMKC3Byb2plY3RfaWRzGAkgAygJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFwoVTGlzdE1jcFNlcnZlcnNSZXF1ZXN0Ij4KFkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2USJAoHc2VydmVycxgBIAMoCzITLmluYWJhLnYxLk1jcFNlcnZlciIkChZEZWxldGVNY3BTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0RlbGV0ZU1jcFNlcnZlclJlc3BvbnNlMqcDCgpNY3BTZXJ2aWNlEmwKDkxpc3RNY3BTZXJ2ZXJzEh8uaW5hYmEudjEuTGlzdE1jcFNlcnZlcnNSZXF1ZXN0GiAuaW5hYmEudjEuTGlzdE1jcFNlcnZlcnNSZXNwb25zZSIXgtPkkwIREg8vdjEvbWNwLXNlcnZlcnMSVwoPQ3JlYXRlTWNwU2VydmVyEhMuaW5hYmEudjEuTWNwU2VydmVyGhMuaW5hYmEudjEuTWNwU2VydmVyIhqC0+STAhQ6ASoiDy92MS9tY3Atc2VydmVycxJcCg9VcGRhdGVNY3BTZXJ2ZXISEy5pbmFiYS52MS5NY3BTZXJ2ZXIaEy5pbmFiYS52MS5NY3BTZXJ2ZXIiH4LT5JMCGToBKhoUL3YxL21jcC1zZXJ2ZXJzL3tpZH0SdAoPRGVsZXRlTWNwU2VydmVyEiAuaW5hYmEudjEuRGVsZXRlTWNwU2VydmVyUmVxdWVzdBohLmluYWJhLnYxLkRlbGV0ZU1jcFNlcnZlclJlc3BvbnNlIhyC0+STAhYqFC92MS9tY3Atc2VydmVycy97aWR9QokBCgxjb20uaW5hYmEudjFCCE1jcFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations, file_google_protobuf_timestamp]);
+  fileDesc("ChJpbmFiYS92MS9tY3AucHJvdG8SCGluYWJhLnYxIuECCglNY3BTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEg8KB2NvbW1hbmQYBCABKAkSDAoEYXJncxgFIAMoCRIpCgNlbnYYBiADKAsyHC5pbmFiYS52MS5NY3BTZXJ2ZXIuRW52RW50cnkSCwoDdXJsGAcgASgJEjEKB2hlYWRlcnMYCCADKAsyIC5pbmFiYS52MS5NY3BTZXJ2ZXIuSGVhZGVyc0VudHJ5EhMKC3Byb2plY3RfaWRzGAkgAygJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFwoVTGlzdE1jcFNlcnZlcnNSZXF1ZXN0Ij4KFkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2USJAoHc2VydmVycxgBIAMoCzITLmluYWJhLnYxLk1jcFNlcnZlciIkChZEZWxldGVNY3BTZXJ2ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhkKF0RlbGV0ZU1jcFNlcnZlclJlc3BvbnNlIiEKH0xpc3RJbXBvcnRhYmxlTWNwU2VydmVyc1JlcXVlc3QiUgogTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVzcG9uc2USLgoHc2VydmVycxgBIAMoCzIdLmluYWJhLnYxLkltcG9ydGFibGVNY3BTZXJ2ZXIiWgoTSW1wb3J0YWJsZU1jcFNlcnZlchIPCgdzb3VyY2VzGAEgAygJEg0KBXBhdGhzGAIgAygJEiMKBnNlcnZlchgDIAEoCzITLmluYWJhLnYxLk1jcFNlcnZlcjK/BAoKTWNwU2VydmljZRJsCg5MaXN0TWNwU2VydmVycxIfLmluYWJhLnYxLkxpc3RNY3BTZXJ2ZXJzUmVxdWVzdBogLmluYWJhLnYxLkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2UiF4LT5JMCERIPL3YxL21jcC1zZXJ2ZXJzElcKD0NyZWF0ZU1jcFNlcnZlchITLmluYWJhLnYxLk1jcFNlcnZlchoTLmluYWJhLnYxLk1jcFNlcnZlciIagtPkkwIUOgEqIg8vdjEvbWNwLXNlcnZlcnMSXAoPVXBkYXRlTWNwU2VydmVyEhMuaW5hYmEudjEuTWNwU2VydmVyGhMuaW5hYmEudjEuTWNwU2VydmVyIh+C0+STAhk6ASoaFC92MS9tY3Atc2VydmVycy97aWR9EnQKD0RlbGV0ZU1jcFNlcnZlchIgLmluYWJhLnYxLkRlbGV0ZU1jcFNlcnZlclJlcXVlc3QaIS5pbmFiYS52MS5EZWxldGVNY3BTZXJ2ZXJSZXNwb25zZSIcgtPkkwIWKhQvdjEvbWNwLXNlcnZlcnMve2lkfRKVAQoYTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzEikuaW5hYmEudjEuTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVxdWVzdBoqLmluYWJhLnYxLkxpc3RJbXBvcnRhYmxlTWNwU2VydmVyc1Jlc3BvbnNlIiKC0+STAhwSGi92MS9tY3Atc2VydmVycy9pbXBvcnRhYmxlQokBCgxjb20uaW5hYmEudjFCCE1jcFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations, file_google_protobuf_timestamp]);
 
 /**
  * An MCP server: a command the agent starts, or an address it reaches over
@@ -150,6 +150,73 @@ export const DeleteMcpServerResponseSchema: GenMessage<DeleteMcpServerResponse> 
   messageDesc(file_inaba_v1_mcp, 4);
 
 /**
+ * @generated from message inaba.v1.ListImportableMcpServersRequest
+ */
+export type ListImportableMcpServersRequest = Message<"inaba.v1.ListImportableMcpServersRequest"> & {
+};
+
+/**
+ * Describes the message inaba.v1.ListImportableMcpServersRequest.
+ * Use `create(ListImportableMcpServersRequestSchema)` to create a new message.
+ */
+export const ListImportableMcpServersRequestSchema: GenMessage<ListImportableMcpServersRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_mcp, 5);
+
+/**
+ * @generated from message inaba.v1.ListImportableMcpServersResponse
+ */
+export type ListImportableMcpServersResponse = Message<"inaba.v1.ListImportableMcpServersResponse"> & {
+  /**
+   * @generated from field: repeated inaba.v1.ImportableMcpServer servers = 1;
+   */
+  servers: ImportableMcpServer[];
+};
+
+/**
+ * Describes the message inaba.v1.ListImportableMcpServersResponse.
+ * Use `create(ListImportableMcpServersResponseSchema)` to create a new message.
+ */
+export const ListImportableMcpServersResponseSchema: GenMessage<ListImportableMcpServersResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_mcp, 6);
+
+/**
+ * An MCP server found in another agent's settings.
+ *
+ * @generated from message inaba.v1.ImportableMcpServer
+ */
+export type ImportableMcpServer = Message<"inaba.v1.ImportableMcpServer"> & {
+  /**
+   * The agents whose settings have it, as "Claude Code"; one server set up the same in several
+   * is listed once.
+   *
+   * @generated from field: repeated string sources = 1;
+   */
+  sources: string[];
+
+  /**
+   * The files it is in.
+   *
+   * @generated from field: repeated string paths = 2;
+   */
+  paths: string[];
+
+  /**
+   * As it would be added: on, without an id, and for the project whose folder the file belongs
+   * to, if one of the host's.
+   *
+   * @generated from field: inaba.v1.McpServer server = 3;
+   */
+  server?: McpServer;
+};
+
+/**
+ * Describes the message inaba.v1.ImportableMcpServer.
+ * Use `create(ImportableMcpServerSchema)` to create a new message.
+ */
+export const ImportableMcpServerSchema: GenMessage<ImportableMcpServer> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_mcp, 7);
+
+/**
  * MCP servers the host gives the agents of its threads, on top of the agents' own.
  * A thread gets the servers that apply to it when its agent starts; a change reaches
  * a running thread the next time its agent is started. They hold the host's secrets
@@ -190,6 +257,18 @@ export const McpService: GenService<{
     methodKind: "unary";
     input: typeof DeleteMcpServerRequestSchema;
     output: typeof DeleteMcpServerResponseSchema;
+  },
+  /**
+   * The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+   * Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+   * a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+   *
+   * @generated from rpc inaba.v1.McpService.ListImportableMcpServers
+   */
+  listImportableMcpServers: {
+    methodKind: "unary";
+    input: typeof ListImportableMcpServersRequestSchema;
+    output: typeof ListImportableMcpServersResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_mcp, 0);

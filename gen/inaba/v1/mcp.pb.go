@@ -307,6 +307,152 @@ func (*DeleteMcpServerResponse) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{4}
 }
 
+type ListImportableMcpServersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImportableMcpServersRequest) Reset() {
+	*x = ListImportableMcpServersRequest{}
+	mi := &file_inaba_v1_mcp_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImportableMcpServersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImportableMcpServersRequest) ProtoMessage() {}
+
+func (x *ListImportableMcpServersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_mcp_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImportableMcpServersRequest.ProtoReflect.Descriptor instead.
+func (*ListImportableMcpServersRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{5}
+}
+
+type ListImportableMcpServersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Servers       []*ImportableMcpServer `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListImportableMcpServersResponse) Reset() {
+	*x = ListImportableMcpServersResponse{}
+	mi := &file_inaba_v1_mcp_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListImportableMcpServersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListImportableMcpServersResponse) ProtoMessage() {}
+
+func (x *ListImportableMcpServersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_mcp_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListImportableMcpServersResponse.ProtoReflect.Descriptor instead.
+func (*ListImportableMcpServersResponse) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListImportableMcpServersResponse) GetServers() []*ImportableMcpServer {
+	if x != nil {
+		return x.Servers
+	}
+	return nil
+}
+
+// An MCP server found in another agent's settings.
+type ImportableMcpServer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agents whose settings have it, as "Claude Code"; one server set up the same in several
+	// is listed once.
+	Sources []string `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
+	// The files it is in.
+	Paths []string `protobuf:"bytes,2,rep,name=paths,proto3" json:"paths,omitempty"`
+	// As it would be added: on, without an id, and for the project whose folder the file belongs
+	// to, if one of the host's.
+	Server        *McpServer `protobuf:"bytes,3,opt,name=server,proto3" json:"server,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportableMcpServer) Reset() {
+	*x = ImportableMcpServer{}
+	mi := &file_inaba_v1_mcp_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportableMcpServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportableMcpServer) ProtoMessage() {}
+
+func (x *ImportableMcpServer) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_mcp_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportableMcpServer.ProtoReflect.Descriptor instead.
+func (*ImportableMcpServer) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ImportableMcpServer) GetSources() []string {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *ImportableMcpServer) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+func (x *ImportableMcpServer) GetServer() *McpServer {
+	if x != nil {
+		return x.Server
+	}
+	return nil
+}
+
 var File_inaba_v1_mcp_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_mcp_proto_rawDesc = "" +
@@ -337,13 +483,21 @@ const file_inaba_v1_mcp_proto_rawDesc = "" +
 	"\aservers\x18\x01 \x03(\v2\x13.inaba.v1.McpServerR\aservers\"(\n" +
 	"\x16DeleteMcpServerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteMcpServerResponse2\xa7\x03\n" +
+	"\x17DeleteMcpServerResponse\"!\n" +
+	"\x1fListImportableMcpServersRequest\"[\n" +
+	" ListImportableMcpServersResponse\x127\n" +
+	"\aservers\x18\x01 \x03(\v2\x1d.inaba.v1.ImportableMcpServerR\aservers\"r\n" +
+	"\x13ImportableMcpServer\x12\x18\n" +
+	"\asources\x18\x01 \x03(\tR\asources\x12\x14\n" +
+	"\x05paths\x18\x02 \x03(\tR\x05paths\x12+\n" +
+	"\x06server\x18\x03 \x01(\v2\x13.inaba.v1.McpServerR\x06server2\xbf\x04\n" +
 	"\n" +
 	"McpService\x12l\n" +
 	"\x0eListMcpServers\x12\x1f.inaba.v1.ListMcpServersRequest\x1a .inaba.v1.ListMcpServersResponse\"\x17\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/mcp-servers\x12W\n" +
 	"\x0fCreateMcpServer\x12\x13.inaba.v1.McpServer\x1a\x13.inaba.v1.McpServer\"\x1a\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/v1/mcp-servers\x12\\\n" +
 	"\x0fUpdateMcpServer\x12\x13.inaba.v1.McpServer\x1a\x13.inaba.v1.McpServer\"\x1f\x82\xd3\xe4\x93\x02\x19:\x01*\x1a\x14/v1/mcp-servers/{id}\x12t\n" +
-	"\x0fDeleteMcpServer\x12 .inaba.v1.DeleteMcpServerRequest\x1a!.inaba.v1.DeleteMcpServerResponse\"\x1c\x82\xd3\xe4\x93\x02\x16*\x14/v1/mcp-servers/{id}B\x89\x01\n" +
+	"\x0fDeleteMcpServer\x12 .inaba.v1.DeleteMcpServerRequest\x1a!.inaba.v1.DeleteMcpServerResponse\"\x1c\x82\xd3\xe4\x93\x02\x16*\x14/v1/mcp-servers/{id}\x12\x95\x01\n" +
+	"\x18ListImportableMcpServers\x12).inaba.v1.ListImportableMcpServersRequest\x1a*.inaba.v1.ListImportableMcpServersResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/mcp-servers/importableB\x89\x01\n" +
 	"\fcom.inaba.v1B\bMcpProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
 var (
@@ -358,35 +512,42 @@ func file_inaba_v1_mcp_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_mcp_proto_rawDescData
 }
 
-var file_inaba_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_inaba_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_inaba_v1_mcp_proto_goTypes = []any{
-	(*McpServer)(nil),               // 0: inaba.v1.McpServer
-	(*ListMcpServersRequest)(nil),   // 1: inaba.v1.ListMcpServersRequest
-	(*ListMcpServersResponse)(nil),  // 2: inaba.v1.ListMcpServersResponse
-	(*DeleteMcpServerRequest)(nil),  // 3: inaba.v1.DeleteMcpServerRequest
-	(*DeleteMcpServerResponse)(nil), // 4: inaba.v1.DeleteMcpServerResponse
-	nil,                             // 5: inaba.v1.McpServer.EnvEntry
-	nil,                             // 6: inaba.v1.McpServer.HeadersEntry
-	(*timestamppb.Timestamp)(nil),   // 7: google.protobuf.Timestamp
+	(*McpServer)(nil),                        // 0: inaba.v1.McpServer
+	(*ListMcpServersRequest)(nil),            // 1: inaba.v1.ListMcpServersRequest
+	(*ListMcpServersResponse)(nil),           // 2: inaba.v1.ListMcpServersResponse
+	(*DeleteMcpServerRequest)(nil),           // 3: inaba.v1.DeleteMcpServerRequest
+	(*DeleteMcpServerResponse)(nil),          // 4: inaba.v1.DeleteMcpServerResponse
+	(*ListImportableMcpServersRequest)(nil),  // 5: inaba.v1.ListImportableMcpServersRequest
+	(*ListImportableMcpServersResponse)(nil), // 6: inaba.v1.ListImportableMcpServersResponse
+	(*ImportableMcpServer)(nil),              // 7: inaba.v1.ImportableMcpServer
+	nil,                                      // 8: inaba.v1.McpServer.EnvEntry
+	nil,                                      // 9: inaba.v1.McpServer.HeadersEntry
+	(*timestamppb.Timestamp)(nil),            // 10: google.protobuf.Timestamp
 }
 var file_inaba_v1_mcp_proto_depIdxs = []int32{
-	5, // 0: inaba.v1.McpServer.env:type_name -> inaba.v1.McpServer.EnvEntry
-	6, // 1: inaba.v1.McpServer.headers:type_name -> inaba.v1.McpServer.HeadersEntry
-	7, // 2: inaba.v1.McpServer.created_at:type_name -> google.protobuf.Timestamp
-	0, // 3: inaba.v1.ListMcpServersResponse.servers:type_name -> inaba.v1.McpServer
-	1, // 4: inaba.v1.McpService.ListMcpServers:input_type -> inaba.v1.ListMcpServersRequest
-	0, // 5: inaba.v1.McpService.CreateMcpServer:input_type -> inaba.v1.McpServer
-	0, // 6: inaba.v1.McpService.UpdateMcpServer:input_type -> inaba.v1.McpServer
-	3, // 7: inaba.v1.McpService.DeleteMcpServer:input_type -> inaba.v1.DeleteMcpServerRequest
-	2, // 8: inaba.v1.McpService.ListMcpServers:output_type -> inaba.v1.ListMcpServersResponse
-	0, // 9: inaba.v1.McpService.CreateMcpServer:output_type -> inaba.v1.McpServer
-	0, // 10: inaba.v1.McpService.UpdateMcpServer:output_type -> inaba.v1.McpServer
-	4, // 11: inaba.v1.McpService.DeleteMcpServer:output_type -> inaba.v1.DeleteMcpServerResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8,  // 0: inaba.v1.McpServer.env:type_name -> inaba.v1.McpServer.EnvEntry
+	9,  // 1: inaba.v1.McpServer.headers:type_name -> inaba.v1.McpServer.HeadersEntry
+	10, // 2: inaba.v1.McpServer.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 3: inaba.v1.ListMcpServersResponse.servers:type_name -> inaba.v1.McpServer
+	7,  // 4: inaba.v1.ListImportableMcpServersResponse.servers:type_name -> inaba.v1.ImportableMcpServer
+	0,  // 5: inaba.v1.ImportableMcpServer.server:type_name -> inaba.v1.McpServer
+	1,  // 6: inaba.v1.McpService.ListMcpServers:input_type -> inaba.v1.ListMcpServersRequest
+	0,  // 7: inaba.v1.McpService.CreateMcpServer:input_type -> inaba.v1.McpServer
+	0,  // 8: inaba.v1.McpService.UpdateMcpServer:input_type -> inaba.v1.McpServer
+	3,  // 9: inaba.v1.McpService.DeleteMcpServer:input_type -> inaba.v1.DeleteMcpServerRequest
+	5,  // 10: inaba.v1.McpService.ListImportableMcpServers:input_type -> inaba.v1.ListImportableMcpServersRequest
+	2,  // 11: inaba.v1.McpService.ListMcpServers:output_type -> inaba.v1.ListMcpServersResponse
+	0,  // 12: inaba.v1.McpService.CreateMcpServer:output_type -> inaba.v1.McpServer
+	0,  // 13: inaba.v1.McpService.UpdateMcpServer:output_type -> inaba.v1.McpServer
+	4,  // 14: inaba.v1.McpService.DeleteMcpServer:output_type -> inaba.v1.DeleteMcpServerResponse
+	6,  // 15: inaba.v1.McpService.ListImportableMcpServers:output_type -> inaba.v1.ListImportableMcpServersResponse
+	11, // [11:16] is the sub-list for method output_type
+	6,  // [6:11] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_mcp_proto_init() }
@@ -400,7 +561,7 @@ func file_inaba_v1_mcp_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_mcp_proto_rawDesc), len(file_inaba_v1_mcp_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

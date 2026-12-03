@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { GlobeIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, GlobeIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type Project, ProjectSchema, ProjectService } from "@/gen/inaba/v1/host_pb";
-import { type McpServer, McpServerSchema, McpService } from "@/gen/inaba/v1/mcp_pb";
+import { type ImportableMcpServer, type McpServer, McpServerSchema, McpService } from "@/gen/inaba/v1/mcp_pb";
 import { showError } from "@/lib/errors";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
@@ -47,6 +47,7 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
   const [projects, setProjects] = useState<Project[] | undefined>(() => cached(hostId, "projects", ProjectSchema));
   const [editing, setEditing] = useState<McpServer>();
   const [removing, setRemoving] = useState<McpServer>();
+  const [importing, setImporting] = useState(false);
 
   const refresh = useCallback(() => {
     link.mcp.listMcpServers({}).then((r) => setServers(r.servers), (e) => (showError(e), setServers((s) => s ?? [])));
@@ -65,6 +66,10 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-muted-foreground min-w-48 flex-1 text-sm">{t("mcp.description")}</p>
+        <Button variant="outline" onClick={() => setImporting(true)}>
+          <DownloadIcon data-icon="inline-start" />
+          {t("mcp.import")}
+        </Button>
         <Button onClick={() => setEditing(create(McpServerSchema, { enabled: true }))}>
           <PlusIcon data-icon="inline-start" />
           {t("mcp.add")}
@@ -106,6 +111,7 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
           ))}
         </Card>
       )}
+      <ImportDialog open={importing} onClose={() => setImporting(false)} client={link.mcp} have={servers ?? []} projects={projects ?? []} onDone={refresh} />
       <McpServerDialog server={editing} projects={projects ?? []} onClose={() => setEditing(undefined)} onSave={save} />
       <ConfirmDialog
         open={removing !== undefined}
@@ -118,6 +124,84 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
         onConfirm={() => removing && link.mcp.deleteMcpServer({ id: removing.id }).then(refresh, showError)}
       />
     </div>
+  );
+}
+
+/** Other agents' MCP servers on the host, each picked to add as it is. */
+function ImportDialog({ open, onClose, client, have, projects, onDone }: { open: boolean; onClose: () => void; client: ReturnType<typeof onHost<typeof McpService>>; have: McpServer[]; projects: Project[]; onDone: () => void }) {
+  const { t } = useI18n();
+  const [found, setFound] = useState<ImportableMcpServer[]>();
+  const [picked, setPicked] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setFound(undefined);
+    setPicked([]);
+    client.listImportableMcpServers({}).then((r) => setFound(r.servers), (e) => (showError(e), setFound([])));
+  }, [open, client]);
+  // A name the host has, or one of the same name picked already, cannot be added again.
+  const taken = (i: number) => {
+    const name = found?.[i].server?.name;
+    return have.some((m) => m.name === name) || picked.some((j) => j !== i && found?.[j].server?.name === name);
+  };
+  const add = async () => {
+    setBusy(true);
+    try {
+      for (const i of picked) {
+        const m = found?.[i].server;
+        if (m) await client.createMcpServer(m);
+      }
+      onClose();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setBusy(false);
+      onDone();
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t("mcp.importTitle")}</DialogTitle>
+          <DialogDescription>{t("mcp.importHelp")}</DialogDescription>
+        </DialogHeader>
+        {!found ? (
+          <Spinner />
+        ) : found.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t("mcp.importNone")}</p>
+        ) : (
+          <Card>
+            {found.map((f, i) => {
+              const m = f.server;
+              if (!m) return null;
+              const had = have.some((x) => x.name === m.name);
+              const id = `import-${i}`;
+              return (
+                <div key={id} className="flex items-start gap-3 px-4 py-3">
+                  <Checkbox id={id} className="mt-0.5" checked={picked.includes(i)} disabled={busy || taken(i)} onCheckedChange={(on) => setPicked((p) => (on ? [...p, i] : p.filter((j) => j !== i)))} />
+                  <Label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5 font-normal">
+                    <span className="text-sm font-medium">{m.name}</span>
+                    <code className="text-muted-foreground truncate text-xs" title={f.paths.join("\n")}>
+                      {m.url || [m.command, ...m.args].join(" ")}
+                    </code>
+                    <span className="text-muted-foreground text-xs">
+                      {[f.sources.join(", "), m.projectIds.length ? m.projectIds.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(", ") : t("mcp.everyThread"), had && t("mcp.importHad")].filter(Boolean).join(" · ")}
+                    </span>
+                  </Label>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+        <DialogFooter>
+          <Button disabled={busy || picked.length === 0} onClick={() => void add()}>
+            {busy && <Spinner data-icon="inline-start" />}
+            {t("mcp.importAdd", { count: String(picked.length) })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

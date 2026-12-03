@@ -46,13 +46,15 @@ func (row) TableName() string { return "mcp_servers" }
 type service struct {
 	inabav1connect.UnimplementedMcpServiceHandler
 	db *gorm.DB
+	// For the host's projects, whose folders may have MCP servers to import.
+	threads module.Threads
 
 	mu      sync.Mutex
 	servers map[string]*inabav1.McpServer
 }
 
-func newService(store module.Store) (*service, error) {
-	s := &service{db: store.DB, servers: map[string]*inabav1.McpServer{}}
+func newService(store module.Store, threads module.Threads) (*service, error) {
+	s := &service{db: store.DB, threads: threads, servers: map[string]*inabav1.McpServer{}}
 	if s.db == nil {
 		return s, nil
 	}

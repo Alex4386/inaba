@@ -9,6 +9,7 @@ struct McpServersSection: View {
     @State private var servers: [Inaba_V1_McpServer] = []
     @State private var projects: [Inaba_V1_Project] = []
     @State private var editing: Inaba_V1_McpServer?
+    @State private var importing = false
     @State private var error = ""
 
     var body: some View {
@@ -37,6 +38,7 @@ struct McpServersSection: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Given to the agents of this host's threads on top of their own, when their agent starts. A project can go without one in its settings.")
                 Spacer()
+                Button("Import from Other Agents…") { importing = true }
                 Button("Add MCP Server…") {
                     var m = Inaba_V1_McpServer()
                     m.enabled = true
@@ -47,6 +49,9 @@ struct McpServersSection: View {
         .task { await load() }
         .sheet(item: Binding(get: { editing.map(EditingServer.init) }, set: { editing = $0?.server })) { e in
             McpServerEditor(server: e.server, projects: projects, save: save, remove: remove)
+        }
+        .sheet(isPresented: $importing, onDismiss: { Task { await load() } }) {
+            ImportMcpServers(have: servers, projects: projects)
         }
     }
 
@@ -83,6 +88,95 @@ struct McpServersSection: View {
         do {
             try await f()
             error = ""
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Other agents' MCP servers on the host, each picked to add as it is, as the web UI's.
+private struct ImportMcpServers: View {
+    @Environment(Host.self) private var host
+    @Environment(\.dismiss) private var dismiss
+    let have: [Inaba_V1_McpServer]
+    let projects: [Inaba_V1_Project]
+    @State private var found: [Inaba_V1_ImportableMcpServer]?
+    @State private var picked: [Int] = []
+    @State private var busy = false
+    @State private var error = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    if let found {
+                        if found.isEmpty { Text("None of the other agents on this host has an MCP server inaba can add.").foregroundStyle(.secondary) }
+                        ForEach(Array(found.enumerated()), id: \.offset) { i, f in
+                            Toggle(isOn: Binding(get: { picked.contains(i) }, set: { on in
+                                if on { picked.append(i) } else { picked.removeAll { $0 == i } }
+                            })) {
+                                Text(verbatim: f.server.name)
+                                Text(verbatim: f.server.url.isEmpty ? ([f.server.command] + f.server.args).joined(separator: " ") : f.server.url).lineLimit(1)
+                                Text(verbatim: detail(f))
+                            }
+                            .toggleStyle(.checkbox)
+                            .disabled(busy || taken(i))
+                            .help(f.paths.joined(separator: "\n"))
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                } header: {
+                    Text("Import MCP Servers")
+                } footer: {
+                    Text("MCP servers set up in other agents on this host: Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex and Windsurf, and in its projects' folders. Each is added as it is, with its environment and headers.")
+                }
+                if !error.isEmpty {
+                    Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+                }
+            }
+            .formStyle(.grouped)
+            HStack {
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Add") { Task { await add() } }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(busy || picked.isEmpty)
+            }
+            .padding(16)
+        }
+        .frame(width: 560, height: 560)
+        .task {
+            do {
+                found = try await host.rpc("/inaba.v1.McpService/ListImportableMcpServers", Inaba_V1_ListImportableMcpServersRequest(), as: Inaba_V1_ListImportableMcpServersResponse.self).servers
+            } catch {
+                (found, self.error) = ([], error.localizedDescription)
+            }
+        }
+    }
+
+    /// A name the host has, or one of the same name picked already, cannot be added again.
+    private func taken(_ i: Int) -> Bool {
+        guard let name = found?[i].server.name else { return true }
+        return have.contains { $0.name == name } || picked.contains { $0 != i && found?[$0].server.name == name }
+    }
+
+    private func detail(_ f: Inaba_V1_ImportableMcpServer) -> String {
+        let scope = f.server.projectIds.isEmpty ? String(localized: "Every thread")
+            : f.server.projectIds.map { id in projects.first { $0.id == id }?.name ?? id }.joined(separator: ", ")
+        var parts = [f.sources.joined(separator: ", "), scope]
+        if have.contains(where: { $0.name == f.server.name }) { parts.append(String(localized: "Already added")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func add() async {
+        guard let found else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            for i in picked { _ = try await host.rpc("/inaba.v1.McpService/CreateMcpServer", found[i].server, as: Inaba_V1_McpServer.self) }
+            dismiss()
         } catch {
             self.error = error.localizedDescription
         }

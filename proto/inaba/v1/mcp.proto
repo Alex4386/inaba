@@ -31,6 +31,12 @@ service McpService {
   rpc DeleteMcpServer(DeleteMcpServerRequest) returns (DeleteMcpServerResponse) {
     option (google.api.http) = {delete: "/v1/mcp-servers/{id}"};
   }
+  // The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+  // Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+  // a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+  rpc ListImportableMcpServers(ListImportableMcpServersRequest) returns (ListImportableMcpServersResponse) {
+    option (google.api.http) = {get: "/v1/mcp-servers/importable"};
+  }
 }
 
 // An MCP server: a command the agent starts, or an address it reaches over
@@ -59,3 +65,19 @@ message DeleteMcpServerRequest {
   string id = 1;
 }
 message DeleteMcpServerResponse {}
+
+message ListImportableMcpServersRequest {}
+message ListImportableMcpServersResponse {
+  repeated ImportableMcpServer servers = 1;
+}
+// An MCP server found in another agent's settings.
+message ImportableMcpServer {
+  // The agents whose settings have it, as "Claude Code"; one server set up the same in several
+  // is listed once.
+  repeated string sources = 1;
+  // The files it is in.
+  repeated string paths = 2;
+  // As it would be added: on, without an id, and for the project whose folder the file belongs
+  // to, if one of the host's.
+  McpServer server = 3;
+}

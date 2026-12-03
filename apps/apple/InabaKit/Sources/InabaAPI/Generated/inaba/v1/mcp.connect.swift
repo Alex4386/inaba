@@ -28,6 +28,12 @@ public protocol Inaba_V1_McpServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `deleteMcpServer`(request: Inaba_V1_DeleteMcpServerRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteMcpServerResponse>
+
+    /// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+    /// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+    /// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+    @available(iOS 13, *)
+    func `listImportableMcpServers`(request: Inaba_V1_ListImportableMcpServersRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListImportableMcpServersResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_McpServiceClientInterface`.
@@ -58,12 +64,18 @@ public final class Inaba_V1_McpServiceClient: Inaba_V1_McpServiceClientInterface
         return await self.client.unary(path: "/inaba.v1.McpService/DeleteMcpServer", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `listImportableMcpServers`(request: Inaba_V1_ListImportableMcpServersRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListImportableMcpServersResponse> {
+        return await self.client.unary(path: "/inaba.v1.McpService/ListImportableMcpServers", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listMcpServers = Connect.MethodSpec(name: "ListMcpServers", service: "inaba.v1.McpService", type: .unary)
             public static let createMcpServer = Connect.MethodSpec(name: "CreateMcpServer", service: "inaba.v1.McpService", type: .unary)
             public static let updateMcpServer = Connect.MethodSpec(name: "UpdateMcpServer", service: "inaba.v1.McpService", type: .unary)
             public static let deleteMcpServer = Connect.MethodSpec(name: "DeleteMcpServer", service: "inaba.v1.McpService", type: .unary)
+            public static let listImportableMcpServers = Connect.MethodSpec(name: "ListImportableMcpServers", service: "inaba.v1.McpService", type: .unary)
         }
     }
 }

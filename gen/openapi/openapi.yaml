@@ -1642,6 +1642,35 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/hosts/{host_id}/mcp-servers/importable:
+        get:
+            tags:
+                - McpService
+            description: |-
+                The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+                 Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+                 a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+            operationId: McpService_ListImportableMcpServers
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListImportableMcpServersResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/hosts/{host_id}/mcp-servers/{id}:
         put:
             tags:
@@ -7534,6 +7563,28 @@ components:
             properties:
                 version:
                     type: string
+        ImportableMcpServer:
+            type: object
+            properties:
+                sources:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        The agents whose settings have it, as "Claude Code"; one server set up the same in several
+                         is listed once.
+                paths:
+                    type: array
+                    items:
+                        type: string
+                    description: The files it is in.
+                server:
+                    allOf:
+                        - $ref: '#/components/schemas/McpServer'
+                    description: |-
+                        As it would be added: on, without an id, and for the project whose folder the file belongs
+                         to, if one of the host's.
+            description: An MCP server found in another agent's settings.
         Instruction:
             type: object
             properties:
@@ -7693,6 +7744,13 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Host'
+        ListImportableMcpServersResponse:
+            type: object
+            properties:
+                servers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ImportableMcpServer'
         ListMcpServersResponse:
             type: object
             properties:

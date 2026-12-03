@@ -2,7 +2,10 @@ package mcp
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -60,7 +63,7 @@ func TestSessionsGetTheServersThatApplyToThem(t *testing.T) {
 	if err := h.OpenData(dbPath); err != nil {
 		t.Fatal(err)
 	}
-	s, err := newService(module.Store{DB: h.DB()})
+	s, err := newService(module.Store{DB: h.DB()}, h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,11 +136,88 @@ func TestSessionsGetTheServersThatApplyToThem(t *testing.T) {
 	if _, err := s.UpdateMcpServer(ctx, everywhere); err != nil {
 		t.Fatal(err)
 	}
-	again, err := newService(module.Store{DB: h.DB()})
+	again, err := newService(module.Store{DB: h.DB()}, h)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := again.forThread(&inabav1.Thread{ProjectId: project.Id}, nil); len(got) != 1 || got[0].Name != "docs" {
 		t.Fatalf("after a reload: %+v", got)
+	}
+}
+
+// Other agents' MCP servers are found in their own settings and in the host's projects' folders,
+// one set up the same in several listed once, and those inaba cannot give agents left out.
+func TestServersAreFoundInOtherAgentsSettings(t *testing.T) {
+	ctx := rpc.Trusted(context.Background())
+	home, config := t.TempDir(), t.TempDir()
+	old := dirs
+	dirs = func() (string, string) { return home, config }
+	t.Cleanup(func() { dirs = old })
+	h := host.New(&recorder{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	cwd := t.TempDir()
+	project, err := h.CreateProject(ctx, &inabav1.CreateProjectRequest{Cwd: cwd})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(home, ".claude.json"), `{"mcpServers": {
+		"fs": {"command": "npx", "args": ["-y", "fs"], "env": {"K": "v"}},
+		"web": {"type": "http", "url": "https://mcp.example/mcp", "headers": {"Authorization": "Bearer x"}},
+		"old": {"type": "sse", "url": "https://sse.example/sse"}},
+		"projects": {`+strconv.Quote(cwd)+`: {"mcpServers": {"db": {"command": "db-mcp"}}}}}`)
+	write(filepath.Join(home, ".cursor", "mcp.json"), `{"mcpServers": {"fs": {"command": "npx", "args": ["-y", "fs"], "env": {"K": "v"}}}}`)
+	write(filepath.Join(home, ".gemini", "settings.json"), `{"mcpServers": {"g": {"httpUrl": "https://g.example/mcp"}, "gs": {"url": "https://g.example/sse"}}}`)
+	write(filepath.Join(home, ".codex", "config.toml"), "[mcp_servers.cx]\ncommand = \"cx\"\nargs = [\"serve\"]\n")
+	write(filepath.Join(config, "Code", "User", "mcp.json"), `{"servers": {"vs": {"type": "http", "url": "https://vs.example/mcp"}}}`)
+	write(filepath.Join(cwd, ".mcp.json"), `{"mcpServers": {"local": {"command": "./tool"}}}`)
+	write(filepath.Join(home, ".codeium", "windsurf", "mcp_config.json"), `not json`)
+
+	s, err := newService(module.Store{DB: h.DB()}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ListImportableMcpServers(context.Background(), &inabav1.ListImportableMcpServersRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("without the host settings permission: %v", err)
+	}
+	res, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]*inabav1.ImportableMcpServer{}
+	for _, f := range res.Servers {
+		got[f.Server.Name] = f
+	}
+	if len(got) != len(res.Servers) || len(got) != 7 {
+		t.Fatalf("found %v", res.Servers)
+	}
+	if fs := got["fs"]; !slices.Equal(fs.Sources, []string{"Claude Code", "Cursor"}) || fs.Server.Command != "npx" || fs.Server.Env["K"] != "v" || !fs.Server.Enabled || len(fs.Server.ProjectIds) != 0 {
+		t.Fatalf("fs %v", fs)
+	}
+	if w := got["web"].Server; w.Url != "https://mcp.example/mcp" || w.Headers["Authorization"] != "Bearer x" {
+		t.Fatalf("web %v", w)
+	}
+	if got["g"].Server.Url != "https://g.example/mcp" || got["cx"].Server.Command != "cx" || got["vs"].Server.Url != "https://vs.example/mcp" {
+		t.Fatalf("gemini, codex, vs code: %v %v %v", got["g"], got["cx"], got["vs"])
+	}
+	for _, n := range []string{"db", "local"} {
+		if p := got[n].Server.ProjectIds; len(p) != 1 || p[0] != project.Id {
+			t.Fatalf("%s is for the project: %v", n, got[n])
+		}
+	}
+	// And it adds as it is.
+	if _, err := s.CreateMcpServer(ctx, got["web"].Server); err != nil {
+		t.Fatal(err)
 	}
 }

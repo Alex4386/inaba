@@ -34,6 +34,9 @@ const (
 	McpServiceUpdateMcpServerProcedure = "/inaba.v1.McpService/UpdateMcpServer"
 	// McpServiceDeleteMcpServerProcedure is the procedure name of the McpService's DeleteMcpServer RPC.
 	McpServiceDeleteMcpServerProcedure = "/inaba.v1.McpService/DeleteMcpServer"
+	// McpServiceListImportableMcpServersProcedure is the procedure name of the McpService's
+	// ListImportableMcpServers RPC.
+	McpServiceListImportableMcpServersProcedure = "/inaba.v1.McpService/ListImportableMcpServers"
 )
 
 var (
@@ -65,6 +68,13 @@ var (
 			Procedure:  McpServiceDeleteMcpServerProcedure,
 		}
 	})
+	mcpServiceListImportableMcpServersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("ListImportableMcpServers"),
+			Procedure:  McpServiceListImportableMcpServersProcedure,
+		}
+	})
 )
 
 // McpServiceClient is a client for the inaba.v1.McpService service.
@@ -73,6 +83,10 @@ type McpServiceClient interface {
 	CreateMcpServer(context.Context, *v1.McpServer) (*v1.McpServer, error)
 	UpdateMcpServer(context.Context, *v1.McpServer) (*v1.McpServer, error)
 	DeleteMcpServer(context.Context, *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error)
+	// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+	// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+	// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 }
 
 // NewMcpServiceClient constructs a client for the inaba.v1.McpService service. Multiple service
@@ -87,6 +101,10 @@ type McpServiceHandler interface {
 	CreateMcpServer(context.Context, *v1.McpServer) (*v1.McpServer, error)
 	UpdateMcpServer(context.Context, *v1.McpServer) (*v1.McpServer, error)
 	DeleteMcpServer(context.Context, *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error)
+	// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
+	// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
+	// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 }
 
 // RegisterMcpServiceHandler registers svc as the inaba.v1.McpService implementation on server.
@@ -97,6 +115,7 @@ func RegisterMcpServiceHandler(server *connect.Server, svc McpServiceHandler) {
 		connect.Method{Spec: mcpServiceCreateMcpServerSpec(), Handler: adapter.createMcpServer},
 		connect.Method{Spec: mcpServiceUpdateMcpServerSpec(), Handler: adapter.updateMcpServer},
 		connect.Method{Spec: mcpServiceDeleteMcpServerSpec(), Handler: adapter.deleteMcpServer},
+		connect.Method{Spec: mcpServiceListImportableMcpServersSpec(), Handler: adapter.listImportableMcpServers},
 	)
 }
 
@@ -117,6 +136,10 @@ func (UnimplementedMcpServiceHandler) UpdateMcpServer(context.Context, *v1.McpSe
 
 func (UnimplementedMcpServiceHandler) DeleteMcpServer(context.Context, *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.DeleteMcpServer is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.ListImportableMcpServers is not implemented")
 }
 
 type mcpServiceClient struct {
@@ -150,6 +173,14 @@ func (c *mcpServiceClient) UpdateMcpServer(ctx context.Context, req *v1.McpServe
 func (c *mcpServiceClient) DeleteMcpServer(ctx context.Context, req *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error) {
 	var res v1.DeleteMcpServerResponse
 	if err := c.client.CallUnary(ctx, mcpServiceDeleteMcpServerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) ListImportableMcpServers(ctx context.Context, req *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error) {
+	var res v1.ListImportableMcpServersResponse
+	if err := c.client.CallUnary(ctx, mcpServiceListImportableMcpServersSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -199,6 +230,18 @@ func (h mcpServiceHandler) deleteMcpServer(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.DeleteMcpServer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) listImportableMcpServers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListImportableMcpServersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListImportableMcpServers(ctx, &req)
 	if err != nil {
 		return err
 	}

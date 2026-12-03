@@ -66,6 +66,7 @@ type Threads interface {
 	StartTurn(context.Context, *inabav1.StartTurnRequest) (*inabav1.StartTurnResponse, error)
 	ListThreads(context.Context, *inabav1.ListThreadsRequest) (*inabav1.ListThreadsResponse, error)
 	ListEvents(context.Context, *inabav1.ListEventsRequest) (*inabav1.ListEventsResponse, error)
+	ListProjects(context.Context, *inabav1.ListProjectsRequest) (*inabav1.ListProjectsResponse, error)
 	Interrupt(context.Context, *inabav1.InterruptRequest) (*inabav1.InterruptResponse, error)
 	// SetLabel sets one of the thread's labels; an empty value removes it.
 	SetLabel(threadID, key, value string) error
