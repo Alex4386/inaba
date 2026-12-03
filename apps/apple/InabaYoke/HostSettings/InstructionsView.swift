@@ -15,28 +15,10 @@ struct InstructionsView: View {
         List {
             Section {
                 ForEach(loaded?.host ?? [], id: \.id) { i in
-                    HStack(spacing: 12) {
-                        Button { editing = i } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: i.name).foregroundStyle(.primary)
-                                Text(verbatim: i.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                        }
-                        Spacer()
-                        Toggle("Turned On", isOn: Binding(get: { i.enabled }, set: { on in
-                            var next = i
-                            next.enabled = on
-                            Task { do { try await put(next) } catch { problem = Problem.describe(error) } }
-                        }))
-                        .labelsHidden()
-                    }
-                    .swipeActions {
-                        Button("Delete", role: .destructive) { deleting = i }
-                        Button("Edit") { editing = i }
-                    }
-                    .contextMenu {
-                        Button("Edit", systemImage: "pencil") { editing = i }
-                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = i }
+                    InstructionRow(instruction: i, edit: { editing = i }, delete: { deleting = i }) { on in
+                        var next = i
+                        next.enabled = on
+                        Task { do { try await put(next) } catch { problem = Problem.describe(error) } }
                     }
                 }
             } footer: {
@@ -48,7 +30,7 @@ struct InstructionsView: View {
                 ContentUnavailableView {
                     Label("No Instructions", systemImage: "text.quote")
                 } actions: {
-                    Button("Add Instruction") { editing = Self.blank }
+                    Button("Add Instruction") { editing = .blank }
                 }
             }
         }
@@ -56,13 +38,13 @@ struct InstructionsView: View {
         .navigationTitle("Instructions")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Instruction", systemImage: "plus") { editing = Self.blank }
+                Button("Add Instruction", systemImage: "plus") { editing = .blank }
             }
         }
         .refreshable { await load() }
         .task { await load() }
-        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.instruction })) { e in
-            SheetStack { InstructionEditor(instruction: e.instruction) { try await put($0) } }
+        .sheet(item: Binding(get: { editing.map(EditingInstruction.init) }, set: { editing = $0?.instruction })) { e in
+            SheetStack { InstructionEditor(instruction: e.instruction, footer: "Told to the agents of every project that does not go without it.") { try await put($0) } }
         }
         .confirmationDialog(Text("Delete \(deleting?.name ?? "")?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { i in
             Button("Delete", role: .destructive) {
@@ -74,16 +56,6 @@ struct InstructionsView: View {
         .problemAlert($problem)
     }
 
-    private struct Editing: Identifiable {
-        let instruction: Inaba_V1_Instruction
-        var id: String { instruction.id }
-    }
-
-    private static var blank: Inaba_V1_Instruction {
-        var i = Inaba_V1_Instruction()
-        i.enabled = true
-        return i
-    }
 
     private func load() async {
         guard let inaba = session.inaba else { return }
@@ -108,8 +80,54 @@ struct InstructionsView: View {
     }
 }
 
-private struct InstructionEditor: View {
+/// An instruction being edited, for a sheet; a new one has no id.
+struct EditingInstruction: Identifiable {
     let instruction: Inaba_V1_Instruction
+    var id: String { instruction.id }
+}
+
+extension Inaba_V1_Instruction {
+    /// A new one, on.
+    static var blank: Self {
+        var i = Self()
+        i.enabled = true
+        return i
+    }
+}
+
+/// One instruction in a list, the host's or a project's own: tapped to edit, switched on and off, swiped to delete.
+struct InstructionRow: View {
+    let instruction: Inaba_V1_Instruction
+    let edit: () -> Void
+    let delete: () -> Void
+    let turn: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: edit) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: instruction.name).foregroundStyle(.primary)
+                    Text(verbatim: instruction.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer()
+            Toggle("Turned On", isOn: Binding(get: { instruction.enabled }, set: turn))
+                .labelsHidden()
+        }
+        .swipeActions {
+            Button("Delete", role: .destructive, action: delete)
+            Button("Edit", action: edit)
+        }
+        .contextMenu {
+            Button("Edit", systemImage: "pencil", action: edit)
+            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+        }
+    }
+}
+
+struct InstructionEditor: View {
+    let instruction: Inaba_V1_Instruction
+    let footer: LocalizedStringKey
     let save: (Inaba_V1_Instruction) async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -122,7 +140,7 @@ private struct InstructionEditor: View {
             Section {
                 TextField("Name", text: $name)
             } footer: {
-                Text("Told to the agents of every project that does not go without it.")
+                Text(footer)
             }
             Section("What the Agent Is Told") {
                 TextField("What the Agent Is Told", text: $text, axis: .vertical).lineLimit(6...20)

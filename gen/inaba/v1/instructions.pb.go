@@ -25,7 +25,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// One of the host's instructions.
+// One of the host's instructions, or a project's own.
 type Instruction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Set by the host for a new one.
@@ -100,9 +100,14 @@ func (x *Instruction) GetEnabled() bool {
 // A project's own instructions, told after the host's, and the host's it goes without.
 type ProjectInstructions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Text  string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// Before a project had a list of its own: the host moves it into own when it loads.
+	//
+	// Deprecated: Marked as deprecated in inaba/v1/instructions.proto.
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	// Instruction.id of the host's instructions the project goes without.
-	Off           []string `protobuf:"bytes,2,rep,name=off,proto3" json:"off,omitempty"`
+	Off []string `protobuf:"bytes,2,rep,name=off,proto3" json:"off,omitempty"`
+	// In the order they are told; an id is set by the host for a new one.
+	Own           []*Instruction `protobuf:"bytes,3,rep,name=own,proto3" json:"own,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -137,6 +142,7 @@ func (*ProjectInstructions) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_instructions_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: Marked as deprecated in inaba/v1/instructions.proto.
 func (x *ProjectInstructions) GetText() string {
 	if x != nil {
 		return x.Text
@@ -147,6 +153,13 @@ func (x *ProjectInstructions) GetText() string {
 func (x *ProjectInstructions) GetOff() []string {
 	if x != nil {
 		return x.Off
+	}
+	return nil
+}
+
+func (x *ProjectInstructions) GetOwn() []*Instruction {
+	if x != nil {
+		return x.Own
 	}
 	return nil
 }
@@ -346,10 +359,11 @@ const file_inaba_v1_instructions_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x18\n" +
-	"\aenabled\x18\x04 \x01(\bR\aenabled\";\n" +
-	"\x13ProjectInstructions\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\x12\x10\n" +
-	"\x03off\x18\x02 \x03(\tR\x03off\"\xd7\x01\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\"h\n" +
+	"\x13ProjectInstructions\x12\x16\n" +
+	"\x04text\x18\x01 \x01(\tB\x02\x18\x01R\x04text\x12\x10\n" +
+	"\x03off\x18\x02 \x03(\tR\x03off\x12'\n" +
+	"\x03own\x18\x03 \x03(\v2\x15.inaba.v1.InstructionR\x03own\"\xd7\x01\n" +
 	"\fInstructions\x12)\n" +
 	"\x04host\x18\x01 \x03(\v2\x15.inaba.v1.InstructionR\x04host\x12@\n" +
 	"\bprojects\x18\x02 \x03(\v2$.inaba.v1.Instructions.ProjectsEntryR\bprojects\x1aZ\n" +
@@ -392,22 +406,23 @@ var file_inaba_v1_instructions_proto_goTypes = []any{
 	nil,                                    // 6: inaba.v1.Instructions.ProjectsEntry
 }
 var file_inaba_v1_instructions_proto_depIdxs = []int32{
-	0, // 0: inaba.v1.Instructions.host:type_name -> inaba.v1.Instruction
-	6, // 1: inaba.v1.Instructions.projects:type_name -> inaba.v1.Instructions.ProjectsEntry
-	0, // 2: inaba.v1.SaveHostInstructionsRequest.host:type_name -> inaba.v1.Instruction
-	1, // 3: inaba.v1.SaveProjectInstructionsRequest.instructions:type_name -> inaba.v1.ProjectInstructions
-	1, // 4: inaba.v1.Instructions.ProjectsEntry.value:type_name -> inaba.v1.ProjectInstructions
-	3, // 5: inaba.v1.InstructionService.GetInstructions:input_type -> inaba.v1.GetInstructionsRequest
-	4, // 6: inaba.v1.InstructionService.SaveHostInstructions:input_type -> inaba.v1.SaveHostInstructionsRequest
-	5, // 7: inaba.v1.InstructionService.SaveProjectInstructions:input_type -> inaba.v1.SaveProjectInstructionsRequest
-	2, // 8: inaba.v1.InstructionService.GetInstructions:output_type -> inaba.v1.Instructions
-	2, // 9: inaba.v1.InstructionService.SaveHostInstructions:output_type -> inaba.v1.Instructions
-	2, // 10: inaba.v1.InstructionService.SaveProjectInstructions:output_type -> inaba.v1.Instructions
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	0, // 0: inaba.v1.ProjectInstructions.own:type_name -> inaba.v1.Instruction
+	0, // 1: inaba.v1.Instructions.host:type_name -> inaba.v1.Instruction
+	6, // 2: inaba.v1.Instructions.projects:type_name -> inaba.v1.Instructions.ProjectsEntry
+	0, // 3: inaba.v1.SaveHostInstructionsRequest.host:type_name -> inaba.v1.Instruction
+	1, // 4: inaba.v1.SaveProjectInstructionsRequest.instructions:type_name -> inaba.v1.ProjectInstructions
+	1, // 5: inaba.v1.Instructions.ProjectsEntry.value:type_name -> inaba.v1.ProjectInstructions
+	3, // 6: inaba.v1.InstructionService.GetInstructions:input_type -> inaba.v1.GetInstructionsRequest
+	4, // 7: inaba.v1.InstructionService.SaveHostInstructions:input_type -> inaba.v1.SaveHostInstructionsRequest
+	5, // 8: inaba.v1.InstructionService.SaveProjectInstructions:input_type -> inaba.v1.SaveProjectInstructionsRequest
+	2, // 9: inaba.v1.InstructionService.GetInstructions:output_type -> inaba.v1.Instructions
+	2, // 10: inaba.v1.InstructionService.SaveHostInstructions:output_type -> inaba.v1.Instructions
+	2, // 11: inaba.v1.InstructionService.SaveProjectInstructions:output_type -> inaba.v1.Instructions
+	9, // [9:12] is the sub-list for method output_type
+	6, // [6:9] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_instructions_proto_init() }

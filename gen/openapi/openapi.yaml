@@ -2942,7 +2942,7 @@ paths:
         put:
             tags:
                 - InstructionService
-            description: Replaces a project's; needs the projects permission.
+            description: Replaces a project's, its own list whole; needs the projects permission.
             operationId: InstructionService_SaveProjectInstructions
             parameters:
                 - name: project_id
@@ -7548,7 +7548,7 @@ components:
                     description: What the agent is told.
                 enabled:
                     type: boolean
-            description: One of the host's instructions.
+            description: One of the host's instructions, or a project's own.
         Instructions:
             type: object
             properties:
@@ -8264,11 +8264,17 @@ components:
             properties:
                 text:
                     type: string
+                    description: 'Before a project had a list of its own: the host moves it into own when it loads.'
                 off:
                     type: array
                     items:
                         type: string
                     description: Instruction.id of the host's instructions the project goes without.
+                own:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Instruction'
+                    description: In the order they are told; an id is set by the host for a new one.
             description: A project's own instructions, told after the host's, and the host's it goes without.
         ProjectTools:
             type: object

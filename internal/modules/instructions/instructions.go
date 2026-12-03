@@ -52,6 +52,21 @@ func newService(store module.Store) (*service, error) {
 	if _, err := module.LoadSettings(s.db, settingsTable, s.set); err != nil {
 		return nil, err
 	}
+	// A project's one text from before it had a list becomes the first of its own, kept so its id
+	// holds.
+	moved := false
+	for _, own := range s.set.Projects {
+		//nolint:staticcheck // read only to move it
+		if own.Text != "" {
+			own.Own = append([]*inabav1.Instruction{{Id: newID(), Name: "Instructions", Text: own.Text, Enabled: true}}, own.Own...)
+			own.Text, moved = "", true //nolint:staticcheck // moved
+		}
+	}
+	if moved {
+		if err := module.SaveSettings(s.db, settingsTable, s.set); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -63,7 +78,7 @@ func (s *service) contribution() module.Contribution {
 }
 
 // forThread is what the thread's agent is told: the host's instructions that are on and that its
-// project does not go without, then the project's own.
+// project does not go without, then the project's own that are on.
 func (s *service) forThread(_ *inabav1.Thread, project *inabav1.Project) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -74,10 +89,45 @@ func (s *service) forThread(_ *inabav1.Thread, project *inabav1.Project) string 
 			parts = append(parts, in.Text)
 		}
 	}
-	if own.GetText() != "" {
-		parts = append(parts, own.Text)
+	for _, in := range own.GetOwn() {
+		if in.Enabled {
+			parts = append(parts, in.Text)
+		}
 	}
 	return strings.Join(parts, "\n\n")
+}
+
+func newID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// checked is a list of instructions as given, trimmed and checked, with an id for each new one,
+// and the ids it has.
+func checked(list []*inabav1.Instruction) ([]*inabav1.Instruction, map[string]bool, error) {
+	out := make([]*inabav1.Instruction, 0, len(list))
+	seen := map[string]bool{}
+	for _, in := range list {
+		in = proto.Clone(in).(*inabav1.Instruction)
+		in.Name, in.Text = strings.TrimSpace(in.Name), strings.TrimSpace(in.Text)
+		switch {
+		case in.Name == "" || rpc.LongName(in.Name):
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("an instruction's name is 1 to %d characters", rpc.MaxName))
+		case in.Text == "":
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, "the instruction "+in.Name+" says nothing")
+		case len(in.Text) > maxText:
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("the instruction %s is over %d KiB", in.Name, maxText>>10))
+		case seen[in.Id]:
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, "two instructions have the id "+in.Id)
+		}
+		if in.Id == "" {
+			in.Id = newID()
+		}
+		seen[in.Id] = true
+		out = append(out, in)
+	}
+	return out, seen, nil
 }
 
 // save keeps next as the module's settings; the caller holds s.mu.
@@ -99,28 +149,9 @@ func (s *service) SaveHostInstructions(ctx context.Context, req *inabav1.SaveHos
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
 	}
-	host := make([]*inabav1.Instruction, 0, len(req.Host))
-	seen := map[string]bool{}
-	for _, in := range req.Host {
-		in = proto.Clone(in).(*inabav1.Instruction)
-		in.Name, in.Text = strings.TrimSpace(in.Name), strings.TrimSpace(in.Text)
-		switch {
-		case in.Name == "" || rpc.LongName(in.Name):
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("an instruction's name is 1 to %d characters", rpc.MaxName))
-		case in.Text == "":
-			return nil, connect.NewError(connect.CodeInvalidArgument, "the instruction "+in.Name+" says nothing")
-		case len(in.Text) > maxText:
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("the instruction %s is over %d KiB", in.Name, maxText>>10))
-		case seen[in.Id]:
-			return nil, connect.NewError(connect.CodeInvalidArgument, "two instructions have the id "+in.Id)
-		}
-		if in.Id == "" {
-			b := make([]byte, 8)
-			_, _ = rand.Read(b)
-			in.Id = hex.EncodeToString(b)
-		}
-		seen[in.Id] = true
-		host = append(host, in)
+	host, seen, err := checked(req.Host)
+	if err != nil {
+		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,18 +171,15 @@ func (s *service) SaveProjectInstructions(ctx context.Context, req *inabav1.Save
 	if req.ProjectId == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "which project?")
 	}
-	own := proto.Clone(req.Instructions).(*inabav1.ProjectInstructions)
-	if own == nil {
-		own = &inabav1.ProjectInstructions{}
+	list, _, err := checked(req.GetInstructions().GetOwn())
+	if err != nil {
+		return nil, err
 	}
-	own.Text = strings.TrimSpace(own.Text)
-	if len(own.Text) > maxText {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a project's instructions are at most %d KiB", maxText>>10))
-	}
+	own := &inabav1.ProjectInstructions{Own: list, Off: req.GetInstructions().GetOff()}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := proto.Clone(s.set).(*inabav1.Instructions)
-	if own.Text == "" && len(own.Off) == 0 {
+	if len(own.Own) == 0 && len(own.Off) == 0 {
 		delete(next.Projects, req.ProjectId)
 	} else {
 		if next.Projects == nil {

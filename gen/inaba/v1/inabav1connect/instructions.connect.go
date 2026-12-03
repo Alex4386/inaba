@@ -66,7 +66,7 @@ type InstructionServiceClient interface {
 	GetInstructions(context.Context, *v1.GetInstructionsRequest) (*v1.Instructions, error)
 	// Replaces the host's instructions; needs the host settings permission.
 	SaveHostInstructions(context.Context, *v1.SaveHostInstructionsRequest) (*v1.Instructions, error)
-	// Replaces a project's; needs the projects permission.
+	// Replaces a project's, its own list whole; needs the projects permission.
 	SaveProjectInstructions(context.Context, *v1.SaveProjectInstructionsRequest) (*v1.Instructions, error)
 }
 
@@ -81,7 +81,7 @@ type InstructionServiceHandler interface {
 	GetInstructions(context.Context, *v1.GetInstructionsRequest) (*v1.Instructions, error)
 	// Replaces the host's instructions; needs the host settings permission.
 	SaveHostInstructions(context.Context, *v1.SaveHostInstructionsRequest) (*v1.Instructions, error)
-	// Replaces a project's; needs the projects permission.
+	// Replaces a project's, its own list whole; needs the projects permission.
 	SaveProjectInstructions(context.Context, *v1.SaveProjectInstructionsRequest) (*v1.Instructions, error)
 }
 

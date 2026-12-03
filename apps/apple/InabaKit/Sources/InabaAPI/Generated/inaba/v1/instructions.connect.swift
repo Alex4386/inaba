@@ -23,7 +23,7 @@ public protocol Inaba_V1_InstructionServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `saveHostInstructions`(request: Inaba_V1_SaveHostInstructionsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Instructions>
 
-    /// Replaces a project's; needs the projects permission.
+    /// Replaces a project's, its own list whole; needs the projects permission.
     @available(iOS 13, *)
     func `saveProjectInstructions`(request: Inaba_V1_SaveProjectInstructionsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Instructions>
 }

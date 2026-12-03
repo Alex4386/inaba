@@ -14,10 +14,10 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/instructions.proto.
  */
 export const file_inaba_v1_instructions: GenFile = /*@__PURE__*/
-  fileDesc("ChtpbmFiYS92MS9pbnN0cnVjdGlvbnMucHJvdG8SCGluYWJhLnYxIkYKC0luc3RydWN0aW9uEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEdGV4dBgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKE1Byb2plY3RJbnN0cnVjdGlvbnMSDAoEdGV4dBgBIAEoCRILCgNvZmYYAiADKAkiuwEKDEluc3RydWN0aW9ucxIjCgRob3N0GAEgAygLMhUuaW5hYmEudjEuSW5zdHJ1Y3Rpb24SNgoIcHJvamVjdHMYAiADKAsyJC5pbmFiYS52MS5JbnN0cnVjdGlvbnMuUHJvamVjdHNFbnRyeRpOCg1Qcm9qZWN0c0VudHJ5EgsKA2tleRgBIAEoCRIsCgV2YWx1ZRgCIAEoCzIdLmluYWJhLnYxLlByb2plY3RJbnN0cnVjdGlvbnM6AjgBIhgKFkdldEluc3RydWN0aW9uc1JlcXVlc3QiQgobU2F2ZUhvc3RJbnN0cnVjdGlvbnNSZXF1ZXN0EiMKBGhvc3QYASADKAsyFS5pbmFiYS52MS5JbnN0cnVjdGlvbiJpCh5TYXZlUHJvamVjdEluc3RydWN0aW9uc1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIzCgxpbnN0cnVjdGlvbnMYAiABKAsyHS5pbmFiYS52MS5Qcm9qZWN0SW5zdHJ1Y3Rpb25zMoADChJJbnN0cnVjdGlvblNlcnZpY2USZQoPR2V0SW5zdHJ1Y3Rpb25zEiAuaW5hYmEudjEuR2V0SW5zdHJ1Y3Rpb25zUmVxdWVzdBoWLmluYWJhLnYxLkluc3RydWN0aW9ucyIYgtPkkwISEhAvdjEvaW5zdHJ1Y3Rpb25zEnIKFFNhdmVIb3N0SW5zdHJ1Y3Rpb25zEiUuaW5hYmEudjEuU2F2ZUhvc3RJbnN0cnVjdGlvbnNSZXF1ZXN0GhYuaW5hYmEudjEuSW5zdHJ1Y3Rpb25zIhuC0+STAhU6ASoaEC92MS9pbnN0cnVjdGlvbnMSjgEKF1NhdmVQcm9qZWN0SW5zdHJ1Y3Rpb25zEiguaW5hYmEudjEuU2F2ZVByb2plY3RJbnN0cnVjdGlvbnNSZXF1ZXN0GhYuaW5hYmEudjEuSW5zdHJ1Y3Rpb25zIjGC0+STAis6ASoaJi92MS9wcm9qZWN0cy97cHJvamVjdF9pZH0vaW5zdHJ1Y3Rpb25zQpIBCgxjb20uaW5hYmEudjFCEUluc3RydWN0aW9uc1Byb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
+  fileDesc("ChtpbmFiYS92MS9pbnN0cnVjdGlvbnMucHJvdG8SCGluYWJhLnYxIkYKC0luc3RydWN0aW9uEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEdGV4dBgDIAEoCRIPCgdlbmFibGVkGAQgASgIIlgKE1Byb2plY3RJbnN0cnVjdGlvbnMSEAoEdGV4dBgBIAEoCUICGAESCwoDb2ZmGAIgAygJEiIKA293bhgDIAMoCzIVLmluYWJhLnYxLkluc3RydWN0aW9uIrsBCgxJbnN0cnVjdGlvbnMSIwoEaG9zdBgBIAMoCzIVLmluYWJhLnYxLkluc3RydWN0aW9uEjYKCHByb2plY3RzGAIgAygLMiQuaW5hYmEudjEuSW5zdHJ1Y3Rpb25zLlByb2plY3RzRW50cnkaTgoNUHJvamVjdHNFbnRyeRILCgNrZXkYASABKAkSLAoFdmFsdWUYAiABKAsyHS5pbmFiYS52MS5Qcm9qZWN0SW5zdHJ1Y3Rpb25zOgI4ASIYChZHZXRJbnN0cnVjdGlvbnNSZXF1ZXN0IkIKG1NhdmVIb3N0SW5zdHJ1Y3Rpb25zUmVxdWVzdBIjCgRob3N0GAEgAygLMhUuaW5hYmEudjEuSW5zdHJ1Y3Rpb24iaQoeU2F2ZVByb2plY3RJbnN0cnVjdGlvbnNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSMwoMaW5zdHJ1Y3Rpb25zGAIgASgLMh0uaW5hYmEudjEuUHJvamVjdEluc3RydWN0aW9uczKAAwoSSW5zdHJ1Y3Rpb25TZXJ2aWNlEmUKD0dldEluc3RydWN0aW9ucxIgLmluYWJhLnYxLkdldEluc3RydWN0aW9uc1JlcXVlc3QaFi5pbmFiYS52MS5JbnN0cnVjdGlvbnMiGILT5JMCEhIQL3YxL2luc3RydWN0aW9ucxJyChRTYXZlSG9zdEluc3RydWN0aW9ucxIlLmluYWJhLnYxLlNhdmVIb3N0SW5zdHJ1Y3Rpb25zUmVxdWVzdBoWLmluYWJhLnYxLkluc3RydWN0aW9ucyIbgtPkkwIVOgEqGhAvdjEvaW5zdHJ1Y3Rpb25zEo4BChdTYXZlUHJvamVjdEluc3RydWN0aW9ucxIoLmluYWJhLnYxLlNhdmVQcm9qZWN0SW5zdHJ1Y3Rpb25zUmVxdWVzdBoWLmluYWJhLnYxLkluc3RydWN0aW9ucyIxgtPkkwIrOgEqGiYvdjEvcHJvamVjdHMve3Byb2plY3RfaWR9L2luc3RydWN0aW9uc0KSAQoMY29tLmluYWJhLnYxQhFJbnN0cnVjdGlvbnNQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations]);
 
 /**
- * One of the host's instructions.
+ * One of the host's instructions, or a project's own.
  *
  * @generated from message inaba.v1.Instruction
  */
@@ -63,7 +63,10 @@ export const InstructionSchema: GenMessage<Instruction> = /*@__PURE__*/
  */
 export type ProjectInstructions = Message<"inaba.v1.ProjectInstructions"> & {
   /**
-   * @generated from field: string text = 1;
+   * Before a project had a list of its own: the host moves it into own when it loads.
+   *
+   * @generated from field: string text = 1 [deprecated = true];
+   * @deprecated
    */
   text: string;
 
@@ -73,6 +76,13 @@ export type ProjectInstructions = Message<"inaba.v1.ProjectInstructions"> & {
    * @generated from field: repeated string off = 2;
    */
   off: string[];
+
+  /**
+   * In the order they are told; an id is set by the host for a new one.
+   *
+   * @generated from field: repeated inaba.v1.Instruction own = 3;
+   */
+  own: Instruction[];
 };
 
 /**
@@ -188,7 +198,7 @@ export const InstructionService: GenService<{
     output: typeof InstructionsSchema;
   },
   /**
-   * Replaces a project's; needs the projects permission.
+   * Replaces a project's, its own list whole; needs the projects permission.
    *
    * @generated from rpc inaba.v1.InstructionService.SaveProjectInstructions
    */

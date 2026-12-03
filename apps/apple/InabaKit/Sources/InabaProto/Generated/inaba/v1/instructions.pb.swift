@@ -20,7 +20,7 @@ fileprivate struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobuf.ProtobufAP
   typealias Version = _2
 }
 
-/// One of the host's instructions.
+/// One of the host's instructions, or a project's own.
 public struct Inaba_V1_Instruction: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -48,10 +48,16 @@ public struct Inaba_V1_ProjectInstructions: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// Before a project had a list of its own: the host moves it into own when it loads.
+  ///
+  /// NOTE: This field was marked as deprecated in the .proto file.
   public var text: String = String()
 
   /// Instruction.id of the host's instructions the project goes without.
   public var off: [String] = []
+
+  /// In the order they are told; an id is set by the host for a new one.
+  public var own: [Inaba_V1_Instruction] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -170,7 +176,7 @@ extension Inaba_V1_Instruction: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
 
 extension Inaba_V1_ProjectInstructions: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ProjectInstructions"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}off\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}off\0\u{1}own\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -180,6 +186,7 @@ extension Inaba_V1_ProjectInstructions: SwiftProtobuf.Message, SwiftProtobuf._Me
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
       case 2: try { try decoder.decodeRepeatedStringField(value: &self.off) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.own) }()
       default: break
       }
     }
@@ -192,12 +199,16 @@ extension Inaba_V1_ProjectInstructions: SwiftProtobuf.Message, SwiftProtobuf._Me
     if !self.off.isEmpty {
       try visitor.visitRepeatedStringField(value: self.off, fieldNumber: 2)
     }
+    if !self.own.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.own, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ProjectInstructions, rhs: Inaba_V1_ProjectInstructions) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.off != rhs.off {return false}
+    if lhs.own != rhs.own {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

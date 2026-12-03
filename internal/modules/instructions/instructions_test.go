@@ -101,11 +101,22 @@ func TestSessionsAreToldTheHostsAndTheirProjectsInstructions(t *testing.T) {
 		t.Fatalf("a project thread was told %q", got)
 	}
 
-	// The project goes without one of the host's and adds its own, after them.
-	if _, err := s.SaveProjectInstructions(ctx, &inabav1.SaveProjectInstructionsRequest{ProjectId: project.Id, Instructions: &inabav1.ProjectInstructions{Text: "Use pnpm.", Off: []string{style}}}); err != nil {
+	// The project goes without one of the host's and adds its own, after them, those that are on.
+	if _, err := s.SaveProjectInstructions(ctx, &inabav1.SaveProjectInstructionsRequest{ProjectId: project.Id, Instructions: &inabav1.ProjectInstructions{Own: []*inabav1.Instruction{{Text: "x"}}}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a project's own without a name: %v", err)
+	}
+	mine, err := s.SaveProjectInstructions(ctx, &inabav1.SaveProjectInstructionsRequest{ProjectId: project.Id, Instructions: &inabav1.ProjectInstructions{Off: []string{style}, Own: []*inabav1.Instruction{
+		{Name: "pnpm", Text: "Use pnpm.", Enabled: true},
+		{Name: "Off", Text: "Not this.", Enabled: false},
+		{Name: "Go", Text: "Use Go 1.26.", Enabled: true},
+	}}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := told(&inabav1.CreateThreadRequest{ProjectId: project.Id}); got != "Run the tests.\n\nUse pnpm." {
+	if own := mine.Projects[project.Id].Own; own[0].Id == "" || own[0].Id == own[2].Id {
+		t.Fatalf("a project's own ids %v", own)
+	}
+	if got := told(&inabav1.CreateThreadRequest{ProjectId: project.Id}); got != "Run the tests.\n\nUse pnpm.\n\nUse Go 1.26." {
 		t.Fatalf("with its own, a project thread was told %q", got)
 	}
 	if got := told(&inabav1.CreateThreadRequest{Cwd: t.TempDir()}); got != "Run the tests.\n\nKeep it short." {
@@ -121,7 +132,7 @@ func TestSessionsAreToldTheHostsAndTheirProjectsInstructions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if own := again.set.Projects[project.Id]; own.GetText() != "Use pnpm." || len(own.GetOff()) != 0 {
+	if own := again.set.Projects[project.Id]; len(own.GetOwn()) != 3 || len(own.GetOff()) != 0 {
 		t.Fatalf("after a reload the project has %v", own)
 	}
 	if _, err := s.SaveProjectInstructions(ctx, &inabav1.SaveProjectInstructionsRequest{ProjectId: project.Id}); err != nil {
@@ -129,5 +140,23 @@ func TestSessionsAreToldTheHostsAndTheirProjectsInstructions(t *testing.T) {
 	}
 	if len(s.set.Projects) != 0 {
 		t.Fatalf("an empty project stays: %v", s.set.Projects)
+	}
+
+	// A project's one text from before it had a list is its first own, once and for good.
+	s.set.Projects = map[string]*inabav1.ProjectInstructions{project.Id: {Text: "Old."}} //nolint:staticcheck // the old field
+	if err := module.SaveSettings(h.DB(), settingsTable, s.set); err != nil {
+		t.Fatal(err)
+	}
+	once, err := newService(module.Store{DB: h.DB()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	twice, err := newService(module.Store{DB: h.DB()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := once.set.Projects[project.Id].GetOwn(), twice.set.Projects[project.Id].GetOwn()
+	if len(a) != 1 || a[0].Text != "Old." || !a[0].Enabled || len(b) != 1 || b[0].Id != a[0].Id {
+		t.Fatalf("moved into %v, then %v", a, b)
 	}
 }

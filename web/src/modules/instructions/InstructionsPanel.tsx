@@ -22,50 +22,51 @@ export function InstructionsPanel({ hostId }: { hostId: string }) {
   const client = useMemo(() => onHost(hostId, InstructionService), [hostId]);
   // Undefined until the host answers, so loading does not look like having none.
   const [set, setSet] = useState<Instructions>();
-  const [editing, setEditing] = useState<Instruction>();
-  const [removing, setRemoving] = useState<Instruction>();
   const refresh = useCallback(() => client.getInstructions({}).then(setSet, showError), [client]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  if (!set) return <Spinner />;
+  return <InstructionList items={set.host} help={t("instructions.description")} dialogHelp={t("instructions.dialogHelp")} save={(host) => client.saveHostInstructions({ host }).then(setSet)} onFail={refresh} />;
+}
 
-  // The host's list is saved whole: in place of the one with its id, or added at the end.
-  const save = (host: Instruction[]) => client.saveHostInstructions({ host }).then(setSet);
-  const put = (i: Instruction) => save(i.id ? (set?.host ?? []).map((x) => (x.id === i.id ? i : x)) : [...(set?.host ?? []), i]);
+/** A list of instructions, the host's or a project's own, each added, edited, deleted and turned on or off; saved whole. */
+export function InstructionList({ items, help, dialogHelp, save, onFail }: { items: Instruction[]; help: string; dialogHelp: string; save: (list: Instruction[]) => Promise<unknown>; onFail: () => unknown }) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState<Instruction>();
+  const [removing, setRemoving] = useState<Instruction>();
+  // In place of the one with its id, or added at the end.
+  const put = (i: Instruction) => save(i.id ? items.map((x) => (x.id === i.id ? i : x)) : [...items, i]);
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-muted-foreground min-w-48 flex-1 text-sm">{t("instructions.description")}</p>
+        <p className="text-muted-foreground min-w-48 flex-1 text-sm">{help}</p>
         <Button onClick={() => setEditing(create(InstructionSchema, { enabled: true }))}>
           <PlusIcon data-icon="inline-start" />
           {t("instructions.add")}
         </Button>
       </div>
-      {!set ? (
-        <Spinner />
-      ) : (
-        set.host.length > 0 && (
-          <Card>
-            {set.host.map((i) => (
-              <div key={i.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="text-sm font-medium">{i.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">{i.text}</span>
-                </div>
-                <Switch checked={i.enabled} aria-label={t("instructions.enabled")} title={t("instructions.enabled")} onCheckedChange={(enabled) => put({ ...i, enabled }).catch((e) => (showError(e), refresh()))} />
-                <Button size="icon-sm" variant="ghost" aria-label={t("instructions.edit")} title={t("instructions.edit")} onClick={() => setEditing(i)}>
-                  <PencilIcon />
-                </Button>
-                <Button size="icon-sm" variant="ghost" aria-label={t("instructions.delete")} title={t("instructions.delete")} onClick={() => setRemoving(i)}>
-                  <Trash2Icon />
-                </Button>
+      {items.length > 0 && (
+        <Card>
+          {items.map((i) => (
+            <div key={i.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <span className="text-sm font-medium">{i.name}</span>
+                <span className="text-muted-foreground truncate text-xs">{i.text}</span>
               </div>
-            ))}
-          </Card>
-        )
+              <Switch checked={i.enabled} aria-label={t("instructions.enabled")} title={t("instructions.enabled")} onCheckedChange={(enabled) => put({ ...i, enabled }).catch((e) => (showError(e), onFail()))} />
+              <Button size="icon-sm" variant="ghost" aria-label={t("instructions.edit")} title={t("instructions.edit")} onClick={() => setEditing(i)}>
+                <PencilIcon />
+              </Button>
+              <Button size="icon-sm" variant="ghost" aria-label={t("instructions.delete")} title={t("instructions.delete")} onClick={() => setRemoving(i)}>
+                <Trash2Icon />
+              </Button>
+            </div>
+          ))}
+        </Card>
       )}
-      <InstructionDialog instruction={editing} onClose={() => setEditing(undefined)} onSave={put} />
+      <InstructionDialog instruction={editing} help={dialogHelp} onClose={() => setEditing(undefined)} onSave={put} />
       <ConfirmDialog
         open={removing !== undefined}
         onClose={() => setRemoving(undefined)}
@@ -74,13 +75,13 @@ export function InstructionsPanel({ hostId }: { hostId: string }) {
         cancel={t("project.keep")}
         confirm={t("instructions.delete")}
         destructive
-        onConfirm={() => removing && save((set?.host ?? []).filter((x) => x.id !== removing.id)).catch(showError)}
+        onConfirm={() => removing && save(items.filter((x) => x.id !== removing.id)).catch(showError)}
       />
     </div>
   );
 }
 
-function InstructionDialog({ instruction, onClose, onSave }: { instruction?: Instruction; onClose: () => void; onSave: (i: Instruction) => Promise<unknown> }) {
+function InstructionDialog({ instruction, help, onClose, onSave }: { instruction?: Instruction; help: string; onClose: () => void; onSave: (i: Instruction) => Promise<unknown> }) {
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
@@ -109,7 +110,7 @@ function InstructionDialog({ instruction, onClose, onSave }: { instruction?: Ins
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{instruction?.id ? t("instructions.edit") : t("instructions.add")}</DialogTitle>
-          <DialogDescription>{t("instructions.dialogHelp")}</DialogDescription>
+          <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field>

@@ -21,7 +21,7 @@ service InstructionService {
       body: "*"
     };
   }
-  // Replaces a project's; needs the projects permission.
+  // Replaces a project's, its own list whole; needs the projects permission.
   rpc SaveProjectInstructions(SaveProjectInstructionsRequest) returns (Instructions) {
     option (google.api.http) = {
       put: "/v1/projects/{project_id}/instructions"
@@ -30,7 +30,7 @@ service InstructionService {
   }
 }
 
-// One of the host's instructions.
+// One of the host's instructions, or a project's own.
 message Instruction {
   // Set by the host for a new one.
   string id = 1;
@@ -43,9 +43,12 @@ message Instruction {
 
 // A project's own instructions, told after the host's, and the host's it goes without.
 message ProjectInstructions {
-  string text = 1;
+  // Before a project had a list of its own: the host moves it into own when it loads.
+  string text = 1 [deprecated = true];
   // Instruction.id of the host's instructions the project goes without.
   repeated string off = 2;
+  // In the order they are told; an id is set by the host for a new one.
+  repeated Instruction own = 3;
 }
 
 message Instructions {

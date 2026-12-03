@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HousekeepingService, type Module, ModuleService, NewThreadDefaultsSchema, type Project, ProjectService, type ProjectTools, ProjectToolsSchema, type Provider, ThreadService } from "@/gen/inaba/v1/host_pb";
-import { InstructionService, type Instructions, ProjectInstructionsSchema } from "@/gen/inaba/v1/instructions_pb";
+import { type Instruction, InstructionService, type Instructions, ProjectInstructionsSchema } from "@/gen/inaba/v1/instructions_pb";
 import { type McpServer, McpService } from "@/gen/inaba/v1/mcp_pb";
 import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
+import { InstructionList } from "@/modules/instructions/InstructionsPanel";
 import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -27,12 +28,17 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
   const { t } = useI18n();
   const projects = useMemo(() => onHost(hostId, ProjectService), [hostId]);
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [modules, setModules] = useState<Module[]>([]);
   const [name, setName] = useState(project.name);
   const [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     onHost(hostId, ThreadService).listProviders({}).then((r) => setProviders(r.providers), showError);
+    onHost(hostId, ModuleService).listModules({}).then((r) => setModules(r.modules), showError);
   }, [hostId]);
+  // A module's tab shows only where it runs.
+  const runs = (name: string) => modules.some((m) => m.name === name && m.enabled && !m.error);
+  const toolModules = modules.filter((m) => m.agentTools);
   const [saving, setSaving] = useState<"name" | "icon" | "other">();
   // What was just chosen, shown until the host's copy is read back, so a control does not snap back meanwhile.
   const [pending, setPending] = useState<{ pinned?: boolean; newThread?: NonNullable<Project["newThread"]>; tools?: ProjectTools }>({});
@@ -55,91 +61,110 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
 
   return (
     <div className="grid gap-4">
-      <Card>
-        <Row title={t("projectSettings.name")} description={t("projectSettings.nameHelp")}>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (name.trim() && name !== project.name) void update({ name: name.trim() });
-            }}
-          >
-            <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required />
-            <Button type="submit" variant="outline" disabled={!name.trim() || name === project.name || saving === "name"}>
-              {saving === "name" && <Spinner data-icon="inline-start" />}
-              {t("common.save")}
-            </Button>
-          </form>
-        </Row>
-        <Row title={t("projectSettings.icon")} description={t(project.icon ? "projectSettings.iconPicture" : "projectSettings.iconAuto")}>
-          <div className="flex items-center gap-2">
-            <ProjectIcon project={project} className="size-8 text-sm" />
-            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void pick(e)} />
-            <Button variant="outline" disabled={saving === "icon"} onClick={() => file.current?.click()}>
-              {saving === "icon" ? <Spinner data-icon="inline-start" /> : <ImageIcon data-icon="inline-start" />}
-              {t("projectSettings.chooseFile")}
-            </Button>
-            {project.icon && (
-              <Button variant="ghost" disabled={saving === "icon"} onClick={() => void update({ icon: "" })}>
-                {t("projectSettings.automatic")}
+      {/* Split by what it is about, so each part is found without scrolling past the rest. */}
+      <Tabs defaultValue="general" className="gap-4">
+        <TabsList className="max-w-full justify-start overflow-x-auto">
+          <TabsTrigger value="general">{t("projectSettings.general")}</TabsTrigger>
+          <TabsTrigger value="newThreads">{t("projectSettings.newThreads")}</TabsTrigger>
+          {toolModules.length > 0 && <TabsTrigger value="tools">{t("projectTools.title")}</TabsTrigger>}
+          {runs("instructions") && <TabsTrigger value="instructions">{t("instructions.title")}</TabsTrigger>}
+          {runs("browser") && <TabsTrigger value="browser">{t("browser.title")}</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="general" className="grid gap-4">
+          <Card>
+            <Row title={t("projectSettings.name")} description={t("projectSettings.nameHelp")}>
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (name.trim() && name !== project.name) void update({ name: name.trim() });
+                }}
+              >
+                <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required />
+                <Button type="submit" variant="outline" disabled={!name.trim() || name === project.name || saving === "name"}>
+                  {saving === "name" && <Spinner data-icon="inline-start" />}
+                  {t("common.save")}
+                </Button>
+              </form>
+            </Row>
+            <Row title={t("projectSettings.icon")} description={t(project.icon ? "projectSettings.iconPicture" : "projectSettings.iconAuto")}>
+              <div className="flex items-center gap-2">
+                <ProjectIcon project={project} className="size-8 text-sm" />
+                <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void pick(e)} />
+                <Button variant="outline" disabled={saving === "icon"} onClick={() => file.current?.click()}>
+                  {saving === "icon" ? <Spinner data-icon="inline-start" /> : <ImageIcon data-icon="inline-start" />}
+                  {t("projectSettings.chooseFile")}
+                </Button>
+                {project.icon && (
+                  <Button variant="ghost" disabled={saving === "icon"} onClick={() => void update({ icon: "" })}>
+                    {t("projectSettings.automatic")}
+                  </Button>
+                )}
+              </div>
+            </Row>
+            <Row title={t("projectSettings.pin")} description={t("projectSettings.pinHelp")}>
+              <Switch checked={pending.pinned ?? project.pinned} aria-label={t("projectSettings.pin")} onCheckedChange={(pinned) => void update({ pinned })} />
+            </Row>
+            <Row title={t("projectSettings.folder")} description={project.cwd}>
+              <Button variant="outline" onClick={() => copyText(project.cwd)}>
+                <CopyIcon data-icon="inline-start" />
+                {t("projectSettings.copyPath")}
               </Button>
+            </Row>
+          </Card>
+          <Card>
+            <Row title={t("project.remove")} description={t("project.removeDescription")}>
+              <Button variant="destructive" onClick={() => setRemoving(true)}>
+                {t("project.remove")}
+              </Button>
+            </Row>
+          </Card>
+        </TabsContent>
+        <TabsContent value="newThreads" className="grid gap-4">
+          <Card>
+            <Row title={t("projectSettings.provider")} description={t("projectSettings.providerHelp")}>
+              <Picker
+                label={t("projectSettings.provider")}
+                value={defaults.provider || "_"}
+                onChange={(id) => void setDefaults({ provider: id === "_" ? "" : id, options: {} })}
+                options={[{ value: "_", label: t("projectSettings.anyProvider") }, ...providers.map((p) => ({ value: p.id, label: p.displayName || p.id }))]}
+              />
+            </Row>
+            {provider && provider.options.length > 0 && (
+              <Row title={t("projectSettings.model")} description={t("projectSettings.modelHelp")}>
+                {/* What the agent offered the last time it ran, starting from the project's choices. */}
+                <OptionsBar
+                  options={provider.options.map((o) => ({ ...o, value: defaults.options[o.id] ?? o.value }))}
+                  onSet={(id, value) => void setDefaults({ options: { ...defaults.options, [id]: value } })}
+                  providers={[{ id: provider.id, name: provider.displayName || provider.id, icon: provider.icon }]}
+                  provider={provider.id}
+                  field
+                />
+              </Row>
             )}
-          </div>
-        </Row>
-        <Row title={t("projectSettings.pin")} description={t("projectSettings.pinHelp")}>
-          <Switch checked={pending.pinned ?? project.pinned} aria-label={t("projectSettings.pin")} onCheckedChange={(pinned) => void update({ pinned })} />
-        </Row>
-        <Row title={t("projectSettings.folder")} description={project.cwd}>
-          <Button variant="outline" onClick={() => copyText(project.cwd)}>
-            <CopyIcon data-icon="inline-start" />
-            {t("projectSettings.copyPath")}
-          </Button>
-        </Row>
-      </Card>
-      <h3 className="px-1 text-sm font-semibold">{t("projectSettings.newThreads")}</h3>
-      <Card>
-        <Row title={t("projectSettings.provider")} description={t("projectSettings.providerHelp")}>
-          <Picker
-            label={t("projectSettings.provider")}
-            value={defaults.provider || "_"}
-            onChange={(id) => void setDefaults({ provider: id === "_" ? "" : id, options: {} })}
-            options={[{ value: "_", label: t("projectSettings.anyProvider") }, ...providers.map((p) => ({ value: p.id, label: p.displayName || p.id }))]}
-          />
-        </Row>
-        {provider && provider.options.length > 0 && (
-          <Row title={t("projectSettings.model")} description={t("projectSettings.modelHelp")}>
-            {/* What the agent offered the last time it ran, starting from the project's choices. */}
-            <OptionsBar
-              options={provider.options.map((o) => ({ ...o, value: defaults.options[o.id] ?? o.value }))}
-              onSet={(id, value) => void setDefaults({ options: { ...defaults.options, [id]: value } })}
-              providers={[{ id: provider.id, name: provider.displayName || provider.id, icon: provider.icon }]}
-              provider={provider.id}
-              field
-            />
-          </Row>
-        )}
-        <Row title={t("projectSettings.workspace")} description={t("projectSettings.workspaceHelp")}>
-          <Picker
-            label={t("projectSettings.workspace")}
-            value={defaults.worktree ? "worktree" : "folder"}
-            onChange={(v) => void setDefaults({ worktree: v === "worktree" })}
-            options={[
-              { value: "folder", label: t("projectSettings.inFolder") },
-              { value: "worktree", label: t("git.worktree") },
-            ]}
-          />
-        </Row>
-      </Card>
-      <AgentTools hostId={hostId} projectId={project.id} tools={pending.tools ?? project.tools ?? create(ProjectToolsSchema, {})} onSet={(tools) => void update({ tools })} />
-      <ProjectInstructionsCard hostId={hostId} projectId={project.id} />
-      <ProjectBrowser hostId={hostId} projectId={project.id} />
-      <Card>
-        <Row title={t("project.remove")} description={t("project.removeDescription")}>
-          <Button variant="destructive" onClick={() => setRemoving(true)}>
-            {t("project.remove")}
-          </Button>
-        </Row>
-      </Card>
+            <Row title={t("projectSettings.workspace")} description={t("projectSettings.workspaceHelp")}>
+              <Picker
+                label={t("projectSettings.workspace")}
+                value={defaults.worktree ? "worktree" : "folder"}
+                onChange={(v) => void setDefaults({ worktree: v === "worktree" })}
+                options={[
+                  { value: "folder", label: t("projectSettings.inFolder") },
+                  { value: "worktree", label: t("git.worktree") },
+                ]}
+              />
+            </Row>
+          </Card>
+        </TabsContent>
+        <TabsContent value="tools" className="grid gap-4">
+          <AgentTools hostId={hostId} projectId={project.id} modules={toolModules} tools={pending.tools ?? project.tools ?? create(ProjectToolsSchema, {})} onSet={(tools) => void update({ tools })} />
+        </TabsContent>
+        <TabsContent value="instructions" className="grid gap-4">
+          <ProjectInstructions hostId={hostId} projectId={project.id} />
+        </TabsContent>
+        <TabsContent value="browser" className="grid gap-4">
+          <ProjectBrowser hostId={hostId} projectId={project.id} />
+        </TabsContent>
+      </Tabs>
       <ConfirmDialog
         open={removing}
         onClose={() => setRemoving(false)}
@@ -155,22 +180,18 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
 }
 
 /** Which of the tools the host gives agents this project's agents get: each module's, and each MCP server's. */
-function AgentTools({ hostId, projectId, tools, onSet }: { hostId: string; projectId: string; tools: ProjectTools; onSet: (tools: ProjectTools) => void }) {
+function AgentTools({ hostId, projectId, modules, tools, onSet }: { hostId: string; projectId: string; modules: Module[]; tools: ProjectTools; onSet: (tools: ProjectTools) => void }) {
   const { t } = useI18n();
-  const [modules, setModules] = useState<Module[]>([]);
   const [servers, setServers] = useState<McpServer[]>([]);
   useEffect(() => {
-    onHost(hostId, ModuleService).listModules({}).then((r) => setModules(r.modules.filter((m) => m.agentTools)), showError);
     // Only for those who may see the host's settings, and only with the MCP module on.
     onHost(hostId, McpService)
       .listMcpServers({})
       .then((r) => setServers(r.servers.filter((s) => s.enabled && (s.projectIds.length === 0 || s.projectIds.includes(projectId)))), () => setServers([]));
   }, [hostId, projectId]);
-  if (modules.length === 0) return null;
   const toggle = (list: string[], key: string, on: boolean) => (on ? list.filter((k) => k !== key) : [...list, key]);
   return (
     <>
-      <h3 className="px-1 text-sm font-semibold">{t("projectTools.title")}</h3>
       <p className="text-muted-foreground px-1 text-sm">{t("projectTools.help")}</p>
       <Card>
         {modules.map((m) => {
@@ -200,58 +221,47 @@ function AgentTools({ hostId, projectId, tools, onSet }: { hostId: string; proje
 }
 
 /** What this project's agents are told: which of the host's instructions, and its own after them. */
-function ProjectInstructionsCard({ hostId, projectId }: { hostId: string; projectId: string }) {
+function ProjectInstructions({ hostId, projectId }: { hostId: string; projectId: string }) {
   const { t } = useI18n();
   const client = useMemo(() => onHost(hostId, InstructionService), [hostId]);
-  // Undefined without the instructions module on the host.
   const [set, setSet] = useState<Instructions>();
-  const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
-  const own = set?.projects[projectId] ?? create(ProjectInstructionsSchema, {});
+  const refresh = useCallback(() => client.getInstructions({}).then(setSet, showError), [client]);
   useEffect(() => {
-    client.getInstructions({}).then((s) => (setSet(s), setText(s.projects[projectId]?.text ?? "")), () => setSet(undefined));
-  }, [client, projectId]);
-  if (!set) return null;
-  const store = (change: { text?: string; off?: string[] }) => {
-    setSaving(true);
-    return client
-      .saveProjectInstructions({ projectId, instructions: create(ProjectInstructionsSchema, { ...own, ...change }) })
-      .then(setSet, showError)
-      .finally(() => setSaving(false));
-  };
+    void refresh();
+  }, [refresh]);
+  if (!set) return <Spinner />;
+  const own = set.projects[projectId] ?? create(ProjectInstructionsSchema, {});
+  const store = (change: { own?: Instruction[]; off?: string[] }) =>
+    client.saveProjectInstructions({ projectId, instructions: create(ProjectInstructionsSchema, { own: own.own, off: own.off, ...change }) }).then(setSet);
   const host = set.host.filter((i) => i.enabled);
   return (
     <>
-      <h3 className="px-1 text-sm font-semibold">{t("instructions.title")}</h3>
       <p className="text-muted-foreground px-1 text-sm">{t("instructions.projectHelp")}</p>
-      <Card>
-        {host.map((i) => (
-          <Row key={i.id} title={i.name} description={i.text}>
-            <Switch
-              checked={!own.off.includes(i.id)}
-              disabled={saving}
-              aria-label={i.name}
-              onCheckedChange={(on) => void store({ off: on ? own.off.filter((id) => id !== i.id) : [...own.off, i.id] })}
-            />
-          </Row>
-        ))}
-        <form
-          className="grid gap-2 px-4 py-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void store({ text });
-          }}
-        >
-          <label htmlFor={`project-instructions-${projectId}`} className="text-sm font-medium">
-            {t("instructions.projectOwn")}
-          </label>
-          <Textarea id={`project-instructions-${projectId}`} value={text} onChange={(e) => setText(e.target.value)} rows={5} />
-          <Button type="submit" variant="outline" className="justify-self-end" disabled={saving || text.trim() === own.text}>
-            {saving && <Spinner data-icon="inline-start" />}
-            {t("common.save")}
-          </Button>
-        </form>
-      </Card>
+      {host.length > 0 && (
+        <>
+          <h3 className="px-1 text-sm font-semibold">{t("instructions.fromHost")}</h3>
+          <Card>
+            {host.map((i) => (
+              <Row key={i.id} title={i.name} description={i.text}>
+                <Switch
+                  checked={!own.off.includes(i.id)}
+                  disabled={saving}
+                  aria-label={i.name}
+                  onCheckedChange={(on) => {
+                    setSaving(true);
+                    store({ off: on ? own.off.filter((id) => id !== i.id) : [...own.off, i.id] })
+                      .catch(showError)
+                      .finally(() => setSaving(false));
+                  }}
+                />
+              </Row>
+            ))}
+          </Card>
+        </>
+      )}
+      <h3 className="px-1 text-sm font-semibold">{t("instructions.projectOwn")}</h3>
+      <InstructionList items={own.own} help={t("instructions.projectOwnHelp")} dialogHelp={t("instructions.projectOwnHelp")} save={(list) => store({ own: list })} onFail={refresh} />
     </>
   );
 }

@@ -30999,34 +30999,6 @@
         }
       }
     },
-    "Save Instructions": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "指示を保存"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "지시문 저장"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存指令"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "儲存指示"
-          }
-        }
-      }
-    },
     "Threads stop being told it the next time their agent starts.": {
       "localizations": {
         "ja": {
@@ -31135,6 +31107,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的代理程式收到的內容：在此開啟的主機指示，之後是專案自己的指示。對話會在其代理程式啟動時取得。"
+          }
+        }
+      }
+    },
+    "The Host's": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホストの指示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "호스트 지시문"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机的指令"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主機的指示"
+          }
+        }
+      }
+    },
+    "Told only to this project's agents, after the host's, in this order.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトのエージェントにだけ、ホストの指示のあとにこの順序で伝えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트의 에이전트에게만, 호스트 지시문 다음에 이 순서대로 전달됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅发送给此项目的智能体，在主机的指令之后，按此顺序。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只傳給此專案的代理程式，在主機的指示之後，依此順序。"
           }
         }
       }

@@ -214,71 +214,121 @@ private struct ProjectToolsSection: View {
     }
 }
 
-/// What this project's agents are told, as the web UI's: which of the host's instructions, and its own after them; shown
-/// only where the host has the instructions module.
+/// A link to what this project's agents are told, where the host has the instructions module.
 private struct ProjectInstructionsSection: View {
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
     let projectID: String
+    @State private var available = false
+
+    var body: some View {
+        Group {
+            if available {
+                Section {
+                    NavigationLink {
+                        ProjectInstructionsView(host: host, projectID: projectID)
+                    } label: {
+                        Label("Instructions", systemImage: "text.quote")
+                    }
+                } footer: {
+                    Text("What this project's agents are told: the host's instructions that are on here, then the project's own. A thread gets them when its agent starts.")
+                }
+            }
+        }
+        .task {
+            guard let inaba = session.inaba else { return }
+            available = (try? await inaba.host(host.id).instructions.getInstructions(request: Inaba_V1_GetInstructionsRequest()).value()) != nil
+        }
+    }
+}
+
+/// Which of the host's instructions this project's agents are told, and the project's own after them, as the web UI's.
+private struct ProjectInstructionsView: View {
+    @Environment(Session.self) private var session
+    let host: Inaba_V1_Host
+    let projectID: String
     @State private var loaded: Inaba_V1_Instructions?
-    @State private var text = ""
-    @State private var saving = false
+    @State private var error = ""
+    @State private var editing: Inaba_V1_Instruction?
+    @State private var deleting: Inaba_V1_Instruction?
     @State private var problem: String?
 
     private var own: Inaba_V1_ProjectInstructions { loaded?.projects[projectID] ?? .init() }
 
     var body: some View {
-        Group {
-            if let loaded {
+        List {
+            let fromHost = loaded?.host.filter(\.enabled) ?? []
+            if !fromHost.isEmpty {
                 Section {
-                    ForEach(loaded.host.filter(\.enabled), id: \.id) { i in
+                    ForEach(fromHost, id: \.id) { i in
                         Toggle(isOn: Binding(get: { !own.off.contains(i.id) }, set: { on in
                             var next = own
                             next.off = on ? next.off.filter { $0 != i.id } : next.off + [i.id]
-                            Task { await store(next) }
+                            Task { do { try await store(next) } catch { problem = Problem.describe(error) } }
                         })) {
                             Text(verbatim: i.name)
                             Text(verbatim: i.text).lineLimit(2)
                         }
                     }
-                    TextField("This Project's Instructions", text: $text, axis: .vertical).lineLimit(3...12)
-                    if text.trimmingCharacters(in: .whitespacesAndNewlines) != own.text {
-                        Button("Save Instructions") {
-                            var next = own
-                            next.text = text
-                            Task { await store(next) }
-                        }
-                    }
                 } header: {
-                    Text("Instructions")
-                } footer: {
-                    Text("What this project's agents are told: the host's instructions that are on here, then the project's own. A thread gets them when its agent starts.")
+                    Text("The Host's")
                 }
-                .disabled(saving)
+            }
+            Section {
+                ForEach(own.own, id: \.id) { i in
+                    InstructionRow(instruction: i, edit: { editing = i }, delete: { deleting = i }) { on in
+                        var next = i
+                        next.enabled = on
+                        Task { do { try await put(next) } catch { problem = Problem.describe(error) } }
+                    }
+                }
+                Button("Add Instruction", systemImage: "plus") { editing = .blank }
+            } header: {
+                Text("This Project's Instructions")
+            } footer: {
+                Text("Told only to this project's agents, after the host's, in this order.")
             }
         }
+        .loading(loaded, error: error) { await load() }
+        .navigationTitle("Instructions")
+        .refreshable { await load() }
         .task { await load() }
+        .sheet(item: Binding(get: { editing.map(EditingInstruction.init) }, set: { editing = $0?.instruction })) { e in
+            SheetStack { InstructionEditor(instruction: e.instruction, footer: "Told only to this project's agents, after the host's, in this order.") { try await put($0) } }
+        }
+        .confirmationDialog(Text("Delete \(deleting?.name ?? "")?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { i in
+            Button("Delete", role: .destructive) {
+                var next = own
+                next.own = next.own.filter { $0.id != i.id }
+                Task { do { try await store(next) } catch { problem = Problem.describe(error) } }
+            }
+        } message: { _ in
+            Text("Threads stop being told it the next time their agent starts.")
+        }
         .problemAlert($problem)
     }
 
     private func load() async {
-        guard let inaba = session.inaba,
-              let r = try? await inaba.host(host.id).instructions.getInstructions(request: Inaba_V1_GetInstructionsRequest()).value() else { return }
-        loaded = r
-        text = r.projects[projectID]?.text ?? ""
+        guard let inaba = session.inaba else { return }
+        switch await inaba.host(host.id).instructions.getInstructions(request: Inaba_V1_GetInstructionsRequest()).result {
+        case .success(let r): (loaded, error) = (r, "")
+        case .failure(let e): error = Problem.describe(e)
+        }
     }
 
-    private func store(_ next: Inaba_V1_ProjectInstructions) async {
+    /// Saves the project's whole; throws so an editor stays open on a failure.
+    private func store(_ next: Inaba_V1_ProjectInstructions) async throws {
         guard let inaba = session.inaba else { return }
         var req = Inaba_V1_SaveProjectInstructionsRequest()
         (req.projectID, req.instructions) = (projectID, next)
-        saving = true
-        defer { saving = false }
-        do {
-            loaded = try await inaba.host(host.id).instructions.saveProjectInstructions(request: req).value()
-        } catch {
-            problem = Problem.describe(error)
-        }
+        loaded = try await inaba.host(host.id).instructions.saveProjectInstructions(request: req).value()
+    }
+
+    /// In place of the one with its id, or added at the end.
+    private func put(_ i: Inaba_V1_Instruction) async throws {
+        var next = own
+        next.own = i.id.isEmpty ? next.own + [i] : next.own.map { $0.id == i.id ? i : $0 }
+        try await store(next)
     }
 }
 
