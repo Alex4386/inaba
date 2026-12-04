@@ -1,12 +1,304 @@
 import InabaAPI
 import SwiftUI
+import WatchKit
 
-/// One thread.
+/// One thread on the watch: its last turns as text, followed live while on screen, and what can be done from the
+/// wrist: reply, answer a permission request or a form of one choice, stop the turn, and take the driver seat.
 struct ThreadScreen: View {
     let inaba: Inaba
     let item: WatchThread
+    @State private var thread: Inaba_V1_Thread
+    @State private var log = ThreadLog()
+    @State private var seat: Seat?
+    @State private var me: Inaba_V1_User?
+    @State private var busy = false
+    @State private var problem: String?
+    /// Why the thread is not followed now, while it tries again: what is shown may be out of date.
+    @State private var streamError: String?
+    /// The end of the thread is on screen, so it is kept there as the turn goes on; scrolled up, it stays put.
+    @State private var atEnd = true
+    /// This watch on the thread, as presence tells clients apart; one for the app's life, as a web tab keeps one.
+    private static let client = "watch-" + UUID().uuidString
+
+    /// How many events the stream begins with: the last turns, back to where the turn they are in began.
+    private static let tail: UInt32 = 60
+
+    init(inaba: Inaba, item: WatchThread) {
+        (self.inaba, self.item) = (inaba, item)
+        _thread = State(initialValue: item.thread)
+    }
+
+    private var threads: Inaba_V1_ThreadServiceClient { inaba.host(item.host.id).threads }
+    /// What another user's seat leaves this watch to watch; acting needs the seat, as on the iPhone.
+    private var watching: Bool { seat?.byAnotherUser == true }
 
     var body: some View {
-        Text(verbatim: item.thread.title)
+        ScrollViewReader { scroller in
+            List {
+                if let seat, seat.byAnotherUser { seatBanner(seat) }
+                if let streamError {
+                    Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, block in
+                    BlockView(block: block, watching: watching || busy, answer: answer)
+                }
+                Section {
+                    if thread.isWorking {
+                        Button(role: .destructive) { act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() } } label: {
+                            Label("Stop", systemImage: "stop.fill")
+                        }
+                        .disabled(watching || busy)
+                    }
+                    TextFieldLink(prompt: Text("Reply")) {
+                        Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
+                    } onSubmit: { text in
+                        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !text.isEmpty else { return }
+                        act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
+                    }
+                    .disabled(watching || busy)
+                }
+                .id("end")
+                .onAppear { atEnd = true }
+                .onDisappear { atEnd = false }
+            }
+            .onChange(of: log.lastSeq) { if atEnd { scroller.scrollTo("end", anchor: .bottom) } }
+        }
+        .navigationTitle(thread.title.isEmpty ? Text("New thread") : Text(verbatim: thread.title))
+        .task { await follow() }
+        .task { await holdSeat() }
+        .alert(Text(problem ?? ""), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {}
+    }
+
+    /// The last of what the thread view shows: a turn's steps as one line, its answer, and questions in full.
+    private var shown: [ThreadLog.Block] {
+        ThreadLog.blocks(log.items).filter {
+            switch $0 {
+            case .work: true
+            case .item(let i):
+                switch i {
+                case .user, .assistant, .error, .permission, .form: true
+                default: false
+                }
+            }
+        }.suffix(20)
+    }
+
+    private func seatBanner(_ seat: Seat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("In use by another user.", systemImage: "eye").font(.footnote)
+            if seat.mayTake(takesSeats: item.host.takesSeats || me?.admin == true) {
+                Button(seat.taken ? "Take Over" : "Take Control") {
+                    Task {
+                        await beat(take: true)
+                        if self.seat?.mine != true { problem = String(localized: "Couldn't take control; someone else has it.") }
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    // MARK: Acting
+
+    private func answer(_ requestID: String, _ optionID: String, _ content: Google_Protobuf_Struct?) {
+        act {
+            _ = try await threads.respond(request: .with {
+                ($0.threadID, $0.requestID, $0.optionID) = (thread.id, requestID, optionID)
+                if let content { $0.content = content }
+            }).value()
+        }
+    }
+
+    /// One call at a time; what it changes comes back on the stream. A refusal is said.
+    private func act(_ call: @escaping () async throws -> Void) {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await call()
+                WKInterfaceDevice.current().play(.success)
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: The stream
+
+    /// Follows the thread's events while on screen, resuming after the last one seen whenever the stream breaks.
+    private func follow() async {
+        if let t = try? await threads.getThread(request: .with { $0.threadID = item.thread.id }).value() { thread = t }
+        var wait = 1.0
+        while !Task.isCancelled {
+            let stream = threads.subscribe()
+            do {
+                try stream.send(.with { ($0.threadID, $0.afterSeq, $0.tail) = (thread.id, log.lastSeq, Self.tail) })
+                for await result in stream.results() {
+                    switch result {
+                    case .message(let event):
+                        (wait, streamError) = (1, nil)
+                        log.apply([event])
+                        // The events the opening read already counted come again at the start: only newer ones are read for.
+                        let fresh = event.seq > thread.lastSeq
+                        thread = ThreadMeta.withEvents(thread, [event])
+                        // What events change but do not carry, as whether a turn is still on.
+                        if fresh, ThreadMeta.needsRead([event]), let t = try? await threads.getThread(request: .with { $0.threadID = thread.id }).value() {
+                            thread = t
+                        }
+                    case .complete(let code, let error, _):
+                        if code != .ok { streamError = error?.localizedDescription ?? String(localized: "The connection to the host was lost.") }
+                    case .headers:
+                        break
+                    }
+                }
+            } catch {
+                streamError = error.localizedDescription
+            }
+            stream.cancel()
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 30)
+        }
+    }
+
+    // MARK: The driver seat
+
+    /// Says the watch is on the thread every few seconds while it is on screen, as a web tab does, and leaves when it
+    /// is not; a free seat no one else is on, it takes.
+    private func holdSeat() async {
+        me = try? await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest()).value()
+        while !Task.isCancelled {
+            await beat()
+            try? await Task.sleep(for: .seconds(10))
+        }
+        let (presence, host) = (inaba.presence, item.host.id)
+        Task { _ = try? await presence.heartbeat(request: .with { ($0.clientID, $0.hostID) = (Self.client, host) }).value() }
+    }
+
+    private func beat(take: Bool = false) async {
+        var req = Inaba_V1_HeartbeatRequest()
+        (req.clientID, req.hostID, req.threadID) = (Self.client, item.host.id, thread.id)
+        if take { (req.take, req.from) = (true, seat?.driver ?? "") }
+        guard var r = try? await inaba.presence.heartbeat(request: req).value() else { return }
+        if !take, r.driver.isEmpty, r.clients.isEmpty {
+            req.take = true
+            if let taken = try? await inaba.presence.heartbeat(request: req).value() { r = taken }
+        }
+        seat = Seat(r, client: Self.client, thread: thread.id, me: me?.id)
+    }
+}
+
+/// A thread's driver seat as presence says it: Inaba Yoke's HostWorkspace.Seat, for one thread.
+struct Seat: Equatable {
+    let mine: Bool
+    let taken: Bool
+    let byAnotherUser: Bool
+    let driver: String
+
+    init(_ r: Inaba_V1_HeartbeatResponse, client: String, thread: String, me: String?) {
+        let people = r.present.filter { $0.userID != me }
+        // Another user's, unless the driver is one of this account's own clients, as heldByOther in the web's presence.tsx.
+        byAnotherUser = !r.driver.isEmpty && r.driver != client
+            && (!r.clients.contains(r.driver) || people.contains { $0.threadID == thread && $0.clients.contains(r.driver) })
+        (mine, taken, driver) = (r.driver == client, !r.driver.isEmpty, r.driver)
+    }
+
+    /// A free seat or one's own is anyone's, another user's only for those the server says take seats.
+    func mayTake(takesSeats: Bool) -> Bool { !byAnotherUser || takesSeats }
+}
+
+/// One block of the thread: a message, a turn's steps as a line, an error, or a question to answer.
+private struct BlockView: View {
+    let block: ThreadLog.Block
+    let watching: Bool
+    let answer: (String, String, Google_Protobuf_Struct?) -> Void
+
+    var body: some View {
+        switch block {
+        case .work(let turn, let work):
+            if turn.endedAt == nil {
+                Label { Text("Working…") } icon: { ProgressView().controlSize(.mini) }.font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("\(work.count) steps").font(.footnote).foregroundStyle(.secondary)
+            }
+        case .item(let item):
+            switch item {
+            case .user(let u):
+                Text(verbatim: u.text).frame(maxWidth: .infinity, alignment: .trailing).foregroundStyle(.tint)
+            case .assistant(let text, _, _):
+                Text(markdown(text))
+            case .error(let text, _):
+                Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.circle.fill") }.foregroundStyle(.red).font(.footnote)
+            case .permission(let p):
+                PermissionView(permission: p, watching: watching) { answer(p.requestID, $0, nil) }
+            case .form(let f):
+                FormView(form: f, watching: watching, answer: answer)
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    private func markdown(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+}
+
+/// What the agent asks leave to do, with its options as buttons; once answered, what was picked.
+private struct PermissionView: View {
+    let permission: ThreadLog.Permission
+    let watching: Bool
+    let pick: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: permission.title).font(.footnote.weight(.medium))
+            if let answer = permission.answer {
+                Text(verbatim: permission.options.first { $0.id == answer }?.name ?? answer).font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(permission.options, id: \.id) { o in
+                    if o.kind.hasPrefix("allow") {
+                        Button(o.name) { pick(o.id) }.buttonStyle(.borderedProminent)
+                    } else {
+                        Button(o.name, role: o.kind.hasPrefix("reject") ? .destructive : nil) { pick(o.id) }
+                    }
+                }
+                .disabled(watching)
+            }
+        }
+    }
+}
+
+/// A form the agent asks to fill in: one with a single choice is answered here; any other, on the iPhone.
+private struct FormView: View {
+    let form: ThreadLog.Form
+    let watching: Bool
+    let answer: (String, String, Google_Protobuf_Struct?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: form.message).font(.footnote.weight(.medium))
+            if form.answer != nil {
+                Text("Answered").font(.footnote).foregroundStyle(.secondary)
+            } else if let field = oneChoice {
+                ForEach(field.choices ?? [], id: \.value) { c in
+                    Button(c.title) {
+                        answer(form.requestID, "accept", FormSchema.content([field], [field.key: .text(c.value)]))
+                    }
+                }
+                .disabled(watching)
+                Button("Skip") { answer(form.requestID, "decline", nil) }.disabled(watching)
+            } else {
+                Text("Answer on your iPhone.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The form's one field, when it is a single choice and there is no page to open.
+    private var oneChoice: FormSchema.Field? {
+        let fields = FormSchema.fields(form.schema)
+        guard form.url == nil, fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
+        return f
     }
 }

@@ -30,6 +30,8 @@ final class WatchSession: NSObject {
     /// What the iPhone sent: a server and token signs in with them, nothing signs out.
     private func take(_ context: [String: Any]) {
         let (next, token) = (context["server"] as? String, context["token"] as? String)
+        // The token the server refused here, which the iPhone's last context still carries at every launch.
+        if let token, token == UserDefaults.standard.string(forKey: "refused") { return }
         if let old = server, old != next { Keychain.setToken(nil, for: old) }
         if let next, let token, let url = URL(string: next), Keychain.setToken(token, for: next) {
             server = next
@@ -50,6 +52,7 @@ final class WatchSession: NSObject {
         let res = await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest())
         guard self.inaba?.token == inaba.token, case .failure(let e) = res.result, e.code == .unauthenticated else { return }
         if let server { Keychain.setToken(nil, for: server) }
+        UserDefaults.standard.set(inaba.token, forKey: "refused")
         (server, self.inaba) = (nil, nil)
     }
 }

@@ -50,6 +50,21 @@ seat's rules in `HostWorkspace.swift` (who may take a seat, when a window takes 
 whether its holder is another user), copied from `web/src/Thread.tsx` and
 `web/src/components/presence.tsx`.
 
+## Apple Watch
+
+`InabaYokeWatch` (`me.alex4386.inaba.yoke.watchkitapp`) is embedded in InabaYoke and installed with it,
+for iOS only (`platformFilter = ios` keeps it out of Mac Catalyst). It runs on its own: the iPhone hands
+it the server and token over WatchConnectivity (`App/WatchLink.swift`), which it keeps in its own
+Keychain and calls the server with directly, the iPhone near or not. Signing out on the iPhone signs it
+out. It lists every online host's threads, those asking first, and on one it shows the last turns,
+replies, answers permission requests and single-choice forms, stops a turn and takes the driver seat.
+Notifications are the iPhone's, shown on the watch by the system; a tap opens the thread from the
+notification's `url`. It does not get its own pushes, so with the iPhone off none arrive.
+
+libinaba cannot be in it, as Go does not build for watchOS: `InabaAPI` leaves out what calls libinaba
+there (`#if canImport(LibinabaYoke)`), and the watch app needs none of it. Its seat rules are a copy of
+`HostWorkspace.swift`'s, so they join the copies listed above.
+
 ## Shipping it to the App Store
 
 Already in the app:
@@ -69,12 +84,13 @@ What's left, mostly not code:
    [release.yml](../../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
-   - `me.alex4386.inaba.yoke` and `me.alex4386.inaba.yoke.notifications` registered, and an App
+   - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications` and
+     `me.alex4386.inaba.yoke.watchkitapp` registered, and an App
      Store Connect record for the app
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`
-   - **App Store** provisioning profiles for the app and its notification extension, in
-     `IOS_PROFILE` and `IOS_NOTIFICATIONS_PROFILE` (base64). They expire after a year
+   - **App Store** provisioning profiles for the app, its notification extension and its watch app, in
+     `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE` and `IOS_WATCH_PROFILE` (base64). They expire after a year
    - the App Store Connect key (`NOTARY_*`) does the upload; the Developer role is enough
 
    Without the certificate the job skips the upload, so forks don't try.

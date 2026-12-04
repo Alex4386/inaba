@@ -6,6 +6,7 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 | --- | --- |
 | `InabaClient/` | `Inaba.app` for the Mac (`me.alex4386.inaba.client`): the menu bar app that carries the host |
 | `InabaYoke/` | Inaba Yoke for iPhone, iPad and the Mac (`me.alex4386.inaba.yoke`): inaba without the browser. See [docs/YOKE.md](../../docs/YOKE.md) |
+| `InabaYokeWatch/` | Inaba Yoke on Apple Watch, embedded in Inaba Yoke for iOS: threads, replies and answers from the wrist |
 | `InabaKit/` | the Swift package both of them use |
 | `Inaba.icon` | the icon, also shared. It's the same bunny |
 
