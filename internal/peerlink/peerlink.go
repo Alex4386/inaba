@@ -117,9 +117,21 @@ func (p *Proxy) Direct(host string) bool {
 	return l != nil && l.isUp()
 }
 
-// Reset drops every link, so calls go through the relay at once and links are made again: for after the app
-// was suspended, when a link may be gone without having said so yet.
+// Reset drops every link, so calls go through the relay at once and links are made again, and listens again: for
+// after the app was suspended, or the network changed, when a link may be gone without having said so yet. iOS
+// takes a suspended app's listening socket without a word, so it is opened again, on the port it had.
 func (p *Proxy) Reset() {
+	p.dropLinks()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	_ = p.ln.Close()
+	if err := p.listen(); err != nil {
+		// Base tries again.
+		p.dead = true
+	}
+}
+
+func (p *Proxy) dropLinks() {
 	p.mu.Lock()
 	links := p.links
 	p.links = map[string]*link{}
@@ -131,7 +143,7 @@ func (p *Proxy) Reset() {
 
 // Close stops the proxy and its links.
 func (p *Proxy) Close() {
-	p.Reset()
+	p.dropLinks()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.dead = false

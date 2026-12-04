@@ -97,8 +97,11 @@ func TestPeerlinkGoesDirectOnceConnected(t *testing.T) {
 		t.Fatalf("calls went through the relay with the direct connection up: %d more", got-before)
 	}
 
-	// Dropped, calls go through the relay again at once.
+	// Dropped, calls go through the relay again at once, at the address the proxy had: it listens again there.
 	p.Reset()
+	if again, err := p.Base(); err != nil || again != base {
+		t.Fatalf("after a reset the proxy serves at %q (%v), not %q", again, err, base)
+	}
 	list()
 	if relayed.Load() == before {
 		t.Fatal("after a reset the call did not go through the relay")

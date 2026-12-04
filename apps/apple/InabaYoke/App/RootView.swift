@@ -27,6 +27,8 @@ struct RootView: View {
     @State private var joining: String?
     /// Bumped to read the lists again: ⌘R, and coming back to the app.
     @State private var reload = 0
+    /// The app went to the background since it was last active.
+    @State private var backgrounded = false
 
     private var thread: Inaba_V1_Thread? { workspace?.threads?.first { $0.id == threadID } }
 
@@ -111,9 +113,12 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            // Hosts' direct connections may not outlive the background: calls go through the server until they are made again.
-            if phase == .background { Inaba.resetDirect() }
+            if phase == .background { backgrounded = true }
             guard phase == .active else { return }
+            // Hosts' direct connections, and the proxy's socket, may not outlive the background: calls go through the
+            // server until they are made again.
+            if backgrounded { Inaba.resetDirect() }
+            backgrounded = false
             reload += 1
             Task { await session.refreshUser() }
         }

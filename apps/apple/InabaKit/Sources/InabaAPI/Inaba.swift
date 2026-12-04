@@ -5,6 +5,7 @@ import Security
 import InabaProto
 #if canImport(LibinabaYoke)
 import LibinabaYoke
+import Network
 #endif
 
 /// An inaba server, as one user: its own services, and any host's through the server's relay at
@@ -78,6 +79,7 @@ public struct Inaba: Sendable {
     /// and the relay otherwise, the call the same either way. nil where libinaba is not, as on Apple Watch.
     func directURL(_ id: String) -> URL? {
         #if canImport(LibinabaYoke)
+        _ = Self.networkWatch
         guard let base = try? libinaba(Data(server.absoluteString.utf8), inaba_peer_base) else { return nil }
         return URL(string: String(decoding: base, as: UTF8.self))?.appending(path: "hosts").appending(path: id)
         #else
@@ -94,13 +96,32 @@ public struct Inaba: Sendable {
         #endif
     }
 
-    /// Drops the direct connections, so calls go through the server at once while they are made again: for coming
-    /// back from the background, when one may be gone without having said so.
+    /// Drops the direct connections, so calls go through the server at once while they are made again, and has the
+    /// proxy listen again: for coming back from the background, when iOS has taken its socket and a connection may be
+    /// gone without having said so.
     public static func resetDirect() {
         #if canImport(LibinabaYoke)
         inaba_peer_reset()
         #endif
     }
+
+    #if canImport(LibinabaYoke)
+    /// Resets the direct connections when the network changes, as from Wi-Fi to cellular: they are bound to the old
+    /// one's addresses, and would otherwise hang until WebRTC gives up on them.
+    private static let networkWatch: NWPathMonitor = {
+        let monitor = NWPathMonitor()
+        // Only the monitor's queue, a serial one, touches it.
+        nonisolated(unsafe) var last: String?
+        monitor.pathUpdateHandler = { path in
+            let now = "\(path.status) \(path.availableInterfaces.map(\.name))"
+            // The first is the network as it was when watching began.
+            if let before = last, before != now { inaba_peer_reset() }
+            last = now
+        }
+        monitor.start(queue: DispatchQueue(label: "inaba.network"))
+        return monitor
+    }()
+    #endif
 
     /// Where the server relays a host's services.
     func hostURL(_ id: String) -> URL { server.appending(path: "hosts").appending(path: id) }
