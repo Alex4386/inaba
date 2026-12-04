@@ -19,6 +19,6 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Inaba Yoke attaches photos you take with the camera to your messages.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Inaba Yoke connects to the inaba server you enter when it is on your local network.</string>
+	<string>Inaba Yoke connects to your inaba server, and directly to your hosts, when they are on your local network.</string>
 </dict>
 </plist>
