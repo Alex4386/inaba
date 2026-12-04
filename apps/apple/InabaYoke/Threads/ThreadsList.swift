@@ -207,7 +207,8 @@ struct ThreadsList: View {
                       project: project ? workspace.project(t.projectID)?.name : nil)
         }
         .modifier(ThreadActions(workspace: workspace, thread: t, shown: t.id == selectedID, onOpen: { selectedID = $0 },
-                                onNewThread: { composing = Compose(projectID: $0) }))
+                                onNewThread: { composing = Compose(projectID: $0) },
+                                onProjectSettings: host.may(.manageProjects) ? { projectSettings = $0 } : nil))
     }
 
     /// Threads whose title, agent or project says what was typed.

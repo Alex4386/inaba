@@ -148,7 +148,8 @@ struct ProjectThreadsView: View {
                     ThreadRow(thread: t, agent: workspace.agentName(t.provider), unread: t.isUnread(marks: workspace.marks), muted: workspace.snoozes.thread(t.id))
                 }
                 .foregroundStyle(.primary)
-                .modifier(ThreadActions(workspace: workspace, thread: t, onOpen: onOpen, onNewThread: onNewThread))
+                .modifier(ThreadActions(workspace: workspace, thread: t, onOpen: onOpen, onNewThread: onNewThread,
+                                        onProjectSettings: host.may(.manageProjects) ? onSettings : nil))
             }
         }
         .overlay {

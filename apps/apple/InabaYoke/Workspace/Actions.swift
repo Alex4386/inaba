@@ -13,6 +13,8 @@ struct ThreadActions: ViewModifier {
     let onOpen: (String) -> Void
     /// Starts another thread in a project.
     var onNewThread: ((String) -> Void)?
+    /// Opens the settings of the thread's project; absent where the account may not change them.
+    var onProjectSettings: ((Inaba_V1_Project) -> Void)?
 
     private var unread: Bool { !shown && thread.isUnread(marks: workspace.marks) }
 
@@ -39,7 +41,8 @@ struct ThreadActions: ViewModifier {
             }
             .contextMenu {
                 ThreadMenu(workspace: workspace, thread: thread, rename: { workspace.renaming = thread }, end: { workspace.ending = thread }, onOpen: onOpen,
-                           inContextMenu: true, markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread)
+                           inContextMenu: true, markUnread: !shown && !unread && thread.activitySeq > 0, onNewThread: onNewThread,
+                           onProjectSettings: onProjectSettings)
             }
     }
 }
@@ -69,11 +72,17 @@ struct ThreadMenu: View {
     var markUnread = false
     /// Starts another thread in a project.
     var onNewThread: ((String) -> Void)?
+    /// Opens the settings of the thread's project, a way there from the thread itself; absent where the account
+    /// may not change them.
+    var onProjectSettings: ((Inaba_V1_Project) -> Void)?
 
     var body: some View {
         Section {
             if let onNewThread, workspace.project(thread.projectID) != nil {
                 Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
+            }
+            if let onProjectSettings, let project = workspace.project(thread.projectID) {
+                Button("Project Settings…", systemImage: "gearshape") { onProjectSettings(project) }
             }
             if let conversation {
                 Button("Info", systemImage: "info.circle") { openPanel(.info) }

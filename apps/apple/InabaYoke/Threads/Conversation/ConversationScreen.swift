@@ -53,6 +53,8 @@ struct ConversationScreen: View {
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
     @State private var settings = false
+    /// The thread's project's settings, opened from its More menu.
+    @State private var projectSettings: Inaba_V1_Project?
     @State private var finding = false
     /// Files' texts showing in the panel; a count, as a link pushes one file over another.
     @State private var codeShown = 0
@@ -112,6 +114,11 @@ struct ConversationScreen: View {
                 Text("The agent restarts on the same conversation. Anything only its current process holds, such as MCP servers started during this session, is lost. Chat controls stay off until you switch back.")
             }
             .sheet(isPresented: $settings) { ThreadSettingsView().environment(conversation) }
+            .sheet(isPresented: Binding(get: { projectSettings != nil }, set: { if !$0 { projectSettings = nil } })) {
+                if let p = projectSettings {
+                    SheetStack { ProjectSettingsView(host: conversation.host, workspace: conversation.workspace, project: p) }.environment(session)
+                }
+            }
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
             .sheet(isPresented: $conversation.showingOptions) { OptionsSheet().environment(conversation) }
             // Up from the bottom, and swiped down when not needed: the shell keeps running on the host.
@@ -238,7 +245,8 @@ struct ConversationScreen: View {
             Menu {
                 ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
                            rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
-                           onOpen: conversation.open, conversation: conversation, settings: { settings = true })
+                           onOpen: conversation.open, conversation: conversation, settings: { settings = true },
+                           onProjectSettings: conversation.host.may(.manageProjects) ? { projectSettings = $0 } : nil)
             } label: {
                 // The glass is the circle from iOS 26, as in Apple's apps.
                 if #available(iOS 26, macCatalyst 26, *) {
@@ -255,7 +263,8 @@ struct ConversationScreen: View {
     private var menuBarThreadMenu: some View {
         ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
                    rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
-                   onOpen: conversation.open, conversation: conversation, settings: { settings = true })
+                   onOpen: conversation.open, conversation: conversation, settings: { settings = true },
+                   onProjectSettings: conversation.host.may(.manageProjects) ? { projectSettings = $0 } : nil)
             .environment(\.openPanel, OpenPanel { panel = $0 })
             .environment(\.watching, watching)
             .environment(session)

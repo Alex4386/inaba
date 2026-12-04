@@ -169,6 +169,7 @@ export function ThreadMenuItems({
   onEnd,
   onSettings,
   onNewThread,
+  onProjectSettings,
   shown,
   locked,
   top,
@@ -187,6 +188,8 @@ export function ThreadMenuItems({
   onSettings: () => void;
   /** Starts another thread in its project, where that is offered. */
   onNewThread?: () => void;
+  /** Opens its project's settings, a way there from the thread itself; absent where the account may not change them. */
+  onProjectSettings?: () => void;
   /** The thread is on screen: it reads as read, and marking it unread would not last. */
   shown?: boolean;
   /** Not this browser's to change: ending is the driver's (renaming, pinning and archiving are anyone's). */
@@ -224,6 +227,12 @@ export function ThreadMenuItems({
         <DropdownMenuItem onClick={onNewThread}>
           <PlusIcon />
           {t("thread.new")}
+        </DropdownMenuItem>
+      )}
+      {onProjectSettings && (
+        <DropdownMenuItem onClick={onProjectSettings}>
+          <SettingsIcon />
+          {t("projectSettings.open")}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem onClick={() => label("pinned", !pinned)}>

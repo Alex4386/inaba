@@ -304,6 +304,14 @@ export function ProjectTree({
         setOpenMobile(false);
         onThreadSettings(th.id);
       }}
+      onProjectSettings={
+        project &&
+        onProjectSettings &&
+        (() => {
+          setOpenMobile(false);
+          onProjectSettings(project);
+        })
+      }
       onNewThread={
         project &&
         (() => {
