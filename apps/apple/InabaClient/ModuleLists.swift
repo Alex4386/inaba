@@ -31,12 +31,10 @@ struct McpServersSection: View {
                     .labelsHidden().toggleStyle(.switch)
                 }
             }
+            if servers.isEmpty { Text("No MCP Servers").foregroundStyle(.secondary) }
             if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-        } header: {
-            Text("MCP Servers")
-        } footer: {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Given to the agents of this host's threads on top of their own, when their agent starts. A project can go without one in its settings.")
+            // At the group's foot, as System Settings puts its add buttons.
+            HStack {
                 Spacer()
                 Button("Import from Other Agents…") { importing = true }
                 Button("Add MCP Server…") {
@@ -45,6 +43,10 @@ struct McpServersSection: View {
                     editing = m
                 }
             }
+        } header: {
+            Text("MCP Servers")
+        } footer: {
+            Text("Given to the agents of this host's threads on top of their own, when their agent starts. A project can go without one in its settings.")
         }
         .task { await load() }
         .sheet(item: Binding(get: { editing.map(EditingServer.init) }, set: { editing = $0?.server })) { e in
@@ -372,12 +374,9 @@ struct InstructionsSection: View {
                     .labelsHidden().toggleStyle(.switch)
                 }
             }
+            if items.isEmpty { Text("No Instructions").foregroundStyle(.secondary) }
             if !error.isEmpty { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-        } header: {
-            Text("Instructions")
-        } footer: {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Told to the agents of every project, in this order, when their agent starts; a project can go without some and add its own in its settings.")
+            HStack {
                 Spacer()
                 Button("Add Instruction…") {
                     var i = Inaba_V1_Instruction()
@@ -385,6 +384,10 @@ struct InstructionsSection: View {
                     editing = i
                 }
             }
+        } header: {
+            Text("Instructions")
+        } footer: {
+            Text("Told to the agents of every project, in this order, when their agent starts; a project can go without some and add its own in its settings.")
         }
         .task { await run { items = try await host.rpc("/inaba.v1.InstructionService/GetInstructions", Inaba_V1_GetInstructionsRequest(), as: Inaba_V1_Instructions.self).host } }
         .sheet(item: Binding(get: { editing.map(EditingInstruction.init) }, set: { editing = $0?.instruction })) { e in

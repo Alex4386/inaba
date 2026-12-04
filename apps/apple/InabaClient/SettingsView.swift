@@ -542,10 +542,16 @@ struct ModulesSettings: View {
         } else {
             HStack(spacing: 0) {
                 List(settings.modules, id: \.name, selection: Binding(get: { current?.name }, set: { selected = $0 ?? "" })) { m in
-                    Label {
-                        Text(m.title.isEmpty ? m.name : m.title)
-                        Text(m.enabled ? "On" : "Off").font(.caption).foregroundStyle(.secondary)
-                    } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
+                    HStack {
+                        Label {
+                            Text(m.title.isEmpty ? m.name : m.title)
+                        } icon: { RowIcon(symbol: Self.symbol(m.name), tint: m.enabled ? .accentColor : .gray) }
+                        Spacer(minLength: 4)
+                        // On, a green dot, as System Settings marks what is on; off, none.
+                        if m.enabled {
+                            Circle().fill(.green).frame(width: 7, height: 7).accessibilityLabel(Text("On"))
+                        }
+                    }
                 }
                 .listStyle(.sidebar)
                 .frame(width: 200)
