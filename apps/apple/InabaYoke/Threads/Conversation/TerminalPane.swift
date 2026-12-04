@@ -223,3 +223,45 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     func scrolled(source: SwiftTerm.TerminalView, position: Double) {}
     func rangeChanged(source: SwiftTerm.TerminalView, startY: Int, endY: Int) {}
 }
+
+/// The shell beside a thread's conversation, in a sheet: closing it leaves the shell running on the host, to come
+/// back to with its recent output; More › End Terminal ends it there. One that exited starts again on Restart.
+struct ShellSheet: View {
+    let io: TerminalIO
+    let watching: Bool
+    let end: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var ending = false
+    /// Counts starts, so Restart attaches anew, which starts the shell again.
+    @State private var run = 0
+    @State private var exited = false
+
+    var body: some View {
+        NavigationStack {
+            TerminalPane(io: io, watching: watching) { exited = true }
+                .id(run)
+                .navigationTitle("Terminal")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                    if exited {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Restart", systemImage: "arrow.clockwise") { (exited, run) = (false, run + 1) }.disabled(watching)
+                        }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button("End Terminal", systemImage: "xmark.circle", role: .destructive) { ending = true }.disabled(watching)
+                        } label: {
+                            Label("More", systemImage: "ellipsis")
+                        }
+                    }
+                }
+                .confirmationDialog("End this terminal?", isPresented: $ending, titleVisibility: .visible) {
+                    Button("End Terminal", role: .destructive) { end(); dismiss() }
+                } message: {
+                    Text("Its shell and anything still running in it are ended.")
+                }
+        }
+    }
+}

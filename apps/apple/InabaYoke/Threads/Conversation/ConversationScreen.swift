@@ -114,6 +114,11 @@ struct ConversationScreen: View {
             .sheet(isPresented: $settings) { ThreadSettingsView().environment(conversation) }
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
             .sheet(isPresented: $conversation.showingOptions) { OptionsSheet().environment(conversation) }
+            // Up from the bottom, and swiped down when not needed: the shell keeps running on the host.
+            .sheet(isPresented: $conversation.showingShell) {
+                ShellSheet(io: .shell(conversation.shells, thread: conversation.id), watching: watching,
+                           end: { Task { _ = await conversation.shells.closeShell(request: .with { $0.threadID = conversation.id }) } })
+            }
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
             .problemAlert(conversation)
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,

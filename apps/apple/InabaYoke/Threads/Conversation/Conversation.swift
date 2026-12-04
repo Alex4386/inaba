@@ -34,8 +34,12 @@ final class Conversation {
     private(set) var gitReads = 0
     /// The host's files module is on, so @ looks files up.
     private(set) var filesModule = false
+    /// The host runs the shell module: a terminal in the thread's folder, beside the conversation.
+    private(set) var shellModule = false
     /// The model and options sheet is open, as /model opens it.
     var showingOptions = false
+    /// The shell beside the conversation, up from the bottom of the screen.
+    var showingShell = false
     /// Messages on their way to the host, shown at once rather than when the host has them.
     private(set) var sending: [Sending] = []
     /// What went wrong with something the person did, said once.
@@ -105,6 +109,7 @@ final class Conversation {
     /// An agent can move between its chat and its own terminal; a plain terminal cannot.
     var canSwitchMode: Bool { provider.map { $0.structured && $0.terminal } ?? false }
     var terminals: Inaba_V1_TerminalServiceClient { inaba.host(host.id).terminals }
+    var shells: Inaba_V1_ShellServiceClient { inaba.host(host.id).shells }
     func providerName(_ id: String) -> String {
         providers.first { $0.id == id }.map { $0.shownName } ?? id
     }
@@ -335,6 +340,7 @@ final class Conversation {
     private func loadModules() async {
         if let r = try? await inaba.host(host.id).modules.listModules(request: .init()).value() {
             filesModule = r.modules.contains { $0.name == "files" && $0.enabled }
+            shellModule = r.modules.contains { $0.name == "shell" && $0.enabled }
         }
     }
 

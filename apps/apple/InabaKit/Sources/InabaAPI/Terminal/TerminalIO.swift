@@ -30,6 +30,24 @@ public struct TerminalIO: Sendable {
         })
     }
 
+    /// One of the shells beside a thread's conversation (the shell module), "" being the first: it starts on
+    /// attaching, and again after it exits.
+    public static func shell(_ shells: Inaba_V1_ShellServiceClient, thread: String, shell: String = "") -> TerminalIO {
+        TerminalIO(attach: { cols, rows in
+            var req = Inaba_V1_AttachShellRequest()
+            (req.threadID, req.shellID, req.cols, req.rows) = (thread, shell, UInt32(cols), UInt32(rows))
+            return try follow(shells.attachShell(), req)
+        }, write: { data in
+            var req = Inaba_V1_WriteShellRequest()
+            (req.threadID, req.shellID, req.data) = (thread, shell, data)
+            return sent(await shells.writeShell(request: req).error)
+        }, resize: { cols, rows in
+            var req = Inaba_V1_ResizeShellRequest()
+            (req.threadID, req.shellID, req.cols, req.rows) = (thread, shell, UInt32(cols), UInt32(rows))
+            return sent(await shells.resizeShell(request: req).error)
+        })
+    }
+
     public static func host(_ terminals: Inaba_V1_HostTerminalServiceClient, _ id: String) -> TerminalIO {
         TerminalIO(attach: { cols, rows in
             var req = Inaba_V1_AttachHostTerminalRequest()

@@ -83,6 +83,9 @@ struct ThreadMenu: View {
                 if conversation.filesModule {
                     Button("Files", systemImage: "folder") { openPanel(.files) }
                 }
+                if conversation.shellModule {
+                    Button("Terminal", systemImage: "terminal") { conversation.showingShell = true }
+                }
                 if conversation.canSwitchMode {
                     if thread.mode == .terminal {
                         Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
