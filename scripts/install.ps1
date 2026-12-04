@@ -10,8 +10,9 @@
 #   -PreRelease     newest prerelease too (or $env:INABA_CHANNEL = 'pre-release')
 #   -Release        published releases only, stopping if there is none (or $env:INABA_CHANNEL = 'release');
 #                   otherwise the newest prerelease is taken when no release is out yet
+#   -NoHttpsUpgrade stay on the http the server guessed, without trying https (or $env:INABA_NO_HTTPS_UPGRADE = '1')
 # Kept to ASCII: Windows PowerShell 5.1 reads a saved script with no byte order mark as the ANSI code page.
-param([string]$Server = $env:INABA_SERVER, [switch]$PreRelease, [switch]$Release)
+param([string]$Server = $env:INABA_SERVER, [switch]$PreRelease, [switch]$Release, [switch]$NoHttpsUpgrade)
 
 # inaba-server serves this script with its own address here, and a prerelease server its channel.
 $defaultServer = ''
@@ -36,7 +37,7 @@ $guessedHttp = ''
 	if (-not $Server) { $Server = $defaultServer }
 	# The server guessed http: if it answers over https too, that is offered instead, yes unless told no.
 	# One that does not stays on http.
-	if ($guessedHttp -and $Server -eq $defaultServer -and $Server.StartsWith('http://')) {
+	if ($guessedHttp -and -not ($NoHttpsUpgrade -or $env:INABA_NO_HTTPS_UPGRADE) -and $Server -eq $defaultServer -and $Server.StartsWith('http://')) {
 		$secure = 'https://' + $Server.Substring(7)
 		$answers = $true
 		try { $null = Invoke-WebRequest -UseBasicParsing -UserAgent inaba-install -Uri "$secure/v1/config" -TimeoutSec 5 } catch { $answers = $false }

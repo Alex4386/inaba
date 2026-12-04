@@ -12,6 +12,7 @@
 #   --release        published releases only, stopping if there is none (or INABA_CHANNEL=release);
 #                    otherwise the newest prerelease is taken when no release is out yet
 #   --cli            on macOS, the command-line host instead of the app
+#   --no-https-upgrade  stay on the http the server guessed, without trying https (or INABA_NO_HTTPS_UPGRADE=1)
 # INABA_APP_DIR puts Inaba.app somewhere other than /Applications (~/Applications if that is not writable).
 set -eu
 
@@ -26,6 +27,7 @@ channel=${INABA_CHANNEL:-release}
 chosen=${INABA_CHANNEL:+1}
 bin_dir=${INABA_BIN_DIR:-$HOME/.local/bin}
 cli=
+no_https_upgrade=${INABA_NO_HTTPS_UPGRADE:-}
 
 say() { printf '%s\n' "$@"; }
 die() {
@@ -40,6 +42,7 @@ while [ $# -gt 0 ]; do
 	--pre-release) channel=pre-release chosen=1 ;;
 	--release) channel=release chosen=1 ;;
 	--cli) cli=1 ;;
+	--no-https-upgrade) no_https_upgrade=1 ;;
 	*) die "unknown option $1" ;;
 	esac
 	shift
@@ -83,7 +86,7 @@ with_tty() {
 
 # The server guessed http: if it answers over https too, that is offered instead, yes unless told no.
 # One that does not stays on http.
-if [ -n "$guessed_http" ] && [ "$server" = "$default_server" ] && [ "${server#http://}" != "$server" ]; then
+if [ -n "$guessed_http" ] && [ -z "$no_https_upgrade" ] && [ "$server" = "$default_server" ] && [ "${server#http://}" != "$server" ]; then
 	secure="https://${server#http://}"
 	if answers "$secure/v1/config"; then
 		answer=y
