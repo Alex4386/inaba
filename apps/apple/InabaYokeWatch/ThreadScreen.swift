@@ -12,6 +12,10 @@ struct ThreadScreen: View {
     @State private var seat: Seat?
     @State private var me: Inaba_V1_User?
     @State private var busy = false
+    /// The reply being written.
+    @State private var draft = ""
+    /// The thread's actions, from the ellipsis button.
+    @State private var more = false
     @State private var problem: String?
     /// Why the thread is not followed now, while it tries again: what is shown may be out of date.
     @State private var streamError: String?
@@ -33,39 +37,53 @@ struct ThreadScreen: View {
     private var watching: Bool { seat?.byAnotherUser == true }
 
     var body: some View {
+        // A conversation as Messages shows one: what was sent on the right in blue, the agent's answers
+        // on the left in gray, newest at the bottom, with replying under it.
         ScrollViewReader { scroller in
-            List {
-                if let seat, seat.byAnotherUser { seatBanner(seat) }
-                if let streamError {
-                    Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                        .font(.footnote).foregroundStyle(.orange)
-                }
-                ForEach(Array(shown.enumerated()), id: \.offset) { _, block in
-                    BlockView(block: block, watching: watching || busy, answer: answer)
-                }
-                Section {
-                    if thread.isWorking {
-                        Button(role: .destructive) { act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() } } label: {
-                            Label("Stop", systemImage: "stop.fill")
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    if let seat, seat.byAnotherUser { seatBanner(seat) }
+                    if let streamError {
+                        Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, block in
+                        BlockView(block: block, watching: watching || busy, answer: answer)
+                    }
+                    TextField("Reply", text: $draft)
+                        .onSubmit {
+                            let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            draft = ""
+                            guard !text.isEmpty else { return }
+                            act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
                         }
                         .disabled(watching || busy)
-                    }
-                    TextFieldLink(prompt: Text("Reply")) {
-                        Label("Reply", systemImage: "arrowshape.turn.up.left.fill")
-                    } onSubmit: { text in
-                        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !text.isEmpty else { return }
-                        act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
-                    }
-                    .disabled(watching || busy)
+                        .padding(.top, 6)
+                    .id("end")
+                    .onAppear { atEnd = true }
+                    .onDisappear { atEnd = false }
                 }
-                .id("end")
-                .onAppear { atEnd = true }
-                .onDisappear { atEnd = false }
             }
+            .defaultScrollAnchor(.bottom)
             .onChange(of: log.lastSeq) { if atEnd { scroller.scrollTo("end", anchor: .bottom) } }
         }
         .navigationTitle(thread.title.isEmpty ? Text("New thread") : Text(verbatim: thread.title))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("More", systemImage: "ellipsis") { more = true }
+            }
+        }
+        // watchOS has no menus: its actions come up as a sheet of buttons.
+        .confirmationDialog(Text(thread.title.isEmpty ? String(localized: "New thread") : thread.title), isPresented: $more) {
+            if thread.isWorking {
+                Button("Stop", role: .destructive) {
+                    act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() }
+                }
+                .disabled(watching || busy)
+            }
+        } message: {
+            if !thread.isWorking { Text("Nothing is running.") }
+        }
         .task { await follow() }
         .task { await holdSeat() }
         .alert(Text(problem ?? ""), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {}
@@ -217,23 +235,29 @@ private struct BlockView: View {
     var body: some View {
         switch block {
         case .work(let turn, let work):
-            if turn.endedAt == nil {
-                Label { Text("Working…") } icon: { ProgressView().controlSize(.mini) }.font(.footnote).foregroundStyle(.secondary)
-            } else {
-                Text("\(work.count) steps").font(.footnote).foregroundStyle(.secondary)
+            Group {
+                if turn.endedAt == nil {
+                    Label { Text("Working…") } icon: { ProgressView().controlSize(.mini) }
+                } else {
+                    Text("\(work.count) steps")
+                }
             }
+            .font(.caption2).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
         case .item(let item):
             switch item {
             case .user(let u):
-                Text(verbatim: u.text).frame(maxWidth: .infinity, alignment: .trailing).foregroundStyle(.tint)
+                Bubble(mine: true) { Text(verbatim: u.text) }
             case .assistant(let text, _, _):
-                Text(markdown(text))
+                Bubble(mine: false) { Text(markdown(text)) }
             case .error(let text, _):
-                Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.circle.fill") }.foregroundStyle(.red).font(.footnote)
+                Bubble(mine: false) {
+                    Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.circle.fill") }.foregroundStyle(.red).font(.footnote)
+                }
             case .permission(let p):
-                PermissionView(permission: p, watching: watching) { answer(p.requestID, $0, nil) }
+                Bubble(mine: false) { PermissionView(permission: p, watching: watching) { answer(p.requestID, $0, nil) } }
             case .form(let f):
-                FormView(form: f, watching: watching, answer: answer)
+                Bubble(mine: false) { FormView(form: f, watching: watching, answer: answer) }
             default:
                 EmptyView()
             }
@@ -242,6 +266,22 @@ private struct BlockView: View {
 
     private func markdown(_ text: String) -> AttributedString {
         (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+    }
+}
+
+/// A message's bubble: one's own on the right in blue, the agent's on the left in gray, as in Messages.
+private struct Bubble<Content: View>: View {
+    let mine: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .foregroundStyle(mine ? .white : .primary)
+            .background(mine ? Color.blue : Color(white: 0.2), in: .rect(cornerRadius: 16))
+            .padding(mine ? .leading : .trailing, 16)
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
 }
 
