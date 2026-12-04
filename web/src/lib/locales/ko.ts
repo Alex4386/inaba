@@ -1122,6 +1122,8 @@ export const ko: Record<MessageKey, string> = {
   "palette.select": "선택",
   "palette.back": "뒤로",
   "palette.close": "닫기",
+  "dock.closeOthers": "다른 탭 닫기",
+  "dock.closeRight": "오른쪽 탭 닫기",
   "project.added": "프로젝트 {name}을(를) 추가했습니다",
   "search.none": "일치하는 스레드가 없습니다.",
   "chat.working": "작업 중…",

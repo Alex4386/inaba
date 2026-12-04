@@ -272,17 +272,21 @@ export function ThreadView({
     setDocks(next);
     setPageOf((b) => ({ ...b, ...ties }));
   }, []);
-  const closeTab = (tab: TabId) => guard([tab], () => {
-    setDocks((all) => withoutTab(all, tab));
-    // A browser tab's page closes with it; a device stays open, for the thread's other tabs and its agent.
-    const page = pageOf[tab];
-    if (page) {
-      if (surfaceOf(tab) === "browser") link.browser.navigate({ threadId, pageId: page, action: "close" }).catch(() => {});
-      setPageOf(({ [tab]: _, ...rest }) => rest);
+  // Asked once for all of them when any has unsaved changes, as closing others or those to the right does.
+  const closeTabs = (list: TabId[]) => guard(list, () => {
+    for (const tab of list) {
+      setDocks((all) => withoutTab(all, tab));
+      // A browser tab's page closes with it; a device stays open, for the thread's other tabs and its agent.
+      const page = pageOf[tab];
+      if (page) {
+        if (surfaceOf(tab) === "browser") link.browser.navigate({ threadId, pageId: page, action: "close" }).catch(() => {});
+        setPageOf(({ [tab]: _, ...rest }) => rest);
+      }
+      // A terminal's process ends with its tab.
+      if (surfaceOf(tab) === "shell") link.shell.closeShell({ threadId, shellId: tab }).catch(() => {});
     }
-    // A terminal's process ends with its tab.
-    if (surfaceOf(tab) === "shell") link.shell.closeShell({ threadId, shellId: tab }).catch(() => {});
   });
+  const closeTab = (tab: TabId) => closeTabs([tab]);
   const isMobile = useIsMobile();
   // A phone has no room for every open dock: it starts with them hidden and shows one when asked,
   // opening it for everyone only when it drives and the dock is closed.
@@ -570,6 +574,7 @@ export function ThreadView({
         onActive={(tab) => updateDock(dock, (x) => ({ ...x, active: tab }))}
         onOpen={(surface) => openSurface(dock, surface)}
         onClose={closeTab}
+        onCloseTabs={closeTabs}
         onMove={(from, to) => updateDock(dock, (x) => ({ ...x, tabs: moveTab(x.tabs, from, to) }))}
         onHide={() => toggleDock(dock)}
         onAdopt={(tab) => moveTo(dock, tab)}
@@ -1034,6 +1039,7 @@ function SidePanel({
   onActive,
   onOpen,
   onClose,
+  onCloseTabs,
   onMove,
   onHide,
   onAdopt,
@@ -1051,6 +1057,8 @@ function SidePanel({
   onActive: (tab: TabId) => void;
   onOpen: (surface: Surface) => void;
   onClose: (tab: TabId) => void;
+  /** Closes several at once: the others, or those to the right of one. */
+  onCloseTabs: (tabs: TabId[]) => void;
   onMove: (from: TabId, to: TabId) => void;
   onHide: () => void;
   /** Takes in a tab dragged here from another dock. */
@@ -1156,6 +1164,12 @@ function SidePanel({
                       </DropdownMenuItem>
                     ))}
                     <DropdownMenuItem onClick={() => onClose(tab)}>{t("palette.close")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={tabs.length < 2} onClick={() => onCloseTabs(tabs.filter((x) => x !== tab))}>
+                      {t("dock.closeOthers")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={tabs.at(-1) === tab} onClick={() => onCloseTabs(tabs.slice(tabs.indexOf(tab) + 1))}>
+                      {t("dock.closeRight")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
                 {fileOf[tab] ? (

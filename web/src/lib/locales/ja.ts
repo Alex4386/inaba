@@ -1110,6 +1110,8 @@ export const ja: Record<MessageKey, string> = {
   "palette.select": "選択",
   "palette.back": "戻る",
   "palette.close": "閉じる",
+  "dock.closeOthers": "他のタブを閉じる",
+  "dock.closeRight": "右側のタブを閉じる",
   "project.added": "プロジェクト {name} を追加しました",
   "search.none": "一致するスレッドはありません。",
   "chat.working": "作業中…",

@@ -1110,6 +1110,8 @@ export const zhHant: Record<MessageKey, string> = {
   "palette.select": "選取",
   "palette.back": "返回",
   "palette.close": "關閉",
+  "dock.closeOthers": "關閉其他分頁",
+  "dock.closeRight": "關閉右側分頁",
   "project.added": "已新增專案 {name}",
   "search.none": "沒有符合的對話。",
   "chat.working": "執行中…",

@@ -1110,6 +1110,8 @@ export const zhHans: Record<MessageKey, string> = {
   "palette.select": "选择",
   "palette.back": "返回",
   "palette.close": "关闭",
+  "dock.closeOthers": "关闭其他标签页",
+  "dock.closeRight": "关闭右侧标签页",
   "project.added": "已添加项目 {name}",
   "search.none": "没有匹配的对话。",
   "chat.working": "工作中…",

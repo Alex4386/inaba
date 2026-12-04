@@ -1120,6 +1120,8 @@ export const en = {
   "palette.select": "Select",
   "palette.back": "Back",
   "palette.close": "Close",
+  "dock.closeOthers": "Close other tabs",
+  "dock.closeRight": "Close tabs to the right",
   "project.added": "Added project {name}",
   "search.none": "No thread matches.",
   "chat.working": "Working…",
