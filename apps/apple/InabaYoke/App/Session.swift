@@ -35,6 +35,7 @@ final class Session {
             inaba = watched(Inaba(server: url, token: token, tokenID: tokenID))
             Task { await refreshUser() }
         }
+        WatchLink.shared.send(server: inaba?.server.absoluteString, token: inaba?.token)
     }
 
     /// Signs in on the server's own page: `browse` shows it (ASWebAuthenticationSession) and answers its last address.
@@ -85,6 +86,7 @@ final class Session {
         Keychain.setToken(nil, for: lastServer)
         tokenID = nil
         (inaba, user) = (nil, nil)
+        WatchLink.shared.send(server: nil, token: nil)
     }
 
     /// Keeps the sign-in, or undoes it: one the Keychain would not keep would be gone at the next launch.
@@ -96,6 +98,7 @@ final class Session {
         }
         (lastServer, tokenID) = (server, inaba.tokenID)
         (self.inaba, self.user, signedOutReason) = (watched(inaba), user, nil)
+        WatchLink.shared.send(server: server, token: token)
     }
 
     /// The sign-in, with any call the server refuses asking it who the token is: one stray refusal

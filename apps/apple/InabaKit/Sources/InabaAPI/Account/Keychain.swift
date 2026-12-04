@@ -1,11 +1,12 @@
 import Foundation
 import Security
 
-/// The API token, per server, in the Keychain: this device only, readable once it has been unlocked.
-enum Keychain {
+/// The API token, per server, in the Keychain: this device only, readable once it has been unlocked. Inaba Yoke's,
+/// and its Apple Watch app's, which keeps the one the iPhone hands it.
+public enum Keychain {
     private static let service = "me.alex4386.inaba.yoke"
 
-    static func token(for server: String) -> String? {
+    public static func token(for server: String) -> String? {
         var out: AnyObject?
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server, kSecReturnData: true]
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
@@ -13,13 +14,13 @@ enum Keychain {
     }
 
     /// Every token yoke kept: what deleting the app leaves behind in the Keychain, cleared on its next first launch.
-    static func removeAll() {
+    public static func removeAll() {
         SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
     }
 
     /// Keeps the token (nil forgets it); false when the Keychain would not take it.
     @discardableResult
-    static func setToken(_ token: String?, for server: String) -> Bool {
+    public static func setToken(_ token: String?, for server: String) -> Bool {
         let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: server]
         SecItemDelete(q as CFDictionary)
         guard let token else { return true }
