@@ -209,7 +209,7 @@ func TestChannelConnBackpressure(t *testing.T) {
 	go func() {
 		defer close(sampled)
 		for len(wrote) == 0 {
-			most = max(most, writer.dc.BufferedAmount())
+			most = max(most, writer.DC.BufferedAmount())
 			time.Sleep(time.Millisecond)
 		}
 	}()

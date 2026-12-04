@@ -28,11 +28,11 @@ const (
 func bridgeSocket(raw datachannel.ReadWriteCloserDeadliner, conns chan<- net.Conn) {
 	c := newChannelConn(raw)
 	defer c.Close()
-	if c.dc == nil {
+	if c.DC == nil {
 		return
 	}
 	buf := make([]byte, 64<<10)
-	n, _, err := c.dc.ReadDataChannel(buf)
+	n, _, err := c.DC.ReadDataChannel(buf)
 	if err != nil || !strings.HasPrefix(string(buf[:n]), "/") {
 		return
 	}
@@ -56,12 +56,12 @@ func bridgeSocket(raw datachannel.ReadWriteCloserDeadliner, conns chan<- net.Con
 		if res != nil {
 			why = res.Status
 		}
-		_ = c.send([]byte(`{"error":`+strconv.Quote(why)+`}`), true)
+		_ = send(c, []byte(`{"error":`+strconv.Quote(why)+`}`), true)
 		return
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(-1)
-	if c.send([]byte(`{"ok":true}`), true) != nil {
+	if send(c, []byte(`{"ok":true}`), true) != nil {
 		return
 	}
 	go func() {
@@ -81,7 +81,7 @@ func bridgeSocket(raw datachannel.ReadWriteCloserDeadliner, conns chan<- net.Con
 				if end == len(msg) {
 					f |= chunkFinal
 				}
-				if c.send(append([]byte{f}, msg[off:end]...), false) != nil {
+				if send(c, append([]byte{f}, msg[off:end]...), false) != nil {
 					return
 				}
 				if end == len(msg) {
@@ -92,7 +92,7 @@ func bridgeSocket(raw datachannel.ReadWriteCloserDeadliner, conns chan<- net.Con
 	}()
 	var msg []byte
 	for {
-		n, _, err := c.dc.ReadDataChannel(buf)
+		n, _, err := c.DC.ReadDataChannel(buf)
 		if err != nil || n == 0 {
 			return
 		}
@@ -112,14 +112,10 @@ func bridgeSocket(raw datachannel.ReadWriteCloserDeadliner, conns chan<- net.Con
 }
 
 // send is one data channel message, waiting as Write does while the browser is behind.
-func (c *channelConn) send(b []byte, text bool) error {
-	for c.dc.BufferedAmount() > maxChannelBuffered {
-		select {
-		case <-c.low:
-		case <-c.closed:
-			return net.ErrClosed
-		}
+func send(c *channelConn, b []byte, text bool) error {
+	if err := c.WaitLow(); err != nil {
+		return err
 	}
-	_, err := c.dc.WriteDataChannel(b, text)
+	_, err := c.DC.WriteDataChannel(b, text)
 	return err
 }

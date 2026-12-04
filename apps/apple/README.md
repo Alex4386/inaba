@@ -18,7 +18,7 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 | `InabaAPI` | the Connect clients, plus `Inaba` (a signed-in server and its hosts) and `SingleSignOn` | Inaba Yoke |
 | `InabaUI` | views both draw alike: `Badge`, `StateLabel`, `StatusDot`, and Liquid Glass helpers | both |
 | `InabaBridge` | the door to libinaba, the Go host built as a C library, and everything it links | the Mac app |
-| `LibinabaYoke` | the door to libinaba's yoke subset: the Go routines Inaba Yoke shares with the host, without the host | Inaba Yoke |
+| `LibinabaYoke` | the door to libinaba's yoke subset: the Go routines Inaba Yoke shares with the host, without the host. The app links `build/LibinabaYoke.xcframework`, with its direct connections to hosts; the notification extension `build/LibinabaYokeExtension.xcframework`, without them | Inaba Yoke |
 
 The app folders are synced with the project, so drop a file in and it's in the app. No fighting `project.pbxproj`.
 

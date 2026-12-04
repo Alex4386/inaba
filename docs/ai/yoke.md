@@ -50,6 +50,18 @@ seat's rules in `HostWorkspace.swift` (who may take a seat, when a window takes 
 whether its holder is another user), copied from `web/src/Thread.tsx` and
 `web/src/components/presence.tsx`.
 
+## Direct connections
+
+As the web UI does, yoke reaches a host straight over WebRTC when it can, and through the server's
+relay otherwise. It is libinaba's (`internal/peerlink`): `Inaba.host(_:)` sends every call to a proxy
+on the loopback address, which carries it over a data channel to the host once the connection is up,
+and through the relay until then, and again when it drops (made again 30 seconds on). A call that cannot
+open its channel goes through the relay instead. The connection is made with the call's own token,
+and only calls with that token use it, so another program on the same machine reaching the port gets
+nothing it could not get from the server. Going to the background drops them, as iOS may end them
+without a word; Host › About says which way calls go. The notification extension's libinaba is built
+without it (`LibinabaYokeExtension.xcframework`), so it carries no WebRTC; the watch has no libinaba.
+
 ## Apple Watch
 
 `InabaYokeWatch` (`me.alex4386.inaba.yoke.watchkitapp`) is embedded in InabaYoke and installed with it,

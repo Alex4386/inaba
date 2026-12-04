@@ -50,6 +50,23 @@ int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
 // and bytes, by the host's caps: returns an AttachmentProblem, 0 when it can.
 int32_t inaba_attachment_problem(int64_t size, const uint8_t *mime_type, size_t len, int64_t held_count, int64_t held_bytes);
 
+// Direct connections to hosts (internal/peerlink), with -tags webrtc, as the app's build has it; built
+// without, as its notification extension's is, there are none: inaba_peer_base fails, and calls go
+// through the server's relay.
+
+// Where the app sends a host's calls for server (UTF-8, the address the web UI opens at): a proxy on the
+// loopback address, http://127.0.0.1:port, which serves /hosts/{id}/… over a direct connection to the host
+// when one is up and through the server's relay otherwise. Started on the first call, listening again
+// after iOS stopped it. Answers UTF-8 text.
+int32_t inaba_peer_base(const uint8_t *server, size_t len, uint8_t **out, size_t *out_len);
+
+// 1 when calls to host (UTF-8, its id) go straight to it now, 0 when through the relay.
+int32_t inaba_peer_direct(const uint8_t *host, size_t len);
+
+// Drops every direct connection, so calls go through the relay at once and connections are made again:
+// for when the app comes back from the background, when one may be gone without having said so.
+void inaba_peer_reset(void);
+
 #endif // LIBINABA_BUILDING
 
 #ifdef __cplusplus

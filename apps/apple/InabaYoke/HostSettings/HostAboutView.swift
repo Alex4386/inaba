@@ -10,6 +10,8 @@ struct HostAboutView: View {
     @State private var name = ""
     @State private var info: Inaba_V1_SystemInfo?
     @State private var noInfo = false
+    /// Calls reach the host straight, not through the server (Inaba.isDirect), as last looked.
+    @State private var direct = false
     @State private var photo: PhotosPickerItem?
     @State private var saving = false
     @State private var problem: String?
@@ -54,7 +56,9 @@ struct HostAboutView: View {
                 }
             }
             Section {
-                LabeledContent("Connection") { Text(host.online ? "Online" : "Offline") }
+                LabeledContent("Connection") {
+                    if !host.online { Text("Offline") } else if direct { Text("Connected straight to the host") } else { Text("Going through the server") }
+                }
                 LabeledContent("Version") { Text(verbatim: info?.inabaVersion ?? (host.system.inabaVersion.isEmpty ? "—" : host.system.inabaVersion)) }
                 LabeledContent("ID") { Text(verbatim: host.id).font(.footnote.monospaced()).textSelection(.enabled) }
             }
@@ -154,6 +158,7 @@ struct HostAboutView: View {
             case .success(let i): (info, noInfo) = (i, false)
             case .failure: noInfo = info == nil
             }
+            direct = inaba.isDirect(host.id)
             try? await Task.sleep(for: .seconds(3))
         }
     }

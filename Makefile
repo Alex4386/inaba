@@ -62,33 +62,40 @@ libinaba:
 	lipo -create $(MAC_ARCHS:%=build/%/libinaba.a) -output build/libinaba.a
 	cp cmd/libinaba/libinaba.h cmd/libinaba/libinaba.yoke.h build/
 
-# libinaba's yoke subset (cmd/libinaba/libinaba.yoke.h, built with -tags yoke), for yoke and its notification
-# extension: build/LibinabaYoke.xcframework, for iPhone and iPad, the Simulator, Mac Catalyst, and this Mac for
-# InabaKit's tests. Mac Catalyst is arm64 and x86_64, as an archive for the Mac App Store is built for both;
-# the rest arm64 only: yoke's targets leave the Simulator's x86_64 out. IOS_MIN is InabaYoke's
-# deployment target, and Package.swift's iOS platform.
+# libinaba's yoke subset (cmd/libinaba/libinaba.yoke.h, built with -tags yoke), twice: for yoke itself, with its
+# direct connections to hosts (-tags yoke,webrtc, which brings WebRTC), build/LibinabaYoke.xcframework; and for its
+# notification extension without them, build/LibinabaYokeExtension.xcframework. Each is for iPhone and iPad, the
+# Simulator, Mac Catalyst, and this Mac for InabaKit's tests. Mac Catalyst is arm64 and x86_64, as an archive for
+# the Mac App Store is built for both; the rest arm64 only: yoke's targets leave the Simulator's x86_64 out.
+# IOS_MIN is InabaYoke's deployment target, and Package.swift's iOS platform.
 IOS_MIN = 18.0
 # yoke_slice builds one: its folder, GOOS (Catalyst runs on macOS's kernel, so darwin), the SDK, clang's target,
-# and GOARCH (arm64 unless given).
+# GOARCH (arm64 unless given), the build tags, and the folder slices go in.
 yoke_slice = CGO_ENABLED=1 GOOS=$(2) GOARCH=$(or $(5),arm64) CC="$$(xcrun --sdk $(3) -f clang) -isysroot $$(xcrun --sdk $(3) --show-sdk-path) -target $(4)" \
-	go build -tags yoke -trimpath -buildmode=c-archive -o build/yoke/$(1)/libinaba-yoke.a ./cmd/libinaba
-# Remade only when what goes into it changed, so Xcode runs this before every build of yoke's extension.
+	go build -tags $(6) -trimpath -buildmode=c-archive -o $(7)/$(1)/libinaba-yoke.a ./cmd/libinaba
+# yoke_xcframework builds the slices with the tags given ($(1)) in their folder ($(2)) into the xcframework ($(3)).
+define yoke_xcframework
+	rm -rf $(2) $(3)
+	$(call yoke_slice,ios,ios,iphoneos,arm64-apple-ios$(IOS_MIN),,$(1),$(2))
+	$(call yoke_slice,simulator,ios,iphonesimulator,arm64-apple-ios$(IOS_MIN)-simulator,,$(1),$(2))
+	$(call yoke_slice,catalyst-arm64,darwin,macosx,arm64-apple-ios$(IOS_MIN)-macabi,,$(1),$(2))
+	$(call yoke_slice,catalyst-x86_64,darwin,macosx,x86_64-apple-ios$(IOS_MIN)-macabi,amd64,$(1),$(2))
+	mkdir -p $(2)/catalyst
+	lipo -create $(2)/catalyst-arm64/libinaba-yoke.a $(2)/catalyst-x86_64/libinaba-yoke.a -output $(2)/catalyst/libinaba-yoke.a
+	$(call yoke_slice,macos,darwin,macosx,arm64-apple-macos$(MACOS_MIN),,$(1),$(2))
+	mkdir -p $(2)/include
+	cp cmd/libinaba/libinaba.yoke.h $(2)/include/
+	xcodebuild -create-xcframework $(foreach s,ios simulator catalyst macos,-library $(2)/$(s)/libinaba-yoke.a -headers $(2)/include) -output $(3)
+	touch $(3)
+endef
+# Remade only when what goes into it changed, so Xcode runs this before every build of yoke and its extension.
 YOKE_SOURCES = $(shell find cmd internal gen pkg -type f ! -name '*_test.go') go.mod go.sum Makefile
-libinaba-yoke: build/LibinabaYoke.xcframework
+YOKE_TAGS_WEBRTC = yoke,webrtc
+libinaba-yoke: build/LibinabaYoke.xcframework build/LibinabaYokeExtension.xcframework
 build/LibinabaYoke.xcframework: $(YOKE_SOURCES)
-	rm -rf build/yoke build/LibinabaYoke.xcframework
-	$(call yoke_slice,ios,ios,iphoneos,arm64-apple-ios$(IOS_MIN))
-	$(call yoke_slice,simulator,ios,iphonesimulator,arm64-apple-ios$(IOS_MIN)-simulator)
-	$(call yoke_slice,catalyst-arm64,darwin,macosx,arm64-apple-ios$(IOS_MIN)-macabi)
-	$(call yoke_slice,catalyst-x86_64,darwin,macosx,x86_64-apple-ios$(IOS_MIN)-macabi,amd64)
-	mkdir -p build/yoke/catalyst
-	lipo -create build/yoke/catalyst-arm64/libinaba-yoke.a build/yoke/catalyst-x86_64/libinaba-yoke.a -output build/yoke/catalyst/libinaba-yoke.a
-	$(call yoke_slice,macos,darwin,macosx,arm64-apple-macos$(MACOS_MIN))
-	mkdir -p build/yoke/include
-	cp cmd/libinaba/libinaba.yoke.h build/yoke/include/
-	xcodebuild -create-xcframework $(foreach s,ios simulator catalyst macos,-library build/yoke/$(s)/libinaba-yoke.a -headers build/yoke/include) \
-		-output build/LibinabaYoke.xcframework
-	touch build/LibinabaYoke.xcframework
+	$(call yoke_xcframework,$(YOKE_TAGS_WEBRTC),build/yoke,build/LibinabaYoke.xcframework)
+build/LibinabaYokeExtension.xcframework: $(YOKE_SOURCES)
+	$(call yoke_xcframework,yoke,build/yoke-extension,build/LibinabaYokeExtension.xcframework)
 
 # Inaba.app, built and signed (apps/apple/InabaClient/make-app.sh), then put in /Applications in place of the one there.
 # Quit the running one first: macOS keeps a running app's old binary until it is reopened.

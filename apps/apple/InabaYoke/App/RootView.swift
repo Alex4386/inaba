@@ -111,6 +111,8 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            // Hosts' direct connections may not outlive the background: calls go through the server until they are made again.
+            if phase == .background { Inaba.resetDirect() }
             guard phase == .active else { return }
             reload += 1
             Task { await session.refreshUser() }

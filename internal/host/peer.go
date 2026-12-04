@@ -2,30 +2,32 @@ package host
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"github.com/pion/datachannel"
 	"github.com/pion/webrtc/v4"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/datachan"
 	"github.com/Alex4386/inaba/internal/rpc"
 )
 
-// Browsers cap a data channel message well below what pion accepts; stay under it.
-const maxChannelMessage = 16 << 10
+// The data channel limits, as datachan keeps them for both ends.
+const (
+	maxChannelMessage  = datachan.MaxMessage
+	maxChannelBuffered = datachan.MaxBuffered
+)
 
-// How much one channel may have queued and unsent. Every channel shares one SCTP
-// queue, so a flood on one (a terminal, a screencast) must not get far ahead of the rest.
-const maxChannelBuffered = 256 << 10
+// channelConn is a data channel as a byte stream.
+type channelConn = datachan.Conn
+
+var newChannelConn = datachan.NewConn
 
 // peers answers WebRTC offers. A browser opens one data channel per API call and
 // speaks plain HTTP on it, so a direct connection serves the very same handler the
@@ -205,89 +207,4 @@ func (l *chanListener) Close() error {
 	l.once.Do(func() { close(l.done) })
 	return nil
 }
-func (l *chanListener) Addr() net.Addr { return channelAddr{} }
-
-type channelAddr struct{}
-
-func (channelAddr) Network() string { return "webrtc" }
-func (channelAddr) String() string  { return "datachannel" }
-
-// channelConn makes a message-based data channel look like a byte stream.
-type channelConn struct {
-	rwc  datachannel.ReadWriteCloserDeadliner
-	rest []byte
-	// Set when rwc can say how much it has queued; Write then waits for the reader.
-	dc        *datachannel.DataChannel
-	low       chan struct{}
-	closed    chan struct{}
-	closeOnce sync.Once
-}
-
-func newChannelConn(raw datachannel.ReadWriteCloserDeadliner) *channelConn {
-	c := &channelConn{rwc: raw, low: make(chan struct{}, 1), closed: make(chan struct{})}
-	if dc, ok := raw.(*datachannel.DataChannel); ok {
-		c.dc = dc
-		dc.SetBufferedAmountLowThreshold(maxChannelBuffered)
-		dc.OnBufferedAmountLow(func() {
-			select {
-			case c.low <- struct{}{}:
-			default:
-			}
-		})
-	}
-	return c
-}
-
-func (c *channelConn) Read(p []byte) (int, error) {
-	if len(c.rest) == 0 {
-		// A read must take a whole message, whatever size the caller asked for.
-		buf := make([]byte, 64<<10)
-		n, err := c.rwc.Read(buf)
-		if err != nil {
-			// The browser closed the channel: nothing will drain what a waiting Write queued.
-			if !errors.Is(err, os.ErrDeadlineExceeded) {
-				c.gone()
-			}
-			return 0, err
-		}
-		c.rest = buf[:n]
-	}
-	n := copy(p, c.rest)
-	c.rest = c.rest[n:]
-	return n, nil
-}
-
-func (c *channelConn) Write(p []byte) (int, error) {
-	for off := 0; off < len(p); off += maxChannelMessage {
-		for c.dc != nil && c.dc.BufferedAmount() > maxChannelBuffered {
-			select {
-			case <-c.low:
-			case <-c.closed:
-				return off, net.ErrClosed
-			}
-		}
-		if _, err := c.rwc.Write(p[off:min(off+maxChannelMessage, len(p))]); err != nil {
-			return off, err
-		}
-	}
-	return len(p), nil
-}
-
-func (c *channelConn) Close() error {
-	c.gone()
-	return c.rwc.Close()
-}
-
-// gone wakes a Write waiting for the reader: the channel will not drain any more.
-func (c *channelConn) gone() { c.closeOnce.Do(func() { close(c.closed) }) }
-
-func (c *channelConn) LocalAddr() net.Addr  { return channelAddr{} }
-func (c *channelConn) RemoteAddr() net.Addr { return channelAddr{} }
-
-// net/http wakes its own pending reads by setting a past deadline, so these must work.
-func (c *channelConn) SetReadDeadline(t time.Time) error  { return c.rwc.SetReadDeadline(t) }
-func (c *channelConn) SetWriteDeadline(t time.Time) error { return c.rwc.SetWriteDeadline(t) }
-func (c *channelConn) SetDeadline(t time.Time) error {
-	_ = c.rwc.SetWriteDeadline(t)
-	return c.rwc.SetReadDeadline(t)
-}
+func (l *chanListener) Addr() net.Addr { return datachan.Addr{} }

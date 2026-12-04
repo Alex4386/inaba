@@ -69,9 +69,37 @@ public struct Inaba: Sendable {
     public var notifications: Inaba_V1_NotificationServiceClient { .init(client: client(server)) }
     public var admin: Inaba_V1_AdminServiceClient { .init(client: client(server)) }
 
-    /// One host's services, through the server.
+    /// One host's services: straight to the host when a direct connection to it is up, through the server otherwise.
     public func host(_ id: String) -> InabaHost {
-        InabaHost(id: id, client: client(hostURL(id)))
+        InabaHost(id: id, client: client(directURL(id) ?? hostURL(id)))
+    }
+
+    /// Where libinaba's proxy serves the host (internal/peerlink): it takes the direct connection when there is one
+    /// and the relay otherwise, the call the same either way. nil where libinaba is not, as on Apple Watch.
+    func directURL(_ id: String) -> URL? {
+        #if canImport(LibinabaYoke)
+        guard let base = try? libinaba(Data(server.absoluteString.utf8), inaba_peer_base) else { return nil }
+        return URL(string: String(decoding: base, as: UTF8.self))?.appending(path: "hosts").appending(path: id)
+        #else
+        return nil
+        #endif
+    }
+
+    /// Whether calls to the host go straight to it now, rather than through the server.
+    public func isDirect(_ host: String) -> Bool {
+        #if canImport(LibinabaYoke)
+        Array(host.utf8).withUnsafeBufferPointer { inaba_peer_direct($0.baseAddress, $0.count) } == 1
+        #else
+        false
+        #endif
+    }
+
+    /// Drops the direct connections, so calls go through the server at once while they are made again: for coming
+    /// back from the background, when one may be gone without having said so.
+    public static func resetDirect() {
+        #if canImport(LibinabaYoke)
+        inaba_peer_reset()
+        #endif
     }
 
     /// Where the server relays a host's services.
