@@ -1,7 +1,10 @@
 import Foundation
 import InabaProto
+#if canImport(LibinabaYoke)
 import LibinabaYoke
+#endif
 
+#if canImport(LibinabaYoke)
 /// A password as the server takes it, by its own rule (libinaba), so a short one is caught before it is sent.
 public enum Password {
     /// The fewest characters it has.
@@ -12,6 +15,7 @@ public enum Password {
         (try? libinaba(Data(password.utf8), inaba_password_check)) != nil
     }
 }
+#endif
 
 /// The language new threads' agents talk in, as the web UI's settings choose it.
 public enum AgentLanguage {
@@ -41,6 +45,7 @@ public func browserName(_ agent: String) -> String {
     return name.isEmpty ? (agent.isEmpty ? "—" : agent) : name
 }
 
+#if canImport(LibinabaYoke)
 /// The events a notification channel can hear, as the server names them.
 public enum ChannelEvents {
     /// From the server's own list (libinaba), in the order they are offered.
@@ -56,3 +61,4 @@ public enum ChannelEvents {
         wire.isEmpty ? Set(all) : Set(wire)
     }
 }
+#endif

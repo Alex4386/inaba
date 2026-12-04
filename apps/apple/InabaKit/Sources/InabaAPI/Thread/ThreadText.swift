@@ -1,6 +1,8 @@
 import Foundation
 import InabaProto
+#if canImport(LibinabaYoke)
 import LibinabaYoke
+#endif
 
 /// What the thread view does with text: quoting, plans, finding (web/src/lib/thread-text.ts).
 public enum ThreadText {
@@ -53,6 +55,7 @@ public enum ComposerInput {
     /// Past this the length is shown, so a paste that went wrong is noticed before it is sent.
     public static let warnPromptChars = 50_000
 
+    #if canImport(LibinabaYoke)
     /// The host's caps on a message's files, from its own Go (libinaba), so the error is shown here and not after the upload.
     static let limits = (try? Inaba_V1_AttachmentLimits(serializedBytes: libinaba(Data()) { _, _, out, n in inaba_attachment_limits(out, n) })) ?? .init()
     public static var maxAttachments: Int { Int(limits.maxCount) }
@@ -71,6 +74,7 @@ public enum ComposerInput {
         let problem = Problem(rawValue: Int(code)) ?? .unspecified
         return problem == .unspecified ? nil : problem
     }
+    #endif
 
     /// The bytes attachments held take toward the total; an uploaded file the host wrote out keeps its size, not its data.
     public static func bytes(_ held: [Inaba_V1_Attachment]) -> Int {

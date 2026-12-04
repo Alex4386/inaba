@@ -1,3 +1,5 @@
+// libinaba is not on watchOS, which Go does not build for: the watch app goes without what calls it.
+#if canImport(LibinabaYoke)
 import Foundation
 import InabaProto
 import LibinabaYoke
@@ -19,3 +21,4 @@ func libinaba(_ input: some DataProtocol, _ routine: (UnsafePointer<UInt8>?, Int
     guard code == 0 else { throw LibinabaError(message: (try? Inaba_V1_EmbedError(serializedBytes: answer))?.message ?? "") }
     return answer
 }
+#endif

@@ -12,7 +12,8 @@ let yokeArchive = URL(fileURLWithPath: #filePath).appending(path: "../../../../b
 let package = Package(
     name: "InabaKit",
     // macOS: the Makefile's MACOS_MIN, as InabaClient is built for. iOS and Mac Catalyst: InabaYoke's deployment target.
-    platforms: [.macOS(.v15), .iOS(.v18), .macCatalyst(.v18)],
+    // watchOS: InabaYokeWatch's, the one paired with iOS 18.
+    platforms: [.macOS(.v15), .iOS(.v18), .macCatalyst(.v18), .watchOS(.v11)],
     products: [
         .library(name: "InabaProto", targets: ["InabaProto"]),
         .library(name: "InabaAPI", targets: ["InabaAPI"]),
@@ -31,7 +32,8 @@ let package = Package(
         // Every message of proto/inaba, generated: the one Swift copy of them.
         .target(name: "InabaProto", dependencies: [.product(name: "SwiftProtobuf", package: "swift-protobuf")]),
         // The Connect clients, generated, and Inaba: a server's and its hosts' services, signed in.
-        .target(name: "InabaAPI", dependencies: ["InabaProto", "LibinabaYoke", .product(name: "Connect", package: "connect-swift")]),
+        // Without libinaba on watchOS, which Go does not build for: the watch app goes without what calls it.
+        .target(name: "InabaAPI", dependencies: ["InabaProto", .target(name: "LibinabaYoke", condition: .when(platforms: [.macOS, .iOS, .macCatalyst])), .product(name: "Connect", package: "connect-swift")]),
         // SwiftUI views drawn the same in both apps.
         .target(name: "InabaUI"),
         // libinaba's C API (Sources/InabaBridge/module.modulemap); macOS only, after `make libinaba`.

@@ -1,0 +1,110 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.74000,0.44000,1.00000,1.00000",
+      "display-p3:0.42000,0.18000,0.82000,1.00000"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:1.00000,0.93000,0.97000,1.00000",
+              "display-p3:0.90000,0.84000,1.00000,1.00000"
+            ]
+          },
+          "image-name" : "head.svg",
+          "name" : "head",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -112.7421875
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:1.00000,0.93000,0.97000,1.00000",
+              "display-p3:0.90000,0.84000,1.00000,1.00000"
+            ]
+          },
+          "image-name" : "ears.svg",
+          "name" : "ears",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -112.7421875
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:1.00000,0.95000,1.00000,1.00000",
+              "display-p3:0.90000,0.84000,1.00000,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.5,
+                "y" : 0
+              },
+              "stop" : {
+                "x" : 0.5,
+                "y" : 0.7524482834507042
+              }
+            }
+          },
+          "image-name" : "yoke.svg",
+          "name" : "yoke",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -340,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

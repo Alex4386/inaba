@@ -3,7 +3,9 @@ import CryptoKit
 import Foundation
 import Security
 import InabaProto
+#if canImport(LibinabaYoke)
 import LibinabaYoke
+#endif
 
 /// An inaba server, as one user: its own services, and any host's through the server's relay at
 /// /hosts/{id}, as the web UI reaches them. Signed in by an API token sent as a Bearer token.
@@ -36,10 +38,12 @@ public struct Inaba: Sendable {
 
     /// The server's address from what was typed or pasted, as the CLI and the Mac app sign in with it
     /// (libinaba's inaba_server_url): a page's whole address works. nil when it is not an http(s) address.
+    #if canImport(LibinabaYoke)
     public static func serverURL(_ typed: String) -> URL? {
         guard let s = try? libinaba(Data(typed.utf8), inaba_server_url) else { return nil }
         return URL(string: String(decoding: s, as: UTF8.self))
     }
+    #endif
 
     /// Revokes the token signing in made, if it did; the caller forgets it either way.
     public func revoke() async {

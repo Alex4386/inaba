@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(LibinabaYoke)
 import LibinabaYoke
+#endif
 import Security
 
 /// The text forms host settings are edited in, and the links that lead to hosts, as the web UI reads them.
@@ -40,10 +42,12 @@ public enum HostAdmin {
         flags.map { "--\($0)" }.joined(separator: "\n")
     }
 
+    #if canImport(LibinabaYoke)
     /// Whether id can name an agent, by the host's own rule (libinaba), so Add is off for one the host would refuse.
     public static func validProviderID(_ id: String) -> Bool {
         (try? libinaba(Data(id.utf8), inaba_provider_id_check)) != nil
     }
+    #endif
 
     /// The code `inaba login` shows, as BCDF-GHJK, from what was typed; nil until it has its eight letters.
     public static func deviceCode(_ typed: String) -> String? {
