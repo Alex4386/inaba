@@ -100,8 +100,9 @@ private struct ImportMcpServers: View {
     @Environment(\.dismiss) private var dismiss
     let have: [Inaba_V1_McpServer]
     let projects: [Inaba_V1_Project]
-    @State private var found: [Inaba_V1_ImportableMcpServer]?
+    @State private var agents: [String]?
     @State private var agent = ""
+    @State private var found: [Inaba_V1_ImportableMcpServer]?
     @State private var picked: [Int] = []
     @State private var busy = false
     @State private var error = ""
@@ -109,17 +110,26 @@ private struct ImportMcpServers: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                if !agents.isEmpty {
-                    Picker("Agent", selection: $agent) {
-                        ForEach(agents, id: \.self) { Text(verbatim: $0).tag($0) }
+                Section {
+                    if let agents {
+                        Picker("Agent", selection: $agent) {
+                            Text("Choose an Agent").tag("")
+                            ForEach(agents, id: \.self) { Text(verbatim: $0).tag($0) }
+                        }
+                        .disabled(busy)
+                    } else {
+                        ProgressView()
                     }
-                    .onChange(of: agent) { picked = [] }
-                    .disabled(busy)
+                } header: {
+                    Text("Import MCP Servers")
+                } footer: {
+                    Text("MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.")
                 }
+                if !agent.isEmpty {
                 Section {
                     if let found {
-                        if found.isEmpty { Text("None of the other agents on this host has an MCP server inaba can add.").foregroundStyle(.secondary) }
-                        ForEach(Array(found.enumerated()).filter { $0.element.sources.contains(agent) }, id: \.offset) { i, f in
+                        if found.isEmpty { Text("\(agent) has no MCP server inaba can add.").foregroundStyle(.secondary) }
+                        ForEach(Array(found.enumerated()), id: \.offset) { i, f in
                             Toggle(isOn: Binding(get: { picked.contains(i) }, set: { on in
                                 if on { picked.append(i) } else { picked.removeAll { $0 == i } }
                             })) {
@@ -134,10 +144,7 @@ private struct ImportMcpServers: View {
                     } else {
                         ProgressView()
                     }
-                } header: {
-                    Text("Import MCP Servers")
-                } footer: {
-                    Text("MCP servers set up in other agents on this host: Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex and Windsurf, and in its projects' folders. Each is added as it is, with its environment and headers.")
+                }
                 }
                 if !error.isEmpty {
                     Section { Text(error).foregroundStyle(.red).textSelection(.enabled) }
@@ -155,19 +162,19 @@ private struct ImportMcpServers: View {
             .padding(16)
         }
         .frame(width: 560, height: 560)
-        .task {
+        // Nothing is read until an agent is chosen: first only which agents there are.
+        .task(id: agent) {
+            (found, picked, error) = (nil, [], "")
+            var req = Inaba_V1_ListImportableMcpServersRequest()
+            req.agent = agent
             do {
-                found = try await host.rpc("/inaba.v1.McpService/ListImportableMcpServers", Inaba_V1_ListImportableMcpServersRequest(), as: Inaba_V1_ListImportableMcpServersResponse.self).servers
-                agent = agents.first ?? ""
+                let r = try await host.rpc("/inaba.v1.McpService/ListImportableMcpServers", req, as: Inaba_V1_ListImportableMcpServersResponse.self)
+                if agent.isEmpty { agents = r.agents } else { found = r.servers }
             } catch {
-                (found, self.error) = ([], error.localizedDescription)
+                if agent.isEmpty { agents = [] } else { found = [] }
+                self.error = error.localizedDescription
             }
         }
-    }
-
-    /// The agents found with servers, in the order the host reads them.
-    private var agents: [String] {
-        (found ?? []).flatMap(\.sources).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     /// A name the host has, or one of the same name picked already, cannot be added again.

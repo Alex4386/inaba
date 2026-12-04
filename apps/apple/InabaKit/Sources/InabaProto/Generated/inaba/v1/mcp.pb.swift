@@ -113,6 +113,9 @@ public struct Inaba_V1_ListImportableMcpServersRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// The agent whose settings are read, one of the response's agents; empty to read none.
+  public var agent: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -124,6 +127,9 @@ public struct Inaba_V1_ListImportableMcpServersResponse: Sendable {
   // methods supported on all messages.
 
   public var servers: [Inaba_V1_ImportableMcpServer] = []
+
+  /// Every agent whose settings can be read, as "Claude Code".
+  public var agents: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -344,18 +350,29 @@ extension Inaba_V1_DeleteMcpServerResponse: SwiftProtobuf.Message, SwiftProtobuf
 
 extension Inaba_V1_ListImportableMcpServersRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListImportableMcpServersRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}agent\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.agent) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.agent.isEmpty {
+      try visitor.visitSingularStringField(value: self.agent, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListImportableMcpServersRequest, rhs: Inaba_V1_ListImportableMcpServersRequest) -> Bool {
+    if lhs.agent != rhs.agent {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -363,7 +380,7 @@ extension Inaba_V1_ListImportableMcpServersRequest: SwiftProtobuf.Message, Swift
 
 extension Inaba_V1_ListImportableMcpServersResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListImportableMcpServersResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}servers\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}servers\0\u{1}agents\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -372,6 +389,7 @@ extension Inaba_V1_ListImportableMcpServersResponse: SwiftProtobuf.Message, Swif
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.servers) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.agents) }()
       default: break
       }
     }
@@ -381,11 +399,15 @@ extension Inaba_V1_ListImportableMcpServersResponse: SwiftProtobuf.Message, Swif
     if !self.servers.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.servers, fieldNumber: 1)
     }
+    if !self.agents.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.agents, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListImportableMcpServersResponse, rhs: Inaba_V1_ListImportableMcpServersResponse) -> Bool {
     if lhs.servers != rhs.servers {return false}
+    if lhs.agents != rhs.agents {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

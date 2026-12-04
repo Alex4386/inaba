@@ -10,6 +10,7 @@ export function Picker<T extends string>({
   size,
   className,
   disabled,
+  placeholder,
 }: {
   disabled?: boolean;
   value: T;
@@ -20,6 +21,8 @@ export function Picker<T extends string>({
   label: string;
   size?: "sm" | "default";
   className?: string;
+  /** Shown while nothing is chosen. */
+  placeholder?: string;
 }) {
   return (
     <Select items={options} value={value} disabled={disabled} onValueChange={(next) => next && onChange(next as T)}>
@@ -27,11 +30,13 @@ export function Picker<T extends string>({
         <SelectValue>
           {(chosen: T) => {
             const option = options.find((o) => o.value === chosen);
-            return option && (
+            return option ? (
               <>
                 {option.icon}
                 {option.label}
               </>
+            ) : (
+              placeholder
             );
           }}
         </SelectValue>

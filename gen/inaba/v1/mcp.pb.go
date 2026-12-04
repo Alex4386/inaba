@@ -308,7 +308,9 @@ func (*DeleteMcpServerResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListImportableMcpServersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent whose settings are read, one of the response's agents; empty to read none.
+	Agent         string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -343,9 +345,18 @@ func (*ListImportableMcpServersRequest) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{5}
 }
 
+func (x *ListImportableMcpServersRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
 type ListImportableMcpServersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Servers       []*ImportableMcpServer `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Servers []*ImportableMcpServer `protobuf:"bytes,1,rep,name=servers,proto3" json:"servers,omitempty"`
+	// Every agent whose settings can be read, as "Claude Code".
+	Agents        []string `protobuf:"bytes,2,rep,name=agents,proto3" json:"agents,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,6 +394,13 @@ func (*ListImportableMcpServersResponse) Descriptor() ([]byte, []int) {
 func (x *ListImportableMcpServersResponse) GetServers() []*ImportableMcpServer {
 	if x != nil {
 		return x.Servers
+	}
+	return nil
+}
+
+func (x *ListImportableMcpServersResponse) GetAgents() []string {
+	if x != nil {
+		return x.Agents
 	}
 	return nil
 }
@@ -483,10 +501,12 @@ const file_inaba_v1_mcp_proto_rawDesc = "" +
 	"\aservers\x18\x01 \x03(\v2\x13.inaba.v1.McpServerR\aservers\"(\n" +
 	"\x16DeleteMcpServerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteMcpServerResponse\"!\n" +
-	"\x1fListImportableMcpServersRequest\"[\n" +
+	"\x17DeleteMcpServerResponse\"7\n" +
+	"\x1fListImportableMcpServersRequest\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\"s\n" +
 	" ListImportableMcpServersResponse\x127\n" +
-	"\aservers\x18\x01 \x03(\v2\x1d.inaba.v1.ImportableMcpServerR\aservers\"r\n" +
+	"\aservers\x18\x01 \x03(\v2\x1d.inaba.v1.ImportableMcpServerR\aservers\x12\x16\n" +
+	"\x06agents\x18\x02 \x03(\tR\x06agents\"r\n" +
 	"\x13ImportableMcpServer\x12\x18\n" +
 	"\asources\x18\x01 \x03(\tR\asources\x12\x14\n" +
 	"\x05paths\x18\x02 \x03(\tR\x05paths\x12+\n" +

@@ -33,7 +33,8 @@ service McpService {
   }
   // The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
   // Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
-  // a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+  // a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
+  // one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
   rpc ListImportableMcpServers(ListImportableMcpServersRequest) returns (ListImportableMcpServersResponse) {
     option (google.api.http) = {get: "/v1/mcp-servers/importable"};
   }
@@ -66,9 +67,14 @@ message DeleteMcpServerRequest {
 }
 message DeleteMcpServerResponse {}
 
-message ListImportableMcpServersRequest {}
+message ListImportableMcpServersRequest {
+  // The agent whose settings are read, one of the response's agents; empty to read none.
+  string agent = 1;
+}
 message ListImportableMcpServersResponse {
   repeated ImportableMcpServer servers = 1;
+  // Every agent whose settings can be read, as "Claude Code".
+  repeated string agents = 2;
 }
 // An MCP server found in another agent's settings.
 message ImportableMcpServer {

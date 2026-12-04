@@ -31223,34 +31223,6 @@
         }
       }
     },
-    "None of the other agents on this host has an MCP server inaba can add.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このホストの他のエージェントには、inabaが追加できるMCPサーバがありません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 호스트의 다른 에이전트에 inaba가 추가할 수 있는 MCP 서버가 없습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此主机上的其他智能体没有 inaba 可添加的 MCP 服务器。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此主機上的其他代理程式沒有 inaba 可加入的 MCP 伺服器。"
-          }
-        }
-      }
-    },
     "Import MCP Servers": {
       "localizations": {
         "ja": {
@@ -31307,30 +31279,86 @@
         }
       }
     },
-    "MCP servers set up in other agents on this host: Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex and Windsurf, and in its projects' folders. Each is added as it is, with its environment and headers.": {
+    "Choose an Agent": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このホストの他のエージェント（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）とプロジェクトのフォルダに設定されたMCPサーバです。環境変数とヘッダもそのまま追加されます。"
+            "value": "エージェントを選択"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 호스트의 다른 에이전트(Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex, Windsurf)와 프로젝트 폴더에 설정된 MCP 서버입니다. 환경 변수와 헤더까지 그대로 추가됩니다."
+            "value": "에이전트 선택"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此主机上其他智能体（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）及其项目文件夹中设置的 MCP 服务器。将连同环境变量和标头原样添加。"
+            "value": "选择智能体"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此主機上其他代理程式（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）及其專案資料夾中設定的 MCP 伺服器。會連同環境變數與標頭原樣加入。"
+            "value": "選擇代理程式"
+          }
+        }
+      }
+    },
+    "%@ has no MCP server inaba can add.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@には、inabaが追加できるMCPサーバがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에는 inaba가 추가할 수 있는 MCP 서버가 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 没有 inaba 可添加的 MCP 服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 沒有 inaba 可加入的 MCP 伺服器。"
+          }
+        }
+      }
+    },
+    "MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このホストの他のエージェントに設定されたMCPサーバを、そのエージェント自身の設定とこのホストのプロジェクトのフォルダから読み込みます。エージェントを選んでから、サーバを選んでください。環境変数とヘッダもそのまま追加されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 호스트의 다른 에이전트에 설정된 MCP 서버를, 그 에이전트 자체 설정과 이 호스트의 프로젝트 폴더에서 가져옵니다. 에이전트를 고른 뒤 서버를 고르세요. 환경 변수와 헤더까지 그대로 추가됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从此主机上另一个智能体自身的设置及此主机的项目文件夹中读取其 MCP 服务器：先选择智能体，再选择服务器。将连同环境变量和标头原样添加。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從此主機上另一個代理程式本身的設定及此主機的專案資料夾中讀取其 MCP 伺服器：先選擇代理程式，再選擇伺服器。會連同環境變數與標頭原樣加入。"
           }
         }
       }

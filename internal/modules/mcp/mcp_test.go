@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -191,18 +192,33 @@ func TestServersAreFoundInOtherAgentsSettings(t *testing.T) {
 	if _, err := s.ListImportableMcpServers(context.Background(), &inabav1.ListImportableMcpServersRequest{}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("without the host settings permission: %v", err)
 	}
+	// Without an agent, nothing is read: only the agents are listed.
 	res, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{})
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(res.Servers) != 0 || !slices.Equal(res.Agents, agents) {
+		t.Fatalf("without an agent: %v %v", res, err)
+	}
+	if _, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{Agent: "Nope"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("an unknown agent: %v", err)
 	}
 	got := map[string]*inabav1.ImportableMcpServer{}
-	for _, f := range res.Servers {
-		got[f.Server.Name] = f
+	count := map[string]int{}
+	for _, a := range agents {
+		res, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{Agent: a})
+		if err != nil {
+			t.Fatal(err)
+		}
+		count[a] = len(res.Servers)
+		for _, f := range res.Servers {
+			if !slices.Equal(f.Sources, []string{a}) {
+				t.Fatalf("%s gave %v", a, f)
+			}
+			got[f.Server.Name] = f
+		}
 	}
-	if len(got) != len(res.Servers) || len(got) != 7 {
-		t.Fatalf("found %v", res.Servers)
+	if want := map[string]int{"Claude Code": 4, "Claude Desktop": 0, "Cursor": 1, "Gemini CLI": 1, "VS Code": 1, "Codex": 1, "Windsurf": 0}; !maps.Equal(count, want) {
+		t.Fatalf("found per agent %v", count)
 	}
-	if fs := got["fs"]; !slices.Equal(fs.Sources, []string{"Claude Code", "Cursor"}) || fs.Server.Command != "npx" || fs.Server.Env["K"] != "v" || !fs.Server.Enabled || len(fs.Server.ProjectIds) != 0 {
+	if fs := got["fs"]; fs.Server.Command != "npx" || fs.Server.Env["K"] != "v" || !fs.Server.Enabled || len(fs.Server.ProjectIds) != 0 {
 		t.Fatalf("fs %v", fs)
 	}
 	if w := got["web"].Server; w.Url != "https://mcp.example/mcp" || w.Headers["Authorization"] != "Bearer x" {

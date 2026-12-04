@@ -85,7 +85,8 @@ type McpServiceClient interface {
 	DeleteMcpServer(context.Context, *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error)
 	// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
 	// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
-	// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+	// a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
+	// one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 }
 
@@ -103,7 +104,8 @@ type McpServiceHandler interface {
 	DeleteMcpServer(context.Context, *v1.DeleteMcpServerRequest) (*v1.DeleteMcpServerResponse, error)
 	// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
 	// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
-	// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+	// a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
+	// one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 }
 

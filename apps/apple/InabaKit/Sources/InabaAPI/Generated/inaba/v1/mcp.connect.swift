@@ -31,7 +31,8 @@ public protocol Inaba_V1_McpServiceClientInterface: Sendable {
 
     /// The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
     /// Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
-    /// a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+    /// a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
+    /// one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
     @available(iOS 13, *)
     func `listImportableMcpServers`(request: Inaba_V1_ListImportableMcpServersRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListImportableMcpServersResponse>
 }

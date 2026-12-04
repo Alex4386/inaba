@@ -1649,8 +1649,21 @@ paths:
             description: |-
                 The MCP servers other agents on the host are set up with (Claude Code, Claude Desktop, Cursor,
                  Gemini CLI, VS Code, Codex, Windsurf), in their own settings and in the host's projects', for
-                 a person to pick some to add with CreateMcpServer. Those inaba cannot give agents (SSE) are left out.
+                 a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
+                 one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
             operationId: McpService_ListImportableMcpServers
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: agent
+                  in: query
+                  description: The agent whose settings are read, one of the response's agents; empty to read none.
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -1664,13 +1677,6 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
-            parameters:
-                - name: host_id
-                  in: path
-                  required: true
-                  description: The id of the host, from GET /v1/hosts.
-                  schema:
-                    type: string
     /v1/hosts/{host_id}/mcp-servers/{id}:
         put:
             tags:
@@ -7751,6 +7757,11 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ImportableMcpServer'
+                agents:
+                    type: array
+                    items:
+                        type: string
+                    description: Every agent whose settings can be read, as "Claude Code".
         ListMcpServersResponse:
             type: object
             properties:

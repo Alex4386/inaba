@@ -139,24 +139,26 @@ private struct ImportMcpServersView: View {
     let host: Inaba_V1_Host
     let have: [Inaba_V1_McpServer]
     let projects: [Inaba_V1_Project]
+    @State private var agents: [String]?
+    @State private var agent = ""
     @State private var found: [Inaba_V1_ImportableMcpServer]?
     @State private var error = ""
-    @State private var agent = ""
     @State private var picked: [Int] = []
     @State private var busy = false
     @State private var problem: String?
 
     var body: some View {
         List {
-            if !agents.isEmpty {
+            Section {
                 Picker("Agent", selection: $agent) {
-                    ForEach(agents, id: \.self) { Text(verbatim: $0).tag($0) }
+                    Text("Choose an Agent").tag("")
+                    ForEach(agents ?? [], id: \.self) { Text(verbatim: $0).tag($0) }
                 }
-                .onChange(of: agent) { picked = [] }
                 .disabled(busy)
             }
             Section {
-                ForEach(Array((found ?? []).enumerated()).filter { $0.element.sources.contains(agent) }, id: \.offset) { i, f in
+                if !agent.isEmpty, found == nil { ProgressView() }
+                ForEach(Array((found ?? []).enumerated()), id: \.offset) { i, f in
                     let m = f.server
                     Button {
                         if let at = picked.firstIndex(of: i) { picked.remove(at: at) } else { picked.append(i) }
@@ -176,16 +178,16 @@ private struct ImportMcpServersView: View {
                     .accessibilityAddTraits(picked.contains(i) ? .isSelected : [])
                 }
             } footer: {
-                Text("MCP servers set up in other agents on this host: Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex and Windsurf, and in its projects' folders. Each is added as it is, with its environment and headers.")
+                Text("MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.")
             }
         }
         .overlay {
             if found?.isEmpty == true {
                 ContentUnavailableView("No MCP Servers to Import", systemImage: "server.rack",
-                                       description: Text("None of the other agents on this host has an MCP server inaba can add."))
+                                       description: Text("\(agent) has no MCP server inaba can add."))
             }
         }
-        .loading(found, error: error) { await load() }
+        .loading(agents, error: error) { await load() }
         .navigationTitle("Import MCP Servers")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -195,13 +197,8 @@ private struct ImportMcpServersView: View {
                 }
             }
         }
-        .task { await load() }
+        .task(id: agent) { await load() }
         .problemAlert($problem)
-    }
-
-    /// The agents found with servers, in the order the host reads them.
-    private var agents: [String] {
-        (found ?? []).flatMap(\.sources).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     /// A name the host has, or one of the same name picked already, cannot be added again.
@@ -218,13 +215,17 @@ private struct ImportMcpServersView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Nothing is read until an agent is chosen: first only which agents there are, then the chosen one's servers.
     private func load() async {
         guard let inaba = session.inaba else { return }
-        switch await inaba.host(host.id).mcp.listImportableMcpServers(request: Inaba_V1_ListImportableMcpServersRequest()).result {
+        (found, picked) = (nil, [])
+        var req = Inaba_V1_ListImportableMcpServersRequest()
+        req.agent = agent
+        switch await inaba.host(host.id).mcp.listImportableMcpServers(request: req).result {
         case .success(let r):
-            (found, error) = (r.servers, "")
-            agent = agents.first ?? ""
-        case .failure(let e): error = Problem.describe(e)
+            if agent.isEmpty { (agents, error) = (r.agents, "") } else { found = r.servers }
+        case .failure(let e):
+            if agent.isEmpty { error = Problem.describe(e) } else { (found, problem) = ([], Problem.describe(e)) }
         }
     }
 

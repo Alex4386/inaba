@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect/v2"
 	"github.com/pelletier/go-toml/v2"
 	"google.golang.org/protobuf/proto"
 
@@ -82,12 +83,18 @@ func readJSON(path, key string) map[string]foreign {
 	return out
 }
 
-// importable is every MCP server the host's other agents are set up with: the user's own, then each
-// project's, those of a project for that project.
-func importable(projects []*inabav1.Project) []*inabav1.ImportableMcpServer {
+// agents are the agents whose settings can be read, in the order they are listed.
+var agents = []string{"Claude Code", "Claude Desktop", "Cursor", "Gemini CLI", "VS Code", "Codex", "Windsurf"}
+
+// importable is every MCP server one of the host's other agents is set up with: the user's own,
+// then each project's, those of a project for that project. Only that agent's files are read.
+func importable(agent string, projects []*inabav1.Project) []*inabav1.ImportableMcpServer {
 	home, config := dirs()
 	var files []found
 	add := func(source, path, project, key string, sseURL bool) {
+		if source != agent {
+			return
+		}
 		if s := readJSON(path, key); len(s) > 0 {
 			files = append(files, found{source: source, path: path, project: project, servers: s, sseURL: sseURL})
 		}
@@ -99,12 +106,13 @@ func importable(projects []*inabav1.Project) []*inabav1.ImportableMcpServer {
 	add("Gemini CLI", filepath.Join(home, ".gemini", "settings.json"), "", "mcpServers", true)
 	add("VS Code", filepath.Join(config, "Code", "User", "mcp.json"), "", "servers", false)
 	add("Windsurf", filepath.Join(home, ".codeium", "windsurf", "mcp_config.json"), "", "mcpServers", false)
-	if b, err := os.ReadFile(filepath.Join(home, ".codex", "config.toml")); err == nil {
+	codex := filepath.Join(home, ".codex", "config.toml")
+	if agent == "Codex" {
 		var doc struct {
 			Servers map[string]foreign `toml:"mcp_servers"`
 		}
-		if toml.Unmarshal(b, &doc) == nil && len(doc.Servers) > 0 {
-			files = append(files, found{source: "Codex", path: filepath.Join(home, ".codex", "config.toml"), servers: doc.Servers})
+		if b, err := os.ReadFile(codex); err == nil && toml.Unmarshal(b, &doc) == nil && len(doc.Servers) > 0 {
+			files = append(files, found{source: "Codex", path: codex, servers: doc.Servers})
 		}
 	}
 	// Claude Code keeps a folder's own servers in ~/.claude.json too, under the folder.
@@ -113,8 +121,10 @@ func importable(projects []*inabav1.Project) []*inabav1.ImportableMcpServer {
 			Servers map[string]foreign `json:"mcpServers"`
 		} `json:"projects"`
 	}
-	if b, err := os.ReadFile(claude); err == nil {
-		_ = json.Unmarshal(b, &perFolder)
+	if agent == "Claude Code" {
+		if b, err := os.ReadFile(claude); err == nil {
+			_ = json.Unmarshal(b, &perFolder)
+		}
 	}
 	for _, p := range projects {
 		if s := perFolder.Projects[p.Cwd].Servers; len(s) > 0 {
@@ -156,9 +166,16 @@ func importable(projects []*inabav1.Project) []*inabav1.ImportableMcpServer {
 	return out
 }
 
-func (s *service) ListImportableMcpServers(ctx context.Context, _ *inabav1.ListImportableMcpServersRequest) (*inabav1.ListImportableMcpServersResponse, error) {
+func (s *service) ListImportableMcpServers(ctx context.Context, req *inabav1.ListImportableMcpServersRequest) (*inabav1.ListImportableMcpServersResponse, error) {
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
+	}
+	res := &inabav1.ListImportableMcpServersResponse{Agents: agents}
+	if req.Agent == "" {
+		return res, nil
+	}
+	if !slices.Contains(agents, req.Agent) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "no agent "+req.Agent+" to import from")
 	}
 	var projects []*inabav1.Project
 	if s.threads != nil {
@@ -168,5 +185,6 @@ func (s *service) ListImportableMcpServers(ctx context.Context, _ *inabav1.ListI
 	}
 	// A folder's own settings are read only from the host's projects' folders.
 	projects = slices.DeleteFunc(projects, func(p *inabav1.Project) bool { return strings.TrimSpace(p.Cwd) == "" })
-	return &inabav1.ListImportableMcpServersResponse{Servers: importable(projects)}, nil
+	res.Servers = importable(req.Agent, projects)
+	return res, nil
 }
