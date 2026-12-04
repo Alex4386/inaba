@@ -241,13 +241,15 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("GET /install.sh", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = io.WriteString(w, installScript(s.address(r), channel))
+		addr, guessed := s.address(r)
+		_, _ = io.WriteString(w, installScript(addr, channel, guessed))
 	})
 	// irm <server>/install.ps1 | iex: the same for Windows.
 	mux.HandleFunc("GET /install.ps1", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = io.WriteString(w, installPowerShell(s.address(r), channel))
+		addr, guessed := s.address(r)
+		_, _ = io.WriteString(w, installPowerShell(addr, channel, guessed))
 	})
 	mux.HandleFunc("GET /openapi.yaml", serveYAML(openapi.Document))
 	mux.Handle("GET /docs", http.RedirectHandler("/ui/docs.html", http.StatusFound))
@@ -991,26 +993,29 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 
 // address is the server's address: its public URL, or else the one r reached it at, its scheme and host as a
 // trusted proxy says them in X-Forwarded-Proto and X-Forwarded-Host. "" for a host that is not a plain name.
-func (s *Server) address(r *http.Request) string {
+// guessed says the http in it is a guess: plain http, with no trusted proxy saying how the request came, as
+// when a proxy in front ends TLS without being trusted, so the script tries https itself.
+func (s *Server) address(r *http.Request) (addr string, guessed bool) {
 	if s.cfg.PublicURL != "" {
-		return s.link("")
+		return s.link(""), false
 	}
 	scheme, host := "http", r.Host
+	guessed = r.TLS == nil
 	if r.TLS != nil {
 		scheme = "https"
 	}
 	if s.trusted(parseIP(r.RemoteAddr)) {
 		if p := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); p == "http" || p == "https" {
-			scheme = p
+			scheme, guessed = p, false
 		}
 		if h := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); h != "" {
 			host = h
 		}
 	}
 	if !requestHost.MatchString(host) {
-		return ""
+		return "", false
 	}
-	return scheme + "://" + host
+	return scheme + "://" + host, guessed
 }
 
 // requestHost is a host as a Host header has it: a name or an IPv4 address, or a bracketed IPv6 one, and a port.
@@ -1019,9 +1024,12 @@ var requestHost = regexp.MustCompile(`^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9
 // installScript is scripts/install.sh with the server's address as the one it signs in to by
 // default, single-quoted for the shell, and a prerelease server's channel as the default, so its
 // hosts get a build that speaks to it while only prereleases exist.
-func installScript(server, channel string) string {
+func installScript(server, channel string, guessedHTTP bool) string {
 	quoted := "'" + strings.ReplaceAll(server, "'", `'\''`) + "'"
 	script := strings.Replace(scripts.Install, "\ndefault_server=''\n", "\ndefault_server="+quoted+"\n", 1)
+	if guessedHTTP {
+		script = strings.Replace(script, "\nguessed_http=''\n", "\nguessed_http=1\n", 1)
+	}
 	if channel == selfupdate.PreRelease {
 		script = strings.Replace(script, "\nchannel=${INABA_CHANNEL:-release}\n", "\nchannel=${INABA_CHANNEL:-pre-release}\n", 1)
 	}
@@ -1030,9 +1038,12 @@ func installScript(server, channel string) string {
 
 // installPowerShell is scripts/install.ps1 filled in as installScript fills install.sh. In a
 // PowerShell single-quoted string a quote is doubled, and the curly single quotes count as quotes too.
-func installPowerShell(server, channel string) string {
+func installPowerShell(server, channel string, guessedHTTP bool) string {
 	quoted := "'" + strings.NewReplacer("'", "''", "\u2018", "\u2018\u2018", "\u2019", "\u2019\u2019", "\u201a", "\u201a\u201a", "\u201b", "\u201b\u201b").Replace(server) + "'"
 	script := strings.Replace(scripts.InstallPS, "\n$defaultServer = ''\n", "\n$defaultServer = "+quoted+"\n", 1)
+	if guessedHTTP {
+		script = strings.Replace(script, "\n$guessedHttp = ''\n", "\n$guessedHttp = '1'\n", 1)
+	}
 	if channel == selfupdate.PreRelease {
 		script = strings.Replace(script, "\n$defaultChannel = 'release'\n", "\n$defaultChannel = 'pre-release'\n", 1)
 	}

@@ -36,7 +36,7 @@ import (
 
 // The script served signs in to the server's own address by default, whatever its characters.
 func TestInstallScriptServer(t *testing.T) {
-	if installScript("", selfupdate.Release) != scripts.Install {
+	if installScript("", selfupdate.Release, false) != scripts.Install {
 		t.Fatal("with no address, the script is served as it is")
 	}
 	sh, err := exec.LookPath("sh")
@@ -44,7 +44,7 @@ func TestInstallScriptServer(t *testing.T) {
 		t.Skip("no sh here")
 	}
 	for _, server := range []string{"https://inaba.example.com", `https://a.example/it's "$(id)"\`} {
-		script := installScript(server, selfupdate.Release)
+		script := installScript(server, selfupdate.Release, false)
 		line := ""
 		for l := range strings.Lines(script) {
 			if strings.HasPrefix(l, "default_server=") {
@@ -59,21 +59,21 @@ func TestInstallScriptServer(t *testing.T) {
 			t.Errorf("%s: the script has %q (%v)", server, out, err)
 		}
 	}
-	if !strings.Contains(installScript("", selfupdate.PreRelease), "\nchannel=${INABA_CHANNEL:-pre-release}\n") {
+	if !strings.Contains(installScript("", selfupdate.PreRelease, false), "\nchannel=${INABA_CHANNEL:-pre-release}\n") {
 		t.Error("a prerelease server's script does not default to prereleases")
 	}
 }
 
 // install.ps1 is filled in the same way, quoted for PowerShell.
 func TestInstallPowerShellServer(t *testing.T) {
-	if installPowerShell("", selfupdate.Release) != scripts.InstallPS {
+	if installPowerShell("", selfupdate.Release, false) != scripts.InstallPS {
 		t.Fatal("with no address, the script is served as it is")
 	}
-	if !strings.Contains(installPowerShell("", selfupdate.PreRelease), "\n$defaultChannel = 'pre-release'\n") {
+	if !strings.Contains(installPowerShell("", selfupdate.PreRelease, false), "\n$defaultChannel = 'pre-release'\n") {
 		t.Error("a prerelease server's script does not default to prereleases")
 	}
 	for _, server := range []string{"https://inaba.example.com", "https://a.example/it's \"$(id)\"\\`’‘"} {
-		script := installPowerShell(server, selfupdate.Release)
+		script := installPowerShell(server, selfupdate.Release, false)
 		line := ""
 		for l := range strings.Lines(script) {
 			if strings.HasPrefix(l, "$defaultServer = ") {
@@ -168,8 +168,8 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	}
 	if res, err := http.Get(srv.URL + "/install.sh"); err != nil || res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/x-shellscript") {
 		t.Fatalf("install.sh: %v %v", res, err)
-	} else if body, _ := io.ReadAll(res.Body); string(body) != installScript(srv.URL, selfupdate.ChannelOf(version.String())) {
-		t.Fatal("install.sh: a server not told its address signs in at the one the script was fetched from")
+	} else if body, _ := io.ReadAll(res.Body); string(body) != installScript(srv.URL, selfupdate.ChannelOf(version.String()), true) {
+		t.Fatal("install.sh: a server not told its address signs in at the one the script was fetched from, its plain http a guess")
 	}
 	// Only a trusted proxy says the scheme and host; anyone else's say is not taken.
 	req, _ := http.NewRequest("GET", srv.URL+"/install.sh", nil)

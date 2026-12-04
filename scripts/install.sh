@@ -16,8 +16,10 @@
 set -eu
 
 repo=Alex4386/inaba
-# inaba-server serves this script with its own address here.
+# inaba-server serves this script with its own address here, and guessed_http=1 when it only guessed the http:
+# fetched over plain http, with no proxy it trusts saying how the browser reached it.
 default_server=''
+guessed_http=''
 server=${INABA_SERVER:-$default_server}
 channel=${INABA_CHANNEL:-release}
 # Asked for by name: no falling back to a prerelease.
@@ -61,8 +63,11 @@ esac
 
 if command -v curl >/dev/null 2>&1; then
 	fetch() { curl -fsSL -A inaba-install -o "$2" "$1"; }
+	# Whether url answers, giving up after a few seconds.
+	answers() { curl -fsS -A inaba-install --max-time 5 -o /dev/null "$1" 2>/dev/null; }
 elif command -v wget >/dev/null 2>&1; then
 	fetch() { wget -q -U inaba-install -O "$2" "$1"; }
+	answers() { wget -q -U inaba-install -T 5 -t 1 -O /dev/null "$1"; }
 else
 	die "needs curl or wget"
 fi
@@ -75,6 +80,20 @@ fi
 with_tty() {
 	if (: </dev/tty) 2>/dev/null; then "$@" </dev/tty; else "$@"; fi
 }
+
+# The server guessed http: if it answers over https too, that is offered instead, yes unless told no.
+# One that does not stays on http.
+if [ -n "$guessed_http" ] && [ "$server" = "$default_server" ] && [ "${server#http://}" != "$server" ]; then
+	secure="https://${server#http://}"
+	if answers "$secure/v1/config"; then
+		answer=y
+		if (: </dev/tty) 2>/dev/null; then
+			printf '%s answers over HTTPS too. Use %s? [Y/n] ' "$server" "$secure" >/dev/tty
+			read -r answer </dev/tty || answer=y
+		fi
+		case $answer in [nN]*) ;; *) server=$secure ;; esac
+	fi
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

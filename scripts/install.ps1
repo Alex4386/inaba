@@ -16,6 +16,8 @@ param([string]$Server = $env:INABA_SERVER, [switch]$PreRelease, [switch]$Release
 # inaba-server serves this script with its own address here, and a prerelease server its channel.
 $defaultServer = ''
 $defaultChannel = 'release'
+# Set when the server only guessed the http: fetched over plain http, with no proxy it trusts saying how.
+$guessedHttp = ''
 
 # In a script block of its own, so under iex its settings do not stay in your session, and an error ends
 # the install, not your PowerShell window.
@@ -32,6 +34,17 @@ $defaultChannel = 'release'
 	function fetch([string]$url, [string]$out) { Invoke-WebRequest -UseBasicParsing -UserAgent inaba-install -Uri $url -OutFile $out }
 
 	if (-not $Server) { $Server = $defaultServer }
+	# The server guessed http: if it answers over https too, that is offered instead, yes unless told no.
+	# One that does not stays on http.
+	if ($guessedHttp -and $Server -eq $defaultServer -and $Server.StartsWith('http://')) {
+		$secure = 'https://' + $Server.Substring(7)
+		$answers = $true
+		try { $null = Invoke-WebRequest -UseBasicParsing -UserAgent inaba-install -Uri "$secure/v1/config" -TimeoutSec 5 } catch { $answers = $false }
+		if ($answers) {
+			$answer = if ([Environment]::UserInteractive) { "$(Read-Host "$Server answers over HTTPS too. Use $secure? [Y/n]")" } else { 'y' }
+			if ($answer -notmatch '^[nN]') { $Server = $secure }
+		}
+	}
 	# Asked for by name: no falling back to a prerelease.
 	$chosen = $PreRelease -or $Release -or [bool]$env:INABA_CHANNEL
 	$channel = if ($PreRelease) { 'pre-release' } elseif ($Release) { 'release' } elseif ($env:INABA_CHANNEL) { $env:INABA_CHANNEL } else { $defaultChannel }
