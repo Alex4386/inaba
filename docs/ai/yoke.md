@@ -64,7 +64,7 @@ without it (`LibinabaYokeExtension.xcframework`), so it carries no WebRTC; the w
 
 ## Apple Watch
 
-`InabaYokeWatch` (`me.alex4386.inaba.yoke.watchkitapp`) is embedded in InabaYoke and installed with it,
+`InabaYokeWatch` (`me.alex4386.inaba.yoke.watch`) is embedded in InabaYoke and installed with it,
 for iOS only (`platformFilter = ios` keeps it out of Mac Catalyst). It runs on its own: the iPhone hands
 it the server and token over WatchConnectivity (`App/WatchLink.swift`), which it keeps in its own
 Keychain and calls the server with directly, the iPhone near or not. Signing out on the iPhone signs it
@@ -97,7 +97,7 @@ What's left, mostly not code:
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
    - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications` and
-     `me.alex4386.inaba.yoke.watchkitapp` registered, and an App
+     `me.alex4386.inaba.yoke.watch` registered, and an App
      Store Connect record for the app
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`
