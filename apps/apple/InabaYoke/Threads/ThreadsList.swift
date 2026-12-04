@@ -170,12 +170,15 @@ struct ThreadsList: View {
                 }
                 ForEach(list, id: \.id) { row($0) }
             } header: {
-                ProjectHeader(project: p, working: list.contains(where: \.isWorking), muted: workspace.snoozes.project(p.id),
-                              people: workspace.people.filter { $0.projectID == p.id && $0.threadID.isEmpty })
-                .contextMenu {
-                    ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
-                                onThreads: { showProjects(p.id) }, onSettings: { projectSettings = p })
+                HStack(spacing: 4) {
+                    ProjectHeader(project: p, working: list.contains(where: \.isWorking), muted: workspace.snoozes.project(p.id),
+                                  people: workspace.people.filter { $0.projectID == p.id && $0.threadID.isEmpty })
+                    // Held down, a collapsible section's header on iPhone gives no menu: so it is a button here too,
+                    // where it can be seen.
+                    Menu { projectMenu(p) } label: { Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+                        .buttonStyle(.borderless)
                 }
+                .contextMenu { projectMenu(p) }
             }
         }
         let known = Set(projects.map(\.id))
@@ -196,6 +199,11 @@ struct ThreadsList: View {
                 }
             }
         }
+    }
+
+    private func projectMenu(_ p: Inaba_V1_Project) -> some View {
+        ProjectMenu(host: host, workspace: workspace, project: p, onNewThread: { composing = Compose(projectID: p.id) },
+                    onThreads: { showProjects(p.id) }, onSettings: { projectSettings = p })
     }
 
     private func row(_ t: Inaba_V1_Thread, project: Bool = false) -> some View {
