@@ -8,39 +8,63 @@ struct WatchThread: Identifiable, Hashable {
     var id: String { host.id + "/" + thread.id }
 }
 
-/// Every online host's threads in one list: those asking for an answer first, then those working, then the
-/// rest, last active first. Read again every few seconds while it is on screen.
+/// An online host and its projects, as the watch lists them.
+struct WatchHost: Hashable {
+    let host: Inaba_V1_Host
+    let projects: [Inaba_V1_Project]
+}
+
+/// A host's project in the list, or its threads in none ("" for the project).
+private struct ProjectRoute: Hashable {
+    let host: String
+    let project: String
+}
+
+/// The online hosts' threads on two pages: Recent, every host's in one list, those asking for an answer first,
+/// then those working, then the rest, last active first; and All, by host, then project, as the iPhone lists
+/// them. Read again every few seconds while it is on screen.
 struct ThreadsView: View {
     @Environment(WatchSession.self) private var session
     let inaba: Inaba
     @State private var threads: [WatchThread]?
+    @State private var hosts: [WatchHost] = []
     @State private var error = ""
-    @State private var path: [WatchThread] = []
+    @State private var path = NavigationPath()
 
     /// How many of the quiet ones are listed: the watch is for what is going on now.
     private static let recent = 20
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                let all = threads ?? []
-                let asks = all.filter { $0.thread.status == .waiting }
-                let working = all.filter { $0.thread.status != .waiting && $0.thread.isWorking }
-                let rest = all.filter { $0.thread.status != .waiting && !$0.thread.isWorking }.prefix(Self.recent)
-                section("Needs you", asks)
-                section("Working", working)
-                section("Recent", Array(rest))
-            }
-            .overlay {
-                if threads == nil {
-                    if error.isEmpty { ProgressView() } else { Text(error).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-                } else if threads?.isEmpty == true {
-                    ContentUnavailableView("No Threads", systemImage: "text.bubble")
+            TabView {
+                List {
+                    let all = threads ?? []
+                    let asks = all.filter { $0.thread.status == .waiting }
+                    let working = all.filter { $0.thread.status != .waiting && $0.thread.isWorking }
+                    let rest = all.filter { $0.thread.status != .waiting && !$0.thread.isWorking }.prefix(Self.recent)
+                    section("Needs you", asks)
+                    section("Working", working)
+                    section(asks.isEmpty && working.isEmpty ? nil : "Earlier", Array(rest))
                 }
+                .overlay { loading(empty: threads?.isEmpty == true) }
+                .navigationTitle("Recent")
+
+                List(hosts, id: \.host.id) { h in
+                    NavigationLink(value: h) { HostRow(host: h.host, threads: threads(of: h.host.id)) }
+                }
+                .overlay { loading(empty: threads != nil && hosts.isEmpty) }
+                .navigationTitle("All")
             }
-            .navigationTitle(Text(verbatim: "Inaba Yoke"))
+            .tabViewStyle(.verticalPage)
             .navigationDestination(for: WatchThread.self) { t in
                 ThreadScreen(inaba: inaba, item: t)
+            }
+            .navigationDestination(for: WatchHost.self) { h in
+                // As last read, not as when it was opened.
+                hostScreen(hosts.first { $0.host.id == h.host.id } ?? h)
+            }
+            .navigationDestination(for: ProjectRoute.self) { r in
+                projectScreen(r)
             }
         }
         .task {
@@ -56,29 +80,85 @@ struct ThreadsView: View {
         }
     }
 
-    @ViewBuilder private func section(_ title: LocalizedStringKey, _ items: [WatchThread]) -> some View {
+    /// What a page shows before the first read, when it failed, or when there is nothing.
+    @ViewBuilder private func loading(empty: Bool) -> some View {
+        if threads == nil {
+            if error.isEmpty { ProgressView() } else { Text(error).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+        } else if empty {
+            ContentUnavailableView("No Threads", systemImage: "text.bubble")
+        }
+    }
+
+    private func threads(of host: String) -> [WatchThread] {
+        (threads ?? []).filter { $0.host.id == host }
+    }
+
+    /// A host's projects, pinned first and then last active first, as the iPhone sorts them by default, and its threads
+    /// in none.
+    private func hostScreen(_ h: WatchHost) -> some View {
+        let list = threads(of: h.host.id)
+        let known = Set(h.projects.map(\.id))
+        let floating = list.filter { !known.contains($0.thread.projectID) }
+        return List {
+            ForEach(sortProjects(h.projects, threads: list.map(\.thread), by: .recent), id: \.id) { p in
+                NavigationLink(value: ProjectRoute(host: h.host.id, project: p.id)) {
+                    ProjectRow(name: p.name, threads: list.filter { $0.thread.projectID == p.id })
+                }
+            }
+            if !floating.isEmpty {
+                NavigationLink(value: ProjectRoute(host: h.host.id, project: "")) {
+                    ProjectRow(name: String(localized: "Other Threads"), threads: floating)
+                }
+            }
+        }
+        .overlay { if h.projects.isEmpty && floating.isEmpty { ContentUnavailableView("No Threads", systemImage: "text.bubble") } }
+        .navigationTitle(Text(verbatim: h.host.name))
+    }
+
+    /// A project's threads, pinned first, then last active first.
+    private func projectScreen(_ r: ProjectRoute) -> some View {
+        let h = hosts.first { $0.host.id == r.host }
+        let known = Set(h?.projects.map(\.id) ?? [])
+        let list = threads(of: r.host).filter { r.project.isEmpty ? !known.contains($0.thread.projectID) : $0.thread.projectID == r.project }
+        let pinned = list.filter(\.thread.isPinned) + list.filter { !$0.thread.isPinned }
+        let name = r.project.isEmpty ? String(localized: "Other Threads") : h?.projects.first { $0.id == r.project }?.name ?? ""
+        return List(pinned) { t in
+            NavigationLink(value: t) { ThreadRow(item: t, showsHost: false) }
+        }
+        .overlay { if list.isEmpty { ContentUnavailableView("No Threads", systemImage: "text.bubble") } }
+        .navigationTitle(Text(verbatim: name))
+    }
+
+    @ViewBuilder private func section(_ title: LocalizedStringKey?, _ items: [WatchThread]) -> some View {
         if !items.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(items) { t in
                     NavigationLink(value: t) { ThreadRow(item: t) }
                 }
+            } header: {
+                if let title { Text(title) }
             }
         }
     }
 
     private func load() async {
         do {
-            let hosts = try await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.filter(\.online)
-            let found = await withTaskGroup(of: [WatchThread].self) { group in
-                for host in hosts {
+            let online = try await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.filter(\.online)
+            let found = await withTaskGroup(of: (WatchHost, [WatchThread]).self) { group in
+                for host in online {
                     group.addTask {
-                        let threads = (try? await inaba.host(host.id).threads.listThreads(request: Inaba_V1_ListThreadsRequest()).value().threads) ?? []
-                        return threads.filter { !$0.isArchived }.map { WatchThread(host: host, thread: $0) }
+                        let api = inaba.host(host.id)
+                        async let threads = try? api.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).value().threads
+                        async let projects = try? api.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value().projects
+                        let list = (await threads ?? []).filter { !$0.isArchived }.map { WatchThread(host: host, thread: $0) }
+                        return (WatchHost(host: host, projects: (await projects ?? []).filter { !$0.archived }), list)
                     }
                 }
-                return await group.reduce(into: []) { $0 += $1 }
+                return await group.reduce(into: [(WatchHost, [WatchThread])]()) { $0.append($1) }
             }
-            threads = found.sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
+            // In the order the server lists them, as the iPhone's host picker.
+            hosts = online.compactMap { h in found.first { $0.0.host.id == h.id }?.0 }
+            threads = found.flatMap(\.1).sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
             error = ""
         } catch {
             self.error = error.localizedDescription
@@ -89,19 +169,63 @@ struct ThreadsView: View {
     private func open(host: String, thread: String) async {
         if threads == nil { await load() }
         if let t = threads?.first(where: { $0.host.id == host && $0.thread.id == thread }) {
-            path = [t]
+            path = NavigationPath([t])
             return
         }
         guard let h = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.first(where: { $0.id == host }),
               let t = try? await inaba.host(host).threads.getThread(request: .with { $0.threadID = thread }).value()
         else { return }
-        path = [WatchThread(host: h, thread: t)]
+        path = NavigationPath([WatchThread(host: h, thread: t)])
     }
 }
 
-/// A thread's title, its host, and what it is doing.
+/// A host, and how many of its threads ask for an answer or are working.
+private struct HostRow: View {
+    let host: Inaba_V1_Host
+    let threads: [WatchThread]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: host.name).lineLimit(1)
+            Activity(threads: threads)
+        }
+    }
+}
+
+/// A project, and how many of its threads ask for an answer or are working.
+private struct ProjectRow: View {
+    let name: String
+    let threads: [WatchThread]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name).lineLimit(2)
+            Activity(threads: threads)
+        }
+    }
+}
+
+/// How many threads ask for an answer, and how many are working, or how many there are when none do either.
+private struct Activity: View {
+    let threads: [WatchThread]
+
+    var body: some View {
+        let asks = threads.filter { $0.thread.status == .waiting }.count
+        let working = threads.filter { $0.thread.status != .waiting && $0.thread.isWorking }.count
+        HStack(spacing: 6) {
+            if asks > 0 { Text("\(asks) need you").foregroundStyle(.blue) }
+            if working > 0 { Text("\(working) working").foregroundStyle(.secondary) }
+            if asks == 0 && working == 0 { Text("\(threads.count) threads").foregroundStyle(.secondary) }
+        }
+        .font(.footnote)
+        .lineLimit(1)
+    }
+}
+
+/// A thread's title, its host unless the list is the host's, and what it is doing.
 struct ThreadRow: View {
     let item: WatchThread
+    var showsHost = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -110,7 +234,7 @@ struct ThreadRow: View {
                 if item.thread.title.isEmpty { Text("New thread").lineLimit(2) } else { Text(verbatim: item.thread.title).lineLimit(2) }
             }
             StateText(state: item.thread.state, at: item.thread.lastActive).font(.footnote)
-            Text(verbatim: item.host.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            if showsHost { Text(verbatim: item.host.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
         }
     }
 }
