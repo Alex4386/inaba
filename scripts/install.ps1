@@ -1,7 +1,7 @@
 # Installs inaba on the Windows machine you code on, from this repo's GitHub releases:
 #
-#   irm https://inaba.example.com/install.ps1 | iex
-#   $env:INABA_SERVER = 'https://inaba.example.com'; irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex
+#   irm <your server>/install.ps1 | iex      (what the web UI's Add host shows, with the server filled in)
+#   irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex   (asks for the server)
 #
 # Puts inaba.exe in $env:INABA_BIN_DIR (%LOCALAPPDATA%\Programs\inaba), adds that to your Path, signs it
 # in to the server and runs it in the background with `inaba ezmode install`. Run it again to update in place.
@@ -107,9 +107,13 @@ $defaultChannel = 'release'
 		if ($LASTEXITCODE) { Write-Host 'Restart it later with inaba restart. Never signed in here? inaba login --server URL, then inaba ezmode install.' }
 		return
 	}
+	# Taken straight from GitHub, it was not told the server: it asks, when there is someone to answer.
+	if (-not $Server -and [Environment]::UserInteractive) {
+		$Server = "$(Read-Host 'The address you open inaba at, to sign this machine in to (Enter to skip)')".Trim()
+	}
 	if (-not $Server) {
 		Write-Host "Next, sign it in and run it in the background:`n"
-		Write-Host '    inaba login --server https://inaba.example.com   # the address you open inaba at'
+		Write-Host '    inaba login --server URL   # URL: the address you open inaba at'
 		Write-Host '    inaba ezmode install'
 		return
 	}

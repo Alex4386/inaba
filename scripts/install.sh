@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs inaba on the machine you code on, from this repo's GitHub releases:
 #
-#   curl -fsSL https://inaba.example.com/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | INABA_SERVER=https://inaba.example.com sh
+#   curl -fsSL <your server>/install.sh | sh      (what the web UI's Add host shows, with the server filled in)
+#   curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh   (asks for the server)
 #
 # Linux, or macOS with --cli: puts inaba in $INABA_BIN_DIR (~/.local/bin), signs it in to the server
 # and runs it in the background with `inaba ezmode install`. macOS: installs Inaba.app and opens it.
@@ -158,9 +158,14 @@ if [ -n "$had" ]; then
 	with_tty "$inaba" restart || say "Restart it later with inaba restart. Never signed in here? inaba login --server URL, then inaba ezmode install."
 	exit 0
 fi
+# Taken straight from GitHub, it was not told the server: it asks, when there is someone to answer.
+if [ -z "$server" ] && (: </dev/tty) 2>/dev/null; then
+	printf 'The address you open inaba at, to sign this machine in to (Enter to skip): ' >/dev/tty
+	read -r server </dev/tty || server=
+fi
 if [ -z "$server" ]; then
 	say "Next, sign it in and run it in the background:" "" \
-		"    inaba login --server https://inaba.example.com   # the address you open inaba at" \
+		"    inaba login --server URL   # URL: the address you open inaba at" \
 		"    inaba ezmode install"
 	exit 0
 fi

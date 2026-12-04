@@ -72,33 +72,33 @@ This one also prints the one-time link when it starts for the first time.
 
 ### Then, on machines you code on
 
-macOS and Linux:
-
-```sh
-curl -fsSL https://inaba.example.com/install.sh | sh
-```
-
-Windows (PowerShell):
-
-```powershell
-irm https://inaba.example.com/install.ps1 | iex
-```
+Open your server in the browser and click **Add host**. It shows the one command to run on the machine, for macOS and Linux or for Windows, with your server's address already in it: copy, paste, done.
 
 It installs the latest release from GitHub, signs the machine in to your server and keeps the host running; on a Mac it installs Inaba.app. Run it again to update.
 
 <details>
-<summary>Want a pre-release or another channel?</summary>
+<summary>Add host doesn't work for you? Take the installer straight from GitHub</summary>
+
+It asks for the address you open inaba at, then does the same.
 
 ```sh
-curl -fsSL https://inaba.example.com/install.sh | sh -s -- --pre-release   # newest pre-release
-curl -fsSL https://inaba.example.com/install.sh | sh -s -- --release       # real releases only, no pre-release fallback
-curl -fsSL https://inaba.example.com/install.sh | sh -s -- --cli           # Mac, command line only, no app
-curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | INABA_SERVER=https://inaba.example.com sh   # straight from GitHub
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh
 ```
 
 ```powershell
-$env:INABA_CHANNEL = 'pre-release'; irm https://inaba.example.com/install.ps1 | iex   # or 'release'
-$env:INABA_SERVER = 'https://inaba.example.com'; irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex   # straight from GitHub
+irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex
+```
+
+Want another channel? Flags go after `sh -s --`; on Windows, set `INABA_CHANNEL` first.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh -s -- --pre-release   # newest pre-release
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh -s -- --release       # real releases only, no pre-release fallback
+curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh -s -- --cli           # Mac, command line only, no app
+```
+
+```powershell
+$env:INABA_CHANNEL = 'pre-release'; irm https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.ps1 | iex   # or 'release'
 ```
 
 </details>
@@ -108,10 +108,10 @@ $env:INABA_SERVER = 'https://inaba.example.com'; irm https://raw.githubuserconte
 
 On a Mac? Grab the DMG from [Releases](https://github.com/Alex4386/inaba/releases/latest), drag Inaba to Applications and open it. It walks you through signing in, then connects by itself. No terminal needed.
 
-Anywhere else, grab `inaba` from the same [Releases](https://github.com/Alex4386/inaba/releases), the one for *that* machine. Then:
+Anywhere else, grab `inaba` from the same [Releases](https://github.com/Alex4386/inaba/releases), the one for *that* machine. Then, with the address you open inaba at in place of `URL`:
 
 ```sh
-inaba login --server https://inaba.example.com   # click the link it prints, approve it in the browser
+inaba login --server URL   # click the link it prints, approve it in the browser
 inaba connect
 ```
 
@@ -119,7 +119,7 @@ Don't know how to set up systemd? `inaba ezmode install` runs the host in the ba
 
 </details>
 
-Open the server in your browser, add a project, start a thread. That's it. Forgot all this already? **Add host** in the web UI walks you through it again.
+Open the server in your browser, add a project, start a thread. That's it.
 
 > [!TIP]  
 > The server has ezmode too: `inaba-server ezmode install -- --public-url https://inaba.example.com`. Grown-ups get systemd units in [contrib/systemd](./contrib/systemd), each starting with how to install it.  
