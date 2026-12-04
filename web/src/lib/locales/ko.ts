@@ -597,6 +597,7 @@ export const ko: Record<MessageKey, string> = {
   "mcp.enabled": "켜짐",
   "mcp.import": "다른 에이전트에서 가져오기",
   "mcp.importTitle": "MCP 서버 가져오기",
+  "mcp.importFrom": "에이전트",
   "mcp.importHelp": "이 호스트의 다른 에이전트(Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex, Windsurf)와 프로젝트 폴더에 설정된 MCP 서버입니다. 환경 변수와 헤더까지 그대로 추가됩니다.",
   "mcp.importNone": "이 호스트의 다른 에이전트에 inaba가 추가할 수 있는 MCP 서버가 없습니다.",
   "mcp.importHad": "이미 추가됨",

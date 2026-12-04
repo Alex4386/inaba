@@ -595,6 +595,7 @@ export const en = {
   "mcp.enabled": "Turned on",
   "mcp.import": "Import from other agents",
   "mcp.importTitle": "Import MCP servers",
+  "mcp.importFrom": "Agent",
   "mcp.importHelp": "MCP servers set up in other agents on this host: Claude Code, Claude Desktop, Cursor, Gemini CLI, VS Code, Codex and Windsurf, and in its projects' folders. Each is added as it is, with its environment and headers.",
   "mcp.importNone": "None of the other agents on this host has an MCP server inaba can add.",
   "mcp.importHad": "already added",

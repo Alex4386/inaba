@@ -593,6 +593,7 @@ export const ja: Record<MessageKey, string> = {
   "mcp.enabled": "オン",
   "mcp.import": "他のエージェントから読み込む",
   "mcp.importTitle": "MCPサーバを読み込む",
+  "mcp.importFrom": "エージェント",
   "mcp.importHelp": "このホストの他のエージェント（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）とプロジェクトのフォルダに設定されたMCPサーバです。環境変数とヘッダもそのまま追加されます。",
   "mcp.importNone": "このホストの他のエージェントには、inabaが追加できるMCPサーバがありません。",
   "mcp.importHad": "追加済み",

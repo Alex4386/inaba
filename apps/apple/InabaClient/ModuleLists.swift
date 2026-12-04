@@ -101,6 +101,7 @@ private struct ImportMcpServers: View {
     let have: [Inaba_V1_McpServer]
     let projects: [Inaba_V1_Project]
     @State private var found: [Inaba_V1_ImportableMcpServer]?
+    @State private var agent = ""
     @State private var picked: [Int] = []
     @State private var busy = false
     @State private var error = ""
@@ -108,10 +109,17 @@ private struct ImportMcpServers: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                if !agents.isEmpty {
+                    Picker("Agent", selection: $agent) {
+                        ForEach(agents, id: \.self) { Text(verbatim: $0).tag($0) }
+                    }
+                    .onChange(of: agent) { picked = [] }
+                    .disabled(busy)
+                }
                 Section {
                     if let found {
                         if found.isEmpty { Text("None of the other agents on this host has an MCP server inaba can add.").foregroundStyle(.secondary) }
-                        ForEach(Array(found.enumerated()), id: \.offset) { i, f in
+                        ForEach(Array(found.enumerated()).filter { $0.element.sources.contains(agent) }, id: \.offset) { i, f in
                             Toggle(isOn: Binding(get: { picked.contains(i) }, set: { on in
                                 if on { picked.append(i) } else { picked.removeAll { $0 == i } }
                             })) {
@@ -150,10 +158,16 @@ private struct ImportMcpServers: View {
         .task {
             do {
                 found = try await host.rpc("/inaba.v1.McpService/ListImportableMcpServers", Inaba_V1_ListImportableMcpServersRequest(), as: Inaba_V1_ListImportableMcpServersResponse.self).servers
+                agent = agents.first ?? ""
             } catch {
                 (found, self.error) = ([], error.localizedDescription)
             }
         }
+    }
+
+    /// The agents found with servers, in the order the host reads them.
+    private var agents: [String] {
+        (found ?? []).flatMap(\.sources).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     /// A name the host has, or one of the same name picked already, cannot be added again.
@@ -165,7 +179,7 @@ private struct ImportMcpServers: View {
     private func detail(_ f: Inaba_V1_ImportableMcpServer) -> String {
         let scope = f.server.projectIds.isEmpty ? String(localized: "Every thread")
             : f.server.projectIds.map { id in projects.first { $0.id == id }?.name ?? id }.joined(separator: ", ")
-        var parts = [f.sources.joined(separator: ", "), scope]
+        var parts = [scope]
         if have.contains(where: { $0.name == f.server.name }) { parts.append(String(localized: "Already added")) }
         return parts.joined(separator: " · ")
     }

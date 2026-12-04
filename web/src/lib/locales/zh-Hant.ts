@@ -593,6 +593,7 @@ export const zhHant: Record<MessageKey, string> = {
   "mcp.enabled": "已開啟",
   "mcp.import": "從其他代理程式匯入",
   "mcp.importTitle": "匯入 MCP 伺服器",
+  "mcp.importFrom": "代理程式",
   "mcp.importHelp": "此主機上其他代理程式（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）及其專案資料夾中設定的 MCP 伺服器。會連同環境變數與標頭原樣加入。",
   "mcp.importNone": "此主機上的其他代理程式沒有 inaba 可加入的 MCP 伺服器。",
   "mcp.importHad": "已加入",

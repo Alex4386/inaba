@@ -131,14 +131,19 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
 function ImportDialog({ open, onClose, client, have, projects, onDone }: { open: boolean; onClose: () => void; client: ReturnType<typeof onHost<typeof McpService>>; have: McpServer[]; projects: Project[]; onDone: () => void }) {
   const { t } = useI18n();
   const [found, setFound] = useState<ImportableMcpServer[]>();
+  const [agent, setAgent] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
     setFound(undefined);
     setPicked([]);
-    client.listImportableMcpServers({}).then((r) => setFound(r.servers), (e) => (showError(e), setFound([])));
+    client.listImportableMcpServers({}).then(
+      (r) => (setFound(r.servers), setAgent(r.servers[0]?.sources[0] ?? "")),
+      (e) => (showError(e), setFound([])),
+    );
   }, [open, client]);
+  const agents = [...new Set(found?.flatMap((f) => f.sources))];
   // A name the host has, or one of the same name picked already, cannot be added again.
   const taken = (i: number) => {
     const name = found?.[i].server?.name;
@@ -171,28 +176,34 @@ function ImportDialog({ open, onClose, client, have, projects, onDone }: { open:
         ) : found.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("mcp.importNone")}</p>
         ) : (
-          <Card>
-            {found.map((f, i) => {
-              const m = f.server;
-              if (!m) return null;
-              const had = have.some((x) => x.name === m.name);
-              const id = `import-${i}`;
-              return (
-                <div key={id} className="flex items-start gap-3 px-4 py-3">
-                  <Checkbox id={id} className="mt-0.5" checked={picked.includes(i)} disabled={busy || taken(i)} onCheckedChange={(on) => setPicked((p) => (on ? [...p, i] : p.filter((j) => j !== i)))} />
-                  <Label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5 font-normal">
-                    <span className="text-sm font-medium">{m.name}</span>
-                    <code className="text-muted-foreground truncate text-xs" title={f.paths.join("\n")}>
-                      {m.url || [m.command, ...m.args].join(" ")}
-                    </code>
-                    <span className="text-muted-foreground text-xs">
-                      {[f.sources.join(", "), m.projectIds.length ? m.projectIds.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(", ") : t("mcp.everyThread"), had && t("mcp.importHad")].filter(Boolean).join(" · ")}
-                    </span>
-                  </Label>
-                </div>
-              );
-            })}
-          </Card>
+          <>
+            <Field>
+              <FieldLabel>{t("mcp.importFrom")}</FieldLabel>
+              <Picker label={t("mcp.importFrom")} value={agent} onChange={(a) => (setAgent(a), setPicked([]))} disabled={busy} options={agents.map((a) => ({ value: a, label: a }))} />
+            </Field>
+            <Card>
+              {found.map((f, i) => {
+                const m = f.server;
+                if (!m || !f.sources.includes(agent)) return null;
+                const had = have.some((x) => x.name === m.name);
+                const id = `import-${i}`;
+                return (
+                  <div key={id} className="flex items-start gap-3 px-4 py-3">
+                    <Checkbox id={id} className="mt-0.5" checked={picked.includes(i)} disabled={busy || taken(i)} onCheckedChange={(on) => setPicked((p) => (on ? [...p, i] : p.filter((j) => j !== i)))} />
+                    <Label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5 font-normal">
+                      <span className="text-sm font-medium">{m.name}</span>
+                      <code className="text-muted-foreground truncate text-xs" title={f.paths.join("\n")}>
+                        {m.url || [m.command, ...m.args].join(" ")}
+                      </code>
+                      <span className="text-muted-foreground text-xs">
+                        {[m.projectIds.length ? m.projectIds.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(", ") : t("mcp.everyThread"), had && t("mcp.importHad")].filter(Boolean).join(" · ")}
+                      </span>
+                    </Label>
+                  </div>
+                );
+              })}
+            </Card>
+          </>
         )}
         <DialogFooter>
           <Button disabled={busy || picked.length === 0} onClick={() => void add()}>

@@ -593,6 +593,7 @@ export const zhHans: Record<MessageKey, string> = {
   "mcp.enabled": "已开启",
   "mcp.import": "从其他智能体导入",
   "mcp.importTitle": "导入 MCP 服务器",
+  "mcp.importFrom": "智能体",
   "mcp.importHelp": "此主机上其他智能体（Claude Code、Claude Desktop、Cursor、Gemini CLI、VS Code、Codex、Windsurf）及其项目文件夹中设置的 MCP 服务器。将连同环境变量和标头原样添加。",
   "mcp.importNone": "此主机上的其他智能体没有 inaba 可添加的 MCP 服务器。",
   "mcp.importHad": "已添加",
