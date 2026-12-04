@@ -79,6 +79,14 @@ struct Composer: View {
                         .focused($focused)
                         .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
                         .onChange(of: conversation.text) { dismissed = nil }
+                        // ⌘V of an image: the field pastes only text, so with no text to paste the key comes on to
+                        // here and the image is attached. Text, as with an image beside it, the field pastes itself.
+                        .onKeyPress(characters: ["v"], phases: .down) { press in
+                            let board = UIPasteboard.general
+                            guard press.modifiers == .command, !board.hasStrings, board.hasImages || board.hasURLs else { return .ignored }
+                            paste(board.itemProviders)
+                            return .handled
+                        }
                     // No glass container around them: it laid them out again on every event of a running turn,
                     // and taps on the model menu were lost to it.
                     HStack(spacing: 10) {
