@@ -229,10 +229,14 @@ struct ConversationScreen: View {
             }
             toolbarGap(.primaryAction)
         }
+        // Not on the Mac, where the search field sits in the toolbar by itself, and this button, turned into a toolbar
+        // item without a title, makes AppKit throw as the thread opens.
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 26, *), conversation.thread.mode != .terminal {
             DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
             toolbarGap(.primaryAction)
         }
+        #endif
         ToolbarItemGroup(placement: .primaryAction) {
             // Before iOS 26 the search waits in a drawer under the bar, and this opens it; from iOS 26 the system's
             // own search button (below) is the way in. Nothing to find in a terminal, which is not the transcript.
