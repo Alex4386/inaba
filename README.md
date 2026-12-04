@@ -77,9 +77,11 @@ Open your server in the browser and click **Add host**. It shows the one command
 It installs the latest release from GitHub, signs the machine in to your server and keeps the host running; on a Mac it installs Inaba.app. Run it again to update.
 
 <details>
-<summary>Add host doesn't work for you? Take the installer straight from GitHub</summary>
+<summary>Add host doesn't work for you?</summary>
 
-It asks for the address you open inaba at, then does the same.
+Fetch the installer from your server yourself: `/install.sh` (or `/install.ps1` on Windows) after the address you open inaba at, piped into `sh` (or `iex`), as Add host does. The server fills in the address it was fetched at.
+
+Or take it straight from GitHub. It asks for that address, then does the same.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Alex4386/inaba/main/scripts/install.sh | sh

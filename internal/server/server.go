@@ -235,19 +235,19 @@ func (s *Server) Handler() (http.Handler, error) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = io.WriteString(w, "User-agent: *\nDisallow: /\n")
 	})
-	// curl -fsSL <server>/install.sh | sh: open to anyone, as on GitHub, and it signs the machine in here.
-	install := installScript(s.link(""), selfupdate.ChannelOf(version.String()))
-	mux.HandleFunc("GET /install.sh", func(w http.ResponseWriter, _ *http.Request) {
+	// curl -fsSL <server>/install.sh | sh: open to anyone, as on GitHub, and it signs the machine in here,
+	// at the address the script was fetched from when the server is not told its own.
+	channel := selfupdate.ChannelOf(version.String())
+	mux.HandleFunc("GET /install.sh", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = io.WriteString(w, install)
+		_, _ = io.WriteString(w, installScript(s.address(r), channel))
 	})
 	// irm <server>/install.ps1 | iex: the same for Windows.
-	installPS := installPowerShell(s.link(""), selfupdate.ChannelOf(version.String()))
-	mux.HandleFunc("GET /install.ps1", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /install.ps1", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
-		_, _ = io.WriteString(w, installPS)
+		_, _ = io.WriteString(w, installPowerShell(s.address(r), channel))
 	})
 	mux.HandleFunc("GET /openapi.yaml", serveYAML(openapi.Document))
 	mux.Handle("GET /docs", http.RedirectHandler("/ui/docs.html", http.StatusFound))
@@ -988,6 +988,33 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 	r.URL.Path, r.URL.RawPath = hostPath, ""
 	l.proxy.ServeHTTP(w, r)
 }
+
+// address is the server's address: its public URL, or else the one r reached it at, its scheme and host as a
+// trusted proxy says them in X-Forwarded-Proto and X-Forwarded-Host. "" for a host that is not a plain name.
+func (s *Server) address(r *http.Request) string {
+	if s.cfg.PublicURL != "" {
+		return s.link("")
+	}
+	scheme, host := "http", r.Host
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	if s.trusted(parseIP(r.RemoteAddr)) {
+		if p := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]); p == "http" || p == "https" {
+			scheme = p
+		}
+		if h := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Host"), ",")[0]); h != "" {
+			host = h
+		}
+	}
+	if !requestHost.MatchString(host) {
+		return ""
+	}
+	return scheme + "://" + host
+}
+
+// requestHost is a host as a Host header has it: a name or an IPv4 address, or a bracketed IPv6 one, and a port.
+var requestHost = regexp.MustCompile(`^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?$`)
 
 // installScript is scripts/install.sh with the server's address as the one it signs in to by
 // default, single-quoted for the shell, and a prerelease server's channel as the default, so its

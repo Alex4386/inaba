@@ -29,6 +29,7 @@ import (
 	"github.com/Alex4386/inaba/internal/selfupdate"
 	"github.com/Alex4386/inaba/internal/testdir"
 	"github.com/Alex4386/inaba/internal/tunnel"
+	"github.com/Alex4386/inaba/internal/version"
 	"github.com/Alex4386/inaba/pkg/provider"
 	"github.com/Alex4386/inaba/scripts"
 )
@@ -167,8 +168,17 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	}
 	if res, err := http.Get(srv.URL + "/install.sh"); err != nil || res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/x-shellscript") {
 		t.Fatalf("install.sh: %v %v", res, err)
-	} else if body, _ := io.ReadAll(res.Body); string(body) != scripts.Install {
-		t.Fatal("install.sh: a server that does not know its address serves the script as it is")
+	} else if body, _ := io.ReadAll(res.Body); string(body) != installScript(srv.URL, selfupdate.ChannelOf(version.String())) {
+		t.Fatal("install.sh: a server not told its address signs in at the one the script was fetched from")
+	}
+	// Only a trusted proxy says the scheme and host; anyone else's say is not taken.
+	req, _ := http.NewRequest("GET", srv.URL+"/install.sh", nil)
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("X-Forwarded-Host", "evil.example")
+	if res, err := http.DefaultClient.Do(req); err != nil {
+		t.Fatal(err)
+	} else if body, _ := io.ReadAll(res.Body); !strings.Contains(string(body), "\ndefault_server='"+srv.URL+"'\n") {
+		t.Fatal("install.sh: forwarded headers from a client that is not a trusted proxy were taken")
 	}
 
 	jar, _ := cookiejar.New(nil)
