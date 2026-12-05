@@ -77,13 +77,17 @@ struct ThreadMenu: View {
     var onProjectSettings: ((Inaba_V1_Project) -> Void)?
 
     var body: some View {
+        // The commonest, as a row of icons over the rest, as Mail's message menu has.
+        ControlGroup {
+            Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
+                act { await workspace.setPinned(thread, !thread.isPinned, report: $0) }
+            }
+            Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
+            }
+            Button("Rename…", systemImage: "pencil", action: rename)
+        }
         Section {
-            if let onNewThread, workspace.project(thread.projectID) != nil {
-                Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
-            }
-            if let onProjectSettings, let project = workspace.project(thread.projectID) {
-                Button("Project Settings…", systemImage: "gearshape") { onProjectSettings(project) }
-            }
             if let conversation {
                 Button("Info", systemImage: "info.circle") { openPanel(.info) }
                 if conversation.git?.repository == true {
@@ -94,16 +98,6 @@ struct ThreadMenu: View {
                 }
                 if conversation.shellModule {
                     Button("Terminal", systemImage: "terminal") { conversation.showingShell = true }
-                }
-                if conversation.canSwitchMode {
-                    if thread.mode == .terminal {
-                        Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
-                            .disabled(conversation.busy || conversation.switching || watching)
-                    } else {
-                        // Asks first: the agent restarts in its terminal.
-                        Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
-                            .disabled(conversation.busy || conversation.switching || watching)
-                    }
                 }
                 if let seat = workspace.seat, seat.thread == thread.id {
                     // The driver hands it back for someone watching to take.
@@ -124,12 +118,6 @@ struct ThreadMenu: View {
             }
         }
         Section {
-            Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
-                act { await workspace.setPinned(thread, !thread.isPinned, report: $0) }
-            }
-            Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
-                act { await workspace.setArchived(thread, !thread.isArchived, report: $0) }
-            }
             SnoozeMenu(own: workspace.snoozes.thread(thread.id), byProject: thread.projectID.isEmpty ? nil : workspace.snoozes.project(thread.projectID),
                        inContextMenu: inContextMenu,
                        set: { p in act { await workspace.snooze(.thread, thread.id, p, report: $0) } },
@@ -139,21 +127,43 @@ struct ThreadMenu: View {
             }
         }
         Section {
-            Button("Rename…", systemImage: "pencil", action: rename)
-            if let settings {
-                Button("Thread Settings…", systemImage: "gearshape", action: settings)
-            }
-            if !inContextMenu || !(thread.isWorking || workspace.forking) {
-                Button("Fork Thread", systemImage: "arrow.triangle.branch") {
-                    act { if let f = await workspace.fork(thread, report: $0) { onOpen(f.id) } }
+            if let project = workspace.project(thread.projectID), onNewThread != nil || onProjectSettings != nil {
+                Menu("Project", systemImage: "folder") {
+                    if let onNewThread {
+                        Button("New Thread", systemImage: "square.and.pencil") { onNewThread(thread.projectID) }
+                    }
+                    if let onProjectSettings {
+                        Button("Project Settings…", systemImage: "gearshape") { onProjectSettings(project) }
+                    }
                 }
-                .disabled(thread.isWorking || workspace.forking)
             }
-            Menu("Copy", systemImage: "doc.on.doc") {
-                Button("Thread ID") { UIPasteboard.general.string = thread.id }
-                Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
-                if !thread.nativeSessionID.isEmpty {
-                    Button("Agent's Session ID") { UIPasteboard.general.string = thread.nativeSessionID }
+            // What is changed or done now and then, out of the way.
+            Menu("Thread", systemImage: "ellipsis.bubble") {
+                if let settings {
+                    Button("Thread Settings…", systemImage: "gearshape", action: settings)
+                }
+                if let conversation, conversation.canSwitchMode {
+                    if thread.mode == .terminal {
+                        Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
+                            .disabled(conversation.busy || conversation.switching || watching)
+                    } else {
+                        // Asks first: the agent restarts in its terminal.
+                        Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
+                            .disabled(conversation.busy || conversation.switching || watching)
+                    }
+                }
+                if !inContextMenu || !(thread.isWorking || workspace.forking) {
+                    Button("Fork Thread", systemImage: "arrow.triangle.branch") {
+                        act { if let f = await workspace.fork(thread, report: $0) { onOpen(f.id) } }
+                    }
+                    .disabled(thread.isWorking || workspace.forking)
+                }
+                Menu("Copy", systemImage: "doc.on.doc") {
+                    Button("Thread ID") { UIPasteboard.general.string = thread.id }
+                    Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
+                    if !thread.nativeSessionID.isEmpty {
+                        Button("Agent's Session ID") { UIPasteboard.general.string = thread.nativeSessionID }
+                    }
                 }
             }
         }
