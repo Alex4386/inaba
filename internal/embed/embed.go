@@ -208,6 +208,9 @@ func (l *Lib) Call(ctx context.Context, procedure string, request []byte) ([]byt
 			return d.DialContext(ctx, "unix", socket)
 		},
 	}}
+	// Its connection is let go with it: kept idle in a transport no one uses again, each call left one open,
+	// both its ends in this process, until opening a file failed for want of descriptors.
+	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://inaba"+procedure, bytes.NewReader(request))
 	if err != nil {
 		return nil, err

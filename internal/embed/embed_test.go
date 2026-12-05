@@ -380,3 +380,31 @@ func TestAttachesToARunningHost(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestCallsLeaveNoConnectionOpen(t *testing.T) {
+	l := &Lib{}
+	if err := l.Start(config_(t, testdir.New(t))); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(l.Stop)
+	waitState(t, l, inabav1.EmbedState_EMBED_STATE_RUNNING)
+	open := func() int { e, _ := os.ReadDir("/dev/fd"); return len(e) }
+	call := func() {
+		if _, err := l.Call(context.Background(), "/inaba.v1.ModuleService/ListModules", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call()
+	before := open()
+	for range 50 {
+		call()
+	}
+	// The host closes its end once it reads the client's gone: a moment later.
+	deadline := time.Now().Add(5 * time.Second)
+	for open() > before+10 {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d descriptors open after 50 calls, %d before", open(), before)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
