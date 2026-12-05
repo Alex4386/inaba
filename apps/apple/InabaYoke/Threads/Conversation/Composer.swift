@@ -2,6 +2,7 @@ import GameController
 import InabaAPI
 import PhotosUI
 import InabaUI
+import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -550,6 +551,17 @@ struct UsageMeter: View {
             .popover(isPresented: $open) {
                 VStack(alignment: .leading, spacing: 8) {
                     if usage.size > 0 {
+                        // The window as a pie: what the thread has taken of it, and what is left.
+                        Chart([(0, share), (1, 1 - share)], id: \.0) { part in
+                            SectorMark(angle: .value("Tokens", part.1), innerRadius: .ratio(0.6), angularInset: 1)
+                                .foregroundStyle(part.0 == 1 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(share > 0.8 ? Color.red : .accentColor))
+                        }
+                        .chartBackground { _ in
+                            Text(verbatim: "\(Int((share * 100).rounded()))%").font(.title2.monospacedDigit().bold())
+                        }
+                        .frame(width: 140, height: 140)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
                         Text("Context \(Int((share * 100).rounded()))% full (\(usage.used.formatted(.number.notation(.compactName))) of \(usage.size.formatted(.number.notation(.compactName))) tokens)")
                     }
                     if usage.cost > 0 {
