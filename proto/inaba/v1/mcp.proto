@@ -38,6 +38,20 @@ service McpService {
   rpc ListImportableMcpServers(ListImportableMcpServersRequest) returns (ListImportableMcpServersResponse) {
     option (google.api.http) = {get: "/v1/mcp-servers/importable"};
   }
+  // Starts signing the host in to an address server that asks for it (OAuth, as the MCP
+  // authorization spec has it), for every thread on the host. Open the authorization URL it
+  // answers in a browser; the person signs in there, and the browser comes back to the
+  // redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+  rpc BeginMcpServerSignIn(BeginMcpServerSignInRequest) returns (BeginMcpServerSignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/mcp-servers/{id}/sign-in"
+      body: "*"
+    };
+  }
+  // Forgets the host's sign-in to the server; its client id stays.
+  rpc SignOutMcpServer(SignOutMcpServerRequest) returns (SignOutMcpServerResponse) {
+    option (google.api.http) = {delete: "/v1/mcp-servers/{id}/sign-in"};
+  }
 }
 
 // An MCP server: a command the agent starts, or an address it reaches over
@@ -56,6 +70,29 @@ message McpServer {
   // The projects whose threads get it; empty for every thread.
   repeated string project_ids = 9;
   google.protobuf.Timestamp created_at = 10;
+  // Set by the host: whether an address server asks to be signed in to, and whether the host is.
+  McpSignIn sign_in = 11;
+  // The OAuth client the host signs in as, for a server whose authorization server does not
+  // register clients itself; empty to have it registered.
+  string oauth_client_id = 12;
+  // Its secret, if it has one. Never sent back: empty in what the host answers, and in an update
+  // empty keeps the one the host has, unless oauth_client_id changes.
+  string oauth_client_secret = 13;
+  // Set by the host: whether it has an oauth_client_secret.
+  bool oauth_client_secret_set = 14;
+}
+
+enum McpSignIn {
+  // A command, or an address not asked yet.
+  MCP_SIGN_IN_UNSPECIFIED = 0;
+  // The server answers without a sign-in, or with the headers it is given.
+  MCP_SIGN_IN_NOT_NEEDED = 1;
+  // It asks for a sign-in, and the host has none.
+  MCP_SIGN_IN_SIGNED_OUT = 2;
+  // The host is signed in: agents reach the server through the host, which signs their calls.
+  MCP_SIGN_IN_SIGNED_IN = 3;
+  // The sign-in ran out or was taken back: sign in again.
+  MCP_SIGN_IN_EXPIRED = 4;
 }
 
 message ListMcpServersRequest {}
@@ -87,3 +124,18 @@ message ImportableMcpServer {
   // to, if one of the host's.
   McpServer server = 3;
 }
+
+message BeginMcpServerSignInRequest {
+  string id = 1;
+  // Where the authorization server sends the browser back: inaba-server's
+  // /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+  string redirect_uri = 2;
+}
+message BeginMcpServerSignInResponse {
+  // To open in a browser.
+  string authorization_url = 1;
+}
+message SignOutMcpServerRequest {
+  string id = 1;
+}
+message SignOutMcpServerResponse {}

@@ -37,6 +37,12 @@ const (
 	// McpServiceListImportableMcpServersProcedure is the procedure name of the McpService's
 	// ListImportableMcpServers RPC.
 	McpServiceListImportableMcpServersProcedure = "/inaba.v1.McpService/ListImportableMcpServers"
+	// McpServiceBeginMcpServerSignInProcedure is the procedure name of the McpService's
+	// BeginMcpServerSignIn RPC.
+	McpServiceBeginMcpServerSignInProcedure = "/inaba.v1.McpService/BeginMcpServerSignIn"
+	// McpServiceSignOutMcpServerProcedure is the procedure name of the McpService's SignOutMcpServer
+	// RPC.
+	McpServiceSignOutMcpServerProcedure = "/inaba.v1.McpService/SignOutMcpServer"
 )
 
 var (
@@ -75,6 +81,20 @@ var (
 			Procedure:  McpServiceListImportableMcpServersProcedure,
 		}
 	})
+	mcpServiceBeginMcpServerSignInSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("BeginMcpServerSignIn"),
+			Procedure:  McpServiceBeginMcpServerSignInProcedure,
+		}
+	})
+	mcpServiceSignOutMcpServerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("SignOutMcpServer"),
+			Procedure:  McpServiceSignOutMcpServerProcedure,
+		}
+	})
 )
 
 // McpServiceClient is a client for the inaba.v1.McpService service.
@@ -88,6 +108,13 @@ type McpServiceClient interface {
 	// a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
 	// one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
+	// Starts signing the host in to an address server that asks for it (OAuth, as the MCP
+	// authorization spec has it), for every thread on the host. Open the authorization URL it
+	// answers in a browser; the person signs in there, and the browser comes back to the
+	// redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
+	// Forgets the host's sign-in to the server; its client id stays.
+	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
 }
 
 // NewMcpServiceClient constructs a client for the inaba.v1.McpService service. Multiple service
@@ -107,6 +134,13 @@ type McpServiceHandler interface {
 	// a person to pick some to add with CreateMcpServer. Only the agent asked for is read; without
 	// one, nothing is, and the agents it can be are listed. Those inaba cannot give agents (SSE) are left out.
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
+	// Starts signing the host in to an address server that asks for it (OAuth, as the MCP
+	// authorization spec has it), for every thread on the host. Open the authorization URL it
+	// answers in a browser; the person signs in there, and the browser comes back to the
+	// redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
+	// Forgets the host's sign-in to the server; its client id stays.
+	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
 }
 
 // RegisterMcpServiceHandler registers svc as the inaba.v1.McpService implementation on server.
@@ -118,6 +152,8 @@ func RegisterMcpServiceHandler(server *connect.Server, svc McpServiceHandler) {
 		connect.Method{Spec: mcpServiceUpdateMcpServerSpec(), Handler: adapter.updateMcpServer},
 		connect.Method{Spec: mcpServiceDeleteMcpServerSpec(), Handler: adapter.deleteMcpServer},
 		connect.Method{Spec: mcpServiceListImportableMcpServersSpec(), Handler: adapter.listImportableMcpServers},
+		connect.Method{Spec: mcpServiceBeginMcpServerSignInSpec(), Handler: adapter.beginMcpServerSignIn},
+		connect.Method{Spec: mcpServiceSignOutMcpServerSpec(), Handler: adapter.signOutMcpServer},
 	)
 }
 
@@ -142,6 +178,14 @@ func (UnimplementedMcpServiceHandler) DeleteMcpServer(context.Context, *v1.Delet
 
 func (UnimplementedMcpServiceHandler) ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.ListImportableMcpServers is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.BeginMcpServerSignIn is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.SignOutMcpServer is not implemented")
 }
 
 type mcpServiceClient struct {
@@ -183,6 +227,22 @@ func (c *mcpServiceClient) DeleteMcpServer(ctx context.Context, req *v1.DeleteMc
 func (c *mcpServiceClient) ListImportableMcpServers(ctx context.Context, req *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error) {
 	var res v1.ListImportableMcpServersResponse
 	if err := c.client.CallUnary(ctx, mcpServiceListImportableMcpServersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) BeginMcpServerSignIn(ctx context.Context, req *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error) {
+	var res v1.BeginMcpServerSignInResponse
+	if err := c.client.CallUnary(ctx, mcpServiceBeginMcpServerSignInSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) SignOutMcpServer(ctx context.Context, req *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error) {
+	var res v1.SignOutMcpServerResponse
+	if err := c.client.CallUnary(ctx, mcpServiceSignOutMcpServerSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -244,6 +304,30 @@ func (h mcpServiceHandler) listImportableMcpServers(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.ListImportableMcpServers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) beginMcpServerSignIn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BeginMcpServerSignInRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BeginMcpServerSignIn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) signOutMcpServer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SignOutMcpServerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SignOutMcpServer(ctx, &req)
 	if err != nil {
 		return err
 	}

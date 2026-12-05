@@ -356,6 +356,10 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 			text += e.GetTextDelta().GetText()
 		}
 	}
+	// An MCP sign-in's callback reaches the host with no account; the host turns away a state it did not hand out.
+	if res, err := plain.Get(srv.URL + "/oauth/mcp/" + hostID + "/callback?state=nope&code=x"); err != nil || res.StatusCode != http.StatusBadRequest || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("MCP sign-in callback: %v %v", res, err)
+	}
 	leakedMu.Lock()
 	seenAgain := leaked
 	leakedMu.Unlock()

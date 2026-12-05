@@ -1743,6 +1743,77 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/mcp-servers/{id}/sign-in:
+        post:
+            tags:
+                - McpService
+            description: |-
+                Starts signing the host in to an address server that asks for it (OAuth, as the MCP
+                 authorization spec has it), for every thread on the host. Open the authorization URL it
+                 answers in a browser; the person signs in there, and the browser comes back to the
+                 redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+            operationId: McpService_BeginMcpServerSignIn
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/BeginMcpServerSignInRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BeginMcpServerSignInResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - McpService
+            description: Forgets the host's sign-in to the server; its client id stays.
+            operationId: McpService_SignOutMcpServer
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SignOutMcpServerResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/me:
         patch:
             tags:
@@ -6137,6 +6208,22 @@ components:
                 error:
                     type: string
                     description: Why the run did not get its message sent.
+        BeginMcpServerSignInRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                redirect_uri:
+                    type: string
+                    description: |-
+                        Where the authorization server sends the browser back: inaba-server's
+                         /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+        BeginMcpServerSignInResponse:
+            type: object
+            properties:
+                authorization_url:
+                    type: string
+                    description: To open in a browser.
         BeginPasskeyRequest:
             type: object
             properties: {}
@@ -7948,6 +8035,23 @@ components:
                 created_at:
                     type: string
                     format: date-time
+                sign_in:
+                    type: integer
+                    description: 'Set by the host: whether an address server asks to be signed in to, and whether the host is.'
+                    format: enum
+                oauth_client_id:
+                    type: string
+                    description: |-
+                        The OAuth client the host signs in as, for a server whose authorization server does not
+                         register clients itself; empty to have it registered.
+                oauth_client_secret:
+                    type: string
+                    description: |-
+                        Its secret, if it has one. Never sent back: empty in what the host answers, and in an update
+                         empty keeps the one the host has, unless oauth_client_id changes.
+                oauth_client_secret_set:
+                    type: boolean
+                    description: 'Set by the host: whether it has an oauth_client_secret.'
             description: |-
                 An MCP server: a command the agent starts, or an address it reaches over
                  Streamable HTTP. Exactly one of command and url is set.
@@ -9011,6 +9115,9 @@ components:
                 device_id:
                     type: string
         ShutdownDeviceResponse:
+            type: object
+            properties: {}
+        SignOutMcpServerResponse:
             type: object
             properties: {}
         SlackChannel:

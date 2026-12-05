@@ -230,6 +230,11 @@ func (s *Server) Handler() (http.Handler, error) {
 		}
 		s.serveHost(w, r, "/hooks/"+r.PathValue("automation"))
 	})
+	// Where an authorization server sends the browser back once someone signed a host in to one
+	// of its MCP servers; no account either: the host checks the sign-in's state.
+	mux.HandleFunc("GET /oauth/mcp/{id}/callback", func(w http.ResponseWriter, r *http.Request) {
+		s.serveHost(w, r, "/oauth/mcp/callback")
+	})
 	// Each server is someone's own: nothing on it is for search engines.
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -976,8 +981,9 @@ func (s *Server) serveHost(w http.ResponseWriter, r *http.Request, hostPath stri
 	s.mu.Unlock()
 	// Someone else's personal host, or one that cannot be looked up, is answered as missing.
 	// A webhook call, which has no account, is let through: the host checks the automation's own secret.
+	// So is an MCP sign-in's callback, which the host checks by its state.
 	h, err := s.store.Host(r.PathValue("id"))
-	if !strings.HasPrefix(hostPath, "/hooks/") && (err != nil || s.placeOf(r.Context(), h) == "") {
+	if !strings.HasPrefix(hostPath, "/hooks/") && hostPath != "/oauth/mcp/callback" && (err != nil || s.placeOf(r.Context(), h) == "") {
 		writeError(w, http.StatusNotFound, "not_found", "no host "+r.PathValue("id"))
 		return
 	}

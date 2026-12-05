@@ -22,6 +22,12 @@ struct McpServersSection: View {
                         Text(verbatim: scope(m))
                     } icon: { RowIcon(symbol: m.url.isEmpty ? "terminal" : "globe", tint: m.enabled ? .accentColor : .gray) }
                     Spacer()
+                    switch m.signIn {
+                    case .signedOut: Button("Sign In…") { Task { await run { try await signIn(m) } } }
+                    case .expired: Button("Sign In Again…") { Task { await run { try await signIn(m) } } }
+                    case .signedIn: Button("Sign Out") { Task { await run { try await signOut(m) } } }
+                    default: EmptyView()
+                    }
                     Button("Edit…") { editing = m }
                     Toggle("", isOn: Binding(get: { m.enabled }, set: { on in
                         var next = m
@@ -49,6 +55,8 @@ struct McpServersSection: View {
             Text("Given to the agents of this host's threads on top of their own, when their agent starts. A project can go without one in its settings.")
         }
         .task { await load() }
+        // A sign-in finishes in the browser, which says nothing back: coming back from it shows how it went.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await load() } }
         .sheet(item: Binding(get: { editing.map(EditingServer.init) }, set: { editing = $0?.server })) { e in
             McpServerEditor(server: e.server, projects: projects, save: save, remove: remove)
         }
@@ -63,7 +71,35 @@ struct McpServersSection: View {
     }
 
     private func scope(_ m: Inaba_V1_McpServer) -> String {
-        m.projectIds.isEmpty ? String(localized: "Every thread") : m.projectIds.map { id in projects.first { $0.id == id }?.name ?? id }.joined(separator: ", ")
+        let scope = m.projectIds.isEmpty ? String(localized: "Every thread") : m.projectIds.map { id in projects.first { $0.id == id }?.name ?? id }.joined(separator: ", ")
+        let signIn: String? = switch m.signIn {
+        case .signedIn: String(localized: "Signed in")
+        case .signedOut: String(localized: "Not signed in")
+        case .expired: String(localized: "Signed out, sign in again")
+        default: nil
+        }
+        return ([scope] + [signIn].compactMap { $0 }).joined(separator: " · ")
+    }
+
+    /// Opens the server's sign-in page in the browser; its callback comes back to this host through the inaba server it is signed in to.
+    private func signIn(_ m: Inaba_V1_McpServer) async throws {
+        let server = (host.status.server.isEmpty ? host.serverURL : host.status.server).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        // shortcut: the host's id is read from its sign-in file, as the host does not report it; move to EmbedStatus if it ever does.
+        struct Credentials: Decodable { let hostId: String }
+        let id = (try? JSONDecoder().decode(Credentials.self, from: Data(contentsOf: host.dataDir.appendingPathComponent("credentials.json"))))?.hostId ?? ""
+        guard !server.isEmpty, !id.isEmpty else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: String(localized: "Signing in to an MCP server needs this Mac signed in to an inaba server.")]) }
+        var req = Inaba_V1_BeginMcpServerSignInRequest()
+        req.id = m.id
+        req.redirectUri = "\(server)/oauth/mcp/\(id)/callback"
+        let r = try await host.rpc("/inaba.v1.McpService/BeginMcpServerSignIn", req, as: Inaba_V1_BeginMcpServerSignInResponse.self)
+        if let url = URL(string: r.authorizationURL) { NSWorkspace.shared.open(url) }
+    }
+
+    private func signOut(_ m: Inaba_V1_McpServer) async throws {
+        var req = Inaba_V1_SignOutMcpServerRequest()
+        req.id = m.id
+        _ = try await host.rpc("/inaba.v1.McpService/SignOutMcpServer", req, as: Inaba_V1_SignOutMcpServerResponse.self)
+        await load()
     }
 
     private func load() async {
@@ -77,6 +113,13 @@ struct McpServersSection: View {
     private func save(_ m: Inaba_V1_McpServer) async throws {
         _ = try await host.rpc(m.id.isEmpty ? "/inaba.v1.McpService/CreateMcpServer" : "/inaba.v1.McpService/UpdateMcpServer", m, as: Inaba_V1_McpServer.self)
         await load()
+        // The host asks an address server whether it wants a sign-in after it is saved; one look later shows the answer.
+        if servers.contains(where: { !$0.url.isEmpty && $0.signIn == .unspecified }) {
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                await load()
+            }
+        }
     }
 
     private func remove(_ m: Inaba_V1_McpServer) async throws {
@@ -220,6 +263,8 @@ private struct McpServerEditor: View {
     @State private var env = ""
     @State private var url = ""
     @State private var headers = ""
+    @State private var clientID = ""
+    @State private var clientSecret = ""
     @State private var scoped: Set<String> = []
     @State private var busy = false
     @State private var removing = false
@@ -244,6 +289,15 @@ private struct McpServerEditor: View {
                         lines("Headers", $headers, prompt: "Authorization: Bearer …")
                     } footer: {
                         Text("Streamable HTTP. Agents that cannot use HTTP servers leave it out.")
+                    }
+                    Section {
+                        TextField("Client ID", text: $clientID)
+                        // Write-only: the host never sends a stored secret back, so empty keeps it, for the same client ID.
+                        SecureField("Client Secret", text: $clientSecret, prompt: Text(server.oauthClientSecretSet && clientID.trimmingCharacters(in: .whitespaces) == server.oauthClientID ? "Unchanged" : "Optional"))
+                    } header: {
+                        Text(verbatim: "OAuth")
+                    } footer: {
+                        Text("Only for a server that cannot register inaba by itself, when signing in asks for one. Every thread on this host uses the one sign-in.")
                     }
                 } else {
                     Section {
@@ -301,7 +355,7 @@ private struct McpServerEditor: View {
 
     private func take() {
         let m = server
-        (name, http, command, args, url) = (m.name, !m.url.isEmpty, m.command, m.args.joined(separator: "\n"), m.url)
+        (name, http, command, args, url, clientID) = (m.name, !m.url.isEmpty, m.command, m.args.joined(separator: "\n"), m.url, m.oauthClientID)
         env = m.env.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
         headers = m.headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
         scoped = Set(m.projectIds)
@@ -316,9 +370,11 @@ private struct McpServerEditor: View {
         m.name = name.trimmingCharacters(in: .whitespaces)
         if http {
             (m.url, m.headers, m.command, m.args, m.env) = (url.trimmingCharacters(in: .whitespaces), Self.pairs(headers, ":"), "", [], [:])
+            (m.oauthClientID, m.oauthClientSecret) = (clientID.trimmingCharacters(in: .whitespaces), clientSecret)
         } else {
             let a = args.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             (m.command, m.args, m.env, m.url, m.headers) = (command.trimmingCharacters(in: .whitespaces), a, Self.pairs(env, "="), "", [:])
+            (m.oauthClientID, m.oauthClientSecret) = ("", "")
         }
         await act { try await save(m) }
     }

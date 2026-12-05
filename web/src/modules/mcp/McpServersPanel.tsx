@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { DownloadIcon, GlobeIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon } from "lucide-react";
+import { DownloadIcon, GlobeIcon, LogInIcon, LogOutIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type Project, ProjectSchema, ProjectService } from "@/gen/inaba/v1/host_pb";
-import { type ImportableMcpServer, type McpServer, McpServerSchema, McpService } from "@/gen/inaba/v1/mcp_pb";
+import { type ImportableMcpServer, type McpServer, McpServerSchema, McpService, McpSignIn } from "@/gen/inaba/v1/mcp_pb";
 import { showError } from "@/lib/errors";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
@@ -55,9 +55,31 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
   }, [link, hostId]);
   useEffect(() => {
     refresh();
+    // Coming back from signing in, in another tab, shows how it went.
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
 
-  const save = (m: McpServer) => (m.id ? link.mcp.updateMcpServer(m) : link.mcp.createMcpServer(m)).then(refresh);
+  // The host asks an address server whether it needs signing in after it is saved: look again once it has had time.
+  const save = (m: McpServer) => (m.id ? link.mcp.updateMcpServer(m) : link.mcp.createMcpServer(m)).then(() => (refresh(), m.url && setTimeout(refresh, 2000)));
+  const signIn = (m: McpServer) => {
+    // Opened at the click, before the host answers, as browsers block windows opened later.
+    const tab = window.open("", "_blank");
+    link.mcp.beginMcpServerSignIn({ id: m.id, redirectUri: `${window.location.origin}/oauth/mcp/${hostId}/callback` }).then(
+      (r) => {
+        if (!tab) return void window.open(r.authorizationUrl, "_blank", "noopener");
+        tab.opener = null;
+        tab.location.href = r.authorizationUrl;
+      },
+      (e) => (tab?.close(), showError(e), refresh()),
+    );
+  };
+  const signOut = (m: McpServer) => link.mcp.signOutMcpServer({ id: m.id }).then(refresh, showError);
+  const signInState: Partial<Record<McpSignIn, string>> = {
+    [McpSignIn.SIGNED_OUT]: t("mcp.signedOut"),
+    [McpSignIn.SIGNED_IN]: t("mcp.signedIn"),
+    [McpSignIn.EXPIRED]: t("mcp.expired"),
+  };
   // Blank until the projects are known, rather than ids that turn into names.
   const scope = (m: McpServer) =>
     m.projectIds.length === 0 ? t("mcp.everyThread") : projects && m.projectIds.map((id) => projects.find((p) => p.id === id)?.name ?? id).join(", ");
@@ -87,8 +109,19 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
                 <code className="text-muted-foreground truncate text-xs" title={m.url || [m.command, ...m.args].join(" ")}>
                   {m.url || [m.command, ...m.args].join(" ")}
                 </code>
-                <span className="text-muted-foreground text-xs">{scope(m)}</span>
+                <span className="text-muted-foreground text-xs">{[scope(m), signInState[m.signIn]].filter(Boolean).join(" · ")}</span>
               </div>
+              {m.signIn === McpSignIn.SIGNED_IN ? (
+                <Button size="sm" variant="ghost" onClick={() => signOut(m)}>
+                  <LogOutIcon data-icon="inline-start" />
+                  {t("mcp.signOut")}
+                </Button>
+              ) : (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (
+                <Button size="sm" variant="outline" onClick={() => signIn(m)}>
+                  <LogInIcon data-icon="inline-start" />
+                  {m.signIn === McpSignIn.EXPIRED ? t("mcp.signInAgain") : t("mcp.signIn")}
+                </Button>
+              )}
               <Switch
                 checked={m.enabled}
                 aria-label={t("mcp.enabled")}
@@ -233,6 +266,9 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
   const [env, setEnv] = useState("");
   const [url, setUrl] = useState("");
   const [headers, setHeaders] = useState("");
+  const [clientId, setClientId] = useState("");
+  // Write-only: the host never sends a stored secret back, so empty keeps it.
+  const [clientSecret, setClientSecret] = useState("");
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -244,6 +280,8 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
     setEnv(showPairs(server.env, "="));
     setUrl(server.url);
     setHeaders(showPairs(server.headers, ": "));
+    setClientId(server.oauthClientId);
+    setClientSecret("");
     setProjectIds(server.projectIds);
   }, [server]);
 
@@ -260,7 +298,7 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
       name,
       enabled: server.enabled,
       projectIds,
-      ...(kind === "command" ? { command, args: lines(args), env: parsePairs(env, "=") } : { url, headers: parsePairs(headers, ":") }),
+      ...(kind === "command" ? { command, args: lines(args), env: parsePairs(env, "=") } : { url, headers: parsePairs(headers, ":"), oauthClientId: clientId.trim(), oauthClientSecret: clientSecret }),
     });
     setBusy(true);
     try {
@@ -323,6 +361,24 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
               <Field>
                 <FieldLabel htmlFor="mcp-headers">{t("mcp.headers")}</FieldLabel>
                 <Textarea id="mcp-headers" value={headers} onChange={(e) => setHeaders(e.target.value)} placeholder="Authorization: Bearer …" rows={2} className="font-mono" />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="mcp-client-id">{t("mcp.clientId")}</FieldLabel>
+                <Input id="mcp-client-id" value={clientId} onChange={(e) => setClientId(e.target.value)} className="font-mono" autoComplete="off" />
+                <FieldDescription>{t("mcp.clientIdHelp")}</FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="mcp-client-secret">{t("mcp.clientSecret")}</FieldLabel>
+                <Input
+                  id="mcp-client-secret"
+                  type="password"
+                  value={clientSecret}
+                  onChange={(e) => setClientSecret(e.target.value)}
+                  placeholder={server?.oauthClientSecretSet && clientId === server.oauthClientId ? "••••••••" : undefined}
+                  className="font-mono"
+                  autoComplete="new-password"
+                />
+                {server?.oauthClientSecretSet && clientId === server.oauthClientId && <FieldDescription>{t("mcp.clientSecretSet")}</FieldDescription>}
               </Field>
             </>
           )}

@@ -15,7 +15,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   the store and the host. `internal/datachan` is a data channel as a `net.Conn`, for both ends.
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
-  (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`.
+  (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no
+  account, automations' webhooks (`/hooks/{id}/…`) and the callbacks of MCP servers' sign-ins
+  (`/oauth/mcp/{id}/callback`), which the host checks itself.
 - **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
   browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
   `web/src/modules/*`.

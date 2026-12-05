@@ -6,6 +6,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
+	"maps"
+	"net"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -33,6 +36,7 @@ var Module = module.Module{
 	Option: fx.Options(
 		fx.Provide(newService),
 		module.Provide((*service).contribution),
+		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StartStopHook(s.startProxy, s.stopProxy)) }),
 	),
 }
 
@@ -49,12 +53,24 @@ type service struct {
 	// For the host's projects, whose folders may have MCP servers to import.
 	threads module.Threads
 
+	// The loopback proxy agents reach signed-in servers through, and the secret in its paths.
+	listener net.Listener
+	secret   string
+
 	mu      sync.Mutex
 	servers map[string]*inabav1.McpServer
+	// signIns are the host's sign-ins, by server id.
+	signIns map[string]*signIn
+	// pending are the sign-ins waiting for the browser, by state.
+	pending map[string]*pending
+	// probing are the servers being asked whether they want a sign-in.
+	probing map[string]bool
+	// refreshing is a lock per server id, so a slow token endpoint holds up only its own server's calls.
+	refreshing sync.Map
 }
 
 func newService(store module.Store, threads module.Threads) (*service, error) {
-	s := &service{db: store.DB, threads: threads, servers: map[string]*inabav1.McpServer{}}
+	s := &service{db: store.DB, threads: threads, servers: map[string]*inabav1.McpServer{}, signIns: map[string]*signIn{}, pending: map[string]*pending{}, probing: map[string]bool{}}
 	if s.db == nil {
 		return s, nil
 	}
@@ -72,13 +88,14 @@ func newService(store module.Store, threads module.Threads) (*service, error) {
 		}
 		s.servers[m.Id] = m
 	}
-	return s, nil
+	return s, s.loadSignIns()
 }
 
 func (s *service) contribution() module.Contribution {
 	return module.Contribution{
 		Services:   func(server *connect.Server) { inabav1connect.RegisterMcpServiceHandler(server, s) },
 		MCPServers: s.forThread,
+		Routes:     map[string]http.Handler{"GET " + callbackPath: http.HandlerFunc(s.serveCallback)},
 	}
 }
 
@@ -91,7 +108,11 @@ func (s *service) forThread(thread *inabav1.Thread, project *inabav1.Project) []
 		if !m.Enabled || (len(m.ProjectIds) > 0 && !slices.Contains(m.ProjectIds, thread.GetProjectId())) || slices.Contains(project.GetTools().GetOffMcpServers(), m.Id) {
 			continue
 		}
-		out = append(out, provider.MCPServer{Name: m.Name, Command: m.Command, Args: m.Args, Env: m.Env, URL: m.Url, Headers: m.Headers})
+		address := m.Url
+		if s.signIns[m.Id] != nil && s.listener != nil {
+			address = s.proxyURL(m.Id)
+		}
+		out = append(out, provider.MCPServer{Name: m.Name, Command: m.Command, Args: m.Args, Env: m.Env, URL: address, Headers: m.Headers})
 	}
 	return out
 }
@@ -128,6 +149,17 @@ func (s *service) check(m *inabav1.McpServer) error {
 	return nil
 }
 
+func cloneServer(m *inabav1.McpServer) *inabav1.McpServer {
+	return proto.Clone(m).(*inabav1.McpServer)
+}
+
+// shown is the server as callers see it, without its client secret.
+func shown(m *inabav1.McpServer) *inabav1.McpServer {
+	m = cloneServer(m)
+	m.OauthClientSecretSet, m.OauthClientSecret = m.OauthClientSecret != "", ""
+	return m
+}
+
 func (s *service) save(m *inabav1.McpServer) {
 	if s.db == nil {
 		return
@@ -146,7 +178,10 @@ func (s *service) ListMcpServers(ctx context.Context, _ *inabav1.ListMcpServersR
 	defer s.mu.Unlock()
 	res := &inabav1.ListMcpServersResponse{}
 	for _, m := range s.sorted() {
-		res.Servers = append(res.Servers, proto.Clone(m).(*inabav1.McpServer))
+		res.Servers = append(res.Servers, shown(m))
+		if m.Url != "" && m.SignIn == inabav1.McpSignIn_MCP_SIGN_IN_UNSPECIFIED {
+			go s.probe(m.Id)
+		}
 	}
 	return res, nil
 }
@@ -155,10 +190,10 @@ func (s *service) CreateMcpServer(ctx context.Context, req *inabav1.McpServer) (
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
 	}
-	m := proto.Clone(req).(*inabav1.McpServer)
+	m := cloneServer(req)
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
-	m.Id, m.CreatedAt = hex.EncodeToString(b), timestamppb.Now()
+	m.Id, m.CreatedAt, m.SignIn, m.OauthClientSecretSet = hex.EncodeToString(b), timestamppb.Now(), 0, false
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.check(m); err != nil {
@@ -166,7 +201,8 @@ func (s *service) CreateMcpServer(ctx context.Context, req *inabav1.McpServer) (
 	}
 	s.servers[m.Id] = m
 	s.save(m)
-	return proto.Clone(m).(*inabav1.McpServer), nil
+	go s.probe(m.Id)
+	return shown(m), nil
 }
 
 func (s *service) UpdateMcpServer(ctx context.Context, req *inabav1.McpServer) (*inabav1.McpServer, error) {
@@ -179,14 +215,27 @@ func (s *service) UpdateMcpServer(ctx context.Context, req *inabav1.McpServer) (
 	if old == nil {
 		return nil, connect.NewError(connect.CodeNotFound, "no MCP server "+req.Id)
 	}
-	m := proto.Clone(req).(*inabav1.McpServer)
-	m.CreatedAt = old.CreatedAt
+	m := cloneServer(req)
+	m.CreatedAt, m.SignIn, m.OauthClientSecretSet = old.CreatedAt, old.SignIn, false
+	if m.OauthClientSecret == "" && m.OauthClientId == old.OauthClientId {
+		m.OauthClientSecret = old.OauthClientSecret
+	}
 	if err := s.check(m); err != nil {
 		return nil, err
 	}
+	// A sign-in is to the address it was made at; what a server asks for is asked again when where or how it is reached changes.
+	if m.Url != old.Url {
+		s.keepSignIn(m.Id, nil)
+	}
+	if s.signIns[m.Id] == nil && (m.Url != old.Url || !maps.Equal(m.Headers, old.Headers)) {
+		m.SignIn = inabav1.McpSignIn_MCP_SIGN_IN_UNSPECIFIED
+	}
 	s.servers[m.Id] = m
 	s.save(m)
-	return proto.Clone(m).(*inabav1.McpServer), nil
+	if m.SignIn == inabav1.McpSignIn_MCP_SIGN_IN_UNSPECIFIED {
+		go s.probe(m.Id)
+	}
+	return shown(m), nil
 }
 
 func (s *service) DeleteMcpServer(ctx context.Context, req *inabav1.DeleteMcpServerRequest) (*inabav1.DeleteMcpServerResponse, error) {
@@ -199,6 +248,7 @@ func (s *service) DeleteMcpServer(ctx context.Context, req *inabav1.DeleteMcpSer
 		return nil, connect.NewError(connect.CodeNotFound, "no MCP server "+req.Id)
 	}
 	delete(s.servers, req.Id)
+	s.keepSignIn(req.Id, nil)
 	if s.db != nil {
 		_ = s.db.Delete(&row{ID: req.Id}).Error
 	}
