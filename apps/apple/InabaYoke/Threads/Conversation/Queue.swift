@@ -16,6 +16,8 @@ struct QueueSection: View {
         if !queue.isEmpty {
             VStack(spacing: 4) {
                 ForEach(Array(queue.enumerated()), id: \.element.id) { i, q in
+                    // The glass is the card: rows are only ruled apart, not boxed again inside it.
+                    if i > 0 { Divider().padding(.horizontal, 12) }
                     row(q, at: i, of: queue.count)
                 }
                 if conversation.thread.queuePaused {
@@ -66,7 +68,6 @@ struct QueueSection: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         .opacity(busy == q.id ? 0.6 : 1)
     }
 
