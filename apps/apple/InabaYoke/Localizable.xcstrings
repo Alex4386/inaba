@@ -31727,6 +31727,118 @@
         }
       }
     },
+    "Pasted Text": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペーストしたテキスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "붙여넣은 텍스트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴的文本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上的文字"
+          }
+        }
+      }
+    },
+    "Find Servers": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバを探す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버 찾기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尋找伺服器"
+          }
+        }
+      }
+    },
+    "Paste JSON from a server's docs, or an Add to Cursor / VS Code link.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバの説明にあるJSONか、Cursor / VS Codeに追加するリンクをペーストしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버 문서에 있는 JSON이나 Cursor / VS Code에 추가하는 링크를 붙여넣으세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴服务器文档中的 JSON，或“添加到 Cursor / VS Code”链接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上伺服器文件中的 JSON，或「加入 Cursor / VS Code」連結。"
+          }
+        }
+      }
+    },
+    "The text has no MCP server inaba can add.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このテキストには、inabaが追加できるMCPサーバがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 텍스트에는 inaba가 추가할 수 있는 MCP 서버가 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这段文本中没有 inaba 可添加的 MCP 服务器。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這段文字中沒有 inaba 可加入的 MCP 伺服器。"
+          }
+        }
+      }
+    },
     "MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.": {
       "localizations": {
         "ja": {

@@ -171,6 +171,14 @@ func (s *service) ListImportableMcpServers(ctx context.Context, req *inabav1.Lis
 		return nil, err
 	}
 	res := &inabav1.ListImportableMcpServersResponse{Agents: agents}
+	if strings.TrimSpace(req.Text) != "" {
+		servers, err := pasted(req.Text)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		res.Servers = servers
+		return res, nil
+	}
 	if req.Agent == "" {
 		return res, nil
 	}

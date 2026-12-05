@@ -8,7 +8,7 @@ import { Card } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { type Project, ProjectSchema, ProjectService } from "@/gen/inaba/v1/host_pb";
 import { type ImportableMcpServer, type McpServer, McpServerSchema, McpService, McpSignIn } from "@/gen/inaba/v1/mcp_pb";
-import { showError } from "@/lib/errors";
+import { errorText, showError } from "@/lib/errors";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
 
@@ -160,11 +160,16 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
   );
 }
 
-/** Other agents' MCP servers on the host, each picked to add as it is. */
+/** Other agents' MCP servers on the host, or those in pasted text, each picked to add as it is. */
 function ImportDialog({ open, onClose, client, have, projects, onDone }: { open: boolean; onClose: () => void; client: ReturnType<typeof onHost<typeof McpService>>; have: McpServer[]; projects: Project[]; onDone: () => void }) {
   const { t } = useI18n();
   const [agents, setAgents] = useState<string[]>();
   const [agent, setAgent] = useState("");
+  const [text, setText] = useState("");
+  // Whether the list is what the text held, not an agent's; and why the host could not read the text.
+  const [pasted, setPasted] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState("");
   const [found, setFound] = useState<ImportableMcpServer[]>();
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -173,6 +178,8 @@ function ImportDialog({ open, onClose, client, have, projects, onDone }: { open:
     if (!open) return;
     setAgents(undefined);
     setAgent("");
+    setText("");
+    setPasted(false);
     client.listImportableMcpServers({}).then((r) => setAgents(r.agents), (e) => (showError(e), setAgents([])));
   }, [open, client]);
   useEffect(() => {
@@ -181,6 +188,22 @@ function ImportDialog({ open, onClose, client, have, projects, onDone }: { open:
     if (!open || !agent) return;
     client.listImportableMcpServers({ agent }).then((r) => setFound(r.servers), (e) => (showError(e), setFound([])));
   }, [open, client, agent]);
+  const read = () => {
+    setAgent("");
+    setPasted(true);
+    setError("");
+    setFound(undefined);
+    setPicked([]);
+    // The agent picker waits meanwhile, so an agent's list cannot come back under the pasted one, or the other way.
+    setReading(true);
+    client
+      .listImportableMcpServers({ text })
+      .then(
+        (r) => setFound(r.servers),
+        (e) => (setError(errorText(e)), setFound([])),
+      )
+      .finally(() => setReading(false));
+  };
   // A name the host has, or one of the same name picked already, cannot be added again.
   const taken = (i: number) => {
     const name = found?.[i].server?.name;
@@ -214,12 +237,22 @@ function ImportDialog({ open, onClose, client, have, projects, onDone }: { open:
           <>
             <Field>
               <FieldLabel>{t("mcp.importFrom")}</FieldLabel>
-              <Picker label={t("mcp.importFrom")} placeholder={t("mcp.importPick")} value={agent} onChange={setAgent} disabled={busy} options={agents.map((a) => ({ value: a, label: a }))} />
+              <Picker label={t("mcp.importFrom")} placeholder={t("mcp.importPick")} value={agent} onChange={(a) => (setPasted(false), setError(""), setAgent(a))} disabled={busy || reading} options={agents.map((a) => ({ value: a, label: a }))} />
             </Field>
-            {!agent ? null : !found ? (
+            <Field>
+              <FieldLabel htmlFor="import-text">{t("mcp.importPaste")}</FieldLabel>
+              <Textarea id="import-text" value={text} onChange={(e) => setText(e.target.value)} disabled={busy || reading} rows={4} className="font-mono" />
+              <FieldDescription>{t("mcp.importPasteHelp")}</FieldDescription>
+              <Button variant="outline" className="justify-self-start" disabled={busy || reading || (!!agent && !found) || !text.trim()} onClick={read}>
+                {t("mcp.importRead")}
+              </Button>
+            </Field>
+            {!agent && !pasted ? null : !found ? (
               <Spinner />
+            ) : error ? (
+              <FieldError>{error}</FieldError>
             ) : found.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{t("mcp.importNone", { agent })}</p>
+              <p className="text-muted-foreground text-sm">{pasted ? t("mcp.importPastedNone") : t("mcp.importNone", { agent })}</p>
             ) : (
               <Card>
                 {found.map((f, i) => {

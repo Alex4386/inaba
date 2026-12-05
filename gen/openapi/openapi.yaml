@@ -1664,6 +1664,14 @@ paths:
                   description: The agent whose settings are read, one of the response's agents; empty to read none.
                   schema:
                     type: string
+                - name: text
+                  in: query
+                  description: |-
+                    MCP settings pasted in, read instead of any agent's: a JSON file's or snippet's servers as
+                     Claude, Cursor, VS Code, Windsurf, Gemini or Zed keep them, one server's JSON, or a Cursor or
+                     VS Code install link. The servers found are listed with the source "Pasted".
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -7677,7 +7685,7 @@ components:
                     description: |-
                         As it would be added: on, without an id, and for the project whose folder the file belongs
                          to, if one of the host's.
-            description: An MCP server found in another agent's settings.
+            description: An MCP server found in another agent's settings, or in text pasted in.
         Instruction:
             type: object
             properties:

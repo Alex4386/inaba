@@ -191,8 +191,10 @@ struct McpServersView: View {
     }
 }
 
-/// Other agents' MCP servers on the host, each picked to add as it is, as the web UI's.
+/// Other agents' MCP servers on the host, or those in pasted text, each picked to add as it is, as the web UI's.
 private struct ImportMcpServersView: View {
+    /// The picker's choice for pasted text: a space starts no agent's name.
+    private static let paste = " paste"
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     let host: Inaba_V1_Host
@@ -205,6 +207,9 @@ private struct ImportMcpServersView: View {
     @State private var picked: [Int] = []
     @State private var busy = false
     @State private var problem: String?
+    @State private var text = ""
+    @State private var reading = false
+    @State private var pasteError = ""
 
     var body: some View {
         List {
@@ -212,11 +217,26 @@ private struct ImportMcpServersView: View {
                 Picker("Agent", selection: $agent) {
                     Text("Choose an Agent").tag("")
                     ForEach(agents ?? [], id: \.self) { Text(verbatim: $0).tag($0) }
+                    Text("Pasted Text").tag(Self.paste)
                 }
-                .disabled(busy)
+                .disabled(busy || reading)
+            }
+            if agent == Self.paste {
+                Section {
+                    TextEditor(text: $text)
+                        .font(.body.monospaced())
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .frame(minHeight: 120)
+                    Button("Find Servers") { Task { await read() } }
+                        .disabled(reading || busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if !pasteError.isEmpty { Text(verbatim: pasteError).foregroundStyle(.red) }
+                } footer: {
+                    Text("Paste JSON from a server's docs, or an Add to Cursor / VS Code link.")
+                }
             }
             Section {
-                if !agent.isEmpty, found == nil { ProgressView() }
+                if found == nil, agent == Self.paste ? reading : !agent.isEmpty { ProgressView() }
                 ForEach(Array((found ?? []).enumerated()), id: \.offset) { i, f in
                     let m = f.server
                     Button {
@@ -237,13 +257,16 @@ private struct ImportMcpServersView: View {
                     .accessibilityAddTraits(picked.contains(i) ? .isSelected : [])
                 }
             } footer: {
-                Text("MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.")
+                if agent != Self.paste {
+                    Text("MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.")
+                }
             }
         }
         .overlay {
             if found?.isEmpty == true {
                 ContentUnavailableView("No MCP Servers to Import", systemImage: "server.rack",
-                                       description: Text("\(agent) has no MCP server inaba can add."))
+                                       description: agent == Self.paste ? Text("The text has no MCP server inaba can add.")
+                                           : Text("\(agent) has no MCP server inaba can add."))
             }
         }
         .loading(agents, error: error) { await load() }
@@ -278,6 +301,7 @@ private struct ImportMcpServersView: View {
     private func load() async {
         guard let inaba = session.inaba else { return }
         (found, picked) = (nil, [])
+        if agent == Self.paste { return }
         var req = Inaba_V1_ListImportableMcpServersRequest()
         req.agent = agent
         switch await inaba.host(host.id).mcp.listImportableMcpServers(request: req).result {
@@ -285,6 +309,19 @@ private struct ImportMcpServersView: View {
             if agent.isEmpty { (agents, error) = (r.agents, "") } else { found = r.servers }
         case .failure(let e):
             if agent.isEmpty { error = Problem.describe(e) } else { (found, problem) = ([], Problem.describe(e)) }
+        }
+    }
+
+    /// The host reads the text, as JSON or an install link, and its message for text it cannot read is shown under it.
+    private func read() async {
+        guard let inaba = session.inaba else { return }
+        (found, picked, pasteError, reading) = (nil, [], "", true)
+        defer { reading = false }
+        var req = Inaba_V1_ListImportableMcpServersRequest()
+        req.text = text
+        switch await inaba.host(host.id).mcp.listImportableMcpServers(request: req).result {
+        case .success(let r): found = r.servers
+        case .failure(let e): pasteError = Problem.describe(e)
         }
     }
 

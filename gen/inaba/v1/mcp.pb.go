@@ -408,7 +408,11 @@ func (*DeleteMcpServerResponse) Descriptor() ([]byte, []int) {
 type ListImportableMcpServersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The agent whose settings are read, one of the response's agents; empty to read none.
-	Agent         string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	Agent string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// MCP settings pasted in, read instead of any agent's: a JSON file's or snippet's servers as
+	// Claude, Cursor, VS Code, Windsurf, Gemini or Zed keep them, one server's JSON, or a Cursor or
+	// VS Code install link. The servers found are listed with the source "Pasted".
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -446,6 +450,13 @@ func (*ListImportableMcpServersRequest) Descriptor() ([]byte, []int) {
 func (x *ListImportableMcpServersRequest) GetAgent() string {
 	if x != nil {
 		return x.Agent
+	}
+	return ""
+}
+
+func (x *ListImportableMcpServersRequest) GetText() string {
+	if x != nil {
+		return x.Text
 	}
 	return ""
 }
@@ -503,7 +514,7 @@ func (x *ListImportableMcpServersResponse) GetAgents() []string {
 	return nil
 }
 
-// An MCP server found in another agent's settings.
+// An MCP server found in another agent's settings, or in text pasted in.
 type ImportableMcpServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The agents whose settings have it, as "Claude Code"; one server set up the same in several
@@ -782,9 +793,10 @@ const file_inaba_v1_mcp_proto_rawDesc = "" +
 	"\aservers\x18\x01 \x03(\v2\x13.inaba.v1.McpServerR\aservers\"(\n" +
 	"\x16DeleteMcpServerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteMcpServerResponse\"7\n" +
+	"\x17DeleteMcpServerResponse\"K\n" +
 	"\x1fListImportableMcpServersRequest\x12\x14\n" +
-	"\x05agent\x18\x01 \x01(\tR\x05agent\"s\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"s\n" +
 	" ListImportableMcpServersResponse\x127\n" +
 	"\aservers\x18\x01 \x03(\v2\x1d.inaba.v1.ImportableMcpServerR\aservers\x12\x16\n" +
 	"\x06agents\x18\x02 \x03(\tR\x06agents\"r\n" +

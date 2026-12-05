@@ -107,13 +107,17 @@ message DeleteMcpServerResponse {}
 message ListImportableMcpServersRequest {
   // The agent whose settings are read, one of the response's agents; empty to read none.
   string agent = 1;
+  // MCP settings pasted in, read instead of any agent's: a JSON file's or snippet's servers as
+  // Claude, Cursor, VS Code, Windsurf, Gemini or Zed keep them, one server's JSON, or a Cursor or
+  // VS Code install link. The servers found are listed with the source "Pasted".
+  string text = 2;
 }
 message ListImportableMcpServersResponse {
   repeated ImportableMcpServer servers = 1;
   // Every agent whose settings can be read, as "Claude Code".
   repeated string agents = 2;
 }
-// An MCP server found in another agent's settings.
+// An MCP server found in another agent's settings, or in text pasted in.
 message ImportableMcpServer {
   // The agents whose settings have it, as "Claude Code"; one server set up the same in several
   // is listed once.

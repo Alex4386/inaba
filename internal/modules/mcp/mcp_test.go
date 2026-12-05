@@ -200,6 +200,13 @@ func TestServersAreFoundInOtherAgentsSettings(t *testing.T) {
 	if _, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{Agent: "Nope"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("an unknown agent: %v", err)
 	}
+	// Pasted text is read instead of the agent's settings.
+	if res, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{Agent: "Cursor", Text: `{"jira": {"url": "https://mcp.atlassian.com/v1/mcp"}}`}); err != nil || len(res.Servers) != 1 || res.Servers[0].Server.Name != "jira" {
+		t.Fatalf("pasted: %v %v", res, err)
+	}
+	if _, err := s.ListImportableMcpServers(ctx, &inabav1.ListImportableMcpServersRequest{Text: "hello"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("pasted text that is not MCP settings: %v", err)
+	}
 	got := map[string]*inabav1.ImportableMcpServer{}
 	count := map[string]int{}
 	for _, a := range agents {

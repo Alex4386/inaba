@@ -186,6 +186,11 @@ public struct Inaba_V1_ListImportableMcpServersRequest: Sendable {
   /// The agent whose settings are read, one of the response's agents; empty to read none.
   public var agent: String = String()
 
+  /// MCP settings pasted in, read instead of any agent's: a JSON file's or snippet's servers as
+  /// Claude, Cursor, VS Code, Windsurf, Gemini or Zed keep them, one server's JSON, or a Cursor or
+  /// VS Code install link. The servers found are listed with the source "Pasted".
+  public var text: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -206,7 +211,7 @@ public struct Inaba_V1_ListImportableMcpServersResponse: Sendable {
   public init() {}
 }
 
-/// An MCP server found in another agent's settings.
+/// An MCP server found in another agent's settings, or in text pasted in.
 public struct Inaba_V1_ImportableMcpServer: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -501,7 +506,7 @@ extension Inaba_V1_DeleteMcpServerResponse: SwiftProtobuf.Message, SwiftProtobuf
 
 extension Inaba_V1_ListImportableMcpServersRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListImportableMcpServersRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}agent\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}agent\0\u{1}text\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -510,6 +515,7 @@ extension Inaba_V1_ListImportableMcpServersRequest: SwiftProtobuf.Message, Swift
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.agent) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.text) }()
       default: break
       }
     }
@@ -519,11 +525,15 @@ extension Inaba_V1_ListImportableMcpServersRequest: SwiftProtobuf.Message, Swift
     if !self.agent.isEmpty {
       try visitor.visitSingularStringField(value: self.agent, fieldNumber: 1)
     }
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListImportableMcpServersRequest, rhs: Inaba_V1_ListImportableMcpServersRequest) -> Bool {
     if lhs.agent != rhs.agent {return false}
+    if lhs.text != rhs.text {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
