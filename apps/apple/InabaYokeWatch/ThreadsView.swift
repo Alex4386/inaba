@@ -30,6 +30,9 @@ struct ThreadsView: View {
     @State private var hosts: [WatchHost] = []
     @State private var error = ""
     @State private var path = NavigationPath()
+    /// How hosts and their projects are ordered, as the iPhone orders projects.
+    @AppStorage("projectSort") private var sort = ProjectSort.recent
+    @State private var sorting = false
 
     /// How many of the quiet ones are listed: the watch is for what is going on now.
     private static let recent = 20
@@ -49,11 +52,28 @@ struct ThreadsView: View {
                 .overlay { loading(empty: threads?.isEmpty == true) }
                 .navigationTitle("Recent")
 
-                List(hosts, id: \.host.id) { h in
+                List(sortedHosts, id: \.host.id) { h in
                     NavigationLink(value: h) { HostRow(host: h.host, threads: threads(of: h.host.id)) }
                 }
                 .overlay { loading(empty: threads != nil && hosts.isEmpty) }
                 .navigationTitle("All")
+                // Where Messages puts its filter.
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Sort By", systemImage: "line.3.horizontal.decrease") { sorting = true }
+                    }
+                }
+                .sheet(isPresented: $sorting) {
+                    List {
+                        Picker("Sort By", selection: $sort) {
+                            Text("Most Recent").tag(ProjectSort.recent)
+                            Text("Name").tag(ProjectSort.name)
+                            Text("Date Added").tag(ProjectSort.created)
+                        }
+                        .pickerStyle(.inline)
+                    }
+                    .onChange(of: sort) { sorting = false }
+                }
             }
             .tabViewStyle(.verticalPage)
             .navigationDestination(for: WatchThread.self) { t in
@@ -89,18 +109,30 @@ struct ThreadsView: View {
         }
     }
 
+    /// The hosts in the order picked: last active first, by name, or last added first.
+    private var sortedHosts: [WatchHost] {
+        var last: [String: Date] = [:]
+        for t in threads ?? [] { last[t.host.id] = max(last[t.host.id] ?? .distantPast, t.thread.lastActive) }
+        return hosts.sorted { a, b in
+            switch sort {
+            case .name: a.host.name.localizedStandardCompare(b.host.name) == .orderedAscending
+            case .created: a.host.createdAt.date > b.host.createdAt.date
+            case .recent: (last[a.host.id] ?? .distantPast) > (last[b.host.id] ?? .distantPast)
+            }
+        }
+    }
+
     private func threads(of host: String) -> [WatchThread] {
         (threads ?? []).filter { $0.host.id == host }
     }
 
-    /// A host's projects, pinned first and then last active first, as the iPhone sorts them by default, and its threads
-    /// in none.
+    /// A host's projects, pinned first and then in the order picked, as the iPhone sorts them, and its threads in none.
     private func hostScreen(_ h: WatchHost) -> some View {
         let list = threads(of: h.host.id)
         let known = Set(h.projects.map(\.id))
         let floating = list.filter { !known.contains($0.thread.projectID) }
         return List {
-            ForEach(sortProjects(h.projects, threads: list.map(\.thread), by: .recent), id: \.id) { p in
+            ForEach(sortProjects(h.projects, threads: list.map(\.thread), by: sort), id: \.id) { p in
                 NavigationLink(value: ProjectRoute(host: h.host.id, project: p.id)) {
                     ProjectRow(name: p.name, threads: list.filter { $0.thread.projectID == p.id })
                 }
