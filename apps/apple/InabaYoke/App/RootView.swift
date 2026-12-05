@@ -2,8 +2,8 @@ import InabaAPI
 import SwiftUI
 
 /// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
-/// view collapses by itself. What is picked is kept per window, by id, and comes back with it. While a
-/// thread is on screen it is marked read.
+/// view collapses by itself. What is picked is kept per window, by id, and comes back with it, except on iPhone, where
+/// it would open the app on the thread rather than the list. While a thread is on screen it is marked read.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -29,6 +29,8 @@ struct RootView: View {
     @State private var reload = 0
     /// The app went to the background since it was last active.
     @State private var backgrounded = false
+    /// What was picked when the window was last open has been set aside, on iPhone.
+    @State private var launched = false
 
     private var thread: Inaba_V1_Thread? { workspace?.threads?.first { $0.id == threadID } }
 
@@ -98,6 +100,11 @@ struct RootView: View {
         // A notification tapped for this window: its host, then its thread, as if picked.
         // Initial too: a notification that launched the app is in before this view is.
         .onChange(of: scene.opened, initial: true) { _, link in
+            // Here, before a notification's thread is picked, so as not to set that aside too.
+            if !launched {
+                launched = true
+                if UIDevice.current.userInterfaceIdiom == .phone { (hostID, threadID) = ("", "") }
+            }
             guard let link else { return }
             scene.opened = nil
             open(host: link.host, thread: link.thread)
