@@ -16,6 +16,8 @@ struct ThreadScreen: View {
     @State private var draft = ""
     /// The thread's actions, from the ellipsis button.
     @State private var more = false
+    /// What is sent with one tap, from the plus button beside the reply field.
+    @State private var suggesting = false
     @State private var problem: String?
     /// Why the thread is not followed now, while it tries again: what is shown may be out of date.
     @State private var streamError: String?
@@ -42,22 +44,25 @@ struct ThreadScreen: View {
         ScrollViewReader { scroller in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
+                    // Where it is, as Messages says how a conversation is carried.
+                    Text(verbatim: item.host.name).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                     if let seat, seat.byAnotherUser { seatBanner(seat) }
                     if let streamError {
                         Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                             .font(.footnote).foregroundStyle(.orange)
                     }
-                    ForEach(Array(shown.enumerated()), id: \.offset) { _, block in
+                    let blocks = shown
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
+                        if let at = sentAt(blocks, i) {
+                            (Calendar.current.isDateInToday(at) ? Text("Today \(at.formatted(date: .omitted, time: .shortened))") : Text(verbatim: at.formatted(date: .abbreviated, time: .shortened)))
+                                .font(.caption2).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 4)
+                        }
                         BlockView(block: block, watching: watching || busy, answer: answer)
                     }
-                    TextField("Reply", text: $draft)
-                        .onSubmit {
-                            let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                            draft = ""
-                            guard !text.isEmpty else { return }
-                            act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
-                        }
-                        .disabled(watching || busy)
+                    replyBar
                         .padding(.top, 6)
                     .id("end")
                     .onAppear { atEnd = true }
@@ -84,9 +89,53 @@ struct ThreadScreen: View {
         } message: {
             if !thread.isWorking { Text("Nothing is running.") }
         }
+        .sheet(isPresented: $suggesting) { suggestions }
         .task { await follow() }
         .task { await holdSeat() }
         .alert(Text(problem ?? ""), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {}
+    }
+
+    /// Writing a reply, as at the foot of a conversation in Messages: the plus for replies sent with a tap, and the field.
+    private var replyBar: some View {
+        HStack(spacing: 6) {
+            Button("Suggestions", systemImage: "plus") { suggesting = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.bordered).buttonBorderShape(.circle)
+                .frame(width: 44)
+            TextField("Reply", text: $draft)
+                .onSubmit { send(draft) }
+        }
+        .disabled(watching || busy)
+    }
+
+    /// Short replies sent with one tap, as Messages suggests some.
+    private var suggestions: some View {
+        List {
+            Section("Suggestions") {
+                ForEach([String(localized: "Continue."), String(localized: "Yes."), String(localized: "No."), String(localized: "Looks good.")], id: \.self) { text in
+                    Button(text) {
+                        suggesting = false
+                        send(text)
+                    }
+                }
+            }
+        }
+    }
+
+    private func send(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        guard !text.isEmpty else { return }
+        act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
+    }
+
+    /// When the message at i was sent, said over it when it is the first shown or came a quarter of an hour after the
+    /// one before, as Messages dates a conversation's parts.
+    private func sentAt(_ blocks: [ThreadLog.Block], _ i: Int) -> Date? {
+        let sent = { (b: ThreadLog.Block) -> Date? in if case .item(.user(let u)) = b { u.at } else { nil } }
+        guard let at = sent(blocks[i]) else { return nil }
+        guard let before = blocks[..<i].lazy.compactMap(sent).last else { return at }
+        return at.timeIntervalSince(before) >= 15 * 60 ? at : nil
     }
 
     /// The last of what the thread view shows: a turn's steps as one line, its answer, and questions in full.
@@ -279,7 +328,8 @@ private struct Bubble<Content: View>: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .foregroundStyle(mine ? .white : .primary)
-            .background(mine ? Color.blue : Color(white: 0.2), in: .rect(cornerRadius: 16))
+            .padding(mine ? .trailing : .leading, BubbleShape.tail)
+            .background(mine ? Color.blue : Color(white: 0.2), in: BubbleShape(mine: mine))
             .padding(mine ? .leading : .trailing, 16)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
@@ -340,5 +390,30 @@ private struct FormView: View {
         let fields = FormSchema.fields(form.schema)
         guard form.url == nil, fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
         return f
+    }
+}
+
+/// A Messages bubble: rounded, with a tail at its foot on the sender's side.
+private struct BubbleShape: Shape {
+    let mine: Bool
+    /// How far the tail reaches past the bubble.
+    static let tail: CGFloat = 5
+
+    func path(in rect: CGRect) -> Path {
+        let body = CGRect(x: rect.minX + (mine ? 0 : Self.tail), y: rect.minY, width: rect.width - Self.tail, height: rect.height)
+        let r = min(16, body.height / 2)
+        // The corner the tail leaves from is tight, so the tail grows out of the side.
+        let p = Path(roundedRect: body, cornerRadii: mine
+            ? .init(topLeading: r, bottomLeading: r, bottomTrailing: 4, topTrailing: r)
+            : .init(topLeading: r, bottomLeading: 4, bottomTrailing: r, topTrailing: r), style: .continuous)
+        let side = mine ? body.maxX : body.minX
+        let out: CGFloat = mine ? 1 : -1
+        var t = Path()
+        t.move(to: CGPoint(x: side, y: body.maxY - 12))
+        t.addQuadCurve(to: CGPoint(x: side + out * Self.tail, y: body.maxY), control: CGPoint(x: side, y: body.maxY - 3))
+        t.addQuadCurve(to: CGPoint(x: side - out * 9, y: body.maxY - 2), control: CGPoint(x: side - out * 3, y: body.maxY + 1))
+        t.addLine(to: CGPoint(x: side - out * 9, y: body.maxY - 12))
+        t.closeSubpath()
+        return p.union(t)
     }
 }
