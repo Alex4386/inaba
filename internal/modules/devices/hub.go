@@ -3,6 +3,7 @@ package devices
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -42,6 +43,8 @@ type hub struct {
 	// The Android SDK it was started with, empty when there is none.
 	sdk   string
 	group *proc.Group
+	// Held for the hub's life: once it is closed, by stop or by the host's own end, the hub ends (leash).
+	stdin io.WriteCloser
 	// exited is closed once the hub's process has ended.
 	exited  chan struct{}
 	started time.Time
@@ -50,8 +53,7 @@ type hub struct {
 // stop ends the hub and what it started in its process group. Emulators it booted run
 // detached from it, so they keep running.
 func (h *hub) stop() {
-	// The hub reads no input: on Windows, where asking is closing it, the kill below ends it.
-	h.group.Ask(io.NopCloser(nil))
+	h.group.Ask(h.stdin)
 	select {
 	case <-h.exited:
 	case <-time.After(hubStopGrace):
@@ -142,9 +144,16 @@ func hubPlatform(goos, sdk string) string {
 	return ""
 }
 
+// leash, loaded into the hub's node before the hub, ends the hub and what it started once its input closes:
+// when the host stops it, or when the host is gone, killed or quit with no time to stop it, which on
+// macOS and Linux left the hub running on its own, one more each time.
+var leash = "--import=data:text/javascript;base64," + base64.StdEncoding.EncodeToString([]byte(
+	`const end = () => { try { process.kill(-process.pid, "SIGTERM") } catch {} process.exit(0) };`+
+		`process.stdin.on("end", end).on("error", end).resume();`))
+
 // hubArgs are the hub's arguments, to listen on port for inaba alone.
 func hubArgs(entry string, port int, platform string) []string {
-	args := []string{entry, "--port", strconv.Itoa(port), "--host", "127.0.0.1",
+	args := []string{leash, entry, "--port", strconv.Itoa(port), "--host", "127.0.0.1",
 		// Only the module, which reads the token the hub prints, talks to the hub.
 		"--require-token", "--hide-sidebar", "--hide-boot-device"}
 	if platform != "" {
@@ -175,13 +184,19 @@ func spawn(ctx context.Context, node, entry, dir, sdk string, env []string) (*hu
 	}
 	cmd := exec.Command(node, hubArgs(entry, port, hubPlatform(runtime.GOOS, sdk))...)
 	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, env, w, w
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		r.Close()
+		w.Close()
+		return nil, err
+	}
 	group, err := proc.Start(cmd)
 	w.Close()
 	if err != nil {
 		r.Close()
 		return nil, fmt.Errorf("could not start the device hub: %w", err)
 	}
-	h := &hub{origin: "http://127.0.0.1:" + strconv.Itoa(port), group: group, exited: make(chan struct{}), started: time.Now()}
+	h := &hub{origin: "http://127.0.0.1:" + strconv.Itoa(port), group: group, stdin: stdin, exited: make(chan struct{}), started: time.Now()}
 	go func() {
 		_ = cmd.Wait()
 		group.Release()
