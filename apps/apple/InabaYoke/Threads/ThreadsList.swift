@@ -167,6 +167,9 @@ struct ThreadsList: View {
             Section(isExpanded: Binding(get: { toggled[p.id] ?? auto }, set: { toggled[p.id] = $0 })) {
                 if list.isEmpty {
                     Text("No threads yet").font(.subheadline).foregroundStyle(.secondary)
+                        // A row of the selectable list: tapped, it picked nothing, and on iPhone that pushed the host's
+                        // home, the Recent list, as the column shown with no thread.
+                        .selectionDisabled()
                 }
                 ForEach(list, id: \.id) { row($0) }
             } header: {
