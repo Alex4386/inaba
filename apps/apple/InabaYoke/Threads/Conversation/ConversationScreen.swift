@@ -290,10 +290,10 @@ struct ConversationScreen: View {
     /// another user's, only for an administrator (or the owner, where the host's settings let them).
     private func watchingBanner(_ seat: HostWorkspace.Seat) -> some View {
         HStack {
-            Label {
-                Text(!seat.taken ? "No one is in control. You're watching." : seat.byAnotherUser ? "In use by another user." : "In use in another tab or app.")
-            } icon: {
+            // Not a Label: it puts the icon on the first line, not beside a wrapped message's middle.
+            HStack {
                 Image(systemName: "eye")
+                Text(!seat.taken ? "No one is in control. You're watching." : seat.byAnotherUser ? "In use by another user." : "In use in another tab or app.")
             }
             .font(.footnote)
             .frame(maxWidth: .infinity, alignment: .leading)
