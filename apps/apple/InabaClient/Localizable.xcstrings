@@ -937,34 +937,6 @@
         }
       }
     },
-    "Couldn't install inaba for the terminal. Try again in Settings › Developers.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナル用のinabaをインストールできませんでした。設定 › デベロッパでやり直してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널용 inaba를 설치할 수 없습니다. 설정 › 개발자에서 다시 시도하세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未能安装终端用的 inaba。请在“设置” › “开发者”中重试。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法安裝終端機用的 inaba。請在「設定」›「開發者」中再試一次。"
-          }
-        }
-      }
-    },
     "Every Hour": {
       "localizations": {
         "ja": {
@@ -1073,34 +1045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每週"
-          }
-        }
-      }
-    },
-    "Installing inaba for the terminal…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナル用のinabaをインストール中…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널용 inaba 설치 중…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在安装终端用的 inaba…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在安裝終端機用的 inaba…"
           }
         }
       }

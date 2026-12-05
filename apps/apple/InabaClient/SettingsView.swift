@@ -901,24 +901,12 @@ final class CommandLineTool {
         try? fm.createSymbolicLink(atPath: Self.link, withDestinationPath: target)
     }
 
-    /// At launch, before the setup: a Mac without an inaba gets this app's, asking for a password once.
-    /// One installed another way, or another copy's, is left to Settings; a cancelled prompt is not asked again.
-    func installAtLaunch() async {
-        look()
-        guard state == .missing, !unstable, !UserDefaults.standard.bool(forKey: "cli.declined") else { return }
-        await install()
-        // Still missing with no error: the person cancelled the password prompt.
-        if state == .missing, error.isEmpty { UserDefaults.standard.set(true, forKey: "cli.declined") }
-    }
-
     func install() async {
         await run("mkdir -p /usr/local/bin && ln -sfn \(Self.shellQuoted(target)) \(Self.link)")
     }
 
     func remove() async {
         await run("rm -f \(Self.link)")
-        // Removed on purpose: the next launch does not put it back.
-        if state == .missing { UserDefaults.standard.set(true, forKey: "cli.declined") }
     }
 
     /// Runs it as this user where it may, else as an administrator, asked for by macOS.
