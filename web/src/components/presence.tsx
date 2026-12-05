@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { EyeIcon } from "lucide-react";
 import { presence } from "@/api";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Presence } from "@/gen/inaba/v1/server_pb";
@@ -186,15 +187,18 @@ export function heldByOther(driver: string, clients: string[] | undefined, other
 }
 
 /** Watching rather than driving: said over what is watched, with the way in when there is one. Sits in a relative parent, below its header. */
-export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => void }) {
+export function WatchingBanner({ driver, other, onTake }: { driver?: string; /** Someone else holds the seat, not oneself in another tab. */ other?: boolean; onTake?: () => Promise<unknown> }) {
   const { t } = useI18n();
+  // Held while the seat is asked for, so a second press does not ask again.
+  const [taking, setTaking] = useState(false);
   return (
     <div className="pointer-events-none absolute inset-x-0 top-14 z-10 flex justify-center px-3">
       <div role="status" className="pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-100/95 py-1 pr-1 pl-3 text-sm text-amber-950 shadow-sm dark:bg-amber-950/90 dark:text-amber-100">
         <EyeIcon className="size-4 shrink-0" />
         <span className="py-0.5">{!driver ? t("drive.bannerFree") : other ? t("drive.bannerOther") : t("drive.bannerOwnTab")}</span>
         {onTake && (
-          <Button size="xs" variant="outline" className="border-amber-500/50 bg-transparent" onClick={onTake}>
+          <Button size="xs" variant="outline" className="border-amber-500/50 bg-transparent" disabled={taking} onClick={() => { setTaking(true); void onTake().finally(() => setTaking(false)); }}>
+            {taking && <Spinner data-icon="inline-start" />}
             {t(driver ? "drive.take" : "drive.claim")}
           </Button>
         )}

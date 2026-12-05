@@ -666,7 +666,7 @@ export function ThreadView({
           </WhereCard>
         )}
         {/* Watching rather than driving: said over the conversation, with the way in when there is one. */}
-        {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => void askToTake(driver ?? "") : undefined} />}
+        {seat && !driving && <WatchingBanner driver={driver} other={other} onTake={mayTake ? () => askToTake(driver ?? "") : undefined} />}
         <PageHeader>
           {/* Where the thread sits, as the project's own pages show it: project / thread. */}
           {project && (

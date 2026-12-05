@@ -207,7 +207,7 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
     if (!stealth && seat && seat.sentAt >= openedAt && clients && !seat.driver && clients.length === 0) void take("");
   }, [seat, clients, stealth, take, openedAt]);
   const askToTake = () =>
-    void take(driver ?? "").then((s) => {
+    take(driver ?? "").then((s) => {
       if (s && s.driver !== CLIENT) toast.error(t("drive.denied"));
       else if (s && typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("inaba.seat");

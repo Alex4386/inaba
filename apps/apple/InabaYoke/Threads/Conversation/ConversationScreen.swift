@@ -53,6 +53,7 @@ struct ConversationScreen: View {
     @State private var renaming: Inaba_V1_Thread?
     @State private var ending: Inaba_V1_Thread?
     @State private var settings = false
+    @State private var taking = false
     /// The thread's project's settings, opened from its More menu.
     @State private var projectSettings: Inaba_V1_Project?
     @State private var finding = false
@@ -300,12 +301,21 @@ struct ConversationScreen: View {
             // Or admin: a server older than takes_seats leaves it false, yet still lets administrators.
             if seat.mayTake(takesSeats: conversation.host.takesSeats || session.user?.admin == true) {
                 // Filled, not glass: it sits on the banner's own glass, where a bordered one's edge was lost.
-                Button(seat.taken ? "Take Over" : "Take Control") {
+                Button {
+                    taking = true
                     Task {
                         if await !conversation.workspace.askSeat(.take) { conversation.problem = String(localized: "Couldn't take control; someone else has it.") }
+                        taking = false
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if taking { ProgressView().controlSize(.mini) }
+                        Text(seat.taken ? "Take Over" : "Take Control")
                     }
                 }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
+                // Held while the seat is asked for, so a second tap does not ask again.
+                .disabled(taking)
             }
         }
         .padding(.horizontal, 14)
