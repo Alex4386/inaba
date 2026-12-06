@@ -224,16 +224,15 @@ struct DevicesSettingsView: View {
     }
 }
 
-/// How the host's browsers start: Chrome, whether a project's threads share one, a profile for all, switches; and its profiles.
+/// How the host's browsers start: Chrome and its switches; and the named profiles projects may pick.
 struct BrowserSettingsView: View {
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
     @State private var model = ModuleSettings<Inaba_V1_BrowserSettings>()
     @State private var chrome = ""
-    @State private var sharing = Inaba_V1_BrowserSharing.project
-    @State private var profile = ""
     @State private var flags = ""
-    @State private var resetting: String?
+    @State private var newProfile = ""
+    @State private var deleting: String?
 
     var body: some View {
         Form {
@@ -251,27 +250,6 @@ struct BrowserSettingsView: View {
                     }
                 }
                 Section {
-                    Picker("Browser Per", selection: $sharing) {
-                        Text("Each Project (Threads Share)").tag(Inaba_V1_BrowserSharing.project)
-                        Text("Each Thread").tag(Inaba_V1_BrowserSharing.thread)
-                    }
-                } footer: {
-                    Text("Sharing a browser shares its profile too: a site logged into in one thread of a project is logged into in its others.")
-                }
-                Section {
-                    TextField("Shared Profile", text: $profile, prompt: Text(verbatim: "main"))
-                        .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    if !s.profiles.isEmpty {
-                        Menu("Choose a Profile") {
-                            ForEach(s.profiles, id: \.self) { p in Button(p) { profile = p } }
-                        }
-                    }
-                } header: {
-                    Text("Shared Profile")
-                } footer: {
-                    Text("Every thread uses this named profile, so its logins carry over everywhere. Leave it empty to go by the setting above.")
-                }
-                Section {
                     TextField("Chrome Switches", text: $flags, prompt: Text(verbatim: "--lang=ko"), axis: .vertical)
                         .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .lineLimit(3...8)
@@ -280,21 +258,26 @@ struct BrowserSettingsView: View {
                 } footer: {
                     Text("One per line, like --lang=ko. inaba sets --user-data-dir and --remote-debugging-* itself.")
                 }
-                if !s.profiles.isEmpty {
-                    Section {
-                        ForEach(s.profiles, id: \.self) { p in
-                            LabeledContent {
-                                Button("Reset", role: .destructive) { resetting = p }
-                            } label: {
-                                Text(verbatim: p).font(.body.monospaced())
-                            }
-                            .swipeActions { Button("Reset", role: .destructive) { resetting = p } }
+                Section {
+                    ForEach(s.profiles, id: \.self) { p in
+                        LabeledContent {
+                            Button("Delete", role: .destructive) { deleting = p }
+                        } label: {
+                            Text(verbatim: p).font(.body.monospaced())
                         }
-                    } header: {
-                        Text("Profiles")
-                    } footer: {
-                        Text("Resetting one signs it out of every site, for every project that uses it.")
+                        .swipeActions { Button("Delete", role: .destructive) { deleting = p } }
                     }
+                    HStack {
+                        TextField("New Profile", text: $newProfile, prompt: Text(verbatim: "work"))
+                            .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .onSubmit { Task { await create() } }
+                        Button("Create") { Task { await create() } }
+                            .disabled(newProfile.trimmingCharacters(in: .whitespaces).isEmpty || model.saving)
+                    }
+                } header: {
+                    Text("Profiles")
+                } footer: {
+                    Text("Profiles projects can pick in their settings, so logins carry over between them. A project picks its own unless told otherwise.")
                 }
             }
         }
@@ -302,10 +285,10 @@ struct BrowserSettingsView: View {
         .navigationTitle("Browser")
         .toolbar { saveButton(model, changed: true) { await save() } }
         .task { await load() }
-        .confirmationDialog(Text("Reset \(resetting ?? "")?"), isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } }), titleVisibility: .visible, presenting: resetting) { p in
-            Button("Reset", role: .destructive) { Task { await reset(p) } }
+        .confirmationDialog(Text("Delete \(deleting ?? "")?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { p in
+            Button("Delete", role: .destructive) { Task { await delete(p) } }
         } message: { _ in
-            Text("Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.")
+            Text("Its browser stops, and its cookies, logins and storage are deleted. Projects that picked it go back to their own profile.")
         }
         .problemAlert($model.problem)
     }
@@ -313,9 +296,6 @@ struct BrowserSettingsView: View {
     private func take() {
         guard let s = model.value else { return }
         chrome = s.chromePath
-        // Unset, a project's threads share: logins are kept.
-        sharing = s.defaults.sharing == .thread ? .thread : .project
-        profile = s.defaults.profile
         flags = HostAdmin.showFlags(s.defaults.flags)
     }
 
@@ -330,14 +310,22 @@ struct BrowserSettingsView: View {
         guard let inaba = session.inaba, var next = model.value else { return }
         let b = inaba.host(host.id).browser
         next.chromePath = chrome.trimmingCharacters(in: .whitespaces)
-        next.defaults.sharing = sharing
-        next.defaults.profile = profile.trimmingCharacters(in: .whitespaces)
         next.defaults.flags = HostAdmin.nonEmptyLines(flags)
         await model.save { [next] in await b.saveBrowserSettings(request: next) }
         take()
     }
 
-    private func reset(_ p: String) async {
+    private func create() async {
+        let name = newProfile.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let inaba = session.inaba, !name.isEmpty else { return }
+        let b = inaba.host(host.id).browser
+        var req = Inaba_V1_CreateBrowserProfileRequest()
+        req.profile = name
+        await model.save { [req] in await b.createBrowserProfile(request: req) }
+        if model.problem == nil { newProfile = "" }
+    }
+
+    private func delete(_ p: String) async {
         guard let inaba = session.inaba else { return }
         let b = inaba.host(host.id).browser
         var req = Inaba_V1_DeleteBrowserProfileRequest()

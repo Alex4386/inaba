@@ -78,6 +78,8 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 	if err := cleanProfile(set.Defaults); err != nil {
 		return nil, err
 	}
+	// Each project has its own profile, or picks a named one: the host no longer sets one for all.
+	set.Defaults.Sharing, set.Defaults.Profile = inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED, ""
 	set.ChromeInUse = ""
 	if err := checkChrome(set); err != nil {
 		return nil, err
@@ -89,8 +91,9 @@ func (s *service) SaveBrowserSettings(ctx context.Context, req *inabav1.BrowserS
 		if err := cleanProfile(p); err != nil {
 			return nil, err
 		}
+		p.Sharing = inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED
 		// A project left with nothing of its own takes the host's settings; no need to keep it.
-		if len(p.Flags) == 0 && p.Sharing == inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED && p.Profile == "" {
+		if len(p.Flags) == 0 && p.Profile == "" {
 			delete(set.Projects, id)
 		}
 	}
@@ -158,6 +161,44 @@ func (s *service) DeleteBrowserProfile(ctx context.Context, req *inabav1.DeleteB
 		return nil, connect.NewError(connect.CodeInternal, "could not delete the profile: "+err.Error())
 	}
 	slog.Info("browser profile deleted", "browser", key)
+	// The projects that picked it go back to their own, rather than making it again, empty.
+	if req.Profile != "" {
+		s.mu.Lock()
+		set := proto.Clone(s.settings).(*inabav1.BrowserSettings)
+		for id, p := range set.Projects {
+			if p.Profile == req.Profile {
+				p.Profile = ""
+				if len(p.Flags) == 0 {
+					delete(set.Projects, id)
+				}
+			}
+		}
+		err := module.SaveSettings(s.db, settingsTable, set)
+		if err == nil {
+			s.settings = set
+		}
+		s.mu.Unlock()
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, "could not save the browser settings: "+err.Error())
+		}
+	}
+	return s.GetBrowserSettings(ctx, &inabav1.GetBrowserSettingsRequest{})
+}
+
+func (s *service) CreateBrowserProfile(ctx context.Context, req *inabav1.CreateBrowserProfileRequest) (*inabav1.BrowserSettings, error) {
+	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
+		return nil, err
+	}
+	if !profileName.MatchString(req.Profile) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a profile's name is lowercase letters, digits, - and _, up to 40: "+req.Profile)
+	}
+	dir := filepath.Join(s.dir, profileKey+req.Profile)
+	if _, err := os.Stat(dir); err == nil {
+		return nil, connect.NewError(connect.CodeAlreadyExists, "there is a profile named "+req.Profile+" already")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "could not make the profile: "+err.Error())
+	}
 	return s.GetBrowserSettings(ctx, &inabav1.GetBrowserSettingsRequest{})
 }
 
@@ -220,19 +261,14 @@ type plan struct {
 func (s *service) planFor(t *inabav1.Thread) plan {
 	def := s.settings.GetDefaults()
 	proj := s.settings.GetProjects()[t.ProjectId]
-	sharing := def.GetSharing()
-	if proj.GetSharing() != inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED {
-		sharing = proj.GetSharing()
-	}
 	p := plan{key: t.Id, flags: mergeFlags(def.GetFlags(), proj.GetFlags())}
 	switch {
-	// A project's own choice first, then the host's: a named profile, else its sharing.
+	// The named profile the project picked, shared with every project that picks it.
 	case proj.GetProfile() != "":
 		p.key = profileKey + proj.GetProfile()
-	case proj.GetSharing() == inabav1.BrowserSharing_BROWSER_SHARING_UNSPECIFIED && def.GetProfile() != "":
-		p.key = profileKey + def.GetProfile()
-	// Unset, a project's threads share its browser, so a login made in one is there for the next.
-	case sharing != inabav1.BrowserSharing_BROWSER_SHARING_THREAD && t.ProjectId != "":
+	// Else the project's own, so a login made in one of its threads is there for the next. A thread outside
+	// any project has one of its own.
+	case t.ProjectId != "":
 		p.key = projectKey + t.ProjectId
 	}
 	return p

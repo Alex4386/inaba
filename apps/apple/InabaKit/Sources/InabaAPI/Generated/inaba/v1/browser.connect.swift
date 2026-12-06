@@ -57,9 +57,13 @@ public protocol Inaba_V1_BrowserServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `saveBrowserSettings`(request: Inaba_V1_BrowserSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_BrowserSettings>
 
+    /// Makes a named profile, empty, for projects to pick. Needs the hosts permission.
+    @available(iOS 13, *)
+    func `createBrowserProfile`(request: Inaba_V1_CreateBrowserProfileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_BrowserSettings>
+
     /// Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
-    /// storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
-    /// project's own. Needs the hosts permission.
+    /// storage go. A named profile is taken off the projects that picked it, which go back to their own;
+    /// a project's own starts empty next time. Needs the hosts permission.
     @available(iOS 13, *)
     func `deleteBrowserProfile`(request: Inaba_V1_DeleteBrowserProfileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_BrowserSettings>
 }
@@ -118,6 +122,11 @@ public final class Inaba_V1_BrowserServiceClient: Inaba_V1_BrowserServiceClientI
     }
 
     @available(iOS 13, *)
+    public func `createBrowserProfile`(request: Inaba_V1_CreateBrowserProfileRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_BrowserSettings> {
+        return await self.client.unary(path: "/inaba.v1.BrowserService/CreateBrowserProfile", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `deleteBrowserProfile`(request: Inaba_V1_DeleteBrowserProfileRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_BrowserSettings> {
         return await self.client.unary(path: "/inaba.v1.BrowserService/DeleteBrowserProfile", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -133,6 +142,7 @@ public final class Inaba_V1_BrowserServiceClient: Inaba_V1_BrowserServiceClientI
             public static let answerDialog = Connect.MethodSpec(name: "AnswerDialog", service: "inaba.v1.BrowserService", type: .unary)
             public static let getBrowserSettings = Connect.MethodSpec(name: "GetBrowserSettings", service: "inaba.v1.BrowserService", type: .unary)
             public static let saveBrowserSettings = Connect.MethodSpec(name: "SaveBrowserSettings", service: "inaba.v1.BrowserService", type: .unary)
+            public static let createBrowserProfile = Connect.MethodSpec(name: "CreateBrowserProfile", service: "inaba.v1.BrowserService", type: .unary)
             public static let deleteBrowserProfile = Connect.MethodSpec(name: "DeleteBrowserProfile", service: "inaba.v1.BrowserService", type: .unary)
         }
     }

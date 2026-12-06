@@ -49,6 +49,9 @@ const (
 	// BrowserServiceSaveBrowserSettingsProcedure is the procedure name of the BrowserService's
 	// SaveBrowserSettings RPC.
 	BrowserServiceSaveBrowserSettingsProcedure = "/inaba.v1.BrowserService/SaveBrowserSettings"
+	// BrowserServiceCreateBrowserProfileProcedure is the procedure name of the BrowserService's
+	// CreateBrowserProfile RPC.
+	BrowserServiceCreateBrowserProfileProcedure = "/inaba.v1.BrowserService/CreateBrowserProfile"
 	// BrowserServiceDeleteBrowserProfileProcedure is the procedure name of the BrowserService's
 	// DeleteBrowserProfile RPC.
 	BrowserServiceDeleteBrowserProfileProcedure = "/inaba.v1.BrowserService/DeleteBrowserProfile"
@@ -118,6 +121,13 @@ var (
 			Procedure:  BrowserServiceSaveBrowserSettingsProcedure,
 		}
 	})
+	browserServiceCreateBrowserProfileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_browser_proto.Services().ByName("BrowserService").Methods().ByName("CreateBrowserProfile"),
+			Procedure:  BrowserServiceCreateBrowserProfileProcedure,
+		}
+	})
 	browserServiceDeleteBrowserProfileSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -152,9 +162,11 @@ type BrowserServiceClient interface {
 	// Replaces the host's browser settings; browsers started from then on take them.
 	// Needs the hosts permission.
 	SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error)
+	// Makes a named profile, empty, for projects to pick. Needs the hosts permission.
+	CreateBrowserProfile(context.Context, *v1.CreateBrowserProfileRequest) (*v1.BrowserSettings, error)
 	// Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
-	// storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
-	// project's own. Needs the hosts permission.
+	// storage go. A named profile is taken off the projects that picked it, which go back to their own;
+	// a project's own starts empty next time. Needs the hosts permission.
 	DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error)
 }
 
@@ -209,9 +221,11 @@ type BrowserServiceHandler interface {
 	// Replaces the host's browser settings; browsers started from then on take them.
 	// Needs the hosts permission.
 	SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error)
+	// Makes a named profile, empty, for projects to pick. Needs the hosts permission.
+	CreateBrowserProfile(context.Context, *v1.CreateBrowserProfileRequest) (*v1.BrowserSettings, error)
 	// Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
-	// storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
-	// project's own. Needs the hosts permission.
+	// storage go. A named profile is taken off the projects that picked it, which go back to their own;
+	// a project's own starts empty next time. Needs the hosts permission.
 	DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error)
 }
 
@@ -229,6 +243,7 @@ func RegisterBrowserServiceHandler(server *connect.Server, svc BrowserServiceHan
 		connect.Method{Spec: browserServiceAnswerDialogSpec(), Handler: adapter.answerDialog},
 		connect.Method{Spec: browserServiceGetBrowserSettingsSpec(), Handler: adapter.getBrowserSettings},
 		connect.Method{Spec: browserServiceSaveBrowserSettingsSpec(), Handler: adapter.saveBrowserSettings},
+		connect.Method{Spec: browserServiceCreateBrowserProfileSpec(), Handler: adapter.createBrowserProfile},
 		connect.Method{Spec: browserServiceDeleteBrowserProfileSpec(), Handler: adapter.deleteBrowserProfile},
 	)
 }
@@ -285,6 +300,10 @@ func (UnimplementedBrowserServiceHandler) GetBrowserSettings(context.Context, *v
 
 func (UnimplementedBrowserServiceHandler) SaveBrowserSettings(context.Context, *v1.BrowserSettings) (*v1.BrowserSettings, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.SaveBrowserSettings is not implemented")
+}
+
+func (UnimplementedBrowserServiceHandler) CreateBrowserProfile(context.Context, *v1.CreateBrowserProfileRequest) (*v1.BrowserSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.CreateBrowserProfile is not implemented")
 }
 
 func (UnimplementedBrowserServiceHandler) DeleteBrowserProfile(context.Context, *v1.DeleteBrowserProfileRequest) (*v1.BrowserSettings, error) {
@@ -362,6 +381,14 @@ func (c *browserServiceClient) GetBrowserSettings(ctx context.Context, req *v1.G
 func (c *browserServiceClient) SaveBrowserSettings(ctx context.Context, req *v1.BrowserSettings) (*v1.BrowserSettings, error) {
 	var res v1.BrowserSettings
 	if err := c.client.CallUnary(ctx, browserServiceSaveBrowserSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *browserServiceClient) CreateBrowserProfile(ctx context.Context, req *v1.CreateBrowserProfileRequest) (*v1.BrowserSettings, error) {
+	var res v1.BrowserSettings
+	if err := c.client.CallUnary(ctx, browserServiceCreateBrowserProfileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -475,6 +502,18 @@ func (h browserServiceHandler) saveBrowserSettings(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.SaveBrowserSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h browserServiceHandler) createBrowserProfile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CreateBrowserProfileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CreateBrowserProfile(ctx, &req)
 	if err != nil {
 		return err
 	}

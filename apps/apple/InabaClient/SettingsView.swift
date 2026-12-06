@@ -120,10 +120,16 @@ final class HostSettings {
         await run { self.browser = try await self.host.rpc("/inaba.v1.BrowserService/SaveBrowserSettings", s) }
     }
 
-    func resetProfile(_ name: String) async {
+    func deleteProfile(_ name: String) async {
         var req = Inaba_V1_DeleteBrowserProfileRequest()
         req.profile = name
         await run { self.browser = try await self.host.rpc("/inaba.v1.BrowserService/DeleteBrowserProfile", req) }
+    }
+
+    func createProfile(_ name: String) async {
+        var req = Inaba_V1_CreateBrowserProfileRequest()
+        req.profile = name
+        await run { self.browser = try await self.host.rpc("/inaba.v1.BrowserService/CreateBrowserProfile", req) }
     }
 
     func save(_ s: Inaba_V1_DevicesSettings) async {
@@ -559,10 +565,10 @@ struct ModulesSettings: View {
                 if let m = current { detail(m) }
             }
             .frame(minHeight: 420, idealHeight: 560)
-            .confirmationDialog("Reset the profile \(resetting ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } })) {
-                Button("Reset", role: .destructive) { if let n = resetting { Task { await settings.resetProfile(n) } } }
+            .confirmationDialog("Delete the profile \(resetting ?? "")?", isPresented: Binding(get: { resetting != nil }, set: { if !$0 { resetting = nil } })) {
+                Button("Delete", role: .destructive) { if let n = resetting { Task { await settings.deleteProfile(n) } } }
             } message: {
-                Text("Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.")
+                Text("Its browser stops, and its cookies, logins and storage are deleted. Projects that picked it go back to their own profile.")
             }
         }
     }
@@ -620,26 +626,6 @@ struct ModulesSettings: View {
             }
         case "browser":
             if let b = settings.browser {
-                // A named profile, when set, is used in place of the sharing: so it is a third choice here, not a field of its own.
-                // The name is the one the web UI gave, or "shared" when picked here.
-                Picker(selection: Binding(
-                    get: { !b.defaults.profile.isEmpty ? "profile" : b.defaults.sharing == .thread ? "thread" : "project" },
-                    set: { v in
-                        var s = b
-                        switch v {
-                        case "profile": s.defaults.profile = b.defaults.profile.isEmpty ? "shared" : b.defaults.profile
-                        case "thread": (s.defaults.profile, s.defaults.sharing) = ("", .thread)
-                        default: (s.defaults.profile, s.defaults.sharing) = ("", .project)
-                        }
-                        Task { await settings.save(s) }
-                    })) {
-                    Text("One per project").tag("project")
-                    Text("One per thread").tag("thread")
-                    Text(b.defaults.profile.isEmpty || b.defaults.profile == "shared" ? "One for everything" : "One for everything (\(b.defaults.profile))").tag("profile")
-                } label: {
-                    Text("Browser profiles")
-                    Text("Where the browser keeps logins and cookies, until reset below.")
-                }
                 CommitField(title: "Chrome", detail: "Leave empty for the one found on this Mac.", value: b.chromePath,
                             prompt: b.chromeInUse.isEmpty ? String(localized: "Found on this Mac") : b.chromeInUse) { v in var s = b; s.chromePath = v; await settings.save(s) }
                 CommitField(title: "Chrome switches", detail: "One per line, like --lang=ko. inaba sets --user-data-dir and --remote-debugging-* itself.",
@@ -648,14 +634,21 @@ struct ModulesSettings: View {
                     s.defaults.flags = v.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                     await settings.save(s)
                 }
+                // Each project has its own profile, or picks one of these in its settings.
                 ForEach(b.profiles, id: \.self) { name in
                     LabeledContent {
-                        Button("Reset…") { resetting = name }
+                        Button("Delete…") { resetting = name }
                     } label: {
                         Text("Profile \(name)")
-                        Text("Shared by every project that uses it.")
+                        Text("Shared by every project that picks it.")
                     }
                 }
+                CommitField(title: "New profile", detail: "For projects to pick, so logins carry over between them.", value: "", prompt: "work") { v in
+                    let name = v.trimmingCharacters(in: .whitespaces).lowercased()
+                    if !name.isEmpty { await settings.createProfile(name) }
+                }
+                // Empty again once the profile it made is listed.
+                .id(b.profiles.count)
             }
         case "devices":
             if let d = settings.devices {

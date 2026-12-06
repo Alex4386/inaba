@@ -10379,6 +10379,62 @@
         }
       }
     },
+    "Its browser stops, and its cookies, logins and storage are deleted. Projects that picked it go back to their own profile.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザが停止し、Cookie、ログイン、ストレージが削除されます。これを選んでいたプロジェクトはプロジェクト専用のプロファイルに戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "브라우저가 멈추고 쿠키, 로그인, 저장소가 삭제됩니다. 이 프로필을 고른 프로젝트는 프로젝트 전용 프로필로 돌아갑니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其浏览器停止，Cookie、登录和存储被删除。选择它的项目将改回使用自己的配置文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其瀏覽器停止，Cookie、登入與儲存空間被刪除。選擇它的專案將改回使用自己的設定檔。"
+          }
+        }
+      }
+    },
+    "New Profile": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいプロファイル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 프로필"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新配置文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新設定檔"
+          }
+        }
+      }
+    },
     "Not signed in": {
       "localizations": {
         "ja": {
@@ -10459,6 +10515,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "選填"
+          }
+        }
+      }
+    },
+    "Profiles projects can pick in their settings, so logins carry over between them. A project picks its own unless told otherwise.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトの設定で選べるプロファイル。同じものを選んだプロジェクト間でログインが引き継がれます。選ばなければプロジェクト専用のものを使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 설정에서 고를 수 있는 프로필입니다. 같은 프로필을 고른 프로젝트끼리 로그인이 이어집니다. 따로 고르지 않으면 프로젝트 전용 프로필을 씁니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目可在其设置中选择的配置文件，选择相同配置文件的项目之间登录状态互通。未选择时使用项目自己的。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專案可在其設定中選擇的設定檔，選擇相同設定檔的專案之間登入狀態互通。未選擇時使用專案自己的。"
           }
         }
       }
@@ -12587,6 +12671,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "保持不變"
+          }
+        }
+      }
+    },
+    "Whose logins this project's threads use: its own, or a profile made in the host's browser settings, shared with every project that picks it. Switches go one per line, used instead of the host's of the same name.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロジェクトのスレッドが使うログイン。プロジェクト専用か、ホストのブラウザ設定で作ったプロファイルで、選んだすべてのプロジェクトで共有されます。スイッチは1行に1つで、ホストの同名のスイッチの代わりに使われます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프로젝트의 스레드가 쓸 로그인입니다. 프로젝트 전용이거나, 호스트 브라우저 설정에서 만든 프로필 중 하나로, 고른 모든 프로젝트가 함께 씁니다. 스위치는 한 줄에 하나씩 적으며, 호스트의 같은 이름 스위치 대신 쓰입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目的对话使用的登录：项目自己的，或在主机浏览器设置中创建的配置文件，选择它的所有项目共用。开关每行一个，替代主机的同名开关。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此專案的對話使用的登入：專案自己的，或在主機瀏覽器設定中建立的設定檔，選擇它的所有專案共用。開關每行一個，取代主機的同名開關。"
           }
         }
       }

@@ -22,6 +22,8 @@ fileprivate struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobuf.ProtobufAP
 }
 
 /// Which sessions share a browser, and with it its profile: cookies, logins, storage.
+/// No longer used: a project's threads share its own profile, or the named one it picks. Kept so older
+/// clients can still send it; a host ignores it and clears it on saving.
 public enum Inaba_V1_BrowserSharing: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
@@ -124,11 +126,12 @@ public struct Inaba_V1_BrowserProfile: Sendable {
   /// browser (user-data-dir, remote-debugging-*) are refused.
   public var flags: [String] = []
 
+  /// No longer used (BrowserSharing).
   public var sharing: Inaba_V1_BrowserSharing = .unspecified
 
-  /// A named profile, kept under this name and shared by every project that names it, so a login
-  /// carries over between them. Set, it is used in place of sharing; for the host's defaults it is
-  /// every thread's. Lowercase letters, digits, - and _, up to 40.
+  /// For a project: the named profile its threads use, shared by every project that picks it, so a login
+  /// carries over between them; empty for the project's own. Lowercase letters, digits, - and _, up to
+  /// 40. For the host's defaults, no longer used: cleared on saving.
   public var profile: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -179,6 +182,19 @@ public struct Inaba_V1_BrowserSettings: Sendable {
   public init() {}
 
   fileprivate var _defaults: Inaba_V1_BrowserProfile? = nil
+}
+
+public struct Inaba_V1_CreateBrowserProfileRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Lowercase letters, digits, - and _, up to 40.
+  public var profile: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// Exactly one of the two: a project's own profile, or a named one.
@@ -692,6 +708,36 @@ extension Inaba_V1_BrowserSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.chromePath != rhs.chromePath {return false}
     if lhs.chromeInUse != rhs.chromeInUse {return false}
     if lhs.profiles != rhs.profiles {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_CreateBrowserProfileRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreateBrowserProfileRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}profile\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.profile) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.profile.isEmpty {
+      try visitor.visitSingularStringField(value: self.profile, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_CreateBrowserProfileRequest, rhs: Inaba_V1_CreateBrowserProfileRequest) -> Bool {
+    if lhs.profile != rhs.profile {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

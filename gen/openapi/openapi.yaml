@@ -416,14 +416,46 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/browser/profiles:
+        post:
+            tags:
+                - BrowserService
+            description: Makes a named profile, empty, for projects to pick. Needs the hosts permission.
+            operationId: BrowserService_CreateBrowserProfile
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateBrowserProfileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BrowserSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/hosts/{host_id}/browser/profiles/{profile}:
         delete:
             tags:
                 - BrowserService
             description: |-
                 Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
-                 storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
-                 project's own. Needs the hosts permission.
+                 storage go. A named profile is taken off the projects that picked it, which go back to their own;
+                 a project's own starts empty next time. Needs the hosts permission.
             operationId: BrowserService_DeleteBrowserProfile
             parameters:
                 - name: host_id
@@ -2669,8 +2701,8 @@ paths:
                 - BrowserService
             description: |-
                 Deletes a profile, signing it out of everything: its browser stops, and its cookies, logins and
-                 storage go. The next browser to use it starts empty. A profile is this host's alone: named, or a
-                 project's own. Needs the hosts permission.
+                 storage go. A named profile is taken off the projects that picked it, which go back to their own;
+                 a project's own starts empty next time. Needs the hosts permission.
             operationId: BrowserService_DeleteBrowserProfile
             parameters:
                 - name: host_id
@@ -6324,13 +6356,14 @@ components:
                          browser (user-data-dir, remote-debugging-*) are refused.
                 sharing:
                     type: integer
+                    description: No longer used (BrowserSharing).
                     format: enum
                 profile:
                     type: string
                     description: |-
-                        A named profile, kept under this name and shared by every project that names it, so a login
-                         carries over between them. Set, it is used in place of sharing; for the host's defaults it is
-                         every thread's. Lowercase letters, digits, - and _, up to 40.
+                        For a project: the named profile its threads use, shared by every project that picks it, so a login
+                         carries over between them; empty for the project's own. Lowercase letters, digits, - and _, up to
+                         40. For the host's defaults, no longer used: cleared on saving.
         BrowserSettings:
             type: object
             properties:
@@ -6539,6 +6572,12 @@ components:
                 webhook_secret:
                     type: string
                     description: Shown once, for an automation with a webhook.
+        CreateBrowserProfileRequest:
+            type: object
+            properties:
+                profile:
+                    type: string
+                    description: Lowercase letters, digits, - and _, up to 40.
         CreateChannelResponse:
             type: object
             properties:
