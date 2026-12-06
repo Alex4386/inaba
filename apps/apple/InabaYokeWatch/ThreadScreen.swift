@@ -5,6 +5,7 @@ import WatchKit
 /// One thread on the watch: its last turns as text, followed live while on screen, and what can be done from the
 /// wrist: reply, answer a permission request or a form of one choice, stop the turn, and take the driver seat.
 struct ThreadScreen: View {
+    @Environment(\.dismiss) private var dismiss
     let inaba: Inaba
     let item: WatchThread
     @State private var thread: Inaba_V1_Thread
@@ -14,8 +15,12 @@ struct ThreadScreen: View {
     @State private var busy = false
     /// The reply being written.
     @State private var draft = ""
-    /// The thread's actions, from the ellipsis button.
+    /// The thread's menu, from the ellipsis button.
     @State private var more = false
+    /// The thread's own snooze, read as the menu opens; nil while unknown or not muted.
+    @State private var muted: Muted?
+    /// Asking before the thread is ended.
+    @State private var ending = false
     /// What is sent with one tap, from the plus button beside the reply field.
     @State private var suggesting = false
     @State private var problem: String?
@@ -78,17 +83,8 @@ struct ThreadScreen: View {
                 Button("More", systemImage: "ellipsis") { more = true }
             }
         }
-        // watchOS has no menus: its actions come up as a sheet of buttons.
-        .confirmationDialog(Text(thread.title.isEmpty ? String(localized: "New thread") : thread.title), isPresented: $more) {
-            if thread.isWorking {
-                Button("Stop", role: .destructive) {
-                    act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() }
-                }
-                .disabled(watching || busy)
-            }
-        } message: {
-            if !thread.isWorking { Text("Nothing is running.") }
-        }
+        // watchOS has no Menu: the thread's menu is a list on a sheet, as Mail's and Messages' are on the watch.
+        .sheet(isPresented: $more) { menu }
         .sheet(isPresented: $suggesting) { suggestions }
         .task { await follow() }
         .task { await holdSeat() }
@@ -106,6 +102,130 @@ struct ThreadScreen: View {
                 .onSubmit { send(draft) }
         }
         .disabled(watching || busy)
+    }
+
+    /// The thread's menu, as the iPhone's: the turn, the agent's options, then the thread itself.
+    private var menu: some View {
+        NavigationStack {
+            List {
+                if thread.isWorking || takeable != nil {
+                    Section {
+                        if thread.isWorking {
+                            Button("Stop", systemImage: "stop.fill", role: .destructive) {
+                                more = false
+                                act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() }
+                            }
+                            .disabled(watching || busy)
+                        }
+                        if let takeable {
+                            Button(takeable.taken ? "Take Over" : "Take Control", systemImage: "hand.raised") {
+                                more = false
+                                takeSeat()
+                            }
+                        }
+                    }
+                }
+                if !thread.options.isEmpty {
+                    Section {
+                        ForEach(thread.options, id: \.id) { option($0) }
+                    }
+                    .disabled(watching || busy)
+                }
+                Section {
+                    Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
+                        let on = !thread.isPinned
+                        update { $0.pinned = on }
+                    }
+                    TextFieldLink(prompt: Text("Title")) { Label("Rename", systemImage: "pencil") } onSubmit: { title in
+                        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !title.isEmpty { update { $0.title = title } }
+                    }
+                    if muted != nil {
+                        Button("Unmute", systemImage: "bell") {
+                            more = false
+                            act { _ = try await inaba.notifications.clearSnooze(request: .with { ($0.hostID, $0.kind, $0.targetID) = (item.host.id, .thread, thread.id) }).value() }
+                        }
+                    } else {
+                        NavigationLink {
+                            List {
+                                ForEach(Self.mutes, id: \.0) { preset, label in
+                                    Button(label) { mute(preset) }
+                                }
+                            }
+                            .navigationTitle(Text("Mute"))
+                        } label: {
+                            Label("Mute", systemImage: "bell.slash")
+                        }
+                    }
+                    Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
+                        let on = !thread.isArchived
+                        update { $0.archived = on }
+                    }
+                }
+                .disabled(busy)
+                Section {
+                    Button("End Thread…", systemImage: "trash", role: .destructive) { ending = true }
+                        .disabled(busy)
+                }
+            }
+            .navigationTitle(thread.title.isEmpty ? Text("New thread") : Text(verbatim: thread.title))
+        }
+        .task {
+            let r = try? await inaba.notifications.listSnoozes(request: .with { $0.hostID = item.host.id }).value()
+            muted = r.flatMap { Snoozes($0.snoozes).thread(thread.id) }
+        }
+        .confirmationDialog(Text("End Thread"), isPresented: $ending, titleVisibility: .visible) {
+            Button("End Thread", role: .destructive) {
+                more = false
+                act {
+                    _ = try await threads.deleteThread(request: .with { $0.threadID = thread.id }).value()
+                    dismiss()
+                }
+            }
+            Button("Keep It", role: .cancel) {}
+        } message: {
+            Text("Its process is stopped and the thread is removed from this host. Files it changed stay as they are.")
+        }
+    }
+
+    /// The mute presets, as the iPhone's Mute menu has them.
+    private static let mutes: [(SnoozePreset, LocalizedStringKey)] = [
+        (.hour, "For 1 Hour"), (.tomorrow, "Until Tomorrow 9:00"), (.week, "For 1 Week"), (.forever, "Until I Unmute"),
+    ]
+
+    /// One of the agent's options: a switch, or its choices on a page of their own, as watchOS pickers are.
+    @ViewBuilder private func option(_ o: Inaba_V1_SessionOption) -> some View {
+        let set = { (value: String) in act { thread = try await threads.setOption(request: .with { ($0.threadID, $0.optionID, $0.value) = (thread.id, o.id, value) }).value() } }
+        if o.boolean {
+            Toggle(o.name, isOn: Binding(get: { o.value == "true" }, set: { set($0 ? "true" : "false") }))
+        } else {
+            Picker(o.name, selection: Binding(get: { o.value }, set: set)) {
+                ForEach(o.choices, id: \.value) { c in Text(verbatim: c.name.isEmpty ? c.value : c.name).tag(c.value) }
+            }
+        }
+    }
+
+    /// The seat this watch may take from another user, when there is one.
+    private var takeable: Seat? {
+        guard let seat, seat.byAnotherUser, seat.mayTake(takesSeats: item.host.takesSeats || me?.admin == true) else { return nil }
+        return seat
+    }
+
+    private func update(_ change: @escaping (inout Inaba_V1_UpdateThreadRequest) -> Void) {
+        act {
+            var req = Inaba_V1_UpdateThreadRequest()
+            req.threadID = thread.id
+            change(&req)
+            thread = try await threads.updateThread(request: req).value()
+        }
+    }
+
+    private func mute(_ preset: SnoozePreset) {
+        more = false
+        var s = Inaba_V1_Snooze()
+        (s.hostID, s.kind, s.targetID) = (item.host.id, .thread, thread.id)
+        if let until = preset.until() { s.until = .init(date: until) }
+        act { _ = try await inaba.notifications.setSnooze(request: s).value() }
     }
 
     /// Short replies sent with one tap, as Messages suggests some.
@@ -155,19 +275,21 @@ struct ThreadScreen: View {
     private func seatBanner(_ seat: Seat) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("In use by another user.", systemImage: "eye").font(.footnote)
-            if seat.mayTake(takesSeats: item.host.takesSeats || me?.admin == true) {
-                Button(seat.taken ? "Take Over" : "Take Control") {
-                    Task {
-                        await beat(take: true)
-                        if self.seat?.mine != true { problem = String(localized: "Couldn't take control; someone else has it.") }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
+            if takeable != nil {
+                Button(seat.taken ? "Take Over" : "Take Control", action: takeSeat)
+                    .buttonStyle(.borderedProminent)
             }
         }
     }
 
     // MARK: Acting
+
+    private func takeSeat() {
+        Task {
+            await beat(take: true)
+            if self.seat?.mine != true { problem = String(localized: "Couldn't take control; someone else has it.") }
+        }
+    }
 
     private func answer(_ requestID: String, _ optionID: String, _ content: Google_Protobuf_Struct?) {
         act {
