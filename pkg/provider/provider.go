@@ -30,11 +30,22 @@ type Config struct {
 	// Bring the resumed session's conversation in as events: a thread taking up a session started
 	// elsewhere has none of it yet. Otherwise a resume adds nothing the thread does not have.
 	Replay bool
-	// CatchUp brings in only what the session holds past the first Held messages of the person's, the
-	// ones the thread already has: what was said in the agent's own CLI. A session the agent no longer has
-	// gives way to a new one, as without it.
+	// CatchUp brings in only what the session holds past the turns the thread already has, Held: what was
+	// said in the agent's own CLI. A session the agent no longer has gives way to a new one, as without it.
 	CatchUp bool
-	Held    int
+	// Held are the turns of the session the thread has, oldest first, for Replay and CatchUp to bring in
+	// only what follows them.
+	Held []HeldTurn
+	// Rewind is told, before the rest comes in, that the session no longer has the held turns from the
+	// one at index held on: it was taken back somewhere else.
+	Rewind func(held int)
+}
+
+// HeldTurn is one of the person's messages a thread has of its session: the text, and the agent's ids for
+// it, its answers and their tool calls, as far as the thread knows them.
+type HeldTurn struct {
+	Text string
+	IDs  []string
 }
 
 // NativeSession is a session an agent keeps itself, as one started outside inaba.

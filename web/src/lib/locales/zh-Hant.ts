@@ -905,6 +905,7 @@ export const zhHant: Record<MessageKey, string> = {
   "housekeeping.kept": "部分項目已保留",
   "housekeeping.done": "已清理完成",
   "chat.rewound": "已倒轉對話。代理程式會承接上方的對話，在新的工作階段中繼續。",
+  "chat.rewoundElsewhere": "已匯入在其他地方對代理工作階段的倒轉。代理程式會在該工作階段中繼續。",
   "chat.providerChanged": "已從 {from} 切換為 {to}。新的代理程式會在你下一則訊息時承接上方的對話。",
   "rewind.action": "倒轉到這則訊息之前",
   "rewind.title": "要倒轉到這則訊息之前嗎？",

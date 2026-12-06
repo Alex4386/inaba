@@ -201,6 +201,7 @@ struct NoteRow: View {
         Group {
             switch note {
             case .rewound: Text("Conversation rewound. The agent continues in a new session, with the conversation above.")
+            case .rewoundElsewhere: Text("Rewound in the agent's session elsewhere, as brought in here. The agent continues in that session.")
             case .providerChanged(let from, let to):
                 Text("Switched from \(conversation.providerName(from)) to \(conversation.providerName(to)). The new agent gets the conversation above with your next message.")
             case .turnEnded(let reason): Text("Turn ended: \(reason)")

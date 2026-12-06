@@ -437,26 +437,37 @@ func TestImportingALongSession(t *testing.T) {
 	}
 }
 
-// A thread back from the agent's CLI brings in what was said there: what follows the messages it holds.
+// A thread back from the agent's CLI brings in what was said there: what follows the turns it holds, told by
+// the agent's ids or else the words. Where the session no longer has a held turn, taken back elsewhere, the
+// thread is told so first, and the rest comes in from there.
 func TestCatchingUpOnASession(t *testing.T) {
+	const all = "user:old question|agent:old history|user:later question|agent:later answer"
 	for _, c := range []struct {
-		held int
-		want string
+		name   string
+		held   []provider.HeldTurn
+		want   string
+		rewind int
 	}{
-		{1, "user:later question|agent:later answer"},
-		{0, "user:old question|agent:old history|user:later question|agent:later answer"},
+		{"by its words", []provider.HeldTurn{{Text: "old question"}}, "user:later question|agent:later answer", -1},
+		{"by the answer's id", []provider.HeldTurn{{Text: "said otherwise here", IDs: []string{"a1"}}}, "user:later question|agent:later answer", -1},
+		{"holding none", nil, all, -1},
+		{"taken back to the start", []provider.HeldTurn{{Text: "another question", IDs: []string{"a9"}}}, all, 0},
+		{"taken back past one", []provider.HeldTurn{{Text: "old question"}, {Text: "a question since taken back"}}, "user:later question|agent:later answer", 1},
 	} {
-		rec := &recorder{notify: make(chan struct{}, 1)}
-		cfg := providerConfig(t, "s-old")
-		cfg.CatchUp, cfg.Held = true, c.held
-		sess, err := fakeProvider(t).Open(context.Background(), cfg, rec.emit)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if said := conversation(t, rec); said != c.want {
-			t.Errorf("holding %d: brought in %v", c.held, said)
-		}
-		sess.Close()
+		t.Run(c.name, func(t *testing.T) {
+			rec := &recorder{notify: make(chan struct{}, 1)}
+			cfg := providerConfig(t, "s-old")
+			rewound := -1
+			cfg.CatchUp, cfg.Held, cfg.Rewind = true, c.held, func(held int) { rewound = held }
+			sess, err := fakeProvider(t).Open(context.Background(), cfg, rec.emit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer sess.Close()
+			if said := conversation(t, rec); said != c.want || rewound != c.rewind {
+				t.Errorf("brought in %v, rewound at %d", said, rewound)
+			}
+		})
 	}
 }
 

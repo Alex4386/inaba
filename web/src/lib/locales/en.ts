@@ -907,6 +907,7 @@ export const en = {
   "housekeeping.kept": "Some things were kept",
   "housekeeping.done": "Cleaned up",
   "chat.rewound": "Conversation rewound. The agent continues in a new session, with the conversation above.",
+  "chat.rewoundElsewhere": "Rewound in the agent's session elsewhere, as brought in here. The agent continues in that session.",
   "chat.providerChanged": "Switched from {from} to {to}. The new agent gets the conversation above with your next message.",
   "rewind.action": "Rewind to before this message",
   "rewind.title": "Rewind to before this message?",

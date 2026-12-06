@@ -79,16 +79,13 @@ type session struct {
 	mu sync.Mutex
 	// Loading a session replays its history as updates the event log already holds.
 	replaying bool
-	// Loading one a thread takes up from elsewhere keeps its history, the person's messages
-	// included, gathered here until what follows them.
+	// Loading one to bring in what it holds gathers its replay in replay, to be gone through once whole
+	// (bringIn), as only then is it known where it parts from what the thread has.
 	importing bool
-	// skip is how many of the person's messages an import still passes over, with what follows each,
-	// as the thread has them; skipping is set from the start of one of those until the next.
-	skip     int
-	skipping bool
-	inSaid   bool
-	said     strings.Builder
-	pending  map[string]chan answer
+	replay    []sdk.SessionUpdate
+	// The agent's id for the message the last text was part of, put on the first piece of each.
+	textID  string
+	pending map[string]chan answer
 	// modes is set for an agent that offers session modes but no config options.
 	modes *sdk.SessionModeState
 	// booleans are the config options that are on/off switches, by id.
@@ -215,17 +212,20 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 	if cfg.NativeSessionID != "" && init.AgentCapabilities.LoadSession {
 		s.mu.Lock()
 		bring := cfg.Replay || cfg.CatchUp
-		s.replaying, s.importing, s.skip = !bring, bring, cfg.Held
+		s.replaying, s.importing, s.replay = !bring, bring, nil
 		s.mu.Unlock()
 		loaded, err := s.conn.LoadSession(ctx, sdk.LoadSessionRequest{SessionId: sdk.SessionId(cfg.NativeSessionID), Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
 		s.mu.Lock()
-		s.replaying, s.importing, s.skip, s.skipping, s.inSaid = false, false, 0, false, false
+		replay := s.replay
+		s.replaying, s.importing, s.replay = false, false, nil
 		s.mu.Unlock()
-		s.flushSaid()
 		if err == nil {
 			s.mu.Lock()
 			s.id = sdk.SessionId(cfg.NativeSessionID)
 			s.mu.Unlock()
+			if bring {
+				s.bringIn(cfg, replay)
+			}
 			s.setup(loaded.ConfigOptions, loaded.Modes)
 			return nil
 		}
@@ -326,17 +326,6 @@ func sortedKeys(m map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-// flushSaid emits the person's message an imported history has gathered so far, if any.
-func (s *session) flushSaid() {
-	s.mu.Lock()
-	text := s.said.String()
-	s.said.Reset()
-	s.mu.Unlock()
-	if strings.TrimSpace(text) != "" {
-		s.emit(&inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: text}}})
-	}
 }
 
 // Sessions lists the sessions the agent keeps for cwd, newest first, for a thread to take one up.
@@ -505,43 +494,35 @@ func describesSession(u sdk.SessionUpdate) bool {
 
 func (s *session) onUpdate(u sdk.SessionUpdate) {
 	s.mu.Lock()
-	replaying, importing, id := s.replaying, s.importing, s.id
-	if importing && u.UserMessageChunk != nil {
-		if !s.inSaid {
-			s.inSaid = true
-			s.skipping = s.skip > 0
-			if s.skipping {
-				s.skip--
-			}
-		}
-		if c := u.UserMessageChunk.Content; c.Text != nil && !s.skipping {
-			s.said.WriteString(c.Text.Text)
-		}
+	if s.importing {
+		s.replay = append(s.replay, u)
 		s.mu.Unlock()
 		return
 	}
-	if importing {
-		s.inSaid = false
-		replaying = replaying || s.skipping
-	}
+	replaying, id := s.replaying, s.id
 	s.mu.Unlock()
 	// A replay repeats the conversation the event log already holds; what the session
 	// offers and how full it is are news all the same.
 	if replaying && !describesSession(u) {
 		return
 	}
-	// A message of the person's, replayed, ends where the answer to it begins.
-	s.flushSaid()
-	text := func(kind inabav1.TextDelta_Kind, c sdk.ContentBlock) {
-		if c.Text != nil {
-			s.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Kind: kind, Text: c.Text.Text}}})
+	text := func(kind inabav1.TextDelta_Kind, c sdk.ContentBlock, messageId *sdk.MessageId) {
+		if c.Text == nil {
+			return
 		}
+		d := &inabav1.TextDelta{Kind: kind, Text: c.Text.Text}
+		s.mu.Lock()
+		if id := messageID(messageId); id != s.textID {
+			d.MessageId, s.textID = id, id
+		}
+		s.mu.Unlock()
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: d}})
 	}
 	switch {
 	case u.AgentMessageChunk != nil:
-		text(inabav1.TextDelta_KIND_MESSAGE, u.AgentMessageChunk.Content)
+		text(inabav1.TextDelta_KIND_MESSAGE, u.AgentMessageChunk.Content, u.AgentMessageChunk.MessageId)
 	case u.AgentThoughtChunk != nil:
-		text(inabav1.TextDelta_KIND_THOUGHT, u.AgentThoughtChunk.Content)
+		text(inabav1.TextDelta_KIND_THOUGHT, u.AgentThoughtChunk.Content, u.AgentThoughtChunk.MessageId)
 	case u.ToolCall != nil:
 		t := u.ToolCall
 		out, images := toolOutput(t.Content, t.RawOutput)

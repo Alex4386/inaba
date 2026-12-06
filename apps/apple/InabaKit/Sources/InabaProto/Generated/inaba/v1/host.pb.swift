@@ -967,6 +967,9 @@ public struct Inaba_V1_UserMessage: Sendable {
 
   public var attachments: [Inaba_V1_Attachment] = []
 
+  /// The agent's own id for the message, where it gave one: on a message brought in from its session.
+  public var messageID: String = String()
+
   /// Written by inaba, not a person: it carries on a turn the host's restart cut short.
   public var resume: Bool = false
 
@@ -1093,6 +1096,10 @@ public struct Inaba_V1_Rewound: Sendable {
 
   public var toSeq: UInt64 = 0
 
+  /// Taken back in the agent's session somewhere else, as its CLI rewound, and found on bringing in what
+  /// was said there: the session goes on, rather than a new one starting as after a rewind here.
+  public var elsewhere: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1106,6 +1113,10 @@ public struct Inaba_V1_TextDelta: Sendable {
   public var kind: Inaba_V1_TextDelta.Kind = .unspecified
 
   public var text: String = String()
+
+  /// The agent's own id for the message the text is part of, on the first piece of it, where it gave one:
+  /// how bringing in what was said elsewhere tells which of its answers the thread already has.
+  public var messageID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5505,7 +5516,7 @@ extension Inaba_V1_OptionsChanged: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UserMessage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}attachments\0\u{1}resume\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}attachments\0\u{1}resume\0\u{3}message_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5516,6 +5527,7 @@ extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.attachments) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.resume) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
       default: break
       }
     }
@@ -5531,12 +5543,16 @@ extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if self.resume != false {
       try visitor.visitSingularBoolField(value: self.resume, fieldNumber: 3)
     }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_UserMessage, rhs: Inaba_V1_UserMessage) -> Bool {
     if lhs.text != rhs.text {return false}
     if lhs.attachments != rhs.attachments {return false}
+    if lhs.messageID != rhs.messageID {return false}
     if lhs.resume != rhs.resume {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
@@ -5769,7 +5785,7 @@ extension Inaba_V1_UsageChanged: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_Rewound: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Rewound"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}to_seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}to_seq\0\u{1}elsewhere\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5778,6 +5794,7 @@ extension Inaba_V1_Rewound: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularUInt64Field(value: &self.toSeq) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.elsewhere) }()
       default: break
       }
     }
@@ -5787,11 +5804,15 @@ extension Inaba_V1_Rewound: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
     if self.toSeq != 0 {
       try visitor.visitSingularUInt64Field(value: self.toSeq, fieldNumber: 1)
     }
+    if self.elsewhere != false {
+      try visitor.visitSingularBoolField(value: self.elsewhere, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_Rewound, rhs: Inaba_V1_Rewound) -> Bool {
     if lhs.toSeq != rhs.toSeq {return false}
+    if lhs.elsewhere != rhs.elsewhere {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5799,7 +5820,7 @@ extension Inaba_V1_Rewound: SwiftProtobuf.Message, SwiftProtobuf._MessageImpleme
 
 extension Inaba_V1_TextDelta: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TextDelta"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}text\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}text\0\u{3}message_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5809,6 +5830,7 @@ extension Inaba_V1_TextDelta: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
       default: break
       }
     }
@@ -5821,12 +5843,16 @@ extension Inaba_V1_TextDelta: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if !self.text.isEmpty {
       try visitor.visitSingularStringField(value: self.text, fieldNumber: 2)
     }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_TextDelta, rhs: Inaba_V1_TextDelta) -> Bool {
     if lhs.kind != rhs.kind {return false}
     if lhs.text != rhs.text {return false}
+    if lhs.messageID != rhs.messageID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

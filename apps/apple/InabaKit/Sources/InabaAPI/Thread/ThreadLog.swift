@@ -82,6 +82,8 @@ public struct ThreadLog: Equatable, Sendable {
 
     public enum Note: Equatable, Sendable {
         case rewound
+        /// Taken back in the agent's session elsewhere: it goes on in that session rather than a new one.
+        case rewoundElsewhere
         case providerChanged(from: String, to: String)
         case turnEnded(reason: String)
         case toTerminal
@@ -212,8 +214,8 @@ private struct Fold {
                 log.items.removeAll()
             }
             // One note for rewinds in a row, and none when no conversation is left above it.
-            while log.items.last == .note(.rewound) { log.items.removeLast() }
-            if log.items.contains(where: { if case .user = $0 { true } else { false } }) { log.items.append(.note(.rewound)) }
+            while log.items.last == .note(.rewound) || log.items.last == .note(.rewoundElsewhere) { log.items.removeLast() }
+            if log.items.contains(where: { if case .user = $0 { true } else { false } }) { log.items.append(.note(r.elsewhere ? .rewoundElsewhere : .rewound)) }
             log.suggestions = nil
             locate()
         case .providerChanged(let p):

@@ -905,6 +905,7 @@ export const ja: Record<MessageKey, string> = {
   "housekeeping.kept": "一部は残しました",
   "housekeeping.done": "整理しました",
   "chat.rewound": "会話を巻き戻しました。エージェントは上の会話を引き継ぎ、新しいセッションで続行します。",
+  "chat.rewoundElsewhere": "ほかの場所でエージェントのセッションが巻き戻されたのを取り込みました。エージェントはそのセッションで続行します。",
   "chat.providerChanged": "{from} から {to} に切り替えました。次のメッセージとともに、新しいエージェントが上の会話を引き継ぎます。",
   "rewind.action": "このメッセージの前まで巻き戻す",
   "rewind.title": "このメッセージの前まで巻き戻しますか？",

@@ -10463,6 +10463,34 @@
         }
       }
     },
+    "Rewound in the agent's session elsewhere, as brought in here. The agent continues in that session.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかの場所でエージェントのセッションが巻き戻されたのを取り込みました。エージェントはそのセッションで続行します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 곳에서 에이전트 세션을 되감은 것을 가져왔습니다. 에이전트는 그 세션에서 계속합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已导入在其他地方对智能体会话的回退。智能体将在该会话中继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已匯入在其他地方對代理工作階段的倒轉。代理程式會在該工作階段中繼續。"
+          }
+        }
+      }
+    },
     "Sign In Again": {
       "localizations": {
         "ja": {

@@ -718,7 +718,7 @@ func TestBackFromTheTerminal(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg := <-p.opened
-			if !cfg.CatchUp || cfg.Replay || cfg.NativeSessionID != c.want || cfg.Held != c.held {
+			if !cfg.CatchUp || cfg.Replay || cfg.NativeSessionID != c.want || len(cfg.Held) != c.held {
 				t.Fatalf("opened %+v; want session %s holding %d", cfg, c.want, c.held)
 			}
 		})
@@ -753,7 +753,7 @@ func TestCatchUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := <-p.opened
-	if !cfg.Replay || cfg.NativeSessionID == "" || cfg.Held != 1 {
+	if !cfg.Replay || cfg.NativeSessionID == "" || len(cfg.Held) != 1 {
 		t.Fatalf("opened %+v; want the session taken up holding 1", cfg)
 	}
 }

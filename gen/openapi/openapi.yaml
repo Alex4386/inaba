@@ -8928,6 +8928,11 @@ components:
             properties:
                 to_seq:
                     type: string
+                elsewhere:
+                    type: boolean
+                    description: |-
+                        Taken back in the agent's session somewhere else, as its CLI rewound, and found on bringing in what
+                         was said there: the session goes on, rather than a new one starting as after a rewind here.
             description: |-
                 The conversation was taken back to before the message at to_seq: the events from
                  to_seq up to this one are no longer part of it.
@@ -9342,6 +9347,11 @@ components:
                     format: enum
                 text:
                     type: string
+                message_id:
+                    type: string
+                    description: |-
+                        The agent's own id for the message the text is part of, on the first piece of it, where it gave one:
+                         how bringing in what was said elsewhere tells which of its answers the thread already has.
         Thread:
             type: object
             properties:
@@ -9945,6 +9955,9 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Attachment'
+                message_id:
+                    type: string
+                    description: 'The agent''s own id for the message, where it gave one: on a message brought in from its session.'
                 resume:
                     type: boolean
                     description: 'Written by inaba, not a person: it carries on a turn the host''s restart cut short.'

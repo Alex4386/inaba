@@ -100,7 +100,10 @@ func (a *fakeAgentImpl) LoadSession(_ context.Context, req sdk.LoadSessionReques
 	// What was said before, in two pieces as an agent sends a message with more than one block.
 	a.update(sdk.UpdateUserMessageText("old "))
 	a.update(sdk.UpdateUserMessageText("question"))
-	a.update(sdk.UpdateAgentMessageText("old history"))
+	// The answer with the agent's id for it, as it gave it live.
+	answer, id := sdk.UpdateAgentMessageText("old history"), sdk.MessageId("a1")
+	answer.AgentMessageChunk.MessageId = &id
+	a.update(answer)
 	// And what followed in the agent's own CLI.
 	a.update(sdk.UpdateUserMessageText("later question"))
 	a.update(sdk.UpdateAgentMessageText("later answer"))

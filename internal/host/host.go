@@ -179,9 +179,11 @@ type thread struct {
 	// shortcut: kept in memory, as CreateThread opens it at once; persist it if imports may start in the terminal.
 	importing bool
 	// catchUp is set as the thread comes back from its agent's CLI, until the session opens: what was said
-	// there, past the held messages the thread already has, is brought in.
+	// there, past the turns the thread already has, is brought in.
 	catchUp bool
-	held    int
+	// holds is whether the session being brought in is the one the thread has turns of, rather than one
+	// taken up anew: only then are they passed over.
+	holds bool
 	// termStarted is when the agent's CLI last started, to tell the session it went on with.
 	termStarted time.Time
 	// closed is set once the host has closed: what its agents still say after that is not
@@ -484,7 +486,15 @@ func (t *thread) openSession(ctx context.Context) error {
 	cfg := provider.Config{Cwd: meta.Cwd, NativeSessionID: meta.NativeSessionId, Language: meta.Language}
 	// A thread taking up a session from elsewhere has none of its conversation yet: it is brought in.
 	t.mu.Lock()
-	cfg.Replay, cfg.CatchUp, cfg.Held = t.importing, t.catchUp, t.held
+	cfg.Replay, cfg.CatchUp = t.importing, t.catchUp
+	if (cfg.Replay || cfg.CatchUp) && t.holds {
+		var seqs []uint64
+		cfg.Held, seqs = heldTurns(t.events)
+		// Taken back elsewhere: so it reads here too, the session going on as it is.
+		cfg.Rewind = func(held int) {
+			t.emit(&inabav1.Event{Payload: &inabav1.Event_Rewound{Rewound: &inabav1.Rewound{ToSeq: seqs[held], Elsewhere: true}}})
+		}
+	}
 	t.mu.Unlock()
 	if t.fromModules != nil {
 		cfg.MCPServers, cfg.Instructions = t.fromModules(meta)

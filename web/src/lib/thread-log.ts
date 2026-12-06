@@ -97,8 +97,10 @@ function fold(f: Fold, event: Event) {
       if (i >= 0) items.length = i;
       else if (partial) items.length = 0;
       // One note for rewinds in a row, and none when no conversation is left above it.
-      while (items.at(-1)?.type === "note" && (items.at(-1) as { key: MessageKey }).key === "chat.rewound") items.pop();
-      if (items.some((it) => it.type === "user")) items.push({ type: "note", key: "chat.rewound" });
+      const rewoundNotes: MessageKey[] = ["chat.rewound", "chat.rewoundElsewhere"];
+      while (items.at(-1)?.type === "note" && rewoundNotes.includes((items.at(-1) as { key: MessageKey }).key)) items.pop();
+      // Taken back in the agent's session elsewhere, it goes on in that session rather than a new one.
+      if (items.some((it) => it.type === "user")) items.push({ type: "note", key: p.value.elsewhere ? "chat.rewoundElsewhere" : "chat.rewound" });
       // What the dead turn offered to say next went with it.
       f.suggestions = undefined;
       locate(f);

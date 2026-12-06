@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,38 +136,53 @@ func (h *Host) followTerminal(ctx context.Context, t *thread) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.catchUp = id != ""
-	t.held = 0
-	if id == t.meta.NativeSessionId {
-		t.held = heldMessages(t.events)
-	}
+	t.holds = id == t.meta.NativeSessionId
 	if id != t.meta.NativeSessionId {
 		t.meta.NativeSessionId = id
 		t.save.meta(t.meta)
 	}
 }
 
-// heldMessages is how many of the person's messages the thread's current agent session has had: those since
-// it last began anew, as a rewind or another provider makes it.
-// shortcut: counts what the log shows, so a message the agent never got, or a CLI that compacted its
-// history, puts the count off and a message of the CLI's may come in twice or not at all.
-func heldMessages(events []*inabav1.Event) int {
-	n := 0
+// heldTurns are the person's messages the thread's current agent session has had, with the agent's ids for
+// them, their answers and tool calls, and the seq of each: those since it last began anew, as a rewind here or
+// another provider makes it. A rewind in the session elsewhere only takes back the turns it did.
+func heldTurns(events []*inabav1.Event) ([]provider.HeldTurn, []uint64) {
+	var held []provider.HeldTurn
+	var seqs []uint64
+	add := func(id string) {
+		if n := len(held); n > 0 && id != "" && !slices.Contains(held[n-1].IDs, id) {
+			held[n-1].IDs = append(held[n-1].IDs, id)
+		}
+	}
 	for i, e := range events {
-		switch e.Payload.(type) {
+		switch p := e.Payload.(type) {
 		case *inabav1.Event_UserMessage:
 			if !neverSent(events[i:]) {
-				n++
+				held = append(held, provider.HeldTurn{Text: p.UserMessage.Text})
+				seqs = append(seqs, e.Seq)
+				add(p.UserMessage.MessageId)
 			}
-		case *inabav1.Event_Rewound, *inabav1.Event_ProviderChanged:
-			n = 0
+		case *inabav1.Event_TextDelta:
+			add(p.TextDelta.MessageId)
+		case *inabav1.Event_ToolCall:
+			add(p.ToolCall.Id)
+		case *inabav1.Event_Rewound:
+			if !p.Rewound.Elsewhere {
+				held, seqs = nil, nil
+				continue
+			}
+			n, _ := slices.BinarySearch(seqs, p.Rewound.ToSeq)
+			held, seqs = held[:n], seqs[:n]
+		case *inabav1.Event_ProviderChanged:
+			held, seqs = nil, nil
 		case *inabav1.Event_TurnEnded:
 			// A fork's copied turns are another thread's session's; its own began after the last of them.
-			if e.GetTurnEnded().Copied {
-				n = 0
+			if p.TurnEnded.Copied {
+				held, seqs = nil, nil
 			}
 		}
 	}
-	return n
+	return held, seqs
 }
 
 // neverSent reports whether the message that starts events is one runNext logged for an agent that

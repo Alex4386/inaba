@@ -909,6 +909,7 @@ export const ko: Record<MessageKey, string> = {
   "housekeeping.kept": "일부는 남겨 두었습니다",
   "housekeeping.done": "정리했습니다",
   "chat.rewound": "대화를 되감았습니다. 에이전트는 위 대화를 이어받아 새 세션에서 계속합니다.",
+  "chat.rewoundElsewhere": "다른 곳에서 에이전트 세션을 되감은 것을 가져왔습니다. 에이전트는 그 세션에서 계속합니다.",
   "chat.providerChanged": "{from}에서 {to}(으)로 바꿨습니다. 다음 메시지와 함께 새 에이전트가 위 대화를 이어받습니다.",
   "rewind.action": "이 메시지 이전으로 되감기",
   "rewind.title": "이 메시지 이전으로 되감을까요?",

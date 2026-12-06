@@ -905,6 +905,7 @@ export const zhHans: Record<MessageKey, string> = {
   "housekeeping.kept": "部分内容已保留",
   "housekeeping.done": "已清理",
   "chat.rewound": "对话已回退。智能体将在新会话中接续上方的对话继续。",
+  "chat.rewoundElsewhere": "已导入在其他地方对智能体会话的回退。智能体将在该会话中继续。",
   "chat.providerChanged": "已从 {from} 切换到 {to}。新的智能体会在你发送下一条消息时接收上方的对话。",
   "rewind.action": "回退到此消息之前",
   "rewind.title": "回退到此消息之前？",

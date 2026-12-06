@@ -352,7 +352,7 @@ func (h *Host) CatchUp(ctx context.Context, req *inabav1.CatchUpRequest) (*inaba
 	}
 	t.closeSession()
 	t.mu.Lock()
-	t.importing, t.held = true, heldMessages(t.events)
+	t.importing, t.holds = true, true
 	t.mu.Unlock()
 	if err := t.openSession(ctx); err != nil {
 		t.mu.Lock()

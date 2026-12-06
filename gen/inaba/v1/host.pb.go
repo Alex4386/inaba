@@ -2077,6 +2077,8 @@ type UserMessage struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Text        string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	Attachments []*Attachment          `protobuf:"bytes,2,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	// The agent's own id for the message, where it gave one: on a message brought in from its session.
+	MessageId string `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Written by inaba, not a person: it carries on a turn the host's restart cut short.
 	Resume        bool `protobuf:"varint,3,opt,name=resume,proto3" json:"resume,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2125,6 +2127,13 @@ func (x *UserMessage) GetAttachments() []*Attachment {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *UserMessage) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
 }
 
 func (x *UserMessage) GetResume() bool {
@@ -2415,8 +2424,11 @@ func (x *UsageChanged) GetUsage() *Usage {
 // The conversation was taken back to before the message at to_seq: the events from
 // to_seq up to this one are no longer part of it.
 type Rewound struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ToSeq         uint64                 `protobuf:"varint,1,opt,name=to_seq,json=toSeq,proto3" json:"to_seq,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	ToSeq uint64                 `protobuf:"varint,1,opt,name=to_seq,json=toSeq,proto3" json:"to_seq,omitempty"`
+	// Taken back in the agent's session somewhere else, as its CLI rewound, and found on bringing in what
+	// was said there: the session goes on, rather than a new one starting as after a rewind here.
+	Elsewhere     bool `protobuf:"varint,2,opt,name=elsewhere,proto3" json:"elsewhere,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2458,10 +2470,20 @@ func (x *Rewound) GetToSeq() uint64 {
 	return 0
 }
 
+func (x *Rewound) GetElsewhere() bool {
+	if x != nil {
+		return x.Elsewhere
+	}
+	return false
+}
+
 type TextDelta struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          TextDelta_Kind         `protobuf:"varint,1,opt,name=kind,proto3,enum=inaba.v1.TextDelta_Kind" json:"kind,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  TextDelta_Kind         `protobuf:"varint,1,opt,name=kind,proto3,enum=inaba.v1.TextDelta_Kind" json:"kind,omitempty"`
+	Text  string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// The agent's own id for the message the text is part of, on the first piece of it, where it gave one:
+	// how bringing in what was said elsewhere tells which of its answers the thread already has.
+	MessageId     string `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2506,6 +2528,13 @@ func (x *TextDelta) GetKind() TextDelta_Kind {
 func (x *TextDelta) GetText() string {
 	if x != nil {
 		return x.Text
+	}
+	return ""
+}
+
+func (x *TextDelta) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
 	}
 	return ""
 }
@@ -11018,10 +11047,12 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\tadditions\x18\x04 \x01(\rR\tadditions\x12\x1c\n" +
 	"\tdeletions\x18\x05 \x01(\rR\tdeletions\"C\n" +
 	"\x0eOptionsChanged\x121\n" +
-	"\aoptions\x18\x01 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\"q\n" +
+	"\aoptions\x18\x01 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\"\x90\x01\n" +
 	"\vUserMessage\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x126\n" +
-	"\vattachments\x18\x02 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x12\x16\n" +
+	"\vattachments\x18\x02 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x04 \x01(\tR\tmessageId\x12\x16\n" +
 	"\x06resume\x18\x03 \x01(\bR\x06resume\"\xd3\x01\n" +
 	"\x04Plan\x12.\n" +
 	"\aentries\x18\x01 \x03(\v2\x14.inaba.v1.Plan.EntryR\aentries\x12\x0e\n" +
@@ -11042,12 +11073,15 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x0fCommandsChanged\x12-\n" +
 	"\bcommands\x18\x01 \x03(\v2\x11.inaba.v1.CommandR\bcommands\"5\n" +
 	"\fUsageChanged\x12%\n" +
-	"\x05usage\x18\x01 \x01(\v2\x0f.inaba.v1.UsageR\x05usage\" \n" +
+	"\x05usage\x18\x01 \x01(\v2\x0f.inaba.v1.UsageR\x05usage\">\n" +
 	"\aRewound\x12\x15\n" +
-	"\x06to_seq\x18\x01 \x01(\x04R\x05toSeq\"\x8f\x01\n" +
+	"\x06to_seq\x18\x01 \x01(\x04R\x05toSeq\x12\x1c\n" +
+	"\telsewhere\x18\x02 \x01(\bR\telsewhere\"\xae\x01\n" +
 	"\tTextDelta\x12,\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.inaba.v1.TextDelta.KindR\x04kind\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"@\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\"@\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fKIND_MESSAGE\x10\x01\x12\x10\n" +

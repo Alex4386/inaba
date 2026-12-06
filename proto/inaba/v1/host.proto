@@ -313,6 +313,8 @@ message OptionsChanged {
 message UserMessage {
   string text = 1;
   repeated Attachment attachments = 2;
+  // The agent's own id for the message, where it gave one: on a message brought in from its session.
+  string message_id = 4;
   // Written by inaba, not a person: it carries on a turn the host's restart cut short.
   bool resume = 3;
 }
@@ -364,6 +366,9 @@ message UsageChanged {
 // to_seq up to this one are no longer part of it.
 message Rewound {
   uint64 to_seq = 1;
+  // Taken back in the agent's session somewhere else, as its CLI rewound, and found on bringing in what
+  // was said there: the session goes on, rather than a new one starting as after a rewind here.
+  bool elsewhere = 2;
 }
 
 message TextDelta {
@@ -374,6 +379,9 @@ message TextDelta {
   }
   Kind kind = 1;
   string text = 2;
+  // The agent's own id for the message the text is part of, on the first piece of it, where it gave one:
+  // how bringing in what was said elsewhere tells which of its answers the thread already has.
+  string message_id = 3;
 }
 
 // Sent again with the same id whenever the call changes; later fields win.
