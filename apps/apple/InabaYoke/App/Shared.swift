@@ -98,10 +98,6 @@ extension View {
     }
 }
 
-extension Inaba_V1_Host {
-    func may(_ p: Inaba_V1_Permission) -> Bool { grants.contains(p) }
-}
-
 extension Inaba_V1_User {
     func may(_ p: Inaba_V1_Permission) -> Bool { admin || permissions.contains(p) }
 }

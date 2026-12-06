@@ -33,6 +33,8 @@ struct ThreadsView: View {
     /// How hosts and their projects are ordered, as the iPhone orders projects.
     @AppStorage("projectSort") private var sort = ProjectSort.recent
     @State private var sorting = false
+    /// The host whose menu is open, from the ellipsis over its projects.
+    @State private var hostMenu: Inaba_V1_Host?
 
     /// How many of the quiet ones are listed: the watch is for what is going on now.
     private static let recent = 20
@@ -145,6 +147,15 @@ struct ThreadsView: View {
         }
         .overlay { if h.projects.isEmpty && floating.isEmpty { ContentUnavailableView("No Threads", systemImage: "text.bubble") } }
         .navigationTitle(Text(verbatim: h.host.name))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("More", systemImage: "ellipsis") { hostMenu = h.host }
+            }
+        }
+        // watchOS has no Menu: the host's menu is a list on a sheet, as the thread's is.
+        .sheet(isPresented: Binding(get: { hostMenu != nil }, set: { if !$0 { hostMenu = nil } })) {
+            if let hostMenu { HostMenu(inaba: inaba, host: hostMenu) }
+        }
     }
 
     /// A project's threads, pinned first, then last active first.

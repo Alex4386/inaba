@@ -19,15 +19,6 @@ extension Inaba_V1_Host {
     var canShare: Bool { role == "owner" || role == "manager" }
 }
 
-/// Amounts said as people read them.
-enum Amount {
-    static func bytes(_ n: UInt64) -> String { Int64(clamping: n).formatted(.byteCount(style: .memory)) }
-    static func share(_ used: UInt64, of total: UInt64) -> Double? { total == 0 ? nil : Double(used) / Double(total) }
-    static func uptime(_ seconds: UInt64) -> String {
-        Duration.seconds(Int64(clamping: seconds)).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2))
-    }
-}
-
 /// A figure with a meter of how full it is, as a row of a grouped list.
 struct MeterRow: View {
     let title: LocalizedStringKey
