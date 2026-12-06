@@ -157,6 +157,14 @@ struct ThreadScreen: View {
                             Label("Mute", systemImage: "bell.slash")
                         }
                     }
+                    if thread.mode == .structured, !thread.nativeSessionID.isEmpty {
+                        // What was said in the agent's session elsewhere, as its CLI resumed in another terminal, brought in.
+                        Button("Bring In from Agent's Session", systemImage: "clock.arrow.circlepath") {
+                            more = false
+                            act { thread = try await threads.catchUp(request: .with { $0.threadID = thread.id }).value() }
+                        }
+                        .disabled(watching || thread.isWorking)
+                    }
                     Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
                         let on = !thread.isArchived
                         update { $0.archived = on }

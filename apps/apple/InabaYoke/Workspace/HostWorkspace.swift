@@ -223,6 +223,11 @@ final class HostWorkspace {
         return made
     }
 
+    /// Brings in what was said in the thread's agent session elsewhere, as its CLI resumed in another terminal.
+    func catchUp(_ t: Inaba_V1_Thread, report: Report? = nil) async {
+        await act(report) { _ = try await self.host.threads.catchUp(request: .with { $0.threadID = t.id }).value() }
+    }
+
     func markSeen(_ t: Inaba_V1_Thread) async {
         let seq = t.activitySeq
         guard seq > 0, (marks?[t.id] ?? 0) < seq else { return }

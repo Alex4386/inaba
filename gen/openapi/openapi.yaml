@@ -4008,6 +4008,47 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/catch-up:
+        post:
+            tags:
+                - ThreadService
+            description: |-
+                Brings in what was said in the thread's agent session somewhere else, as in the agent's own CLI
+                 resumed in another terminal: the agent is started again on the session, and the messages past those
+                 the thread already has are added to it. Only while no turn is running, for an agent that can take up
+                 its sessions.
+            operationId: ThreadService_CatchUp
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CatchUpRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Thread'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/events:
         get:
             tags:
@@ -6329,6 +6370,11 @@ components:
                 control:
                     type: integer
                     format: enum
+        CatchUpRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
         ChangePasswordRequest:
             type: object
             properties:

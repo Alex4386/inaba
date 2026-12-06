@@ -89,6 +89,8 @@ const (
 	ThreadServiceRawProcedure = "/inaba.v1.ThreadService/Raw"
 	// ThreadServiceRewindProcedure is the procedure name of the ThreadService's Rewind RPC.
 	ThreadServiceRewindProcedure = "/inaba.v1.ThreadService/Rewind"
+	// ThreadServiceCatchUpProcedure is the procedure name of the ThreadService's CatchUp RPC.
+	ThreadServiceCatchUpProcedure = "/inaba.v1.ThreadService/CatchUp"
 	// ThreadServiceSetLayoutProcedure is the procedure name of the ThreadService's SetLayout RPC.
 	ThreadServiceSetLayoutProcedure = "/inaba.v1.ThreadService/SetLayout"
 	// ThreadServiceForkThreadProcedure is the procedure name of the ThreadService's ForkThread RPC.
@@ -351,6 +353,13 @@ var (
 			Procedure:  ThreadServiceRewindProcedure,
 		}
 	})
+	threadServiceCatchUpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("CatchUp"),
+			Procedure:  ThreadServiceCatchUpProcedure,
+		}
+	})
 	threadServiceSetLayoutSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -448,6 +457,11 @@ type ThreadServiceClient interface {
 	// answered so it can be edited and sent again. Only while no turn is running. The
 	// events stay in the log, after a Rewound event that marks them as taken back.
 	Rewind(context.Context, *v1.RewindRequest) (*v1.RewindResponse, error)
+	// Brings in what was said in the thread's agent session somewhere else, as in the agent's own CLI
+	// resumed in another terminal: the agent is started again on the session, and the messages past those
+	// the thread already has are added to it. Only while no turn is running, for an agent that can take up
+	// its sessions.
+	CatchUp(context.Context, *v1.CatchUpRequest) (*v1.Thread, error)
 	// Starts a new thread that carries this one's conversation through the end of the
 	// turn holding seq. Its agent session is new: like after Rewind, the first turn
 	// hands it the conversation. A thread with a worktree of its own forks into a new
@@ -565,6 +579,11 @@ type ThreadServiceHandler interface {
 	// answered so it can be edited and sent again. Only while no turn is running. The
 	// events stay in the log, after a Rewound event that marks them as taken back.
 	Rewind(context.Context, *v1.RewindRequest) (*v1.RewindResponse, error)
+	// Brings in what was said in the thread's agent session somewhere else, as in the agent's own CLI
+	// resumed in another terminal: the agent is started again on the session, and the messages past those
+	// the thread already has are added to it. Only while no turn is running, for an agent that can take up
+	// its sessions.
+	CatchUp(context.Context, *v1.CatchUpRequest) (*v1.Thread, error)
 	// Starts a new thread that carries this one's conversation through the end of the
 	// turn holding seq. Its agent session is new: like after Rewind, the first turn
 	// hands it the conversation. A thread with a worktree of its own forks into a new
@@ -615,6 +634,7 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceSetModeSpec(), Handler: adapter.setMode},
 		connect.Method{Spec: threadServiceRawSpec(), Handler: adapter.raw},
 		connect.Method{Spec: threadServiceRewindSpec(), Handler: adapter.rewind},
+		connect.Method{Spec: threadServiceCatchUpSpec(), Handler: adapter.catchUp},
 		connect.Method{Spec: threadServiceSetLayoutSpec(), Handler: adapter.setLayout},
 		connect.Method{Spec: threadServiceForkThreadSpec(), Handler: adapter.forkThread},
 		connect.Method{Spec: threadServiceListEventsSpec(), Handler: adapter.listEvents},
@@ -737,6 +757,10 @@ func (UnimplementedThreadServiceHandler) Raw(context.Context, *v1.RawRequest) (*
 
 func (UnimplementedThreadServiceHandler) Rewind(context.Context, *v1.RewindRequest) (*v1.RewindResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.Rewind is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) CatchUp(context.Context, *v1.CatchUpRequest) (*v1.Thread, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.CatchUp is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) SetLayout(context.Context, *v1.SetLayoutRequest) (*v1.Thread, error) {
@@ -926,6 +950,14 @@ func (c *threadServiceClient) Raw(ctx context.Context, req *v1.RawRequest) (*v1.
 func (c *threadServiceClient) Rewind(ctx context.Context, req *v1.RewindRequest) (*v1.RewindResponse, error) {
 	var res v1.RewindResponse
 	if err := c.client.CallUnary(ctx, threadServiceRewindSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) CatchUp(ctx context.Context, req *v1.CatchUpRequest) (*v1.Thread, error) {
+	var res v1.Thread
+	if err := c.client.CallUnary(ctx, threadServiceCatchUpSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1223,6 +1255,18 @@ func (h threadServiceHandler) rewind(ctx context.Context, _ connect.Spec, stream
 		return err
 	}
 	res, err := h.svc.Rewind(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) catchUp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CatchUpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CatchUp(ctx, &req)
 	if err != nil {
 		return err
 	}

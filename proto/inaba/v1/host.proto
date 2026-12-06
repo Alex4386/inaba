@@ -625,6 +625,16 @@ service ThreadService {
       body: "*"
     };
   }
+  // Brings in what was said in the thread's agent session somewhere else, as in the agent's own CLI
+  // resumed in another terminal: the agent is started again on the session, and the messages past those
+  // the thread already has are added to it. Only while no turn is running, for an agent that can take up
+  // its sessions.
+  rpc CatchUp(CatchUpRequest) returns (Thread) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/catch-up"
+      body: "*"
+    };
+  }
   // Starts a new thread that carries this one's conversation through the end of the
   // turn holding seq. Its agent session is new: like after Rewind, the first turn
   // hands it the conversation. A thread with a worktree of its own forks into a new
@@ -787,6 +797,9 @@ message StartTurnRequest {
   // When a turn is running, stop it and run this message next, ahead of the queue.
   bool interrupt = 3;
   repeated Attachment attachments = 4;
+}
+message CatchUpRequest {
+  string thread_id = 1;
 }
 message RewindRequest {
   string thread_id = 1;

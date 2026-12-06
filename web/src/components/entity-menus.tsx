@@ -6,6 +6,7 @@ import {
   CircleDotIcon,
   CopyIcon,
   GitForkIcon,
+  HistoryIcon,
   ListIcon,
   PencilIcon,
   PinIcon,
@@ -26,7 +27,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Project, Thread } from "@/gen/inaba/v1/host_pb";
+import { type Project, type Thread, ThreadMode } from "@/gen/inaba/v1/host_pb";
 import { SnoozeKind } from "@/gen/inaba/v1/server_pb";
 import { copyText } from "@/lib/clipboard";
 import { errorText, showError } from "@/lib/errors";
@@ -220,6 +221,11 @@ export function ThreadMenuItems({
     toast.promise(made, { loading: t("thread.forking"), error: errorText });
     made.catch(() => {}).finally(() => (forking = false));
   };
+  // What was said in the agent's session elsewhere, as its CLI resumed in another terminal, brought in.
+  const catchUp = () => {
+    const done = link.threads.catchUp({ threadId: thread.id }).then(() => void onChanged());
+    toast.promise(done, { loading: t("thread.catchingUp"), success: t("thread.caughtUp"), error: errorText });
+  };
   return (
     <>
       {top}
@@ -270,6 +276,12 @@ export function ThreadMenuItems({
         <GitForkIcon />
         {t("thread.fork")}
       </DropdownMenuItem>
+      {thread.mode === ThreadMode.STRUCTURED && thread.nativeSessionId && (
+        <DropdownMenuItem disabled={locked || threadWorking(thread)} onClick={catchUp}>
+          <HistoryIcon />
+          {t("thread.catchUp")}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuSub>
         <DropdownMenuSubTrigger openOnHover={false}>
           <CopyIcon />

@@ -724,3 +724,36 @@ func TestBackFromTheTerminal(t *testing.T) {
 		})
 	}
 }
+
+// Catching up starts the agent again on the thread's session, taken up past the messages the thread holds.
+func TestCatchUp(t *testing.T) {
+	p := cliProvider{opened: make(chan provider.Config, 8)}
+	h := New(p)
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; ; i++ {
+		if got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id}); got.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
+			break
+		} else if i == 300 {
+			t.Fatal("turn did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for len(p.opened) > 0 {
+		<-p.opened
+	}
+	if _, err := h.CatchUp(ctx, &inabav1.CatchUpRequest{ThreadId: th.Id}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := <-p.opened
+	if !cfg.Replay || cfg.NativeSessionID == "" || cfg.Held != 1 {
+		t.Fatalf("opened %+v; want the session taken up holding 1", cfg)
+	}
+}

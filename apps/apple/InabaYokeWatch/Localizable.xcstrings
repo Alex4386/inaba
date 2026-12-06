@@ -289,6 +289,34 @@
         }
       }
     },
+    "Bring In from Agent's Session": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントのセッションから取り込む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트 세션에서 가져오기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从智能体会话导入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從代理工作階段匯入"
+          }
+        }
+      }
+    },
     "Continue.": {
       "localizations": {
         "ja": {

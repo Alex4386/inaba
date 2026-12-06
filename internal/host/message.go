@@ -329,3 +329,36 @@ func (h *Host) Rewind(ctx context.Context, req *inabav1.RewindRequest) (*inabav1
 	t.emit(&inabav1.Event{Payload: &inabav1.Event_Rewound{Rewound: &inabav1.Rewound{ToSeq: req.Seq}}})
 	return &inabav1.RewindResponse{Thread: t.snapshot(), Message: msg}, nil
 }
+
+// CatchUp starts the thread's agent again on its session, to bring in what was said there elsewhere: the
+// messages past those the thread has, and their answers. Taken up as an imported session is, so an agent
+// that no longer has it fails rather than going on in a new one.
+func (h *Host) CatchUp(ctx context.Context, req *inabav1.CatchUpRequest) (*inabav1.Thread, error) {
+	t, err := h.thread(req.ThreadId)
+	if err != nil {
+		return nil, err
+	}
+	t.op.Lock()
+	defer t.op.Unlock()
+	if _, err := t.structured(); err != nil {
+		return nil, err
+	}
+	meta := t.snapshot()
+	if meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "a turn is running; wait for it or stop it first")
+	}
+	if meta.NativeSessionId == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the thread has no agent session yet")
+	}
+	t.closeSession()
+	t.mu.Lock()
+	t.importing, t.held = true, heldMessages(t.events)
+	t.mu.Unlock()
+	if err := t.openSession(ctx); err != nil {
+		t.mu.Lock()
+		t.importing = false
+		t.mu.Unlock()
+		return nil, err
+	}
+	return t.snapshot(), nil
+}

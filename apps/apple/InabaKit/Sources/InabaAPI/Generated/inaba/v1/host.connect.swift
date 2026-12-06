@@ -95,6 +95,13 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `rewind`(request: Inaba_V1_RewindRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RewindResponse>
 
+    /// Brings in what was said in the thread's agent session somewhere else, as in the agent's own CLI
+    /// resumed in another terminal: the agent is started again on the session, and the messages past those
+    /// the thread already has are added to it. Only while no turn is running, for an agent that can take up
+    /// its sessions.
+    @available(iOS 13, *)
+    func `catchUp`(request: Inaba_V1_CatchUpRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
+
     /// Starts a new thread that carries this one's conversation through the end of the
     /// turn holding seq. Its agent session is new: like after Rewind, the first turn
     /// hands it the conversation. A thread with a worktree of its own forks into a new
@@ -242,6 +249,11 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `catchUp`(request: Inaba_V1_CatchUpRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/CatchUp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `setLayout`(request: Inaba_V1_SetLayoutRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/SetLayout", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -298,6 +310,7 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let setMode = Connect.MethodSpec(name: "SetMode", service: "inaba.v1.ThreadService", type: .unary)
             public static let raw = Connect.MethodSpec(name: "Raw", service: "inaba.v1.ThreadService", type: .unary)
             public static let rewind = Connect.MethodSpec(name: "Rewind", service: "inaba.v1.ThreadService", type: .unary)
+            public static let catchUp = Connect.MethodSpec(name: "CatchUp", service: "inaba.v1.ThreadService", type: .unary)
             public static let setLayout = Connect.MethodSpec(name: "SetLayout", service: "inaba.v1.ThreadService", type: .unary)
             public static let forkThread = Connect.MethodSpec(name: "ForkThread", service: "inaba.v1.ThreadService", type: .unary)
             public static let listEvents = Connect.MethodSpec(name: "ListEvents", service: "inaba.v1.ThreadService", type: .unary)

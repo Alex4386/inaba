@@ -158,6 +158,12 @@ struct ThreadMenu: View {
                     }
                     .disabled(thread.isWorking || workspace.forking)
                 }
+                if thread.mode == .structured, !thread.nativeSessionID.isEmpty, !inContextMenu || !(thread.isWorking || watching) {
+                    Button("Bring In from Agent's Session", systemImage: "clock.arrow.circlepath") {
+                        act { await workspace.catchUp(thread, report: $0) }
+                    }
+                    .disabled(thread.isWorking || watching)
+                }
                 Menu("Copy", systemImage: "doc.on.doc") {
                     Button("Thread ID") { UIPasteboard.general.string = thread.id }
                     Button("Folder Path") { UIPasteboard.general.string = thread.cwd }
