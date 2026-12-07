@@ -63,9 +63,10 @@ export function oneChanges<D extends string>(docks: Docks<D>): Docks<D> {
 
 /**
  * Whether a tool call's title names one of Playwright MCP's tools, which are all browser_*: Claude titles it
- * mcp__browser__browser_navigate, others browser.browser_navigate or browser_navigate (browser MCP Server).
+ * mcp__browser__browser_navigate, others browser.browser_navigate or browser_navigate (browser MCP Server). Or the
+ * mcp module's sign_in_mcp_server, which opens its sign-in page in the thread's browser for the person to use.
  */
-export const isBrowserTool = (title: string) => /(^|[^a-z])browser_[a-z]/i.test(title);
+export const isBrowserTool = (title: string) => /(^|[^a-z])browser_[a-z]/i.test(title) || /(^|[^a-z])sign_in_mcp_server($|[^a-z_])/i.test(title);
 
 /** Whether a tool call's title names the devices module's device_open, however a provider titles it. */
 export const isDeviceOpenTool = (title: string) => /(^|[^a-z])device_open($|[^a-z_])/i.test(title);

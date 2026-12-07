@@ -231,11 +231,11 @@ func TestHostSignsInToAnMCPServerForItsAgents(t *testing.T) {
 		t.Fatalf("refused twice: %d, %v", code, state())
 	}
 
-	// Signed out, the agent reaches the server itself again.
 	if _, err := s.SignOutMcpServer(ctx, &inabav1.SignOutMcpServerRequest{Id: m.Id}); err != nil {
 		t.Fatal(err)
 	}
-	if state() != inabav1.McpSignIn_MCP_SIGN_IN_SIGNED_OUT || s.forThread(&inabav1.Thread{}, nil)[0].URL != address {
+	// Signed out, agents go without it rather than meet its 401 and sign in on their own.
+	if state() != inabav1.McpSignIn_MCP_SIGN_IN_SIGNED_OUT || len(s.forThread(&inabav1.Thread{}, nil)) != 0 {
 		t.Fatalf("after signing out: %v %v", state(), s.forThread(&inabav1.Thread{}, nil))
 	}
 }

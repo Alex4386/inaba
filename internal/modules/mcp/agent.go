@@ -29,9 +29,10 @@ const settingsTable = "mcp_settings"
 // agentToolsName is what agents know the module's own tools by.
 const agentToolsName = "inaba-mcp"
 
-// How long sign_in_mcp_server waits for the person by default: two minutes, as wait_for_thread, since MCP
-// clients give up on a call after a while (Codex's after about one); the agent looks again with list_mcp_servers.
-const defaultSignInWait = 2 * time.Minute
+// How long sign_in_mcp_server waits for the person, at most: MCP clients give up on a call after a while (Codex's
+// after about one, Claude Code's on a five-minute wait asked of it), and the sign-in goes on without the call;
+// the agent looks again with list_mcp_servers.
+const signInWaitMost = time.Minute
 
 func (s *service) GetMcpSettings(ctx context.Context, _ *inabav1.GetMcpSettingsRequest) (*inabav1.McpSettings, error) {
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
@@ -168,12 +169,12 @@ func (a *agent) add(ctx context.Context, _ *sdk.CallToolRequest, in addIn) (*sdk
 		return nil, addOut{}, errors.New(errorText(err))
 	}
 	a.s.threads.ReloadTools(a.me)
-	return nil, addOut{ID: m.Id, Note: "Added for every thread on this host: other threads get it when their agent next starts. If it asks for a sign-in, call sign_in_mcp_server. Your own session gets it from your next turn: inaba starts you again on this conversation once this turn ends."}, nil
+	return nil, addOut{ID: m.Id, Note: "Added for every thread on this host: other threads get it when their agent next starts, and only once signed in if it asks for a sign-in. If it asks for a sign-in, call sign_in_mcp_server. Your own session gets it from your next turn: inaba starts you again on this conversation once this turn ends."}, nil
 }
 
 type signInIn struct {
 	Server  string `json:"server" jsonschema:"the server's name or id"`
-	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait for the person to sign in; 120 when left out, 600 at most"`
+	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait for the person to sign in; 60 when left out, 60 at most: check list_mcp_servers after"`
 }
 type signInOut struct {
 	// signed_in, failed, or waiting.
@@ -231,9 +232,9 @@ func (a *agent) signIn(ctx context.Context, _ *sdk.CallToolRequest, in signInIn)
 		out.Note = "Could not open the page in this thread's browser (" + err.Error() + "): give the person the url to open; it works once, for ten minutes. list_mcp_servers says when " + name + " is signed in; your own session gets it from your next turn after that."
 		return nil, out, nil
 	}
-	wait := defaultSignInWait
+	wait := signInWaitMost
 	if in.Seconds > 0 {
-		wait = min(time.Duration(in.Seconds)*time.Second, signInTimeout)
+		wait = min(time.Duration(in.Seconds)*time.Second, signInWaitMost)
 	}
 	select {
 	case err := <-result:
@@ -243,7 +244,7 @@ func (a *agent) signIn(ctx context.Context, _ *sdk.CallToolRequest, in signInIn)
 		}
 		out.State, out.Note = "signed_in", "Signed in to "+name+" for every thread on this host: other threads get it when their agent next starts. Your own session gets it from your next turn: inaba starts you again on this conversation once this turn ends."
 	case <-time.After(wait):
-		out.State, out.Note = "waiting", "The person has not finished signing in yet. The page works for ten minutes from when it opened; list_mcp_servers says when "+name+" is signed in."
+		out.State, out.Note = "waiting", "The person has not finished signing in yet. The page stays open and works for ten minutes from when it opened: do not start another sign-in; list_mcp_servers says when "+name+" is signed in."
 	case <-ctx.Done():
 		return nil, signInOut{}, ctx.Err()
 	}

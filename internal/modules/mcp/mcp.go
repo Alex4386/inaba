@@ -122,6 +122,11 @@ func (s *service) forThread(thread *inabav1.Thread, project *inabav1.Project) []
 		if !m.Enabled || (len(m.ProjectIds) > 0 && !slices.Contains(m.ProjectIds, thread.GetProjectId())) || slices.Contains(project.GetTools().GetOffMcpServers(), m.Id) {
 			continue
 		}
+		// One that asks for a sign-in the host does not have is left out: given as it is, it answers the agent
+		// 401, and the agent's own CLI asks the person to sign in to it, where the host's sign-in is the one that counts.
+		if s.signIns[m.Id] == nil && m.SignIn == inabav1.McpSignIn_MCP_SIGN_IN_SIGNED_OUT {
+			continue
+		}
 		address := m.Url
 		if s.signIns[m.Id] != nil && s.listener != nil {
 			address = s.proxyURL(m.Id)
