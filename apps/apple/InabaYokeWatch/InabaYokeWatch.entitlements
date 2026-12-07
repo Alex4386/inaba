@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Inaba Yoke on Apple Watch: its own notifications, once turned on in its settings, and the group its notification
+     extension shares the key in. Xcode sets aps-environment to production when it exports for TestFlight and the App Store. -->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.me.alex4386.inaba.yoke.watch</string>
+	</array>
+</dict>
+</plist>

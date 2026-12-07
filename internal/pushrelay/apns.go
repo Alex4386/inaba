@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/sideshow/apns2"
@@ -14,6 +15,9 @@ import (
 
 // apnsPush sends one notification to APNs, production or sandbox; a parameter, so tests need no Apple.
 type apnsPush func(ctx context.Context, n *apns2.Notification, sandbox bool) (*apns2.Response, error)
+
+// uuidPattern is apns-id's form; anything else is left for APNs to make one.
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // apnsDeliver delivers to the iOS app, topic being its bundle id. What APNs carries is a stand-in
 // alert and the sealed notification; the app's notification extension opens it and shows the real one.
@@ -31,6 +35,9 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 		}
 		if len(in.Collapse) <= 64 {
 			n.CollapseID = in.Collapse
+		}
+		if !d.Apart && uuidPattern.MatchString(in.ID) {
+			n.ApnsID = in.ID
 		}
 		res, err := send(ctx, n, d.Sandbox)
 		switch {

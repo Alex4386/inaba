@@ -30,12 +30,14 @@ import (
 type fakeSender struct {
 	mu   sync.Mutex
 	sent []string
+	ids  []string
 }
 
 func (f *fakeSender) Send(_ context.Context, d store.PushDevice, m push.Message) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, d.UserID+":"+m.Body)
+	f.ids = append(f.ids, m.ID)
 	if strings.HasSuffix(d.Endpoint, "/gone") {
 		return push.ErrGone
 	}
@@ -82,6 +84,12 @@ func TestFanOut(t *testing.T) {
 	if got := f.take(); !slices.Equal(got, want) {
 		t.Fatalf("everyone: %v", got)
 	}
+	// One id for the alert, on every device: an iPhone's and its watch's copies are shown as one by it.
+	if ids := f.ids; len(ids) != 3 || len(ids[0]) != 36 || ids[0][14] != '4' || ids[1] != ids[0] || ids[2] != ids[0] {
+		t.Fatalf("alert ids: %v", ids)
+	}
+	first := f.ids[0]
+	f.ids = nil
 	// The push service said one of bob's was gone; it is forgotten.
 	if ds, _ := s.store.Devices(bob.ID); len(ds) != 1 || ds[0].Endpoint != "https://fcm.googleapis.com/bob" {
 		t.Fatalf("bob's devices: %+v", ds)
@@ -94,6 +102,9 @@ func TestFanOut(t *testing.T) {
 	s.fanOut(h.ID, ended)
 	if got := f.take(); !slices.Equal(got, []string{bob.ID + ":Finished"}) {
 		t.Fatalf("ann snoozed: %v", got)
+	}
+	if f.ids[0] == first {
+		t.Fatal("a second alert has the first's id")
 	}
 	// What the agent says waits like a finished turn: it is no question.
 	s.fanOut(h.ID, &inabav1.Alert{Event: "agent.notified", ThreadId: "t1", ProjectId: "p1", Message: "half done"})

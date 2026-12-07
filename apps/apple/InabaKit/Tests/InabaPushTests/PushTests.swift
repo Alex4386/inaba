@@ -20,6 +20,11 @@ final class PushTests: XCTestCase {
         XCTAssertThrowsError(try SealedPush.open(bad, with: key))
         XCTAssertThrowsError(try SealedPush.open(Data([1, 2, 3]), with: key))
         XCTAssertThrowsError(try SealedPush.open(Data(), with: key))
+        // The watch's opener, CryptoKit's, opens the same and refuses the same.
+        XCTAssertEqual(try SealedPush.openWithCryptoKit(XCTUnwrap(Data(base64URL: sealed)), with: key), m)
+        XCTAssertThrowsError(try SealedPush.openWithCryptoKit(bad, with: key))
+        XCTAssertThrowsError(try SealedPush.openWithCryptoKit(XCTUnwrap(Data(base64URL: sealed)), with: Curve25519.KeyAgreement.PrivateKey()))
+        XCTAssertThrowsError(try SealedPush.openWithCryptoKit(Data([1, 2, 3]), with: key))
     }
 
     func testTheRelayIsAskedWithTheTokenInHex() throws {
@@ -29,5 +34,9 @@ final class PushTests: XCTestCase {
         XCTAssertEqual(got["token"] as? String, "a1b20c")
         XCTAssertEqual(got["sandbox"] as? Bool, true)
         XCTAssertEqual(got["server_key"] as? String, "k")
+        XCTAssertNil(got["apart"])
+        let watch = try XCTUnwrap(JSONSerialization.jsonObject(with: PushRelay.request(token: Data([1]), sandbox: false, serverKey: "k", platform: "apns-watch", apart: true)) as? [String: Any])
+        XCTAssertEqual(watch["platform"] as? String, "apns-watch")
+        XCTAssertEqual(watch["apart"] as? Bool, true)
     }
 }

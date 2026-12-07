@@ -124,6 +124,35 @@ func TestAServersNotificationReachesTheDeviceSealed(t *testing.T) {
 	}
 }
 
+// The watch's notifications go to its own topic, and carry the alert's id, which the iPhone's carry too, so
+// watchOS shows one of the two; a watch that rings apart gets one of APNs' own.
+func TestTheWatchSharesTheAlertsIDUnlessApart(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("yoke", apns.push), "apns-watch": apnsDeliver("yoke.watch", apns.push)})
+	priv, pub := serverKey(t)
+	const id = "0f8c2b1e-6a4d-4c3b-9e2f-1a2b3c4d5e6f"
+	for _, c := range []struct {
+		platform, extra, topic, id string
+	}{
+		{"apns", ``, "yoke", id},
+		{"apns-watch", ``, "yoke.watch", id},
+		{"apns-watch", `,"apart":true`, "yoke.watch", ""},
+	} {
+		res, out := post(t, relay.URL+"/v1/register", `{"platform":"`+c.platform+`","token":"`+deviceToken+`","server_key":"`+pub+`"`+c.extra+`}`)
+		if res.StatusCode != 200 {
+			t.Fatalf("register %s: %d", c.platform, res.StatusCode)
+		}
+		body, _ := json.Marshal(push.RelayRequest{Handle: out["handle"].(string), Sealed: "AQ", ID: id})
+		if code := signedSend(t, relay.URL, priv, string(body)); code != 200 {
+			t.Fatalf("send %s: %d", c.platform, code)
+		}
+		n := apns.got[len(apns.got)-1]
+		if n.Topic != c.topic || n.ApnsID != c.id {
+			t.Fatalf("%s%s: topic %q, apns-id %q", c.platform, c.extra, n.Topic, n.ApnsID)
+		}
+	}
+}
+
 // Anyone may speak the protocol; only the server the device chose may send to it.
 func TestOnlyTheServerTheDeviceChoseMaySend(t *testing.T) {
 	apns := &fakeAPNs{}

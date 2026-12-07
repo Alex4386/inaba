@@ -53,6 +53,11 @@ struct ThreadsView: View {
                 }
                 .overlay { loading(empty: threads?.isEmpty == true) }
                 .navigationTitle("Recent")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink { WatchSettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                    }
+                }
 
                 List(sortedHosts, id: \.host.id) { h in
                     NavigationLink(value: h) { HostRow(host: h.host, threads: threads(of: h.host.id)) }

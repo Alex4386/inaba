@@ -8,6 +8,9 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- The push relay this build registers the watch's own notifications through, as the iPhone app's YokePushRelay. -->
+	<key>YokePushRelay</key>
+	<string>$(YOKE_PUSH_RELAY)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

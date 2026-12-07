@@ -653,6 +653,34 @@
         }
       }
     },
+    "Enable Watch Notifications": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watchの通知をオンにする"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Watch 알림 켜기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 Apple Watch 通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 Apple Watch 通知"
+          }
+        }
+      }
+    },
     "End Thread": {
       "localizations": {
         "ja": {
@@ -1465,6 +1493,90 @@
         }
       }
     },
+    "Notifications are turned off for Inaba Yoke in the Watch app on your iPhone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneのWatchアプリでInaba Yokeの通知がオフになっています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone의 Watch 앱에서 Inaba Yoke 알림이 꺼져 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPhone 上的 Watch App 中，Inaba Yoke 的通知已关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPhone 上的 Watch App 中，Inaba Yoke 的通知已關閉。"
+          }
+        }
+      }
+    },
+    "On. This watch rings with its own notifications, even while your iPhone is connected.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン。iPhoneが接続されていても、このApple Watch自身の通知で鳴ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜짐. iPhone이 연결되어 있어도 이 Apple Watch가 자체 알림으로 울립니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启。即使 iPhone 已连接，这只手表也会用自己的通知提醒。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開啟。即使 iPhone 已連接，這支手錶也會用自己的通知提醒。"
+          }
+        }
+      }
+    },
+    "On. While your iPhone is connected, its notification shows here instead, and this watch's own doesn't ring as well.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン。iPhoneが接続されている間はiPhoneの通知が代わりに表示され、このApple Watch自身の通知は鳴りません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜짐. iPhone이 연결되어 있는 동안에는 iPhone의 알림이 대신 표시되고, 이 Apple Watch의 알림은 따로 울리지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启。iPhone 连接时，会改为显示 iPhone 的通知，这只手表自己的通知不会再响。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已開啟。iPhone 連接時，會改為顯示 iPhone 的通知，這支手錶自己的通知不會再響。"
+          }
+        }
+      }
+    },
     "Open Inaba Yoke on your iPhone and sign in. This watch is signed in with it.": {
       "localizations": {
         "ja": {
@@ -1605,6 +1717,34 @@
         }
       }
     },
+    "Quiet While iPhone Is Connected": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone接続中は鳴らさない"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 연결 중에는 울리지 않음"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 iPhone 时静音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接 iPhone 時靜音"
+          }
+        }
+      }
+    },
     "Recent": {
       "localizations": {
         "ja": {
@@ -1713,6 +1853,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "回覆"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
           }
         }
       }
@@ -1941,6 +2109,34 @@
         }
       }
     },
+    "The notification key could not be saved on this watch.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このApple Watchに通知キーを保存できませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Apple Watch에 알림 키를 저장할 수 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在这只手表上存储通知密钥。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法在這支手錶上儲存通知密鑰。"
+          }
+        }
+      }
+    },
     "This host cannot check first; updating fetches the newest build.": {
       "localizations": {
         "ja": {
@@ -1993,6 +2189,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "此主機尚未回報其系統資訊；可能需要更新。"
+          }
+        }
+      }
+    },
+    "This server does not send notifications to the app. Its operator can turn them on (push.relay.enable).": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバはアプリに通知を送りません。運営者がオンにできます（push.relay.enable）。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 앱으로 알림을 보내지 않습니다. 서버 운영자가 켤 수 있습니다(push.relay.enable)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器不向应用发送通知。服务器管理员可以开启（push.relay.enable）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此伺服器不會向 App 傳送通知。伺服器管理員可以開啟（push.relay.enable）。"
+          }
+        }
+      }
+    },
+    "This watch gets notifications on its own, even away from your iPhone.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneから離れていても、このApple Watchが直接通知を受け取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone과 떨어져 있어도 이 Apple Watch가 직접 알림을 받습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使远离 iPhone，这只手表也能自行接收通知。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即使離開 iPhone，這支手錶也能自行接收通知。"
           }
         }
       }

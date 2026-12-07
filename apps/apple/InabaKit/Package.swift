@@ -42,8 +42,9 @@ let package = Package(
         // the host, in Go. For yoke and its extension only: InabaClient links the full libinaba, which has them too.
         .systemLibrary(name: "LibinabaYoke"),
         // Opening what the server seals to a device, the device's key, and its push relay: for yoke and
-        // its notification extension, which links nothing else but libinaba's yoke subset.
-        .target(name: "InabaPush", dependencies: ["LibinabaYoke"]),
+        // its notification extension, which links nothing else but libinaba's yoke subset; and for the watch
+        // and its extension, without it, opening with CryptoKit.
+        .target(name: "InabaPush", dependencies: [.target(name: "LibinabaYoke", condition: .when(platforms: [.macOS, .iOS, .macCatalyst]))]),
         .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
         .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
         .testTarget(name: "InabaUITests", dependencies: ["InabaUI"]),

@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"slices"
@@ -221,6 +223,7 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		return
 	}
 	msg := alertMessage(hostID, al)
+	msg.ID = newAlertID()
 	var wg sync.WaitGroup
 	for _, u := range users {
 		if !urgent(al) && s.snoozed(u, hostID, al) {
@@ -257,6 +260,14 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		}
 	}
 	wg.Wait()
+}
+
+// newAlertID is a random UUID (version 4), as APNs takes for apns-id.
+func newAlertID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
 // send pushes one message to one device, forgetting a device its push service says is gone.
