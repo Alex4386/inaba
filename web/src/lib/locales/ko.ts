@@ -610,7 +610,7 @@ export const ko: Record<MessageKey, string> = {
   "mcp.importHelp": "이 호스트의 다른 에이전트에 설정된 MCP 서버를, 그 에이전트 자체 설정과 이 호스트의 프로젝트 폴더에서 가져옵니다. 에이전트를 고른 뒤 서버를 고르세요. 환경 변수와 헤더까지 그대로 추가됩니다.",
   "mcp.importNone": "{agent}에는 inaba가 추가할 수 있는 MCP 서버가 없습니다.",
   "mcp.importPaste": "또는 붙여넣기",
-  "mcp.importPasteHelp": "서버 문서에 있는 JSON이나 Cursor / VS Code에 추가하는 링크를 붙여넣으세요.",
+  "mcp.importPasteHelp": "서버 문서에 있는 JSON이나 설치 링크를 붙여넣으세요.",
   "mcp.importRead": "서버 찾기",
   "mcp.importPastedNone": "이 텍스트에는 inaba가 추가할 수 있는 MCP 서버가 없습니다.",
   "mcp.importHad": "이미 추가됨",

@@ -608,7 +608,7 @@ export const en = {
   "mcp.importHelp": "MCP servers set up in another agent on this host, in its own settings and in this host's projects' folders: choose the agent, then the servers. Each is added as it is, with its environment and headers.",
   "mcp.importNone": "{agent} has no MCP server inaba can add.",
   "mcp.importPaste": "Or paste",
-  "mcp.importPasteHelp": "Paste JSON from a server's docs, or an Add to Cursor / VS Code link.",
+  "mcp.importPasteHelp": "Paste JSON or an install link from a server's docs.",
   "mcp.importRead": "Find Servers",
   "mcp.importPastedNone": "The text has no MCP server inaba can add.",
   "mcp.importHad": "already added",

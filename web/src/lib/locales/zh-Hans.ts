@@ -606,7 +606,7 @@ export const zhHans: Record<MessageKey, string> = {
   "mcp.importHelp": "从此主机上另一个智能体自身的设置及此主机的项目文件夹中读取其 MCP 服务器：先选择智能体，再选择服务器。将连同环境变量和标头原样添加。",
   "mcp.importNone": "{agent} 没有 inaba 可添加的 MCP 服务器。",
   "mcp.importPaste": "或粘贴",
-  "mcp.importPasteHelp": "粘贴服务器文档中的 JSON，或“添加到 Cursor / VS Code”链接。",
+  "mcp.importPasteHelp": "粘贴服务器文档中的 JSON 或安装链接。",
   "mcp.importRead": "查找服务器",
   "mcp.importPastedNone": "这段文本中没有 inaba 可添加的 MCP 服务器。",
   "mcp.importHad": "已添加",

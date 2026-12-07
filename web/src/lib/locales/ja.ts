@@ -606,7 +606,7 @@ export const ja: Record<MessageKey, string> = {
   "mcp.importHelp": "このホストの他のエージェントに設定されたMCPサーバを、そのエージェント自身の設定とこのホストのプロジェクトのフォルダから読み込みます。エージェントを選んでから、サーバを選んでください。環境変数とヘッダもそのまま追加されます。",
   "mcp.importNone": "{agent}には、inabaが追加できるMCPサーバがありません。",
   "mcp.importPaste": "またはペースト",
-  "mcp.importPasteHelp": "サーバの説明にあるJSONか、Cursor / VS Codeに追加するリンクをペーストしてください。",
+  "mcp.importPasteHelp": "サーバの説明にあるJSONかインストールリンクをペーストしてください。",
   "mcp.importRead": "サーバを探す",
   "mcp.importPastedNone": "このテキストには、inabaが追加できるMCPサーバがありません。",
   "mcp.importHad": "追加済み",
