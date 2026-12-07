@@ -45,6 +45,8 @@ private struct HostInfo: View {
                     Text(verbatim: [info.hostname, info.platform].filter { !$0.isEmpty }.joined(separator: " · "))
                 }
                 Section {
+                    // No direct connection on the watch, which has no libinaba: always through the server.
+                    LabeledContent("Connection") { Text("Going through the server") }
                     LabeledContent("Version") { Text(verbatim: info.inabaVersion) }
                 }
             } else if noInfo {

@@ -75,8 +75,13 @@ struct ThreadScreen: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     // Where it is, as Messages says how a conversation is carried.
-                    Text(verbatim: item.host.name).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 0) {
+                        Text(verbatim: item.host.name).font(.caption2.weight(.medium))
+                        // The watch has no libinaba, so no direct connection: every call goes through the server.
+                        Text("Going through the server").font(.caption2)
+                    }
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
                     if let streamError {
                         Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                             .font(.footnote).foregroundStyle(.orange)
@@ -99,9 +104,12 @@ struct ThreadScreen: View {
                     .id("end")
                     .onAppear { atEnd = true }
                     .onDisappear { atEnd = false }
+                    // Under the reply, as Messages has them: scrolled to past it.
+                    if driving { suggestionList }
                 }
             }
-            .defaultScrollAnchor(.bottom)
+            // Opened at the reply, with the suggestions below it off screen.
+            .onAppear { scroller.scrollTo("end", anchor: .bottom) }
             .onChange(of: log.lastSeq) { if atEnd { scroller.scrollTo("end", anchor: .bottom) } }
         }
     }
@@ -265,11 +273,38 @@ struct ThreadScreen: View {
         act { _ = try await inaba.notifications.setSnooze(request: s).value() }
     }
 
-    /// Short replies sent with one tap, as Messages suggests some.
+    /// Replies sent with one tap: what the agent predicts is sent next, then short ones, as Messages suggests some.
+    private var suggested: [String] {
+        let predicted = thread.isWorking ? [] : log.suggestions ?? []
+        let short = [String(localized: "Continue."), String(localized: "Yes."), String(localized: "No."), String(localized: "Looks good.")]
+        return predicted + short.filter { !predicted.contains($0) }
+    }
+
+    /// The suggestions under the reply bar.
+    private var suggestionList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Suggestions").font(.footnote).foregroundStyle(.secondary).padding(.leading, 8).padding(.top, 10)
+            ForEach(suggested, id: \.self) { text in
+                // Drawn here: the system's button stops short of the edge, where Messages' rows reach it.
+                Button { send(text) } label: {
+                    Text(verbatim: text).lineLimit(3)
+                        .padding(.horizontal, 14).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(white: 0.2), in: .rect(cornerRadius: 20))
+                        .contentShape(.rect(cornerRadius: 20))
+                }
+                .buttonStyle(.plain)
+            }
+            .disabled(busy)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The same, from the plus.
     private var suggestions: some View {
         List {
             Section("Suggestions") {
-                ForEach([String(localized: "Continue."), String(localized: "Yes."), String(localized: "No."), String(localized: "Looks good.")], id: \.self) { text in
+                ForEach(suggested, id: \.self) { text in
                     Button(text) {
                         suggesting = false
                         send(text)
