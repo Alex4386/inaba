@@ -105,7 +105,7 @@ struct ThreadScreen: View {
                     .onAppear { atEnd = true }
                     .onDisappear { atEnd = false }
                     // Under the reply, as Messages has them: scrolled to past it.
-                    if driving { suggestionList }
+                    if driving, !suggested.isEmpty { suggestionList }
                     // What waits for the running turn, below the suggestions, seen whoever drives.
                     if !thread.queue.isEmpty { queueList }
                 }
@@ -127,6 +127,7 @@ struct ThreadScreen: View {
             }
             .accessibilityLabel(Text("Suggestions"))
             .barGlass(in: .circle)
+            .disabled(suggested.isEmpty)
             TextFieldLink(prompt: Text("Reply")) {
                 Text("Reply").foregroundStyle(.secondary)
                     .padding(.horizontal, 12)
@@ -275,11 +276,9 @@ struct ThreadScreen: View {
         act { _ = try await inaba.notifications.setSnooze(request: s).value() }
     }
 
-    /// Replies sent with one tap: what the agent predicts is sent next, then short ones, as Messages suggests some.
+    /// Replies sent with one tap: what the agent predicts is sent next, while it is idle; nothing made up beside it.
     private var suggested: [String] {
-        let predicted = thread.isWorking ? [] : log.suggestions ?? []
-        let short = [String(localized: "Continue."), String(localized: "Yes."), String(localized: "No."), String(localized: "Looks good.")]
-        return predicted + short.filter { !predicted.contains($0) }
+        thread.isWorking ? [] : log.suggestions ?? []
     }
 
     /// The suggestions under the reply bar.
