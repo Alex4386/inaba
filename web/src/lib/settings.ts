@@ -77,6 +77,16 @@ export function terminalFontSize(): number {
 export const setTerminalFontSize = (size: number) => terminalSize.set(String(size));
 export const useTerminalFontSize = () => useSyncExternalStore(terminalSize.subscribe, terminalFontSize);
 
+// The terminals' colors: "system" follows the system's light or dark, apart from the app's own theme.
+const terminalThemePref = localPref("inaba.terminalTheme");
+export type TerminalTheme = "system" | "light" | "dark";
+export const terminalTheme = (): TerminalTheme => {
+  const v = terminalThemePref.get();
+  return v === "light" || v === "dark" ? v : "system";
+};
+export const setTerminalTheme = (v: TerminalTheme) => terminalThemePref.set(v);
+export const useTerminalTheme = () => useSyncExternalStore(terminalThemePref.subscribe, terminalTheme);
+
 // Whether the file editor wraps long lines. Off unless turned on.
 const wrap = localPref("inaba.files.wrap");
 export const setWordWrap = (on: boolean) => wrap.set(on ? "on" : "off");

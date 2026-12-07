@@ -391,6 +391,8 @@ export const ko: Record<MessageKey, string> = {
   "codeFont.title": "코드 글꼴",
   "terminalFont.title": "터미널 글자 크기",
   "terminalFont.help": "터미널에 표시되는 글자 크기(픽셀)입니다.",
+  "terminalTheme.title": "터미널 테마",
+  "terminalTheme.help": "앱 테마와 관계없이 터미널을 라이트, 다크, 또는 시스템 설정대로 표시합니다.",
   "codeFont.help": "편집기, 터미널, diff, 메시지 속 코드에 쓰입니다. 이 브라우저에만 적용됩니다. JetBrains Mono는 inaba에 포함되어 있습니다.",
   "codeFont.system": "시스템 고정폭",
   "codeFont.search": "글꼴 검색",

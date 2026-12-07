@@ -387,6 +387,8 @@ export const ja: Record<MessageKey, string> = {
   "codeFont.title": "コードのフォント",
   "terminalFont.title": "ターミナルの文字サイズ",
   "terminalFont.help": "ターミナルに表示される文字の大きさ（ピクセル）です。",
+  "terminalTheme.title": "ターミナルのテーマ",
+  "terminalTheme.help": "アプリのテーマとは別に、ターミナルをライト、ダーク、またはシステムの設定に合わせて表示します。",
   "codeFont.help": "エディタ、ターミナル、diff、メッセージ内のコードに使われます。このブラウザにのみ適用されます。JetBrains Mono は inaba に同梱されています。",
   "codeFont.system": "システムの等幅フォント",
   "codeFont.search": "フォントを検索",

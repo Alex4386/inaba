@@ -1,12 +1,12 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HostLink } from "./api";
 import { Spinner } from "@/components/ui/spinner";
 import { inputLine } from "@/modules/browser/input-line";
 import { useI18n } from "@/lib/i18n";
-import { codeFontStack, terminalFontSize, useCodeFont, useTerminalFontSize } from "@/lib/settings";
+import { codeFontStack, terminalFontSize, terminalTheme, useCodeFont, useTerminalFontSize, useTerminalTheme } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 // shortcut: navigator.platform is deprecated but still set in every browser; switch to userAgentData once Safari and Firefox ship it.
@@ -67,13 +67,15 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   // The code font, changed in settings while the terminal runs: it redraws in place, without attaching again.
   const font = useCodeFont();
   const fontSize = useTerminalFontSize();
+  const palette = terminalPalette(useTerminalTheme(), useSystemDark());
   const live = useRef<{ term: Terminal; fit: FitAddon; resize: (size: { cols: number; rows: number }) => void; settle: (ours: boolean) => void }>(undefined);
   useEffect(() => {
     if (!live.current) return;
     live.current.term.options.fontFamily = font;
     live.current.term.options.fontSize = fontSize;
+    live.current.term.options.theme = palette;
     if (driving) live.current.fit.fit();
-  }, [font, fontSize, driving]);
+  }, [font, fontSize, palette, driving]);
   useEffect(() => {
     if (!live.current) return;
     const { term, fit, resize, settle } = live.current;
@@ -88,7 +90,7 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   }, [driving, pending]);
 
   useEffect(() => {
-    const term = new Terminal({ fontFamily: codeFontStack(), fontSize: terminalFontSize(), cursorBlink: drivingRef.current, disableStdin: !drivingRef.current && !pendingRef.current, theme: { background: "#0b0b0d" } });
+    const term = new Terminal({ fontFamily: codeFontStack(), fontSize: terminalFontSize(), cursorBlink: drivingRef.current, disableStdin: !drivingRef.current && !pendingRef.current, theme: terminalPalette(terminalTheme(), matchMedia(darkQuery).matches) });
     const fit = new FitAddon();
     term.loadAddon(fit);
     // Links open on Cmd/Ctrl+click, as in VS Code, so a plain click can still select text; xterm underlines them on hover.
@@ -205,8 +207,53 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   // A watcher's terminal is the driver's size, which may not fit here; it scrolls instead.
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className={cn("min-h-0 min-w-0 flex-1 bg-[#0b0b0d] p-2", driving ? "overflow-hidden" : "overflow-auto")} ref={el} title={driving ? undefined : t("drive.spectating")} />
-      {!attached && <Spinner className="absolute inset-0 m-auto text-white/60" />}
+      <div className={cn("min-h-0 min-w-0 flex-1 p-2", driving ? "overflow-hidden" : "overflow-auto")} style={{ background: palette.background }} ref={el} title={driving ? undefined : t("drive.spectating")} />
+      {!attached && <Spinner className="absolute inset-0 m-auto" style={{ color: palette.foreground, opacity: 0.6 }} />}
     </div>
   );
+}
+
+const darkQuery = "(prefers-color-scheme: dark)";
+
+/** Whether the system is in dark mode now, following it as it changes. */
+function useSystemDark(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const q = matchMedia(darkQuery);
+      q.addEventListener("change", changed);
+      return () => q.removeEventListener("change", changed);
+    },
+    () => matchMedia(darkQuery).matches,
+  );
+}
+
+// Dark is xterm's own colors on the near-black the terminal always had. Light needs its own ANSI colors: xterm's
+// yellow, cyan and white are unreadable on white. One object each, so the effect setting them runs only on a change.
+const darkPalette = { background: "#0b0b0d", foreground: "#ffffff" };
+const lightPalette = {
+  background: "#ffffff",
+  foreground: "#1f2328",
+  cursor: "#1f2328",
+  cursorAccent: "#ffffff",
+  selectionBackground: "#0969da33",
+  black: "#24292f",
+  red: "#cf222e",
+  green: "#116329",
+  yellow: "#7d4e00",
+  blue: "#0969da",
+  magenta: "#8250df",
+  cyan: "#1b7c83",
+  white: "#6e7781",
+  brightBlack: "#57606a",
+  brightRed: "#a40e26",
+  brightGreen: "#1a7f37",
+  brightYellow: "#633c01",
+  brightBlue: "#218bff",
+  brightMagenta: "#a475f9",
+  brightCyan: "#3192aa",
+  brightWhite: "#8c959f",
+};
+
+function terminalPalette(theme: "system" | "light" | "dark", systemDark: boolean) {
+  return theme === "light" || (theme === "system" && !systemDark) ? lightPalette : darkPalette;
 }

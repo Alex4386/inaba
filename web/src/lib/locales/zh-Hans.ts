@@ -387,6 +387,8 @@ export const zhHans: Record<MessageKey, string> = {
   "codeFont.title": "代码字体",
   "terminalFont.title": "终端字号",
   "terminalFont.help": "终端中文字的大小（像素）。",
+  "terminalTheme.title": "终端主题",
+  "terminalTheme.help": "终端使用浅色、深色或跟随系统，与应用主题无关。",
   "codeFont.help": "用于编辑器、终端、diff 和消息中的代码，仅在此浏览器中生效。JetBrains Mono 随 inaba 附带。",
   "codeFont.system": "系统等宽字体",
   "codeFont.search": "搜索字体",

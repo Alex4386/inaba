@@ -389,6 +389,8 @@ export const en = {
   "codeFont.title": "Code font",
   "terminalFont.title": "Terminal text size",
   "terminalFont.help": "How big text is in terminals, in pixels.",
+  "terminalTheme.title": "Terminal theme",
+  "terminalTheme.help": "Light, dark, or whatever the system uses, apart from the app's own theme.",
   "codeFont.help": "Used for the editor, terminals, diffs and code in messages, in this browser. JetBrains Mono comes with inaba.",
   "codeFont.system": "System monospace",
   "codeFont.search": "Search fonts",
