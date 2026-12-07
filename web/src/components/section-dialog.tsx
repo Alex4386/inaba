@@ -7,14 +7,14 @@ import { cn } from "@/lib/utils";
 /** One setting: what it is on the left, its control on the right. */
 export function Row({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    // Side by side at any width: the words wrap in their column rather than push the control below them.
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
-      <div className="grid min-w-0 flex-1 gap-0.5">
+    // The words keep at least 14rem: a switch still fits beside them on a phone, a wider control goes below
+    // rather than squeeze them into a column a word wide.
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <div className="grid min-w-[min(100%,14rem)] flex-1 basis-56 gap-0.5">
         <span className="text-sm font-medium">{title}</span>
         <span className="text-muted-foreground text-xs">{description}</span>
       </div>
-      {/* Its controls give way within their own column, wrapping there if they must, never past the edge. */}
-      <div className="flex max-w-[60%] min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:min-w-0">{children}</div>
+      <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:min-w-0">{children}</div>
     </div>
   );
 }
@@ -62,7 +62,8 @@ export function SectionDialog<T extends string>({
           ))}
         </nav>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="hidden h-12 shrink-0 items-center gap-2 border-b px-5 text-sm sm:flex">
+          {/* On a phone the picker above names the section; a page inside one still needs its way back. */}
+          <header className={cn("h-12 shrink-0 items-center gap-2 border-b px-5 text-sm sm:flex", page ? "flex" : "hidden")}>
             <span className="text-muted-foreground">{title}</span>
             <span className="text-muted-foreground">/</span>
             {page ? (

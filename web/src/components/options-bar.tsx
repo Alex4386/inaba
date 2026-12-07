@@ -159,7 +159,7 @@ function ModelPicker({
               </Button>
             ))}
           </div>
-          <div className="grid max-h-[min(24rem,60svh)] min-w-0 flex-1 content-start gap-1 overflow-y-auto p-2">
+          <div className="grid max-h-[min(24rem,60svh)] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-1 overflow-y-auto p-2">
             {/* An agent that has a terminal of its own can start there instead; its models are then its CLI's to pick. */}
             {onTerminalMode && shownProvider?.switchable && (
               <label className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm">
@@ -199,7 +199,7 @@ function ModelPicker({
                 >
                   <StarIcon className={cn("size-3.5", favorites.includes(c.value) && "fill-current")} />
                 </button>
-                {i < FIRST && !q && !onlyFavorites && <kbd className="text-muted-foreground bg-background rounded border px-1 font-sans text-[10px]">{formatBinding(bindingOf(`model.${i + 1}`))}</kbd>}
+                {i < FIRST && !q && !onlyFavorites && <kbd className="text-muted-foreground bg-background rounded border px-1 font-sans text-[10px] max-sm:hidden">{formatBinding(bindingOf(`model.${i + 1}`))}</kbd>}
               </div>
             ))}
             {!more && !q && !onlyFavorites && matching.length > FIRST && (
@@ -209,7 +209,7 @@ function ModelPicker({
             )}
           </div>
           {effort && (
-            <div className="grid w-44 content-start gap-0.5 border-l p-2">
+            <div className="grid w-32 shrink-0 content-start gap-0.5 border-l p-2 sm:w-44">
               <div className="text-muted-foreground flex min-w-0 items-center justify-between gap-2 px-2 py-1.5 text-xs">
                 <span className="shrink-0">{effort.name}</span>
                 <span className="min-w-0 truncate">{current?.name}</span>

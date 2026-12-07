@@ -21,7 +21,7 @@ export function AboutPanel({ version }: { version?: string }) {
     <div className="grid gap-4">
       <Card>
         <Row title="inaba" description={t("about.tagline")}>
-          <span className="text-muted-foreground font-mono text-sm">{version || "dev"}</span>
+          <span className="text-muted-foreground font-mono text-sm break-all">{version || "dev"}</span>
         </Row>
         <Row title={t("about.source")} description={repository}>
           <a href={repository} target="_blank" rel="noreferrer" className="text-primary flex items-center gap-1 text-sm hover:underline">

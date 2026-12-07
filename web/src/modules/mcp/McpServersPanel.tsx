@@ -112,44 +112,47 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
         <Card>
           {servers.map((m) => (
             <div key={m.id} className="grid gap-3 px-4 py-3">
-              <div className="flex items-center gap-3">
+              {/* As a settings row: the name and address keep their width, the buttons go below them on a phone. */}
+              <div className="flex flex-wrap items-center gap-3">
                 {m.url ? <GlobeIcon className="text-muted-foreground size-4 shrink-0" /> : <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />}
-                <div className="grid min-w-0 flex-1 gap-0.5">
+                <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
                   <span className="text-sm font-medium">{m.name}</span>
                   <code className="text-muted-foreground truncate text-xs" title={m.url || [m.command, ...m.args].join(" ")}>
                     {m.url || [m.command, ...m.args].join(" ")}
                   </code>
                   <span className="text-muted-foreground text-xs">{[scope(m), signInState[m.signIn]].filter(Boolean).join(" · ")}</span>
                 </div>
-                {m.signIn === McpSignIn.SIGNED_IN ? (
-                  <Button size="sm" variant="ghost" onClick={() => signOut(m)}>
-                    <LogOutIcon data-icon="inline-start" />
-                    {t("mcp.signOut")}
+                <div className="ml-auto flex items-center gap-3">
+                  {m.signIn === McpSignIn.SIGNED_IN ? (
+                    <Button size="sm" variant="ghost" onClick={() => signOut(m)}>
+                      <LogOutIcon data-icon="inline-start" />
+                      {t("mcp.signOut")}
+                    </Button>
+                  ) : (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (
+                    <Button size="sm" variant="outline" onClick={() => signIn(m)}>
+                      <LogInIcon data-icon="inline-start" />
+                      {m.signIn === McpSignIn.EXPIRED ? t("mcp.signInAgain") : t("mcp.signIn")}
+                    </Button>
+                  )}
+                  <Switch
+                    checked={m.enabled}
+                    aria-label={t("mcp.enabled")}
+                    title={t("mcp.enabled")}
+                    onCheckedChange={(enabled) => {
+                      setServers((now) => now?.map((x) => (x.id === m.id ? { ...x, enabled } : x)));
+                      save({ ...m, enabled }).catch((e) => {
+                        showError(e);
+                        refresh();
+                      });
+                    }}
+                  />
+                  <Button size="icon-sm" variant="ghost" aria-label={t("mcp.edit")} title={t("mcp.edit")} onClick={() => setEditing(m)}>
+                    <PencilIcon />
                   </Button>
-                ) : (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (
-                  <Button size="sm" variant="outline" onClick={() => signIn(m)}>
-                    <LogInIcon data-icon="inline-start" />
-                    {m.signIn === McpSignIn.EXPIRED ? t("mcp.signInAgain") : t("mcp.signIn")}
+                  <Button size="icon-sm" variant="ghost" aria-label={t("mcp.delete")} title={t("mcp.delete")} onClick={() => setRemoving(m)}>
+                    <Trash2Icon />
                   </Button>
-                )}
-                <Switch
-                  checked={m.enabled}
-                  aria-label={t("mcp.enabled")}
-                  title={t("mcp.enabled")}
-                  onCheckedChange={(enabled) => {
-                    setServers((now) => now?.map((x) => (x.id === m.id ? { ...x, enabled } : x)));
-                    save({ ...m, enabled }).catch((e) => {
-                      showError(e);
-                      refresh();
-                    });
-                  }}
-                />
-                <Button size="icon-sm" variant="ghost" aria-label={t("mcp.edit")} title={t("mcp.edit")} onClick={() => setEditing(m)}>
-                  <PencilIcon />
-                </Button>
-                <Button size="icon-sm" variant="ghost" aria-label={t("mcp.delete")} title={t("mcp.delete")} onClick={() => setRemoving(m)}>
-                  <Trash2Icon />
-                </Button>
+                </div>
               </div>
               {/* Also for a sign-in an agent began, whose page was opened elsewhere. */}
               {!onTheHost && (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (loopback.includes(m.id) || (m.localSignIn && !m.oauthClientId)) && (

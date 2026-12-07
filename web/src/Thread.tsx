@@ -855,7 +855,7 @@ export function ThreadView({
           </div>
         )}
         <Sheet open={Boolean(side) && isMobile} onOpenChange={(open) => !open && setSide(undefined)}>
-          <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
+          <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-md" showCloseButton={false}>
             <SheetTitle className="sr-only">{t("side.title")}</SheetTitle>
             {isMobile && sideChat}
           </SheetContent>
@@ -924,7 +924,7 @@ export function ThreadView({
         </>
       )}
       <Sheet open={shown("right") && isMobile} onOpenChange={(open) => !open && (ownDocks ? setPeek((p) => ({ ...p, right: false })) : toggleDock("right"))}>
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
+        <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-md" showCloseButton={false}>
           <SheetTitle className="sr-only">{t("dock.right")}</SheetTitle>
           {isMobile && dockPanel("right")}
         </SheetContent>
@@ -2290,7 +2290,7 @@ function RunningAgents({ workflows }: { workflows: Workflow[] }) {
         ))}
       </CollapsibleContent>
       <Sheet open={agent !== undefined} onOpenChange={(o) => !o && setShown(undefined)}>
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl">{agent && shown && <AgentTranscript toolCallId={shown.toolCallId} agent={agent} />}</SheetContent>
+        <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-xl">{agent && shown && <AgentTranscript toolCallId={shown.toolCallId} agent={agent} />}</SheetContent>
       </Sheet>
     </Collapsible>
   );
@@ -2341,7 +2341,7 @@ function WorkflowAgents({ toolCallId, agents }: { toolCallId: string; agents: Wo
         ))}
       </CollapsibleContent>
       <Sheet open={agent !== undefined} onOpenChange={(o) => !o && setShown(undefined)}>
-        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl">{agent && <AgentTranscript toolCallId={toolCallId} agent={agent} />}</SheetContent>
+        <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-xl">{agent && <AgentTranscript toolCallId={toolCallId} agent={agent} />}</SheetContent>
       </Sheet>
     </Collapsible>
   );
