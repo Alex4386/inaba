@@ -36,6 +36,8 @@ struct CodeView: UIViewRepresentable {
     var draft: Binding<String>?
     /// Opens the find bar each time it goes up.
     var finds = 0
+    /// Text people write rather than code, as instructions: lines wrap, and are not numbered.
+    var prose = false
     // Read so a change of text size redraws the view with fonts scaled to it.
     @Environment(\.dynamicTypeSize) private var size
     private static let markID = "line"
@@ -43,9 +45,9 @@ struct CodeView: UIViewRepresentable {
     func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView()
         view.backgroundColor = .systemBackground
-        view.showLineNumbers = true
+        view.showLineNumbers = !prose
         view.lineSelectionDisplayType = .line
-        view.isLineWrappingEnabled = false
+        view.isLineWrappingEnabled = prose
         view.isFindInteractionEnabled = true
         view.alwaysBounceVertical = true
         view.autocorrectionType = .no

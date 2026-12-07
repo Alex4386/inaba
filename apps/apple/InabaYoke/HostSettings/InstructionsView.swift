@@ -142,8 +142,12 @@ struct InstructionEditor: View {
             } footer: {
                 Text(footer)
             }
+            // Markdown, as agents read it: written in the files' editor, which colours its syntax.
             Section("What the Agent Is Told") {
-                TextField("What the Agent Is Told", text: $text, axis: .vertical).lineLimit(6...20)
+                CodeView(text: text, path: "instructions.md", draft: $text, prose: true)
+                    .frame(minHeight: 320)
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityLabel(Text("What the Agent Is Told"))
             }
         }
         .navigationTitle(instruction.id.isEmpty ? "Add Instruction" : "Edit Instruction")
