@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -224,9 +225,24 @@ func (s *service) stop() {
 
 func (s *service) contribution() module.Contribution {
 	return module.Contribution{
-		Services:   func(server *connect.Server) { inabav1connect.RegisterBrowserServiceHandler(server, s) },
-		MCPServers: s.mcpFor,
+		Services:     func(server *connect.Server) { inabav1connect.RegisterBrowserServiceHandler(server, s) },
+		MCPServers:   s.mcpFor,
+		Instructions: instructionsFor,
 	}
+}
+
+// browserInstructions has the agent open pages in the thread's browser, which its people see in inaba, rather than
+// the system's: "open" puts a page on the host's own screen, which is seldom where they are.
+const browserInstructions = "To open a web page for the person, such as a sign-in, use your browser tools: they drive " +
+	"this thread's browser, which the person sees and can use in inaba. Do not open pages in the system's browser " +
+	"(open, xdg-open, start), which shows them on the host machine's screen, not to the person."
+
+// instructionsFor tells the agent of the browser, unless the project goes without the module's tools.
+func instructionsFor(_ *inabav1.Thread, project *inabav1.Project) string {
+	if slices.Contains(project.GetTools().GetOffModules(), "browser") {
+		return ""
+	}
+	return browserInstructions
 }
 
 // mcpFor gives the thread's agent Playwright MCP, on the thread's browser.

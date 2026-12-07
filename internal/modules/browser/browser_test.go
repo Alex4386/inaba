@@ -739,3 +739,14 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 		t.Fatalf("the browser has %d pages after someone else watched it: %v", len(pages), err)
 	}
 }
+
+// The agent is told to open pages in the thread's browser, not the system's, unless its project goes without it.
+func TestAgentsAreToldToPreferTheThreadsBrowser(t *testing.T) {
+	if got := instructionsFor(&inabav1.Thread{}, nil); got != browserInstructions {
+		t.Fatalf("outside a project: %q", got)
+	}
+	off := &inabav1.Project{Tools: &inabav1.ProjectTools{OffModules: []string{"browser"}}}
+	if got := instructionsFor(&inabav1.Thread{}, off); got != "" {
+		t.Fatalf("the module off: %q", got)
+	}
+}
