@@ -10519,6 +10519,34 @@
         }
       }
     },
+    "Press Send to send the suggestion": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信ボタンで候補を送信"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전송 버튼을 눌러 채운 내용으로 보내기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按发送按钮发送建议内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按傳送按鈕傳送建議內容"
+          }
+        }
+      }
+    },
     "Profiles projects can pick in their settings, so logins carry over between them. A project picks its own unless told otherwise.": {
       "localizations": {
         "ja": {

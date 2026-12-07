@@ -91,9 +91,12 @@ struct Composer: View {
                     // No glass container around them: it laid them out again on every event of a running turn,
                     // and taps on the model menu were lost to it.
                     HStack(spacing: 10) {
-                        // Only where there is a → key to press.
-                        if let offered, conversation.text.isEmpty, Self.hasKeyboard {
-                            Text("→ to fill in").font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+                        // → only where there is a key to press; without a keyboard, what the send button does with it.
+                        if let offered, conversation.text.isEmpty {
+                            Group {
+                                if Self.hasKeyboard { Text("→ to fill in") } else { Text("Press Send to send the suggestion") }
+                            }
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
                         }
                         Spacer(minLength: 0)
                         if !conversation.thread.options.isEmpty || conversation.providers.count > 1 {
