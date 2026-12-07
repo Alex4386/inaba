@@ -188,11 +188,11 @@ func (s *service) CompleteMcpServerSignIn(ctx context.Context, req *inabav1.Comp
 	if req.Id == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "which MCP server's sign-in: the id is empty")
 	}
-	u, err := url.Parse(strings.TrimSpace(req.CallbackUrl))
-	if err != nil || u.Query().Get("state") == "" {
+	q, err := callbackQuery(req.CallbackUrl)
+	if err != nil || q.Get("state") == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "paste the whole address the browser ended at, with its ?code=…&state=…")
 	}
-	if _, err := s.complete(ctx, req.Id, u.Query()); errors.Is(err, errNoSignIn) {
+	if _, err := s.complete(ctx, req.Id, q); errors.Is(err, errNoSignIn) {
 		return nil, connect.NewError(connect.CodeNotFound, err.Error())
 	} else if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
@@ -357,6 +357,20 @@ var page = template.Must(template.New("").Parse(`<!doctype html><meta charset="u
 // serveCallback is where the browser comes back from the authorization server, on the host's
 // loopback or through inaba-server, with no account: the state, which only the sign-in it started
 // knows, is what admits it, once.
+// callbackQuery is the query of an address pasted from a browser's address bar, read without parsing it as a URL:
+// Safari on iPhone copies it without its http://, which url.Parse refuses ("127.0.0.1:port/…" reads as a scheme), and
+// a long one can come wrapped, with spaces or line breaks in it.
+func callbackQuery(pasted string) (url.Values, error) {
+	raw := strings.Join(strings.Fields(pasted), "")
+	if i := strings.IndexByte(raw, '?'); i >= 0 {
+		raw = raw[i+1:]
+	}
+	if i := strings.IndexByte(raw, '#'); i >= 0 {
+		raw = raw[:i]
+	}
+	return url.ParseQuery(raw)
+}
+
 func (s *service) serveCallback(w http.ResponseWriter, r *http.Request) {
 	name, err := s.complete(r.Context(), "", r.URL.Query())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -398,3 +398,21 @@ func TestSignInComesBackToTheClientsRedirectUnlessLocal(t *testing.T) {
 		}
 	}
 }
+
+// An address pasted from a phone's address bar comes without its scheme, or wrapped, and with state before code.
+func TestCallbackQueryReadsAPastedAddress(t *testing.T) {
+	for _, pasted := range []string{
+		"http://127.0.0.1:55484/oauth/mcp/callback?code=eyJ.abc&state=S1",
+		"127.0.0.1:55484/oauth/mcp/callback?state=S1&code=eyJ.abc",
+		"  127.0.0.1:55484/oauth/mcp/callback?state=S1\n&code=eyJ.\nabc  ",
+		"http://127.0.0.1:55484/oauth/mcp/callback?state=S1&code=eyJ.abc#frag",
+	} {
+		q, err := callbackQuery(pasted)
+		if err != nil || q.Get("state") != "S1" || q.Get("code") != "eyJ.abc" {
+			t.Fatalf("%q: %v %v", pasted, q, err)
+		}
+	}
+	if q, _ := callbackQuery("eyJhbGciOi"); q.Get("state") != "" {
+		t.Fatalf("a bare code read a state: %v", q)
+	}
+}
