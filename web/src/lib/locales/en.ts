@@ -616,7 +616,7 @@ export const en = {
   "mcp.clientSecret": "OAuth client secret",
   "mcp.clientSecretSet": "A secret is stored. Leave it empty to keep it.",
   "mcp.localSignIn": "Use local sign-in",
-  "mcp.localSignInHelp": "For a server that only allows signing in from localhost, such as Atlassian. Signing in then ends on this host; from another device, paste the address the page ended at.",
+  "mcp.localSignInHelp": "For a server that only allows signing in from localhost. Signing in then ends on this host; from another device, paste the address the page ended at.",
   "mcp.pasteCallback": "If the page doesn't load after you sign in, paste its address here",
   "mcp.finishSignIn": "Finish Signing In",
   "mcp.agentsSetUp": "Allow Agents to Set Up MCP Servers",

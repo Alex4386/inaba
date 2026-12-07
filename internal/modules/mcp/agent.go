@@ -150,10 +150,10 @@ func signInName(state inabav1.McpSignIn) string {
 }
 
 type addIn struct {
-	Name        string            `json:"name" jsonschema:"what agents know it by, such as atlassian"`
+	Name        string            `json:"name" jsonschema:"what agents know it by, such as jira"`
 	URL         string            `json:"url" jsonschema:"its Streamable HTTP address, such as https://mcp.example.com/mcp"`
 	Headers     map[string]string `json:"headers,omitempty" jsonschema:"HTTP headers to send it, such as an API key the person gave you; leave out for a server that signs in"`
-	LocalSignIn bool              `json:"local_sign_in,omitempty" jsonschema:"true for servers that only allow localhost redirects, such as Atlassian's mcp.atlassian.com"`
+	LocalSignIn bool              `json:"local_sign_in,omitempty" jsonschema:"true for a server whose sign-in only allows a localhost redirect"`
 }
 type addOut struct {
 	ID   string `json:"id"`

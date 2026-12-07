@@ -618,7 +618,7 @@ export const ko: Record<MessageKey, string> = {
   "mcp.clientSecret": "OAuth 클라이언트 시크릿",
   "mcp.clientSecretSet": "시크릿이 저장되어 있습니다. 비워 두면 그대로 유지됩니다.",
   "mcp.localSignIn": "로컬 로그인 사용",
-  "mcp.localSignInHelp": "Atlassian처럼 localhost에서의 로그인만 허용하는 서버용입니다. 로그인은 이 호스트에서 끝나며, 다른 기기에서는 마지막 페이지의 주소를 붙여넣습니다.",
+  "mcp.localSignInHelp": "localhost에서의 로그인만 허용하는 서버용입니다. 로그인은 이 호스트에서 끝나며, 다른 기기에서는 마지막 페이지의 주소를 붙여넣습니다.",
   "mcp.pasteCallback": "로그인 후 페이지가 열리지 않으면 그 주소를 여기에 붙여넣으세요",
   "mcp.finishSignIn": "로그인 완료",
   "mcp.agentsSetUp": "에이전트가 MCP 서버를 설정하도록 허용",

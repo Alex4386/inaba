@@ -471,7 +471,7 @@ private struct McpServerEditor: View {
                 Section {
                     Toggle("Use Local Sign-In", isOn: $localSignIn)
                 } footer: {
-                    Text("For a server that only lets a sign-in come back to localhost, as Atlassian's does. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.")
+                    Text("For a server that only lets a sign-in come back to localhost. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.")
                 }
             } else {
                 Section("Command") {

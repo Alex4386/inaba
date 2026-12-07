@@ -614,7 +614,7 @@ export const zhHans: Record<MessageKey, string> = {
   "mcp.clientSecret": "OAuth 客户端密钥",
   "mcp.clientSecretSet": "已存储密钥。留空则保持不变。",
   "mcp.localSignIn": "使用本地登录",
-  "mcp.localSignInHelp": "适用于只允许从 localhost 登录的服务器，例如 Atlassian。登录随后在此主机上完成；在其他设备上，请粘贴页面最后停留的地址。",
+  "mcp.localSignInHelp": "适用于只允许从 localhost 登录的服务器。登录随后在此主机上完成；在其他设备上，请粘贴页面最后停留的地址。",
   "mcp.pasteCallback": "如果登录后页面无法载入，请将其地址粘贴到此处",
   "mcp.finishSignIn": "完成登录",
   "mcp.agentsSetUp": "允许智能体设置 MCP 服务器",

@@ -614,7 +614,7 @@ export const ja: Record<MessageKey, string> = {
   "mcp.clientSecret": "OAuthクライアントシークレット",
   "mcp.clientSecretSet": "シークレットは保存済みです。空のままにすると変更されません。",
   "mcp.localSignIn": "ローカルサインインを使用",
-  "mcp.localSignInHelp": "Atlassian など、localhost からのサインインしか許可しないサーバ用です。サインインはこのホストで完了します。別のデバイスからは、最後に表示されたページのアドレスをペーストします。",
+  "mcp.localSignInHelp": "localhost からのサインインしか許可しないサーバ用です。サインインはこのホストで完了します。別のデバイスからは、最後に表示されたページのアドレスをペーストします。",
   "mcp.pasteCallback": "サインイン後にページが読み込まれない場合は、そのアドレスをここにペーストしてください",
   "mcp.finishSignIn": "サインインを完了",
   "mcp.agentsSetUp": "エージェントに MCP サーバの設定を許可",

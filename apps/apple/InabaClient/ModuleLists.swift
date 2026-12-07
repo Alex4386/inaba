@@ -358,7 +358,7 @@ private struct McpServerEditor: View {
                     Section {
                         Toggle("Use Local Sign-In", isOn: $localSignIn).toggleStyle(.checkbox)
                     } footer: {
-                        Text("For a server that accepts only a local address to come back to after signing in, as Atlassian's does. Signing in opens in this Mac's browser and finishes by itself. Not used with a client ID.")
+                        Text("For a server that accepts only a local address to come back to after signing in. Signing in opens in this Mac's browser and finishes by itself. Not used with a client ID.")
                     }
                 } else {
                     Section {

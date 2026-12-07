@@ -10547,30 +10547,30 @@
         }
       }
     },
-    "For a server that only lets a sign-in come back to localhost, as Atlassian's does. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.": {
+    "For a server that only lets a sign-in come back to localhost. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atlassianのように、サインイン後の戻り先にlocalhostしか許可しないサーバ用です。サインインはこのホスト自身に戻ります。別のデバイスのブラウザでは読み込めないページで終わるので、そのアドレスをペーストして完了します。クライアントIDがある場合は使われません。"
+            "value": "サインイン後の戻り先にlocalhostしか許可しないサーバ用です。サインインはこのホスト自身に戻ります。別のデバイスのブラウザでは読み込めないページで終わるので、そのアドレスをペーストして完了します。クライアントIDがある場合は使われません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atlassian처럼 로그인 후 localhost로만 돌아오도록 허용하는 서버용입니다. 로그인은 이 호스트로 직접 돌아옵니다. 다른 기기의 브라우저에서는 열리지 않는 페이지에서 끝나므로, 그 주소를 붙여넣어 완료합니다. 클라이언트 ID가 있으면 사용되지 않습니다."
+            "value": "로그인 후 localhost로만 돌아오도록 허용하는 서버용입니다. 로그인은 이 호스트로 직접 돌아옵니다. 다른 기기의 브라우저에서는 열리지 않는 페이지에서 끝나므로, 그 주소를 붙여넣어 완료합니다. 클라이언트 ID가 있으면 사용되지 않습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于只允许登录返回 localhost 的服务器，例如 Atlassian。登录会返回到此主机本身；在其他设备的浏览器中，它会停在一个无法加载的页面，粘贴该页面的地址即可完成。设置了客户端 ID 时不使用。"
+            "value": "用于只允许登录返回 localhost 的服务器。登录会返回到此主机本身；在其他设备的浏览器中，它会停在一个无法加载的页面，粘贴该页面的地址即可完成。设置了客户端 ID 时不使用。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "用於只允許登入返回 localhost 的伺服器，例如 Atlassian。登入會返回到此主機本身；在其他裝置的瀏覽器中，它會停在一個無法載入的頁面，貼上該頁面的位址即可完成。設定了用戶端 ID 時不使用。"
+            "value": "用於只允許登入返回 localhost 的伺服器。登入會返回到此主機本身；在其他裝置的瀏覽器中，它會停在一個無法載入的頁面，貼上該頁面的位址即可完成。設定了用戶端 ID 時不使用。"
           }
         }
       }
