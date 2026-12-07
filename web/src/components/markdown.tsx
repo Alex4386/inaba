@@ -19,10 +19,13 @@ const components: Components = {
   },
 };
 
+/** How Markdown reads in the app, also in the editor that writes it. */
+export const proseClass = "prose prose-sm dark:prose-invert prose-pre:bg-muted prose-pre:text-foreground prose-code:before:content-none prose-code:after:content-none max-w-none wrap-anywhere";
+
 /** An agent's message, rendered: headings, lists, tables, code. Raw HTML in it is shown as text, never run. */
 export function Markdown({ children }: { children: string }) {
   return (
-    <div className="prose prose-sm dark:prose-invert prose-pre:bg-muted prose-pre:text-foreground prose-code:before:content-none prose-code:after:content-none max-w-none wrap-anywhere">
+    <div className={proseClass}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {children}
       </ReactMarkdown>

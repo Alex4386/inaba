@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Card } from "@/components/section-dialog";
@@ -10,11 +10,13 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { type Instruction, InstructionSchema, InstructionService, type Instructions } from "@/gen/inaba/v1/instructions_pb";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { maxName } from "@/lib/utils";
+
+// Instructions are Markdown, as agents read them; the editor is loaded only when one is opened.
+const MarkdownEditor = lazy(() => import("@/components/markdown-editor"));
 
 /** The host's instructions to its threads' agents, for every project. */
 export function InstructionsPanel({ hostId }: { hostId: string }) {
@@ -85,6 +87,7 @@ function InstructionDialog({ instruction, help, onClose, onSave }: { instruction
   const { t } = useI18n();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const form = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setName(instruction?.name ?? "");
@@ -93,7 +96,8 @@ function InstructionDialog({ instruction, help, onClose, onSave }: { instruction
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!instruction || busy) return;
+    // The editor is no form field, so its required is checked here.
+    if (!instruction || busy || !text.trim()) return;
     setBusy(true);
     try {
       await onSave(create(InstructionSchema, { ...instruction, name, text }));
@@ -107,22 +111,26 @@ function InstructionDialog({ instruction, help, onClose, onSave }: { instruction
 
   return (
     <Dialog open={instruction !== undefined} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{instruction?.id ? t("instructions.edit") : t("instructions.add")}</DialogTitle>
           <DialogDescription>{help}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
+        <form ref={form} onSubmit={submit} className="grid gap-4">
           <Field>
             <FieldLabel htmlFor="instruction-name">{t("common.name")}</FieldLabel>
             <Input id="instruction-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} autoFocus required />
           </Field>
           <Field>
-            <FieldLabel htmlFor="instruction-text">{t("instructions.text")}</FieldLabel>
-            <Textarea id="instruction-text" value={text} onChange={(e) => setText(e.target.value)} rows={8} required />
+            <FieldLabel>{t("instructions.text")}</FieldLabel>
+            <div className="h-96">
+              <Suspense fallback={<Spinner />}>
+                <MarkdownEditor value={text} onChange={setText} onSubmit={() => form.current?.requestSubmit()} label={t("instructions.text")} />
+              </Suspense>
+            </div>
           </Field>
           <DialogFooter>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || !text.trim()}>
               {busy && <Spinner data-icon="inline-start" />}
               {instruction?.id ? t("common.save") : t("common.create")}
             </Button>
