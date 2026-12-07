@@ -111,6 +111,9 @@ struct BrowserPane: View {
             Menu {
                 Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
                 Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
+                // For typing into a field the page focused by itself, or after the keyboard was put away.
+                Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
+                    .disabled(!session.acts)
                 if driving {
                     // Who has the browser shows as the toolbar going quiet while the agent uses it; this takes it back.
                     Button(session.agentHas ? "Take Control" : "Give Control Back", systemImage: session.agentHas ? "hand.raised" : "sparkles") {
@@ -185,6 +188,8 @@ final class BrowserSession {
     var address = ""
     /// The address is being typed: frames leave it alone.
     @ObservationIgnored var editing = false
+    /// Brings up the keyboard for the page, as tapping it does, without a click.
+    @ObservationIgnored var raiseKeyboard: () -> Void = {}
     private(set) var control = Inaba_V1_BrowserControl.unspecified
     private(set) var agentCursor: Inaba_V1_AgentCursor?
     private(set) var dialog: Inaba_V1_PageDialog?
@@ -424,6 +429,7 @@ private final class PageScreenView: UIView {
         cursor.isHidden = true
         addSubview(cursor)
         catcher.send = { [weak session] in session?.send($0) }
+        session.raiseKeyboard = { [weak self] in self?.raiseKeyboard(at: nil) }
         addSubview(catcher)
 
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
@@ -475,12 +481,18 @@ private final class PageScreenView: UIView {
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard session.acts, picture.image != nil else { return }
         let at = g.location(in: self)
-        // The keys go to the catcher, put where the page was touched, so an input method shows its candidates there.
+        raiseKeyboard(at: at)
+        session.mouse("pressed", at: onPage(at), buttons: 1)
+        session.mouse("released", at: onPage(at))
+    }
+
+    /// The keys go to the catcher, put where the page was touched, so an input method shows its candidates there;
+    /// with no touch, at the middle.
+    private func raiseKeyboard(at: CGPoint?) {
+        let at = at ?? CGPoint(x: bounds.midX, y: bounds.midY)
         catcher.frame = CGRect(x: at.x, y: at.y, width: 1, height: 20)
         catcher.reset()
         catcher.becomeFirstResponder()
-        session.mouse("pressed", at: onPage(at), buttons: 1)
-        session.mouse("released", at: onPage(at))
     }
 
     /// A finger that moves scrolls the page, which moves with it, in the page's own pixels.
