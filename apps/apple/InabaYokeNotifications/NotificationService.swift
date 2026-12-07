@@ -18,7 +18,10 @@ final class NotificationService: UNNotificationServiceExtension {
             content.body = message.body
             // One stack per thread: the tag is the thread's id, then what happened.
             if let tag = message.tag { content.threadIdentifier = String(tag.prefix { $0 != "/" }) }
-            if let url = message.url { content.userInfo["url"] = url }
+            if let url = message.url {
+                content.userInfo["url"] = url
+                content.categoryIdentifier = PushMessage.threadCategory
+            }
             content.userInfo.removeValue(forKey: "s")
         }
         contentHandler(content)

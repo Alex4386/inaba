@@ -489,25 +489,6 @@ struct ThreadScreen: View {
     }
 }
 
-/// A thread's driver seat as presence says it: Inaba Yoke's HostWorkspace.Seat, for one thread.
-struct Seat: Equatable {
-    let mine: Bool
-    let taken: Bool
-    let byAnotherUser: Bool
-    let driver: String
-
-    init(_ r: Inaba_V1_HeartbeatResponse, client: String, thread: String, me: String?) {
-        let people = r.present.filter { $0.userID != me }
-        // Another user's, unless the driver is one of this account's own clients, as heldByOther in the web's presence.tsx.
-        byAnotherUser = !r.driver.isEmpty && r.driver != client
-            && (!r.clients.contains(r.driver) || people.contains { $0.threadID == thread && $0.clients.contains(r.driver) })
-        (mine, taken, driver) = (r.driver == client, !r.driver.isEmpty, r.driver)
-    }
-
-    /// A free seat or one's own is anyone's, another user's only for those the server says take seats.
-    func mayTake(takesSeats: Bool) -> Bool { !byAnotherUser || takesSeats }
-}
-
 /// One block of the thread: a message, a turn's steps as a line, an error, or a question to answer.
 private struct BlockView: View {
     let block: ThreadLog.Block

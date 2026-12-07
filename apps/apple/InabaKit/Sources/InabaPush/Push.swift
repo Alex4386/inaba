@@ -13,6 +13,9 @@ public struct PushMessage: Codable, Equatable, Sendable {
     /// Folds repeats: the notifications of one thread show as one stack.
     public var tag: String?
     public var high: Bool?
+
+    /// The category of a thread's notification, which the app gives a Reply action: set by the extension, registered by the app.
+    public static let threadCategory = "thread"
 }
 
 /// Opens what the server sealed to this device's key, with libinaba's yoke subset (inaba_push_open), which

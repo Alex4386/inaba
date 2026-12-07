@@ -141,6 +141,54 @@ final class Pusher: NSObject {
         state = .failed(error.localizedDescription)
     }
 
+    /// A thread's notification is answered by writing into it, as Messages' are.
+    static let threadCategory = UNNotificationCategory(
+        identifier: PushMessage.threadCategory,
+        actions: [UNTextInputNotificationAction(identifier: "reply", title: String(localized: "Reply"), textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: "")],
+        intentIdentifiers: [])
+
+    /// The client a reply written into a notification is sent from, apart from any window's.
+    private var replyClient: String {
+        if let id = UserDefaults.standard.string(forKey: "replyClient") { return id }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: "replyClient")
+        return id
+    }
+
+    /// Sends a reply written into a thread's notification. The seat is taken when no one holds it or this account
+    /// holds it in another tab or app; another user's is left alone, and a notification says the reply was not sent.
+    func reply(_ text: String, to link: ThreadLink) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        // yoke may have been launched for this alone, before Session has signed in: its sign-in, as Session keeps it.
+        let server = UserDefaults.standard.string(forKey: "server") ?? ""
+        guard let inaba = inaba ?? URL(string: server).flatMap({ url in Keychain.token(for: server).map { Inaba(server: url, token: $0) } }) else { return }
+        let client = replyClient
+        var req = Inaba_V1_HeartbeatRequest()
+        (req.clientID, req.hostID, req.threadID) = (client, link.host, link.thread)
+        do {
+            let me = try await inaba.auth.whoAmI(request: Inaba_V1_WhoAmIRequest()).value()
+            var seat = Seat(try await inaba.presence.heartbeat(request: req).value(), client: client, thread: link.thread, me: me.id)
+            if seat.byAnotherUser { return notSent(String(localized: "In use by another user."), link) }
+            if !seat.mine {
+                (req.take, req.from) = (true, seat.driver)
+                seat = Seat(try await inaba.presence.heartbeat(request: req).value(), client: client, thread: link.thread, me: me.id)
+                guard seat.mine else { return notSent(String(localized: "Couldn't take control; someone else has it."), link) }
+            }
+            _ = try await inaba.host(link.host).threads.startTurn(request: .with { ($0.threadID, $0.text) = (link.thread, text) }).value()
+        } catch {
+            notSent(Problem.describe(error), link)
+        }
+    }
+
+    /// Says a reply was not sent, in the thread's stack, opening the thread when tapped.
+    private func notSent(_ why: String, _ link: ThreadLink) {
+        let content = UNMutableNotificationContent()
+        (content.title, content.body, content.threadIdentifier) = (String(localized: "Reply Not Sent"), why, link.thread)
+        content.userInfo["url"] = "/ui/hosts/\(link.host)/threads/\(link.thread)"
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
     /// Signing out: the server forgets this device, while the token still lets yoke ask it to, and this
     /// device stops taking notifications: without the key, the extension cannot open one still on its way.
     func forget() async {
@@ -154,6 +202,7 @@ final class Pusher: NSObject {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories([Pusher.threadCategory])
         return true
     }
 
@@ -180,6 +229,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // A tapped notification opens its thread in the window the system tapped it for, or the one in front, and no other.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let url = response.notification.request.content.userInfo["url"] as? String, let target = ThreadLink(url) else { return }
+        if let written = response as? UNTextInputNotificationResponse {
+            return await Pusher.shared.reply(written.userText, to: target)
+        }
         await MainActor.run {
             let scene = response.targetScene ?? UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive }
             (scene?.delegate as? SceneDelegate)?.opened = target
