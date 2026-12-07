@@ -44,10 +44,12 @@ struct CodeView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView()
-        view.backgroundColor = .systemBackground
+        // Prose sits in a form's row: the row's own background and margins, no line marked as code's are.
+        view.backgroundColor = prose ? .clear : .systemBackground
         view.showLineNumbers = !prose
-        view.lineSelectionDisplayType = .line
+        view.lineSelectionDisplayType = prose ? .disabled : .line
         view.isLineWrappingEnabled = prose
+        if prose { view.textContainerInset = UIEdgeInsets(top: 11, left: 16, bottom: 11, right: 16) }
         view.isFindInteractionEnabled = true
         view.alwaysBounceVertical = true
         view.autocorrectionType = .no
