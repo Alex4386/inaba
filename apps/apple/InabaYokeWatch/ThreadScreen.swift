@@ -13,8 +13,6 @@ struct ThreadScreen: View {
     @State private var seat: Seat?
     @State private var me: Inaba_V1_User?
     @State private var busy = false
-    /// The reply being written.
-    @State private var draft = ""
     /// The thread's menu, from the ellipsis button.
     @State private var more = false
     /// The thread's own snooze, read as the menu opens; nil while unknown or not muted.
@@ -28,6 +26,9 @@ struct ThreadScreen: View {
     @State private var streamError: String?
     /// The end of the thread is on screen, so it is kept there as the turn goes on; scrolled up, it stays put.
     @State private var atEnd = true
+    /// How far the log went when the thread was opened: until the replay reaches it, a spinner, so the conversation
+    /// shows whole at its end rather than filling in from the top.
+    @State private var opened: UInt64
     /// This watch on the thread, as presence tells clients apart; one for the app's life, as a web tab keeps one.
     private static let client = "watch-" + UUID().uuidString
 
@@ -37,45 +38,23 @@ struct ThreadScreen: View {
     init(inaba: Inaba, item: WatchThread) {
         (self.inaba, self.item) = (inaba, item)
         _thread = State(initialValue: item.thread)
+        _opened = State(initialValue: item.thread.lastSeq)
     }
 
     private var threads: Inaba_V1_ThreadServiceClient { inaba.host(item.host.id).threads }
-    /// What another user's seat leaves this watch to watch; acting needs the seat, as on the iPhone.
-    private var watching: Bool { seat?.byAnotherUser == true }
+    /// This watch drives: replying and acting need the seat, as on the iPhone; without it, the thread is watched.
+    private var driving: Bool { seat?.mine == true }
+    private var loading: Bool { log.lastSeq < opened && streamError == nil }
 
     var body: some View {
         // A conversation as Messages shows one: what was sent on the right in blue, the agent's answers
         // on the left in gray, newest at the bottom, with replying under it.
-        ScrollViewReader { scroller in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 6) {
-                    // Where it is, as Messages says how a conversation is carried.
-                    Text(verbatim: item.host.name).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                    if let seat, seat.byAnotherUser { seatBanner(seat) }
-                    if let streamError {
-                        Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                            .font(.footnote).foregroundStyle(.orange)
-                    }
-                    let blocks = shown
-                    ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
-                        if let at = sentAt(blocks, i) {
-                            (Calendar.current.isDateInToday(at) ? Text("Today \(at.formatted(date: .omitted, time: .shortened))") : Text(verbatim: at.formatted(date: .abbreviated, time: .shortened)))
-                                .font(.caption2).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 4)
-                        }
-                        BlockView(block: block, watching: watching || busy, answer: answer)
-                    }
-                    replyBar
-                        .padding(.top, 6)
-                    .id("end")
-                    .onAppear { atEnd = true }
-                    .onDisappear { atEnd = false }
-                }
+        Group {
+            if loading {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                conversation
             }
-            .defaultScrollAnchor(.bottom)
-            .onChange(of: log.lastSeq) { if atEnd { scroller.scrollTo("end", anchor: .bottom) } }
         }
         .navigationTitle(thread.title.isEmpty ? Text("New thread") : Text(verbatim: thread.title))
         .toolbar {
@@ -91,18 +70,68 @@ struct ThreadScreen: View {
         .alert(Text(problem ?? ""), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {}
     }
 
-    /// Writing a reply, as at the foot of a conversation in Messages: the plus for replies sent with a tap, and the field.
+    private var conversation: some View {
+        ScrollViewReader { scroller in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    // Where it is, as Messages says how a conversation is carried.
+                    Text(verbatim: item.host.name).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                    if let streamError {
+                        Label { Text(verbatim: streamError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                            .font(.footnote).foregroundStyle(.orange)
+                    }
+                    let blocks = shown
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
+                        if let at = sentAt(blocks, i) {
+                            (Calendar.current.isDateInToday(at) ? Text("Today \(at.formatted(date: .omitted, time: .shortened))") : Text(verbatim: at.formatted(date: .abbreviated, time: .shortened)))
+                                .font(.caption2).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 4)
+                        }
+                        BlockView(block: block, watching: !driving || busy, answer: answer)
+                    }
+                    // Where the reply is written, why it cannot be and how to take the seat, so it is seen at the end.
+                    Group {
+                        if let seat, !seat.mine { seatBanner(seat) } else { replyBar }
+                    }
+                    .padding(.top, 6)
+                    .id("end")
+                    .onAppear { atEnd = true }
+                    .onDisappear { atEnd = false }
+                }
+            }
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: log.lastSeq) { if atEnd { scroller.scrollTo("end", anchor: .bottom) } }
+        }
+    }
+
+    /// Writing a reply, as at the foot of a conversation in Messages: a plus for replies sent with a tap, and a field
+    /// of the same height beside it, both in glass. Only the seat's driver writes.
     private var replyBar: some View {
         HStack(spacing: 6) {
-            Button("Suggestions", systemImage: "plus") { suggesting = true }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.bordered).buttonBorderShape(.circle)
-                .frame(width: 44)
-            TextField("Reply", text: $draft)
-                .onSubmit { send(draft) }
+            Button { suggesting = true } label: {
+                Image(systemName: "plus").font(.body.weight(.semibold))
+                    .frame(width: Self.bar, height: Self.bar)
+                    .contentShape(.circle)
+            }
+            .accessibilityLabel(Text("Suggestions"))
+            .barGlass(in: .circle)
+            TextFieldLink(prompt: Text("Reply")) {
+                Text("Reply").foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: Self.bar, alignment: .leading)
+                    .contentShape(.capsule)
+            } onSubmit: { send($0) }
+            .barGlass(in: .capsule)
         }
-        .disabled(watching || busy)
+        .buttonStyle(.plain)
+        .disabled(!driving || busy)
+        .opacity(!driving || busy ? 0.5 : 1)
     }
+
+    /// The reply bar's height, the plus's and the field's alike.
+    private static let bar: CGFloat = 32
 
     /// The thread's menu, as the iPhone's: the turn, the agent's options, then the thread itself.
     private var menu: some View {
@@ -115,7 +144,7 @@ struct ThreadScreen: View {
                                 more = false
                                 act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() }
                             }
-                            .disabled(watching || busy)
+                            .disabled(!driving || busy)
                         }
                         if let takeable {
                             Button(takeable.taken ? "Take Over" : "Take Control", systemImage: "hand.raised") {
@@ -129,7 +158,7 @@ struct ThreadScreen: View {
                     Section {
                         ForEach(thread.options, id: \.id) { option($0) }
                     }
-                    .disabled(watching || busy)
+                    .disabled(!driving || busy)
                 }
                 Section {
                     Button(thread.isPinned ? "Unpin" : "Pin to Top", systemImage: thread.isPinned ? "pin.slash" : "pin") {
@@ -163,7 +192,7 @@ struct ThreadScreen: View {
                             more = false
                             act { thread = try await threads.catchUp(request: .with { $0.threadID = thread.id }).value() }
                         }
-                        .disabled(watching || thread.isWorking)
+                        .disabled(!driving || thread.isWorking)
                     }
                     Button(thread.isArchived ? "Unarchive" : "Archive", systemImage: thread.isArchived ? "tray.and.arrow.up" : "archivebox") {
                         let on = !thread.isArchived
@@ -213,9 +242,9 @@ struct ThreadScreen: View {
         }
     }
 
-    /// The seat this watch may take from another user, when there is one.
+    /// The seat this watch may take, when another client has it or no one does.
     private var takeable: Seat? {
-        guard let seat, seat.byAnotherUser, seat.mayTake(takesSeats: item.host.takesSeats || me?.admin == true) else { return nil }
+        guard let seat, !seat.mine, seat.mayTake(takesSeats: item.host.takesSeats || me?.admin == true) else { return nil }
         return seat
     }
 
@@ -252,7 +281,6 @@ struct ThreadScreen: View {
 
     private func send(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        draft = ""
         guard !text.isEmpty else { return }
         act { _ = try await threads.startTurn(request: .with { ($0.threadID, $0.text) = (thread.id, text) }).value() }
     }
@@ -282,10 +310,18 @@ struct ThreadScreen: View {
 
     private func seatBanner(_ seat: Seat) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("In use by another user.", systemImage: "eye").font(.footnote)
+            // Literal Texts each, so each is looked up in the catalog; a ternary of them would make one String.
+            // Side by side, centred, as the iPhone's banner: a Label would hold the eye to the first line.
+            HStack {
+                Image(systemName: "eye")
+                if !seat.taken { Text("No one is in control. You're watching.") }
+                else if seat.byAnotherUser { Text("In use by another user.") }
+                else { Text("In use in another tab or app.") }
+            }
+            .font(.footnote)
             if takeable != nil {
                 Button(seat.taken ? "Take Over" : "Take Control", action: takeSeat)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(.blue)
             }
         }
     }
@@ -326,7 +362,7 @@ struct ThreadScreen: View {
 
     /// Follows the thread's events while on screen, resuming after the last one seen whenever the stream breaks.
     private func follow() async {
-        if let t = try? await threads.getThread(request: .with { $0.threadID = item.thread.id }).value() { thread = t }
+        if let t = try? await threads.getThread(request: .with { $0.threadID = item.thread.id }).value() { (thread, opened) = (t, t.lastSeq) }
         var wait = 1.0
         while !Task.isCancelled {
             let stream = threads.subscribe()
@@ -520,6 +556,13 @@ private struct FormView: View {
         let fields = FormSchema.fields(form.schema)
         guard form.url == nil, fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
         return f
+    }
+}
+
+extension View {
+    /// Liquid Glass where watchOS has it (26), a fill before.
+    @ViewBuilder func barGlass(in shape: some Shape) -> some View {
+        if #available(watchOS 26.0, *) { glassEffect(.regular.interactive(), in: shape) } else { background(.quaternary, in: shape) }
     }
 }
 

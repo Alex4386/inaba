@@ -905,6 +905,34 @@
         }
       }
     },
+    "In use in another tab or app.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のタブまたはアプリで使用中です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 탭/앱에서 사용 중입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在其他标签页或应用中使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在其他分頁或應用程式中使用。"
+          }
+        }
+      }
+    },
     "Info": {
       "localizations": {
         "ja": {
@@ -1349,6 +1377,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有對話"
+          }
+        }
+      }
+    },
+    "No one is in control. You're watching.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "誰も操作していません。あなたは閲覧中です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 아무도 제어하고 있지 않습니다. 보기만 하는 중입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无人控制。你在旁观。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前沒有人在控制，你正在觀看。"
           }
         }
       }
