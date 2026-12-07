@@ -22,8 +22,6 @@ struct RootView: View {
     var body: some View {
         if let inaba = session.inaba {
             ThreadsView(inaba: inaba).id(inaba.token)
-                // This watch's own notifications, registered again with each launch and sign-in when turned on.
-                .task(id: inaba.token) { await WatchPusher.shared.update(for: inaba) }
         } else {
             ContentUnavailableView {
                 Label("Not Signed In", systemImage: "iphone")
@@ -39,14 +37,6 @@ struct RootView: View {
 final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching() {
         UNUserNotificationCenter.current().delegate = self
-    }
-
-    func didRegisterForRemoteNotifications(withDeviceToken deviceToken: Data) {
-        Task { await WatchPusher.shared.registered(token: deviceToken) }
-    }
-
-    func didFailToRegisterForRemoteNotificationsWithError(_ error: Error) {
-        Task { @MainActor in WatchPusher.shared.failed(error) }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {

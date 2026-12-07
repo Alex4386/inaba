@@ -1,8 +1,6 @@
 import CryptoKit
 import Foundation
-#if canImport(LibinabaYoke)
 import LibinabaYoke
-#endif
 import Security
 
 /// A notification as the server sealed it (internal/push.Message): opened by the app's notification
@@ -18,13 +16,11 @@ public struct PushMessage: Codable, Equatable, Sendable {
 }
 
 /// Opens what the server sealed to this device's key, with libinaba's yoke subset (inaba_push_open), which
-/// keeps the layout the server seals to (internal/pushseal); on Apple Watch, which Go does not build for, with
-/// CryptoKit, to the same layout.
+/// keeps the layout the server seals to (internal/pushseal).
 public enum SealedPush {
     public enum Failure: Error { case notSealed }
 
     public static func open(_ sealed: Data, with key: Curve25519.KeyAgreement.PrivateKey) throws -> PushMessage {
-        #if canImport(LibinabaYoke)
         var out: UnsafeMutablePointer<UInt8>?
         var n = 0
         let code = key.rawRepresentation.withUnsafeBytes { k in
@@ -34,29 +30,6 @@ public enum SealedPush {
         // The error's message is libinaba's proto, which the extension does not carry: not sealed to this key is all it says.
         guard code == 0, let out else { throw Failure.notSealed }
         return try JSONDecoder().decode(PushMessage.self, from: Data(bytes: out, count: n))
-        #else
-        return try openWithCryptoKit(sealed, with: key)
-        #endif
-    }
-
-    /// internal/pushseal's Open in CryptoKit, for the watch: 0x01 | ephemeral key (32) | nonce (12) | AES-256-GCM,
-    /// keyed by HKDF-SHA256 of the X25519 secret, salted with the two public keys. Built everywhere, so tests on the
-    /// Mac hold it to the vector Go seals.
-    static func openWithCryptoKit(_ sealed: Data, with key: Curve25519.KeyAgreement.PrivateKey) throws -> PushMessage {
-        let b = [UInt8](sealed)
-        guard b.count >= 1 + 32 + 12 + 16, b[0] == 1 else { throw Failure.notSealed }
-        let ephemeral = Data(b[1..<33])
-        let plain: Data
-        do {
-            let shared = try key.sharedSecretFromKeyAgreement(with: .init(rawRepresentation: ephemeral))
-            let aes = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: ephemeral + key.publicKey.rawRepresentation,
-                                                     sharedInfo: Data("inaba push v1".utf8), outputByteCount: 32)
-            let box = try AES.GCM.SealedBox(nonce: .init(data: Data(b[33..<45])), ciphertext: Data(b[45..<(b.count - 16)]), tag: Data(b[(b.count - 16)...]))
-            plain = try AES.GCM.open(box, using: aes)
-        } catch {
-            throw Failure.notSealed
-        }
-        return try JSONDecoder().decode(PushMessage.self, from: plain)
     }
 
     /// Opens the "s" an APNs payload carries, base64url.
@@ -116,21 +89,18 @@ public struct PushRelay: Sendable {
         }
     }
 
-    /// The body of a registration: the token in hex, as APNs gives it, and the server's key as given. platform is
-    /// "apns-watch" for Apple Watch, whose apart rings even while its iPhone, notified too, is connected.
-    static func request(token: Data, sandbox: Bool, serverKey: String, platform: String = "apns", apart: Bool = false) -> Data {
+    /// The body of a registration: the token in hex, as APNs gives it, and the server's key as given.
+    static func request(token: Data, sandbox: Bool, serverKey: String) -> Data {
         let hex = token.map { String(format: "%02x", $0) }.joined()
-        var body: [String: Any] = ["platform": platform, "token": hex, "sandbox": sandbox, "server_key": serverKey]
-        if apart { body["apart"] = true }
-        return try! JSONSerialization.data(withJSONObject: body)
+        return try! JSONSerialization.data(withJSONObject: ["platform": "apns", "token": hex, "sandbox": sandbox, "server_key": serverKey] as [String: Any])
     }
 
     /// Registers this device's APNs token for the server whose relay key is serverKey.
-    public func register(token: Data, sandbox: Bool, serverKey: String, platform: String = "apns", apart: Bool = false) async throws -> Handle {
+    public func register(token: Data, sandbox: Bool, serverKey: String) async throws -> Handle {
         var req = URLRequest(url: url.appending(path: "v1/register"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.httpBody = Self.request(token: token, sandbox: sandbox, serverKey: serverKey, platform: platform, apart: apart)
+        req.httpBody = Self.request(token: token, sandbox: sandbox, serverKey: serverKey)
         let (data, res) = try await URLSession.shared.data(for: req)
         let status = (res as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw Failure.refused(status, String(decoding: data.prefix(200), as: UTF8.self)) }

@@ -47,7 +47,7 @@ type deliver func(ctx context.Context, d device, in push.RelayRequest) (gone boo
 
 type relay struct {
 	seal cipher.AEAD
-	// services delivers by platform: "apns", "apns-watch", "fcm".
+	// services delivers by platform: "apns", "fcm".
 	services map[string]deliver
 
 	mu   sync.Mutex
@@ -73,15 +73,12 @@ func New(ctx context.Context, cfg Config) (http.Handler, error) {
 		}
 		tok := &token.Token{AuthKey: key, KeyID: cfg.KeyID, TeamID: cfg.TeamID}
 		production, sandbox := apns2.NewTokenClient(tok).Production(), apns2.NewTokenClient(tok).Development()
-		send := func(ctx context.Context, n *apns2.Notification, dev bool) (*apns2.Response, error) {
+		services["apns"] = apnsDeliver(cfg.Topic, func(ctx context.Context, n *apns2.Notification, dev bool) (*apns2.Response, error) {
 			if dev {
 				return sandbox.PushWithContext(ctx, n)
 			}
 			return production.PushWithContext(ctx, n)
-		}
-		services["apns"] = apnsDeliver(cfg.Topic, send)
-		// Inaba Yoke on Apple Watch, registered for its own notifications: its bundle id is the iOS app's with ".watch".
-		services["apns-watch"] = apnsDeliver(cfg.Topic+".watch", send)
+		})
 	}
 	if len(cfg.FCMCredentials) > 0 {
 		fcm, err := newFCM(ctx, cfg.FCMCredentials)
@@ -120,23 +117,16 @@ type device struct {
 	ServerKey []byte `json:"k"`
 	// Expires is when the handle stops working (Unix seconds); the app registers again before.
 	Expires int64 `json:"e"`
-	// Apart: an Apple Watch that rings on its own, even while its iPhone, which gets the same alert, is connected.
-	// Otherwise its notification carries the alert's id (RelayRequest.ID), as the iPhone's does, and watchOS
-	// shows the two as one.
-	Apart bool `json:"a,omitempty"`
 }
 
-// RegisterRequest is an app asking for its handle: its push service ("apns", "apns-watch" for the Apple
-// Watch app, or "fcm"), its token
+// RegisterRequest is an app asking for its handle: its push service ("apns" or "fcm"), its token
 // there, for APNs whether it is a development build (Xcode's, pushed through the sandbox), and the
-// Ed25519 public key (base64url) of the server it registers with, which alone may send to it. Apart is the
-// watch's: see device.Apart.
+// Ed25519 public key (base64url) of the server it registers with, which alone may send to it.
 type RegisterRequest struct {
 	Platform  string `json:"platform"`
 	Token     string `json:"token"`
 	Sandbox   bool   `json:"sandbox,omitempty"`
 	ServerKey string `json:"server_key"`
-	Apart     bool   `json:"apart,omitempty"`
 }
 
 // handleLife is how long a handle works: a leaked one stops on its own, and the app gets a new one
@@ -167,7 +157,7 @@ func (r *relay) register(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	expires := time.Now().Add(handleLife)
-	plain, _ := json.Marshal(device{Platform: in.Platform, Token: in.Token, Sandbox: in.Sandbox, ServerKey: key, Expires: expires.Unix(), Apart: in.Apart})
+	plain, _ := json.Marshal(device{Platform: in.Platform, Token: in.Token, Sandbox: in.Sandbox, ServerKey: key, Expires: expires.Unix()})
 	nonce := make([]byte, r.seal.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		http.Error(w, "no randomness", http.StatusInternalServerError)
@@ -245,7 +235,7 @@ func signed(key ed25519.PublicKey, header string, body []byte, now time.Time) bo
 
 // validToken is the shape of a device token: hex for APNs, FCM's own registration token.
 func validToken(platform, t string) bool {
-	if platform == "apns" || platform == "apns-watch" {
+	if platform == "apns" {
 		b, err := hex.DecodeString(t)
 		return err == nil && len(b) >= 32 && len(b) <= 100
 	}

@@ -27,8 +27,6 @@ type Message struct {
 	// High asks the push service to wake the device, for something waiting on its person,
 	// and the device to keep it on screen until it is dealt with.
 	High bool `json:"high,omitempty"`
-	// ID is the alert's (RelayRequest.ID), for the relay only: not sealed into what the device opens.
-	ID string `json:"-"`
 }
 
 // Sender delivers a message to one device of its platform.

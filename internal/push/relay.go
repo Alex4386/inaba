@@ -25,9 +25,6 @@ type RelayRequest struct {
 	High   bool   `json:"high,omitempty"`
 	// Collapse folds repeats on the device, as Message.Tag does in a browser.
 	Collapse string `json:"collapse,omitempty"`
-	// ID is the alert's, a UUID, the same for each of an account's devices: APNs makes it the notification's
-	// identifier, by which watchOS shows one of the iPhone's and the watch's own copies (pushrelay's device.Apart).
-	ID string `json:"id,omitempty"`
 }
 
 type relay struct {
@@ -69,7 +66,7 @@ func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
 	if err != nil {
 		return err
 	}
-	body, _ := json.Marshal(RelayRequest{Handle: d.Endpoint, Sealed: base64.RawURLEncoding.EncodeToString(sealed), High: m.High, Collapse: m.Tag, ID: m.ID})
+	body, _ := json.Marshal(RelayRequest{Handle: d.Endpoint, Sealed: base64.RawURLEncoding.EncodeToString(sealed), High: m.High, Collapse: m.Tag})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(d.Relay, "/")+"/v1/send", bytes.NewReader(body))
 	if err != nil {
 		return err

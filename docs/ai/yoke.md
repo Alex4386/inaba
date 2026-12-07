@@ -71,12 +71,7 @@ Keychain and calls the server with directly, the iPhone near or not. Signing out
 out. It lists every online host's threads, those asking first, and on one it shows the last turns,
 replies, answers permission requests and single-choice forms, stops a turn and takes the driver seat.
 Notifications are the iPhone's, shown on the watch by the system; a tap opens the thread from the
-notification's `url`. Turned on in its Settings (`WatchPush.swift`), the watch also gets its own: it
-registers its APNs token with the relay as `apns-watch` (topic `<Topic>.watch`) and gives the server its
-own key, which its extension `InabaYokeWatchNotifications` opens with CryptoKit (`SealedPush`, the same
-layout as `internal/pushseal`). The server gives each alert one APNs id for all of an account's devices;
-a watch "quiet while iPhone is connected" carries it as the iPhone does, and watchOS shows the two as one
-(it waits for the iPhone's copy), while one registered `apart` gets an id of its own and rings anyway.
+notification's `url`. It does not get its own pushes, so with the iPhone off none arrive.
 
 libinaba cannot be in it, as Go does not build for watchOS: `InabaAPI` leaves out what calls libinaba
 there (`#if canImport(LibinabaYoke)`), and the watch app needs none of it. Its seat rules are a copy of
@@ -101,15 +96,13 @@ What's left, mostly not code:
    [release.yml](../../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
-   - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications`,
-     `me.alex4386.inaba.yoke.watch` (Push Notifications, and the App Group `group.me.alex4386.inaba.yoke.watch`)
-     and `me.alex4386.inaba.yoke.watch.notifications` (the same App Group) registered, and an App
+   - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications` and
+     `me.alex4386.inaba.yoke.watch` registered, and an App
      Store Connect record for the app
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`
-   - **App Store** provisioning profiles for the app, its notification extension, its watch app and the
-     watch's notification extension, in `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE`, `IOS_WATCH_PROFILE` and
-     `IOS_WATCH_NOTIFICATIONS_PROFILE` (base64). They expire after a year
+   - **App Store** provisioning profiles for the app, its notification extension and its watch app, in
+     `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE` and `IOS_WATCH_PROFILE` (base64). They expire after a year
    - the App Store Connect key (`NOTARY_*`) does the upload; the Developer role is enough
 
    Without the certificate the job skips the upload, so forks don't try.

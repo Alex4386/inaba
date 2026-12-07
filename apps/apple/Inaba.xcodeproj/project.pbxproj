@@ -7,9 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		7E1A0C3B5D2F4A6C8E0B1D40 /* InabaYokeWatchNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E1A0C3B5D2F4A6C8E0B1D3F /* InabaYokeWatchNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		7E1A0C3B5D2F4A6C8E0B1D41 /* InabaPush in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C3B5D2F4A6C8E0B1D43 /* InabaPush */; };
-		7E1A0C3B5D2F4A6C8E0B1D42 /* InabaPush in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C3B5D2F4A6C8E0B1D44 /* InabaPush */; };
 		2365010D5ED4CDAA79416F66 /* InabaYokeWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 90E5A8D95141A7DDB5D39279 /* InabaYokeWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EA201240508FF6222BED93F0 /* InabaAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 1D350F426AD02576ECFA7E9E /* InabaAPI */; };
 		726C9EA2A78EBA2595345BF4 /* InabaProto in Frameworks */ = {isa = PBXBuildFile; productRef = A583D569392D9E17B0C82E76 /* InabaProto */; };
@@ -51,13 +48,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		7E1A0C3B5D2F4A6C8E0B1D45 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 63BB606B5D27B58DED792CFA /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 7E1A0C3B5D2F4A6C8E0B1D4D;
-			remoteInfo = InabaYokeWatchNotifications;
-		};
 		42710BE6FC9BD1CDA3E1E507 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 63BB606B5D27B58DED792CFA /* Project object */;
@@ -75,17 +65,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		7E1A0C3B5D2F4A6C8E0B1D47 /* Embed Foundation Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				7E1A0C3B5D2F4A6C8E0B1D40 /* InabaYokeWatchNotifications.appex in Embed Foundation Extensions */,
-			);
-			name = "Embed Foundation Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		4C75972F2DAEA5816EE47B19 /* Embed Watch Content */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -111,7 +90,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		7E1A0C3B5D2F4A6C8E0B1D3F /* InabaYokeWatchNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = InabaYokeWatchNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		90E5A8D95141A7DDB5D39279 /* InabaYokeWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InabaYokeWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A9287677EFE641A8E4086A4 /* InabaYokeNotifications.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = InabaYokeNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		25A1BD45292083F5274CC6C3 /* InabaYoke.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InabaYoke.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -120,13 +98,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		7E1A0C3B5D2F4A6C8E0B1D48 /* Exceptions for "InabaYokeWatchNotifications" folder in "InabaYokeWatchNotifications" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = 7E1A0C3B5D2F4A6C8E0B1D4D /* InabaYokeWatchNotifications */;
-		};
 		5F24A38FCD806C12995297F6 /* Exceptions for "InabaYokeWatch" folder in "InabaYokeWatch" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -159,14 +130,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		7E1A0C3B5D2F4A6C8E0B1D49 /* InabaYokeWatchNotifications */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				7E1A0C3B5D2F4A6C8E0B1D48 /* Exceptions for "InabaYokeWatchNotifications" folder in "InabaYokeWatchNotifications" target */,
-			);
-			path = InabaYokeWatchNotifications;
-			sourceTree = "<group>";
-		};
 		4BD4549FD76BF29325B46A8B /* InabaYokeWatch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -202,21 +165,12 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		7E1A0C3B5D2F4A6C8E0B1D4A /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				7E1A0C3B5D2F4A6C8E0B1D41 /* InabaPush in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		CF7E1F41057542103497BE48 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				EA201240508FF6222BED93F0 /* InabaAPI in Frameworks */,
 				726C9EA2A78EBA2595345BF4 /* InabaProto in Frameworks */,
-				7E1A0C3B5D2F4A6C8E0B1D42 /* InabaPush in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -284,7 +238,6 @@
 				96B9F5D3F588F57F6EA6DB3B /* InabaYoke */,
 				414017FBCD512490191108FD /* InabaYokeNotifications */,
 				4BD4549FD76BF29325B46A8B /* InabaYokeWatch */,
-				7E1A0C3B5D2F4A6C8E0B1D49 /* InabaYokeWatchNotifications */,
 				306443D7B5287EAB930F6226 /* Inaba.icon */,
 				C5F66C27EBE8C861BB94742C /* Products */,
 			);
@@ -297,7 +250,6 @@
 				25A1BD45292083F5274CC6C3 /* InabaYoke.app */,
 				0A9287677EFE641A8E4086A4 /* InabaYokeNotifications.appex */,
 				90E5A8D95141A7DDB5D39279 /* InabaYokeWatch.app */,
-				7E1A0C3B5D2F4A6C8E0B1D3F /* InabaYokeWatchNotifications.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -305,29 +257,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		7E1A0C3B5D2F4A6C8E0B1D4D /* InabaYokeWatchNotifications */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 7E1A0C3B5D2F4A6C8E0B1D50 /* Build configuration list for PBXNativeTarget "InabaYokeWatchNotifications" */;
-			buildPhases = (
-				7E1A0C3B5D2F4A6C8E0B1D4B /* Sources */,
-				7E1A0C3B5D2F4A6C8E0B1D4A /* Frameworks */,
-				7E1A0C3B5D2F4A6C8E0B1D4C /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				7E1A0C3B5D2F4A6C8E0B1D49 /* InabaYokeWatchNotifications */,
-			);
-			name = InabaYokeWatchNotifications;
-			packageProductDependencies = (
-				7E1A0C3B5D2F4A6C8E0B1D43 /* InabaPush */,
-			);
-			productName = InabaYokeWatchNotifications;
-			productReference = 7E1A0C3B5D2F4A6C8E0B1D3F /* InabaYokeWatchNotifications.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 		4057216613A05C4958CE1188 /* InabaYokeWatch */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 69867FC774776B1F5147FC65 /* Build configuration list for PBXNativeTarget "InabaYokeWatch" */;
@@ -335,12 +264,10 @@
 				C6B16B0EF509973784CC91C6 /* Sources */,
 				CF7E1F41057542103497BE48 /* Frameworks */,
 				1DFB0F331B984F86450DC359 /* Resources */,
-				7E1A0C3B5D2F4A6C8E0B1D47 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				7E1A0C3B5D2F4A6C8E0B1D46 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4BD4549FD76BF29325B46A8B /* InabaYokeWatch */,
@@ -349,7 +276,6 @@
 			packageProductDependencies = (
 				1D350F426AD02576ECFA7E9E /* InabaAPI */,
 				A583D569392D9E17B0C82E76 /* InabaProto */,
-				7E1A0C3B5D2F4A6C8E0B1D44 /* InabaPush */,
 			);
 			productName = InabaYokeWatch;
 			productReference = 90E5A8D95141A7DDB5D39279 /* InabaYokeWatch.app */;
@@ -481,9 +407,6 @@
 					9FE74B5E2FD32B721B536231 = {
 						CreatedOnToolsVersion = 27.0;
 					};
-					7E1A0C3B5D2F4A6C8E0B1D4D = {
-						CreatedOnToolsVersion = 27.0;
-					};
 				};
 			};
 			buildConfigurationList = E29FEF6F6FB0469BEA731592 /* Build configuration list for PBXProject "Inaba" */;
@@ -515,19 +438,11 @@
 				167B8B71956243274D6D36E2 /* InabaYoke */,
 				8C84F0CBC7F5698CC554F452 /* InabaYokeNotifications */,
 				4057216613A05C4958CE1188 /* InabaYokeWatch */,
-				7E1A0C3B5D2F4A6C8E0B1D4D /* InabaYokeWatchNotifications */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		7E1A0C3B5D2F4A6C8E0B1D4C /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		1DFB0F331B984F86450DC359 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -582,13 +497,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		7E1A0C3B5D2F4A6C8E0B1D4B /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C6B16B0EF509973784CC91C6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -620,11 +528,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		7E1A0C3B5D2F4A6C8E0B1D46 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 7E1A0C3B5D2F4A6C8E0B1D4D /* InabaYokeWatchNotifications */;
-			targetProxy = 7E1A0C3B5D2F4A6C8E0B1D45 /* PBXContainerItemProxy */;
-		};
 		4F5FC0661F03613E68A13EE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			platformFilter = ios;
@@ -639,60 +542,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		7E1A0C3B5D2F4A6C8E0B1D4E /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = InabaYokeWatchNotifications/InabaYokeWatchNotifications.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = InabaYokeWatchNotifications/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Inaba Yoke";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = me.alex4386.inaba.yoke.watch.notifications;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "$(YOKE_WATCH_NOTIFICATIONS_PROFILE)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-			};
-			name = Debug;
-		};
-		7E1A0C3B5D2F4A6C8E0B1D4F /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = InabaYokeWatchNotifications/InabaYokeWatchNotifications.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = InabaYokeWatchNotifications/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Inaba Yoke";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = me.alex4386.inaba.yoke.watch.notifications;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "$(YOKE_WATCH_NOTIFICATIONS_PROFILE)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-			};
-			name = Release;
-		};
 		2C7A6BAF56F42B9BED40D550 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -701,7 +550,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				CODE_SIGN_ENTITLEMENTS = InabaYokeWatch/InabaYokeWatch.entitlements;
 				INFOPLIST_FILE = InabaYokeWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Inaba Yoke";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.alex4386.inaba.yoke;
@@ -720,7 +568,6 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-				YOKE_PUSH_RELAY = "https://inaba-relay.alex4386.me";
 			};
 			name = Debug;
 		};
@@ -732,7 +579,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				CODE_SIGN_ENTITLEMENTS = InabaYokeWatch/InabaYokeWatch.entitlements;
 				INFOPLIST_FILE = InabaYokeWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Inaba Yoke";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.alex4386.inaba.yoke;
@@ -751,7 +597,6 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 11.0;
-				YOKE_PUSH_RELAY = "https://inaba-relay.alex4386.me";
 			};
 			name = Release;
 		};
@@ -1001,15 +846,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		7E1A0C3B5D2F4A6C8E0B1D50 /* Build configuration list for PBXNativeTarget "InabaYokeWatchNotifications" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				7E1A0C3B5D2F4A6C8E0B1D4E /* Debug */,
-				7E1A0C3B5D2F4A6C8E0B1D4F /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		69867FC774776B1F5147FC65 /* Build configuration list for PBXNativeTarget "InabaYokeWatch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1100,16 +936,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		7E1A0C3B5D2F4A6C8E0B1D43 /* InabaPush */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */;
-			productName = InabaPush;
-		};
-		7E1A0C3B5D2F4A6C8E0B1D44 /* InabaPush */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */;
-			productName = InabaPush;
-		};
 		1D350F426AD02576ECFA7E9E /* InabaAPI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = C3F3159AD2A83729489EB2FB /* XCLocalSwiftPackageReference "InabaKit" */;
