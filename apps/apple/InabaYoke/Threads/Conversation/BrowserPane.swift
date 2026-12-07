@@ -1,4 +1,5 @@
 import InabaAPI
+import InabaUI
 import SwiftUI
 import UIKit
 
@@ -17,9 +18,16 @@ struct BrowserPane: View {
     @State private var prompt = ""
     @Environment(\.displayScale) private var displayScale
 
-    init(browser: Inaba_V1_BrowserServiceClient, threadID: String, driving: Bool, report: @escaping (String) -> Void) {
-        self.driving = driving
-        _session = State(initialValue: BrowserSession(browser: browser, threadID: threadID, report: report))
+    /// A tab the thread's menu picked, or "new" for a new one; picked says it is taken up.
+    let tab: String?
+    let picked: () -> Void
+
+    init(browser: Inaba_V1_BrowserServiceClient, threadID: String, driving: Bool, report: @escaping (String) -> Void,
+         tab: String? = nil, picked: @escaping () -> Void = {}, pages: @escaping ([Inaba_V1_BrowserPage]) -> Void = { _ in }) {
+        (self.driving, self.tab, self.picked) = (driving, tab, picked)
+        let session = BrowserSession(browser: browser, threadID: threadID, report: report)
+        session.onPages = pages
+        _session = State(initialValue: session)
     }
 
     /// What the picture is asked for with: a new one of these starts the stream again.
@@ -28,26 +36,28 @@ struct BrowserPane: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            bar
-            tabs
-            if session.control != .unspecified { controlRow }
-            PageScreen(session: session)
-                .overlay {
-                    if let error = session.error {
-                        Text(verbatim: error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center).padding()
-                    } else if session.image == nil || session.dropped {
-                        ProgressView()
-                    }
+        // As Safari on iPhone: the page edge to edge, its controls in the system's bottom toolbar over it.
+        PageScreen(session: session)
+            .overlay {
+                if let error = session.error {
+                    Text(verbatim: error).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(40)
+                } else if session.image == nil || session.dropped {
+                    ProgressView()
                 }
-                .background(Color(.secondarySystemBackground))
-                // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
-                .ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
-        }
-        .navigationTitle("Browser")
-        .navigationBarTitleDisplayMode(.inline)
+            }
+            // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
+            .ignoresSafeArea(.keyboard)
+            .ignoresSafeArea(edges: .bottom)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
+            .toolbar { toolbar }
+            .toolbarTitleDisplayMode(.inline)
         .onChange(of: driving) { _, now in session.driving = now }
+        .onChange(of: tab, initial: true) { _, tab in
+            guard let tab else { return }
+            session.wanted = tab
+            picked()
+            Task { await session.refresh() }
+        }
         .onChange(of: editing) { _, now in session.editing = now }
         .onChange(of: session.dialog) { _, now in prompt = now?.defaultPrompt ?? "" }
         // A finger dragging down the page scrolls it, rather than closing the sheet it is in; Close closes it.
@@ -83,14 +93,37 @@ struct BrowserPane: View {
 
     private var dialogTitle: Text { Text("The Page Asks") }
 
-    /// Back, forward and reload, the address, and what is done now and then.
-    private var bar: some View {
-        HStack(spacing: 4) {
+    /// Back; the address, with the page's menu and reload in it; the tabs: Safari's bottom bar.
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .bottomBar) {
             Button("Back", systemImage: "chevron.backward") { session.go(action: "back") }
-            Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
+                .disabled(!session.acts)
+        }
+        toolbarGap(.bottomBar)
+        ToolbarItem(placement: .bottomBar) { address }
+        toolbarGap(.bottomBar)
+        ToolbarItem(placement: .bottomBar) { tabsMenu }
+    }
+
+    /// The address: the page's host, typed over when tapped, between the page's menu and reload.
+    private var address: some View {
+        HStack {
+            Menu {
+                Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
+                Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
+                if driving {
+                    // Who has the browser shows as the toolbar going quiet while the agent uses it; this takes it back.
+                    Button(session.agentHas ? "Take Control" : "Give Control Back", systemImage: session.agentHas ? "hand.raised" : "sparkles") {
+                        session.hand(to: session.agentHas ? .user : .unspecified)
+                    }
+                    .disabled(session.handing)
+                }
+            } label: {
+                Image(systemName: "line.3.horizontal")
+            }
+            .accessibilityLabel(Text("Page Menu"))
             TextField("Address", text: $session.address)
-                .textFieldStyle(.roundedBorder)
-                .font(.callout.monospaced())
+                .multilineTextAlignment(editing ? .leading : .center)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
@@ -98,76 +131,37 @@ struct BrowserPane: View {
                 .submitLabel(.go)
                 .focused($editing)
                 .onSubmit { session.submit() }
+                .disabled(!session.acts)
             if session.navigating {
-                ProgressView().frame(width: 32)
+                ProgressView()
             } else {
                 Button("Reload", systemImage: "arrow.clockwise") { session.go(action: "reload") }
-            }
-            Menu {
-                Button("New Tab", systemImage: "plus.square.on.square") { session.go(url: "about:blank", newPage: true) }
-                Button("Close Tab", systemImage: "xmark.square") { session.go(action: "close") }.disabled(session.pageID.isEmpty)
-                Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
-            }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        // A watcher sees the controls but cannot use them until it takes over.
-        .disabled(!session.acts)
-    }
-
-    /// The browser's pages, those the agent opened too, oldest first.
-    private var tabs: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(session.pages, id: \.id) { page in
-                    let name = !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url
-                    Button { session.select(page.id) } label: {
-                        Text(verbatim: name).lineLimit(1).frame(maxWidth: 160)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(page.id == session.pageID ? .accentColor : .secondary)
-                    .contextMenu {
-                        Button("Close Tab", systemImage: "xmark.square") { session.go(action: "close", page: page.id) }.disabled(!session.acts)
-                    }
-                }
-                Button("New Tab", systemImage: "plus") { session.go(url: "about:blank", newPage: true) }
                     .labelStyle(.iconOnly)
                     .disabled(!session.acts)
             }
-            .buttonBorderShape(.capsule)
-            .controlSize(.small)
-            .padding(.horizontal, 10)
         }
-        .scrollIndicators(.hidden)
-        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity)
     }
 
-    /// Who has the browser, and the way to take it from the agent or give it back.
-    private var controlRow: some View {
-        HStack {
-            Label(session.agentHas ? "The agent is using this browser" : "You have control; the agent waits",
-                  systemImage: session.agentHas ? "sparkles" : "hand.raised")
-                .symbolEffect(.pulse, isActive: session.agentHas)
-                .font(.footnote)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if driving {
-                Button(session.agentHas ? "Take Control" : "Give Control Back") {
-                    session.hand(to: session.agentHas ? .user : .unspecified)
+    /// The browser's pages, those the agent opened too: picked, opened and closed from Safari's tabs button.
+    private var tabsMenu: some View {
+        Menu {
+            Picker("Tabs", selection: Binding(get: { session.pageID }, set: { session.select($0) })) {
+                ForEach(session.pages, id: \.id) { page in
+                    Text(verbatim: !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url).tag(page.id)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .disabled(session.handing)
             }
+            .pickerStyle(.inline)
+            Button("New Tab", systemImage: "plus") { session.go(url: "about:blank", newPage: true) }
+                .disabled(!session.acts)
+            Button("Close Tab", systemImage: "xmark", role: .destructive) { session.go(action: "close") }
+                .disabled(session.pageID.isEmpty || !session.acts)
+        } label: {
+            Image(systemName: "square.on.square")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.bar)
+        .accessibilityLabel(Text("Tabs"))
     }
+
 }
 
 /// One look at a thread's browser: its pages, the page shown and its picture, who has it, and what goes to it.
@@ -177,7 +171,10 @@ final class BrowserSession {
     @ObservationIgnored private let threadID: String
     @ObservationIgnored private let report: (String) -> Void
 
-    private(set) var pages: [Inaba_V1_BrowserPage] = []
+    private(set) var pages: [Inaba_V1_BrowserPage] = [] { didSet { if pages != oldValue { onPages(pages) } } }
+    @ObservationIgnored var onPages: ([Inaba_V1_BrowserPage]) -> Void = { _ in }
+    /// A tab asked for from the thread's menu, or "new": taken up at the next look at the browser.
+    @ObservationIgnored var wanted: String?
     private(set) var pageID = ""
     private(set) var image: UIImage?
     /// The page's viewport in CSS pixels, which input is aimed in.
@@ -221,6 +218,14 @@ final class BrowserSession {
         do {
             let state = try await browser.openBrowser(request: req).value()
             (error, pages, control) = (nil, state.pages, state.control)
+            if let w = wanted {
+                wanted = nil
+                if w == "new" {
+                    claiming = true
+                    return go(url: "about:blank", newPage: true)
+                }
+                if pages.contains(where: { $0.id == w }) { select(w) }
+            }
             if !pages.contains(where: { $0.id == pageID }) { select(pages.last?.id ?? "") }
             // Only the driver opens one, so watchers do not each open one.
             if pageID.isEmpty, driving, !claiming {

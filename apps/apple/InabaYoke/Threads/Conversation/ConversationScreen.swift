@@ -127,9 +127,13 @@ struct ConversationScreen: View {
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
             .sheet(isPresented: $conversation.showingOptions) { OptionsSheet().environment(conversation) }
             // Up from the bottom, and swiped down when not needed: the shell keeps running on the host.
-            .sheet(isPresented: $conversation.showingShell) {
-                ShellSheet(io: .shell(conversation.shells, thread: conversation.id), watching: watching,
-                           end: { Task { _ = await conversation.shells.closeShell(request: .with { $0.threadID = conversation.id }) } })
+            .sheet(item: Binding(get: { conversation.shownShell.map(ShownShell.init) }, set: { conversation.shownShell = $0?.id })) { tab in
+                ShellSheet(io: .shell(conversation.shells, thread: conversation.id, shell: tab.id), watching: watching,
+                           end: {
+                               // Ended, it leaves the menu, but for the thread's first, which a new one takes the place of.
+                               if !tab.id.isEmpty { conversation.shellIDs.removeAll { $0 == tab.id } }
+                               Task { _ = await conversation.shells.closeShell(request: .with { ($0.threadID, $0.shellID) = (conversation.id, tab.id) }) }
+                           })
             }
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
             .problemAlert(conversation)
@@ -400,7 +404,9 @@ struct ConversationScreen: View {
         case .files: FilesView(host: host, threadID: conversation.id, readOnly: watching)
         case .info: ThreadInfoView()
         // Until presence says who drives, it watches, as the terminal does.
-        case .browser: BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report)
+        case .browser:
+            BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report,
+                        tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { conversation.browserPages = $0 })
         case .side(let fork):
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
                        parent: OpenPanel { panel = $0 })
@@ -464,4 +470,9 @@ private struct Subtitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26, *) { content.navigationSubtitle(Text(verbatim: text)) } else { content }
     }
+}
+
+/// The shell id of the terminal shown, as a sheet's item.
+private struct ShownShell: Identifiable {
+    let id: String
 }

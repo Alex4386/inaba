@@ -96,11 +96,35 @@ struct ThreadMenu: View {
                 if conversation.filesModule {
                     Button("Files", systemImage: "folder") { openPanel(.files) }
                 }
-                if conversation.browserModule {
-                    Button("Browser", systemImage: "globe") { openPanel(.browser) }
-                }
                 if conversation.shellModule {
-                    Button("Terminal", systemImage: "terminal") { conversation.showingShell = true }
+                    Menu("Terminal", systemImage: "terminal") {
+                        ForEach(Array(conversation.shellIDs.enumerated()), id: \.element) { i, id in
+                            Button("Terminal \(i + 1)") { conversation.shownShell = id }
+                        }
+                        Divider()
+                        Button("New Terminal", systemImage: "plus") {
+                            let id = UUID().uuidString.lowercased()
+                            conversation.shellIDs.append(id)
+                            conversation.shownShell = id
+                        }
+                    }
+                }
+                if conversation.browserModule {
+                    Menu("Browser", systemImage: "globe") {
+                        ForEach(conversation.browserPages, id: \.id) { page in
+                            Button {
+                                conversation.browserTab = page.id
+                                openPanel(.browser)
+                            } label: {
+                                Text(verbatim: !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url)
+                            }
+                        }
+                        Divider()
+                        Button("New Browser", systemImage: "plus") {
+                            conversation.browserTab = "new"
+                            openPanel(.browser)
+                        }
+                    }
                 }
                 if let seat = workspace.seat, seat.thread == thread.id {
                     // The driver hands it back for someone watching to take.

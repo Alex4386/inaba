@@ -43,8 +43,15 @@ final class Conversation {
     private(set) var agentBrowsed = 0
     /// The model and options sheet is open, as /model opens it.
     var showingOptions = false
-    /// The shell beside the conversation, up from the bottom of the screen.
-    var showingShell = false
+    /// The terminals beside the conversation opened from this app, by shell id ("" the thread's first), oldest first: the
+    /// host keeps no list of them, so the web's and these are each their own.
+    var shellIDs = [""]
+    /// The terminal up from the bottom of the screen, by its shell id.
+    var shownShell: String?
+    /// The thread browser's tabs as its panel last read them, for the menu to list.
+    var browserPages: [Inaba_V1_BrowserPage] = []
+    /// The browser tab the menu picked, or "new" for a new one, for the panel to show once it is up.
+    var browserTab: String?
     /// Messages on their way to the host, shown at once rather than when the host has them.
     private(set) var sending: [Sending] = []
     /// What went wrong with something the person did, said once.
