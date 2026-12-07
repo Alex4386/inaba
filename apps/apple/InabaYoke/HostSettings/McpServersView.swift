@@ -14,8 +14,6 @@ struct McpServersView: View {
     @State private var deleting: Inaba_V1_McpServer?
     @State private var importing = false
     @State private var problem: String?
-    /// A sign-in that came back to the host's loopback, whose address the person pastes to finish it.
-    @State private var finishing: Inaba_V1_McpServer?
     /// nil on a host from before the setting, which then shows none.
     @State private var settings: Inaba_V1_McpSettings?
 
@@ -44,14 +42,13 @@ struct McpServersView: View {
                         Toggle("Turned On", isOn: Binding(get: { m.enabled }, set: { on in Task { await toggle(m, on) } }))
                             .labelsHidden()
                     }
+                    // Shortcuts only: signing in, and deleting, are in the server's own screen.
                     .swipeActions {
                         Button("Delete", role: .destructive) { deleting = m }
                         Button("Edit") { editing = m }
                     }
-                    .swipeActions(edge: .leading) { signInButton(m) }
                     .contextMenu {
                         Button("Edit", systemImage: "pencil") { editing = m }
-                        signInButton(m)
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = m }
                     }
                 }
@@ -86,14 +83,15 @@ struct McpServersView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
         }
-        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.server })) { e in
-            SheetStack { McpServerEditor(server: e.server, projects: projects) { try await save($0) } }
+        // Signing in, out or deleting there ends in its sheet closing: the list is read again then.
+        .sheet(item: Binding(get: { editing.map(Editing.init) }, set: { editing = $0?.server }), onDismiss: { Task { await load() } }) { e in
+            SheetStack {
+                McpServerEditor(server: e.server, projects: projects, host: host, save: { try await save($0) },
+                                signIn: { await signIn($0) }, signOut: { await signOut($0) }, delete: { await delete($0) })
+            }
         }
         .sheet(isPresented: $importing, onDismiss: { Task { await load() } }) {
             SheetStack { ImportMcpServersView(host: host, have: servers ?? [], projects: projects) }
-        }
-        .sheet(item: Binding(get: { finishing.map(Editing.init) }, set: { finishing = $0?.server })) { e in
-            SheetStack { McpSignInAddressView(host: host, server: e.server) { await load() } }
         }
         .confirmationDialog(Text("Delete \(deleting?.name ?? "")?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { m in
             Button("Delete", role: .destructive) { Task { await delete(m) } }
@@ -125,35 +123,23 @@ struct McpServersView: View {
         return ([scope] + [signIn].compactMap { $0 }).joined(separator: " · ")
     }
 
-    /// Sign In, Sign In Again or Sign Out, for an address server that asks for a sign-in.
-    @ViewBuilder private func signInButton(_ m: Inaba_V1_McpServer) -> some View {
-        switch m.signIn {
-        case .signedOut, .expired:
-            Button(m.signIn == .expired ? "Sign In Again" : "Sign In", systemImage: m.signIn == .expired ? "person.crop.circle.badge.exclamationmark" : "person.crop.circle.badge.checkmark") {
-                Task { await signIn(m) }
-            }
-            .tint(.accentColor)
-            // For a sign-in begun earlier, or by an agent, that ended on the host's loopback in a browser elsewhere.
-            if m.localSignIn, m.oauthClientID.isEmpty { Button("Paste the Address", systemImage: "doc.on.clipboard") { finishing = m } }
-        case .signedIn: Button("Sign Out", systemImage: "person.crop.circle.badge.xmark") { Task { await signOut(m) } }
-        default: EmptyView()
-        }
-    }
-
-    /// Opens the server's sign-in page in the browser. Its callback comes back to the host through this inaba server,
-    /// or, with local sign-in, to the host's loopback, which a browser elsewhere cannot load: then its address is pasted.
-    private func signIn(_ m: Inaba_V1_McpServer) async {
-        guard let inaba = session.inaba else { return }
+    /// Opens the server's sign-in page in this device's browser; says whether it opened. Its callback comes back to the
+    /// host through this inaba server, or, with local sign-in, to the host's loopback, which this device cannot load:
+    /// then the person pastes the address it ended at (the editor's Sign In Manually).
+    private func signIn(_ m: Inaba_V1_McpServer) async -> Bool {
+        guard let inaba = session.inaba else { return false }
         var req = Inaba_V1_BeginMcpServerSignInRequest()
         req.id = m.id
         req.redirectUri = inaba.server.appending(path: "oauth/mcp/\(host.id)/callback").absoluteString
         do {
             let r = try await inaba.host(host.id).mcp.beginMcpServerSignIn(request: req).value()
-            if let url = URL(string: r.authorizationURL) { openURL(url) }
-            if r.redirectUri.hasPrefix("http://127.0.0.1") { finishing = m }
+            guard let url = URL(string: r.authorizationURL) else { return false }
+            openURL(url)
+            return true
         } catch {
             problem = Problem.describe(error)
             await load()
+            return false
         }
     }
 
@@ -178,8 +164,6 @@ struct McpServersView: View {
         }
         if let r = try? await h.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value() { projects = r.projects }
         settings = try? await h.mcp.getMcpSettings(request: Inaba_V1_GetMcpSettingsRequest()).value()
-        // A browser on the host finished the sign-in by itself: nothing is left to paste.
-        if let f = finishing, servers?.first(where: { $0.id == f.id })?.signIn == .signedIn { finishing = nil }
     }
 
     private func allowAgents(_ on: Bool) async {
@@ -431,8 +415,14 @@ private struct McpSignInAddressView: View {
 private struct McpServerEditor: View {
     let server: Inaba_V1_McpServer
     let projects: [Inaba_V1_Project]
+    let host: Inaba_V1_Host
     let save: (Inaba_V1_McpServer) async throws -> Void
+    let signIn: (Inaba_V1_McpServer) async -> Bool
+    let signOut: (Inaba_V1_McpServer) async -> Void
+    let delete: (Inaba_V1_McpServer) async -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var pasting = false
+    @State private var deleting = false
     @State private var name = ""
     @State private var http = false
     @State private var command = ""
@@ -497,6 +487,7 @@ private struct McpServerEditor: View {
                 }
                 Section("Environment") { multiline($env, "Environment", prompt: "KEY=value") }
             }
+            signInSection
             Section {
                 ForEach(projects, id: \.id) { p in
                     Button {
@@ -515,8 +506,26 @@ private struct McpServerEditor: View {
             } footer: {
                 Text("Only threads in the chosen projects get it; none chosen means every thread.")
             }
+            if !server.id.isEmpty {
+                Section {
+                    Button("Delete MCP Server", role: .destructive) { deleting = true }
+                }
+            }
         }
         .navigationTitle(server.id.isEmpty ? "Add MCP Server" : "Edit MCP Server")
+        .navigationDestination(isPresented: $pasting) {
+            McpSignInAddressView(host: host, server: server) { dismiss() }
+        }
+        .confirmationDialog(Text("Delete \(server.name)?"), isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    await delete(server)
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("Threads stop getting it the next time their agent starts.")
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
@@ -528,6 +537,43 @@ private struct McpServerEditor: View {
         }
         .onAppear(perform: take)
         .problemAlert($problem)
+    }
+
+    /// Signing in to a saved address server that asks for it: in this device's browser; with local sign-in, which
+    /// comes back to the host's loopback this device cannot load, by hand, pasting the address it ended at.
+    @ViewBuilder private var signInSection: some View {
+        let local = server.localSignIn && server.oauthClientID.isEmpty
+        switch server.signIn {
+        case .signedOut, .expired:
+            Section {
+                if local {
+                    Button("Sign In Manually…") {
+                        Task { if await signIn(server) { pasting = true } }
+                    }
+                } else {
+                    Button(server.signIn == .expired ? "Sign In Again" : "Sign In") {
+                        Task { if await signIn(server) { dismiss() } }
+                    }
+                }
+            } header: {
+                Text("Sign-In")
+            } footer: {
+                if local {
+                    Text("This server signs in through the host itself: start it from a thread, where it opens in the thread's browser. Here, the page opens in this device's browser and ends on an address that does not load; paste that address to finish.")
+                }
+            }
+        case .signedIn:
+            Section("Sign-In") {
+                Button("Sign Out") {
+                    Task {
+                        await signOut(server)
+                        dismiss()
+                    }
+                }
+            }
+        default:
+            EmptyView()
+        }
     }
 
     private func multiline(_ text: Binding<String>, _ label: LocalizedStringKey, prompt: String) -> some View {

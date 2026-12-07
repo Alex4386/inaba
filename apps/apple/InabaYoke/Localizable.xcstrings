@@ -8027,6 +8027,34 @@
         }
       }
     },
+    "Delete MCP Server": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPサーバを削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 서버 삭제"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 MCP 服务器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 MCP 伺服器"
+          }
+        }
+      }
+    },
     "Deleted": {
       "localizations": {
         "ja": {
@@ -10995,6 +11023,34 @@
         }
       }
     },
+    "Sign In Manually…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動でサインイン…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수동으로 로그인…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手动登录…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動登入…"
+          }
+        }
+      }
+    },
     "Signed in": {
       "localizations": {
         "ja": {
@@ -11103,6 +11159,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "終端機"
+          }
+        }
+      }
+    },
+    "Terminal %lld": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナル %lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널 %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終端機 %lld"
           }
         }
       }
@@ -16205,6 +16289,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增分支…"
+          }
+        }
+      }
+    },
+    "New Browser": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規ブラウザ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 브라우저"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建浏览器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增瀏覽器"
           }
         }
       }
@@ -28027,6 +28139,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "此伺服器需要 HTTPS。http 僅能在區域網路中使用。"
+          }
+        }
+      }
+    },
+    "This server signs in through the host itself: start it from a thread, where it opens in the thread's browser. Here, the page opens in this device's browser and ends on an address that does not load; paste that address to finish.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバはホスト自体でサインインします。スレッドから始めると、スレッドのブラウザで開きます。ここではこのデバイスのブラウザでページが開き、読み込めないアドレスで終わるので、そのアドレスをペーストして完了します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 호스트 자체에서 로그인합니다. 스레드에서 시작하면 스레드의 브라우저에서 열립니다. 여기서는 이 기기의 브라우저에서 페이지가 열리고 열리지 않는 주소로 끝나므로, 그 주소를 붙여넣어 마칩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器在主机本身登录：从线程开始时，会在线程的浏览器中打开。在这里，页面会在此设备的浏览器中打开，并停在无法加载的地址上；粘贴该地址即可完成。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此伺服器在主機本身登入：從執行緒開始時，會在執行緒的瀏覽器中開啟。在這裡，頁面會在此裝置的瀏覽器中開啟，並停在無法載入的位址上；貼上該位址即可完成。"
           }
         }
       }
