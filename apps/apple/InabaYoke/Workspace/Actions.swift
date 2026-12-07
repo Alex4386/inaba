@@ -96,6 +96,9 @@ struct ThreadMenu: View {
                 if conversation.filesModule {
                     Button("Files", systemImage: "folder") { openPanel(.files) }
                 }
+                if conversation.browserModule {
+                    Button("Browser", systemImage: "globe") { openPanel(.browser) }
+                }
                 if conversation.shellModule {
                     Button("Terminal", systemImage: "terminal") { conversation.showingShell = true }
                 }

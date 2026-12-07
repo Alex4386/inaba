@@ -2185,6 +2185,34 @@
         }
       }
     },
+    "After you sign in to %@, the browser goes to a page on 127.0.0.1 that does not load. Copy that page's whole address from the address bar and paste it here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@にサインインすると、ブラウザは127.0.0.1上の読み込めないページに移動します。そのページのアドレス全体をアドレスバーからコピーして、ここにペーストしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 로그인하면 브라우저가 127.0.0.1의 열리지 않는 페이지로 이동합니다. 주소 표시줄에서 그 페이지의 전체 주소를 복사해 여기에 붙여넣으세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 %@ 后，浏览器会转到 127.0.0.1 上一个无法加载的页面。从地址栏复制该页面的完整地址，粘贴到这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登入 %@ 後，瀏覽器會前往 127.0.0.1 上一個無法載入的頁面。從網址列複製該頁面的完整位址，貼到這裡。"
+          }
+        }
+      }
+    },
     "API Tokens": {
       "localizations": {
         "ja": {
@@ -4415,6 +4443,34 @@
         }
       }
     },
+    "Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "뒤로"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后退"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一頁"
+          }
+        }
+      }
+    },
     "Back from the terminal.": {
       "localizations": {
         "ja": {
@@ -4999,6 +5055,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "用戶端密鑰"
+          }
+        }
+      }
+    },
+    "Close Tab": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タブを閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탭 닫기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭标签页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉標籤頁"
           }
         }
       }
@@ -10435,6 +10519,90 @@
         }
       }
     },
+    "For a server that only lets a sign-in come back to localhost, as Atlassian's does. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atlassianのように、サインイン後の戻り先にlocalhostしか許可しないサーバ用です。サインインはこのホスト自身に戻ります。別のデバイスのブラウザでは読み込めないページで終わるので、そのアドレスをペーストして完了します。クライアントIDがある場合は使われません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atlassian처럼 로그인 후 localhost로만 돌아오도록 허용하는 서버용입니다. 로그인은 이 호스트로 직접 돌아옵니다. 다른 기기의 브라우저에서는 열리지 않는 페이지에서 끝나므로, 그 주소를 붙여넣어 완료합니다. 클라이언트 ID가 있으면 사용되지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于只允许登录返回 localhost 的服务器，例如 Atlassian。登录会返回到此主机本身；在其他设备的浏览器中，它会停在一个无法加载的页面，粘贴该页面的地址即可完成。设置了客户端 ID 时不使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於只允許登入返回 localhost 的伺服器，例如 Atlassian。登入會返回到此主機本身；在其他裝置的瀏覽器中，它會停在一個無法載入的頁面，貼上該頁面的位址即可完成。設定了用戶端 ID 時不使用。"
+          }
+        }
+      }
+    },
+    "Forward": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앞으로"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一頁"
+          }
+        }
+      }
+    },
+    "Give Control Back": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作権を返す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제어권 돌려주기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交还控制权"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交還控制權"
+          }
+        }
+      }
+    },
     "Going through the server": {
       "localizations": {
         "ja": {
@@ -10459,6 +10627,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "透過伺服器連線"
+          }
+        }
+      }
+    },
+    "Hide Keyboard": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードを非表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드 숨기기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏键盘"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏鍵盤"
           }
         }
       }
@@ -10491,6 +10687,34 @@
         }
       }
     },
+    "Leave Page": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページを離れる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페이지 나가기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开页面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離開頁面"
+          }
+        }
+      }
+    },
     "New Profile": {
       "localizations": {
         "ja": {
@@ -10515,6 +10739,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "新設定檔"
+          }
+        }
+      }
+    },
+    "New Tab": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規タブ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로운 탭"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建标签页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增標籤頁"
           }
         }
       }
@@ -10599,6 +10851,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "選填"
+          }
+        }
+      }
+    },
+    "Paste the Address": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドレスをペースト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "주소 붙여넣기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴地址"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上位址"
           }
         }
       }
@@ -10771,6 +11051,34 @@
         }
       }
     },
+    "Stay on Page": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページに留まる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "머무르기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在此页"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留在此頁"
+          }
+        }
+      }
+    },
     "Terminal": {
       "localizations": {
         "ja": {
@@ -10795,6 +11103,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "終端機"
+          }
+        }
+      }
+    },
+    "The Page Asks": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このページからのメッセージ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사이트의 메시지"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网页显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此網頁顯示"
+          }
+        }
+      }
+    },
+    "The agent is using this browser": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが使用中です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 사용 중입니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体正在使用此浏览器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理程式正在使用此瀏覽器"
+          }
+        }
+      }
+    },
+    "The page asks for a passkey, which this browser can't show. Cancel it to let the page go on.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページがパスキーを求めていますが、このブラウザでは表示できません。キャンセルするとページが先に進みます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페이지가 패스키를 요청했지만 이 브라우저에서는 표시할 수 없습니다. 취소하면 페이지가 계속 진행됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面请求通行密钥，但此浏览器无法显示。取消后页面将继续。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頁面要求通行密鑰，但此瀏覽器無法顯示。取消後頁面將繼續。"
+          }
+        }
+      }
+    },
+    "The page, to click and type into": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページ（クリックや入力ができます）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페이지 화면 (클릭하고 입력할 수 있음)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面，可点击和输入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "頁面畫面（可點擊與輸入）"
           }
         }
       }
@@ -12759,6 +13179,34 @@
         }
       }
     },
+    "Typing into the page": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ページに入力中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "페이지에 입력"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在页面中输入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在頁面中輸入"
+          }
+        }
+      }
+    },
     "Unchanged": {
       "localizations": {
         "ja": {
@@ -12787,6 +13235,62 @@
         }
       }
     },
+    "Use Local Sign-In": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルサインインを使用"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 로그인 사용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本地登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本機登入"
+          }
+        }
+      }
+    },
+    "View as Desktop": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デスクトップ表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱으로 보기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以桌面版查看"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以桌面版檢視"
+          }
+        }
+      }
+    },
     "Whose logins this project's threads use: its own, or a profile made in the host's browser settings, shared with every project that picks it. Switches go one per line, used instead of the host's of the same name.": {
       "localizations": {
         "ja": {
@@ -12811,6 +13315,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的對話使用的登入：專案自己的，或在主機瀏覽器設定中建立的設定檔，選擇它的所有專案共用。開關每行一個，取代主機的同名開關。"
+          }
+        }
+      }
+    },
+    "You have control; the agent waits": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作権を取得しました。エージェントは待機します"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 제어 중입니다. 에이전트는 기다립니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已取得控制权，智能体在等待"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已取得控制權，代理程式正在等待"
           }
         }
       }

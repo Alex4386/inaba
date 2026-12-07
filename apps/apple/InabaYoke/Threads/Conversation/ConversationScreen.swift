@@ -9,6 +9,8 @@ enum Panel: Hashable {
     case git
     case files
     case info
+    /// The thread's browser on the host.
+    case browser
     /// A side chat: a fork made by /side, followed beside the thread it came from. Its title says which.
     case side(Inaba_V1_Thread)
 }
@@ -62,6 +64,8 @@ struct ConversationScreen: View {
     @State private var page: WebPage?
     /// Whether a side chat drives its fork, by its own heartbeat; nil until presence says.
     @State private var sideDrives: Bool?
+    /// The browser opened by itself this visit, as the agent began to use it: once, so one closed on purpose stays closed.
+    @State private var browserShown = false
 
     /// The seat of this thread, once presence has said; a side chat's fork is not the window's thread, and has none.
     private var seat: HostWorkspace.Seat? { conversation.workspace.seat.flatMap { $0.thread == conversation.id ? $0 : nil } }
@@ -165,6 +169,12 @@ struct ConversationScreen: View {
             .onChange(of: scenePhase, initial: true) { _, phase in conversation.active = phase == .active }
             .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
+            // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents).
+            .onChange(of: conversation.agentBrowsed) {
+                guard parent == nil, drives == true, !browserShown, panel != .browser else { return }
+                browserShown = true
+                panel = .browser
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -389,6 +399,8 @@ struct ConversationScreen: View {
         case .git: GitView(host: host, threadID: conversation.id, readOnly: watching, reload: conversation.gitReads)
         case .files: FilesView(host: host, threadID: conversation.id, readOnly: watching)
         case .info: ThreadInfoView()
+        // Until presence says who drives, it watches, as the terminal does.
+        case .browser: BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report)
         case .side(let fork):
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
                        parent: OpenPanel { panel = $0 })

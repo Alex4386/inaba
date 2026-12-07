@@ -36,6 +36,11 @@ final class Conversation {
     private(set) var filesModule = false
     /// The host runs the shell module: a terminal in the thread's folder, beside the conversation.
     private(set) var shellModule = false
+    /// The host runs the browser module: a browser of the thread's own, beside the conversation.
+    private(set) var browserModule = false
+    /// Counts the times the agent was just seen using its browser (a browser tool, or an MCP sign-in, which opens there),
+    /// for the screen to show it.
+    private(set) var agentBrowsed = 0
     /// The model and options sheet is open, as /model opens it.
     var showingOptions = false
     /// The shell beside the conversation, up from the bottom of the screen.
@@ -110,6 +115,7 @@ final class Conversation {
     var canSwitchMode: Bool { provider.map { $0.structured && $0.terminal } ?? false }
     var terminals: Inaba_V1_TerminalServiceClient { inaba.host(host.id).terminals }
     var shells: Inaba_V1_ShellServiceClient { inaba.host(host.id).shells }
+    var browser: Inaba_V1_BrowserServiceClient { inaba.host(host.id).browser }
     func providerName(_ id: String) -> String {
         providers.first { $0.id == id }.map { $0.shownName } ?? id
     }
@@ -194,6 +200,11 @@ final class Conversation {
             attachTerminal()
         }
         if thread.mode != .terminal { terminalExited = false }
+        // Only a call made just now, not one replayed as the thread opens.
+        if browserModule, news.contains(where: { e in
+            guard case .toolCall(let c) = e.payload else { return false }
+            return Self.isBrowserTool(c.title) && ThreadLog.time(e) > .now - 30
+        }) { agentBrowsed += 1 }
         // What changed in the folder is worth another look whenever the thread comes to rest.
         if thread.status != status { Task { await loadGit() } }
         // Said to VoiceOver, which otherwise has to keep looking to notice.
@@ -337,10 +348,18 @@ final class Conversation {
         }
     }
 
+    /// Whether a tool call's title names one of the browser's tools, or an MCP sign-in, however a provider titles it, as
+    /// the web's isBrowserTool (web/src/lib/tabs.ts).
+    static func isBrowserTool(_ title: String) -> Bool {
+        title.range(of: #"(^|[^a-z])browser_[a-z]"#, options: [.regularExpression, .caseInsensitive]) != nil
+            || title.range(of: #"(^|[^a-z])sign_in_mcp_server($|[^a-z_])"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     private func loadModules() async {
         if let r = try? await inaba.host(host.id).modules.listModules(request: .init()).value() {
             filesModule = r.modules.contains { $0.name == "files" && $0.enabled }
             shellModule = r.modules.contains { $0.name == "shell" && $0.enabled }
+            browserModule = r.modules.contains { $0.name == "browser" && $0.enabled }
         }
     }
 
