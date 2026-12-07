@@ -38,10 +38,20 @@ public protocol Inaba_V1_McpServiceClientInterface: Sendable {
 
     /// Starts signing the host in to an address server that asks for it (OAuth, as the MCP
     /// authorization spec has it), for every thread on the host. Open the authorization URL it
-    /// answers in a browser; the person signs in there, and the browser comes back to the
-    /// redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+    /// answers in a browser; the person signs in there, and the browser comes back to the redirect
+    /// URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+    /// for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+    /// such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+    /// elsewhere cannot load it and the person pastes the address it ended at into
+    /// CompleteMcpServerSignIn. The URL works once, for ten minutes.
     @available(iOS 13, *)
     func `beginMcpServerSignIn`(request: Inaba_V1_BeginMcpServerSignInRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_BeginMcpServerSignInResponse>
+
+    /// Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+    /// host's loopback with the code and state, for a browser that is not on the host. Answers once
+    /// the host has signed in, or with why it could not.
+    @available(iOS 13, *)
+    func `completeMcpServerSignIn`(request: Inaba_V1_CompleteMcpServerSignInRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CompleteMcpServerSignInResponse>
 
     /// Forgets the host's sign-in to the server; its client id stays.
     @available(iOS 13, *)
@@ -95,6 +105,11 @@ public final class Inaba_V1_McpServiceClient: Inaba_V1_McpServiceClientInterface
     }
 
     @available(iOS 13, *)
+    public func `completeMcpServerSignIn`(request: Inaba_V1_CompleteMcpServerSignInRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CompleteMcpServerSignInResponse> {
+        return await self.client.unary(path: "/inaba.v1.McpService/CompleteMcpServerSignIn", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `signOutMcpServer`(request: Inaba_V1_SignOutMcpServerRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_SignOutMcpServerResponse> {
         return await self.client.unary(path: "/inaba.v1.McpService/SignOutMcpServer", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -117,6 +132,7 @@ public final class Inaba_V1_McpServiceClient: Inaba_V1_McpServiceClientInterface
             public static let deleteMcpServer = Connect.MethodSpec(name: "DeleteMcpServer", service: "inaba.v1.McpService", type: .unary)
             public static let listImportableMcpServers = Connect.MethodSpec(name: "ListImportableMcpServers", service: "inaba.v1.McpService", type: .unary)
             public static let beginMcpServerSignIn = Connect.MethodSpec(name: "BeginMcpServerSignIn", service: "inaba.v1.McpService", type: .unary)
+            public static let completeMcpServerSignIn = Connect.MethodSpec(name: "CompleteMcpServerSignIn", service: "inaba.v1.McpService", type: .unary)
             public static let signOutMcpServer = Connect.MethodSpec(name: "SignOutMcpServer", service: "inaba.v1.McpService", type: .unary)
             public static let getMcpSettings = Connect.MethodSpec(name: "GetMcpSettings", service: "inaba.v1.McpService", type: .unary)
             public static let saveMcpSettings = Connect.MethodSpec(name: "SaveMcpSettings", service: "inaba.v1.McpService", type: .unary)

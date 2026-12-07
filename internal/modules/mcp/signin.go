@@ -53,8 +53,12 @@ type signIn struct {
 // signInTimeout is how long a sign-in waits for the browser to come back.
 const signInTimeout = 10 * time.Minute
 
-// callbackPath is where inaba-server passes /oauth/mcp/{host_id}/callback to on the host.
+// callbackPath is where inaba-server passes /oauth/mcp/{host_id}/callback to on the host, and
+// where the host's loopback takes the browser back (loopbackRedirect).
 const callbackPath = "/oauth/mcp/callback"
+
+// errNoSignIn is a browser's return no sign-in waits for: its state is unknown, run out or used.
+var errNoSignIn = errors.New("this sign-in has run out or was used already: start it again")
 
 // pending is a sign-in waiting for the browser, by its state.
 type pending struct {
@@ -169,19 +173,46 @@ func (s *service) BeginMcpServerSignIn(ctx context.Context, req *inabav1.BeginMc
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
 	}
-	u, _, err := s.beginSignIn(ctx, req.Id, req.RedirectUri)
+	u, redirect, _, err := s.beginSignIn(ctx, req.Id, req.RedirectUri)
 	if err != nil {
 		return nil, err
 	}
-	return &inabav1.BeginMcpServerSignInResponse{AuthorizationUrl: u}, nil
+	return &inabav1.BeginMcpServerSignInResponse{AuthorizationUrl: u, RedirectUri: redirect}, nil
 }
 
-// beginSignIn starts signing in to the server, and answers the authorization URL to open, and what
-// the sign-in ends with once the browser comes back or it runs out (signInTimeout).
-func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (authorizationURL string, ended <-chan error, err error) {
-	if u, err := url.Parse(redirectURI); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", nil, connect.NewError(connect.CodeInvalidArgument, "the redirect URI must be http or https")
+func (s *service) CompleteMcpServerSignIn(ctx context.Context, req *inabav1.CompleteMcpServerSignInRequest) (*inabav1.CompleteMcpServerSignInResponse, error) {
+	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
+		return nil, err
 	}
+	// complete takes an empty id for any server's sign-in, as the loopback's callback does.
+	if req.Id == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "which MCP server's sign-in: the id is empty")
+	}
+	u, err := url.Parse(strings.TrimSpace(req.CallbackUrl))
+	if err != nil || u.Query().Get("state") == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "paste the whole address the browser ended at, with its ?code=…&state=…")
+	}
+	if _, err := s.complete(ctx, req.Id, u.Query()); errors.Is(err, errNoSignIn) {
+		return nil, connect.NewError(connect.CodeNotFound, err.Error())
+	} else if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
+	return &inabav1.CompleteMcpServerSignInResponse{}, nil
+}
+
+// loopbackRedirect is the host's own callback on loopback, on the proxy's listener, for a server
+// with local_sign_in: its authorization server allows no other redirect for a client that
+// registers itself (Atlassian's, unless its admin lists inaba's domain), and the host's browsers
+// reach it. 127.0.0.1, not localhost, which a browser may try at ::1 first.
+func (s *service) loopbackRedirect() string {
+	return "http://" + s.listener.Addr().String() + callbackPath
+}
+
+// beginSignIn starts signing in to the server, and answers the authorization URL to open, where the
+// browser comes back to, and what the sign-in ends with once it does or it runs out (signInTimeout).
+// A server with local_sign_in and no client id comes back to the host's loopback; the rest to
+// redirect, inaba-server's callback for this host, which a client id was registered with.
+func (s *service) beginSignIn(ctx context.Context, id, redirect string) (authorizationURL, redirectURI string, ended <-chan error, err error) {
 	s.mu.Lock()
 	m := s.servers[id]
 	if m != nil {
@@ -189,16 +220,22 @@ func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (auth
 	}
 	s.mu.Unlock()
 	if m == nil {
-		return "", nil, connect.NewError(connect.CodeNotFound, "no MCP server "+id)
+		return "", "", nil, connect.NewError(connect.CodeNotFound, "no MCP server "+id)
 	}
 	if m.Url == "" {
-		return "", nil, connect.NewError(connect.CodeFailedPrecondition, "only an MCP server at an address signs in")
+		return "", "", nil, connect.NewError(connect.CodeFailedPrecondition, "only an MCP server at an address signs in")
+	}
+	redirectURI = redirect
+	if m.LocalSignIn && m.OauthClientId == "" {
+		redirectURI = s.loopbackRedirect()
+	} else if u, err := url.Parse(redirect); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", "", nil, connect.NewError(connect.CodeInvalidArgument, "the redirect URI must be http or https")
 	}
 	askCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	first, res, err := ask(askCtx, m.Url, m.Headers)
 	if err != nil {
-		return "", nil, connect.NewError(connect.CodeUnavailable, "could not reach "+m.Name+": "+err.Error())
+		return "", "", nil, connect.NewError(connect.CodeUnavailable, "could not reach "+m.Name+": "+err.Error())
 	}
 	if res.StatusCode != http.StatusUnauthorized {
 		_ = res.Body.Close()
@@ -207,7 +244,7 @@ func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (auth
 			s.setSignIn(m.Id, inabav1.McpSignIn_MCP_SIGN_IN_NOT_NEEDED)
 		}
 		s.mu.Unlock()
-		return "", nil, connect.NewError(connect.CodeFailedPrecondition, m.Name+" does not ask for a sign-in")
+		return "", "", nil, connect.NewError(connect.CodeFailedPrecondition, m.Name+" does not ask for a sign-in")
 	}
 
 	p := &pending{server: m.Id, query: make(chan url.Values, 1), done: make(chan error, 1)}
@@ -270,7 +307,7 @@ func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (auth
 	handler, err := auth.NewAuthorizationCodeHandler(cfg)
 	if err != nil {
 		_ = res.Body.Close()
-		return "", nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		return "", "", nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
 	failed, done := make(chan error, 1), make(chan error, 1)
 	go func() {
@@ -283,7 +320,7 @@ func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (auth
 	}()
 	select {
 	case u := <-opened:
-		return u, done, nil
+		return u, redirectURI, done, nil
 	case err := <-failed:
 		if err == nil {
 			err = errors.New("the server did not say how to sign in")
@@ -292,10 +329,10 @@ func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (auth
 		if m.OauthClientId == "" && (strings.Contains(err.Error(), "no configured client registration methods") || strings.Contains(err.Error(), "failed to register client")) {
 			msg = m.Name + " does not register clients itself: set the OAuth client id it gave you"
 		}
-		return "", nil, connect.NewError(connect.CodeFailedPrecondition, msg)
+		return "", "", nil, connect.NewError(connect.CodeFailedPrecondition, msg)
 	case <-ctx.Done():
 		// The discovery goes on, and a link it gives is never opened.
-		return "", nil, connect.NewError(connect.CodeDeadlineExceeded, "the server took too long to say how to sign in")
+		return "", "", nil, connect.NewError(connect.CodeDeadlineExceeded, "the server took too long to say how to sign in")
 	}
 }
 
@@ -317,41 +354,55 @@ func (s *service) SignOutMcpServer(ctx context.Context, req *inabav1.SignOutMcpS
 
 var page = template.Must(template.New("").Parse(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>inaba</title><body style="font: 16px system-ui, sans-serif; margin: 4em 2em; text-align: center">{{.}}`))
 
-// serveCallback is where the browser comes back from the authorization server, through inaba-server,
-// with no account: the state, which only the sign-in it started knows, is what admits it, once.
+// serveCallback is where the browser comes back from the authorization server, on the host's
+// loopback or through inaba-server, with no account: the state, which only the sign-in it started
+// knows, is what admits it, once.
 func (s *service) serveCallback(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	s.mu.Lock()
-	p := s.pending[q.Get("state")]
-	delete(s.pending, q.Get("state"))
-	var name string
-	if p != nil && s.servers[p.server] != nil {
-		name = s.servers[p.server].Name
-	}
-	s.mu.Unlock()
+	name, err := s.complete(r.Context(), "", r.URL.Query())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	if p == nil {
+	switch {
+	case errors.Is(err, errNoSignIn):
 		w.WriteHeader(http.StatusBadRequest)
 		_ = page.Execute(w, "This sign-in has run out or was used already. Start it again.")
-		return
-	}
-	p.query <- q
-	var err error
-	select {
-	case err = <-p.done:
-	case <-r.Context().Done():
-		return
-	}
-	if err != nil {
+	case r.Context().Err() != nil:
+	case err != nil:
 		w.WriteHeader(http.StatusBadRequest)
 		_ = page.Execute(w, "Could not sign in to "+name+": "+err.Error())
-		return
+	default:
+		_ = page.Execute(w, "Signed in to "+name+". You can close this window.")
 	}
-	_ = page.Execute(w, "Signed in to "+name+". You can close this window.")
 }
 
-// startProxy opens the loopback proxy signed-in servers are given to agents at.
+// complete hands a browser's return to the sign-in its state started, of server id unless id is
+// empty, once, and answers the server's name and how the sign-in ended.
+func (s *service) complete(ctx context.Context, id string, q url.Values) (name string, err error) {
+	s.mu.Lock()
+	p := s.pending[q.Get("state")]
+	if p != nil && id != "" && p.server != id {
+		p = nil
+	}
+	if p != nil {
+		delete(s.pending, q.Get("state"))
+		if m := s.servers[p.server]; m != nil {
+			name = m.Name
+		}
+	}
+	s.mu.Unlock()
+	if p == nil {
+		return "", errNoSignIn
+	}
+	p.query <- q
+	select {
+	case err = <-p.done:
+		return name, err
+	case <-ctx.Done():
+		return name, ctx.Err()
+	}
+}
+
+// startProxy opens the loopback proxy signed-in servers are given to agents at, which is also where
+// sign-ins come back to (loopbackRedirect).
 func (s *service) startProxy() error {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -362,6 +413,7 @@ func (s *service) startProxy() error {
 	s.listener, s.secret = l, hex.EncodeToString(b)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/{secret}/{id}", s.serveProxy)
+	mux.HandleFunc("GET "+callbackPath, s.serveCallback)
 	go func() { _ = http.Serve(l, mux) }()
 	return nil
 }

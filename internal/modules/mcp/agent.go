@@ -150,9 +150,10 @@ func signInName(state inabav1.McpSignIn) string {
 }
 
 type addIn struct {
-	Name    string            `json:"name" jsonschema:"what agents know it by, such as atlassian"`
-	URL     string            `json:"url" jsonschema:"its Streamable HTTP address, such as https://mcp.example.com/mcp"`
-	Headers map[string]string `json:"headers,omitempty" jsonschema:"HTTP headers to send it, such as an API key the person gave you; leave out for a server that signs in"`
+	Name        string            `json:"name" jsonschema:"what agents know it by, such as atlassian"`
+	URL         string            `json:"url" jsonschema:"its Streamable HTTP address, such as https://mcp.example.com/mcp"`
+	Headers     map[string]string `json:"headers,omitempty" jsonschema:"HTTP headers to send it, such as an API key the person gave you; leave out for a server that signs in"`
+	LocalSignIn bool              `json:"local_sign_in,omitempty" jsonschema:"true for servers that only allow localhost redirects, such as Atlassian's mcp.atlassian.com"`
 }
 type addOut struct {
 	ID   string `json:"id"`
@@ -164,7 +165,7 @@ func (a *agent) add(ctx context.Context, _ *sdk.CallToolRequest, in addIn) (*sdk
 		return nil, addOut{}, err
 	}
 	// For every thread, as the settings add one by default: the host's sign-in to it is every thread's anyway.
-	m, err := a.s.CreateMcpServer(rpc.Trusted(ctx), &inabav1.McpServer{Name: strings.TrimSpace(in.Name), Url: strings.TrimSpace(in.URL), Headers: in.Headers, Enabled: true})
+	m, err := a.s.CreateMcpServer(rpc.Trusted(ctx), &inabav1.McpServer{Name: strings.TrimSpace(in.Name), Url: strings.TrimSpace(in.URL), Headers: in.Headers, LocalSignIn: in.LocalSignIn, Enabled: true})
 	if err != nil {
 		return nil, addOut{}, errors.New(errorText(err))
 	}
@@ -191,22 +192,26 @@ func (a *agent) signIn(ctx context.Context, _ *sdk.CallToolRequest, in signInIn)
 	}
 	a.s.mu.Lock()
 	var id, name string
+	var local bool
 	for _, m := range a.s.servers {
 		if m.Id == in.Server || m.Name == in.Server {
-			id, name = m.Id, m.Name
+			id, name, local = m.Id, m.Name, m.LocalSignIn && m.OauthClientId == ""
 		}
 	}
 	a.s.mu.Unlock()
 	if id == "" {
 		return nil, signInOut{}, fmt.Errorf("no MCP server %q on this host; list_mcp_servers lists them", in.Server)
 	}
-	// The browser comes back through inaba-server, as from the settings; the thread's browser runs on this host,
-	// so it reaches the server where the host does.
-	if a.s.server.URL == "" || a.s.server.HostID == "" {
-		return nil, signInOut{}, errors.New("this host does not know the inaba-server it is signed in to (it runs on a static token, or with no server), so the sign-in has nowhere to come back to; the person signs in from the host's MCP servers settings instead")
+	// The thread's browser runs on this host, so it reaches both the host's loopback, where a local sign-in comes
+	// back to, and inaba-server, where the rest do, as from the settings.
+	var redirect string
+	if !local {
+		if a.s.server.URL == "" || a.s.server.HostID == "" {
+			return nil, signInOut{}, errors.New("this host does not know the inaba-server it is signed in to (it runs on a static token, or with no server), so " + name + "'s sign-in has nowhere to come back to; the person signs in from the host's MCP servers settings instead, or turns on Use Local Sign-In for " + name + " there")
+		}
+		redirect = a.s.server.URL + "/oauth/mcp/" + url.PathEscape(a.s.server.HostID) + "/callback"
 	}
-	redirect := a.s.server.URL + "/oauth/mcp/" + url.PathEscape(a.s.server.HostID) + "/callback"
-	page, ended, err := a.s.beginSignIn(ctx, id, redirect)
+	page, _, ended, err := a.s.beginSignIn(ctx, id, redirect)
 	if err != nil {
 		return nil, signInOut{}, errors.New(errorText(err))
 	}
@@ -229,7 +234,11 @@ func (a *agent) signIn(ctx context.Context, _ *sdk.CallToolRequest, in signInIn)
 	if err != nil {
 		// Waiting helps no one until the person has the page.
 		out.Opened, out.URL, out.State = false, page, "waiting"
-		out.Note = "Could not open the page in this thread's browser (" + err.Error() + "): give the person the url to open; it works once, for ten minutes. list_mcp_servers says when " + name + " is signed in; your own session gets it from your next turn after that."
+		out.Note = "Could not open the page in this thread's browser (" + err.Error() + "): give the person the url to open; it works once, for ten minutes. "
+		if local {
+			out.Note += "It ends on the host's loopback, which a browser that is not on this host cannot load: the person then pastes the address of the page it ended at into " + name + "'s sign-in in this host's MCP servers settings. "
+		}
+		out.Note += "list_mcp_servers says when " + name + " is signed in; your own session gets it from your next turn after that."
 		return nil, out, nil
 	}
 	wait := signInWaitMost

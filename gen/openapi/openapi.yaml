@@ -1790,8 +1790,12 @@ paths:
             description: |-
                 Starts signing the host in to an address server that asks for it (OAuth, as the MCP
                  authorization spec has it), for every thread on the host. Open the authorization URL it
-                 answers in a browser; the person signs in there, and the browser comes back to the
-                 redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+                 answers in a browser; the person signs in there, and the browser comes back to the redirect
+                 URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+                 for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+                 such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+                 elsewhere cannot load it and the person pastes the address it ended at into
+                 CompleteMcpServerSignIn. The URL works once, for ten minutes.
             operationId: McpService_BeginMcpServerSignIn
             parameters:
                 - name: host_id
@@ -1848,6 +1852,46 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/SignOutMcpServerResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/mcp-servers/{id}/sign-in/callback:
+        post:
+            tags:
+                - McpService
+            description: |-
+                Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+                 host's loopback with the code and state, for a browser that is not on the host. Answers once
+                 the host has signed in, or with why it could not.
+            operationId: McpService_CompleteMcpServerSignIn
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CompleteMcpServerSignInRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CompleteMcpServerSignInResponse'
                 default:
                     description: Default error response
                     content:
@@ -6355,13 +6399,21 @@ components:
                     type: string
                     description: |-
                         Where the authorization server sends the browser back: inaba-server's
-                         /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+                         /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or
+                         https. Unused for a server with local_sign_in and no client id, which comes back to the
+                         host's loopback.
         BeginMcpServerSignInResponse:
             type: object
             properties:
                 authorization_url:
                     type: string
                     description: To open in a browser.
+                redirect_uri:
+                    type: string
+                    description: |-
+                        Where the browser comes back to. When it is the host's loopback (http://127.0.0.1:…), a
+                         browser that is not on the host cannot load it: ask the person for the address it ended at,
+                         for CompleteMcpServerSignIn. Unset from hosts before it, which use the request's.
         BeginPasskeyRequest:
             type: object
             properties: {}
@@ -6609,6 +6661,17 @@ components:
                 The agent compacting its context: it replaces the conversation so far with a summary, by itself
                  as the context fills up, or when asked with /compact. Sent as it starts and again as it ends, with
                  the same id; an agent that only says it is done sends just the second.
+        CompleteMcpServerSignInRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                callback_url:
+                    type: string
+                    description: The whole address the browser ended at, with its query.
+        CompleteMcpServerSignInResponse:
+            type: object
+            properties: {}
         CreateAppCodeRequest:
             type: object
             properties:
@@ -8202,6 +8265,14 @@ components:
                 oauth_client_secret_set:
                     type: boolean
                     description: 'Set by the host: whether it has an oauth_client_secret.'
+                local_sign_in:
+                    type: boolean
+                    description: |-
+                        Sign in through the host's own loopback (http://127.0.0.1:<port>/oauth/mcp/callback), in a browser on the host,
+                         rather than through inaba-server's address: for a server whose authorization server allows only localhost
+                         redirects, as Atlassian's does unless its admin lists inaba's domain. A browser elsewhere ends on a page that
+                         does not load, whose address is pasted to finish (CompleteMcpServerSignIn). Ignored with an oauth_client_id,
+                         whose registered redirect is used.
             description: |-
                 An MCP server: a command the agent starts, or an address it reaches over
                  Streamable HTTP. Exactly one of command and url is set.

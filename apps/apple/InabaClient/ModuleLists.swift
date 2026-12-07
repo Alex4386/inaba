@@ -90,16 +90,18 @@ struct McpServersSection: View {
         return ([scope] + [signIn].compactMap { $0 }).joined(separator: " · ")
     }
 
-    /// Opens the server's sign-in page in the browser; its callback comes back to this host through the inaba server it is signed in to.
+    /// Opens the server's sign-in page in the browser; its callback comes back to this host through the inaba server it is
+    /// signed in to, or, with Use Local Sign-In, straight to this host's loopback, which this Mac's browser reaches.
     private func signIn(_ m: Inaba_V1_McpServer) async throws {
+        let local = m.localSignIn && m.oauthClientID.isEmpty
         let server = (host.status.server.isEmpty ? host.serverURL : host.status.server).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         // shortcut: the host's id is read from its sign-in file, as the host does not report it; move to EmbedStatus if it ever does.
         struct Credentials: Decodable { let hostId: String }
         let id = (try? JSONDecoder().decode(Credentials.self, from: Data(contentsOf: host.dataDir.appendingPathComponent("credentials.json"))))?.hostId ?? ""
-        guard !server.isEmpty, !id.isEmpty else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: String(localized: "Signing in to an MCP server needs this Mac signed in to an inaba server.")]) }
+        guard local || (!server.isEmpty && !id.isEmpty) else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: String(localized: "Signing in to an MCP server needs this Mac signed in to an inaba server.")]) }
         var req = Inaba_V1_BeginMcpServerSignInRequest()
         req.id = m.id
-        req.redirectUri = "\(server)/oauth/mcp/\(id)/callback"
+        if !server.isEmpty, !id.isEmpty { req.redirectUri = "\(server)/oauth/mcp/\(id)/callback" }
         let r = try await host.rpc("/inaba.v1.McpService/BeginMcpServerSignIn", req, as: Inaba_V1_BeginMcpServerSignInResponse.self)
         if let url = URL(string: r.authorizationURL) { NSWorkspace.shared.open(url) }
     }
@@ -318,6 +320,7 @@ private struct McpServerEditor: View {
     @State private var headers = ""
     @State private var clientID = ""
     @State private var clientSecret = ""
+    @State private var localSignIn = false
     @State private var scoped: Set<String> = []
     @State private var busy = false
     @State private var removing = false
@@ -351,6 +354,11 @@ private struct McpServerEditor: View {
                         Text(verbatim: "OAuth")
                     } footer: {
                         Text("Only for a server that cannot register inaba by itself, when signing in asks for one. Every thread on this host uses the one sign-in.")
+                    }
+                    Section {
+                        Toggle("Use Local Sign-In", isOn: $localSignIn).toggleStyle(.checkbox)
+                    } footer: {
+                        Text("For a server that accepts only a local address to come back to after signing in, as Atlassian's does. Signing in opens in this Mac's browser and finishes by itself. Not used with a client ID.")
                     }
                 } else {
                     Section {
@@ -412,6 +420,7 @@ private struct McpServerEditor: View {
         env = m.env.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: "\n")
         headers = m.headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
         scoped = Set(m.projectIds)
+        localSignIn = m.localSignIn
     }
 
     private func submit() async {
@@ -423,11 +432,11 @@ private struct McpServerEditor: View {
         m.name = name.trimmingCharacters(in: .whitespaces)
         if http {
             (m.url, m.headers, m.command, m.args, m.env) = (url.trimmingCharacters(in: .whitespaces), Self.pairs(headers, ":"), "", [], [:])
-            (m.oauthClientID, m.oauthClientSecret) = (clientID.trimmingCharacters(in: .whitespaces), clientSecret)
+            (m.oauthClientID, m.oauthClientSecret, m.localSignIn) = (clientID.trimmingCharacters(in: .whitespaces), clientSecret, localSignIn)
         } else {
             let a = args.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             (m.command, m.args, m.env, m.url, m.headers) = (command.trimmingCharacters(in: .whitespaces), a, Self.pairs(env, "="), "", [:])
-            (m.oauthClientID, m.oauthClientSecret) = ("", "")
+            (m.oauthClientID, m.oauthClientSecret, m.localSignIn) = ("", "", false)
         }
         await act { try await save(m) }
     }

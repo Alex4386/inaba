@@ -1189,6 +1189,34 @@
         }
       }
     },
+    "For a server that accepts only a local address to come back to after signing in, as Atlassian's does. Signing in opens in this Mac's browser and finishes by itself. Not used with a client ID.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインイン後の戻り先にローカルアドレスしか受け付けないサーバ(Atlassianなど)向けです。サインインはこのMacのブラウザで開き、自動で完了します。クライアントIDがある場合は使われません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atlassian처럼 로그인 후 돌아올 주소로 로컬 주소만 받는 서버용입니다. 로그인은 이 Mac의 브라우저에서 열리고 자동으로 완료됩니다. 클라이언트 ID가 있으면 사용되지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适用于登录后只接受本地地址作为返回地址的服务器，例如 Atlassian。登录会在这台 Mac 的浏览器中打开并自动完成。填写客户端 ID 时不使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用於登入後只接受本機位址作為返回位址的伺服器，例如 Atlassian。登入會在這台 Mac 的瀏覽器中開啟並自動完成。填寫用戶端 ID 時不使用。"
+          }
+        }
+      }
+    },
     "For projects to pick, so logins carry over between them.": {
       "localizations": {
         "ja": {
@@ -6570,6 +6598,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新"
+          }
+        }
+      }
+    },
+    "Use Local Sign-In": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルサインインを使用"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 로그인 사용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本地登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本機登入"
           }
         }
       }

@@ -8,7 +8,7 @@ import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -38,6 +38,9 @@ export const showPairs = (pairs: Record<string, string>, sep: string) =>
     .map(([k, v]) => `${k}${sep}${v}`)
     .join("\n");
 
+// A sign-in that comes back to the host's loopback finishes by itself only in a browser on the host.
+const onTheHost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+
 /** The MCP servers this host gives its threads' agents. */
 export function McpServersPanel({ hostId }: { hostId: string }) {
   const { t } = useI18n();
@@ -49,6 +52,8 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
   const [editing, setEditing] = useState<McpServer>();
   const [removing, setRemoving] = useState<McpServer>();
   const [importing, setImporting] = useState(false);
+  // Servers whose sign-in, begun here, comes back to the host's loopback.
+  const [loopback, setLoopback] = useState<string[]>([]);
   // null on a host from before the setting, which then shows none.
   const { settings, saving, save: saveSettings } = useModuleSettings(link.mcp, (c) => c.getMcpSettings({}));
 
@@ -70,6 +75,7 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
     const tab = window.open("", "_blank");
     link.mcp.beginMcpServerSignIn({ id: m.id, redirectUri: `${window.location.origin}/oauth/mcp/${hostId}/callback` }).then(
       (r) => {
+        if (r.redirectUri.startsWith("http://127.0.0.1")) setLoopback((now) => [...now, m.id]);
         if (!tab) return void window.open(r.authorizationUrl, "_blank", "noopener");
         tab.opener = null;
         tab.location.href = r.authorizationUrl;
@@ -105,44 +111,50 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
       ) : servers.length > 0 && (
         <Card>
           {servers.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 px-4 py-3">
-              {m.url ? <GlobeIcon className="text-muted-foreground size-4 shrink-0" /> : <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />}
-              <div className="grid min-w-0 flex-1 gap-0.5">
-                <span className="text-sm font-medium">{m.name}</span>
-                <code className="text-muted-foreground truncate text-xs" title={m.url || [m.command, ...m.args].join(" ")}>
-                  {m.url || [m.command, ...m.args].join(" ")}
-                </code>
-                <span className="text-muted-foreground text-xs">{[scope(m), signInState[m.signIn]].filter(Boolean).join(" · ")}</span>
+            <div key={m.id} className="grid gap-3 px-4 py-3">
+              <div className="flex items-center gap-3">
+                {m.url ? <GlobeIcon className="text-muted-foreground size-4 shrink-0" /> : <SquareTerminalIcon className="text-muted-foreground size-4 shrink-0" />}
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-sm font-medium">{m.name}</span>
+                  <code className="text-muted-foreground truncate text-xs" title={m.url || [m.command, ...m.args].join(" ")}>
+                    {m.url || [m.command, ...m.args].join(" ")}
+                  </code>
+                  <span className="text-muted-foreground text-xs">{[scope(m), signInState[m.signIn]].filter(Boolean).join(" · ")}</span>
+                </div>
+                {m.signIn === McpSignIn.SIGNED_IN ? (
+                  <Button size="sm" variant="ghost" onClick={() => signOut(m)}>
+                    <LogOutIcon data-icon="inline-start" />
+                    {t("mcp.signOut")}
+                  </Button>
+                ) : (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (
+                  <Button size="sm" variant="outline" onClick={() => signIn(m)}>
+                    <LogInIcon data-icon="inline-start" />
+                    {m.signIn === McpSignIn.EXPIRED ? t("mcp.signInAgain") : t("mcp.signIn")}
+                  </Button>
+                )}
+                <Switch
+                  checked={m.enabled}
+                  aria-label={t("mcp.enabled")}
+                  title={t("mcp.enabled")}
+                  onCheckedChange={(enabled) => {
+                    setServers((now) => now?.map((x) => (x.id === m.id ? { ...x, enabled } : x)));
+                    save({ ...m, enabled }).catch((e) => {
+                      showError(e);
+                      refresh();
+                    });
+                  }}
+                />
+                <Button size="icon-sm" variant="ghost" aria-label={t("mcp.edit")} title={t("mcp.edit")} onClick={() => setEditing(m)}>
+                  <PencilIcon />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label={t("mcp.delete")} title={t("mcp.delete")} onClick={() => setRemoving(m)}>
+                  <Trash2Icon />
+                </Button>
               </div>
-              {m.signIn === McpSignIn.SIGNED_IN ? (
-                <Button size="sm" variant="ghost" onClick={() => signOut(m)}>
-                  <LogOutIcon data-icon="inline-start" />
-                  {t("mcp.signOut")}
-                </Button>
-              ) : (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (
-                <Button size="sm" variant="outline" onClick={() => signIn(m)}>
-                  <LogInIcon data-icon="inline-start" />
-                  {m.signIn === McpSignIn.EXPIRED ? t("mcp.signInAgain") : t("mcp.signIn")}
-                </Button>
+              {/* Also for a sign-in an agent began, whose page was opened elsewhere. */}
+              {!onTheHost && (m.signIn === McpSignIn.SIGNED_OUT || m.signIn === McpSignIn.EXPIRED) && (loopback.includes(m.id) || (m.localSignIn && !m.oauthClientId)) && (
+                <PasteCallback id={`mcp-callback-${m.id}`} finish={(callbackUrl) => link.mcp.completeMcpServerSignIn({ id: m.id, callbackUrl }).then(refresh)} />
               )}
-              <Switch
-                checked={m.enabled}
-                aria-label={t("mcp.enabled")}
-                title={t("mcp.enabled")}
-                onCheckedChange={(enabled) => {
-                  setServers((now) => now?.map((x) => (x.id === m.id ? { ...x, enabled } : x)));
-                  save({ ...m, enabled }).catch((e) => {
-                    showError(e);
-                    refresh();
-                  });
-                }}
-              />
-              <Button size="icon-sm" variant="ghost" aria-label={t("mcp.edit")} title={t("mcp.edit")} onClick={() => setEditing(m)}>
-                <PencilIcon />
-              </Button>
-              <Button size="icon-sm" variant="ghost" aria-label={t("mcp.delete")} title={t("mcp.delete")} onClick={() => setRemoving(m)}>
-                <Trash2Icon />
-              </Button>
             </div>
           ))}
         </Card>
@@ -172,6 +184,37 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
         onConfirm={() => removing && link.mcp.deleteMcpServer({ id: removing.id }).then(refresh, showError)}
       />
     </div>
+  );
+}
+
+/** Where a sign-in that came back to the host's loopback ended, pasted from a browser that could not load it. */
+function PasteCallback({ id, finish }: { id: string; finish: (callbackUrl: string) => Promise<unknown> }) {
+  const { t } = useI18n();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    finish(url.trim())
+      .then(() => setUrl(""), (e) => setError(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form onSubmit={submit}>
+      <Field>
+        <FieldLabel htmlFor={id}>{t("mcp.pasteCallback")}</FieldLabel>
+        <div className="flex gap-2">
+          <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:…" className="font-mono" autoComplete="off" disabled={busy} required />
+          <Button type="submit" variant="outline" disabled={busy || !url.trim()}>
+            {busy && <Spinner data-icon="inline-start" />}
+            {t("mcp.finishSignIn")}
+          </Button>
+        </div>
+        {error && <FieldError>{error}</FieldError>}
+      </Field>
+    </form>
   );
 }
 
@@ -317,6 +360,7 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
   const [clientId, setClientId] = useState("");
   // Write-only: the host never sends a stored secret back, so empty keeps it.
   const [clientSecret, setClientSecret] = useState("");
+  const [localSignIn, setLocalSignIn] = useState(false);
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -330,6 +374,7 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
     setHeaders(showPairs(server.headers, ": "));
     setClientId(server.oauthClientId);
     setClientSecret("");
+    setLocalSignIn(server.localSignIn);
     setProjectIds(server.projectIds);
   }, [server]);
 
@@ -346,7 +391,7 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
       name,
       enabled: server.enabled,
       projectIds,
-      ...(kind === "command" ? { command, args: lines(args), env: parsePairs(env, "=") } : { url, headers: parsePairs(headers, ":"), oauthClientId: clientId.trim(), oauthClientSecret: clientSecret }),
+      ...(kind === "command" ? { command, args: lines(args), env: parsePairs(env, "=") } : { url, headers: parsePairs(headers, ":"), oauthClientId: clientId.trim(), oauthClientSecret: clientSecret, localSignIn }),
     });
     setBusy(true);
     try {
@@ -427,6 +472,13 @@ function McpServerDialog({ server, projects, onClose, onSave }: { server?: McpSe
                   autoComplete="new-password"
                 />
                 {server?.oauthClientSecretSet && clientId === server.oauthClientId && <FieldDescription>{t("mcp.clientSecretSet")}</FieldDescription>}
+              </Field>
+              <Field orientation="horizontal">
+                <FieldContent>
+                  <FieldLabel htmlFor="mcp-local-sign-in">{t("mcp.localSignIn")}</FieldLabel>
+                  <FieldDescription>{t("mcp.localSignInHelp")}</FieldDescription>
+                </FieldContent>
+                <Switch id="mcp-local-sign-in" checked={localSignIn} onCheckedChange={setLocalSignIn} />
               </Field>
             </>
           )}

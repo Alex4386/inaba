@@ -14,6 +14,8 @@ struct McpServersView: View {
     @State private var deleting: Inaba_V1_McpServer?
     @State private var importing = false
     @State private var problem: String?
+    /// A sign-in that came back to the host's loopback, whose address the person pastes to finish it.
+    @State private var finishing: Inaba_V1_McpServer?
     /// nil on a host from before the setting, which then shows none.
     @State private var settings: Inaba_V1_McpSettings?
 
@@ -90,6 +92,9 @@ struct McpServersView: View {
         .sheet(isPresented: $importing, onDismiss: { Task { await load() } }) {
             SheetStack { ImportMcpServersView(host: host, have: servers ?? [], projects: projects) }
         }
+        .sheet(item: Binding(get: { finishing.map(Editing.init) }, set: { finishing = $0?.server })) { e in
+            SheetStack { McpSignInAddressView(host: host, server: e.server) { await load() } }
+        }
         .confirmationDialog(Text("Delete \(deleting?.name ?? "")?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { m in
             Button("Delete", role: .destructive) { Task { await delete(m) } }
         } message: { _ in
@@ -123,14 +128,20 @@ struct McpServersView: View {
     /// Sign In, Sign In Again or Sign Out, for an address server that asks for a sign-in.
     @ViewBuilder private func signInButton(_ m: Inaba_V1_McpServer) -> some View {
         switch m.signIn {
-        case .signedOut: Button("Sign In", systemImage: "person.crop.circle.badge.checkmark") { Task { await signIn(m) } }.tint(.accentColor)
-        case .expired: Button("Sign In Again", systemImage: "person.crop.circle.badge.exclamationmark") { Task { await signIn(m) } }.tint(.accentColor)
+        case .signedOut, .expired:
+            Button(m.signIn == .expired ? "Sign In Again" : "Sign In", systemImage: m.signIn == .expired ? "person.crop.circle.badge.exclamationmark" : "person.crop.circle.badge.checkmark") {
+                Task { await signIn(m) }
+            }
+            .tint(.accentColor)
+            // For a sign-in begun earlier, or by an agent, that ended on the host's loopback in a browser elsewhere.
+            if m.localSignIn, m.oauthClientID.isEmpty { Button("Paste the Address", systemImage: "doc.on.clipboard") { finishing = m } }
         case .signedIn: Button("Sign Out", systemImage: "person.crop.circle.badge.xmark") { Task { await signOut(m) } }
         default: EmptyView()
         }
     }
 
-    /// Opens the server's sign-in page in the browser; its callback comes back to the host through this inaba server.
+    /// Opens the server's sign-in page in the browser. Its callback comes back to the host through this inaba server,
+    /// or, with local sign-in, to the host's loopback, which a browser elsewhere cannot load: then its address is pasted.
     private func signIn(_ m: Inaba_V1_McpServer) async {
         guard let inaba = session.inaba else { return }
         var req = Inaba_V1_BeginMcpServerSignInRequest()
@@ -139,6 +150,7 @@ struct McpServersView: View {
         do {
             let r = try await inaba.host(host.id).mcp.beginMcpServerSignIn(request: req).value()
             if let url = URL(string: r.authorizationURL) { openURL(url) }
+            if r.redirectUri.hasPrefix("http://127.0.0.1") { finishing = m }
         } catch {
             problem = Problem.describe(error)
             await load()
@@ -166,6 +178,8 @@ struct McpServersView: View {
         }
         if let r = try? await h.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value() { projects = r.projects }
         settings = try? await h.mcp.getMcpSettings(request: Inaba_V1_GetMcpSettingsRequest()).value()
+        // A browser on the host finished the sign-in by itself: nothing is left to paste.
+        if let f = finishing, servers?.first(where: { $0.id == f.id })?.signIn == .signedIn { finishing = nil }
     }
 
     private func allowAgents(_ on: Bool) async {
@@ -361,6 +375,58 @@ private struct ImportMcpServersView: View {
     }
 }
 
+/// Finishing a local sign-in from a browser not on the host: the address it ended at, which does not load there, is
+/// pasted and handed to the host, which takes the sign-in from it.
+private struct McpSignInAddressView: View {
+    @Environment(Session.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let host: Inaba_V1_Host
+    let server: Inaba_V1_McpServer
+    let done: () async -> Void
+    @State private var address = ""
+    @State private var busy = false
+    @State private var error = ""
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Address", text: $address, prompt: Text(verbatim: "http://127.0.0.1:…/oauth/mcp/callback?code=…"), axis: .vertical)
+                    .lineLimit(1...6).font(.body.monospaced())
+                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                PasteButton(payloadType: String.self) { strings in address = strings.first ?? "" }
+                if !error.isEmpty { Text(verbatim: error).foregroundStyle(.red) }
+            } footer: {
+                Text("After you sign in to \(server.name), the browser goes to a page on 127.0.0.1 that does not load. Copy that page's whole address from the address bar and paste it here.")
+            }
+        }
+        .navigationTitle("Paste the Address")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if busy { ProgressView() } else {
+                    ConfirmButton("Sign In") { Task { await complete() } }
+                        .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func complete() async {
+        guard let inaba = session.inaba else { return }
+        (busy, error) = (true, "")
+        defer { busy = false }
+        var req = Inaba_V1_CompleteMcpServerSignInRequest()
+        (req.id, req.callbackURL) = (server.id, address.trimmingCharacters(in: .whitespacesAndNewlines))
+        do {
+            _ = try await inaba.host(host.id).mcp.completeMcpServerSignIn(request: req).value()
+            await done()
+            dismiss()
+        } catch {
+            self.error = Problem.describe(error)
+        }
+    }
+}
+
 /// Adding or changing an MCP server: a command with its arguments and environment, or an address with headers; and which projects get it.
 private struct McpServerEditor: View {
     let server: Inaba_V1_McpServer
@@ -376,6 +442,7 @@ private struct McpServerEditor: View {
     @State private var headers = ""
     @State private var clientID = ""
     @State private var clientSecret = ""
+    @State private var localSignIn = false
     @State private var enabled = true
     @State private var scoped: Set<String> = []
     @State private var busy = false
@@ -410,6 +477,11 @@ private struct McpServerEditor: View {
                     Text(verbatim: "OAuth")
                 } footer: {
                     Text("Only for a server that cannot register inaba by itself, when signing in asks for one. Every thread on this host uses the one sign-in.")
+                }
+                Section {
+                    Toggle("Use Local Sign-In", isOn: $localSignIn)
+                } footer: {
+                    Text("For a server that only lets a sign-in come back to localhost, as Atlassian's does. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.")
                 }
             } else {
                 Section("Command") {
@@ -468,7 +540,7 @@ private struct McpServerEditor: View {
         let m = server
         (name, enabled, http) = (m.name, m.enabled, !m.url.isEmpty)
         (command, args, env) = (m.command, m.args.joined(separator: "\n"), HostAdmin.lines(m.env, separator: "="))
-        (url, headers, clientID) = (m.url, HostAdmin.lines(m.headers, separator: ": "), m.oauthClientID)
+        (url, headers, clientID, localSignIn) = (m.url, HostAdmin.lines(m.headers, separator: ": "), m.oauthClientID, m.localSignIn)
         scoped = Set(m.projectIds)
     }
 
@@ -480,10 +552,10 @@ private struct McpServerEditor: View {
         (m.name, m.enabled, m.projectIds) = (name.trimmingCharacters(in: .whitespaces), enabled, server.projectIds.filter(scoped.contains) + added)
         if http {
             (m.url, m.headers, m.command, m.args, m.env) = (url.trimmingCharacters(in: .whitespaces), HostAdmin.pairs(headers, separator: ":"), "", [], [:])
-            (m.oauthClientID, m.oauthClientSecret) = (clientID.trimmingCharacters(in: .whitespaces), clientSecret)
+            (m.oauthClientID, m.oauthClientSecret, m.localSignIn) = (clientID.trimmingCharacters(in: .whitespaces), clientSecret, localSignIn)
         } else {
             (m.command, m.args, m.env, m.url, m.headers) = (command.trimmingCharacters(in: .whitespaces), HostAdmin.nonEmptyLines(args), HostAdmin.pairs(env, separator: "="), "", [:])
-            (m.oauthClientID, m.oauthClientSecret) = ("", "")
+            (m.oauthClientID, m.oauthClientSecret, m.localSignIn) = ("", "", false)
         }
         busy = true
         defer { busy = false }

@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/mcp.proto.
  */
 export const file_inaba_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChJpbmFiYS92MS9tY3AucHJvdG8SCGluYWJhLnYxIt4DCglNY3BTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEg8KB2NvbW1hbmQYBCABKAkSDAoEYXJncxgFIAMoCRIpCgNlbnYYBiADKAsyHC5pbmFiYS52MS5NY3BTZXJ2ZXIuRW52RW50cnkSCwoDdXJsGAcgASgJEjEKB2hlYWRlcnMYCCADKAsyIC5pbmFiYS52MS5NY3BTZXJ2ZXIuSGVhZGVyc0VudHJ5EhMKC3Byb2plY3RfaWRzGAkgAygJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKB3NpZ25faW4YCyABKA4yEy5pbmFiYS52MS5NY3BTaWduSW4SFwoPb2F1dGhfY2xpZW50X2lkGAwgASgJEhsKE29hdXRoX2NsaWVudF9zZWNyZXQYDSABKAkSHwoXb2F1dGhfY2xpZW50X3NlY3JldF9zZXQYDiABKAgaKgoIRW52RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIXChVMaXN0TWNwU2VydmVyc1JlcXVlc3QiPgoWTGlzdE1jcFNlcnZlcnNSZXNwb25zZRIkCgdzZXJ2ZXJzGAEgAygLMhMuaW5hYmEudjEuTWNwU2VydmVyIiQKFkRlbGV0ZU1jcFNlcnZlclJlcXVlc3QSCgoCaWQYASABKAkiGQoXRGVsZXRlTWNwU2VydmVyUmVzcG9uc2UiPgofTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVxdWVzdBINCgVhZ2VudBgBIAEoCRIMCgR0ZXh0GAIgASgJImIKIExpc3RJbXBvcnRhYmxlTWNwU2VydmVyc1Jlc3BvbnNlEi4KB3NlcnZlcnMYASADKAsyHS5pbmFiYS52MS5JbXBvcnRhYmxlTWNwU2VydmVyEg4KBmFnZW50cxgCIAMoCSJaChNJbXBvcnRhYmxlTWNwU2VydmVyEg8KB3NvdXJjZXMYASADKAkSDQoFcGF0aHMYAiADKAkSIwoGc2VydmVyGAMgASgLMhMuaW5hYmEudjEuTWNwU2VydmVyIj8KG0JlZ2luTWNwU2VydmVyU2lnbkluUmVxdWVzdBIKCgJpZBgBIAEoCRIUCgxyZWRpcmVjdF91cmkYAiABKAkiOQocQmVnaW5NY3BTZXJ2ZXJTaWduSW5SZXNwb25zZRIZChFhdXRob3JpemF0aW9uX3VybBgBIAEoCSIlChdTaWduT3V0TWNwU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhTaWduT3V0TWNwU2VydmVyUmVzcG9uc2UiFwoVR2V0TWNwU2V0dGluZ3NSZXF1ZXN0IiQKC01jcFNldHRpbmdzEhUKDWFnZW50c19zZXRfdXAYASABKAgqlAEKCU1jcFNpZ25JbhIbChdNQ1BfU0lHTl9JTl9VTlNQRUNJRklFRBAAEhoKFk1DUF9TSUdOX0lOX05PVF9ORUVERUQQARIaChZNQ1BfU0lHTl9JTl9TSUdORURfT1VUEAISGQoVTUNQX1NJR05fSU5fU0lHTkVEX0lOEAMSFwoTTUNQX1NJR05fSU5fRVhQSVJFRBAEMpMICgpNY3BTZXJ2aWNlEmwKDkxpc3RNY3BTZXJ2ZXJzEh8uaW5hYmEudjEuTGlzdE1jcFNlcnZlcnNSZXF1ZXN0GiAuaW5hYmEudjEuTGlzdE1jcFNlcnZlcnNSZXNwb25zZSIXgtPkkwIREg8vdjEvbWNwLXNlcnZlcnMSVwoPQ3JlYXRlTWNwU2VydmVyEhMuaW5hYmEudjEuTWNwU2VydmVyGhMuaW5hYmEudjEuTWNwU2VydmVyIhqC0+STAhQ6ASoiDy92MS9tY3Atc2VydmVycxJcCg9VcGRhdGVNY3BTZXJ2ZXISEy5pbmFiYS52MS5NY3BTZXJ2ZXIaEy5pbmFiYS52MS5NY3BTZXJ2ZXIiH4LT5JMCGToBKhoUL3YxL21jcC1zZXJ2ZXJzL3tpZH0SdAoPRGVsZXRlTWNwU2VydmVyEiAuaW5hYmEudjEuRGVsZXRlTWNwU2VydmVyUmVxdWVzdBohLmluYWJhLnYxLkRlbGV0ZU1jcFNlcnZlclJlc3BvbnNlIhyC0+STAhYqFC92MS9tY3Atc2VydmVycy97aWR9EpUBChhMaXN0SW1wb3J0YWJsZU1jcFNlcnZlcnMSKS5pbmFiYS52MS5MaXN0SW1wb3J0YWJsZU1jcFNlcnZlcnNSZXF1ZXN0GiouaW5hYmEudjEuTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVzcG9uc2UiIoLT5JMCHBIaL3YxL21jcC1zZXJ2ZXJzL2ltcG9ydGFibGUSjgEKFEJlZ2luTWNwU2VydmVyU2lnbkluEiUuaW5hYmEudjEuQmVnaW5NY3BTZXJ2ZXJTaWduSW5SZXF1ZXN0GiYuaW5hYmEudjEuQmVnaW5NY3BTZXJ2ZXJTaWduSW5SZXNwb25zZSIngtPkkwIhOgEqIhwvdjEvbWNwLXNlcnZlcnMve2lkfS9zaWduLWluEn8KEFNpZ25PdXRNY3BTZXJ2ZXISIS5pbmFiYS52MS5TaWduT3V0TWNwU2VydmVyUmVxdWVzdBoiLmluYWJhLnYxLlNpZ25PdXRNY3BTZXJ2ZXJSZXNwb25zZSIkgtPkkwIeKhwvdjEvbWNwLXNlcnZlcnMve2lkfS9zaWduLWluEmIKDkdldE1jcFNldHRpbmdzEh8uaW5hYmEudjEuR2V0TWNwU2V0dGluZ3NSZXF1ZXN0GhUuaW5hYmEudjEuTWNwU2V0dGluZ3MiGILT5JMCEhIQL3YxL21jcC9zZXR0aW5ncxJcCg9TYXZlTWNwU2V0dGluZ3MSFS5pbmFiYS52MS5NY3BTZXR0aW5ncxoVLmluYWJhLnYxLk1jcFNldHRpbmdzIhuC0+STAhU6ASoaEC92MS9tY3Avc2V0dGluZ3NCiQEKDGNvbS5pbmFiYS52MUIITWNwUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations, file_google_protobuf_timestamp]);
+  fileDesc("ChJpbmFiYS92MS9tY3AucHJvdG8SCGluYWJhLnYxIvUDCglNY3BTZXJ2ZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdlbmFibGVkGAMgASgIEg8KB2NvbW1hbmQYBCABKAkSDAoEYXJncxgFIAMoCRIpCgNlbnYYBiADKAsyHC5pbmFiYS52MS5NY3BTZXJ2ZXIuRW52RW50cnkSCwoDdXJsGAcgASgJEjEKB2hlYWRlcnMYCCADKAsyIC5pbmFiYS52MS5NY3BTZXJ2ZXIuSGVhZGVyc0VudHJ5EhMKC3Byb2plY3RfaWRzGAkgAygJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKB3NpZ25faW4YCyABKA4yEy5pbmFiYS52MS5NY3BTaWduSW4SFwoPb2F1dGhfY2xpZW50X2lkGAwgASgJEhsKE29hdXRoX2NsaWVudF9zZWNyZXQYDSABKAkSHwoXb2F1dGhfY2xpZW50X3NlY3JldF9zZXQYDiABKAgSFQoNbG9jYWxfc2lnbl9pbhgPIAEoCBoqCghFbnZFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhcKFUxpc3RNY3BTZXJ2ZXJzUmVxdWVzdCI+ChZMaXN0TWNwU2VydmVyc1Jlc3BvbnNlEiQKB3NlcnZlcnMYASADKAsyEy5pbmFiYS52MS5NY3BTZXJ2ZXIiJAoWRGVsZXRlTWNwU2VydmVyUmVxdWVzdBIKCgJpZBgBIAEoCSIZChdEZWxldGVNY3BTZXJ2ZXJSZXNwb25zZSI+Ch9MaXN0SW1wb3J0YWJsZU1jcFNlcnZlcnNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJEgwKBHRleHQYAiABKAkiYgogTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVzcG9uc2USLgoHc2VydmVycxgBIAMoCzIdLmluYWJhLnYxLkltcG9ydGFibGVNY3BTZXJ2ZXISDgoGYWdlbnRzGAIgAygJIloKE0ltcG9ydGFibGVNY3BTZXJ2ZXISDwoHc291cmNlcxgBIAMoCRINCgVwYXRocxgCIAMoCRIjCgZzZXJ2ZXIYAyABKAsyEy5pbmFiYS52MS5NY3BTZXJ2ZXIiPwobQmVnaW5NY3BTZXJ2ZXJTaWduSW5SZXF1ZXN0EgoKAmlkGAEgASgJEhQKDHJlZGlyZWN0X3VyaRgCIAEoCSJPChxCZWdpbk1jcFNlcnZlclNpZ25JblJlc3BvbnNlEhkKEWF1dGhvcml6YXRpb25fdXJsGAEgASgJEhQKDHJlZGlyZWN0X3VyaRgCIAEoCSJCCh5Db21wbGV0ZU1jcFNlcnZlclNpZ25JblJlcXVlc3QSCgoCaWQYASABKAkSFAoMY2FsbGJhY2tfdXJsGAIgASgJIiEKH0NvbXBsZXRlTWNwU2VydmVyU2lnbkluUmVzcG9uc2UiJQoXU2lnbk91dE1jcFNlcnZlclJlcXVlc3QSCgoCaWQYASABKAkiGgoYU2lnbk91dE1jcFNlcnZlclJlc3BvbnNlIhcKFUdldE1jcFNldHRpbmdzUmVxdWVzdCIkCgtNY3BTZXR0aW5ncxIVCg1hZ2VudHNfc2V0X3VwGAEgASgIKpQBCglNY3BTaWduSW4SGwoXTUNQX1NJR05fSU5fVU5TUEVDSUZJRUQQABIaChZNQ1BfU0lHTl9JTl9OT1RfTkVFREVEEAESGgoWTUNQX1NJR05fSU5fU0lHTkVEX09VVBACEhkKFU1DUF9TSUdOX0lOX1NJR05FRF9JThADEhcKE01DUF9TSUdOX0lOX0VYUElSRUQQBDK2CQoKTWNwU2VydmljZRJsCg5MaXN0TWNwU2VydmVycxIfLmluYWJhLnYxLkxpc3RNY3BTZXJ2ZXJzUmVxdWVzdBogLmluYWJhLnYxLkxpc3RNY3BTZXJ2ZXJzUmVzcG9uc2UiF4LT5JMCERIPL3YxL21jcC1zZXJ2ZXJzElcKD0NyZWF0ZU1jcFNlcnZlchITLmluYWJhLnYxLk1jcFNlcnZlchoTLmluYWJhLnYxLk1jcFNlcnZlciIagtPkkwIUOgEqIg8vdjEvbWNwLXNlcnZlcnMSXAoPVXBkYXRlTWNwU2VydmVyEhMuaW5hYmEudjEuTWNwU2VydmVyGhMuaW5hYmEudjEuTWNwU2VydmVyIh+C0+STAhk6ASoaFC92MS9tY3Atc2VydmVycy97aWR9EnQKD0RlbGV0ZU1jcFNlcnZlchIgLmluYWJhLnYxLkRlbGV0ZU1jcFNlcnZlclJlcXVlc3QaIS5pbmFiYS52MS5EZWxldGVNY3BTZXJ2ZXJSZXNwb25zZSIcgtPkkwIWKhQvdjEvbWNwLXNlcnZlcnMve2lkfRKVAQoYTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzEikuaW5hYmEudjEuTGlzdEltcG9ydGFibGVNY3BTZXJ2ZXJzUmVxdWVzdBoqLmluYWJhLnYxLkxpc3RJbXBvcnRhYmxlTWNwU2VydmVyc1Jlc3BvbnNlIiKC0+STAhwSGi92MS9tY3Atc2VydmVycy9pbXBvcnRhYmxlEo4BChRCZWdpbk1jcFNlcnZlclNpZ25JbhIlLmluYWJhLnYxLkJlZ2luTWNwU2VydmVyU2lnbkluUmVxdWVzdBomLmluYWJhLnYxLkJlZ2luTWNwU2VydmVyU2lnbkluUmVzcG9uc2UiJ4LT5JMCIToBKiIcL3YxL21jcC1zZXJ2ZXJzL3tpZH0vc2lnbi1pbhKgAQoXQ29tcGxldGVNY3BTZXJ2ZXJTaWduSW4SKC5pbmFiYS52MS5Db21wbGV0ZU1jcFNlcnZlclNpZ25JblJlcXVlc3QaKS5pbmFiYS52MS5Db21wbGV0ZU1jcFNlcnZlclNpZ25JblJlc3BvbnNlIjCC0+STAio6ASoiJS92MS9tY3Atc2VydmVycy97aWR9L3NpZ24taW4vY2FsbGJhY2sSfwoQU2lnbk91dE1jcFNlcnZlchIhLmluYWJhLnYxLlNpZ25PdXRNY3BTZXJ2ZXJSZXF1ZXN0GiIuaW5hYmEudjEuU2lnbk91dE1jcFNlcnZlclJlc3BvbnNlIiSC0+STAh4qHC92MS9tY3Atc2VydmVycy97aWR9L3NpZ24taW4SYgoOR2V0TWNwU2V0dGluZ3MSHy5pbmFiYS52MS5HZXRNY3BTZXR0aW5nc1JlcXVlc3QaFS5pbmFiYS52MS5NY3BTZXR0aW5ncyIYgtPkkwISEhAvdjEvbWNwL3NldHRpbmdzElwKD1NhdmVNY3BTZXR0aW5ncxIVLmluYWJhLnYxLk1jcFNldHRpbmdzGhUuaW5hYmEudjEuTWNwU2V0dGluZ3MiG4LT5JMCFToBKhoQL3YxL21jcC9zZXR0aW5nc0KJAQoMY29tLmluYWJhLnYxQghNY3BQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations, file_google_protobuf_timestamp]);
 
 /**
  * An MCP server: a command the agent starts, or an address it reaches over
@@ -110,6 +110,17 @@ export type McpServer = Message<"inaba.v1.McpServer"> & {
    * @generated from field: bool oauth_client_secret_set = 14;
    */
   oauthClientSecretSet: boolean;
+
+  /**
+   * Sign in through the host's own loopback (http://127.0.0.1:<port>/oauth/mcp/callback), in a browser on the host,
+   * rather than through inaba-server's address: for a server whose authorization server allows only localhost
+   * redirects, as Atlassian's does unless its admin lists inaba's domain. A browser elsewhere ends on a page that
+   * does not load, whose address is pasted to finish (CompleteMcpServerSignIn). Ignored with an oauth_client_id,
+   * whose registered redirect is used.
+   *
+   * @generated from field: bool local_sign_in = 15;
+   */
+  localSignIn: boolean;
 };
 
 /**
@@ -279,7 +290,9 @@ export type BeginMcpServerSignInRequest = Message<"inaba.v1.BeginMcpServerSignIn
 
   /**
    * Where the authorization server sends the browser back: inaba-server's
-   * /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+   * /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or
+   * https. Unused for a server with local_sign_in and no client id, which comes back to the
+   * host's loopback.
    *
    * @generated from field: string redirect_uri = 2;
    */
@@ -303,6 +316,15 @@ export type BeginMcpServerSignInResponse = Message<"inaba.v1.BeginMcpServerSignI
    * @generated from field: string authorization_url = 1;
    */
   authorizationUrl: string;
+
+  /**
+   * Where the browser comes back to. When it is the host's loopback (http://127.0.0.1:…), a
+   * browser that is not on the host cannot load it: ask the person for the address it ended at,
+   * for CompleteMcpServerSignIn. Unset from hosts before it, which use the request's.
+   *
+   * @generated from field: string redirect_uri = 2;
+   */
+  redirectUri: string;
 };
 
 /**
@@ -311,6 +333,43 @@ export type BeginMcpServerSignInResponse = Message<"inaba.v1.BeginMcpServerSignI
  */
 export const BeginMcpServerSignInResponseSchema: GenMessage<BeginMcpServerSignInResponse> = /*@__PURE__*/
   messageDesc(file_inaba_v1_mcp, 9);
+
+/**
+ * @generated from message inaba.v1.CompleteMcpServerSignInRequest
+ */
+export type CompleteMcpServerSignInRequest = Message<"inaba.v1.CompleteMcpServerSignInRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The whole address the browser ended at, with its query.
+   *
+   * @generated from field: string callback_url = 2;
+   */
+  callbackUrl: string;
+};
+
+/**
+ * Describes the message inaba.v1.CompleteMcpServerSignInRequest.
+ * Use `create(CompleteMcpServerSignInRequestSchema)` to create a new message.
+ */
+export const CompleteMcpServerSignInRequestSchema: GenMessage<CompleteMcpServerSignInRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_mcp, 10);
+
+/**
+ * @generated from message inaba.v1.CompleteMcpServerSignInResponse
+ */
+export type CompleteMcpServerSignInResponse = Message<"inaba.v1.CompleteMcpServerSignInResponse"> & {
+};
+
+/**
+ * Describes the message inaba.v1.CompleteMcpServerSignInResponse.
+ * Use `create(CompleteMcpServerSignInResponseSchema)` to create a new message.
+ */
+export const CompleteMcpServerSignInResponseSchema: GenMessage<CompleteMcpServerSignInResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_mcp, 11);
 
 /**
  * @generated from message inaba.v1.SignOutMcpServerRequest
@@ -327,7 +386,7 @@ export type SignOutMcpServerRequest = Message<"inaba.v1.SignOutMcpServerRequest"
  * Use `create(SignOutMcpServerRequestSchema)` to create a new message.
  */
 export const SignOutMcpServerRequestSchema: GenMessage<SignOutMcpServerRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_mcp, 10);
+  messageDesc(file_inaba_v1_mcp, 12);
 
 /**
  * @generated from message inaba.v1.SignOutMcpServerResponse
@@ -340,7 +399,7 @@ export type SignOutMcpServerResponse = Message<"inaba.v1.SignOutMcpServerRespons
  * Use `create(SignOutMcpServerResponseSchema)` to create a new message.
  */
 export const SignOutMcpServerResponseSchema: GenMessage<SignOutMcpServerResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_mcp, 11);
+  messageDesc(file_inaba_v1_mcp, 13);
 
 /**
  * @generated from message inaba.v1.GetMcpSettingsRequest
@@ -353,7 +412,7 @@ export type GetMcpSettingsRequest = Message<"inaba.v1.GetMcpSettingsRequest"> & 
  * Use `create(GetMcpSettingsRequestSchema)` to create a new message.
  */
 export const GetMcpSettingsRequestSchema: GenMessage<GetMcpSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_mcp, 12);
+  messageDesc(file_inaba_v1_mcp, 14);
 
 /**
  * @generated from message inaba.v1.McpSettings
@@ -374,7 +433,7 @@ export type McpSettings = Message<"inaba.v1.McpSettings"> & {
  * Use `create(McpSettingsSchema)` to create a new message.
  */
 export const McpSettingsSchema: GenMessage<McpSettings> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_mcp, 13);
+  messageDesc(file_inaba_v1_mcp, 15);
 
 /**
  * @generated from enum inaba.v1.McpSignIn
@@ -480,8 +539,12 @@ export const McpService: GenService<{
   /**
    * Starts signing the host in to an address server that asks for it (OAuth, as the MCP
    * authorization spec has it), for every thread on the host. Open the authorization URL it
-   * answers in a browser; the person signs in there, and the browser comes back to the
-   * redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+   * answers in a browser; the person signs in there, and the browser comes back to the redirect
+   * URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+   * for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+   * such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+   * elsewhere cannot load it and the person pastes the address it ended at into
+   * CompleteMcpServerSignIn. The URL works once, for ten minutes.
    *
    * @generated from rpc inaba.v1.McpService.BeginMcpServerSignIn
    */
@@ -489,6 +552,18 @@ export const McpService: GenService<{
     methodKind: "unary";
     input: typeof BeginMcpServerSignInRequestSchema;
     output: typeof BeginMcpServerSignInResponseSchema;
+  },
+  /**
+   * Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+   * host's loopback with the code and state, for a browser that is not on the host. Answers once
+   * the host has signed in, or with why it could not.
+   *
+   * @generated from rpc inaba.v1.McpService.CompleteMcpServerSignIn
+   */
+  completeMcpServerSignIn: {
+    methodKind: "unary";
+    input: typeof CompleteMcpServerSignInRequestSchema;
+    output: typeof CompleteMcpServerSignInResponseSchema;
   },
   /**
    * Forgets the host's sign-in to the server; its client id stays.

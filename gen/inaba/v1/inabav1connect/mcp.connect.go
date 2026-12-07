@@ -40,6 +40,9 @@ const (
 	// McpServiceBeginMcpServerSignInProcedure is the procedure name of the McpService's
 	// BeginMcpServerSignIn RPC.
 	McpServiceBeginMcpServerSignInProcedure = "/inaba.v1.McpService/BeginMcpServerSignIn"
+	// McpServiceCompleteMcpServerSignInProcedure is the procedure name of the McpService's
+	// CompleteMcpServerSignIn RPC.
+	McpServiceCompleteMcpServerSignInProcedure = "/inaba.v1.McpService/CompleteMcpServerSignIn"
 	// McpServiceSignOutMcpServerProcedure is the procedure name of the McpService's SignOutMcpServer
 	// RPC.
 	McpServiceSignOutMcpServerProcedure = "/inaba.v1.McpService/SignOutMcpServer"
@@ -92,6 +95,13 @@ var (
 			Procedure:  McpServiceBeginMcpServerSignInProcedure,
 		}
 	})
+	mcpServiceCompleteMcpServerSignInSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("CompleteMcpServerSignIn"),
+			Procedure:  McpServiceCompleteMcpServerSignInProcedure,
+		}
+	})
 	mcpServiceSignOutMcpServerSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -128,9 +138,17 @@ type McpServiceClient interface {
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 	// Starts signing the host in to an address server that asks for it (OAuth, as the MCP
 	// authorization spec has it), for every thread on the host. Open the authorization URL it
-	// answers in a browser; the person signs in there, and the browser comes back to the
-	// redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+	// answers in a browser; the person signs in there, and the browser comes back to the redirect
+	// URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+	// for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+	// such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+	// elsewhere cannot load it and the person pastes the address it ended at into
+	// CompleteMcpServerSignIn. The URL works once, for ten minutes.
 	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
+	// Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+	// host's loopback with the code and state, for a browser that is not on the host. Answers once
+	// the host has signed in, or with why it could not.
+	CompleteMcpServerSignIn(context.Context, *v1.CompleteMcpServerSignInRequest) (*v1.CompleteMcpServerSignInResponse, error)
 	// Forgets the host's sign-in to the server; its client id stays.
 	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
 	// The module's settings. Needs the hosts permission.
@@ -158,9 +176,17 @@ type McpServiceHandler interface {
 	ListImportableMcpServers(context.Context, *v1.ListImportableMcpServersRequest) (*v1.ListImportableMcpServersResponse, error)
 	// Starts signing the host in to an address server that asks for it (OAuth, as the MCP
 	// authorization spec has it), for every thread on the host. Open the authorization URL it
-	// answers in a browser; the person signs in there, and the browser comes back to the
-	// redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+	// answers in a browser; the person signs in there, and the browser comes back to the redirect
+	// URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+	// for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+	// such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+	// elsewhere cannot load it and the person pastes the address it ended at into
+	// CompleteMcpServerSignIn. The URL works once, for ten minutes.
 	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
+	// Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+	// host's loopback with the code and state, for a browser that is not on the host. Answers once
+	// the host has signed in, or with why it could not.
+	CompleteMcpServerSignIn(context.Context, *v1.CompleteMcpServerSignInRequest) (*v1.CompleteMcpServerSignInResponse, error)
 	// Forgets the host's sign-in to the server; its client id stays.
 	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
 	// The module's settings. Needs the hosts permission.
@@ -179,6 +205,7 @@ func RegisterMcpServiceHandler(server *connect.Server, svc McpServiceHandler) {
 		connect.Method{Spec: mcpServiceDeleteMcpServerSpec(), Handler: adapter.deleteMcpServer},
 		connect.Method{Spec: mcpServiceListImportableMcpServersSpec(), Handler: adapter.listImportableMcpServers},
 		connect.Method{Spec: mcpServiceBeginMcpServerSignInSpec(), Handler: adapter.beginMcpServerSignIn},
+		connect.Method{Spec: mcpServiceCompleteMcpServerSignInSpec(), Handler: adapter.completeMcpServerSignIn},
 		connect.Method{Spec: mcpServiceSignOutMcpServerSpec(), Handler: adapter.signOutMcpServer},
 		connect.Method{Spec: mcpServiceGetMcpSettingsSpec(), Handler: adapter.getMcpSettings},
 		connect.Method{Spec: mcpServiceSaveMcpSettingsSpec(), Handler: adapter.saveMcpSettings},
@@ -210,6 +237,10 @@ func (UnimplementedMcpServiceHandler) ListImportableMcpServers(context.Context, 
 
 func (UnimplementedMcpServiceHandler) BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.BeginMcpServerSignIn is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) CompleteMcpServerSignIn(context.Context, *v1.CompleteMcpServerSignInRequest) (*v1.CompleteMcpServerSignInResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.CompleteMcpServerSignIn is not implemented")
 }
 
 func (UnimplementedMcpServiceHandler) SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error) {
@@ -271,6 +302,14 @@ func (c *mcpServiceClient) ListImportableMcpServers(ctx context.Context, req *v1
 func (c *mcpServiceClient) BeginMcpServerSignIn(ctx context.Context, req *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error) {
 	var res v1.BeginMcpServerSignInResponse
 	if err := c.client.CallUnary(ctx, mcpServiceBeginMcpServerSignInSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) CompleteMcpServerSignIn(ctx context.Context, req *v1.CompleteMcpServerSignInRequest) (*v1.CompleteMcpServerSignInResponse, error) {
+	var res v1.CompleteMcpServerSignInResponse
+	if err := c.client.CallUnary(ctx, mcpServiceCompleteMcpServerSignInSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -368,6 +407,18 @@ func (h mcpServiceHandler) beginMcpServerSignIn(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.BeginMcpServerSignIn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) completeMcpServerSignIn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CompleteMcpServerSignInRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompleteMcpServerSignIn(ctx, &req)
 	if err != nil {
 		return err
 	}

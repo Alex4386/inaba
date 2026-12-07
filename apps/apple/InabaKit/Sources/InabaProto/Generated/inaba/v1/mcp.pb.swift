@@ -127,6 +127,13 @@ public struct Inaba_V1_McpServer: Sendable {
   /// Set by the host: whether it has an oauth_client_secret.
   public var oauthClientSecretSet: Bool = false
 
+  /// Sign in through the host's own loopback (http://127.0.0.1:<port>/oauth/mcp/callback), in a browser on the host,
+  /// rather than through inaba-server's address: for a server whose authorization server allows only localhost
+  /// redirects, as Atlassian's does unless its admin lists inaba's domain. A browser elsewhere ends on a page that
+  /// does not load, whose address is pasted to finish (CompleteMcpServerSignIn). Ignored with an oauth_client_id,
+  /// whose registered redirect is used.
+  public var localSignIn: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -256,7 +263,9 @@ public struct Inaba_V1_BeginMcpServerSignInRequest: Sendable {
   public var id: String = String()
 
   /// Where the authorization server sends the browser back: inaba-server's
-  /// /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+  /// /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or
+  /// https. Unused for a server with local_sign_in and no client id, which comes back to the
+  /// host's loopback.
   public var redirectUri: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -271,6 +280,36 @@ public struct Inaba_V1_BeginMcpServerSignInResponse: Sendable {
 
   /// To open in a browser.
   public var authorizationURL: String = String()
+
+  /// Where the browser comes back to. When it is the host's loopback (http://127.0.0.1:…), a
+  /// browser that is not on the host cannot load it: ask the person for the address it ended at,
+  /// for CompleteMcpServerSignIn. Unset from hosts before it, which use the request's.
+  public var redirectUri: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_CompleteMcpServerSignInRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  /// The whole address the browser ended at, with its query.
+  public var callbackURL: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_CompleteMcpServerSignInResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -334,7 +373,7 @@ extension Inaba_V1_McpSignIn: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_McpServer: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".McpServer"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}enabled\0\u{1}command\0\u{1}args\0\u{1}env\0\u{1}url\0\u{1}headers\0\u{3}project_ids\0\u{3}created_at\0\u{3}sign_in\0\u{3}oauth_client_id\0\u{3}oauth_client_secret\0\u{3}oauth_client_secret_set\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{1}enabled\0\u{1}command\0\u{1}args\0\u{1}env\0\u{1}url\0\u{1}headers\0\u{3}project_ids\0\u{3}created_at\0\u{3}sign_in\0\u{3}oauth_client_id\0\u{3}oauth_client_secret\0\u{3}oauth_client_secret_set\0\u{3}local_sign_in\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -356,6 +395,7 @@ extension Inaba_V1_McpServer: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       case 12: try { try decoder.decodeSingularStringField(value: &self.oauthClientID) }()
       case 13: try { try decoder.decodeSingularStringField(value: &self.oauthClientSecret) }()
       case 14: try { try decoder.decodeSingularBoolField(value: &self.oauthClientSecretSet) }()
+      case 15: try { try decoder.decodeSingularBoolField(value: &self.localSignIn) }()
       default: break
       }
     }
@@ -408,6 +448,9 @@ extension Inaba_V1_McpServer: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if self.oauthClientSecretSet != false {
       try visitor.visitSingularBoolField(value: self.oauthClientSecretSet, fieldNumber: 14)
     }
+    if self.localSignIn != false {
+      try visitor.visitSingularBoolField(value: self.localSignIn, fieldNumber: 15)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -426,6 +469,7 @@ extension Inaba_V1_McpServer: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if lhs.oauthClientID != rhs.oauthClientID {return false}
     if lhs.oauthClientSecret != rhs.oauthClientSecret {return false}
     if lhs.oauthClientSecretSet != rhs.oauthClientSecretSet {return false}
+    if lhs.localSignIn != rhs.localSignIn {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -720,7 +764,7 @@ extension Inaba_V1_BeginMcpServerSignInRequest: SwiftProtobuf.Message, SwiftProt
 
 extension Inaba_V1_BeginMcpServerSignInResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BeginMcpServerSignInResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}authorization_url\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}authorization_url\0\u{3}redirect_uri\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -729,6 +773,7 @@ extension Inaba_V1_BeginMcpServerSignInResponse: SwiftProtobuf.Message, SwiftPro
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.authorizationURL) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.redirectUri) }()
       default: break
       }
     }
@@ -738,11 +783,69 @@ extension Inaba_V1_BeginMcpServerSignInResponse: SwiftProtobuf.Message, SwiftPro
     if !self.authorizationURL.isEmpty {
       try visitor.visitSingularStringField(value: self.authorizationURL, fieldNumber: 1)
     }
+    if !self.redirectUri.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectUri, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_BeginMcpServerSignInResponse, rhs: Inaba_V1_BeginMcpServerSignInResponse) -> Bool {
     if lhs.authorizationURL != rhs.authorizationURL {return false}
+    if lhs.redirectUri != rhs.redirectUri {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_CompleteMcpServerSignInRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CompleteMcpServerSignInRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}callback_url\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.callbackURL) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.callbackURL.isEmpty {
+      try visitor.visitSingularStringField(value: self.callbackURL, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_CompleteMcpServerSignInRequest, rhs: Inaba_V1_CompleteMcpServerSignInRequest) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.callbackURL != rhs.callbackURL {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_CompleteMcpServerSignInResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CompleteMcpServerSignInResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_CompleteMcpServerSignInResponse, rhs: Inaba_V1_CompleteMcpServerSignInResponse) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

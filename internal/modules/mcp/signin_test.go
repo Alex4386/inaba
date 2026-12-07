@@ -123,7 +123,7 @@ func TestHostSignsInToAnMCPServerForItsAgents(t *testing.T) {
 	}
 	t.Cleanup(s.stopProxy)
 	address := f.mcp.URL + "/mcp"
-	m, err := s.CreateMcpServer(ctx, &inabav1.McpServer{Name: "docs", Enabled: true, Url: address})
+	m, err := s.CreateMcpServer(ctx, &inabav1.McpServer{Name: "docs", Enabled: true, Url: address, LocalSignIn: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,40 +141,43 @@ func TestHostSignsInToAnMCPServerForItsAgents(t *testing.T) {
 		}
 	}
 
-	redirect := "https://inaba.example/oauth/mcp/h1/callback"
-	if _, err := s.BeginMcpServerSignIn(context.Background(), &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: redirect}); connect.CodeOf(err) != connect.CodePermissionDenied {
+	// With local sign-in, the client's redirect is passed over for the host's loopback.
+	if _, err := s.BeginMcpServerSignIn(context.Background(), &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: "https://inaba.example/oauth/mcp/h1/callback"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("without the host settings permission: %v", err)
 	}
-	if _, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: "javascript:x"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("a redirect that is not http: %v", err)
-	}
-	begun, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: redirect})
+	begun, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: "https://inaba.example/oauth/mcp/h1/callback"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u, _ := url.Parse(begun.AuthorizationUrl)
 	q := u.Query()
-	if !strings.HasPrefix(begun.AuthorizationUrl, f.as.URL+"/authorize?") || q.Get("client_id") != "registered" || q.Get("redirect_uri") != redirect ||
-		q.Get("resource") != address || q.Get("code_challenge_method") != "S256" || q.Get("state") == "" {
-		t.Fatalf("authorization URL %s", begun.AuthorizationUrl)
+	redirect := q.Get("redirect_uri")
+	if !strings.HasPrefix(begun.AuthorizationUrl, f.as.URL+"/authorize?") || q.Get("client_id") != "registered" || !strings.HasPrefix(redirect, "http://127.0.0.1:") ||
+		!strings.HasSuffix(redirect, callbackPath) || begun.RedirectUri != redirect || q.Get("resource") != address || q.Get("code_challenge_method") != "S256" || q.Get("state") == "" {
+		t.Fatalf("authorization URL %s, redirect %s", begun.AuthorizationUrl, begun.RedirectUri)
 	}
 
-	callback := func(query string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		s.serveCallback(w, httptest.NewRequest("GET", callbackPath+"?"+query, nil))
-		return w
+	// A browser on the host comes back on loopback.
+	callback := func(query string) (int, string) {
+		res, err := http.Get(redirect + "?" + query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(body)
 	}
-	if w := callback("state=forged&code=c"); w.Code != http.StatusBadRequest {
-		t.Fatalf("an unknown state: %d", w.Code)
+	if code, _ := callback("state=forged&code=c"); code != http.StatusBadRequest {
+		t.Fatalf("an unknown state: %d", code)
 	}
-	if w := callback("state=" + q.Get("state") + "&code=c"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Signed in to docs") {
-		t.Fatalf("callback: %d %s", w.Code, w.Body)
+	if code, body := callback("state=" + q.Get("state") + "&code=c"); code != http.StatusOK || !strings.Contains(body, "Signed in to docs") {
+		t.Fatalf("callback: %d %s", code, body)
 	}
-	if f.tokens[0].Get("code") != "c" || f.tokens[0].Get("code_verifier") == "" || f.tokens[0].Get("resource") != address {
+	if f.tokens[0].Get("code") != "c" || f.tokens[0].Get("code_verifier") == "" || f.tokens[0].Get("resource") != address || f.tokens[0].Get("redirect_uri") != redirect {
 		t.Fatalf("code exchanged with %v", f.tokens[0])
 	}
-	if w := callback("state=" + q.Get("state") + "&code=c"); w.Code != http.StatusBadRequest {
-		t.Fatalf("a state used twice: %d", w.Code)
+	if code, _ := callback("state=" + q.Get("state") + "&code=c"); code != http.StatusBadRequest {
+		t.Fatalf("a state used twice: %d", code)
 	}
 	res, _ := s.ListMcpServers(ctx, &inabav1.ListMcpServersRequest{})
 	if listed, _ := protojson.Marshal(res); res.Servers[0].SignIn != inabav1.McpSignIn_MCP_SIGN_IN_SIGNED_IN || strings.Contains(string(listed), `"a1"`) {
@@ -273,6 +276,10 @@ func TestSignInForAnOldAddressIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.startProxy(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stopProxy)
 	m, err := s.CreateMcpServer(ctx, &inabav1.McpServer{Name: "docs", Enabled: true, Url: f.mcp.URL + "/mcp"})
 	if err != nil {
 		t.Fatal(err)
@@ -297,5 +304,97 @@ func TestSignInForAnOldAddressIsNotKept(t *testing.T) {
 	s.mu.Unlock()
 	if kept != nil {
 		t.Fatal("a token for the old address was kept for the new one")
+	}
+}
+
+// A browser that is not on the host cannot load its loopback: the person pastes the address it ended at.
+func TestSignInCompletesWithThePastedAddress(t *testing.T) {
+	ctx := rpc.Trusted(context.Background())
+	f := newOAuthFakes(t)
+	s, err := newService(module.Store{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.startProxy(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stopProxy)
+	m, err := s.CreateMcpServer(ctx, &inabav1.McpServer{Name: "docs", Enabled: true, Url: f.mcp.URL + "/mcp", LocalSignIn: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(begun.AuthorizationUrl)
+	ended := begun.RedirectUri + "?code=c&state=" + u.Query().Get("state")
+	complete := func(ctx context.Context, id, address string) error {
+		_, err := s.CompleteMcpServerSignIn(ctx, &inabav1.CompleteMcpServerSignInRequest{Id: id, CallbackUrl: address})
+		return err
+	}
+	for _, c := range []struct {
+		ctx         context.Context
+		id, address string
+		code        connect.Code
+	}{
+		{context.Background(), m.Id, ended, connect.CodePermissionDenied},
+		{ctx, m.Id, "not an address", connect.CodeInvalidArgument},
+		{ctx, m.Id, begun.RedirectUri + "?code=c&state=forged", connect.CodeNotFound},
+		{ctx, "other", ended, connect.CodeNotFound},
+		{ctx, "", ended, connect.CodeInvalidArgument},
+	} {
+		if err := complete(c.ctx, c.id, c.address); connect.CodeOf(err) != c.code {
+			t.Fatalf("%s for %s: %v", c.address, c.id, err)
+		}
+	}
+	if err := complete(ctx, m.Id, "  "+ended+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if s.servers[m.Id].SignIn != inabav1.McpSignIn_MCP_SIGN_IN_SIGNED_IN || f.tokens[0].Get("code") != "c" {
+		t.Fatalf("after pasting: %v, %v", s.servers[m.Id].SignIn, f.tokens)
+	}
+	if err := complete(ctx, m.Id, ended); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("pasted twice: %v", err)
+	}
+}
+
+// Without local sign-in, and always with a client id (registered with it), a sign-in comes back to
+// the client's redirect, through inaba-server.
+func TestSignInComesBackToTheClientsRedirectUnlessLocal(t *testing.T) {
+	ctx := rpc.Trusted(context.Background())
+	f := newOAuthFakes(t)
+	s, err := newService(module.Store{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.startProxy(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stopProxy)
+	redirect := "https://inaba.example/oauth/mcp/h1/callback"
+	for _, c := range []struct {
+		name, clientID, wantClient string
+		local                      bool
+	}{
+		{"registers", "", "registered", false},
+		{"preregistered", "mine", "mine", true},
+	} {
+		m, err := s.CreateMcpServer(ctx, &inabav1.McpServer{Name: c.name, Url: f.mcp.URL + "/mcp", OauthClientId: c.clientID, LocalSignIn: c.local})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bad := range []string{"", "javascript:x"} {
+			if _, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: bad}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("%s: a redirect %q: %v", c.name, bad, err)
+			}
+		}
+		begun, err := s.BeginMcpServerSignIn(ctx, &inabav1.BeginMcpServerSignInRequest{Id: m.Id, RedirectUri: redirect})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u, _ := url.Parse(begun.AuthorizationUrl); u.Query().Get("redirect_uri") != redirect || u.Query().Get("client_id") != c.wantClient || begun.RedirectUri != redirect {
+			t.Fatalf("%s: authorization URL %s, redirect %s", c.name, begun.AuthorizationUrl, begun.RedirectUri)
+		}
 	}
 }

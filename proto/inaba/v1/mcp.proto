@@ -40,11 +40,24 @@ service McpService {
   }
   // Starts signing the host in to an address server that asks for it (OAuth, as the MCP
   // authorization spec has it), for every thread on the host. Open the authorization URL it
-  // answers in a browser; the person signs in there, and the browser comes back to the
-  // redirect URI, which inaba-server passes to the host. The URL works once, for ten minutes.
+  // answers in a browser; the person signs in there, and the browser comes back to the redirect
+  // URI it answers. That is the request's redirect URI, which inaba-server passes to the host;
+  // for a server with local_sign_in and no client id, the host's own loopback instead, as servers
+  // such as Atlassian's take no other: a browser on the host completes the sign-in there, one
+  // elsewhere cannot load it and the person pastes the address it ended at into
+  // CompleteMcpServerSignIn. The URL works once, for ten minutes.
   rpc BeginMcpServerSignIn(BeginMcpServerSignInRequest) returns (BeginMcpServerSignInResponse) {
     option (google.api.http) = {
       post: "/v1/mcp-servers/{id}/sign-in"
+      body: "*"
+    };
+  }
+  // Completes a sign-in BeginMcpServerSignIn started with the address the browser ended at, the
+  // host's loopback with the code and state, for a browser that is not on the host. Answers once
+  // the host has signed in, or with why it could not.
+  rpc CompleteMcpServerSignIn(CompleteMcpServerSignInRequest) returns (CompleteMcpServerSignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/mcp-servers/{id}/sign-in/callback"
       body: "*"
     };
   }
@@ -91,6 +104,12 @@ message McpServer {
   string oauth_client_secret = 13;
   // Set by the host: whether it has an oauth_client_secret.
   bool oauth_client_secret_set = 14;
+  // Sign in through the host's own loopback (http://127.0.0.1:<port>/oauth/mcp/callback), in a browser on the host,
+  // rather than through inaba-server's address: for a server whose authorization server allows only localhost
+  // redirects, as Atlassian's does unless its admin lists inaba's domain. A browser elsewhere ends on a page that
+  // does not load, whose address is pasted to finish (CompleteMcpServerSignIn). Ignored with an oauth_client_id,
+  // whose registered redirect is used.
+  bool local_sign_in = 15;
 }
 
 enum McpSignIn {
@@ -143,13 +162,25 @@ message ImportableMcpServer {
 message BeginMcpServerSignInRequest {
   string id = 1;
   // Where the authorization server sends the browser back: inaba-server's
-  // /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or https.
+  // /oauth/mcp/{host_id}/callback, at the address the client reaches inaba-server at. http or
+  // https. Unused for a server with local_sign_in and no client id, which comes back to the
+  // host's loopback.
   string redirect_uri = 2;
 }
 message BeginMcpServerSignInResponse {
   // To open in a browser.
   string authorization_url = 1;
+  // Where the browser comes back to. When it is the host's loopback (http://127.0.0.1:…), a
+  // browser that is not on the host cannot load it: ask the person for the address it ended at,
+  // for CompleteMcpServerSignIn. Unset from hosts before it, which use the request's.
+  string redirect_uri = 2;
 }
+message CompleteMcpServerSignInRequest {
+  string id = 1;
+  // The whole address the browser ended at, with its query.
+  string callback_url = 2;
+}
+message CompleteMcpServerSignInResponse {}
 message SignOutMcpServerRequest {
   string id = 1;
 }

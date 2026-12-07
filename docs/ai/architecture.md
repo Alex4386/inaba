@@ -27,8 +27,13 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   notifications); the mcp module adds `inaba-mcp` (list, add, sign in to the host's MCP servers)
   while its "Allow Agents to Set Up MCP Servers" setting is on, and acts only for a thread whose
   latest message came from someone holding host-settings (`Threads.AskerMay`). Its sign-in opens in
-  the thread's browser and comes back to `/oauth/mcp/{host_id}/callback` on the server the host
-  signed in to (`module.Server`). A session takes up MCP servers when it opens;
+  the thread's browser. A sign-in comes back to `/oauth/mcp/{host_id}/callback` on the server the
+  host signed in to (`module.Server`), which passes it to the host and finishes from any browser.
+  A server with Use Local Sign-In (`local_sign_in`) and no client id comes back to the host's own
+  loopback instead (`/oauth/mcp/callback` on the mcp module's proxy listener), for servers such as
+  Atlassian's that allow only localhost redirects to a client that registers itself; a browser not
+  on the host cannot load it, and the person pastes the address it ended at
+  (`CompleteMcpServerSignIn`). A session takes up MCP servers when it opens;
   `Threads.ReloadTools` starts it again on its conversation after the running turn.
 - **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
   (`gen/`, `web/src/gen`, `apps/apple/InabaKit/Sources/*/Generated`, OpenAPI) comes from `make gen`.
