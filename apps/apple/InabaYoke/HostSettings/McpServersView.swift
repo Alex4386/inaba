@@ -14,9 +14,18 @@ struct McpServersView: View {
     @State private var deleting: Inaba_V1_McpServer?
     @State private var importing = false
     @State private var problem: String?
+    /// nil on a host from before the setting, which then shows none.
+    @State private var settings: Inaba_V1_McpSettings?
 
     var body: some View {
         List {
+            if let settings {
+                Section {
+                    Toggle("Allow Agents to Set Up MCP Servers", isOn: Binding(get: { settings.agentsSetUp }, set: { on in Task { await allowAgents(on) } }))
+                } footer: {
+                    Text("Agents can add MCP servers to this host and open their sign-in in the thread's browser, when someone who can change this host's settings asks them to.")
+                }
+            }
             Section {
                 ForEach(servers ?? [], id: \.id) { m in
                     HStack(spacing: 12) {
@@ -49,7 +58,8 @@ struct McpServersView: View {
             }
         }
         .overlay {
-            if servers?.isEmpty == true {
+            // It covers the whole list, so not over the setting's switch: then the toolbar's button adds the first one.
+            if servers?.isEmpty == true && settings == nil {
                 ContentUnavailableView {
                     Label("No MCP Servers", systemImage: "server.rack")
                 } actions: {
@@ -155,6 +165,19 @@ struct McpServersView: View {
         case .failure(let e): error = Problem.describe(e)
         }
         if let r = try? await h.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value() { projects = r.projects }
+        settings = try? await h.mcp.getMcpSettings(request: Inaba_V1_GetMcpSettingsRequest()).value()
+    }
+
+    private func allowAgents(_ on: Bool) async {
+        guard let inaba = session.inaba, var next = settings else { return }
+        next.agentsSetUp = on
+        settings = next
+        do {
+            settings = try await inaba.host(host.id).mcp.saveMcpSettings(request: next).value()
+        } catch {
+            problem = Problem.describe(error)
+            await load()
+        }
     }
 
     /// Saves a server, new or changed; throws so the editor stays open on a failure.

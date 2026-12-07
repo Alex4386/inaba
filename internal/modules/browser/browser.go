@@ -228,6 +228,10 @@ func (s *service) contribution() module.Contribution {
 		Services:     func(server *connect.Server) { inabav1connect.RegisterBrowserServiceHandler(server, s) },
 		MCPServers:   s.mcpFor,
 		Instructions: instructionsFor,
+		OpenPage: func(ctx context.Context, threadID, url string) error {
+			_, err := s.Navigate(rpc.Trusted(ctx), &inabav1.NavigateRequest{ThreadId: threadID, Url: url, NewPage: true})
+			return err
+		},
 	}
 }
 

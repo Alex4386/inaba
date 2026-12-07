@@ -46,6 +46,14 @@ public protocol Inaba_V1_McpServiceClientInterface: Sendable {
     /// Forgets the host's sign-in to the server; its client id stays.
     @available(iOS 13, *)
     func `signOutMcpServer`(request: Inaba_V1_SignOutMcpServerRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_SignOutMcpServerResponse>
+
+    /// The module's settings. Needs the hosts permission.
+    @available(iOS 13, *)
+    func `getMcpSettings`(request: Inaba_V1_GetMcpSettingsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_McpSettings>
+
+    /// Replaces the module's settings. Needs the hosts permission.
+    @available(iOS 13, *)
+    func `saveMcpSettings`(request: Inaba_V1_McpSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_McpSettings>
 }
 
 /// Concrete implementation of `Inaba_V1_McpServiceClientInterface`.
@@ -91,6 +99,16 @@ public final class Inaba_V1_McpServiceClient: Inaba_V1_McpServiceClientInterface
         return await self.client.unary(path: "/inaba.v1.McpService/SignOutMcpServer", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `getMcpSettings`(request: Inaba_V1_GetMcpSettingsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_McpSettings> {
+        return await self.client.unary(path: "/inaba.v1.McpService/GetMcpSettings", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `saveMcpSettings`(request: Inaba_V1_McpSettings, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_McpSettings> {
+        return await self.client.unary(path: "/inaba.v1.McpService/SaveMcpSettings", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listMcpServers = Connect.MethodSpec(name: "ListMcpServers", service: "inaba.v1.McpService", type: .unary)
@@ -100,6 +118,8 @@ public final class Inaba_V1_McpServiceClient: Inaba_V1_McpServiceClientInterface
             public static let listImportableMcpServers = Connect.MethodSpec(name: "ListImportableMcpServers", service: "inaba.v1.McpService", type: .unary)
             public static let beginMcpServerSignIn = Connect.MethodSpec(name: "BeginMcpServerSignIn", service: "inaba.v1.McpService", type: .unary)
             public static let signOutMcpServer = Connect.MethodSpec(name: "SignOutMcpServer", service: "inaba.v1.McpService", type: .unary)
+            public static let getMcpSettings = Connect.MethodSpec(name: "GetMcpSettings", service: "inaba.v1.McpService", type: .unary)
+            public static let saveMcpSettings = Connect.MethodSpec(name: "SaveMcpSettings", service: "inaba.v1.McpService", type: .unary)
         }
     }
 }

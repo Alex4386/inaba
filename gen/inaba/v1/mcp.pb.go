@@ -759,6 +759,89 @@ func (*SignOutMcpServerResponse) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{11}
 }
 
+type GetMcpSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMcpSettingsRequest) Reset() {
+	*x = GetMcpSettingsRequest{}
+	mi := &file_inaba_v1_mcp_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMcpSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMcpSettingsRequest) ProtoMessage() {}
+
+func (x *GetMcpSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_mcp_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMcpSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetMcpSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{12}
+}
+
+type McpSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Gives the threads' agents tools to list the host's MCP servers, add one at an address and start
+	// the host's sign-in to it in the thread's browser. They act only for a thread whose latest message
+	// came from someone who may change the host's settings. Off unless turned on.
+	AgentsSetUp   bool `protobuf:"varint,1,opt,name=agents_set_up,json=agentsSetUp,proto3" json:"agents_set_up,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpSettings) Reset() {
+	*x = McpSettings{}
+	mi := &file_inaba_v1_mcp_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpSettings) ProtoMessage() {}
+
+func (x *McpSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_mcp_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpSettings.ProtoReflect.Descriptor instead.
+func (*McpSettings) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_mcp_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *McpSettings) GetAgentsSetUp() bool {
+	if x != nil {
+		return x.AgentsSetUp
+	}
+	return false
+}
+
 var File_inaba_v1_mcp_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_mcp_proto_rawDesc = "" +
@@ -811,13 +894,16 @@ const file_inaba_v1_mcp_proto_rawDesc = "" +
 	"\x11authorization_url\x18\x01 \x01(\tR\x10authorizationUrl\")\n" +
 	"\x17SignOutMcpServerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
-	"\x18SignOutMcpServerResponse*\x94\x01\n" +
+	"\x18SignOutMcpServerResponse\"\x17\n" +
+	"\x15GetMcpSettingsRequest\"1\n" +
+	"\vMcpSettings\x12\"\n" +
+	"\ragents_set_up\x18\x01 \x01(\bR\vagentsSetUp*\x94\x01\n" +
 	"\tMcpSignIn\x12\x1b\n" +
 	"\x17MCP_SIGN_IN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MCP_SIGN_IN_NOT_NEEDED\x10\x01\x12\x1a\n" +
 	"\x16MCP_SIGN_IN_SIGNED_OUT\x10\x02\x12\x19\n" +
 	"\x15MCP_SIGN_IN_SIGNED_IN\x10\x03\x12\x17\n" +
-	"\x13MCP_SIGN_IN_EXPIRED\x10\x042\xd1\x06\n" +
+	"\x13MCP_SIGN_IN_EXPIRED\x10\x042\x93\b\n" +
 	"\n" +
 	"McpService\x12l\n" +
 	"\x0eListMcpServers\x12\x1f.inaba.v1.ListMcpServersRequest\x1a .inaba.v1.ListMcpServersResponse\"\x17\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/mcp-servers\x12W\n" +
@@ -826,7 +912,9 @@ const file_inaba_v1_mcp_proto_rawDesc = "" +
 	"\x0fDeleteMcpServer\x12 .inaba.v1.DeleteMcpServerRequest\x1a!.inaba.v1.DeleteMcpServerResponse\"\x1c\x82\xd3\xe4\x93\x02\x16*\x14/v1/mcp-servers/{id}\x12\x95\x01\n" +
 	"\x18ListImportableMcpServers\x12).inaba.v1.ListImportableMcpServersRequest\x1a*.inaba.v1.ListImportableMcpServersResponse\"\"\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/mcp-servers/importable\x12\x8e\x01\n" +
 	"\x14BeginMcpServerSignIn\x12%.inaba.v1.BeginMcpServerSignInRequest\x1a&.inaba.v1.BeginMcpServerSignInResponse\"'\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/mcp-servers/{id}/sign-in\x12\x7f\n" +
-	"\x10SignOutMcpServer\x12!.inaba.v1.SignOutMcpServerRequest\x1a\".inaba.v1.SignOutMcpServerResponse\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/mcp-servers/{id}/sign-inB\x89\x01\n" +
+	"\x10SignOutMcpServer\x12!.inaba.v1.SignOutMcpServerRequest\x1a\".inaba.v1.SignOutMcpServerResponse\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/mcp-servers/{id}/sign-in\x12b\n" +
+	"\x0eGetMcpSettings\x12\x1f.inaba.v1.GetMcpSettingsRequest\x1a\x15.inaba.v1.McpSettings\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/mcp/settings\x12\\\n" +
+	"\x0fSaveMcpSettings\x12\x15.inaba.v1.McpSettings\x1a\x15.inaba.v1.McpSettings\"\x1b\x82\xd3\xe4\x93\x02\x15:\x01*\x1a\x10/v1/mcp/settingsB\x89\x01\n" +
 	"\fcom.inaba.v1B\bMcpProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
 var (
@@ -842,7 +930,7 @@ func file_inaba_v1_mcp_proto_rawDescGZIP() []byte {
 }
 
 var file_inaba_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_inaba_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_inaba_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_inaba_v1_mcp_proto_goTypes = []any{
 	(McpSignIn)(0),                           // 0: inaba.v1.McpSignIn
 	(*McpServer)(nil),                        // 1: inaba.v1.McpServer
@@ -857,14 +945,16 @@ var file_inaba_v1_mcp_proto_goTypes = []any{
 	(*BeginMcpServerSignInResponse)(nil),     // 10: inaba.v1.BeginMcpServerSignInResponse
 	(*SignOutMcpServerRequest)(nil),          // 11: inaba.v1.SignOutMcpServerRequest
 	(*SignOutMcpServerResponse)(nil),         // 12: inaba.v1.SignOutMcpServerResponse
-	nil,                                      // 13: inaba.v1.McpServer.EnvEntry
-	nil,                                      // 14: inaba.v1.McpServer.HeadersEntry
-	(*timestamppb.Timestamp)(nil),            // 15: google.protobuf.Timestamp
+	(*GetMcpSettingsRequest)(nil),            // 13: inaba.v1.GetMcpSettingsRequest
+	(*McpSettings)(nil),                      // 14: inaba.v1.McpSettings
+	nil,                                      // 15: inaba.v1.McpServer.EnvEntry
+	nil,                                      // 16: inaba.v1.McpServer.HeadersEntry
+	(*timestamppb.Timestamp)(nil),            // 17: google.protobuf.Timestamp
 }
 var file_inaba_v1_mcp_proto_depIdxs = []int32{
-	13, // 0: inaba.v1.McpServer.env:type_name -> inaba.v1.McpServer.EnvEntry
-	14, // 1: inaba.v1.McpServer.headers:type_name -> inaba.v1.McpServer.HeadersEntry
-	15, // 2: inaba.v1.McpServer.created_at:type_name -> google.protobuf.Timestamp
+	15, // 0: inaba.v1.McpServer.env:type_name -> inaba.v1.McpServer.EnvEntry
+	16, // 1: inaba.v1.McpServer.headers:type_name -> inaba.v1.McpServer.HeadersEntry
+	17, // 2: inaba.v1.McpServer.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: inaba.v1.McpServer.sign_in:type_name -> inaba.v1.McpSignIn
 	1,  // 4: inaba.v1.ListMcpServersResponse.servers:type_name -> inaba.v1.McpServer
 	8,  // 5: inaba.v1.ListImportableMcpServersResponse.servers:type_name -> inaba.v1.ImportableMcpServer
@@ -876,15 +966,19 @@ var file_inaba_v1_mcp_proto_depIdxs = []int32{
 	6,  // 11: inaba.v1.McpService.ListImportableMcpServers:input_type -> inaba.v1.ListImportableMcpServersRequest
 	9,  // 12: inaba.v1.McpService.BeginMcpServerSignIn:input_type -> inaba.v1.BeginMcpServerSignInRequest
 	11, // 13: inaba.v1.McpService.SignOutMcpServer:input_type -> inaba.v1.SignOutMcpServerRequest
-	3,  // 14: inaba.v1.McpService.ListMcpServers:output_type -> inaba.v1.ListMcpServersResponse
-	1,  // 15: inaba.v1.McpService.CreateMcpServer:output_type -> inaba.v1.McpServer
-	1,  // 16: inaba.v1.McpService.UpdateMcpServer:output_type -> inaba.v1.McpServer
-	5,  // 17: inaba.v1.McpService.DeleteMcpServer:output_type -> inaba.v1.DeleteMcpServerResponse
-	7,  // 18: inaba.v1.McpService.ListImportableMcpServers:output_type -> inaba.v1.ListImportableMcpServersResponse
-	10, // 19: inaba.v1.McpService.BeginMcpServerSignIn:output_type -> inaba.v1.BeginMcpServerSignInResponse
-	12, // 20: inaba.v1.McpService.SignOutMcpServer:output_type -> inaba.v1.SignOutMcpServerResponse
-	14, // [14:21] is the sub-list for method output_type
-	7,  // [7:14] is the sub-list for method input_type
+	13, // 14: inaba.v1.McpService.GetMcpSettings:input_type -> inaba.v1.GetMcpSettingsRequest
+	14, // 15: inaba.v1.McpService.SaveMcpSettings:input_type -> inaba.v1.McpSettings
+	3,  // 16: inaba.v1.McpService.ListMcpServers:output_type -> inaba.v1.ListMcpServersResponse
+	1,  // 17: inaba.v1.McpService.CreateMcpServer:output_type -> inaba.v1.McpServer
+	1,  // 18: inaba.v1.McpService.UpdateMcpServer:output_type -> inaba.v1.McpServer
+	5,  // 19: inaba.v1.McpService.DeleteMcpServer:output_type -> inaba.v1.DeleteMcpServerResponse
+	7,  // 20: inaba.v1.McpService.ListImportableMcpServers:output_type -> inaba.v1.ListImportableMcpServersResponse
+	10, // 21: inaba.v1.McpService.BeginMcpServerSignIn:output_type -> inaba.v1.BeginMcpServerSignInResponse
+	12, // 22: inaba.v1.McpService.SignOutMcpServer:output_type -> inaba.v1.SignOutMcpServerResponse
+	14, // 23: inaba.v1.McpService.GetMcpSettings:output_type -> inaba.v1.McpSettings
+	14, // 24: inaba.v1.McpService.SaveMcpSettings:output_type -> inaba.v1.McpSettings
+	16, // [16:25] is the sub-list for method output_type
+	7,  // [7:16] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -901,7 +995,7 @@ func file_inaba_v1_mcp_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_mcp_proto_rawDesc), len(file_inaba_v1_mcp_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

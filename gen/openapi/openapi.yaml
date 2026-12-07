@@ -1854,6 +1854,63 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/mcp/settings:
+        get:
+            tags:
+                - McpService
+            description: The module's settings. Needs the hosts permission.
+            operationId: McpService_GetMcpSettings
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+        put:
+            tags:
+                - McpService
+            description: Replaces the module's settings. Needs the hosts permission.
+            operationId: McpService_SaveMcpSettings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/McpSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/me:
         patch:
             tags:
@@ -8148,6 +8205,15 @@ components:
             description: |-
                 An MCP server: a command the agent starts, or an address it reaches over
                  Streamable HTTP. Exactly one of command and url is set.
+        McpSettings:
+            type: object
+            properties:
+                agents_set_up:
+                    type: boolean
+                    description: |-
+                        Gives the threads' agents tools to list the host's MCP servers, add one at an address and start
+                         the host's sign-in to it in the thread's browser. They act only for a thread whose latest message
+                         came from someone who may change the host's settings. Off unless turned on.
         ModeChanged:
             type: object
             properties:

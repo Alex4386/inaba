@@ -613,6 +613,8 @@ export const zhHant: Record<MessageKey, string> = {
   "mcp.clientIdHelp": "僅在伺服器無法自行註冊 inaba、登入時要求填寫時使用。此主機上的所有對話共用同一個登入。",
   "mcp.clientSecret": "OAuth 用戶端密鑰",
   "mcp.clientSecretSet": "已儲存密鑰。留空則保持不變。",
+  "mcp.agentsSetUp": "允許代理程式設定 MCP 伺服器",
+  "mcp.agentsSetUpHelp": "當能變更這台主機設定的人提出要求時，代理程式可以為這台主機新增 MCP 伺服器，並在對話的瀏覽器中開啟其登入頁面。",
   "modules.title": "模組",
   "modules.description": "主機的選用功能。關閉後會隱藏並停止其執行的工作；資料會保留，以便再次開啟。不會影響對話。",
   "modules.none": "這台主機沒有選用功能。",

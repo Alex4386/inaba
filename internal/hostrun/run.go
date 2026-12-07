@@ -29,6 +29,7 @@ import (
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/tunnel"
+	"github.com/Alex4386/inaba/pkg/module"
 )
 
 // ErrRestart is what Run returns once the host has stopped because a restart was asked
@@ -88,6 +89,7 @@ func Run(ctx context.Context, o Options) error {
 	serverURL := o.Server
 	// A static token connects as it is; otherwise the sign-in from `inaba login` buys access tokens.
 	var tokens tokenSource = staticToken(o.Token)
+	var hostID string
 	if o.Token == "" && (serverURL != "" || o.Listen == "") {
 		creds, err := LoadCredentials(o.DataPath)
 		if errors.Is(err, os.ErrNotExist) {
@@ -98,6 +100,7 @@ func Run(ctx context.Context, o Options) error {
 		}
 		serverURL = cmp.Or(serverURL, creds.Server)
 		tokens = &accessTokens{creds: creds}
+		hostID = creds.HostID
 	}
 	// First, before the database or any module is touched: a second host on the same data
 	// would otherwise start modules that clear what the running one's are using. The lock is
@@ -135,6 +138,10 @@ func Run(ctx context.Context, o Options) error {
 	}
 	if err := h.AddService(func(s *connect.Server) { inabav1connect.RegisterProviderConfigServiceHandler(s, providers) }); err != nil {
 		return err
+	}
+	// A host on a static token does not know its id at the server.
+	if serverURL != "" && hostID != "" {
+		h.SetServer(module.Server{URL: strings.TrimSuffix(serverURL, "/"), HostID: hostID})
 	}
 	mods, err := modules.Start(h, modules.Builtin)
 	if err != nil {

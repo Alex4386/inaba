@@ -613,6 +613,8 @@ export const ja: Record<MessageKey, string> = {
   "mcp.clientIdHelp": "サーバがinabaを自動で登録できず、サインイン時に求められる場合のみ入力します。このホストのすべてのスレッドが同じサインインを使います。",
   "mcp.clientSecret": "OAuthクライアントシークレット",
   "mcp.clientSecretSet": "シークレットは保存済みです。空のままにすると変更されません。",
+  "mcp.agentsSetUp": "エージェントに MCP サーバの設定を許可",
+  "mcp.agentsSetUpHelp": "このホストの設定を変更できる人が頼むと、エージェントがこのホストに MCP サーバを追加し、スレッドのブラウザでサインインページを開きます。",
   "modules.title": "モジュール",
   "modules.description": "ホストのオプション機能です。オフにすると非表示になり、実行中のものも止まります。データは再びオンにするときのために残ります。スレッドには影響しません。",
   "modules.none": "このホストにオプション機能はありません。",

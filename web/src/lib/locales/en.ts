@@ -615,6 +615,8 @@ export const en = {
   "mcp.clientIdHelp": "Only for a server that cannot register inaba by itself, when signing in asks for one. Every thread on this host uses the one sign-in.",
   "mcp.clientSecret": "OAuth client secret",
   "mcp.clientSecretSet": "A secret is stored. Leave it empty to keep it.",
+  "mcp.agentsSetUp": "Allow Agents to Set Up MCP Servers",
+  "mcp.agentsSetUpHelp": "Agents can add MCP servers to this host and open their sign-in in the thread's browser, when someone who can change this host's settings asks them to.",
   "modules.title": "Modules",
   "modules.description": "Optional parts of a host. Turning one off hides it and stops what it runs; its data stays for when it is turned on again. Threads are not touched.",
   "modules.none": "This host has no optional parts.",

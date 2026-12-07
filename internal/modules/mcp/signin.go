@@ -169,26 +169,36 @@ func (s *service) BeginMcpServerSignIn(ctx context.Context, req *inabav1.BeginMc
 	if err := rpc.May(ctx, rpc.PermHostSettings); err != nil {
 		return nil, err
 	}
-	if u, err := url.Parse(req.RedirectUri); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "the redirect URI must be http or https")
+	u, _, err := s.beginSignIn(ctx, req.Id, req.RedirectUri)
+	if err != nil {
+		return nil, err
+	}
+	return &inabav1.BeginMcpServerSignInResponse{AuthorizationUrl: u}, nil
+}
+
+// beginSignIn starts signing in to the server, and answers the authorization URL to open, and what
+// the sign-in ends with once the browser comes back or it runs out (signInTimeout).
+func (s *service) beginSignIn(ctx context.Context, id, redirectURI string) (authorizationURL string, ended <-chan error, err error) {
+	if u, err := url.Parse(redirectURI); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, "the redirect URI must be http or https")
 	}
 	s.mu.Lock()
-	m := s.servers[req.Id]
+	m := s.servers[id]
 	if m != nil {
 		m = cloneServer(m)
 	}
 	s.mu.Unlock()
 	if m == nil {
-		return nil, connect.NewError(connect.CodeNotFound, "no MCP server "+req.Id)
+		return "", nil, connect.NewError(connect.CodeNotFound, "no MCP server "+id)
 	}
 	if m.Url == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "only an MCP server at an address signs in")
+		return "", nil, connect.NewError(connect.CodeFailedPrecondition, "only an MCP server at an address signs in")
 	}
 	askCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	first, res, err := ask(askCtx, m.Url, m.Headers)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, "could not reach "+m.Name+": "+err.Error())
+		return "", nil, connect.NewError(connect.CodeUnavailable, "could not reach "+m.Name+": "+err.Error())
 	}
 	if res.StatusCode != http.StatusUnauthorized {
 		_ = res.Body.Close()
@@ -197,18 +207,18 @@ func (s *service) BeginMcpServerSignIn(ctx context.Context, req *inabav1.BeginMc
 			s.setSignIn(m.Id, inabav1.McpSignIn_MCP_SIGN_IN_NOT_NEEDED)
 		}
 		s.mu.Unlock()
-		return nil, connect.NewError(connect.CodeFailedPrecondition, m.Name+" does not ask for a sign-in")
+		return "", nil, connect.NewError(connect.CodeFailedPrecondition, m.Name+" does not ask for a sign-in")
 	}
 
 	p := &pending{server: m.Id, query: make(chan url.Values, 1), done: make(chan error, 1)}
 	opened := make(chan string, 1)
 	cfg := &auth.AuthorizationCodeHandlerConfig{
-		RedirectURL:           req.RedirectUri,
+		RedirectURL:           redirectURI,
 		RequestRefreshToken:   true,
 		AcceptUnadvertisedIss: true,
 		Client:                oauthClient,
 		DynamicClientRegistrationConfig: &auth.DynamicClientRegistrationConfig{Metadata: &oauthex.ClientRegistrationMetadata{
-			RedirectURIs:            []string{req.RedirectUri},
+			RedirectURIs:            []string{redirectURI},
 			ClientName:              "inaba",
 			GrantTypes:              []string{"authorization_code", "refresh_token"},
 			ResponseTypes:           []string{"code"},
@@ -260,19 +270,20 @@ func (s *service) BeginMcpServerSignIn(ctx context.Context, req *inabav1.BeginMc
 	handler, err := auth.NewAuthorizationCodeHandler(cfg)
 	if err != nil {
 		_ = res.Body.Close()
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		return "", nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
-	failed := make(chan error, 1)
+	failed, done := make(chan error, 1), make(chan error, 1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), signInTimeout)
 		defer cancel()
 		err := handler.Authorize(ctx, first, res)
 		p.done <- err
 		failed <- err
+		done <- err
 	}()
 	select {
 	case u := <-opened:
-		return &inabav1.BeginMcpServerSignInResponse{AuthorizationUrl: u}, nil
+		return u, done, nil
 	case err := <-failed:
 		if err == nil {
 			err = errors.New("the server did not say how to sign in")
@@ -281,10 +292,10 @@ func (s *service) BeginMcpServerSignIn(ctx context.Context, req *inabav1.BeginMc
 		if m.OauthClientId == "" && (strings.Contains(err.Error(), "no configured client registration methods") || strings.Contains(err.Error(), "failed to register client")) {
 			msg = m.Name + " does not register clients itself: set the OAuth client id it gave you"
 		}
-		return nil, connect.NewError(connect.CodeFailedPrecondition, msg)
+		return "", nil, connect.NewError(connect.CodeFailedPrecondition, msg)
 	case <-ctx.Done():
 		// The discovery goes on, and a link it gives is never opened.
-		return nil, connect.NewError(connect.CodeDeadlineExceeded, "the server took too long to say how to sign in")
+		return "", nil, connect.NewError(connect.CodeDeadlineExceeded, "the server took too long to say how to sign in")
 	}
 }
 

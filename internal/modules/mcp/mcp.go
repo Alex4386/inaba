@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net"
@@ -23,6 +24,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -36,7 +38,10 @@ var Module = module.Module{
 	Option: fx.Options(
 		fx.Provide(newService),
 		module.Provide((*service).contribution),
-		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StartStopHook(s.startProxy, s.stopProxy)) }),
+		fx.Invoke(func(lc fx.Lifecycle, s *service, browser module.Browser, server module.Server) {
+			s.browser, s.server = browser, server
+			lc.Append(fx.StartStopHook(s.start, s.stop))
+		}),
 	),
 }
 
@@ -56,9 +61,15 @@ type service struct {
 	// The loopback proxy agents reach signed-in servers through, and the secret in its paths.
 	listener net.Listener
 	secret   string
+	// The module's own tools for agents (agent.go), the thread's browser to sign in in, and the
+	// inaba-server the sign-in comes back through.
+	tools   *threadmcp.Server
+	browser module.Browser
+	server  module.Server
 
-	mu      sync.Mutex
-	servers map[string]*inabav1.McpServer
+	mu       sync.Mutex
+	settings *inabav1.McpSettings
+	servers  map[string]*inabav1.McpServer
 	// signIns are the host's sign-ins, by server id.
 	signIns map[string]*signIn
 	// pending are the sign-ins waiting for the browser, by state.
@@ -70,9 +81,12 @@ type service struct {
 }
 
 func newService(store module.Store, threads module.Threads) (*service, error) {
-	s := &service{db: store.DB, threads: threads, servers: map[string]*inabav1.McpServer{}, signIns: map[string]*signIn{}, pending: map[string]*pending{}, probing: map[string]bool{}}
+	s := &service{db: store.DB, threads: threads, settings: &inabav1.McpSettings{}, servers: map[string]*inabav1.McpServer{}, signIns: map[string]*signIn{}, pending: map[string]*pending{}, probing: map[string]bool{}}
 	if s.db == nil {
 		return s, nil
+	}
+	if _, err := module.LoadSettings(s.db, settingsTable, s.settings); err != nil {
+		return nil, err
 	}
 	if err := s.db.AutoMigrate(&row{}); err != nil {
 		return nil, err
@@ -114,7 +128,27 @@ func (s *service) forThread(thread *inabav1.Thread, project *inabav1.Project) []
 		}
 		out = append(out, provider.MCPServer{Name: m.Name, Command: m.Command, Args: m.Args, Env: m.Env, URL: address, Headers: m.Headers})
 	}
-	return out
+	return append(out, s.agentTools(thread)...)
+}
+
+func (s *service) start() error {
+	if err := s.startProxy(); err != nil {
+		return err
+	}
+	tools, err := threadmcp.Serve(s.agentServer)
+	if err != nil {
+		s.stopProxy()
+		return fmt.Errorf("could not open the agents' MCP server tools: %w", err)
+	}
+	s.tools = tools
+	return nil
+}
+
+func (s *service) stop() {
+	if s.tools != nil {
+		_ = s.tools.Close()
+	}
+	s.stopProxy()
 }
 
 // sorted is the servers oldest first; the caller holds s.mu.

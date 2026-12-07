@@ -43,6 +43,10 @@ const (
 	// McpServiceSignOutMcpServerProcedure is the procedure name of the McpService's SignOutMcpServer
 	// RPC.
 	McpServiceSignOutMcpServerProcedure = "/inaba.v1.McpService/SignOutMcpServer"
+	// McpServiceGetMcpSettingsProcedure is the procedure name of the McpService's GetMcpSettings RPC.
+	McpServiceGetMcpSettingsProcedure = "/inaba.v1.McpService/GetMcpSettings"
+	// McpServiceSaveMcpSettingsProcedure is the procedure name of the McpService's SaveMcpSettings RPC.
+	McpServiceSaveMcpSettingsProcedure = "/inaba.v1.McpService/SaveMcpSettings"
 )
 
 var (
@@ -95,6 +99,20 @@ var (
 			Procedure:  McpServiceSignOutMcpServerProcedure,
 		}
 	})
+	mcpServiceGetMcpSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("GetMcpSettings"),
+			Procedure:  McpServiceGetMcpSettingsProcedure,
+		}
+	})
+	mcpServiceSaveMcpSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_mcp_proto.Services().ByName("McpService").Methods().ByName("SaveMcpSettings"),
+			Procedure:  McpServiceSaveMcpSettingsProcedure,
+		}
+	})
 )
 
 // McpServiceClient is a client for the inaba.v1.McpService service.
@@ -115,6 +133,10 @@ type McpServiceClient interface {
 	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
 	// Forgets the host's sign-in to the server; its client id stays.
 	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
+	// The module's settings. Needs the hosts permission.
+	GetMcpSettings(context.Context, *v1.GetMcpSettingsRequest) (*v1.McpSettings, error)
+	// Replaces the module's settings. Needs the hosts permission.
+	SaveMcpSettings(context.Context, *v1.McpSettings) (*v1.McpSettings, error)
 }
 
 // NewMcpServiceClient constructs a client for the inaba.v1.McpService service. Multiple service
@@ -141,6 +163,10 @@ type McpServiceHandler interface {
 	BeginMcpServerSignIn(context.Context, *v1.BeginMcpServerSignInRequest) (*v1.BeginMcpServerSignInResponse, error)
 	// Forgets the host's sign-in to the server; its client id stays.
 	SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error)
+	// The module's settings. Needs the hosts permission.
+	GetMcpSettings(context.Context, *v1.GetMcpSettingsRequest) (*v1.McpSettings, error)
+	// Replaces the module's settings. Needs the hosts permission.
+	SaveMcpSettings(context.Context, *v1.McpSettings) (*v1.McpSettings, error)
 }
 
 // RegisterMcpServiceHandler registers svc as the inaba.v1.McpService implementation on server.
@@ -154,6 +180,8 @@ func RegisterMcpServiceHandler(server *connect.Server, svc McpServiceHandler) {
 		connect.Method{Spec: mcpServiceListImportableMcpServersSpec(), Handler: adapter.listImportableMcpServers},
 		connect.Method{Spec: mcpServiceBeginMcpServerSignInSpec(), Handler: adapter.beginMcpServerSignIn},
 		connect.Method{Spec: mcpServiceSignOutMcpServerSpec(), Handler: adapter.signOutMcpServer},
+		connect.Method{Spec: mcpServiceGetMcpSettingsSpec(), Handler: adapter.getMcpSettings},
+		connect.Method{Spec: mcpServiceSaveMcpSettingsSpec(), Handler: adapter.saveMcpSettings},
 	)
 }
 
@@ -186,6 +214,14 @@ func (UnimplementedMcpServiceHandler) BeginMcpServerSignIn(context.Context, *v1.
 
 func (UnimplementedMcpServiceHandler) SignOutMcpServer(context.Context, *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.SignOutMcpServer is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) GetMcpSettings(context.Context, *v1.GetMcpSettingsRequest) (*v1.McpSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.GetMcpSettings is not implemented")
+}
+
+func (UnimplementedMcpServiceHandler) SaveMcpSettings(context.Context, *v1.McpSettings) (*v1.McpSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.McpService.SaveMcpSettings is not implemented")
 }
 
 type mcpServiceClient struct {
@@ -243,6 +279,22 @@ func (c *mcpServiceClient) BeginMcpServerSignIn(ctx context.Context, req *v1.Beg
 func (c *mcpServiceClient) SignOutMcpServer(ctx context.Context, req *v1.SignOutMcpServerRequest) (*v1.SignOutMcpServerResponse, error) {
 	var res v1.SignOutMcpServerResponse
 	if err := c.client.CallUnary(ctx, mcpServiceSignOutMcpServerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) GetMcpSettings(ctx context.Context, req *v1.GetMcpSettingsRequest) (*v1.McpSettings, error) {
+	var res v1.McpSettings
+	if err := c.client.CallUnary(ctx, mcpServiceGetMcpSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mcpServiceClient) SaveMcpSettings(ctx context.Context, req *v1.McpSettings) (*v1.McpSettings, error) {
+	var res v1.McpSettings
+	if err := c.client.CallUnary(ctx, mcpServiceSaveMcpSettingsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -328,6 +380,30 @@ func (h mcpServiceHandler) signOutMcpServer(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.SignOutMcpServer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) getMcpSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetMcpSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMcpSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mcpServiceHandler) saveMcpSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.McpSettings
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveMcpSettings(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -48,6 +48,9 @@ type Contribution struct {
 	// instructions, for the thread and its project (nil outside one); empty for nothing. It
 	// must be quick: the session waits for it.
 	Instructions func(thread *inabav1.Thread, project *inabav1.Project) string
+	// OpenPage opens url in a new page of the thread's browser, which its people see and use in inaba:
+	// the browser module's, for other modules through Browser.
+	OpenPage func(ctx context.Context, threadID, url string) error
 	// Module is the name of the module it is from, set by the host.
 	Module string
 }
@@ -76,7 +79,25 @@ type Threads interface {
 	// MayDrive fails when someone other than the caller in ctx drives the thread, for a module about to act on
 	// it for that person past the API's own check of the seat.
 	MayDrive(ctx context.Context, threadID string) error
+	// AskerMay is whether whoever sent the thread its latest message holds the permission, for a module
+	// acting on what its agent asks only for someone who may. A message a module sent (an automation's,
+	// another thread's agent's) has no one behind it and holds none; nor does a thread sent none since
+	// the host started.
+	AskerMay(threadID, permission string) bool
+	// ReloadTools starts the thread's agent again on its session once its running turn ends (at once
+	// when idle), so it takes up the MCP servers the modules give it by then; the conversation goes on.
+	ReloadTools(threadID string)
 }
+
+// Browser opens pages in a thread's browser, for modules other than the browser module; it fails
+// while that module is off.
+type Browser interface {
+	OpenPage(ctx context.Context, threadID, url string) error
+}
+
+// Server is the inaba-server the host is signed in to, as it was given, and the host's id there; empty
+// for a host that does not know them (a static token, --listen only).
+type Server struct{ URL, HostID string }
 
 // AutomationLabel marks a thread an automation started, with the automation's id; the
 // host reads it to tell automation threads apart in alerts.

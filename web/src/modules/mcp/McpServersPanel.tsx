@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Picker } from "@/components/picker";
-import { Card } from "@/components/section-dialog";
+import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,6 +19,7 @@ import { type ImportableMcpServer, type McpServer, McpServerSchema, McpService, 
 import { errorText, showError } from "@/lib/errors";
 import { cached, keep } from "@/lib/host-cache";
 import { useI18n } from "@/lib/i18n";
+import { useModuleSettings } from "@/modules/module-settings";
 
 /** "KEY=value" lines, the way env files read, to a map; and back. */
 export const parsePairs = (text: string, sep: string) =>
@@ -48,6 +49,8 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
   const [editing, setEditing] = useState<McpServer>();
   const [removing, setRemoving] = useState<McpServer>();
   const [importing, setImporting] = useState(false);
+  // null on a host from before the setting, which then shows none.
+  const { settings, saving, save: saveSettings } = useModuleSettings(link.mcp, (c) => c.getMcpSettings({}));
 
   const refresh = useCallback(() => {
     link.mcp.listMcpServers({}).then((r) => setServers(r.servers), (e) => (showError(e), setServers((s) => s ?? [])));
@@ -142,6 +145,18 @@ export function McpServersPanel({ hostId }: { hostId: string }) {
               </Button>
             </div>
           ))}
+        </Card>
+      )}
+      {settings && (
+        <Card>
+          <Row title={t("mcp.agentsSetUp")} description={t("mcp.agentsSetUpHelp")}>
+            <Switch
+              checked={settings.agentsSetUp}
+              aria-label={t("mcp.agentsSetUp")}
+              disabled={saving}
+              onCheckedChange={(agentsSetUp) => void saveSettings(link.mcp.saveMcpSettings({ ...settings, agentsSetUp }))}
+            />
+          </Row>
         </Card>
       )}
       <ImportDialog open={importing} onClose={() => setImporting(false)} client={link.mcp} have={servers ?? []} projects={projects ?? []} onDone={refresh} />

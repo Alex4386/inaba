@@ -617,6 +617,8 @@ export const ko: Record<MessageKey, string> = {
   "mcp.clientIdHelp": "서버가 inaba를 직접 등록하지 못해 로그인할 때 요구하는 경우에만 입력합니다. 이 호스트의 모든 스레드가 같은 로그인을 사용합니다.",
   "mcp.clientSecret": "OAuth 클라이언트 시크릿",
   "mcp.clientSecretSet": "시크릿이 저장되어 있습니다. 비워 두면 그대로 유지됩니다.",
+  "mcp.agentsSetUp": "에이전트가 MCP 서버를 설정하도록 허용",
+  "mcp.agentsSetUpHelp": "이 호스트의 설정을 변경할 수 있는 사람이 요청하면, 에이전트가 이 호스트에 MCP 서버를 추가하고 스레드의 브라우저에서 로그인 페이지를 엽니다.",
   "modules.title": "모듈",
   "modules.description": "호스트의 선택 기능입니다. 끄면 화면에서 숨기고 하던 일을 멈춥니다. 데이터는 다시 켤 때를 위해 남습니다. 스레드에는 영향이 없습니다.",
   "modules.none": "이 호스트에는 선택 기능이 없습니다.",

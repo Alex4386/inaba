@@ -27,6 +27,7 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
 
@@ -58,6 +59,8 @@ type Host struct {
 	// dataDir is the folder beside the database, where thread worktrees are made.
 	dataDir string
 	dbPath  string
+	// server is the inaba-server the host is signed in to (SetServer), set before modules start.
+	server module.Server
 	// offered is what each provider's agent last said a thread can be set to.
 	offered map[string][]*inabav1.SessionOption
 
@@ -189,6 +192,14 @@ type thread struct {
 	// closed is set once the host has closed: what its agents still say after that is not
 	// saved, as the data may already be another host's, which a late save would set back.
 	closed bool
+	// asker is what the sender of the message the running turn is on may do (askedBy); under mu. Not the latest
+	// sender's: one person's message must not run with the permissions of another who sent after it.
+	// shortcut: kept in memory, so after a restart no one has asked until someone sends again.
+	asker func(permission string) bool
+	// askers are the senders' permissions of queued messages, by the message's id, taken up as each one runs; under mu.
+	askers map[string]func(permission string) bool
+	// reload is set, under mu, while the session waits for its turn to end to be started again (ReloadTools).
+	reload bool
 
 	mu      sync.Mutex
 	meta    *inabav1.Thread
@@ -1023,9 +1034,13 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 		return nil, err
 	}
 	h.bringBack(meta)
+	asker := askedBy(ctx)
 	msg := &inabav1.UserMessage{Text: req.Text, Attachments: req.Attachments}
 	busy := meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE
 	if !busy && len(meta.Queue) == 0 {
+		t.mu.Lock()
+		t.asker = asker
+		t.mu.Unlock()
 		return &inabav1.StartTurnResponse{}, t.runTurn(ctx, msg)
 	}
 
@@ -1037,6 +1052,10 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 	} else {
 		t.meta.Queue = append(t.meta.Queue, queued)
 	}
+	if t.askers == nil {
+		t.askers = map[string]func(string) bool{}
+	}
+	t.askers[queued.Id] = asker
 	// Sending a message is a go-ahead for whatever was held back.
 	t.meta.QueuePaused = false
 	t.save.meta(t.meta)
@@ -1112,6 +1131,7 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 		if changes != nil {
 			t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnChanges{TurnChanges: changes}})
 		}
+		t.reloadAfterTurn()
 		t.runNext()
 	}()
 	return nil
@@ -1127,6 +1147,9 @@ func (t *thread) runNext() {
 	if ready {
 		next, t.meta.Queue = t.meta.Queue[0], t.meta.Queue[1:]
 		t.save.meta(t.meta)
+		// The turn is its sender's; one queued before a restart, or a resume, has none.
+		t.asker = t.askers[next.Id]
+		delete(t.askers, next.Id)
 	}
 	t.mu.Unlock()
 	if next == nil {
@@ -1277,6 +1300,7 @@ func (h *Host) CancelQueued(_ context.Context, req *inabav1.CancelQueuedRequest)
 	t.mu.Lock()
 	before := len(t.meta.Queue)
 	t.meta.Queue = slices.DeleteFunc(t.meta.Queue, func(q *inabav1.QueuedMessage) bool { return q.Id == req.QueuedId })
+	delete(t.askers, req.QueuedId)
 	found := len(t.meta.Queue) < before
 	if len(t.meta.Queue) == 0 {
 		t.meta.QueuePaused = false
@@ -1334,8 +1358,12 @@ func (h *Host) EditQueued(ctx context.Context, req *inabav1.EditQueuedRequest) (
 	}
 	q.Attachments = attachments
 	q.Text = req.Text
-	// Edited, it is the person's own message.
+	// Edited, it is the person's own message, and runs with their permissions, not the first sender's.
 	q.Resume = false
+	if t.askers == nil {
+		t.askers = map[string]func(string) bool{}
+	}
+	t.askers[q.Id] = askedBy(ctx)
 	t.save.meta(t.meta)
 	return proto.Clone(t.meta).(*inabav1.Thread), nil
 }

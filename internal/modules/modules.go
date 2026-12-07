@@ -4,6 +4,7 @@ package modules
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"sync"
@@ -173,8 +174,10 @@ func (m *Manager) start(mod module.Module) {
 		fx.NopLogger,
 		fx.Supply(
 			fx.Annotate(m.h, fx.As(new(module.Threads)), fx.As(new(module.Events))),
+			fx.Annotate(m, fx.As(new(module.Browser))),
 			module.Store{DB: m.db},
 			module.DataDir(m.h.DataDir()),
+			m.h.Server(),
 		),
 		fx.Module(mod.Name, mod.Option),
 		fx.Invoke(fx.Annotate(func(cs []module.Contribution) { r.contributions = cs }, fx.ParamTags(`group:"contributions"`))),
@@ -207,6 +210,25 @@ func stopApp(name string, r *running) {
 		slog.Warn("a module did not stop cleanly", "module", name, "error", err.Error())
 	}
 	slog.Info("module stopped", "module", name)
+}
+
+// OpenPage is module.Browser's, through the browser module while it runs. It is called from other
+// modules' work, never while m.mu is held for a module starting.
+func (m *Manager) OpenPage(ctx context.Context, threadID, url string) error {
+	m.mu.Lock()
+	var open func(context.Context, string, string) error
+	for _, r := range m.running {
+		for _, c := range r.contributions {
+			if c.OpenPage != nil {
+				open = c.OpenPage
+			}
+		}
+	}
+	m.mu.Unlock()
+	if open == nil {
+		return errors.New("the browser module is off")
+	}
+	return open(ctx, threadID, url)
 }
 
 // contribute gives the host what the running modules serve; the caller holds m.mu.

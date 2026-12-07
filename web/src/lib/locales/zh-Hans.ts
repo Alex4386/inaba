@@ -613,6 +613,8 @@ export const zhHans: Record<MessageKey, string> = {
   "mcp.clientIdHelp": "仅当服务器无法自行注册 inaba、登录时要求填写时使用。此主机上的所有对话共用同一登录。",
   "mcp.clientSecret": "OAuth 客户端密钥",
   "mcp.clientSecretSet": "已存储密钥。留空则保持不变。",
+  "mcp.agentsSetUp": "允许智能体设置 MCP 服务器",
+  "mcp.agentsSetUpHelp": "当能更改此主机设置的人提出请求时，智能体可以为此主机添加 MCP 服务器，并在对话的浏览器中打开其登录页面。",
   "modules.title": "模块",
   "modules.description": "主机的可选部分。关闭某个模块会隐藏它并停止其运行的内容；数据会保留，以便再次开启。对话不受影响。",
   "modules.none": "此主机没有可选部分。",

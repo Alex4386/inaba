@@ -20,7 +20,16 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   (`/oauth/mcp/{id}/callback`), which the host checks itself.
 - **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
   browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
-  `web/src/modules/*`.
+  `web/src/modules/*`. Each runs in an fx app of its own (`internal/modules/modules.go`), so one
+  module reaches another only through an interface in `pkg/module` the manager supplies, such as
+  `module.Browser` (the browser module's `Contribution.OpenPage`). Agents get a module's tools as
+  MCP servers on loopback (`internal/threadmcp`): `agent-tools` is the `inaba` server (threads,
+  notifications); the mcp module adds `inaba-mcp` (list, add, sign in to the host's MCP servers)
+  while its "Allow Agents to Set Up MCP Servers" setting is on, and acts only for a thread whose
+  latest message came from someone holding host-settings (`Threads.AskerMay`). Its sign-in opens in
+  the thread's browser and comes back to `/oauth/mcp/{host_id}/callback` on the server the host
+  signed in to (`module.Server`). A session takes up MCP servers when it opens;
+  `Threads.ReloadTools` starts it again on its conversation after the running turn.
 - **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
   (`gen/`, `web/src/gen`, `apps/apple/InabaKit/Sources/*/Generated`, OpenAPI) comes from `make gen`.
 - **The Apple apps** are one Xcode project, `apps/apple/Inaba.xcodeproj`: the Mac app,

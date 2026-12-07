@@ -52,6 +52,17 @@ service McpService {
   rpc SignOutMcpServer(SignOutMcpServerRequest) returns (SignOutMcpServerResponse) {
     option (google.api.http) = {delete: "/v1/mcp-servers/{id}/sign-in"};
   }
+  // The module's settings. Needs the hosts permission.
+  rpc GetMcpSettings(GetMcpSettingsRequest) returns (McpSettings) {
+    option (google.api.http) = {get: "/v1/mcp/settings"};
+  }
+  // Replaces the module's settings. Needs the hosts permission.
+  rpc SaveMcpSettings(McpSettings) returns (McpSettings) {
+    option (google.api.http) = {
+      put: "/v1/mcp/settings"
+      body: "*"
+    };
+  }
 }
 
 // An MCP server: a command the agent starts, or an address it reaches over
@@ -143,3 +154,11 @@ message SignOutMcpServerRequest {
   string id = 1;
 }
 message SignOutMcpServerResponse {}
+
+message GetMcpSettingsRequest {}
+message McpSettings {
+  // Gives the threads' agents tools to list the host's MCP servers, add one at an address and start
+  // the host's sign-in to it in the thread's browser. They act only for a thread whose latest message
+  // came from someone who may change the host's settings. Off unless turned on.
+  bool agents_set_up = 1;
+}

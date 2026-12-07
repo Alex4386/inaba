@@ -11,9 +11,18 @@ struct McpServersSection: View {
     @State private var editing: Inaba_V1_McpServer?
     @State private var importing = false
     @State private var error = ""
+    /// nil on a host from before the setting, which then shows none.
+    @State private var settings: Inaba_V1_McpSettings?
 
     var body: some View {
         Section {
+            if let settings {
+                Toggle(isOn: Binding(get: { settings.agentsSetUp }, set: { on in Task { await run { try await allowAgents(on) } } })) {
+                    Text("Allow Agents to Set Up MCP Servers")
+                    Text("Agents can add MCP servers to this host and open their sign-in in the thread's browser, when someone who can change this host's settings asks them to.")
+                }
+                .toggleStyle(.switch)
+            }
             ForEach(servers, id: \.id) { m in
                 HStack {
                     Label {
@@ -107,6 +116,13 @@ struct McpServersSection: View {
             servers = try await host.rpc("/inaba.v1.McpService/ListMcpServers", Inaba_V1_ListMcpServersRequest(), as: Inaba_V1_ListMcpServersResponse.self).servers
         }
         projects = (try? await host.rpc("/inaba.v1.ProjectService/ListProjects", Inaba_V1_ListProjectsRequest(), as: Inaba_V1_ListProjectsResponse.self).projects) ?? []
+        settings = try? await host.rpc("/inaba.v1.McpService/GetMcpSettings", Inaba_V1_GetMcpSettingsRequest(), as: Inaba_V1_McpSettings.self)
+    }
+
+    private func allowAgents(_ on: Bool) async throws {
+        guard var next = settings else { return }
+        next.agentsSetUp = on
+        settings = try await host.rpc("/inaba.v1.McpService/SaveMcpSettings", next, as: Inaba_V1_McpSettings.self)
     }
 
     /// Saves one, new or changed, and reads the list again; throws so the editor stays open on a failure.
