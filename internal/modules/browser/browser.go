@@ -229,7 +229,20 @@ func (s *service) contribution() module.Contribution {
 		MCPServers:   s.mcpFor,
 		Instructions: instructionsFor,
 		OpenPage: func(ctx context.Context, threadID, url string) error {
-			_, err := s.Navigate(rpc.Trusted(ctx), &inabav1.NavigateRequest{ThreadId: threadID, Url: url, NewPage: true})
+			ctx = rpc.Trusted(ctx)
+			// A blank page is the one the panel shows when nothing was opened yet: the page goes there, where the
+			// person is looking, not into a new tab behind it.
+			if st, err := s.OpenBrowser(ctx, &inabav1.OpenBrowserRequest{ThreadId: threadID}); err == nil {
+				for _, p := range st.Pages {
+					if p.Url == "" || p.Url == "about:blank" {
+						if _, err := s.Navigate(ctx, &inabav1.NavigateRequest{ThreadId: threadID, PageId: p.Id, Url: url}); err == nil {
+							return nil
+						}
+						break
+					}
+				}
+			}
+			_, err := s.Navigate(ctx, &inabav1.NavigateRequest{ThreadId: threadID, Url: url, NewPage: true})
 			return err
 		},
 	}

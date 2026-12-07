@@ -750,3 +750,54 @@ func TestAgentsAreToldToPreferTheThreadsBrowser(t *testing.T) {
 		t.Fatalf("the module off: %q", got)
 	}
 }
+
+// A page another module opens for the person goes into the blank page the panel shows, not a tab behind it;
+// with no blank page, into a new one.
+func TestOpenPageUsesTheBlankPage(t *testing.T) {
+	if _, ok := launcher.LookPath(); !ok && os.Getenv("INABA_BROWSER") == "" {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	ctx := rpc.Trusted(context.Background())
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newService(h, h, module.DataDir(h.DataDir()), module.Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stop)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(testPage)) }))
+	t.Cleanup(site.Close)
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "idle", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages := func() []*inabav1.BrowserPage {
+		st, err := s.OpenBrowser(ctx, &inabav1.OpenBrowserRequest{ThreadId: th.Id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Pages
+	}
+	if got := pages(); len(got) != 1 || got[0].Url != "about:blank" {
+		t.Fatalf("a new browser: %v", got)
+	}
+	open := s.contribution().OpenPage
+	if err := open(ctx, th.Id, site.URL+"/a"); err != nil {
+		t.Fatal(err)
+	}
+	if got := pages(); len(got) != 1 || got[0].Url != site.URL+"/a" {
+		t.Fatalf("into the blank page: %v", got)
+	}
+	if err := open(ctx, th.Id, site.URL+"/b"); err != nil {
+		t.Fatal(err)
+	}
+	if got := pages(); len(got) != 2 {
+		t.Fatalf("with no blank page, a new one: %v", got)
+	}
+}

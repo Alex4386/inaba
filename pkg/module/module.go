@@ -48,7 +48,7 @@ type Contribution struct {
 	// instructions, for the thread and its project (nil outside one); empty for nothing. It
 	// must be quick: the session waits for it.
 	Instructions func(thread *inabav1.Thread, project *inabav1.Project) string
-	// OpenPage opens url in a new page of the thread's browser, which its people see and use in inaba:
+	// OpenPage opens url in the thread's browser, which its people see and use in inaba, in its blank page if it has one, else a new page:
 	// the browser module's, for other modules through Browser.
 	OpenPage func(ctx context.Context, threadID, url string) error
 	// Module is the name of the module it is from, set by the host.
