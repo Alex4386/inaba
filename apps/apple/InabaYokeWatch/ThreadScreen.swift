@@ -586,17 +586,21 @@ private struct PermissionView: View {
     }
 }
 
-/// A form the agent asks to fill in: one with a single choice is answered here; any other, on the iPhone.
+/// A form the agent asks to fill in: one of a single choice is answered with a tap here, any other on a sheet of its
+/// fields, as the iPhone's FormSheet; one that opens a web page, on the iPhone. Once answered, what was answered.
 private struct FormView: View {
     let form: ThreadLog.Form
     let watching: Bool
     let answer: (String, String, Google_Protobuf_Struct?) -> Void
+    @State private var filling = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: form.message).font(.footnote.weight(.medium))
-            if form.answer != nil {
-                Text("Answered").font(.footnote).foregroundStyle(.secondary)
+            if let a = form.answer {
+                answered(a)
+            } else if form.url != nil {
+                Text("Answer on your iPhone.").font(.footnote).foregroundStyle(.secondary)
             } else if let field = oneChoice {
                 ForEach(field.choices ?? [], id: \.value) { c in
                     Button(c.title) {
@@ -606,17 +610,112 @@ private struct FormView: View {
                 .disabled(watching)
                 Button("Skip") { answer(form.requestID, "decline", nil) }.disabled(watching)
             } else {
-                Text("Answer on your iPhone.").font(.footnote).foregroundStyle(.secondary)
+                Button("Answer…") { filling = true }.buttonStyle(.borderedProminent).tint(.blue).disabled(watching)
+                Button("Skip") { answer(form.requestID, "decline", nil) }.disabled(watching)
+            }
+        }
+        .sheet(isPresented: $filling) {
+            FormSheet(form: form) { answer(form.requestID, "accept", $0) }
+        }
+    }
+
+    @ViewBuilder private func answered(_ a: String) -> some View {
+        if a == "accept" {
+            let pairs = FormSchema.pairs(message: form.message, fields: FormSchema.fields(form.schema), content: form.content)
+            if pairs.isEmpty {
+                Text("Answered").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(pairs.enumerated()), id: \.offset) { _, p in
+                    VStack(alignment: .leading, spacing: 1) {
+                        if pairs.count > 1 { Text(verbatim: p.question).font(.caption2).foregroundStyle(.secondary) }
+                        Text(verbatim: p.answer).font(.footnote)
+                    }
+                }
+            }
+        } else {
+            Text(a == "decline" ? "skipped" : "cancelled").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The form's one field, when it is a single choice: answered with a tap, no sheet.
+    private var oneChoice: FormSchema.Field? {
+        let fields = FormSchema.fields(form.schema)
+        guard fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
+        return f
+    }
+}
+
+/// A form's fields on the watch, from the agent's schema as the iPhone's FormSheet reads it: picks, several picks,
+/// switches, text and numbers (written or dictated), then Submit.
+private struct FormSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let form: ThreadLog.Form
+    let submit: (Google_Protobuf_Struct) -> Void
+    @State private var answers: [String: FormSchema.Answer] = [:]
+
+    var body: some View {
+        let fields = FormSchema.fields(form.schema)
+        NavigationStack {
+            List {
+                if !form.message.isEmpty { Section { Text(verbatim: form.message).font(.footnote) } }
+                ForEach(fields) { f in field(f) }
+                Section {
+                    Button("Submit") {
+                        submit(FormSchema.content(fields, answers))
+                        dismiss()
+                    }
+                    .foregroundStyle(.blue)
+                }
+            }
+            .navigationTitle("Questions")
+        }
+    }
+
+    @ViewBuilder private func field(_ f: FormSchema.Field) -> some View {
+        if let choices = f.choices {
+            Section {
+                ForEach(choices, id: \.value) { c in
+                    let picked = f.multiple ? picks(f.key) : [text(f.key)]
+                    Button {
+                        if f.multiple {
+                            answers[f.key] = .picks(picked.contains(c.value) ? picked.filter { $0 != c.value } : picked + [c.value])
+                        } else {
+                            answers[f.key] = .text(c.value)
+                        }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: c.title)
+                                if let d = c.description { Text(verbatim: d).font(.caption2).foregroundStyle(.secondary) }
+                            }
+                            Spacer(minLength: 4)
+                            if picked.contains(c.value) { Image(systemName: "checkmark").foregroundStyle(.blue) }
+                        }
+                    }
+                    .accessibilityAddTraits(picked.contains(c.value) ? .isSelected : [])
+                }
+            } header: {
+                Text(verbatim: f.label)
+            } footer: {
+                if let d = f.description { Text(verbatim: d) }
+            }
+        } else if f.type == "boolean" {
+            Toggle(isOn: Binding(get: { if case .flag(let b) = answers[f.key] { b } else { false } }, set: { answers[f.key] = .flag($0) })) {
+                Text(verbatim: f.label)
+            }
+        } else {
+            Section {
+                TextField(text: Binding(get: { text(f.key) }, set: { answers[f.key] = .text($0) }), prompt: f.description.map { Text(verbatim: $0) }) {
+                    Text(verbatim: f.label)
+                }
+            } header: {
+                Text(verbatim: f.label)
             }
         }
     }
 
-    /// The form's one field, when it is a single choice and there is no page to open.
-    private var oneChoice: FormSchema.Field? {
-        let fields = FormSchema.fields(form.schema)
-        guard form.url == nil, fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
-        return f
-    }
+    private func text(_ key: String) -> String { if case .text(let s) = answers[key] { s } else { "" } }
+    private func picks(_ key: String) -> [String] { if case .picks(let l) = answers[key] { l } else { [] } }
 }
 
 extension View {
