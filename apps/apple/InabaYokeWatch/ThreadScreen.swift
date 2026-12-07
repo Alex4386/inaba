@@ -106,6 +106,8 @@ struct ThreadScreen: View {
                     .onDisappear { atEnd = false }
                     // Under the reply, as Messages has them: scrolled to past it.
                     if driving { suggestionList }
+                    // What waits for the running turn, below the suggestions, seen whoever drives.
+                    if !thread.queue.isEmpty { queueList }
                 }
             }
             // Opened at the reply, with the suggestions below it off screen.
@@ -296,6 +298,30 @@ struct ThreadScreen: View {
                 .buttonStyle(.plain)
             }
             .disabled(busy)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The messages waiting for the running turn, as the iPhone's queue shows them; acted on there.
+    private var queueList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Queued messages").font(.footnote).foregroundStyle(.secondary).padding(.leading, 8).padding(.top, 10)
+            ForEach(thread.queue, id: \.id) { q in
+                HStack(spacing: 6) {
+                    Group {
+                        if q.resume { Text("inaba was restarted. Restarting the thread…") } else { Text(verbatim: q.text) }
+                    }
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !q.attachments.isEmpty { Image(systemName: "paperclip").accessibilityLabel(Text("Has attachments")) }
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.quaternary))
+            }
+            if thread.queuePaused {
+                Text("The queue is paused.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
