@@ -126,15 +126,7 @@ struct ConversationScreen: View {
             }
             // Here rather than on the options button, which is not drawn when there is nothing to pick, so /model always opens it.
             .sheet(isPresented: $conversation.showingOptions) { OptionsSheet().environment(conversation) }
-            // Up from the bottom, and swiped down when not needed: the shell keeps running on the host.
-            .sheet(item: Binding(get: { conversation.shownShell.map(ShownShell.init) }, set: { conversation.shownShell = $0?.id })) { tab in
-                ShellSheet(io: .shell(conversation.shells, thread: conversation.id, shell: tab.id), watching: watching,
-                           end: {
-                               // Ended, it leaves the menu, but for the thread's first, which a new one takes the place of.
-                               if !tab.id.isEmpty { conversation.shellIDs.removeAll { $0 == tab.id } }
-                               Task { _ = await conversation.shells.closeShell(request: .with { ($0.threadID, $0.shellID) = (conversation.id, tab.id) }) }
-                           })
-            }
+            .modifier(ShellSheet.Presenting(conversation: conversation, watching: watching))
             .sheet(item: $page) { SafariView(url: $0.url).ignoresSafeArea() }
             .problemAlert(conversation)
             .modifier(ThreadDialogs(renaming: $renaming, ending: $ending,
@@ -472,7 +464,28 @@ private struct Subtitle: ViewModifier {
     }
 }
 
-/// The shell id of the terminal shown, as a sheet's item.
-private struct ShownShell: Identifiable {
-    let id: String
+extension ShellSheet {
+    /// The terminal the thread's menu picked, up from the bottom, and swiped down when not needed: the shell keeps
+    /// running on the host. A modifier of its own, so the screen's long chain stays one the compiler can check in time.
+    struct Presenting: ViewModifier {
+        let conversation: Conversation
+        let watching: Bool
+
+        func body(content: Content) -> some View {
+            content.sheet(item: Binding(get: { conversation.shownShell.map(Shown.init) }, set: { conversation.shownShell = $0?.id })) { shown in
+                ShellSheet(io: .shell(conversation.shells, thread: conversation.id, shell: shown.id), watching: watching, end: { end(shown.id) })
+            }
+        }
+
+        /// Ended, it leaves the menu, but for the thread's first, which a new one takes the place of.
+        private func end(_ shell: String) {
+            if !shell.isEmpty { conversation.shellIDs.removeAll { $0 == shell } }
+            Task { _ = await conversation.shells.closeShell(request: .with { ($0.threadID, $0.shellID) = (conversation.id, shell) }) }
+        }
+    }
+
+    /// The shell id of the terminal shown, as a sheet's item.
+    struct Shown: Identifiable {
+        let id: String
+    }
 }
