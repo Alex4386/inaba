@@ -140,7 +140,10 @@ struct BrowserPane: View {
                     .disabled(!session.acts)
             }
         }
-        .frame(maxWidth: .infinity)
+        // Safari insets its page menu from the capsule's end; and a toolbar item is as wide as it asks, so it asks for
+        // the whole bar (finite: UIKit throws on an infinite width), else with no address it shrank to the empty field's width.
+        .padding(.leading, 6)
+        .frame(idealWidth: 2000, maxWidth: .infinity)
     }
 
     /// The browser's pages, those the agent opened too: picked, opened and closed from Safari's tabs button.
