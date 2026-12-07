@@ -6,7 +6,8 @@ import type { HostLink } from "./api";
 import { Spinner } from "@/components/ui/spinner";
 import { inputLine } from "@/modules/browser/input-line";
 import { useI18n } from "@/lib/i18n";
-import { codeFontStack, terminalFontSize, terminalTheme, useCodeFont, useTerminalFontSize, useTerminalTheme } from "@/lib/settings";
+import { codeFontStack, type TerminalTheme, terminalFontSize, terminalTheme, useCodeFont, useTerminalFontSize, useTerminalTheme } from "@/lib/settings";
+import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 
 // shortcut: navigator.platform is deprecated but still set in every browser; switch to userAgentData once Safari and Firefox ship it.
@@ -67,7 +68,8 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   // The code font, changed in settings while the terminal runs: it redraws in place, without attaching again.
   const font = useCodeFont();
   const fontSize = useTerminalFontSize();
-  const palette = terminalPalette(useTerminalTheme(), useSystemDark());
+  const { resolvedTheme } = useTheme();
+  const palette = terminalPalette(useTerminalTheme(), useSystemDark(), resolvedTheme === "dark");
   const live = useRef<{ term: Terminal; fit: FitAddon; resize: (size: { cols: number; rows: number }) => void; settle: (ours: boolean) => void }>(undefined);
   useEffect(() => {
     if (!live.current) return;
@@ -90,7 +92,7 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   }, [driving, pending]);
 
   useEffect(() => {
-    const term = new Terminal({ fontFamily: codeFontStack(), fontSize: terminalFontSize(), cursorBlink: drivingRef.current, disableStdin: !drivingRef.current && !pendingRef.current, theme: terminalPalette(terminalTheme(), matchMedia(darkQuery).matches) });
+    const term = new Terminal({ fontFamily: codeFontStack(), fontSize: terminalFontSize(), cursorBlink: drivingRef.current, disableStdin: !drivingRef.current && !pendingRef.current, theme: terminalPalette(terminalTheme(), matchMedia(darkQuery).matches, document.documentElement.classList.contains("dark")) });
     const fit = new FitAddon();
     term.loadAddon(fit);
     // Links open on Cmd/Ctrl+click, as in VS Code, so a plain click can still select text; xterm underlines them on hover.
@@ -254,6 +256,7 @@ const lightPalette = {
   brightWhite: "#8c959f",
 };
 
-function terminalPalette(theme: "system" | "light" | "dark", systemDark: boolean) {
-  return theme === "light" || (theme === "system" && !systemDark) ? lightPalette : darkPalette;
+function terminalPalette(theme: TerminalTheme, systemDark: boolean, appDark: boolean) {
+  const dark = theme === "global" ? appDark : theme === "system" ? systemDark : theme === "dark";
+  return dark ? darkPalette : lightPalette;
 }

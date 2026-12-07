@@ -14,23 +14,43 @@ struct TerminalPane: View {
     /// Made once the view is up, not in init: the screen is built again on every change to the thread, and each
     /// session made and thrown away would keep its terminal view alive.
     @State private var session: TerminalSession?
+    @AppStorage(TerminalTheme.key) private var theme = TerminalTheme.global
+    /// The app's: yoke follows the system, so Follow Global and System are alike here today.
+    @Environment(\.colorScheme) private var scheme
+
+    private var dark: Bool {
+        switch theme {
+        case .global: scheme == .dark
+        case .system: UITraitCollection.current.userInterfaceStyle == .dark
+        case .light: false
+        case .dark: true
+        }
+    }
 
     var body: some View {
         ZStack {
             if let session { TerminalHost(view: session.view).ignoresSafeArea(.container, edges: .bottom) }
             // Until output flows, and after a break while it attaches again.
-            if session?.attached != true { ProgressView().tint(.white) }
+            if session?.attached != true { ProgressView().tint(dark ? .white : .black) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(TerminalSession.background))
+        .background(Color(dark ? TerminalSession.background : .white))
         .task {
             let session = session ?? TerminalSession(io: io, onExit: onExit)
             session.watching = watching
+            session.paint(dark: dark)
             self.session = session
             await session.run()
         }
         .onChange(of: watching) { _, now in session?.watching = now }
+        .onChange(of: dark) { _, now in session?.paint(dark: now) }
     }
+}
+
+/// The terminals' colors, in Settings: as the app is (the default), the system, or always light or dark, as the web's.
+enum TerminalTheme: String, CaseIterable {
+    case global, system, light, dark
+    static let key = "terminalTheme"
 }
 
 /// SwiftTerm's view, made once by the session so attaching again keeps it, ending above the keyboard: SwiftTerm
@@ -103,10 +123,26 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
         (self.io, self.onExit) = (io, onExit)
         view = SwiftTerm.TerminalView(frame: .zero, font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular))
         super.init()
-        view.nativeBackgroundColor = Self.background
-        view.nativeForegroundColor = .white
         view.terminalDelegate = self
+        paint(dark: true)
     }
+
+    /// Light or dark: the background, the text, and the 16 ANSI colors, as the web's terminal has them. Dark is
+    /// SwiftTerm's own palette; light has its own, as its yellow, cyan and white are unreadable on white.
+    func paint(dark: Bool) {
+        view.nativeBackgroundColor = dark ? Self.background : .white
+        view.nativeForegroundColor = dark ? .white : UIColor(red: 0x1f / 255, green: 0x23 / 255, blue: 0x28 / 255, alpha: 1)
+        view.installColors((dark ? Self.darkANSI : Self.lightANSI).map { hex in
+            SwiftTerm.Color(red: UInt16((hex >> 16) & 0xff) * 257, green: UInt16((hex >> 8) & 0xff) * 257, blue: UInt16(hex & 0xff) * 257)
+        })
+    }
+
+    /// SwiftTerm's default (Terminal.app's), which it keeps to itself.
+    private static let darkANSI: [UInt32] = [0x000000, 0xc23621, 0x25bc24, 0xadad27, 0x492ee1, 0xd338d3, 0x33bbc8, 0xcbcccd,
+                                             0x818383, 0xfc391f, 0x31e722, 0xeaec23, 0x5833ff, 0xf935f8, 0x14f0f0, 0xe9ebeb]
+    /// The web's light terminal's (web/src/Terminal.tsx).
+    private static let lightANSI: [UInt32] = [0x24292f, 0xcf222e, 0x116329, 0x7d4e00, 0x0969da, 0x8250df, 0x1b7c83, 0x6e7781,
+                                              0x57606a, 0xa40e26, 0x1a7f37, 0x633c01, 0x218bff, 0xa475f9, 0x3192aa, 0x8c959f]
 
     /// Follows the terminal until the process exits or the view goes, attaching again after each break.
     func run() async {

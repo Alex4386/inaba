@@ -77,12 +77,13 @@ export function terminalFontSize(): number {
 export const setTerminalFontSize = (size: number) => terminalSize.set(String(size));
 export const useTerminalFontSize = () => useSyncExternalStore(terminalSize.subscribe, terminalFontSize);
 
-// The terminals' colors: "system" follows the system's light or dark, apart from the app's own theme.
+// The terminals' colors: "global" (the default) as the app's theme is, "system" the system's light or dark apart
+// from the app's, or always light or dark.
 const terminalThemePref = localPref("inaba.terminalTheme");
-export type TerminalTheme = "system" | "light" | "dark";
+export type TerminalTheme = "global" | "system" | "light" | "dark";
 export const terminalTheme = (): TerminalTheme => {
   const v = terminalThemePref.get();
-  return v === "light" || v === "dark" ? v : "system";
+  return v === "system" || v === "light" || v === "dark" ? v : "global";
 };
 export const setTerminalTheme = (v: TerminalTheme) => terminalThemePref.set(v);
 export const useTerminalTheme = () => useSyncExternalStore(terminalThemePref.subscribe, terminalTheme);

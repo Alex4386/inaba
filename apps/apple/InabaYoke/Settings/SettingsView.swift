@@ -13,6 +13,7 @@ struct SettingsView: View {
     /// Goes to a host, from administration's lists.
     var onOpenHost: (Inaba_V1_Host) -> Void = { _ in }
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
+    @AppStorage(TerminalTheme.key) private var terminalTheme = TerminalTheme.global
     @State private var serverVersion = ""
 
     /// The server as it was typed: its port too, which tells two servers on one machine apart.
@@ -83,6 +84,16 @@ struct SettingsView: View {
                     Text("The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
                 } else {
                     Text("Inaba Yoke's own language is set in the Settings app. The agent language is what new threads' agents talk to you in: their replies, plans and titles. Code and commit messages follow the project.")
+                }
+            }
+            Section("Appearance") {
+                Picker(selection: $terminalTheme) {
+                    Text("Follow Global").tag(TerminalTheme.global)
+                    Text("System").tag(TerminalTheme.system)
+                    Text("Light").tag(TerminalTheme.light)
+                    Text("Dark").tag(TerminalTheme.dark)
+                } label: {
+                    Label("Terminal Theme", systemImage: "apple.terminal")
                 }
             }
             Section("About") {

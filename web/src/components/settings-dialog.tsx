@@ -157,7 +157,7 @@ export function SettingsDialog({
                   label={t("terminalTheme.title")}
                   value={terminalColors}
                   onChange={(v) => setTerminalTheme(v as TerminalTheme)}
-                  options={themeOptions(t)}
+                  options={[{ value: "global", label: t("terminalTheme.global") }, ...themeOptions(t)]}
                 />
               </Row>
               <Row title={t("chatMap.title")} description={t("chatMap.help")}>
