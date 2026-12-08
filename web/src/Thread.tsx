@@ -1098,7 +1098,8 @@ function SidePanel({
   return (
     <Tabs
       value={active ?? null}
-      onValueChange={(v) => !locked && onActive(v as TabId)}
+      // A watcher looks at another tab too, on this screen only: the layout everyone sees is still the driver's to send.
+      onValueChange={(v) => onActive(v as TabId)}
       className="bg-background h-full min-h-0 gap-0"
       // A tab dragged from another dock lands anywhere on this one; one of this dock's own is reordered by its neighbours.
       onDragOver={(e) => {
