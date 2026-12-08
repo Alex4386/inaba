@@ -1,5 +1,6 @@
 import ActivityKit
 import InabaActivity
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -100,7 +101,7 @@ private struct Clock: View {
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 130, alignment: .trailing)
-            } else {
+            } else if turn.state != nil {
                 turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace))
             }
         }
@@ -108,12 +109,18 @@ private struct Clock: View {
 }
 
 /// The state shown: opened with the device's key when the server pushed it sealed. Should that fail (no key yet,
-/// or the device not unlocked since it started), the turn shows as working, without a timer, rather than anything wrong.
+/// or the device not unlocked since it started), the turn shows as working, without a timer, rather than anything wrong;
+/// why is logged, to be told apart in Console: the key not there, or the state not sealed to it.
 private struct Turn {
     let state: TurnState?
 
     init(_ content: ThreadActivity.ContentState) {
-        state = content.turn { PushKey.load(group: "group.me.alex4386.inaba.yoke") }
+        let key = PushKey.load(group: "group.me.alex4386.inaba.yoke")
+        state = content.turn { key }
+        if state == nil, content.sealed != nil {
+            Logger(subsystem: "me.alex4386.inaba.yoke.activity", category: "turn")
+                .error("could not open the turn's state: \(key == nil ? "no key in the group" : "not sealed to this device's key", privacy: .public)")
+        }
     }
 
     /// A turn is under way, so it can be stopped; while waiting on a task the turn has ended, and Stop has nothing to stop.
@@ -142,7 +149,8 @@ private struct Turn {
         case .needsYou: Image(systemName: "questionmark.circle.fill").foregroundStyle(.blue).accessibilityLabel(Text("Needs you"))
         case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).accessibilityLabel(Text("Failed"))
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary).accessibilityLabel(Text("Done"))
-        case .working, .waiting, nil: ProgressView().accessibilityLabel(Text("Working…"))
+        // A ProgressView in a widget does not turn: an empty ring. Three dots say it goes on.
+        case .working, .waiting, nil: Image(systemName: "ellipsis").foregroundStyle(.secondary).accessibilityLabel(Text("Working…"))
         }
     }
 }
