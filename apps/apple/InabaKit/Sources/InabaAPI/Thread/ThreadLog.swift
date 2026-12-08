@@ -143,6 +143,10 @@ public struct ThreadLog: Equatable, Sendable {
         public var startedAt: Date
         public var endedAt: Date?
         public var own = false
+
+        public init(seq: UInt64, startedAt: Date, endedAt: Date? = nil, own: Bool = false) {
+            (self.seq, self.startedAt, self.endedAt, self.own) = (seq, startedAt, endedAt, own)
+        }
     }
 
     public static func time(_ event: Inaba_V1_Event) -> Date {

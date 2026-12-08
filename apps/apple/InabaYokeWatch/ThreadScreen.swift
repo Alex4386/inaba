@@ -356,7 +356,16 @@ struct ThreadScreen: View {
 
     /// The last of what the thread view shows: a turn's steps as one line, its answer, and questions in full.
     private var shown: [ThreadLog.Block] {
-        ThreadLog.blocks(log.items).filter {
+        var blocks = ThreadLog.blocks(log.items)
+        // What was read can begin inside a turn, one long with commands alone, before its start: its steps are loose
+        // there, which showed nothing at all. They are its line too, working while nothing follows and the thread is.
+        let loose = blocks.prefix { if case .item(let i) = $0 { ThreadLog.isWork(i) } else { false } }
+        if !loose.isEmpty {
+            let work = loose.compactMap { if case .item(let i) = $0 { i } else { nil } }
+            let going = loose.count == blocks.count && thread.status != .idle
+            blocks.replaceSubrange(0..<loose.count, with: [.work(turn: .init(seq: 0, startedAt: .distantPast, endedAt: going ? nil : .now), work: work)])
+        }
+        return blocks.filter {
             switch $0 {
             case .work: true
             case .item(let i):
