@@ -127,14 +127,12 @@ What's left, mostly not code:
      The watch app has Push Notifications and the app group too; its extension has the app group.
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`
-   - **App Store** provisioning profiles for the app, its notification extension and its watch app, in
-     `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE` and `IOS_WATCH_PROFILE` (base64). They expire after a year.
-   - To do in release.yml, by hand, before the next `v*` tag; until then the archive fails for the whole app:
-     - Make `IOS_WATCH_PROFILE` again, now that the watch app has push and the app group.
-     - Add `IOS_ACTIVITY_PROFILE` (`….yoke.activity`) and `IOS_WATCH_NOTIFICATIONS_PROFILE`
-       (`….yoke.watch.notifications`) secrets.
-     - Install both, pass them to `xcodebuild archive` as `YOKE_ACTIVITY_PROFILE` and
-       `YOKE_WATCH_NOTIFICATIONS_PROFILE`, and add both bundle ids to export.plist's `provisioningProfiles`.
+   - **App Store** provisioning profiles, base64, each in its secret. They expire after a year.
+     - The app: `IOS_PROFILE`
+     - Its notification extension: `IOS_NOTIFICATIONS_PROFILE`
+     - Its Live Activity: `IOS_ACTIVITY_PROFILE`
+     - The watch app: `IOS_WATCH_PROFILE`
+     - The watch app's notification extension: `IOS_WATCH_NOTIFICATIONS_PROFILE`
    - the App Store Connect key (`NOTARY_*`) does the upload; the Developer role is enough
 
    Without the certificate the job skips the upload, so forks don't try.

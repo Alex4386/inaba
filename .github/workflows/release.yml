@@ -54,8 +54,9 @@ jobs:
   # yoke to TestFlight, for every tag: a pre-release to try, a release to submit for review from (by hand).
   # Signed with an Apple Distribution certificate and an App Store profile kept as secrets, so the App Store
   # Connect key (NOTARY_*) only uploads, which the Developer role may. Without the certificate (a fork) it is
-  # skipped. The profiles, the app's and its notification extension's, last a year: put the new ones in
-  # IOS_PROFILE and IOS_NOTIFICATIONS_PROFILE (and MAC_CATALYST_*) when Apple says they expire. The Mac
+  # skipped. The profiles last a year: put the new ones in IOS_PROFILE, IOS_NOTIFICATIONS_PROFILE,
+  # IOS_WATCH_PROFILE, IOS_ACTIVITY_PROFILE and IOS_WATCH_NOTIFICATIONS_PROFILE (and MAC_CATALYST_*) when
+  # Apple says they expire. The Mac
   # (Catalyst) build is uploaded as well when its profiles and the Mac Installer certificate (MAC_INSTALLER_CERT_*)
   # are there, as an installer package signed with that certificate.
   testflight:
@@ -85,6 +86,10 @@ jobs:
           NOTIFICATIONS_PROFILE: ${{ secrets.IOS_NOTIFICATIONS_PROFILE }}
           # Inaba Yoke on Apple Watch (me.alex4386.inaba.yoke.watch), embedded in the iOS app.
           WATCH_PROFILE: ${{ secrets.IOS_WATCH_PROFILE }}
+          # Its Live Activity (me.alex4386.inaba.yoke.activity) and the watch app's notification extension
+          # (me.alex4386.inaba.yoke.watch.notifications).
+          ACTIVITY_PROFILE: ${{ secrets.IOS_ACTIVITY_PROFILE }}
+          WATCH_NOTIFICATIONS_PROFILE: ${{ secrets.IOS_WATCH_NOTIFICATIONS_PROFILE }}
           MAC_PROFILE: ${{ secrets.MAC_CATALYST_PROFILE }}
           MAC_NOTIFICATIONS_PROFILE: ${{ secrets.MAC_CATALYST_NOTIFICATIONS_PROFILE }}
           INSTALLER_P12: ${{ secrets.MAC_INSTALLER_CERT_P12 }}
@@ -95,8 +100,8 @@ jobs:
           # The App Store takes up to three numbers: v1.2.3-rc.1 is 1.2.3, build N. Each upload needs a higher build.
           BUILD: ${{ github.run_number }}
         run: |
-          if [ -z "$P12" ] || [ -z "$PROFILE" ] || [ -z "$NOTIFICATIONS_PROFILE" ] || [ -z "$WATCH_PROFILE" ] || [ -z "$KEY" ]; then
-            echo "::notice::no IOS_CERT_P12, IOS_PROFILE, IOS_NOTIFICATIONS_PROFILE, IOS_WATCH_PROFILE or App Store Connect key: not uploading yoke"; exit 0
+          if [ -z "$P12" ] || [ -z "$PROFILE" ] || [ -z "$NOTIFICATIONS_PROFILE" ] || [ -z "$WATCH_PROFILE" ] || [ -z "$ACTIVITY_PROFILE" ] || [ -z "$WATCH_NOTIFICATIONS_PROFILE" ] || [ -z "$KEY" ]; then
+            echo "::notice::no IOS_CERT_P12, IOS_PROFILE, IOS_NOTIFICATIONS_PROFILE, IOS_WATCH_PROFILE, IOS_ACTIVITY_PROFILE, IOS_WATCH_NOTIFICATIONS_PROFILE or App Store Connect key: not uploading yoke"; exit 0
           fi
           version=${GITHUB_REF_NAME#v}
           version=${version%%-*}
@@ -145,10 +150,13 @@ jobs:
           team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/p.plist")
           notifications=$(install_profile "$NOTIFICATIONS_PROFILE")
           watch=$(install_profile "$WATCH_PROFILE")
-          # YOKE_PROFILE, YOKE_NOTIFICATIONS_PROFILE and YOKE_WATCH_PROFILE reach their targets' PROVISIONING_PROFILE_SPECIFIER only, not InabaKit's.
+          activity=$(install_profile "$ACTIVITY_PROFILE")
+          watch_notifications=$(install_profile "$WATCH_NOTIFICATIONS_PROFILE")
+          # The YOKE_*_PROFILE settings reach their targets' PROVISIONING_PROFILE_SPECIFIER only, not InabaKit's.
           xcodebuild archive -project apps/apple/Inaba.xcodeproj -scheme InabaYoke -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/yoke.xcarchive" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$team" YOKE_PROFILE="$uuid" YOKE_NOTIFICATIONS_PROFILE="$notifications" YOKE_WATCH_PROFILE="$watch" \
+            YOKE_ACTIVITY_PROFILE="$activity" YOKE_WATCH_NOTIFICATIONS_PROFILE="$watch_notifications" \
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$BUILD"
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -163,6 +171,8 @@ jobs:
               <key>me.alex4386.inaba.yoke</key><string>$uuid</string>
               <key>me.alex4386.inaba.yoke.notifications</key><string>$notifications</string>
               <key>me.alex4386.inaba.yoke.watch</key><string>$watch</string>
+              <key>me.alex4386.inaba.yoke.activity</key><string>$activity</string>
+              <key>me.alex4386.inaba.yoke.watch.notifications</key><string>$watch_notifications</string>
             </dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
