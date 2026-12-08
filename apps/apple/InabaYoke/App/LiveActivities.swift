@@ -39,6 +39,24 @@ enum LiveActivities {
         #endif
     }
 
+    /// yoke is leaving the screen with a thread open whose agent is still at it: the thread goes on in the Dynamic Island
+    /// and on the Lock Screen, as one sent from yoke does, timed from when its turn began. One it has already is left as it is.
+    static func carry(host: Inaba_V1_Host, thread: Inaba_V1_Thread, title: String, since: Date?) {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        let phase = thread.turnPhase
+        guard phase == .working || phase == .waiting || phase == .needsYou, ActivityAuthorizationInfo().areActivitiesEnabled,
+              !Activity<ThreadActivity>.activities.contains(where: {
+                  $0.attributes.hostID == host.id && $0.attributes.threadID == thread.id && ($0.activityState == .active || $0.activityState == .stale)
+              })
+        else { return }
+        let state = TurnState(phase: phase, at: (since ?? Date()).timeIntervalSince1970)
+        let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
+        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        shown[a.id] = phase
+        follow(a)
+        #endif
+    }
+
     /// Gives the server every running activity again, as it keeps them in memory alone: once the device is registered.
     static func resume() {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
