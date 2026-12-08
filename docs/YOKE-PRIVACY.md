@@ -19,8 +19,9 @@ Apple only delivers notifications sent by the app's developer, so your server ca
 - When you turn notifications on, Inaba Yoke makes a key that never leaves your phone, and gives the relay the push token Apple handed it. The relay gives back a handle with that token locked inside, which Inaba Yoke passes to your server. The relay doesn't keep a list of devices.
 - Your server seals each notification to your phone's key before sending it, so the relay only ever forwards something it can't read: not the thread, not the text, not who it's from. Your phone opens it.
 - The relay stores nothing. When Apple refuses a notification, it logs that one failed and why, without the token or the content.
+- Inaba Yoke on Apple Watch does the same for itself, with its own key that never leaves the watch, so notifications reach it with your phone off or away.
 
-Turning notifications off, or signing out, stops them.
+Turning notifications off, or signing out, stops them. On Apple Watch, turn them off in the watch's own notification settings.
 
 ## What Inaba Yoke keeps on your phone
 
@@ -28,7 +29,9 @@ Turning notifications off, or signing out, stops them.
 - That API token, in the iOS Keychain, readable only by Inaba Yoke on that device. Your password is never kept.
 - The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension and Live Activity so they can open what arrives.
 
-Signing out removes the token and the notification key from the device, and revokes the token Inaba Yoke made on the server. The server's address stays, so it's filled in the next time you sign in. Deleting the app removes its settings. A token left behind in the Keychain gets cleared the next time Inaba Yoke is installed and opened.
+On Apple Watch, Inaba Yoke keeps the same: the server's address, the token your phone hands it, and the watch's own notification key, shared only with its notification extension.
+
+Signing out removes the token and the notification key from the device (and from the watch), and revokes the token Inaba Yoke made on the server. The server's address stays, so it's filled in the next time you sign in. Deleting the app removes its settings. A token left behind in the Keychain gets cleared the next time Inaba Yoke is installed and opened.
 
 ## Questions
 

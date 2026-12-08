@@ -15,7 +15,7 @@ import (
 // apnsPush sends one notification to APNs, production or sandbox; a parameter, so tests need no Apple.
 type apnsPush func(ctx context.Context, n *apns2.Notification, sandbox bool) (*apns2.Response, error)
 
-// apnsDeliver delivers to the iOS app, topic being its bundle id. What APNs carries is a stand-in
+// apnsDeliver delivers to the iOS app, topic being its bundle id, or to the watch app, topic+".watch". What APNs carries is a stand-in
 // alert and the sealed notification; the app's notification extension opens it and shows the real one.
 func apnsDeliver(topic string, send apnsPush) deliver {
 	return func(ctx context.Context, d device, in push.RelayRequest) (bool, error) {
@@ -24,7 +24,11 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 			"aps": map[string]any{"alert": map[string]any{"loc-key": "New notification"}, "mutable-content": 1, "sound": "default"},
 			"s":   in.Sealed,
 		})
-		n := &apns2.Notification{DeviceToken: d.Token, Topic: topic, Payload: payload, PushType: apns2.PushTypeAlert,
+		t := topic
+		if d.App == "watch" {
+			t += ".watch"
+		}
+		n := &apns2.Notification{DeviceToken: d.Token, Topic: t, Payload: payload, PushType: apns2.PushTypeAlert,
 			Priority: apns2.PriorityLow, Expiration: time.Now().Add(time.Hour)}
 		if in.Activity != "" {
 			n.Topic, n.PushType, n.Payload = topic+".push-type.liveactivity", apns2.PushTypeLiveActivity, activityPayload(in, time.Now())

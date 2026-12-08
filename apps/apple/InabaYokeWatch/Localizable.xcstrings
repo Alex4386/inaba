@@ -1017,6 +1017,34 @@
         }
       }
     },
+    "Inaba Yoke on %@, %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@、%2$@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke (%1$@, %2$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@，%2$@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke（%1$@，%2$@）"
+          }
+        }
+      }
+    },
     "Info": {
       "localizations": {
         "ja": {
@@ -1321,6 +1349,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要你處理"
+          }
+        }
+      }
+    },
+    "New notification": {
+      "extractionState": "manual",
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい通知"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 알림"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新通知"
           }
         }
       }

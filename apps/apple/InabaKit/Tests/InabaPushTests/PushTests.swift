@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import InabaActivity
-@testable import InabaPush
+import InabaPush
 import XCTest
 
 final class PushTests: XCTestCase {
@@ -21,14 +21,5 @@ final class PushTests: XCTestCase {
         XCTAssertThrowsError(try SealedPush.open(bad, with: key))
         XCTAssertThrowsError(try SealedPush.open(Data([1, 2, 3]), with: key))
         XCTAssertThrowsError(try SealedPush.open(Data(), with: key))
-    }
-
-    func testTheRelayIsAskedWithTheTokenInHex() throws {
-        let body = PushRelay.request(token: Data([0xA1, 0xB2, 0x0C]), sandbox: true, serverKey: "k")
-        let got = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        XCTAssertEqual(got["platform"] as? String, "apns")
-        XCTAssertEqual(got["token"] as? String, "a1b20c")
-        XCTAssertEqual(got["sandbox"] as? Bool, true)
-        XCTAssertEqual(got["server_key"] as? String, "k")
     }
 }

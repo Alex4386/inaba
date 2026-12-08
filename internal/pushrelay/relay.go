@@ -32,7 +32,8 @@ import (
 // Config is what the relay pushes with. Each push service is optional; one it has no credentials for
 // is refused at registration.
 type Config struct {
-	// APNsKey is the .p8 key's PEM; KeyID and TeamID say whose it is; Topic is the iOS app's bundle id.
+	// APNsKey is the .p8 key's PEM; KeyID and TeamID say whose it is; Topic is the iOS app's bundle id;
+	// the watch app's is Topic+".watch", derived, as its bundle id is.
 	APNsKey       []byte
 	KeyID, TeamID string
 	Topic         string
@@ -115,6 +116,8 @@ type device struct {
 	Token     string `json:"t"`
 	Sandbox   bool   `json:"s,omitempty"`
 	ServerKey []byte `json:"k"`
+	// App is which app of the platform: "" the phone's, "watch" the watch's. Older handles have none.
+	App string `json:"a,omitempty"`
 	// Expires is when the handle stops working (Unix seconds); the app registers again before.
 	Expires int64 `json:"e"`
 }
@@ -122,11 +125,13 @@ type device struct {
 // RegisterRequest is an app asking for its handle: its push service ("apns" or "fcm"), its token
 // there, for APNs whether it is a development build (Xcode's, pushed through the sandbox), and the
 // Ed25519 public key (base64url) of the server it registers with, which alone may send to it.
+// App is "" for the phone's app, or "watch" for the Apple Watch app, which APNs knows by its own topic.
 type RegisterRequest struct {
 	Platform  string `json:"platform"`
 	Token     string `json:"token"`
 	Sandbox   bool   `json:"sandbox,omitempty"`
 	ServerKey string `json:"server_key"`
+	App       string `json:"app,omitempty"`
 }
 
 // handleLife is how long a handle works: a leaked one stops on its own, and the app gets a new one
@@ -147,6 +152,10 @@ func (r *relay) register(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "this relay does not push to "+strconv.Quote(in.Platform), http.StatusBadRequest)
 		return
 	}
+	if in.App != "" && (in.App != "watch" || in.Platform != "apns") {
+		http.Error(w, "app is the phone's (none) or, on APNs, \"watch\"", http.StatusBadRequest)
+		return
+	}
 	if !validToken(in.Platform, in.Token) {
 		http.Error(w, "token is not a device token of "+in.Platform, http.StatusBadRequest)
 		return
@@ -157,7 +166,7 @@ func (r *relay) register(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	expires := time.Now().Add(handleLife)
-	plain, _ := json.Marshal(device{Platform: in.Platform, Token: in.Token, Sandbox: in.Sandbox, ServerKey: key, Expires: expires.Unix()})
+	plain, _ := json.Marshal(device{Platform: in.Platform, Token: in.Token, Sandbox: in.Sandbox, ServerKey: key, App: in.App, Expires: expires.Unix()})
 	nonce := make([]byte, r.seal.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		http.Error(w, "no randomness", http.StatusInternalServerError)
@@ -200,8 +209,8 @@ func (r *relay) send(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "this relay no longer pushes to "+d.Platform, http.StatusGone)
 		return
 	}
-	if in.Activity != "" && (d.Platform != "apns" || (in.Activity != "update" && in.Activity != "end")) {
-		http.Error(w, "a Live Activity is an APNs update or end", http.StatusBadRequest)
+	if in.Activity != "" && (d.Platform != "apns" || d.App != "" || (in.Activity != "update" && in.Activity != "end")) {
+		http.Error(w, "a Live Activity is an APNs update or end, to the phone's app", http.StatusBadRequest)
 		return
 	}
 	// Counted by device, not handle: many handles for one device share one budget.

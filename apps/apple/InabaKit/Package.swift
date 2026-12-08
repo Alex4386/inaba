@@ -42,11 +42,12 @@ let package = Package(
         // libinaba's yoke subset (Sources/LibinabaYoke/module.modulemap): the business routines yoke shares with
         // the host, in Go. For yoke and its extension only: InabaClient links the full libinaba, which has them too.
         .systemLibrary(name: "LibinabaYoke"),
-        // Opening what the server seals to a device, the device's key, and its push relay: for yoke and
-        // its notification extension, which links nothing else but libinaba's yoke subset.
+        // Opening what the server seals to a device with libinaba: for yoke and its notification extension,
+        // which links nothing else but libinaba's yoke subset.
         .target(name: "InabaPush", dependencies: ["InabaActivity", "LibinabaYoke"]),
-        // A thread's Live Activity, the device's key, and opening the turn's state the server seals to it, in
-        // CryptoKit alone: for yoke and its Live Activity's widget, which links no libinaba.
+        // A thread's Live Activity, the device's key, the push relay, and opening what the server seals to it (a
+        // turn's state, a notification), in CryptoKit alone: for yoke, its Live Activity's widget and the watch,
+        // which link no libinaba.
         .target(name: "InabaActivity"),
         .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
         .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),

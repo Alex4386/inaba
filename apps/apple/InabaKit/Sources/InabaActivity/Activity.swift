@@ -18,14 +18,14 @@ public struct TurnState: Codable, Equatable, Sendable {
     public var ended: Bool { phase == .done || phase == .failed }
 }
 
-/// Opens a turn's state the server sealed to this device (internal/pushseal), in CryptoKit alone: the Live
-/// Activity's widget links no libinaba. The layout is pushseal's:
+/// Opens what the server sealed to this device (internal/pushseal), in CryptoKit alone: the Live Activity's widget
+/// and the watch link no libinaba. A turn's state (TurnState) or a notification (PushMessage). The layout is pushseal's:
 /// 0x01 | ephemeral public key (32) | nonce (12) | AES-256-GCM, keyed by
 /// HKDF-SHA256(X25519(ephemeral, recipient), salt = ephemeral | recipient, info = "inaba push v1").
-public enum SealedTurn {
+public enum Sealed {
     public enum Failure: Error { case notSealed }
 
-    public static func open(_ sealed: Data, with key: Curve25519.KeyAgreement.PrivateKey) throws -> TurnState {
+    public static func open<T: Decodable>(_ type: T.Type, _ sealed: Data, with key: Curve25519.KeyAgreement.PrivateKey) throws -> T {
         let b = [UInt8](sealed)
         guard b.count >= 1 + 32 + 12 + 16, b[0] == 1 else { throw Failure.notSealed }
         let eph = Data(b[1..<33])
@@ -33,13 +33,75 @@ public enum SealedTurn {
         let aes = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: eph + key.publicKey.rawRepresentation,
                                                  sharedInfo: Data("inaba push v1".utf8), outputByteCount: 32)
         let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: b[33..<45]), ciphertext: b[45..<(b.count - 16)], tag: b[(b.count - 16)...])
-        return try JSONDecoder().decode(TurnState.self, from: AES.GCM.open(box, using: aes))
+        return try JSONDecoder().decode(type, from: AES.GCM.open(box, using: aes))
     }
 
-    /// Opens the base64url (no padding) a live-activity push's content state carries.
-    public static func open(base64URL s: String, with key: Curve25519.KeyAgreement.PrivateKey) throws -> TurnState {
+    /// Opens the base64url (no padding) a push carries: a notification's "s", a live-activity push's content state.
+    public static func open<T: Decodable>(_ type: T.Type, base64URL s: String, with key: Curve25519.KeyAgreement.PrivateKey) throws -> T {
         guard let data = Data(base64URL: s) else { throw Failure.notSealed }
-        return try open(data, with: key)
+        return try open(type, data, with: key)
+    }
+}
+
+/// A notification as the server sealed it (internal/push.Message): opened by the notification extensions, which
+/// show it, with no network and no InabaAPI.
+public struct PushMessage: Codable, Equatable, Sendable {
+    public var title: String
+    public var body: String
+    /// The web UI's page for it, such as …/hosts/{host}/threads/{thread}.
+    public var url: String?
+    /// Folds repeats: the notifications of one thread show as one stack.
+    public var tag: String?
+    public var high: Bool?
+
+    public init(title: String, body: String, url: String? = nil, tag: String? = nil, high: Bool? = nil) {
+        (self.title, self.body, self.url, self.tag, self.high) = (title, body, url, tag, high)
+    }
+
+    /// The category of a thread's notification, which the app gives a Reply action: set by the extension, registered by the app.
+    public static let threadCategory = "thread"
+}
+
+/// The app's push relay (internal/pushrelay): it turns a device's push token into a handle bound to
+/// one server's key, which that server alone can send through.
+public struct PushRelay: Sendable {
+    public let url: URL
+    public init(url: URL) { self.url = url }
+
+    public struct Handle: Decodable, Sendable {
+        public let handle: String
+        public let expires: Date
+    }
+
+    public enum Failure: LocalizedError {
+        case refused(Int, String)
+        public var errorDescription: String? {
+            if case .refused(let status, let why) = self { return "The push relay refused (\(status)): \(why)" }
+            return nil
+        }
+    }
+
+    /// The body of a registration: the token in hex, as APNs gives it, and the server's key as given.
+    /// app names the app the token is for: nil the iOS app, "watch" the watch app, whose pushes go to its own topic.
+    static func request(token: Data, sandbox: Bool, serverKey: String, app: String? = nil) -> Data {
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        var body: [String: Any] = ["platform": "apns", "token": hex, "sandbox": sandbox, "server_key": serverKey]
+        body["app"] = app
+        return try! JSONSerialization.data(withJSONObject: body)
+    }
+
+    /// Registers a device's APNs token for the server whose relay key is serverKey.
+    public func register(token: Data, sandbox: Bool, serverKey: String, app: String? = nil) async throws -> Handle {
+        var req = URLRequest(url: url.appending(path: "v1/register"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Self.request(token: token, sandbox: sandbox, serverKey: serverKey, app: app)
+        let (data, res) = try await URLSession.shared.data(for: req)
+        let status = (res as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw Failure.refused(status, String(decoding: data.prefix(200), as: UTF8.self)) }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return try decoder.decode(Handle.self, from: data)
     }
 }
 
@@ -80,6 +142,11 @@ extension Data {
         b += String(repeating: "=", count: (4 - b.count % 4) % 4)
         self.init(base64Encoded: b)
     }
+
+    /// Base64url without padding, as the server reads keys.
+    public var base64URLEncoded: String {
+        base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
 }
 
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
@@ -105,7 +172,7 @@ public struct ThreadActivity: ActivityAttributes {
 
         /// The state in plain, opened with the key when sealed; nil when it cannot be.
         public func turn(key: () -> Curve25519.KeyAgreement.PrivateKey?) -> TurnState? {
-            if let sealed { return key().flatMap { try? SealedTurn.open(base64URL: sealed, with: $0) } }
+            if let sealed { return key().flatMap { try? Sealed.open(TurnState.self, base64URL: sealed, with: $0) } }
             guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)), let at else { return nil }
             return TurnState(phase: phase, at: at)
         }

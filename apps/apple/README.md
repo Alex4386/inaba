@@ -19,8 +19,8 @@ Both Apple apps live in one Xcode project, `Inaba.xcodeproj`. Open that, and tha
 | `InabaUI` | views both draw alike: `Badge`, `StateLabel`, `StatusDot`, and Liquid Glass helpers | both |
 | `InabaBridge` | the door to libinaba, the Go host built as a C library, and everything it links | the Mac app |
 | `LibinabaYoke` | the door to libinaba's yoke subset: the Go routines Inaba Yoke shares with the host, without the host. The app links `build/LibinabaYoke.xcframework`, with its direct connections to hosts; the notification extension `build/LibinabaYokeExtension.xcframework`, without them | Inaba Yoke |
-| `InabaPush` | opening a sealed notification (through `LibinabaYoke`) and the push relay | Inaba Yoke and its notification extension |
-| `InabaActivity` | a thread's Live Activity, the device's notification key, and opening the turn's state the server seals to it, in CryptoKit alone | Inaba Yoke and its Live Activity widget (`InabaYokeActivity`, iPhone and iPad only) |
+| `InabaPush` | opening a sealed notification through `LibinabaYoke` | Inaba Yoke and its notification extension |
+| `InabaActivity` | a thread's Live Activity, the device's notification key, the push relay, and opening what the server seals to it (a turn's state, a notification), in CryptoKit alone | Inaba Yoke, its Live Activity widget (`InabaYokeActivity`, iPhone and iPad only), and the watch app and its notification extension (`InabaYokeWatchNotifications`) |
 
 The app folders are synced with the project, so drop a file in and it's in the app. No fighting `project.pbxproj`.
 

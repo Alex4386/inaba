@@ -1,6 +1,6 @@
 import CryptoKit
 import Foundation
-import InabaActivity
+@testable import InabaActivity
 import XCTest
 
 final class ActivityTests: XCTestCase {
@@ -10,13 +10,39 @@ final class ActivityTests: XCTestCase {
 
     func testTheWidgetOpensTheTurnTheServerSealed() throws {
         let key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: XCTUnwrap(Data(base64URL: priv)))
-        XCTAssertEqual(try SealedTurn.open(base64URL: sealed, with: key), TurnState(phase: .waiting, at: 1_765_000_000))
+        XCTAssertEqual(try Sealed.open(TurnState.self, base64URL: sealed, with: key), TurnState(phase: .waiting, at: 1_765_000_000))
         // Another key, or a changed byte, opens nothing.
-        XCTAssertThrowsError(try SealedTurn.open(base64URL: sealed, with: Curve25519.KeyAgreement.PrivateKey()))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, base64URL: sealed, with: Curve25519.KeyAgreement.PrivateKey()))
         var bad = try XCTUnwrap(Data(base64URL: sealed))
         bad[bad.count - 1] ^= 1
-        XCTAssertThrowsError(try SealedTurn.open(bad, with: key))
-        XCTAssertThrowsError(try SealedTurn.open(Data([1, 2, 3]), with: key))
-        XCTAssertThrowsError(try SealedTurn.open(Data(), with: key))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, bad, with: key))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, Data([1, 2, 3]), with: key))
+        XCTAssertThrowsError(try Sealed.open(TurnState.self, Data(), with: key))
+    }
+
+    // The watch's notification extension opens what the server sealed with CryptoKit, as the widget does: the
+    // vector InabaPushTests opens with libinaba (internal/pushseal's TestTheAppOpensWhatGoSeals keeps it).
+    func testTheWatchOpensTheNotificationTheServerSealed() throws {
+        let key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: XCTUnwrap(Data(base64URL: priv)))
+        let message = "AVwhLLPDjGdwCZHjOJCIJLiz2d71hkKIVc7YrQT6CWJX7iDbn9UD583CgK6q8kvl3FaC2gdI1Gz-W5cCP6MIsCmEwaYIj24ErRpZzFDZOGfU_xByGkcMCuP_JZOY5_j9WdsRUJEKaWoVOhe5pVsTdDjuuEEyVaj-ydOsDg5GwAHqvGwmLlOBluC-X7BahF8jOIrOzTrxP8EdszKtI54wSA"
+        XCTAssertEqual(try Sealed.open(PushMessage.self, base64URL: message, with: key),
+                       PushMessage(title: "Needs you", body: "Allow rm -rf?", url: "/ui/hosts/h1/threads/t1", tag: "t1", high: true))
+        XCTAssertThrowsError(try Sealed.open(PushMessage.self, base64URL: message, with: Curve25519.KeyAgreement.PrivateKey()))
+    }
+
+    func testTheRelayIsAskedWithTheTokenInHex() throws {
+        let body = PushRelay.request(token: Data([0xA1, 0xB2, 0x0C]), sandbox: true, serverKey: "k")
+        let got = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(got["platform"] as? String, "apns")
+        XCTAssertEqual(got["token"] as? String, "a1b20c")
+        XCTAssertEqual(got["sandbox"] as? Bool, true)
+        XCTAssertEqual(got["server_key"] as? String, "k")
+        XCTAssertNil(got["app"], "the iOS app's registration stays as it was")
+    }
+
+    func testTheWatchRegistersForItsOwnApp() throws {
+        let body = PushRelay.request(token: Data([1]), sandbox: false, serverKey: "k", app: "watch")
+        let got = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(got["app"] as? String, "watch")
     }
 }

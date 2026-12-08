@@ -77,8 +77,26 @@ it the server and token over WatchConnectivity (`App/WatchLink.swift`), which it
 Keychain and calls the server with directly, the iPhone near or not. Signing out on the iPhone signs it
 out. It lists every online host's threads, those asking first, and on one it shows the last turns,
 replies, answers permission requests and single-choice forms, stops a turn and takes the driver seat.
-Notifications are the iPhone's, shown on the watch by the system; a tap opens the thread from the
-notification's `url`. It does not get its own pushes, so with the iPhone off none arrive.
+A tap on a notification opens the thread from its `url`.
+
+It gets its own notifications too, so they arrive with the iPhone off or away (`InabaYokeWatch/Push.swift`):
+
+- Once signed in, and only when the server forwards notifications, it asks for permission and registers
+  for remote notifications.
+- Handles expire after 30 days. Each launch registers again, and so does a background refresh it
+  schedules about weekly (`WatchPusher.renew`), with the last APNs token.
+- Notifications turned off in the watch's settings delete its device on the server at the next launch.
+  Removing it in the iPhone's Devices lasts until the watch app next opens, as for the iPhone's own row.
+- It has its own X25519 key (`PushKey`, in its own Keychain), and registers its APNs token at the relay
+  with `"app": "watch"`, so the relay sends to the watch app's topic (`….yoke.watch`).
+  The handle remembers the app; a watch handle takes no Live Activity.
+- It gives the server the handle and its key with `RegisterDevice`, as one more device of the account.
+- The server sends to the iPhone and the watch both; the system shows each notification once, where the
+  person is. Nothing of ours dedupes.
+- Its notification extension (`InabaYokeWatchNotifications`, `….yoke.watch.notifications`) opens what
+  arrives with CryptoKit (`Sealed.open` in `InabaActivity`), as the Live Activity's widget does.
+- Signing out removes the key, stops remote notifications, and deletes the device while the token works.
+- No Reply action and no Live Activity on the watch.
 
 libinaba cannot be in it, as Go does not build for watchOS: `InabaAPI` leaves out what calls libinaba
 there (`#if canImport(LibinabaYoke)`), and the watch app needs none of it. Its seat rules are a copy of
@@ -104,12 +122,19 @@ What's left, mostly not code:
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
    - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications`,
-     `me.alex4386.inaba.yoke.activity` and `me.alex4386.inaba.yoke.watch` registered, and an App
-     Store Connect record for the app
+     `me.alex4386.inaba.yoke.activity`, `me.alex4386.inaba.yoke.watch` and
+     `me.alex4386.inaba.yoke.watch.notifications` registered, and an App Store Connect record for the app.
+     The watch app has Push Notifications and the app group too; its extension has the app group.
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`
    - **App Store** provisioning profiles for the app, its notification extension and its watch app, in
-     `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE` and `IOS_WATCH_PROFILE` (base64). They expire after a year
+     `IOS_PROFILE`, `IOS_NOTIFICATIONS_PROFILE` and `IOS_WATCH_PROFILE` (base64). They expire after a year.
+   - To do in release.yml, by hand, before the next `v*` tag; until then the archive fails for the whole app:
+     - Make `IOS_WATCH_PROFILE` again, now that the watch app has push and the app group.
+     - Add `IOS_ACTIVITY_PROFILE` (`….yoke.activity`) and `IOS_WATCH_NOTIFICATIONS_PROFILE`
+       (`….yoke.watch.notifications`) secrets.
+     - Install both, pass them to `xcodebuild archive` as `YOKE_ACTIVITY_PROFILE` and
+       `YOKE_WATCH_NOTIFICATIONS_PROFILE`, and add both bundle ids to export.plist's `provisioningProfiles`.
    - the App Store Connect key (`NOTARY_*`) does the upload; the Developer role is enough
 
    Without the certificate the job skips the upload, so forks don't try.

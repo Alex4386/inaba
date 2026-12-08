@@ -10,5 +10,8 @@
 	</dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- The push relay the watch sends its own device token to, as the iPhone app does (YOKE_PUSH_RELAY). -->
+	<key>YokePushRelay</key>
+	<string>$(YOKE_PUSH_RELAY)</string>
 </dict>
 </plist>

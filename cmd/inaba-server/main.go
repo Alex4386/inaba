@@ -428,7 +428,7 @@ func serveCommand() *cobra.Command {
 	f.String("push-apns-key", "", "the APNs .p8 key, or its file; prefer $INABA_PUSH__RELAY__SERVE__APNS__KEY or a systemd credential, since others can see flags")
 	f.String("push-apns-key-id", "", "the APNs key's id")
 	f.String("push-apns-team-id", "", "the team the APNs key is from")
-	f.String("push-apns-topic", defaults.Push.Relay.Serve.APNs.Topic, "the iOS app's bundle id")
+	f.String("push-apns-topic", defaults.Push.Relay.Serve.APNs.Topic, "the iOS app's bundle id; the watch app's topic is it + \".watch\"")
 	f.String("push-fcm-credentials", "", "the Firebase service account's JSON, or its file")
 	return cmd
 }

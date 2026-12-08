@@ -3,6 +3,8 @@ package pushrelay
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -269,4 +271,58 @@ func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
 	if got := signedSend(t, relay.URL, priv, `{"handle":"`+fcm+`","sealed":"x","activity":"update"}`); got != http.StatusBadRequest {
 		t.Fatalf("fcm: %d", got)
 	}
+}
+
+// The watch app has its own topic; a handle made before apps were told apart is the phone's.
+func TestAWatchHandlePushesToTheWatchTopic(t *testing.T) {
+	apns := &fakeAPNs{}
+	secret := make([]byte, 32)
+	rand.Read(secret)
+	h, err := newRelay(secret, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := httptest.NewServer(h)
+	defer relay.Close()
+	priv, pub := serverKey(t)
+	res, out := post(t, relay.URL+"/v1/register", `{"platform":"apns","token":"`+deviceToken+`","server_key":"`+pub+`","app":"watch"}`)
+	watch, _ := out["handle"].(string)
+	if res.StatusCode != 200 || watch == "" {
+		t.Fatalf("register the watch: %d %v", res.StatusCode, out)
+	}
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+watch+`","sealed":"x"}`); got != 200 || apns.got[0].Topic != "me.alex4386.inaba.yoke.watch" || apns.got[0].PushType != apns2.PushTypeAlert {
+		t.Fatalf("watch: %d %+v", got, apns.got)
+	}
+	// A Live Activity is the phone's alone.
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+watch+`","sealed":"x","activity":"update"}`); got != http.StatusBadRequest {
+		t.Fatalf("activity to the watch: %d", got)
+	}
+
+	// A handle sealed with no app, as relays before this one made, still goes to the phone's topic.
+	plain, _ := json.Marshal(map[string]any{"p": "apns", "t": deviceToken, "k": mustKey(t, pub), "e": time.Now().Add(time.Hour).Unix()})
+	block, _ := aes.NewCipher(secret)
+	gcm, _ := cipher.NewGCM(block)
+	nonce := make([]byte, gcm.NonceSize())
+	old := base64.RawURLEncoding.EncodeToString(gcm.Seal(nonce, nonce, plain, []byte(handleAD)))
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+old+`","sealed":"x"}`); got != 200 || apns.got[1].Topic != "me.alex4386.inaba.yoke" {
+		t.Fatalf("old handle: %d %+v", got, apns.got)
+	}
+
+	for name, body := range map[string]string{
+		"an unknown app": `{"platform":"apns","token":"` + deviceToken + `","server_key":"` + pub + `","app":"tv"}`,
+		"a watch on fcm": `{"platform":"fcm","token":"` + strings.Repeat("f", 152) + `","server_key":"` + pub + `","app":"watch"}`,
+	} {
+		if res, _ := post(t, relay.URL+"/v1/register", body); res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%s: %d", name, res.StatusCode)
+		}
+	}
+}
+
+func mustKey(t *testing.T, b64 string) []byte {
+	t.Helper()
+	k, err := base64.RawURLEncoding.DecodeString(b64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
 }

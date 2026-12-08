@@ -22,6 +22,8 @@ struct RootView: View {
     var body: some View {
         if let inaba = session.inaba {
             ThreadsView(inaba: inaba).id(inaba.token)
+                // The watch's own notifications, again each launch, as handles expire.
+                .task(id: inaba.token) { await WatchPusher.shared.update(for: inaba) }
         } else {
             ContentUnavailableView {
                 Label("Not Signed In", systemImage: "iphone")
@@ -32,11 +34,27 @@ struct RootView: View {
     }
 }
 
-/// A tapped notification, the iPhone's shown here, opens its thread. Its address is the web UI's, on the server
-/// signed in to (the server's notify).
+/// The watch's APNs token, and a tapped notification, the watch's own or the iPhone's shown here, opening its thread.
+/// Its address is the web UI's, on the server signed in to (the server's notify).
 final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationDidFinishLaunching() {
         UNUserNotificationCenter.current().delegate = self
+    }
+
+    func didRegisterForRemoteNotifications(withDeviceToken deviceToken: Data) {
+        Task { await WatchPusher.shared.registered(token: deviceToken) }
+    }
+
+    /// The refresh WatchPusher schedules, to renew the handle with the app not opened.
+    func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+        for task in backgroundTasks {
+            Task { @MainActor in
+                if task is WKApplicationRefreshBackgroundTask, let inaba = WatchSession.shared.inaba {
+                    await WatchPusher.shared.renew(for: inaba)
+                }
+                task.setTaskCompletedWithSnapshot(false)
+            }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
