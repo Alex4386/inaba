@@ -611,18 +611,28 @@ export function ThreadView({
       .finally(() => setSwitching(false));
   };
 
-  // The agent's browser is seen once it uses it: its first browser tool opens a browser tab for the driver when none
-  // is open, and that tab takes the agent's page. Only a call made just now, not one replayed as the thread opens,
-  // and once a visit, so a tab closed on purpose stays closed.
+  // The agent's browser is seen once it uses it: its first browser tool brings the browser tab to the front, or opens
+  // one, which takes the agent's page, in the side or bottom dock that is open, where the person is looking, or the
+  // side one when neither is. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
+  // purpose stays closed.
   const agentEvents = (events: Event[]) => {
     onEvents(events);
     if (!now$.current.driving) return;
     const recent = Date.now() - 30_000;
     const called = (is: (title: string) => boolean) => events.some((e) => e.payload.case === "toolCall" && is(e.payload.value.title) && millis(e) > recent);
     const unshown = (surface: Surface) => modules.has(surface) && !allTabs(now.current.docks).some((tab) => surfaceOf(tab) === surface);
-    if (!browserShown.current && unshown("browser") && called(isBrowserTool)) {
+    if (!browserShown.current && modules.has("browser") && called(isBrowserTool)) {
       browserShown.current = true;
-      openSurface("right", "browser");
+      // One already in a dock comes to the front there: a new one would take a blank page of its own, not the agent's.
+      const tab = allTabs(now.current.docks).find((x) => surfaceOf(x) === "browser");
+      const dock = tab && dockOf(now.current.docks, tab);
+      if (tab && dock) {
+        reveal(dock);
+        updateDock(dock, (d) => ({ ...d, open: true, active: tab }));
+      } else {
+        const { right, bottom } = now.current.docks;
+        openSurface(!right.open && bottom.open ? "bottom" : "right", "browser");
+      }
     }
     // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
     if (!devicesShown.current && unshown("devices") && called(isDeviceOpenTool)) {
