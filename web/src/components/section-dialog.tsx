@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { cn } from "@/lib/utils";
 
 /** One setting: what it is on the left, its control on the right. */
-export function Row({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+export function Row({ title, description, stretch, children }: { title: string; description: string; children: ReactNode; /** A field: on a phone, the row's whole width under the words. */ stretch?: boolean }) {
   return (
     // The words keep at least 14rem: a switch still fits beside them on a phone, a wider control goes below
     // rather than squeeze them into a column a word wide.
@@ -14,7 +14,7 @@ export function Row({ title, description, children }: { title: string; descripti
         <span className="text-sm font-medium">{title}</span>
         <span className="text-muted-foreground text-xs">{description}</span>
       </div>
-      <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:min-w-0">{children}</div>
+      <div className={cn("ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 [&>*]:min-w-0", stretch && "max-sm:basis-full")}>{children}</div>
     </div>
   );
 }

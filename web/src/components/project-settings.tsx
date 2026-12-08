@@ -73,15 +73,16 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
         </TabsList>
         <TabsContent value="general" className="grid gap-4">
           <Card>
-            <Row title={t("projectSettings.name")} description={t("projectSettings.nameHelp")}>
+            <Row title={t("projectSettings.name")} description={t("projectSettings.nameHelp")} stretch>
               <form
-                className="flex gap-2"
+                // On a phone the field goes under the words, the width of the row, not a narrow box at its end.
+                className="flex w-full gap-2 sm:w-auto"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (name.trim() && name !== project.name) void update({ name: name.trim() });
                 }}
               >
-                <Input className="w-48" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required />
+                <Input className="min-w-0 flex-1 sm:w-48 sm:flex-none" value={name} onChange={(e) => setName(e.target.value)} maxLength={maxName} required />
                 <Button type="submit" variant="outline" disabled={!name.trim() || name === project.name || saving === "name"}>
                   {saving === "name" && <Spinner data-icon="inline-start" />}
                   {t("common.save")}
@@ -214,15 +215,20 @@ function AgentTools({ hostId, projectId, modules, tools, onSet }: { hostId: stri
                   {/* Under the module, on a line from it, as a tree's branch. */}
                   <CollapsibleContent className="pb-2">
                     <div className="border-border ml-6 divide-y border-l">
+                      {/* Not a Row: its switch stays beside a server's address however long, which a Row's words, kept wide, put below it on a phone. */}
                       {own.map((s) => (
-                        <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
+                        <div key={s.id} className="flex items-center gap-4 px-4 py-3">
+                          <div className="grid min-w-0 flex-1 gap-0.5">
+                            <span className="text-sm font-medium">{s.name}</span>
+                            <span className="text-muted-foreground text-xs break-all">{t("projectTools.mcpServer", { address: s.url || s.command })}</span>
+                          </div>
                           <Switch
                             checked={moduleOn && !tools.offMcpServers.includes(s.id)}
                             disabled={!moduleOn}
                             aria-label={s.name}
                             onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
                           />
-                        </Row>
+                        </div>
                       ))}
                     </div>
                   </CollapsibleContent>
