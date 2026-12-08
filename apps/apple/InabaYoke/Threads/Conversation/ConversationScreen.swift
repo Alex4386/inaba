@@ -399,6 +399,8 @@ struct ConversationScreen: View {
         case .browser:
             BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report,
                         tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { conversation.browserPages = $0 })
+                // Whose the thread is, over the page as over the conversation: without it nothing said why taps did nothing.
+                .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
         case .side(let fork):
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
                        parent: OpenPanel { panel = $0 })

@@ -58,6 +58,7 @@ struct BrowserPane: View {
             .toolbar { toolbar }
             .toolbar(typing ? .hidden : .automatic, for: .bottomBar)
             .safeAreaInset(edge: .bottom) { if typing { addressBar } }
+            .safeAreaInset(edge: .top) { if driving && session.agentHas { agentBanner } }
             .toolbarTitleDisplayMode(.inline)
         .onChange(of: driving) { _, now in session.driving = now }
         .onChange(of: tab, initial: true) { _, tab in
@@ -169,6 +170,33 @@ struct BrowserPane: View {
             let next = i + (drag.translation.width < 0 ? 1 : -1)
             if session.pages.indices.contains(next) { session.select(session.pages[next].id) }
         })
+    }
+
+    /// The agent has the browser: said over the page, as the thread's own seat is, with the way to take it back.
+    private var agentBanner: some View {
+        HStack {
+            HStack {
+                Image(systemName: "sparkles")
+                Text("The agent is using this browser")
+            }
+            .font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                session.hand(to: .user)
+            } label: {
+                HStack(spacing: 6) {
+                    if session.handing { ProgressView().controlSize(.mini) }
+                    Text("Take Control")
+                }
+            }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
+            .disabled(session.handing)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .glass(in: .rect(cornerRadius: 12))
+        .padding(.horizontal)
+        .padding(.top, 4)
     }
 
     /// Typing an address, as Safari: the field alone over the keyboard, all of it selected to type over, and a button
@@ -567,7 +595,12 @@ private final class PageScreenView: UIView {
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
-        guard session.acts, picture.image != nil else { return }
+        guard session.acts else {
+            // Felt, with the banner over the page saying who has it: the tap went nowhere.
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            return
+        }
+        guard picture.image != nil else { return }
         let at = g.location(in: self)
         raiseKeyboard(at: at)
         session.mouse("pressed", at: onPage(at), buttons: 1)
