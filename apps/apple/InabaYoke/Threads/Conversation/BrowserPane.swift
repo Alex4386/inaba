@@ -14,6 +14,12 @@ struct BrowserPane: View {
     @AppStorage("browserDesktop") private var desktop = false
     @State private var area = CGSize.zero
     @FocusState private var editing: Bool
+    /// The address all selected as it is tapped, as Safari's, to be typed over.
+    @State private var selection: TextSelection?
+    /// An address is being typed, in the bar over the keyboard.
+    @State private var typing = false
+    /// How far a finger has slid the address toward the next tab or the one before.
+    @State private var slide: CGFloat = 0
     /// A prompt's answer, from the text the page gives it.
     @State private var prompt = ""
     @Environment(\.displayScale) private var displayScale
@@ -50,6 +56,8 @@ struct BrowserPane: View {
             .ignoresSafeArea(edges: .bottom)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
             .toolbar { toolbar }
+            .toolbar(typing ? .hidden : .automatic, for: .bottomBar)
+            .safeAreaInset(edge: .bottom) { if typing { addressBar } }
             .toolbarTitleDisplayMode(.inline)
         .onChange(of: driving) { _, now in session.driving = now }
         .onChange(of: tab, initial: true) { _, tab in
@@ -58,7 +66,19 @@ struct BrowserPane: View {
             picked()
             Task { await session.refresh() }
         }
-        .onChange(of: editing) { _, now in session.editing = now }
+        .onChange(of: editing) { _, now in
+            session.editing = now
+            // The keyboard put away ends the typing, as Safari's. Selected once the field has the keyboard, or it is lost.
+            if !now { typing = false } else if typing { selection = TextSelection(range: session.address.startIndex..<session.address.endIndex) }
+        }
+        .onChange(of: typing) { _, now in
+            if now {
+                editing = true
+            } else {
+                editing = false
+                session.address = session.pages.first { $0.id == session.pageID }?.url ?? session.address
+            }
+        }
         .onChange(of: session.dialog) { _, now in prompt = now?.defaultPrompt ?? "" }
         // A finger dragging down the page scrolls it, rather than closing the sheet it is in; Close closes it.
         .interactiveDismissDisabled()
@@ -93,11 +113,16 @@ struct BrowserPane: View {
 
     private var dialogTitle: Text { Text("The Page Asks") }
 
-    /// Back; the address, with the page's menu and reload in it; the tabs: Safari's bottom bar.
+    /// Back and forward; the address, with the page's menu and reload in it; the tabs: Safari's bottom bar.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .bottomBar) {
+        ToolbarItemGroup(placement: .bottomBar) {
             Button("Back", systemImage: "chevron.backward") { session.go(action: "back") }
-                .disabled(!session.acts)
+                .disabled(!session.acts || session.canGoBack == false)
+            // Beside back once there is somewhere to go forward to, as Safari's.
+            if session.canGoForward == true {
+                Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
+                    .disabled(!session.acts)
+            }
         }
         toolbarGap(.bottomBar)
         ToolbarItem(placement: .bottomBar) { address }
@@ -105,36 +130,21 @@ struct BrowserPane: View {
         ToolbarItem(placement: .bottomBar) { tabsMenu }
     }
 
-    /// The address: the page's host, typed over when tapped, between the page's menu and reload.
+    /// The address: the page's, between the page's menu and reload; tapped, it is typed in the bar over the keyboard.
     private var address: some View {
         HStack {
-            Menu {
-                Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
-                Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
-                // For typing into a field the page focused by itself, or after the keyboard was put away.
-                Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
-                    .disabled(!session.acts)
-                if driving {
-                    // Who has the browser shows as the toolbar going quiet while the agent uses it; this takes it back.
-                    Button(session.agentHas ? "Take Control" : "Give Control Back", systemImage: session.agentHas ? "hand.raised" : "sparkles") {
-                        session.hand(to: session.agentHas ? .user : .unspecified)
-                    }
-                    .disabled(session.handing)
-                }
+            pageMenu
+            Button {
+                typing = true
             } label: {
-                Image(systemName: "line.3.horizontal")
+                Text(verbatim: session.address.isEmpty ? String(localized: "Address") : session.address)
+                    .foregroundStyle(session.address.isEmpty ? .secondary : .primary)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
             }
-            .accessibilityLabel(Text("Page Menu"))
-            TextField("Address", text: $session.address)
-                .multilineTextAlignment(editing ? .leading : .center)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .focused($editing)
-                .onSubmit { session.submit() }
-                .disabled(!session.acts)
+            .buttonStyle(.plain)
+            .disabled(!session.acts)
             if session.navigating {
                 ProgressView()
             } else {
@@ -143,10 +153,84 @@ struct BrowserPane: View {
                     .disabled(!session.acts)
             }
         }
+        .offset(x: slide)
         // Safari insets its page menu from the capsule's end; and a toolbar item is as wide as it asks, so it asks for
         // the whole bar (finite: UIKit throws on an infinite width), else with no address it shrank to the empty field's width.
         .padding(.leading, 6)
         .frame(idealWidth: 2000, maxWidth: .infinity)
+        // Slid sideways, as Safari's, it goes to the next tab or the one before.
+        // Before the address's tap, which took a quick slide for one.
+        .highPriorityGesture(DragGesture(minimumDistance: 20).onChanged { drag in
+            guard session.pages.count > 1 else { return }
+            slide = drag.translation.width
+        }.onEnded { drag in
+            defer { withAnimation(.snappy) { slide = 0 } }
+            guard abs(drag.translation.width) > 60, let i = session.pages.firstIndex(where: { $0.id == session.pageID }) else { return }
+            let next = i + (drag.translation.width < 0 ? 1 : -1)
+            if session.pages.indices.contains(next) { session.select(session.pages[next].id) }
+        })
+    }
+
+    /// Typing an address, as Safari: the field alone over the keyboard, all of it selected to type over, and a button
+    /// that puts the page's back.
+    private var addressBar: some View {
+        HStack(spacing: 12) {
+            HStack {
+                TextField("Address", text: $session.address, selection: $selection)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($editing)
+                    .onSubmit {
+                        session.submit()
+                        typing = false
+                    }
+                if !session.address.isEmpty {
+                    Button("Clear", systemImage: "xmark.circle.fill") { session.address = "" }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: 48)
+            .glass(in: .capsule)
+            Button("Cancel", systemImage: "xmark") { typing = false }
+                .labelStyle(.iconOnly)
+                .font(.title3)
+                .frame(width: 48, height: 48)
+                .contentShape(.circle)
+                .buttonStyle(.plain)
+                .glass(in: .circle)
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 8)
+    }
+
+    /// What is done to the page: its desktop view, the keyboard, and who has it.
+    private var pageMenu: some View {
+        Menu {
+            // Here only from a host that does not say where the page can go; others put it beside back.
+            if session.canGoForward == nil {
+                Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
+            }
+            Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
+            // For typing into a field the page focused by itself, or after the keyboard was put away.
+            Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
+                .disabled(!session.acts)
+            if driving {
+                // Who has the browser shows as the toolbar going quiet while the agent uses it; this takes it back.
+                Button(session.agentHas ? "Take Control" : "Give Control Back", systemImage: session.agentHas ? "hand.raised" : "sparkles") {
+                    session.hand(to: session.agentHas ? .user : .unspecified)
+                }
+                .disabled(session.handing)
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal")
+        }
+        .accessibilityLabel(Text("Page Menu"))
     }
 
     /// The browser's pages, those the agent opened too: picked, opened and closed from Safari's tabs button.
@@ -197,6 +281,9 @@ final class BrowserSession {
     /// The picture's stream broke, and is being made again.
     private(set) var dropped = false
     private(set) var navigating = false
+    /// Where the page can go in its history; nil from a host that does not say.
+    private(set) var canGoBack: Bool?
+    private(set) var canGoForward: Bool?
     private(set) var handing = false
     var driving = false
 
@@ -298,6 +385,7 @@ final class BrowserSession {
         guard !frame.jpeg.isEmpty, let picture = UIImage(data: frame.jpeg) else { return }
         (image, viewport) = (picture, CGSize(width: frame.viewportWidth, height: frame.viewportHeight))
         if !editing { address = frame.url }
+        (canGoBack, canGoForward) = (frame.hasCanGoBack ? frame.canGoBack : nil, frame.hasCanGoForward ? frame.canGoForward : nil)
         // The tab's name follows the page between looks.
         if let i = pages.firstIndex(where: { $0.id == frame.pageID }) { (pages[i].url, pages[i].title) = (frame.url, frame.title) }
     }
