@@ -717,8 +717,20 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 	if again, err := watch("bob", 500); err != nil || again.ViewportWidth != first.ViewportWidth {
 		t.Fatalf("someone else watching the running browser: %v, %v wide, not %v", err, again.GetViewportWidth(), first.ViewportWidth)
 	}
-	// With its last page closed, the browser runs on with none, and someone else is not given one to watch.
 	in := s.running(th.Id)
+	// A page opened behind the one shown, as a sign-in popup is, still has a picture once watched.
+	behind, err := proto.TargetCreateTarget{URL: "about:blank", Background: true}.Call(in.browser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames, err := client.WatchPage(as("alice", ""), &inabav1.WatchPageRequest{ThreadId: th.Id, PageId: string(behind.TargetID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, err := picture(frames.Receive); err != nil || f.PageId != string(behind.TargetID) {
+		t.Fatalf("the page behind gave no picture: %v", err)
+	}
+	// With its last page closed, the browser runs on with none, and someone else is not given one to watch.
 	pages, err := pageTargets(in.browser)
 	if err != nil {
 		t.Fatal(err)

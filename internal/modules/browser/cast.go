@@ -114,6 +114,10 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	// answered while no one watched is forgotten.
 	in.endDialog(id)
 	_ = proto.PageEnable{}.Call(p)
+	// Chrome sends no frames for a page in the background, as a sign-in page a popup or the agent opened
+	// behind another: the picture stayed a spinner. The page watched comes to the front.
+	// shortcut: two viewers watching two pages of one window take the front from each other; a window per page if that matters.
+	_ = proto.PageBringToFront{}.Call(p)
 	if err := start.Call(p); err != nil {
 		s.mu.Lock()
 		c.err = err
