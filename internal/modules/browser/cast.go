@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/proto"
@@ -124,8 +125,10 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	// answered while no one watched is forgotten.
 	in.endDialog(id)
 	_ = proto.PageEnable{}.Call(p)
-	// Chrome sends no frames for a page in the background, as a sign-in page a popup or the agent opened
-	// behind another: the picture stayed a spinner. The page watched comes to the front.
+	// Chrome sends no frames for a page in the background, and the agent's browser tools and the person's
+	// pages share one window: a page the agent used came to the front over the one watched, whose picture
+	// then stopped, a spinner or frozen, with clicks going to it unseen. The page watched comes to the front,
+	// and back to it whenever something else takes it.
 	// shortcut: two viewers watching two pages of one window take the front from each other; a window per page if that matters.
 	_ = proto.PageBringToFront{}.Call(p)
 	if err := start.Call(p); err != nil {
@@ -134,7 +137,29 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 		s.mu.Unlock()
 		return
 	}
+	go keepInFront(ctx, p)
 	wait()
 	// No one watches any more, or the page went; it stops sending, if it is still there to hear it.
 	_ = proto.PageStopScreencast{}.Call(p.Context(context.Background()))
 }
+
+
+// keepInFront brings the page back to the front while it is watched, each time it finds it hidden.
+func keepInFront(ctx context.Context, p *rod.Page) {
+	tick := time.NewTicker(frontCheck)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		r, err := proto.RuntimeEvaluate{Expression: "document.visibilityState"}.Call(p.Timeout(frontCheck))
+		if err == nil && r.Result.Value.Str() == "hidden" {
+			_ = proto.PageBringToFront{}.Call(p.Timeout(frontCheck))
+		}
+	}
+}
+
+// How often a watched page is checked for having lost the front.
+const frontCheck = 2 * time.Second

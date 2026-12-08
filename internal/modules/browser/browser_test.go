@@ -759,6 +759,18 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 	if f, err := picture(frames.Receive); err != nil || f.PageId != string(behind.TargetID) {
 		t.Fatalf("the page behind gave no picture: %v", err)
 	}
+	// Another page brought over it while it is watched, as the agent's browser tools do, does not stop its picture.
+	if _, err := (proto.TargetCreateTarget{URL: "about:blank"}).Call(in.browser); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, PageId: string(behind.TargetID), Url: "data:text/html,three"}); err != nil {
+		t.Fatal(err)
+	}
+	for f, err := picture(frames.Receive); f.GetUrl() != "data:text/html,three"; f, err = picture(frames.Receive) {
+		if err != nil {
+			t.Fatalf("the watched page's picture stopped once another came over it: %v", err)
+		}
+	}
 	// With its last page closed, the browser runs on with none, and someone else is not given one to watch.
 	pages, err := pageTargets(in.browser)
 	if err != nil {
