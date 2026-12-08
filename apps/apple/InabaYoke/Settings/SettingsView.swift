@@ -30,23 +30,28 @@ struct SettingsView: View {
                     LabeledContent("Server") { Text(verbatim: server) }
                 }
                 Section {
-                    if !user.oidc {
-                        NavigationLink { PasswordView() } label: { Label("Password", systemImage: "key") }
-                        NavigationLink { TwoStepView() } label: {
+                    // How the account signs in is changed on the server's website, not here.
+                    if let web = session.inaba?.server.appending(path: "ui/") {
+                        // A row like the others beside it, not a blue link: the arrow says it leaves yoke.
+                        Button { openURL(web) } label: {
                             LabeledContent {
-                                Text(user.totp ? "On" : "Off")
+                                Image(systemName: "arrow.up.forward").foregroundStyle(.secondary)
                             } label: {
-                                Label("Two-Step Sign-In", systemImage: "lock.shield")
+                                Label("Password and Sign-In", systemImage: "key")
                             }
                         }
+                        .buttonStyle(.plain)
                     }
-                    NavigationLink { PasskeysView() } label: { Label("Passkeys", systemImage: "person.badge.key") }
                     NavigationLink { SessionsView() } label: { Label("Signed-In Browsers", systemImage: "macbook.and.iphone") }
                     NavigationLink { TokensView() } label: { Label("API Tokens", systemImage: "key.horizontal") }
                 } header: {
                     Text("Security")
                 } footer: {
-                    if user.oidc { Text("This account signs in through your identity provider, which keeps its password and second step.") }
+                    if user.oidc {
+                        Text("This account signs in through your identity provider, which keeps its password and second step.")
+                    } else {
+                        Text("Change the password, two-step sign-in and passkeys on the server's website, under Settings > Profile.")
+                    }
                 }
             }
             Section("Notifications") {

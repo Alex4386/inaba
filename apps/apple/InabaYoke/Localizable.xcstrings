@@ -5003,6 +5003,34 @@
         }
       }
     },
+    "Change the password, two-step sign-in and passkeys on the server's website, under Settings > Profile.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワード、2段階認証、パスキーはサーバのWebサイトの「設定」>「プロフィール」で変更します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비밀번호, 2단계 인증 및 패스키는 서버 웹사이트의 설정 > 프로필에서 변경합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在服务器网站的“设置”>“个人资料”中更改密码、两步验证和通行密钥。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在伺服器網站的「設定」>「個人資料」中更改密碼、兩步驟驗證和通行密鑰。"
+          }
+        }
+      }
+    },
     "Clear": {
       "localizations": {
         "ja": {
@@ -10907,6 +10935,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "選填"
+          }
+        }
+      }
+    },
+    "Password and Sign-In": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードとサインイン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비밀번호 및 로그인"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码与登录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼與登入"
           }
         }
       }
