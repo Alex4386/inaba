@@ -158,9 +158,12 @@ public struct ThreadActivity: ActivityAttributes {
     public var threadID: String
     public var title: String
     public var hostName: String
+    /// When the turn was sent, in seconds since 1970: the timer counts from it while the state cannot be opened.
+    /// Optional, as an activity started before it has none.
+    public var started: Double?
 
-    public init(hostID: String, threadID: String, title: String, hostName: String) {
-        (self.hostID, self.threadID, self.title, self.hostName) = (hostID, threadID, title, hostName)
+    public init(hostID: String, threadID: String, title: String, hostName: String, started: Double? = nil) {
+        (self.hostID, self.threadID, self.title, self.hostName, self.started) = (hostID, threadID, title, hostName, started)
     }
 
     /// Either sealed, as the server pushes it, or phase and at in plain, as the app sets it on the device.

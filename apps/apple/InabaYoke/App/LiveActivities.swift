@@ -31,7 +31,7 @@ enum LiveActivities {
             Task { await a.end(nil, dismissalPolicy: .immediate) }
         }
         let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
-        let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name)
+        let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
         fresh[a.id] = seq
         shown[a.id] = .working

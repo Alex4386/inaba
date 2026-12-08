@@ -18,7 +18,7 @@ struct TurnActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
-            let turn = Turn(context.state)
+            let turn = Turn(context.state, started: context.attributes.started)
             HStack(alignment: .center, spacing: 14) {
                 Control(turn: turn, attributes: context.attributes, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
@@ -31,7 +31,7 @@ struct TurnActivity: Widget {
             .padding()
             .widgetURL(context.attributes.url)
         } dynamicIsland: { context in
-            let turn = Turn(context.state)
+            let turn = Turn(context.state, started: context.attributes.started)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Control(turn: turn, attributes: context.attributes, size: 50)
@@ -120,12 +120,15 @@ private struct Clock: View {
 }
 
 /// The state shown: opened with the device's key when the server pushed it sealed. Should that fail (no key yet,
-/// or the device not unlocked since it started), the turn shows as working, without a timer, rather than anything wrong;
+/// or the device not unlocked since it started), the turn shows as working, timed from when it was sent;
 /// why is logged, to be told apart in Console: the key not there, or the state not sealed to it.
 private struct Turn {
     let state: TurnState?
+    /// When the turn was sent, for the timer while the state cannot be opened.
+    let started: Double?
 
-    init(_ content: ThreadActivity.ContentState) {
+    init(_ content: ThreadActivity.ContentState, started: Double?) {
+        self.started = started
         let key = PushKey.load(group: "group.me.alex4386.inaba.yoke")
         state = content.turn { key }
         if state == nil, content.sealed != nil {
@@ -139,7 +142,9 @@ private struct Turn {
 
     /// When the phase began, for the elapsed timer: while working or waiting only.
     var since: Date? {
-        guard let state, state.phase == .working || state.phase == .waiting else { return nil }
+        // Not opened, it goes on as working: timed from when the turn was sent, not shown without one.
+        guard let state else { return started.map(Date.init(timeIntervalSince1970:)) }
+        guard state.phase == .working || state.phase == .waiting else { return nil }
         return Date(timeIntervalSince1970: state.at)
     }
 
