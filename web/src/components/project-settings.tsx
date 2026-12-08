@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { ChevronRightIcon, CopyIcon, ImageIcon } from "lucide-react";
-import { type ChangeEvent, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onHost } from "@/api";
 import { ConfirmDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
@@ -193,29 +193,34 @@ function AgentTools({ hostId, projectId, modules, tools, onSet }: { hostId: stri
   return (
     <>
       <p className="text-muted-foreground px-1 text-sm">{t("projectTools.help")}</p>
-      <Card>
+      {/* A card a module, its MCP servers set in under it: one of them, not another module of the same name. */}
+      <div className="grid gap-3">
         {modules.map((m) => {
           const moduleOn = !tools.offModules.includes(m.name);
+          const own = m.name === "mcp" ? servers : [];
           return (
-            <Fragment key={m.name}>
+            <Card key={m.name}>
               <Row title={m.title || m.name} description={m.description}>
                 <Switch checked={moduleOn} aria-label={m.title || m.name} onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offModules: toggle(tools.offModules, m.name, on) }))} />
               </Row>
-              {m.name === "mcp" &&
-                servers.map((s) => (
-                  <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
-                    <Switch
-                      checked={moduleOn && !tools.offMcpServers.includes(s.id)}
-                      disabled={!moduleOn}
-                      aria-label={s.name}
-                      onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
-                    />
-                  </Row>
-                ))}
-            </Fragment>
+              {own.length > 0 && (
+                <div className="bg-muted/30 divide-y rounded-b-xl pl-6">
+                  {own.map((s) => (
+                    <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
+                      <Switch
+                        checked={moduleOn && !tools.offMcpServers.includes(s.id)}
+                        disabled={!moduleOn}
+                        aria-label={s.name}
+                        onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
+                      />
+                    </Row>
+                  ))}
+                </div>
+              )}
+            </Card>
           );
         })}
-      </Card>
+      </div>
     </>
   );
 }

@@ -197,10 +197,12 @@ private struct ProjectToolsSection: View {
     @State private var servers: [Inaba_V1_McpServer] = []
 
     var body: some View {
+        // A section a module, its MCP servers in it under its switch, as Settings groups a switch and what it turns
+        // on: in one list, a server read as another module of the same name.
         Group {
-            Section {
-                ForEach(modules, id: \.name) { m in
-                    let moduleOn = !tools.offModules.contains(m.name)
+            ForEach(Array(modules.enumerated()), id: \.element.name) { i, m in
+                let moduleOn = !tools.offModules.contains(m.name)
+                Section {
                     Toggle(isOn: Binding(get: { moduleOn }, set: { on in set(with { $0.offModules = toggled($0.offModules, m.name, on) }) })) {
                         Text(verbatim: m.title.isEmpty ? m.name : m.title)
                         Text(verbatim: m.description_p)
@@ -215,9 +217,9 @@ private struct ProjectToolsSection: View {
                             .disabled(!moduleOn)
                         }
                     }
+                } footer: {
+                    if i == modules.count - 1 { Text("What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.") }
                 }
-            } footer: {
-                Text("What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.")
             }
         }
         .task { await load() }
