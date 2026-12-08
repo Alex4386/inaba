@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "InabaUI", targets: ["InabaUI"]),
         .library(name: "InabaBridge", targets: ["InabaBridge"]),
         .library(name: "InabaPush", targets: ["InabaPush"]),
+        .library(name: "InabaActivity", targets: ["InabaActivity"]),
     ],
     dependencies: [
         // The runtimes for the code make gen's Swift plugins generate, which it builds from these very
@@ -43,9 +44,13 @@ let package = Package(
         .systemLibrary(name: "LibinabaYoke"),
         // Opening what the server seals to a device, the device's key, and its push relay: for yoke and
         // its notification extension, which links nothing else but libinaba's yoke subset.
-        .target(name: "InabaPush", dependencies: ["LibinabaYoke"]),
+        .target(name: "InabaPush", dependencies: ["InabaActivity", "LibinabaYoke"]),
+        // A thread's Live Activity, the device's key, and opening the turn's state the server seals to it, in
+        // CryptoKit alone: for yoke and its Live Activity's widget, which links no libinaba.
+        .target(name: "InabaActivity"),
         .testTarget(name: "InabaAPITests", dependencies: ["InabaAPI"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
         .testTarget(name: "InabaPushTests", dependencies: ["InabaPush"], linkerSettings: [.unsafeFlags(["-L", yokeArchive])]),
+        .testTarget(name: "InabaActivityTests", dependencies: ["InabaActivity"]),
         .testTarget(name: "InabaUITests", dependencies: ["InabaUI"]),
     ],
     swiftLanguageModes: [.v5]

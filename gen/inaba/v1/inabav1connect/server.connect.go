@@ -180,6 +180,9 @@ const (
 	// NotificationServiceListDevicesProcedure is the procedure name of the NotificationService's
 	// ListDevices RPC.
 	NotificationServiceListDevicesProcedure = "/inaba.v1.NotificationService/ListDevices"
+	// NotificationServiceStartLiveActivityProcedure is the procedure name of the NotificationService's
+	// StartLiveActivity RPC.
+	NotificationServiceStartLiveActivityProcedure = "/inaba.v1.NotificationService/StartLiveActivity"
 	// NotificationServiceDeleteDeviceProcedure is the procedure name of the NotificationService's
 	// DeleteDevice RPC.
 	NotificationServiceDeleteDeviceProcedure = "/inaba.v1.NotificationService/DeleteDevice"
@@ -2453,6 +2456,13 @@ var (
 			Procedure:  NotificationServiceListDevicesProcedure,
 		}
 	})
+	notificationServiceStartLiveActivitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("NotificationService").Methods().ByName("StartLiveActivity"),
+			Procedure:  NotificationServiceStartLiveActivityProcedure,
+		}
+	})
 	notificationServiceDeleteDeviceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -2533,6 +2543,10 @@ type NotificationServiceClient interface {
 	// An account has at most 20.
 	RegisterDevice(context.Context, *v1.RegisterDeviceRequest) (*v1.PushDevice, error)
 	ListDevices(context.Context, *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error)
+	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
+	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
+	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -2575,6 +2589,10 @@ type NotificationServiceHandler interface {
 	// An account has at most 20.
 	RegisterDevice(context.Context, *v1.RegisterDeviceRequest) (*v1.PushDevice, error)
 	ListDevices(context.Context, *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error)
+	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
+	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
+	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -2611,6 +2629,7 @@ func RegisterNotificationServiceHandler(server *connect.Server, svc Notification
 		connect.Method{Spec: notificationServiceGetPushConfigSpec(), Handler: adapter.getPushConfig},
 		connect.Method{Spec: notificationServiceRegisterDeviceSpec(), Handler: adapter.registerDevice},
 		connect.Method{Spec: notificationServiceListDevicesSpec(), Handler: adapter.listDevices},
+		connect.Method{Spec: notificationServiceStartLiveActivitySpec(), Handler: adapter.startLiveActivity},
 		connect.Method{Spec: notificationServiceDeleteDeviceSpec(), Handler: adapter.deleteDevice},
 		connect.Method{Spec: notificationServiceTestDeviceSpec(), Handler: adapter.testDevice},
 		connect.Method{Spec: notificationServiceListSnoozesSpec(), Handler: adapter.listSnoozes},
@@ -2637,6 +2656,10 @@ func (UnimplementedNotificationServiceHandler) RegisterDevice(context.Context, *
 
 func (UnimplementedNotificationServiceHandler) ListDevices(context.Context, *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.ListDevices is not implemented")
+}
+
+func (UnimplementedNotificationServiceHandler) StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.StartLiveActivity is not implemented")
 }
 
 func (UnimplementedNotificationServiceHandler) DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error) {
@@ -2702,6 +2725,14 @@ func (c *notificationServiceClient) RegisterDevice(ctx context.Context, req *v1.
 func (c *notificationServiceClient) ListDevices(ctx context.Context, req *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error) {
 	var res v1.ListDevicesResponse
 	if err := c.client.CallUnary(ctx, notificationServiceListDevicesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *notificationServiceClient) StartLiveActivity(ctx context.Context, req *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error) {
+	var res v1.StartLiveActivityResponse
+	if err := c.client.CallUnary(ctx, notificationServiceStartLiveActivitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2819,6 +2850,18 @@ func (h notificationServiceHandler) listDevices(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.ListDevices(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h notificationServiceHandler) startLiveActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartLiveActivityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartLiveActivity(ctx, &req)
 	if err != nil {
 		return err
 	}

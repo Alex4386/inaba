@@ -53,12 +53,13 @@ public enum ThreadMeta {
         return next
     }
 
-    /// Whether the thread has to be read again for what events change but do not carry: the queue, background agents, a rewind.
+    /// Whether the thread has to be read again for what events change but do not carry: the queue, background agents,
+    /// the tasks waited on, a rewind.
     public static func needsRead(_ events: [Inaba_V1_Event]) -> Bool {
         events.contains {
             switch $0.payload {
             case .userMessage, .turnEnded, .rewound, .providerChanged: true
-            case .toolCall(let p): !p.agents.isEmpty
+            case .toolCall(let p): !p.agents.isEmpty || p.hasBackground
             default: false
             }
         }

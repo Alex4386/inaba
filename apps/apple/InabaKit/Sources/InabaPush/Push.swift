@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import InabaActivity
 import LibinabaYoke
 import Security
 
@@ -42,36 +43,8 @@ public enum SealedPush {
     }
 }
 
-/// This device's key for its notifications, kept in the Keychain group the app and its extension
-/// share: the app makes it and gives the server its public half; the extension opens with it.
-public enum PushKey {
-    public static let service = "me.alex4386.inaba.yoke.push"
-
-    /// The key, or nil before the app made one.
-    public static func load(group: String) -> Curve25519.KeyAgreement.PrivateKey? {
-        var out: AnyObject?
-        let q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccessGroup: group,
-                                  kSecUseDataProtectionKeychain: true, kSecReturnData: true]
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)
-    }
-
-    /// The key, made and kept on first use; nil when the Keychain would not keep it.
-    public static func loadOrMake(group: String) -> Curve25519.KeyAgreement.PrivateKey? {
-        if let key = load(group: group) { return key }
-        let key = Curve25519.KeyAgreement.PrivateKey()
-        let add: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccessGroup: group,
-                                    kSecUseDataProtectionKeychain: true, kSecValueData: key.rawRepresentation,
-                                    // The extension opens notifications while the device is locked.
-                                    kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess ? key : nil
-    }
-
-    public static func remove(group: String) {
-        SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccessGroup: group,
-                       kSecUseDataProtectionKeychain: true] as CFDictionary)
-    }
-}
+/// This device's key, kept where the Live Activity's widget reads it too, which links no libinaba.
+public typealias PushKey = InabaActivity.PushKey
 
 /// The app's push relay (internal/pushrelay): it turns the device's push token into a handle bound to
 /// one server's key, which that server alone can send through.
@@ -114,12 +87,6 @@ public struct PushRelay: Sendable {
 }
 
 extension Data {
-    init?(base64URL s: String) {
-        var b = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        b += String(repeating: "=", count: (4 - b.count % 4) % 4)
-        self.init(base64Encoded: b)
-    }
-
     /// Base64url without padding, as the server reads keys.
     public var base64URLEncoded: String {
         base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")

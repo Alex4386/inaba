@@ -26,7 +26,7 @@ Turning notifications off, or signing out, stops them.
 
 - The address of the server you last signed in to, and the id of the API token Inaba Yoke made, in the app's own settings.
 - That API token, in the iOS Keychain, readable only by Inaba Yoke on that device. Your password is never kept.
-- The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension so it can open what arrives.
+- The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension and Live Activity so they can open what arrives.
 
 Signing out removes the token and the notification key from the device, and revokes the token Inaba Yoke made on the server. The server's address stays, so it's filled in the next time you sign in. Deleting the app removes its settings. A token left behind in the Keychain gets cleared the next time Inaba Yoke is installed and opened.
 

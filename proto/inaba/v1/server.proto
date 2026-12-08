@@ -946,6 +946,15 @@ service NotificationService {
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option (google.api.http) = {get: "/v1/me/devices"};
   }
+  // Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
+  // the server pushes the turn's state to it, sealed to the device's key as its notifications are,
+  // until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+  rpc StartLiveActivity(StartLiveActivityRequest) returns (StartLiveActivityResponse) {
+    option (google.api.http) = {
+      post: "/v1/me/live-activities"
+      body: "*"
+    };
+  }
   rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse) {
     option (google.api.http) = {delete: "/v1/me/devices/{id}"};
   }
@@ -1059,6 +1068,17 @@ message PushDevice {
   // The endpoint, so a browser can find its own subscription in the list.
   string endpoint = 6;
 }
+
+message StartLiveActivityRequest {
+  // The caller's app device whose key the state is sealed to, and whose push relay the handle is from.
+  string device_id = 1;
+  string host_id = 2;
+  string thread_id = 3;
+  // The handle the device's push relay gave for the Live Activity's own push token.
+  string handle = 4;
+}
+
+message StartLiveActivityResponse {}
 
 message ListDevicesRequest {}
 message ListDevicesResponse {

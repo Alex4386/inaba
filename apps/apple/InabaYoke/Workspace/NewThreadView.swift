@@ -285,6 +285,7 @@ struct NewThreadView: View {
                 var turn = Inaba_V1_StartTurnRequest()
                 (turn.threadID, turn.text, turn.attachments) = (thread.id, message, attachments)
                 _ = try await service.threads.startTurn(request: turn).value()
+                LiveActivities.start(host: host, threadID: thread.id, title: thread.title.isEmpty ? provider.shownName : thread.title, seq: thread.activitySeq)
             }
             Task { await Pusher.shared.ask() }
             onCreated(thread)

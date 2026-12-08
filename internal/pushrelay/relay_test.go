@@ -223,3 +223,50 @@ func TestFCMGetsADataMessageOnly(t *testing.T) {
 		t.Fatalf("unregistered: %d", got)
 	}
 }
+
+// A Live Activity push goes to the activity's topic with only the sealed state in it; FCM has none.
+func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
+	apns := &fakeAPNs{}
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }})
+	priv, pub := serverKey(t)
+	handle := register(t, relay.URL, "apns", deviceToken, pub)
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	d := store.PushDevice{Platform: "apns", Relay: relay.URL, P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())}
+	sender := push.NewRelay(priv, func(string) bool { return true }).(push.ActivitySender)
+	for i, c := range []struct {
+		event    string
+		high     bool
+		priority int
+		date     string
+	}{{"update", false, apns2.PriorityLow, "stale-date"}, {"end", true, apns2.PriorityHigh, "dismissal-date"}} {
+		if err := sender.SendActivity(context.Background(), d, handle, c.event, []byte(`{"phase":"working","at":1}`), c.high); err != nil {
+			t.Fatal(err)
+		}
+		n := apns.got[i]
+		if n.Topic != "me.alex4386.inaba.yoke.push-type.liveactivity" || n.PushType != apns2.PushTypeLiveActivity || n.Priority != c.priority || n.CollapseID != "" {
+			t.Fatalf("%s: pushed %+v", c.event, n)
+		}
+		var p struct {
+			APS map[string]json.RawMessage `json:"aps"`
+		}
+		payload := n.Payload.([]byte)
+		json.Unmarshal(payload, &p)
+		var state struct{ Sealed string }
+		json.Unmarshal(p.APS["content-state"], &state)
+		sealed, _ := base64.RawURLEncoding.DecodeString(state.Sealed)
+		if string(p.APS["event"]) != `"`+c.event+`"` || p.APS["timestamp"] == nil || p.APS[c.date] == nil || len(p.APS) != 4 || bytes.Contains(payload, []byte("working")) {
+			t.Fatalf("%s: payload %s", c.event, payload)
+		}
+		if plain, err := pushseal.Open(key, sealed); err != nil || string(plain) != `{"phase":"working","at":1}` {
+			t.Fatalf("%s: the widget opened %q, %v", c.event, plain, err)
+		}
+	}
+	// Anything else, or to an FCM device, is refused.
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x","activity":"start"}`); got != http.StatusBadRequest {
+		t.Fatalf("start: %d", got)
+	}
+	fcm := register(t, relay.URL, "fcm", strings.Repeat("f", 152), pub)
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+fcm+`","sealed":"x","activity":"update"}`); got != http.StatusBadRequest {
+		t.Fatalf("fcm: %d", got)
+	}
+}

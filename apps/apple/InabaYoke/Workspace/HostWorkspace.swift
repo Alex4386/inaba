@@ -150,6 +150,10 @@ final class HostWorkspace {
         case .success(let r):
             let list = newest(r.threads)
             if list != threads { threads = list }
+            LiveActivities.update(hostID: hostID, threads: list)
+            // Read again after failing: the server may have restarted meanwhile, forgetting the activities it followed.
+            // shortcut: a restart between two reads goes unseen until yoke next comes to the front; a server restart signal would catch it.
+            if !error.isEmpty { LiveActivities.resume() }
             error = ""
         case .failure(let e): error = Problem.describe(e)
         }

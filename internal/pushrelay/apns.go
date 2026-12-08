@@ -26,6 +26,10 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 		})
 		n := &apns2.Notification{DeviceToken: d.Token, Topic: topic, Payload: payload, PushType: apns2.PushTypeAlert,
 			Priority: apns2.PriorityLow, Expiration: time.Now().Add(time.Hour)}
+		if in.Activity != "" {
+			n.Topic, n.PushType, n.Payload = topic+".push-type.liveactivity", apns2.PushTypeLiveActivity, activityPayload(in, time.Now())
+			in.Collapse = ""
+		}
 		if in.High {
 			n.Priority = apns2.PriorityHigh
 		}
@@ -43,4 +47,21 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 		}
 		return false, nil
 	}
+}
+
+// activityStale is how long a Live Activity's last state holds: past it the system shows it as out of
+// date, and an ended one leaves the Lock Screen.
+const activityStale = 15 * time.Minute
+
+// activityPayload is a Live Activity push: its state is the sealed one alone, which the app's widget
+// opens, so APNs carries no word of the thread.
+func activityPayload(in push.RelayRequest, now time.Time) []byte {
+	aps := map[string]any{"timestamp": now.Unix(), "event": in.Activity, "content-state": map[string]any{"sealed": in.Sealed}}
+	if in.Activity == "end" {
+		aps["dismissal-date"] = now.Add(activityStale).Unix()
+	} else {
+		aps["stale-date"] = now.Add(activityStale).Unix()
+	}
+	payload, _ := json.Marshal(map[string]any{"aps": aps})
+	return payload
 }

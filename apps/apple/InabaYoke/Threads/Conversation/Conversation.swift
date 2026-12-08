@@ -191,6 +191,9 @@ final class Conversation {
         readSeq = got.lastSeq
         since = since.filter { $0.seq > got.lastSeq }
         thread = ThreadMeta.withEvents(got, since)
+        // Its Live Activity moves with it while it is open, as the list that moves it otherwise is not read then. Only
+        // as read: events alone do not carry the tasks waited on, and would end it while the agent still waits.
+        LiveActivities.update(hostID: host.id, threads: [got])
         (fresh, loadError, failures) = (true, nil, 0)
         if thread.lastSeq > opened, lastSeq < thread.lastSeq { opened = thread.lastSeq }
     }
@@ -402,11 +405,13 @@ final class Conversation {
     func send(_ text: String, _ attachments: [Inaba_V1_Attachment], interrupt: Bool) {
         let sent = Sending(text: text, attachments: attachments)
         sending.append(sent)
+        let before = thread.activitySeq
         Task {
             var req = Inaba_V1_StartTurnRequest()
             (req.threadID, req.text, req.attachments, req.interrupt) = (id, text, attachments, interrupt)
             do {
                 _ = try await service.startTurn(request: req).value()
+                LiveActivities.start(host: host, threadID: id, title: name, seq: before)
                 Task { await Pusher.shared.ask() }
                 // Kept until the read, so the message does not vanish before the host's copy is drawn.
                 await refresh()

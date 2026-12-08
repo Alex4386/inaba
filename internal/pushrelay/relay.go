@@ -200,6 +200,10 @@ func (r *relay) send(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "this relay no longer pushes to "+d.Platform, http.StatusGone)
 		return
 	}
+	if in.Activity != "" && (d.Platform != "apns" || (in.Activity != "update" && in.Activity != "end")) {
+		http.Error(w, "a Live Activity is an APNs update or end", http.StatusBadRequest)
+		return
+	}
 	// Counted by device, not handle: many handles for one device share one budget.
 	if !r.allow(d.Platform + " " + d.Token) {
 		http.Error(w, "too many notifications for this device", http.StatusTooManyRequests)

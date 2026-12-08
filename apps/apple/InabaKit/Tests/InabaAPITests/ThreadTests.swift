@@ -246,6 +246,8 @@ final class ThreadMetaTests: XCTestCase {
         XCTAssertEqual(ThreadMeta.withEvents(t, [ev(2, .threadTitle(title))]).title, "mine")
         XCTAssertTrue(ThreadMeta.needsRead([ev(2, ended())]))
         XCTAssertFalse(ThreadMeta.needsRead([ev(2, tool("x", title: "a"))]))
+        // A task started or ended in the background: the tasks waited on are read, not carried.
+        XCTAssertTrue(ThreadMeta.needsRead([ev(2, .toolCall(.with { $0.id = "x"; $0.background = "" }))]))
     }
 
     func testALongTitleIsCut() {

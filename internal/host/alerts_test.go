@@ -12,11 +12,13 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/pkg/module"
 )
 
-// A finished turn comes out as an alert with the thread's title, and a deleted thread as thread.deleted.
-func TestWatchAlerts(t *testing.T) {
+// openAlerts opens a host's alert stream with req, aside, and waits until it listens: the call may not
+// return before its first message, so its stream comes on the channel.
+func openAlerts(t *testing.T, req *inabav1.WatchAlertsRequest) (inabav1connect.ThreadServiceClient, context.Context, <-chan inabav1connect.AlertServiceWatchAlertsClientStream, *Host) {
 	h := New(fakeProvider{})
 	handler, err := h.Handler()
 	if err != nil {
@@ -26,13 +28,11 @@ func TestWatchAlerts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	t.Cleanup(h.Close)
 	client := connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL))
-	threads := inabav1connect.NewThreadServiceClient(client)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	// The call may not return before its first message, so open it aside and wait until it listens.
+	t.Cleanup(cancel)
 	opened := make(chan inabav1connect.AlertServiceWatchAlertsClientStream, 1)
 	go func() {
-		watch, err := inabav1connect.NewAlertServiceClient(client).WatchAlerts(ctx, &inabav1.WatchAlertsRequest{})
+		watch, err := inabav1connect.NewAlertServiceClient(client).WatchAlerts(ctx, req)
 		if err != nil {
 			t.Error(err)
 		}
@@ -43,7 +43,12 @@ func TestWatchAlerts(t *testing.T) {
 		listening = len(h.bus.subs) > 0
 		h.bus.mu.Unlock()
 	}
+	return inabav1connect.NewThreadServiceClient(client), ctx, opened, h
+}
 
+// A finished turn comes out as an alert with the thread's title, and a deleted thread as thread.deleted.
+func TestWatchAlerts(t *testing.T) {
+	threads, ctx, opened, h := openAlerts(t, &inabav1.WatchAlertsRequest{})
 	th, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +75,53 @@ func TestWatchAlerts(t *testing.T) {
 	}
 	if al, err = watch.Receive(); err != nil || al.Event != "thread.deleted" || al.ThreadId != th.Id {
 		t.Fatalf("alert = %v, %v", al, err)
+	}
+}
+
+// A server that asks for phases hears each change of one, before the alert of the same event.
+func TestWatchAlertsPhases(t *testing.T) {
+	threads, ctx, opened, _ := openAlerts(t, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+	th, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := threads.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	watch := <-opened
+	defer watch.Close()
+	for _, want := range []string{"thread.state working", "thread.state done", "turn.ended "} {
+		al, err := watch.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := al.Event + " "
+		if al.Event == rules.EventThreadState {
+			got += al.Message
+		}
+		if got != want || al.ThreadId != th.Id || al.At == nil {
+			t.Fatalf("alert = %v, want %q", al, want)
+		}
+	}
+}
+
+// A thread's phase is what its people's clients show: a background task keeps it waiting, not done.
+func TestPhaseOf(t *testing.T) {
+	idle, running, asking := inabav1.ThreadStatus_THREAD_STATUS_IDLE, inabav1.ThreadStatus_THREAD_STATUS_RUNNING, inabav1.ThreadStatus_THREAD_STATUS_WAITING
+	for _, c := range []struct {
+		th   *inabav1.Thread
+		want string
+	}{
+		{&inabav1.Thread{Status: asking, WaitingFor: []string{"tests"}}, rules.PhaseNeedsYou},
+		{&inabav1.Thread{Status: running, LastTurnFailed: true}, rules.PhaseWorking},
+		{&inabav1.Thread{Status: idle, WaitingFor: []string{"tests"}, LastTurnFailed: true}, rules.PhaseWaiting},
+		{&inabav1.Thread{Status: idle, BackgroundAgents: 2}, rules.PhaseWaiting},
+		{&inabav1.Thread{Status: idle, LastTurnFailed: true}, rules.PhaseFailed},
+		{&inabav1.Thread{Status: idle}, rules.PhaseDone},
+	} {
+		if got := phaseOf(c.th); got != c.want {
+			t.Fatalf("%v: %q, want %q", c.th, got, c.want)
+		}
 	}
 }
 

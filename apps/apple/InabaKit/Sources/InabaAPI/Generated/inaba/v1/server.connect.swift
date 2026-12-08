@@ -676,6 +676,12 @@ public protocol Inaba_V1_NotificationServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `listDevices`(request: Inaba_V1_ListDevicesRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListDevicesResponse>
 
+    /// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
+    /// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
+    /// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+    @available(iOS 13, *)
+    func `startLiveActivity`(request: Inaba_V1_StartLiveActivityRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartLiveActivityResponse>
+
     @available(iOS 13, *)
     func `deleteDevice`(request: Inaba_V1_DeleteDeviceRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteDeviceResponse>
 
@@ -747,6 +753,11 @@ public final class Inaba_V1_NotificationServiceClient: Inaba_V1_NotificationServ
     }
 
     @available(iOS 13, *)
+    public func `startLiveActivity`(request: Inaba_V1_StartLiveActivityRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_StartLiveActivityResponse> {
+        return await self.client.unary(path: "/inaba.v1.NotificationService/StartLiveActivity", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `deleteDevice`(request: Inaba_V1_DeleteDeviceRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DeleteDeviceResponse> {
         return await self.client.unary(path: "/inaba.v1.NotificationService/DeleteDevice", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -801,6 +812,7 @@ public final class Inaba_V1_NotificationServiceClient: Inaba_V1_NotificationServ
             public static let getPushConfig = Connect.MethodSpec(name: "GetPushConfig", service: "inaba.v1.NotificationService", type: .unary)
             public static let registerDevice = Connect.MethodSpec(name: "RegisterDevice", service: "inaba.v1.NotificationService", type: .unary)
             public static let listDevices = Connect.MethodSpec(name: "ListDevices", service: "inaba.v1.NotificationService", type: .unary)
+            public static let startLiveActivity = Connect.MethodSpec(name: "StartLiveActivity", service: "inaba.v1.NotificationService", type: .unary)
             public static let deleteDevice = Connect.MethodSpec(name: "DeleteDevice", service: "inaba.v1.NotificationService", type: .unary)
             public static let testDevice = Connect.MethodSpec(name: "TestDevice", service: "inaba.v1.NotificationService", type: .unary)
             public static let listSnoozes = Connect.MethodSpec(name: "ListSnoozes", service: "inaba.v1.NotificationService", type: .unary)

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import InabaActivity
 @testable import InabaPush
 import XCTest
 

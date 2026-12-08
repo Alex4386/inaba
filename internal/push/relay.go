@@ -25,6 +25,9 @@ type RelayRequest struct {
 	High   bool   `json:"high,omitempty"`
 	// Collapse folds repeats on the device, as Message.Tag does in a browser.
 	Collapse string `json:"collapse,omitempty"`
+	// Activity, "update" or "end", makes it a Live Activity push for the handle of an activity's own
+	// push token, rather than a notification. An older relay ignores it and sends a notification.
+	Activity string `json:"activity,omitempty"`
 }
 
 type relay struct {
@@ -53,20 +56,37 @@ func Sign(key ed25519.PrivateKey, t time.Time, body []byte) string {
 }
 
 func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
-	key, err := base64.RawURLEncoding.DecodeString(d.P256dh)
-	if err != nil {
-		return fmt.Errorf("push: the device's key: %w", err)
-	}
 	m.Title, m.Body = cut(m.Title, maxTitle), cut(m.Body, maxBody)
 	plain, err := json.Marshal(m)
 	if err != nil {
 		return err
 	}
+	return r.post(ctx, d, RelayRequest{Handle: d.Endpoint, High: m.High, Collapse: m.Tag}, plain)
+}
+
+// ActivitySender pushes to a Live Activity on an app device: through the device's relay, to the
+// activity's own handle, its state sealed to the device's key. ErrGone is the activity's handle gone,
+// not the device.
+type ActivitySender interface {
+	SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool) error
+}
+
+func (r *relay) SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool) error {
+	return r.post(ctx, d, RelayRequest{Handle: handle, High: high, Activity: event}, state)
+}
+
+// post seals plain to the device's key and asks the device's relay, signed, to send in with it.
+func (r *relay) post(ctx context.Context, d store.PushDevice, in RelayRequest, plain []byte) error {
+	key, err := base64.RawURLEncoding.DecodeString(d.P256dh)
+	if err != nil {
+		return fmt.Errorf("push: the device's key: %w", err)
+	}
 	sealed, err := pushseal.Seal(key, plain)
 	if err != nil {
 		return err
 	}
-	body, _ := json.Marshal(RelayRequest{Handle: d.Endpoint, Sealed: base64.RawURLEncoding.EncodeToString(sealed), High: m.High, Collapse: m.Tag})
+	in.Sealed = base64.RawURLEncoding.EncodeToString(sealed)
+	body, _ := json.Marshal(in)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(d.Relay, "/")+"/v1/send", bytes.NewReader(body))
 	if err != nil {
 		return err

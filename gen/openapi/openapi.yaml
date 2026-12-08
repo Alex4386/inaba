@@ -2217,6 +2217,34 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/me/live-activities:
+        post:
+            tags:
+                - NotificationService
+            description: |-
+                Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
+                 the server pushes the turn's state to it, sealed to the device's key as its notifications are,
+                 until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+            operationId: NotificationService_StartLiveActivity
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartLiveActivityRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StartLiveActivityResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/me/passkeys:
         get:
             tags:
@@ -9402,6 +9430,22 @@ components:
                 expires_at:
                     type: string
                     format: date-time
+        StartLiveActivityRequest:
+            type: object
+            properties:
+                device_id:
+                    type: string
+                    description: The caller's app device whose key the state is sealed to, and whose push relay the handle is from.
+                host_id:
+                    type: string
+                thread_id:
+                    type: string
+                handle:
+                    type: string
+                    description: The handle the device's push relay gave for the Live Activity's own push token.
+        StartLiveActivityResponse:
+            type: object
+            properties: {}
         StartTurnRequest:
             type: object
             properties:

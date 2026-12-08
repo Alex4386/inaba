@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"slices"
@@ -37,11 +38,24 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			slog.Warn("the server fell behind on alerts; dropped one", "thread", al.ThreadId, "event", al.Event)
 		}
 	}
+	// The last phase sent of each thread, to a server that asks for phases; a deleted thread's stays
+	// until the stream ends, a few bytes each.
+	var phases map[string]string
+	if slices.Contains(req.Events, rules.EventThreadState) {
+		phases = map[string]string{}
+	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
-		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified()
+		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified() ||
+			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || (e.GetToolCall() != nil && (e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
 			return
+		}
+		// The phase goes before the alert of the same event, so a server that hears phases knows it
+		// does before it would read the alert as one.
+		if phase := phaseOf(te.Thread); phases != nil && phases[te.Thread.GetId()] != phase {
+			phases[te.Thread.GetId()] = phase
+			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: te.Thread.GetId(), Message: phase, At: cmp.Or(te.Event.GetTime(), timestamppb.Now())})
 		}
 		// An older server would word an event it does not know as "Finished".
 		if al := h.alertFor(te); al != nil && (al.Event != rules.EventAgentNotified || slices.Contains(req.Events, al.Event)) {
@@ -67,6 +81,22 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			return nil
 		}
 	}
+}
+
+// phaseOf is a thread's phase (rules.Phase…), as its people's clients show it: a background task
+// it waits on keeps it at work after its turn, never done.
+func phaseOf(th *inabav1.Thread) string {
+	switch {
+	case th.GetStatus() == inabav1.ThreadStatus_THREAD_STATUS_WAITING:
+		return rules.PhaseNeedsYou
+	case th.GetStatus() == inabav1.ThreadStatus_THREAD_STATUS_RUNNING:
+		return rules.PhaseWorking
+	case inBackground(th):
+		return rules.PhaseWaiting
+	case th.GetLastTurnFailed():
+		return rules.PhaseFailed
+	}
+	return rules.PhaseDone
 }
 
 // EndPeers closes the direct connections of sign-ins the server says are gone: they skip the

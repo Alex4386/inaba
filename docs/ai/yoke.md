@@ -37,6 +37,13 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 - **Notifications**: when the server forwards them (`push.relay.enable`), through the push relay the
   build names (`YokePushRelay` in Info.plist, `internal/pushrelay`). The relay sees a sealed handle
   and a sealed notification only; the notification extension opens it on the device.
+- **Live Activities** (iPhone and iPad):
+  - A turn sent from yoke starts one. The thread's title and host are set on the device and go nowhere else.
+  - Its push token is registered at the relay like the device's, then given to the server (`StartLiveActivity`).
+  - The server pushes the turn's state alone, sealed to the device's key.
+  - The widget (`InabaYokeActivity`) opens it with CryptoKit.
+  - The server keeps them in memory. yoke gives every running one again when it registers for
+    notifications, and when a list read succeeds after one failed.
 
 ## iOS and the Mac
 
@@ -96,8 +103,8 @@ What's left, mostly not code:
    [release.yml](../../.github/workflows/release.yml)). `v1.2.3-rc.1` becomes 1.2.3, and the build
    number is the run number, so it always goes up. Sending it to review is by hand, from a
    TestFlight build. It wants, once:
-   - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications` and
-     `me.alex4386.inaba.yoke.watch` registered, and an App
+   - `me.alex4386.inaba.yoke`, `me.alex4386.inaba.yoke.notifications`,
+     `me.alex4386.inaba.yoke.activity` and `me.alex4386.inaba.yoke.watch` registered, and an App
      Store Connect record for the app
    - an **Apple Distribution** certificate, exported as a .p12, in `IOS_CERT_P12` (base64) and
      `IOS_CERT_PASSWORD`

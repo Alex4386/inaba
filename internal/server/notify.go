@@ -159,15 +159,25 @@ func (s *Server) watchAlerts(hostID string, l *link) {
 
 // followAlerts pushes the alerts of one stream from the host, until it ends.
 func (s *Server) followAlerts(ctx context.Context, hostID string, client inabav1connect.AlertServiceClient) error {
-	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventAgentNotified}})
+	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventAgentNotified, rules.EventThreadState}})
 	if err != nil {
 		return err
 	}
 	defer stream.Close()
+	// Whether the host tells threads' phases; one that does sends a phase before the alert of the
+	// same event, so its alerts are not read as phases once it has.
+	phases := false
 	for {
 		al, err := stream.Receive()
 		if err != nil {
 			return err
+		}
+		phases = phases || al.Event == rules.EventThreadState
+		s.liveAlert(hostID, al, phases)
+		// A phase goes to Live Activities only, past the alert budget: it reaches only the activities
+		// people started on the thread, and the relay paces each device.
+		if al.Event == rules.EventThreadState {
+			continue
 		}
 		if !s.admitAlert(hostID, al) {
 			slog.Warn("the host sends too many alerts; dropped one", "host", hostID, "event", al.Event)
@@ -402,7 +412,7 @@ func (n notifications) RegisterDevice(ctx context.Context, req *inabav1.Register
 			return nil, err
 		}
 		// The relay's handle, base64url; and the X25519 key the app's notifications are sealed to.
-		if req.Endpoint == "" || len(req.Endpoint) > 1024 || strings.Trim(req.Endpoint, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
+		if !relayHandle(req.Endpoint) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the endpoint is not a push relay handle")
 		}
 		if !keyBytes(req.PublicKey, 32) {

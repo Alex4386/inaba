@@ -105,20 +105,33 @@ final class Pusher: NSObject {
             return
         }
         do {
-            #if DEBUG
-            let sandbox = true  // Xcode's builds push through APNs' sandbox; TestFlight and the App Store's don't.
-            #else
-            let sandbox = false
-            #endif
-            let handle = try await relay.register(token: token, sandbox: sandbox, serverKey: serverKey)
+            let handle = try await relay.register(token: token, sandbox: Self.sandbox, serverKey: serverKey)
             var req = Inaba_V1_RegisterDeviceRequest()
             (req.platform, req.endpoint, req.publicKey, req.relayURL, req.label) =
                 (.apns, handle.handle, key.publicKey.rawRepresentation.base64URLEncoded, relay.url.absoluteString, Session.device)
             deviceID = try await inaba.notifications.registerDevice(request: req).value().id
             state = .on
+            LiveActivities.resume()
         } catch {
             state = .failed(Problem.describe(error))
         }
+    }
+
+    #if DEBUG
+    private static let sandbox = true  // Xcode's builds push through APNs' sandbox; TestFlight and the App Store's don't.
+    #else
+    private static let sandbox = false
+    #endif
+
+    /// A Live Activity's push token, registered at the relay as the device's own is, for the server to push the
+    /// thread's turn to, sealed to this device's key. Not before the device is registered: that gives them all again.
+    func follow(activityToken token: Data, host: String, thread: String) async {
+        guard let inaba, let relay, !serverKey.isEmpty, let deviceID else { return }
+        // Failing leaves the activity to what yoke itself sees while open.
+        guard let handle = try? await relay.register(token: token, sandbox: Self.sandbox, serverKey: serverKey) else { return }
+        var req = Inaba_V1_StartLiveActivityRequest()
+        (req.deviceID, req.hostID, req.threadID, req.handle) = (deviceID, host, thread, handle.handle)
+        _ = await inaba.notifications.startLiveActivity(request: req)
     }
 
     /// This device was removed in Devices: off until yoke opens again or it is turned on.
@@ -193,6 +206,7 @@ final class Pusher: NSObject {
     /// device stops taking notifications: without the key, the extension cannot open one still on its way.
     func forget() async {
         await leaveServer()
+        LiveActivities.endAll()
         PushKey.remove(group: Self.group)
         (deviceID, inaba, serverKey, state) = (nil, nil, "", .unknown)
     }

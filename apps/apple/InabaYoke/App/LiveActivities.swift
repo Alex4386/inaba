@@ -1,0 +1,118 @@
+import Foundation
+import InabaAPI
+#if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+import ActivityKit
+import InabaActivity
+#endif
+
+/// A Live Activity for a turn sent from yoke, on iPhone and iPad (the Mac has none): started here, with the
+/// thread's title and host kept on the device. Its push token goes through the device's push relay to the
+/// server, which pushes the turn's state alone, sealed to the device's key, and forgets it when the turn
+/// ends or the server restarts: each time yoke registers for notifications it gives every running one again.
+/// While yoke is open and reads the thread, it moves the activity on itself.
+@MainActor
+enum LiveActivities {
+    #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+    /// Activities whose push tokens are watched this launch.
+    private static var followed: Set<String> = []
+    /// Started this launch and not yet seen in their turn, with the thread's activitySeq before it: a list read
+    /// before the turn began says done, and has no more than that.
+    private static var fresh: [String: UInt64] = [:]
+    /// The phase last set here, so each read does not set it again.
+    private static var shown: [String: TurnState.Phase] = [:]
+    #endif
+
+    /// A turn was sent from yoke: the thread's activity, in place of one it had. seq is the thread's activitySeq
+    /// before the turn was sent.
+    static func start(host: Inaba_V1_Host, threadID: String, title: String, seq: UInt64) {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        for a in Activity<ThreadActivity>.activities where a.attributes.hostID == host.id && a.attributes.threadID == threadID {
+            Task { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+        let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
+        let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name)
+        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        fresh[a.id] = seq
+        shown[a.id] = .working
+        follow(a)
+        #endif
+    }
+
+    /// Gives the server every running activity again, as it keeps them in memory alone: once the device is registered.
+    static func resume() {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        // Ended ones stay on the Lock Screen a while, but the server has nothing more to push to them.
+        for a in Activity<ThreadActivity>.activities where a.activityState == .active || a.activityState == .stale {
+            follow(a)
+            if let token = a.pushToken { send(token, a) }
+        }
+        #endif
+    }
+
+    /// A host's threads as just read: each activity of theirs moved to its thread's state, ended once the turn has.
+    static func update(hostID: String, threads: [Inaba_V1_Thread]) {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        for a in Activity<ThreadActivity>.activities where a.attributes.hostID == hostID && (a.activityState == .active || a.activityState == .stale) {
+            guard let t = threads.first(where: { $0.id == a.attributes.threadID }) else { continue }
+            let phase = t.turnPhase
+            let ended = phase == .done || phase == .failed
+            if let seq = fresh[a.id] {
+                if ended, t.activitySeq <= seq { continue }
+                fresh[a.id] = nil
+            }
+            // Its content as it is, as a relaunch forgets shown: setting the same phase again would restart its timer.
+            if shown[a.id] == phase || a.content.state.turn(key: { PushKey.load(group: Pusher.group) })?.phase == phase {
+                shown[a.id] = phase
+                continue
+            }
+            shown[a.id] = phase
+            let content = ActivityContent(state: ThreadActivity.ContentState(TurnState(phase: phase, at: Date().timeIntervalSince1970)), staleDate: nil)
+            // Left on the Lock Screen a while, as the server's own end leaves it.
+            Task {
+                if ended { await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) } else { await a.update(content) }
+            }
+        }
+        #endif
+    }
+
+    /// Signed out: the key is gone, so nothing pushed could be opened.
+    static func endAll() {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        for a in Activity<ThreadActivity>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        #endif
+    }
+
+    #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+    /// Each token the activity is given, to the server; the watch ends with the activity.
+    private static func follow(_ a: Activity<ThreadActivity>) {
+        guard followed.insert(a.id).inserted else { return }
+        Task {
+            for await token in a.pushTokenUpdates { send(token, a) }
+            followed.remove(a.id)
+            fresh[a.id] = nil
+            shown[a.id] = nil
+        }
+    }
+
+    private static func send(_ token: Data, _ a: Activity<ThreadActivity>) {
+        Task { await Pusher.shared.follow(activityToken: token, host: a.attributes.hostID, thread: a.attributes.threadID) }
+    }
+    #endif
+}
+
+#if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+extension Inaba_V1_Thread {
+    /// Where its turn is, as the server pushes it (phaseOf): from its row's state, so background agents and
+    /// tasks it waits on are waiting, not done.
+    var turnPhase: TurnState.Phase {
+        switch state {
+        case .asks: .needsYou
+        case .working: .working
+        case .waiting, .background: .waiting
+        case .failed: .failed
+        default: .done
+        }
+    }
+}
+#endif
