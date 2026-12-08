@@ -454,6 +454,21 @@ func TestABrowserForEachThread(t *testing.T) {
 		t.Fatalf("the agent went on while a person had the browser: %v", err)
 	case <-time.After(300 * time.Millisecond):
 	}
+	// Behind the waiting command, Playwright's bookkeeping still goes through: what it sends for a new tab or
+	// process, which Chrome holds paused until it does, and the person's page with it.
+	looked := make(chan error, 1)
+	go func() {
+		_, err := proto.TargetGetTargets{}.Call(agent)
+		looked <- err
+	}()
+	select {
+	case err := <-looked:
+		if err != nil {
+			t.Fatalf("the agent's bookkeeping behind a waiting command: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the agent's bookkeeping waited behind a command held for the person")
+	}
 	if _, err := client.SetBrowserControl(ctx, &inabav1.SetBrowserControlRequest{ThreadId: th.Id}); err != nil {
 		t.Fatal(err)
 	}

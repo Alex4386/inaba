@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -156,6 +157,46 @@ func (s *service) relay(w http.ResponseWriter, r *http.Request, in *instance, th
 			}
 		}
 	}()
+	// The agent's commands that act on a page wait, in order, while a person has the browser, apart from the rest:
+	// waiting in line with them, Playwright's bookkeeping for a tab or process that appeared (which Chrome holds
+	// paused until it comes) held that tab still, frozen for the person too, until the agent had it back.
+	type command struct {
+		typ          websocket.MessageType
+		data         []byte
+		method, page string
+		kind         string
+		x, y         float64
+		passive      bool
+	}
+	acting := make(chan command, 256)
+	// pending counts the acting commands not yet sent on: from when one is queued until it has gone.
+	var pending atomic.Int32
+	go func() {
+		for {
+			var c command
+			select {
+			case c = <-acting:
+			case <-ctx.Done():
+				return
+			}
+			if !c.passive && in.agentActs(ctx, thread) != nil {
+				cancel()
+				return
+			}
+			// Its mouse, shown where it goes; only once it may act, so a waiting click is not shown early.
+			if c.method == "Input.dispatchMouseEvent" && c.page != "" {
+				in.agentMouse(c.page, c.kind, c.x, c.y)
+			}
+			err := up.Write(ctx, c.typ, c.data)
+			if !c.passive {
+				pending.Add(-1)
+			}
+			if err != nil {
+				cancel()
+				return
+			}
+		}
+	}()
 	for {
 		typ, data, err := down.Read(ctx)
 		if err != nil {
@@ -173,9 +214,6 @@ func (s *service) relay(w http.ResponseWriter, r *http.Request, in *instance, th
 			} `json:"params"`
 		}
 		_ = json.Unmarshal(data, &msg)
-		if !passive(msg.Method) && in.agentActs(ctx, thread) != nil {
-			return
-		}
 		// A viewport of its own for a page, in place of the window's: noted, for a person sizing the window to take off.
 		switch msg.Method {
 		case "Emulation.setDeviceMetricsOverride", "Emulation.clearDeviceMetricsOverride":
@@ -190,16 +228,23 @@ func (s *service) relay(w http.ResponseWriter, r *http.Request, in *instance, th
 				in.emulating(page, msg.SessionID, clear)
 			}
 		}
-		// Its mouse, shown where it goes; only once it may act, so a waiting click is not shown early.
-		if msg.Method == "Input.dispatchMouseEvent" {
-			pagesMu.Lock()
-			page := pageOf[msg.SessionID]
-			pagesMu.Unlock()
-			if page != "" {
-				in.agentMouse(page, msg.Params.Type, msg.Params.X, msg.Params.Y)
+		quiet := passive(msg.Method)
+		// In order with the rest, unless the rest waits: then past it.
+		if quiet && pending.Load() > 0 {
+			if up.Write(ctx, typ, data) != nil {
+				return
 			}
+			continue
 		}
-		if up.Write(ctx, typ, data) != nil {
+		pagesMu.Lock()
+		page := pageOf[msg.SessionID]
+		pagesMu.Unlock()
+		if !quiet {
+			pending.Add(1)
+		}
+		select {
+		case acting <- command{typ: typ, data: data, method: msg.Method, page: page, kind: msg.Params.Type, x: msg.Params.X, y: msg.Params.Y, passive: quiet}:
+		case <-ctx.Done():
 			return
 		}
 	}
