@@ -11,7 +11,16 @@ final class Conversation {
     /// The host's threads and what the account keeps about them: pinning, renaming, muting, forking and ending
     /// act through it, as from the list, so both show the change.
     let workspace: HostWorkspace
-    private(set) var thread: Inaba_V1_Thread
+    private(set) var thread: Inaba_V1_Thread {
+        didSet {
+            let now = Self.steady(thread)
+            if now != steady { steady = now }
+        }
+    }
+    /// The thread without what each event of a running turn moves: where it is in its events, what it is doing this
+    /// moment, when it last changed, its usage. Set only when the rest changes, so what reads it, the screen and its
+    /// toolbar, is not drawn again at each event, which closed a submenu open in the More menu.
+    private(set) var steady: Inaba_V1_Thread
     /// The host has been read, not only the list's copy.
     private(set) var fresh = false
     private(set) var log = ThreadLog()
@@ -103,23 +112,37 @@ final class Conversation {
 
     init(host: Inaba_V1_Host, thread: Inaba_V1_Thread, workspace: HostWorkspace) {
         (self.host, self.thread, self.inaba, self.workspace, self.opened) = (host, thread, workspace.inaba, workspace, thread.lastSeq)
+        (id, steady) = (thread.id, Self.steady(thread))
         text = UserDefaults.standard.string(forKey: Self.draftKey(thread.id)) ?? ""
     }
 
+    static func steady(_ t: Inaba_V1_Thread) -> Inaba_V1_Thread {
+        var s = t
+        (s.lastSeq, s.activitySeq, s.activity) = (0, 0, "")
+        s.clearUpdatedAt()
+        s.clearUsage()
+        return s
+    }
+
     var service: Inaba_V1_ThreadServiceClient { inaba.host(host.id).threads }
-    var id: String { thread.id }
-    var busy: Bool { thread.status != .idle }
+    let id: String
+    var busy: Bool { steady.status != .idle }
     /// At work: in a turn, or with agents of a background workflow still running after it.
-    var working: Bool { thread.isWorking }
-    var failed: Bool { thread.hasFailed }
+    var working: Bool { steady.isWorking }
+    var failed: Bool { steady.hasFailed }
     /// Says a failed action over the thread.
     var report: (String) -> Void { { [weak self] in self?.problem = $0 } }
-    var provider: Inaba_V1_Provider? { providers.first { $0.id == thread.provider } }
-    var name: String { thread.title.isEmpty ? thread.provider : thread.title }
+    var provider: Inaba_V1_Provider? { providers.first { $0.id == steady.provider } }
+    var name: String { steady.title.isEmpty ? steady.provider : steady.title }
     var replaying: Bool { log.lastSeq < opened }
     var moreAbove: Bool { (first ?? 1) > 1 }
     /// An agent can move between its chat and its own terminal; a plain terminal cannot.
-    var canSwitchMode: Bool { provider.map { $0.structured && $0.terminal } ?? false }
+    var canSwitchMode: Bool { canSwitchMode(steady.provider) }
+    /// The same of a provider given, for what must not read the thread itself: the More menu, which reading it was
+    /// drawn again at each of a running turn's events.
+    func canSwitchMode(_ providerID: String) -> Bool {
+        providers.first { $0.id == providerID }.map { $0.structured && $0.terminal } ?? false
+    }
     var terminals: Inaba_V1_TerminalServiceClient { inaba.host(host.id).terminals }
     var shells: Inaba_V1_ShellServiceClient { inaba.host(host.id).shells }
     var browser: Inaba_V1_BrowserServiceClient { inaba.host(host.id).browser }
@@ -367,9 +390,11 @@ final class Conversation {
 
     private func loadModules() async {
         if let r = try? await inaba.host(host.id).modules.listModules(request: .init()).value() {
-            filesModule = r.modules.contains { $0.name == "files" && $0.enabled }
-            shellModule = r.modules.contains { $0.name == "shell" && $0.enabled }
-            browserModule = r.modules.contains { $0.name == "browser" && $0.enabled }
+            // Set only when they differ, as the More menu reads them: see HostWorkspace.beat.
+            let on = { (name: String) in r.modules.contains { $0.name == name && $0.enabled } }
+            if on("files") != filesModule { filesModule = on("files") }
+            if on("shell") != shellModule { shellModule = on("shell") }
+            if on("browser") != browserModule { browserModule = on("browser") }
         }
     }
 

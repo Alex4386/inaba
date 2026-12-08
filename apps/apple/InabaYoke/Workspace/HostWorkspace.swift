@@ -67,14 +67,17 @@ final class HostWorkspace {
         let from = seat?.thread == thread ? seat?.driver ?? "" : ""
         guard let r = await heartbeat(client: client, thread: thread, stealth: stealth, ask: ask, from: from) else { return nil }
         guard asked == asks else { return r }
-        people = r.present.filter { $0.userID != me }
+        // Set only when it differs: the More menu reads it, and redrawn at each beat, an open submenu closed.
+        let present = r.present.filter { $0.userID != me }
+        if present != people { people = present }
         // Another user's, unless the driver is one of this account's own clients: among the thread's and in no one
         // else's presence, as heldByOther in web/src/components/presence.tsx tells it. An administrator in stealth
         // is in neither.
         let other = !r.driver.isEmpty && r.driver != client
             && (!r.clients.contains(r.driver) || people.contains { $0.threadID == thread && $0.clients.contains(r.driver) })
-        seat = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other,
-                                           driver: r.driver, watched: !r.clients.isEmpty)
+        let now = thread.isEmpty ? nil : Seat(thread: thread, mine: r.driver == client, taken: !r.driver.isEmpty, byAnotherUser: other,
+                                              driver: r.driver, watched: !r.clients.isEmpty)
+        if now != seat { seat = now }
         return r
     }
 

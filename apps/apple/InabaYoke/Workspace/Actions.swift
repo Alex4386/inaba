@@ -169,14 +169,14 @@ struct ThreadMenu: View {
                 if let settings {
                     Button("Thread Settings…", systemImage: "gearshape", action: settings)
                 }
-                if let conversation, conversation.canSwitchMode {
+                if let conversation, conversation.canSwitchMode(thread.provider) {
                     if thread.mode == .terminal {
                         Button("Back to Chat", systemImage: "bubble.left.and.text.bubble.right") { Task { await conversation.setMode(.structured) } }
-                            .disabled(conversation.busy || conversation.switching || watching)
+                            .disabled(thread.status != .idle || conversation.switching || watching)
                     } else {
                         // Asks first: the agent restarts in its terminal.
                         Button("Open in Terminal", systemImage: "apple.terminal") { conversation.confirmingTerminal = true }
-                            .disabled(conversation.busy || conversation.switching || watching)
+                            .disabled(thread.status != .idle || conversation.switching || watching)
                     }
                 }
                 if !inContextMenu || !(thread.isWorking || workspace.forking) {

@@ -16,9 +16,13 @@ enum Panel: Hashable {
 }
 
 /// Opens a panel beside the conversation, from anywhere in it.
-struct OpenPanel {
+struct OpenPanel: Equatable {
     var go: (Panel) -> Void = { _ in }
     func callAsFunction(_ panel: Panel) { go(panel) }
+
+    // Made anew at each drawing of the screen, it opens the same screen's panel: as unchanged, so what reads it, the
+    // More menu, is not drawn again for it, which closed the submenu open in it.
+    static func == (_: Self, _: Self) -> Bool { true }
 }
 
 extension EnvironmentValues {
@@ -94,13 +98,15 @@ struct ConversationScreen: View {
                 }
             }
             .navigationTitle(Text(verbatim: conversation.name))
-            .modifier(Subtitle(text: subtitle))
+            // What the thread is doing changes at each event: read by a view of its own, so the screen is not drawn again.
+            .background { LiveSubtitle(conversation: conversation) }
             // Light on the terminal's dark screen, which the bar floats over, as the host's terminals have it.
-            .toolbarColorScheme(conversation.thread.mode == .terminal ? .dark : nil, for: .navigationBar)
+            .toolbarColorScheme(conversation.steady.mode == .terminal ? .dark : nil, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .background { moreMenu }
             // Not in a terminal, which is not the transcript; switching modes builds the screen again anyway.
-            .modifier(FindField(conversation: conversation, finding: $finding, enabled: conversation.thread.mode != .terminal))
+            .modifier(FindField(conversation: conversation, finding: $finding, enabled: conversation.steady.mode != .terminal))
             // A column beside the conversation where there is room; on iPhone a sheet of its own, as the inspector's
             // sheet there hangs its toolbar on the screen behind it, leaving the panel with no bar and no Done.
             // Shown too by the system's View › Show Inspector (⌥⌘I), which opens the thread's info.
@@ -154,9 +160,9 @@ struct ConversationScreen: View {
                 if parent == nil {
                     Color.clear
                         .focusedSceneValue(\.threadMenu) { AnyView(menuBarThreadMenu) }
-                        .focusedSceneValue(\.threadOptions, conversation.thread.mode != .terminal ? { conversation.showingOptions = true } : nil)
+                        .focusedSceneValue(\.threadOptions, conversation.steady.mode != .terminal ? { conversation.showingOptions = true } : nil)
                 }
-                if parent == nil, conversation.thread.mode != .terminal, codeShown == 0 {
+                if parent == nil, conversation.steady.mode != .terminal, codeShown == 0 {
                     Color.clear
                         .focusedSceneValue(\.findInConversation) { finding = true }
                         .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
@@ -183,7 +189,7 @@ struct ConversationScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        if conversation.thread.mode == .terminal {
+        if conversation.steady.mode == .terminal {
             if conversation.switching {
                 // Its end, as the host closes it for the switch, is no exit to report.
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -209,7 +215,7 @@ struct ConversationScreen: View {
         // From iOS 26 the system's title and subtitle say it (Subtitle); before, a header of two lines, light on the
         // terminal's dark screen, which the bar floats over.
         if #unavailable(iOS 26) {
-            ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.thread.mode == .terminal ? .dark : colorScheme) }
+            ToolbarItem(placement: .principal) { header.environment(\.colorScheme, conversation.steady.mode == .terminal ? .dark : colorScheme) }
         }
         // Groups of their own, each in its own glass, as the system groups related items: finding, the terminal's
         // restart, the changes, and the screen's own buttons.
@@ -228,7 +234,7 @@ struct ConversationScreen: View {
             }
             toolbarGap(.primaryAction)
         }
-        if conversation.thread.mode == .terminal, conversation.terminalExited, !conversation.switching {
+        if conversation.steady.mode == .terminal, conversation.terminalExited, !conversation.switching {
             ToolbarItem(placement: .primaryAction) {
                 Button("Restart", systemImage: "arrow.clockwise") { Task { await conversation.setMode(.terminal) } }
                     .disabled(watching)
@@ -248,39 +254,40 @@ struct ConversationScreen: View {
         // Not on the Mac, where the search field sits in the toolbar by itself, and this button, turned into a toolbar
         // item without a title, makes AppKit throw as the thread opens. Asked at run time: left out by #if, the Mac's
         // archive fails to link (ToolbarContentBuilder.buildLimitedAvailability's opaque type).
-        if #available(iOS 26, *), conversation.thread.mode != .terminal, !ProcessInfo.processInfo.isMacCatalystApp {
+        if #available(iOS 26, *), conversation.steady.mode != .terminal, !ProcessInfo.processInfo.isMacCatalystApp {
             DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
             toolbarGap(.primaryAction)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             // Before iOS 26 the search waits in a drawer under the bar, and this opens it; from iOS 26 the system's
             // own search button (below) is the way in. Nothing to find in a terminal, which is not the transcript.
-            if #unavailable(iOS 26), conversation.thread.mode != .terminal {
+            if #unavailable(iOS 26), conversation.steady.mode != .terminal {
                 Button("Find in Conversation", systemImage: "magnifyingglass") { finding = true }
             }
             if sizeClass != .compact, parent == nil {
                 Button(panel == nil ? "Show Inspector" : "Hide Inspector", systemImage: "sidebar.trailing") { panel = panel == nil ? .info : nil }
             }
-            Menu {
-                ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
-                           rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
-                           onOpen: conversation.open, conversation: conversation, settings: { settings = true },
-                           onProjectSettings: conversation.host.may(.manageProjects) ? { projectSettings = $0 } : nil)
-            } label: {
-                // The glass is the circle from iOS 26, as in Apple's apps.
-                if #available(iOS 26, macCatalyst 26, *) {
-                    Label("More", systemImage: "ellipsis")
-                } else {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
-            }
         }
+    }
+
+    /// The More menu, in a toolbar of its own on a view drawn again only when what the menu shows changes: in the
+    /// screen's toolbar, which a running turn's every event draws again, it closed the submenu open in it.
+    private var moreMenu: some View {
+        // The thread read here, not in the menu.
+        let thread = conversation.steady
+        return MoreMenu(shown: .init(thread)) {
+            ThreadMenu(workspace: conversation.workspace, thread: thread,
+                       rename: { renaming = thread }, end: { ending = thread },
+                       onOpen: conversation.open, conversation: conversation, settings: { settings = true },
+                       onProjectSettings: conversation.host.may(.manageProjects) ? { projectSettings = $0 } : nil)
+        }
+        .equatable()
     }
 
     /// The thread's menu in the menu bar's Thread menu, given what it reads from this screen's environment, which the
     /// menu bar does not have.
     private var menuBarThreadMenu: some View {
-        ThreadMenu(workspace: conversation.workspace, thread: conversation.thread,
+        ThreadMenu(workspace: conversation.workspace, thread: conversation.steady,
                    rename: { renaming = conversation.thread }, end: { ending = conversation.thread },
                    onOpen: conversation.open, conversation: conversation, settings: { settings = true },
                    onProjectSettings: conversation.host.may(.manageProjects) ? { projectSettings = $0 } : nil)
@@ -360,10 +367,14 @@ struct ConversationScreen: View {
     }
 
     /// The project, and what the thread is doing now or how it was left.
-    private var subtitle: String { [conversation.project?.name, state].compactMap { $0 }.joined(separator: " · ") }
+    private var subtitle: String { Self.subtitle(conversation) }
+
+    static func subtitle(_ conversation: Conversation) -> String {
+        [conversation.project?.name, state(conversation)].compactMap { $0 }.joined(separator: " · ")
+    }
 
     /// One line on what the thread is doing now, or how it was left.
-    private var state: String {
+    private static func state(_ conversation: Conversation) -> String {
         switch conversation.thread.state {
         case .asks: String(localized: "Waiting for your answer")
         case .working(let what): what.isEmpty ? String(localized: "Working…") : what
@@ -408,7 +419,7 @@ struct ConversationScreen: View {
         // Until presence says who drives, it watches, as the terminal does.
         case .browser:
             BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report,
-                        tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { conversation.browserPages = $0 })
+                        tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { if $0 != conversation.browserPages { conversation.browserPages = $0 } })
                 // Whose the thread is, over the page as over the conversation: without it nothing said why taps did nothing.
                 .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
         case .side(let fork):
@@ -467,12 +478,16 @@ private struct FindField: ViewModifier {
     }
 }
 
-/// The system's subtitle under the title, from iOS 26, where it has one.
-private struct Subtitle: ViewModifier {
-    let text: String
+/// The system's subtitle under the title, from iOS 26, where it has one: the project, and what the thread is doing now
+/// or how it was left, read here alone of the screen, as it changes at each event.
+private struct LiveSubtitle: View {
+    let conversation: Conversation
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) { content.navigationSubtitle(Text(verbatim: text)) } else { content }
+    var body: some View {
+        if #available(iOS 26, *) {
+            Color.clear.frame(width: 0, height: 0)
+                .navigationSubtitle(Text(verbatim: ConversationScreen.subtitle(conversation)))
+        }
     }
 }
 
@@ -499,5 +514,43 @@ extension ShellSheet {
     /// The shell id of the terminal shown, as a sheet's item.
     struct Shown: Identifiable {
         let id: String
+    }
+}
+
+/// The More menu, drawn again only when what it shows of the thread changes: drawn again at each event of a running
+/// turn, it closed the submenu open in it and opened it again.
+private struct MoreMenu<Content: View>: View, Equatable {
+    /// What the thread's menu shows of it.
+    struct Shown: Equatable {
+        let id, title, projectID, nativeSessionID, cwd, provider: String
+        let mode: Inaba_V1_ThreadMode
+        let pinned, archived, working, idle: Bool
+
+        init(_ t: Inaba_V1_Thread) {
+            (id, title, projectID, nativeSessionID, cwd, provider, mode) = (t.id, t.title, t.projectID, t.nativeSessionID, t.cwd, t.provider, t.mode)
+            (pinned, archived, working, idle) = (t.isPinned, t.isArchived, t.isWorking, t.status == .idle)
+        }
+    }
+
+    let shown: Shown
+    @ViewBuilder let content: () -> Content
+
+    static func == (a: Self, b: Self) -> Bool { a.shown == b.shown }
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu(content: content) {
+                        // The glass is the circle from iOS 26, as in Apple's apps.
+                        if #available(iOS 26, macCatalyst 26, *) {
+                            Label("More", systemImage: "ellipsis")
+                        } else {
+                            Label("More", systemImage: "ellipsis.circle")
+                        }
+                    }
+                }
+            }
     }
 }
