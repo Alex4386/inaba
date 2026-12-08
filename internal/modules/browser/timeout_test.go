@@ -17,8 +17,8 @@ import (
 // A browser that takes the connection and then answers nothing fails the call in time, rather than
 // holding it, and every call waiting on it, for good.
 func TestABrowserThatNeverAnswersFailsInTime(t *testing.T) {
-	cdpTimeout = 300 * time.Millisecond
-	t.Cleanup(func() { cdpTimeout = 15 * time.Second })
+	cdpWait.Store(int64(300 * time.Millisecond))
+	t.Cleanup(func() { cdpWait.Store(0) })
 	// The handshake, by hand (rod's client is as plain), then silence.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sum := sha1.Sum([]byte(r.Header.Get("Sec-WebSocket-Key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))

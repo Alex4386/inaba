@@ -157,7 +157,7 @@ func (s *service) DeleteBrowserProfile(ctx context.Context, req *inabav1.DeleteB
 	if in != nil {
 		in.close()
 	}
-	if err := os.RemoveAll(filepath.Join(s.dir, key)); err != nil {
+	if err := removeProfile(filepath.Join(s.dir, key)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not delete the profile: "+err.Error())
 	}
 	slog.Info("browser profile deleted", "browser", key)

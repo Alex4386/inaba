@@ -35,7 +35,7 @@ func find(in *instance, pageID string, add bool) (*rod.Page, error) {
 			if !add {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, "the browser has no page open")
 			}
-			t, err := proto.TargetCreateTarget{URL: "about:blank"}.Call(in.browser.Timeout(cdpTimeout))
+			t, err := proto.TargetCreateTarget{URL: "about:blank"}.Call(in.browser.Timeout(cdpTimeout()))
 			if err == nil {
 				var p *rod.Page
 				if p, err = pageFrom(in.browser, t.TargetID); err == nil {
@@ -292,7 +292,7 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 		if err != nil {
 			return nil, err
 		}
-		t, err := proto.TargetCreateTarget{URL: req.Url}.Call(in.browser.Timeout(cdpTimeout))
+		t, err := proto.TargetCreateTarget{URL: req.Url}.Call(in.browser.Timeout(cdpTimeout()))
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, "could not open the page: "+err.Error())
 		}

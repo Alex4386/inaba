@@ -109,8 +109,8 @@ func (in *instance) native(id proto.TargetTargetID) {
 		in.setDialog(key, nil)
 		return true
 	})()
-	_ = proto.RuntimeAddBinding{Name: nativeBinding}.Call(p.Timeout(cdpTimeout))
-	_, _ = proto.PageAddScriptToEvaluateOnNewDocument{Source: nativeScript}.Call(p.Timeout(cdpTimeout))
+	_ = proto.RuntimeAddBinding{Name: nativeBinding}.Call(p.Timeout(cdpTimeout()))
+	_, _ = proto.PageAddScriptToEvaluateOnNewDocument{Source: nativeScript}.Call(p.Timeout(cdpTimeout()))
 }
 
 // endDialog forgets the page's alert, confirm or prompt; a passkey request ends only when the page says so.

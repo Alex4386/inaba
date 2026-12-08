@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -111,7 +112,26 @@ func (in *instance) idle() bool {
 // cdpTimeout bounds one call to the browser. Chrome answering nothing (a page it never finished
 // setting up, a connection that went quiet) would otherwise hold the call, and every call after it
 // that waits on the same browser starting, for good.
-var cdpTimeout = 15 * time.Second
+func cdpTimeout() time.Duration {
+	if d := cdpWait.Load(); d > 0 {
+		return time.Duration(d)
+	}
+	return 15 * time.Second
+}
+
+// cdpWait is a test's shorter cdpTimeout, atomic as calls a test before it left running still read it.
+var cdpWait atomic.Int64
+
+// removeProfile removes a browser's folder. On Windows a Chrome just killed holds its files a moment
+// longer, which left a deleted thread's profile behind; it is tried again for a few seconds.
+func removeProfile(dir string) error {
+	err := os.RemoveAll(dir)
+	for i := 0; err != nil && i < 20; i++ {
+		time.Sleep(250 * time.Millisecond)
+		err = os.RemoveAll(dir)
+	}
+	return err
+}
 
 func (in *instance) close() {
 	in.saveSessions()
@@ -201,7 +221,7 @@ func (s *service) forget(threadID string) {
 	if in != nil {
 		in.close()
 	}
-	_ = os.RemoveAll(filepath.Join(s.dir, threadID))
+	_ = removeProfile(filepath.Join(s.dir, threadID))
 	_ = os.RemoveAll(s.output(threadID))
 }
 
@@ -355,7 +375,7 @@ func (s *service) launch(p plan) (*instance, error) {
 	clearStaleLock(profile)
 	// leakless watches the host: if it dies without stopping its browsers, they go too.
 	// The wait for Chrome to say where it listens is bounded; the browser itself is not bound to it.
-	ctx, cancel := context.WithTimeout(context.Background(), 2*cdpTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*cdpTimeout())
 	defer cancel()
 	l := withFlags(launcher.New().Context(ctx).Bin(bin).Headless(true).
 		UserDataDir(profile).
@@ -374,7 +394,7 @@ func (s *service) launch(p plan) (*instance, error) {
 	in.restoreSessions()
 	in.follow()
 	if pages, err := pageTargets(b); err == nil && len(pages) == 0 {
-		_, _ = proto.TargetCreateTarget{URL: "about:blank"}.Call(b.Timeout(cdpTimeout))
+		_, _ = proto.TargetCreateTarget{URL: "about:blank"}.Call(b.Timeout(cdpTimeout()))
 	}
 	slog.Info("browser started", "browser", p.key, "flags", len(p.flags))
 	return in, nil
@@ -391,7 +411,7 @@ func dial(u string) (*rod.Browser, error) {
 	select {
 	case err := <-done:
 		return b, err
-	case <-time.After(cdpTimeout):
+	case <-time.After(cdpTimeout()):
 		return nil, errors.New("it did not answer")
 	}
 }
@@ -439,7 +459,7 @@ func (s *service) reapOnce() {
 		}
 		in.close()
 		if gone {
-			_ = os.RemoveAll(filepath.Join(s.dir, id))
+			_ = removeProfile(filepath.Join(s.dir, id))
 			_ = os.RemoveAll(s.output(id))
 		}
 		slog.Info("browser stopped", "thread", id, "thread_gone", gone)
@@ -499,7 +519,7 @@ func state(in *instance) (*inabav1.BrowserState, error) {
 // as targets, not rod's pages: rod keeps each page it makes with the context it was made in, so one
 // made under a bound would stop working once the bound passed.
 func pageTargets(b *rod.Browser) ([]*proto.TargetTargetInfo, error) {
-	res, err := proto.TargetGetTargets{}.Call(b.Timeout(cdpTimeout))
+	res, err := proto.TargetGetTargets{}.Call(b.Timeout(cdpTimeout()))
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +547,7 @@ func pageFrom(b *rod.Browser, id proto.TargetTargetID) (*rod.Page, error) {
 	select {
 	case f := <-done:
 		return f.p, f.err
-	case <-time.After(cdpTimeout):
+	case <-time.After(cdpTimeout()):
 		return nil, errors.New("the browser did not answer")
 	}
 }
@@ -541,7 +561,7 @@ func (in *instance) saveSessions() {
 	if in.profile == "" {
 		return
 	}
-	cookies, err := in.browser.Timeout(cdpTimeout).GetCookies()
+	cookies, err := in.browser.Timeout(cdpTimeout()).GetCookies()
 	if err != nil {
 		return
 	}
@@ -571,7 +591,7 @@ func (in *instance) restoreSessions() {
 	for _, p := range params {
 		p.Expires = 0 // still a session cookie
 	}
-	if err := in.browser.Timeout(cdpTimeout).SetCookies(params); err != nil {
+	if err := in.browser.Timeout(cdpTimeout()).SetCookies(params); err != nil {
 		slog.Warn("could not put a browser's session cookies back", "error", err)
 	}
 }
