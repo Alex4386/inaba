@@ -76,6 +76,13 @@ enum LiveActivities {
         #endif
     }
 
+    /// The Live Activity's Stop, run here, yoke being launched for it alone if need be. The host lets one's own devices
+    /// stop a turn whichever of them drives; someone else's seat refuses it.
+    static func stop(hostID: String, threadID: String) async throws {
+        guard let inaba = Pusher.shared.signedIn else { return }
+        _ = try await inaba.host(hostID).threads.interrupt(request: .with { $0.threadID = threadID }).value()
+    }
+
     /// Signed out: the key is gone, so nothing pushed could be opened.
     static func endAll() {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)

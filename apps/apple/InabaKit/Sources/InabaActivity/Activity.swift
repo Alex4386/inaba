@@ -3,6 +3,7 @@ import Foundation
 import Security
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
 import ActivityKit
+import AppIntents
 #endif
 
 /// Where a turn is, as a Live Activity shows it: the server's live-activity push, and what the app sees itself.
@@ -183,6 +184,30 @@ public struct ThreadActivity: ActivityAttributes {
         var c = URLComponents()
         (c.scheme, c.host, c.path) = ("me.alex4386.inaba", "hosts", "/\(hostID)/threads/\(threadID)")
         return c.url
+    }
+}
+
+/// The Live Activity's Stop: stops the thread's turn, as the composer's stop button does. Shown by the widget and
+/// run in yoke's own process, which has the sign-in; yoke sets what it does as it launches.
+public struct StopTurnIntent: LiveActivityIntent {
+    public static let title: LocalizedStringResource = "Stop"
+    public static let isDiscoverable = false
+
+    @Parameter(title: "Host") public var hostID: String
+    @Parameter(title: "Thread") public var threadID: String
+
+    public init() {}
+    public init(hostID: String, threadID: String) {
+        self.hostID = hostID
+        self.threadID = threadID
+    }
+
+    /// Set by yoke at launch; the widget's process never runs the intent.
+    @MainActor public static var stop: ((_ hostID: String, _ threadID: String) async throws -> Void)?
+
+    @MainActor public func perform() async throws -> some IntentResult {
+        try await Self.stop?(hostID, threadID)
+        return .result()
     }
 }
 #endif

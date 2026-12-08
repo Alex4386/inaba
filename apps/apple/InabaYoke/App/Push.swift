@@ -3,6 +3,9 @@ import InabaAPI
 import InabaPush
 import UIKit
 import UserNotifications
+#if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+import InabaActivity
+#endif
 
 /// Notifications for yoke: when the server forwards them (push.relay.enable), and once turned on in Devices
 /// (or asked the first time a thread is started or a message sent, when they mean something), yoke gets its APNs
@@ -168,14 +171,18 @@ final class Pusher: NSObject {
         return id
     }
 
+    /// The sign-in, for what yoke may have been launched for alone, before Session has signed in: then as Session keeps it.
+    var signedIn: Inaba? {
+        let server = UserDefaults.standard.string(forKey: "server") ?? ""
+        return inaba ?? URL(string: server).flatMap { url in Keychain.token(for: server).map { Inaba(server: url, token: $0) } }
+    }
+
     /// Sends a reply written into a thread's notification. The seat is taken when no one holds it or this account
     /// holds it in another tab or app; another user's is left alone, and a notification says the reply was not sent.
     func reply(_ text: String, to link: ThreadLink) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        // yoke may have been launched for this alone, before Session has signed in: its sign-in, as Session keeps it.
-        let server = UserDefaults.standard.string(forKey: "server") ?? ""
-        guard let inaba = inaba ?? URL(string: server).flatMap({ url in Keychain.token(for: server).map { Inaba(server: url, token: $0) } }) else { return }
+        guard let inaba = signedIn else { return }
         let client = replyClient
         var req = Inaba_V1_HeartbeatRequest()
         (req.clientID, req.hostID, req.threadID) = (client, link.host, link.thread)
@@ -217,6 +224,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([Pusher.threadCategory])
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        StopTurnIntent.stop = LiveActivities.stop
+        #endif
         return true
     }
 

@@ -8,24 +8,20 @@ struct InabaYokeActivity: WidgetBundle {
     var body: some Widget { TurnActivity() }
 }
 
-/// A thread's turn, sent from yoke, on the Lock Screen and in the Dynamic Island, laid out as Clock's timer is:
-/// the mark, the thread and its host, where the turn is in the words the threads list uses, and how long it has been at it.
+/// A thread's turn, sent from yoke, on the Lock Screen and in the Dynamic Island, laid out as Clock's timer is: its control
+/// at the start (Stop, while the agent works), how long it has been at it large at the end under where it is, and the thread.
 struct TurnActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
             let turn = Turn(context.state)
-            HStack(alignment: .center, spacing: 12) {
-                Ears().frame(width: 28, height: 28).foregroundStyle(.tint)
+            HStack(alignment: .center, spacing: 14) {
+                Control(turn: turn, attributes: context.attributes, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: context.attributes.title).font(.headline).lineLimit(1)
+                    Text(verbatim: context.attributes.title).font(.headline).lineLimit(2)
                     Text(verbatim: context.attributes.hostName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    turn.words.font(.subheadline)
                 }
                 Spacer(minLength: 0)
-                if let since = turn.since {
-                    Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                        .font(.title.weight(.semibold)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 110)
-                }
+                Clock(turn: turn, size: 34)
             }
             .padding()
             .widgetURL(context.attributes.url)
@@ -33,19 +29,23 @@ struct TurnActivity: Widget {
             let turn = Turn(context.state)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Ears().frame(width: 24, height: 24).foregroundStyle(.tint)
+                    Control(turn: turn, attributes: context.attributes, size: 50)
+                        .padding(.leading, 4)
+                        .frame(maxHeight: .infinity, alignment: .center)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if let since = turn.since {
-                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                            .monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 64)
-                    }
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Text(verbatim: context.attributes.title).font(.headline).lineLimit(1)
+                    Clock(turn: turn, size: 36)
+                        .padding(.trailing, 4)
+                        .frame(maxHeight: .infinity, alignment: .center)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    turn.words.font(.subheadline)
+                    HStack(spacing: 6) {
+                        Ears().frame(width: 16, height: 16).foregroundStyle(.tint)
+                        Text(verbatim: context.attributes.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(verbatim: context.attributes.hostName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 4)
                 }
             } compactLeading: {
                 Ears().frame(width: 18, height: 18).foregroundStyle(.tint)
@@ -63,6 +63,50 @@ struct TurnActivity: Widget {
     }
 }
 
+/// The start: Stop while the agent works, in a tinted circle as Clock's controls are; otherwise the mark.
+private struct Control: View {
+    let turn: Turn
+    let attributes: ThreadActivity
+    let size: CGFloat
+
+    var body: some View {
+        if turn.running {
+            Button(intent: StopTurnIntent(hostID: attributes.hostID, threadID: attributes.threadID)) {
+                Label("Stop", systemImage: "stop.fill")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: size * 0.4, weight: .semibold))
+                    .frame(width: size, height: size)
+                    .background(.red.opacity(0.25), in: .circle)
+                    .foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Ears().frame(width: size * 0.6, height: size * 0.6).foregroundStyle(.tint).frame(width: size, height: size)
+        }
+    }
+}
+
+/// The end: where the turn is, small, over how long it has been at it, large; once it stops, its glyph large instead.
+private struct Clock: View {
+    let turn: Turn
+    let size: CGFloat
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            turn.words.font(.caption.weight(.medium)).contentTransition(.opacity)
+            if let since = turn.since {
+                Text(timerInterval: since...Date.distantFuture, countsDown: false)
+                    .font(.system(size: size, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 130, alignment: .trailing)
+            } else {
+                turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace))
+            }
+        }
+    }
+}
+
 /// The state shown: opened with the device's key when the server pushed it sealed. Should that fail (no key yet,
 /// or the device not unlocked since it started), the turn shows as working, without a timer, rather than anything wrong.
 private struct Turn {
@@ -71,6 +115,9 @@ private struct Turn {
     init(_ content: ThreadActivity.ContentState) {
         state = content.turn { PushKey.load(group: "group.me.alex4386.inaba.yoke") }
     }
+
+    /// A turn is under way, so it can be stopped; while waiting on a task the turn has ended, and Stop has nothing to stop.
+    var running: Bool { state?.phase == .working }
 
     /// When the phase began, for the elapsed timer: while working or waiting only.
     var since: Date? {
