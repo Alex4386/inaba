@@ -380,11 +380,11 @@ struct ThreadScreen: View {
             }
             .font(.footnote)
             if takeable != nil {
-                // The reply bar's glass and height, in its place: a bordered button is full width and twice as tall here.
+                // The reply bar's glass and height, across the screen as the reply bar: a bordered button is twice as tall here.
                 Button(action: takeSeat) {
                     Text(seat.taken ? "Take Over" : "Take Control").font(.footnote.weight(.semibold))
                         .padding(.horizontal, 12)
-                        .frame(minHeight: Self.bar)
+                        .frame(maxWidth: .infinity, minHeight: Self.bar)
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
