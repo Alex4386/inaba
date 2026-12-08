@@ -122,8 +122,8 @@ struct BrowserPane: View {
         ToolbarItemGroup(placement: .bottomBar) {
             Button("Back", systemImage: "chevron.backward") { session.go(action: "back") }
                 .disabled(!session.acts || session.canGoBack == false)
-            // Beside back once there is somewhere to go forward to, as Safari's.
-            if session.canGoForward == true {
+            // Beside back once there is somewhere to go forward to, as Safari's; always, from a host that does not say.
+            if session.canGoForward != false {
                 Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
                     .disabled(!session.acts)
             }
@@ -243,10 +243,6 @@ struct BrowserPane: View {
     /// What is done to the page: its desktop view, the keyboard, and who has it.
     private var pageMenu: some View {
         Menu {
-            // Here only from a host that does not say where the page can go; others put it beside back.
-            if session.canGoForward == nil {
-                Button("Forward", systemImage: "chevron.forward") { session.go(action: "forward") }
-            }
             Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
             // For typing into a field the page focused by itself, or after the keyboard was put away.
             Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
