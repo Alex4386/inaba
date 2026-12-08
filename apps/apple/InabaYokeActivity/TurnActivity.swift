@@ -12,6 +12,10 @@ struct InabaYokeActivity: WidgetBundle {
 /// A thread's turn, sent from yoke, on the Lock Screen and in the Dynamic Island, laid out as Clock's timer is: its control
 /// at the start (Stop, while the agent works), how long it has been at it large at the end under where it is, and the thread.
 struct TurnActivity: Widget {
+    /// The width of each side of the compact island: the timer's at its widest, 0:00:00, in the island's 17-point digits
+    /// (61); left to itself the timer asks for far more.
+    static let compact: CGFloat = 62
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
             let turn = Turn(context.state)
@@ -49,13 +53,19 @@ struct TurnActivity: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                Ears().frame(width: 18, height: 18).foregroundStyle(.tint)
+                // Both sides as wide, each centred in its own: the system pads the narrower to the wider, which left the
+                // mark alone at the far edge.
+                Ears().frame(width: 20, height: 20).foregroundStyle(.tint).frame(width: Self.compact)
             } compactTrailing: {
-                if let since = turn.since {
-                    Text(timerInterval: since...Date.distantFuture, countsDown: false).monospacedDigit().frame(maxWidth: 44)
-                } else {
-                    turn.symbol
+                Group {
+                    if let since = turn.since {
+                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
+                            .monospacedDigit().multilineTextAlignment(.center)
+                    } else {
+                        turn.symbol
+                    }
                 }
+                .frame(width: Self.compact)
             } minimal: {
                 Ears().frame(width: 18, height: 18).foregroundStyle(.tint)
             }
