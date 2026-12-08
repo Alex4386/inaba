@@ -210,6 +210,7 @@ export const ja: Record<MessageKey, string> = {
   "projectTools.title": "エージェントのツール",
   "projectTools.help": "このホストがエージェントに渡すツールのうち、このプロジェクトのエージェントが使うもの。スレッドはエージェントの起動時に受け取ります。",
   "projectTools.mcpServer": "MCP サーバ：{address}",
+  "projectTools.servers": "MCP サーバ",
   "instructions.title": "指示",
   "instructions.description": "このホストのスレッドのエージェントに、エージェント自身の指示に加えて伝える内容です。すべてのプロジェクトにこの順で伝え、プロジェクトごとに一部をオフにできます。スレッドはエージェントの起動時に受け取ります。inaba の指示を受け付けるエージェントにのみ伝わります。",
   "instructions.add": "指示を追加",

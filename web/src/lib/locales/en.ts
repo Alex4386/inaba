@@ -210,6 +210,7 @@ export const en = {
   "projectTools.title": "Agent tools",
   "projectTools.help": "What this project's agents get of the tools this host gives agents. A thread gets them when its agent starts.",
   "projectTools.mcpServer": "MCP server: {address}",
+  "projectTools.servers": "MCP servers",
   "instructions.title": "Instructions",
   "instructions.description": "What this host's threads' agents are told on top of their own instructions, in this order, for every project; a project can go without some. A thread gets them when its agent starts, from agents that take instructions of inaba's.",
   "instructions.add": "Add instruction",

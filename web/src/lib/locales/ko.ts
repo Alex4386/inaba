@@ -212,6 +212,7 @@ export const ko: Record<MessageKey, string> = {
   "projectTools.title": "에이전트 도구",
   "projectTools.help": "이 호스트가 에이전트에게 주는 도구 중 이 프로젝트의 에이전트가 받을 것입니다. 스레드는 에이전트가 시작될 때 받습니다.",
   "projectTools.mcpServer": "MCP 서버: {address}",
+  "projectTools.servers": "MCP 서버",
   "instructions.title": "지시문",
   "instructions.description": "이 호스트의 스레드 에이전트가 자체 지시문에 더해 받는 내용으로, 모든 프로젝트에 이 순서대로 적용됩니다. 프로젝트에서 일부를 끌 수 있습니다. 스레드는 에이전트가 시작될 때 받으며, inaba의 지시문을 받는 에이전트에만 전달됩니다.",
   "instructions.add": "지시문 추가",

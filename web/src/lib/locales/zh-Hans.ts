@@ -210,6 +210,7 @@ export const zhHans: Record<MessageKey, string> = {
   "projectTools.title": "智能体工具",
   "projectTools.help": "此主机提供给智能体的工具中，此项目的智能体可使用哪些。对话在其智能体启动时获得这些工具。",
   "projectTools.mcpServer": "MCP 服务器：{address}",
+  "projectTools.servers": "MCP 服务器",
   "instructions.title": "指令",
   "instructions.description": "此主机的对话智能体在其自身指令之外收到的内容，按此顺序用于所有项目；项目可以关闭其中一部分。对话在其智能体启动时获得，仅限接受 inaba 指令的智能体。",
   "instructions.add": "添加指令",

@@ -195,6 +195,7 @@ private struct ProjectToolsSection: View {
     let tools: Inaba_V1_ProjectTools
     let set: (Inaba_V1_ProjectTools) -> Void
     @State private var servers: [Inaba_V1_McpServer] = []
+    @State private var serversShown = true
 
     var body: some View {
         // A section a module, its MCP servers in it under its switch, as Settings groups a switch and what it turns
@@ -207,14 +208,19 @@ private struct ProjectToolsSection: View {
                         Text(verbatim: m.title.isEmpty ? m.name : m.title)
                         Text(verbatim: m.description_p)
                     }
-                    if m.name == "mcp" {
-                        ForEach(servers, id: \.id) { s in
-                            Toggle(isOn: Binding(get: { moduleOn && !tools.offMcpServers.contains(s.id) },
-                                                 set: { on in set(with { $0.offMcpServers = toggled($0.offMcpServers, s.id, on) }) })) {
-                                Text(verbatim: s.name)
-                                Text("MCP Server: \(s.url.isEmpty ? s.command : s.url)")
+                    if m.name == "mcp" && !servers.isEmpty {
+                        // Folded under the module's switch, set in when open.
+                        DisclosureGroup(isExpanded: $serversShown) {
+                            ForEach(servers, id: \.id) { s in
+                                Toggle(isOn: Binding(get: { moduleOn && !tools.offMcpServers.contains(s.id) },
+                                                     set: { on in set(with { $0.offMcpServers = toggled($0.offMcpServers, s.id, on) }) })) {
+                                    Text(verbatim: s.name)
+                                    Text("MCP Server: \(s.url.isEmpty ? s.command : s.url)")
+                                }
+                                .disabled(!moduleOn)
                             }
-                            .disabled(!moduleOn)
+                        } label: {
+                            LabeledContent("MCP Servers") { Text(verbatim: "\(servers.count)") }
                         }
                     }
                 } footer: {

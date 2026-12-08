@@ -210,6 +210,7 @@ export const zhHant: Record<MessageKey, string> = {
   "projectTools.title": "代理程式工具",
   "projectTools.help": "此主機提供給代理程式的工具中，此專案的代理程式可使用哪些。對話會在其代理程式啟動時取得這些工具。",
   "projectTools.mcpServer": "MCP 伺服器：{address}",
+  "projectTools.servers": "MCP 伺服器",
   "instructions.title": "指示",
   "instructions.description": "此主機的對話代理程式在其自身指示之外收到的內容，依此順序用於所有專案；專案可以關閉其中一部分。對話會在其代理程式啟動時取得，僅限接受 inaba 指示的代理程式。",
   "instructions.add": "新增指示",

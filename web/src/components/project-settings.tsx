@@ -8,6 +8,7 @@ import { OptionsBar } from "@/components/options-bar";
 import { Picker } from "@/components/picker";
 import { ProjectIcon } from "@/components/project-tree";
 import { Card, Row } from "@/components/section-dialog";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -204,18 +205,28 @@ function AgentTools({ hostId, projectId, modules, tools, onSet }: { hostId: stri
                 <Switch checked={moduleOn} aria-label={m.title || m.name} onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offModules: toggle(tools.offModules, m.name, on) }))} />
               </Row>
               {own.length > 0 && (
-                <div className="bg-muted/30 divide-y rounded-b-xl pl-6">
-                  {own.map((s) => (
-                    <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
-                      <Switch
-                        checked={moduleOn && !tools.offMcpServers.includes(s.id)}
-                        disabled={!moduleOn}
-                        aria-label={s.name}
-                        onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
-                      />
-                    </Row>
-                  ))}
-                </div>
+                <Collapsible defaultOpen>
+                  <CollapsibleTrigger className="group text-muted-foreground hover:bg-muted/50 flex w-full items-center gap-1.5 px-4 py-2 text-left text-xs">
+                    <ChevronRightIcon className="size-3.5 transition-transform group-data-panel-open:rotate-90" />
+                    {t("projectTools.servers")}
+                    <span className="ml-auto tabular-nums">{own.length}</span>
+                  </CollapsibleTrigger>
+                  {/* Under the module, on a line from it, as a tree's branch. */}
+                  <CollapsibleContent className="pb-2">
+                    <div className="border-border ml-6 divide-y border-l">
+                      {own.map((s) => (
+                        <Row key={s.id} title={s.name} description={t("projectTools.mcpServer", { address: s.url || s.command })}>
+                          <Switch
+                            checked={moduleOn && !tools.offMcpServers.includes(s.id)}
+                            disabled={!moduleOn}
+                            aria-label={s.name}
+                            onCheckedChange={(on) => onSet(create(ProjectToolsSchema, { ...tools, offMcpServers: toggle(tools.offMcpServers, s.id, on) }))}
+                          />
+                        </Row>
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
               )}
             </Card>
           );
