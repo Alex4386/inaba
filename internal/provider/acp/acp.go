@@ -96,6 +96,12 @@ type session struct {
 	turnUsage *inabav1.TurnUsage
 	// The tool calls whose background workflow is being watched.
 	watching map[string]bool
+	// The tool calls whose background task (a command, a subagent) is waited on, and whether the
+	// transcript is being read for their ends.
+	background         map[string]bool
+	watchingTranscript bool
+	// What each tool call is for, as its input described it, for a task it starts.
+	described map[string]string
 	// The summaries of compactions in progress, as their chunks came, by id.
 	summaries map[sdk.CompactionId]string
 
@@ -525,6 +531,7 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		text(inabav1.TextDelta_KIND_THOUGHT, u.AgentThoughtChunk.Content, u.AgentThoughtChunk.MessageId)
 	case u.ToolCall != nil:
 		t := u.ToolCall
+		s.noteDescription(string(t.ToolCallId), t.RawInput)
 		out, images := toolOutput(t.Content, t.RawOutput)
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{
 			Id: string(t.ToolCallId), Title: t.Title, Kind: string(t.Kind), Status: string(t.Status), Raw: rawValue(u),
@@ -539,11 +546,22 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 		content, _ := t.Content.Value()
 		output, _ := t.RawOutput.Value()
 		out, images := toolOutput(content, output)
+		s.noteDescription(string(t.ToolCallId), input)
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{
 			Id: string(t.ToolCallId), Title: title, Kind: string(kind), Status: string(status), Raw: rawValue(u),
 			Input: toolInput(input), Output: out, Images: images,
 		}}})
 		if meta, ok := t.Meta.Value(); ok {
+			if backgroundTask(meta) != "" {
+				id := string(t.ToolCallId)
+				s.mu.Lock()
+				what := s.described[id]
+				s.mu.Unlock()
+				if what == "" {
+					what = title
+				}
+				s.startBackground(id, what)
+			}
 			if dir := workflow.Dir(meta); dir != "" {
 				id := string(t.ToolCallId)
 				s.mu.Lock()
@@ -983,4 +1001,16 @@ func clip(s string) string {
 		cut--
 	}
 	return s[:cut] + "\n…"
+}
+
+// noteDescription keeps what a tool call's input says it is for, for a background task it starts.
+func (s *session) noteDescription(id string, input json.RawMessage) {
+	if what := describe(input); what != "" {
+		s.mu.Lock()
+		if s.described == nil {
+			s.described = map[string]string{}
+		}
+		s.described[id] = what
+		s.mu.Unlock()
+	}
 }

@@ -133,13 +133,16 @@ export function timeAgo(date: Date, locale: string, justNow: string): string {
 /** Whether the thread's last turn ended in an error; a new turn clears it. */
 export const threadFailed = (thread: Thread) => thread.status === ThreadStatus.IDLE && thread.lastTurnFailed;
 
-/** Whether a thread is at work: in a turn, or with agents of a background workflow still running after it. */
-export const threadWorking = (thread: Thread) => thread.status === ThreadStatus.RUNNING || thread.backgroundAgents > 0;
+/** Whether a thread is at work: in a turn, or with agents of a background workflow or tasks it waits on still running after it. */
+export const threadWorking = (thread: Thread) => thread.status === ThreadStatus.RUNNING || thread.backgroundAgents > 0 || thread.waitingFor.length > 0;
 
 /** One line on what a thread is doing now, or how it was left. */
 export function threadState(thread: Thread, t: Translate): string {
   if (thread.status === ThreadStatus.WAITING) return t("thread.asks");
   if (thread.status === ThreadStatus.RUNNING) return thread.activity || t("thread.working");
+  // What it waits on rather than done: the agent goes on once the task ends.
+  if (thread.waitingFor.length > 1) return t("thread.waitingForMore", { what: thread.waitingFor[0], count: String(thread.waitingFor.length - 1) });
+  if (thread.waitingFor.length > 0) return t("thread.waitingFor", { what: thread.waitingFor[0] });
   if (thread.backgroundAgents > 0) return t("thread.background", { count: String(thread.backgroundAgents) });
   if (threadFailed(thread)) return t("thread.failed");
   if (thread.mode === ThreadMode.TERMINAL) return t("thread.inTerminal");

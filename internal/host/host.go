@@ -170,6 +170,9 @@ type thread struct {
 	copying bool
 	// background is how many of each background workflow's agents run, by the tool call that started it.
 	background map[string]uint32
+	// waiting is the background tasks its agent waits on (commands, subagents), by the tool call that
+	// started each, in the order they started.
+	waiting []waitingTask
 	// op serializes whatever starts or stops the thread's process.
 	op sync.Mutex
 	// deleted is set, under op, once the thread is deleted; a turn ending after that leaves no trace.
@@ -280,6 +283,9 @@ func (t *thread) emit(e *inabav1.Event) {
 		if len(p.ToolCall.Agents) > 0 && !t.copying {
 			t.meta.BackgroundAgents = t.countBackground(p.ToolCall.Id, p.ToolCall.Agents)
 		}
+		if p.ToolCall.Background != nil && !t.copying {
+			t.meta.WaitingFor = t.waitFor(p.ToolCall.Id, p.ToolCall.GetBackground())
+		}
 	case *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest:
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_WAITING
 	case *inabav1.Event_PermissionResolved:
@@ -358,6 +364,28 @@ func (t *thread) countBackground(toolCallID string, agents []*inabav1.WorkflowAg
 		all += n
 	}
 	return all
+}
+
+type waitingTask struct{ call, what string }
+
+// waitFor notes the background task a tool call started, by what it is for, or its end with ""; it
+// returns what all of them still running are for, oldest first.
+func (t *thread) waitFor(toolCallID, what string) []string {
+	t.waiting = slices.DeleteFunc(t.waiting, func(w waitingTask) bool { return w.call == toolCallID })
+	if what != "" {
+		t.waiting = append(t.waiting, waitingTask{toolCallID, what})
+	}
+	whats := make([]string, len(t.waiting))
+	for i, w := range t.waiting {
+		whats[i] = w.what
+	}
+	return whats
+}
+
+// inBackground says the thread's agent still has work going on after its turn: a workflow's agents, or
+// tasks it waits on. Its session must not be closed under them.
+func inBackground(meta *inabav1.Thread) bool {
+	return meta.BackgroundAgents > 0 || len(meta.WaitingFor) > 0
 }
 
 // after returns the events past seq and a channel closed when more arrive.
@@ -889,7 +917,7 @@ func setLanguage(t *thread, tag string) error {
 		return nil
 	}
 	// Closing the session would also end agents it still runs in the background.
-	if meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE || meta.BackgroundAgents > 0 {
+	if meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE || inBackground(meta) {
 		return connect.NewError(connect.CodeFailedPrecondition, "the language can be changed only while the thread is idle")
 	}
 	if meta.Mode == inabav1.ThreadMode_THREAD_MODE_STRUCTURED {

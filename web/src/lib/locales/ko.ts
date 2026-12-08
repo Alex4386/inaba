@@ -377,6 +377,8 @@ export const ko: Record<MessageKey, string> = {
   "thread.asks": "응답을 기다리는 중",
   "thread.working": "작업 중…",
   "thread.background": "백그라운드 작업 {count}개 실행 중…",
+  "thread.waitingFor": "대기 중: {what}…",
+  "thread.waitingForMore": "대기 중: {what} 외 {count}개…",
   "thread.done": "완료",
   "thread.inTerminal": "터미널에서 실행 중",
   "thread.notStarted": "시작 전",

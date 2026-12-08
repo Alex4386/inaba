@@ -49,7 +49,7 @@ func (h *Host) ReloadTools(threadID string) {
 	t.op.Lock()
 	defer t.op.Unlock()
 	t.mu.Lock()
-	now := t.meta.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && t.meta.BackgroundAgents == 0
+	now := t.meta.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && !inBackground(t.meta)
 	t.reload = !now
 	t.mu.Unlock()
 	if now {
@@ -61,7 +61,7 @@ func (h *Host) ReloadTools(threadID string) {
 // turn opens it again. The caller holds t.op.
 func (t *thread) reloadAfterTurn() {
 	t.mu.Lock()
-	reload := t.reload && t.meta.BackgroundAgents == 0
+	reload := t.reload && !inBackground(t.meta)
 	if reload {
 		t.reload = false
 	}

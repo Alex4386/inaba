@@ -375,6 +375,8 @@ export const en = {
   "thread.asks": "Waiting for your answer",
   "thread.working": "Working…",
   "thread.background": "{count} background tasks running…",
+  "thread.waitingFor": "Waiting: {what}…",
+  "thread.waitingForMore": "Waiting: {what} and {count} more…",
   "thread.done": "Done",
   "thread.inTerminal": "In the terminal",
   "thread.notStarted": "Not started",

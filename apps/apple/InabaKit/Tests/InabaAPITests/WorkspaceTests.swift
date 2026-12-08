@@ -35,6 +35,12 @@ final class WorkspaceTests: XCTestCase {
         t.backgroundAgents = 2
         XCTAssertEqual(t.state, .background(2))
         XCTAssertTrue(t.isWorking)
+        t.waitingFor = ["Wait for the release", "Watch the build"]
+        XCTAssertEqual(t.state, .waiting("Wait for the release", 1))
+        t.backgroundAgents = 0
+        t.waitingFor = ["Wait for the release"]
+        XCTAssertEqual(t.state, .waiting("Wait for the release", 0))
+        XCTAssertTrue(t.isWorking)
         t.status = .running
         t.activity = "Bash"
         XCTAssertEqual(t.state, .working("Bash"))

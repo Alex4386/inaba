@@ -291,6 +291,7 @@ struct StateText: View {
         switch state {
         case .asks: Text("Needs you").foregroundStyle(.blue).fontWeight(.medium)
         case .working(let what): (what.isEmpty ? Text("Working…") : Text(verbatim: what)).foregroundStyle(.secondary).lineLimit(1)
+        case .waiting(let what, let more): (more > 0 ? Text("Waiting: \(what) and \(more) more…") : Text("Waiting: \(what)…")).foregroundStyle(.secondary).lineLimit(1)
         case .background(let n): Text("\(Int(n)) background agents").foregroundStyle(.secondary)
         case .failed: Text("Failed").foregroundStyle(.red)
         case .inTerminal: Text("In the terminal").foregroundStyle(.secondary)

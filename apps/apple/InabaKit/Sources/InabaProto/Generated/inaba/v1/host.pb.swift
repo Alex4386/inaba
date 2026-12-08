@@ -332,6 +332,13 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
     set {_uniqueStorage()._resumeCommand = newValue}
   }
 
+  /// What the background tasks its agent started (commands, subagents) are for, while they run, oldest
+  /// first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
+  public var waitingFor: [String] {
+    get {return _storage._waitingFor}
+    set {_uniqueStorage()._waitingFor = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1201,11 +1208,23 @@ public struct Inaba_V1_ToolCall: Sendable {
   /// a message's caps on images. An update without them leaves them as they were.
   public var images: [Inaba_V1_Attachment] = []
 
+  /// A task the call started in the background, as a command or a subagent, which the agent is told
+  /// of when it ends: what it is for while it runs, empty once it has ended; unset says nothing of one.
+  public var background: String {
+    get {return _background ?? String()}
+    set {_background = newValue}
+  }
+  /// Returns true if `background` has been explicitly set.
+  public var hasBackground: Bool {return self._background != nil}
+  /// Clears the value of `background`. Subsequent reads from it will return its default value.
+  public mutating func clearBackground() {self._background = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _raw: SwiftProtobuf.Google_Protobuf_Value? = nil
+  fileprivate var _background: String? = nil
 }
 
 /// One agent of a background workflow, such as Claude Code's ultracode runs.
@@ -4108,7 +4127,7 @@ extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Thread"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{c}\u{14}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{c}\u{14}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -4139,6 +4158,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     var _backgroundAgents: UInt32 = 0
     var _language: String = String()
     var _resumeCommand: [String] = []
+    var _waitingFor: [String] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4177,6 +4197,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       _backgroundAgents = source._backgroundAgents
       _language = source._language
       _resumeCommand = source._resumeCommand
+      _waitingFor = source._waitingFor
     }
   }
 
@@ -4223,6 +4244,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         case 27: try { try decoder.decodeSingularUInt32Field(value: &_storage._backgroundAgents) }()
         case 28: try { try decoder.decodeSingularStringField(value: &_storage._language) }()
         case 29: try { try decoder.decodeRepeatedStringField(value: &_storage._resumeCommand) }()
+        case 30: try { try decoder.decodeRepeatedStringField(value: &_storage._waitingFor) }()
         default: break
         }
       }
@@ -4319,6 +4341,9 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       if !_storage._resumeCommand.isEmpty {
         try visitor.visitRepeatedStringField(value: _storage._resumeCommand, fieldNumber: 29)
       }
+      if !_storage._waitingFor.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._waitingFor, fieldNumber: 30)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4356,6 +4381,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         if _storage._backgroundAgents != rhs_storage._backgroundAgents {return false}
         if _storage._language != rhs_storage._language {return false}
         if _storage._resumeCommand != rhs_storage._resumeCommand {return false}
+        if _storage._waitingFor != rhs_storage._waitingFor {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -5864,7 +5890,7 @@ extension Inaba_V1_TextDelta.Kind: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ToolCall"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}raw\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}raw\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{1}background\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5881,6 +5907,7 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
       case 7: try { try decoder.decodeSingularStringField(value: &self.output) }()
       case 8: try { try decoder.decodeRepeatedMessageField(value: &self.agents) }()
       case 9: try { try decoder.decodeRepeatedMessageField(value: &self.images) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self._background) }()
       default: break
       }
     }
@@ -5918,6 +5945,9 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if !self.images.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.images, fieldNumber: 9)
     }
+    try { if let v = self._background {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 10)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5931,6 +5961,7 @@ extension Inaba_V1_ToolCall: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
     if lhs.output != rhs.output {return false}
     if lhs.agents != rhs.agents {return false}
     if lhs.images != rhs.images {return false}
+    if lhs._background != rhs._background {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

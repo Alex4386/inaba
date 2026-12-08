@@ -190,9 +190,9 @@ func (h *Host) OpenData(path string) error {
 		// Nothing queued runs by itself after a restart; the user decides.
 		meta.QueuePaused = len(meta.Queue) > 0
 		running := meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE
-		// Background workflows ran inside the agent's session, which the restart ended.
-		background := meta.BackgroundAgents > 0
-		meta.BackgroundAgents = 0
+		// Background workflows and tasks ran inside the agent's session, which the restart ended.
+		background := inBackground(meta)
+		meta.BackgroundAgents, meta.WaitingFor = 0, nil
 		resume := (running || background) && resumable(meta, t.events)
 		if resume {
 			// Its work goes on, first thing once ResumeTurns runs, with what was queued behind it.

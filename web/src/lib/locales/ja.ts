@@ -373,6 +373,8 @@ export const ja: Record<MessageKey, string> = {
   "thread.asks": "回答を待っています",
   "thread.working": "作業中…",
   "thread.background": "バックグラウンドで{count}件実行中…",
+  "thread.waitingFor": "待機中: {what}…",
+  "thread.waitingForMore": "待機中: {what} ほか{count}件…",
   "thread.done": "完了",
   "thread.inTerminal": "ターミナルで実行中",
   "thread.notStarted": "未開始",

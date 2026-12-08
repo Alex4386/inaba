@@ -1281,6 +1281,39 @@ func TestBackgroundAgentsKeepAThreadWorking(t *testing.T) {
 	}
 }
 
+// A background task the agent started keeps its thread at work, saying what for, until it ends.
+func TestBackgroundTasksAreWaitedFor(t *testing.T) {
+	ctx := rpc.Trusted(context.Background())
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(th.Id)
+	task := func(call, what string) {
+		tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: call, Background: &what}}})
+	}
+	waiting := func() []string {
+		got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
+		return got.WaitingFor
+	}
+	task("a", "Wait for the release")
+	task("b", "Watch the build")
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c", Title: "ls"}}})
+	if w := waiting(); !slices.Equal(w, []string{"Wait for the release", "Watch the build"}) {
+		t.Fatalf("waiting for %q", w)
+	}
+	task("a", "")
+	if w := waiting(); !slices.Equal(w, []string{"Watch the build"}) {
+		t.Fatalf("after the first ended, waiting for %q", w)
+	}
+	task("b", "")
+	if w := waiting(); len(w) != 0 {
+		t.Fatalf("after both ended, waiting for %q", w)
+	}
+}
+
 // What a turn's agent still says as its thread is deleted is not saved: the thread stays gone after a restart.
 func TestDeletedThreadStaysGoneAfterARestart(t *testing.T) {
 	path := filepath.Join(testdir.New(t), "inaba.db")

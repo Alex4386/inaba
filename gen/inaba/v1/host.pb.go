@@ -345,6 +345,9 @@ type Thread struct {
 	// How to go on with its agent's session at a terminal on the host, as the provider's resume
 	// command with the session filled in. Only GetThread says it, and only when there is one.
 	ResumeCommand []string `protobuf:"bytes,29,rep,name=resume_command,json=resumeCommand,proto3" json:"resume_command,omitempty"`
+	// What the background tasks its agent started (commands, subagents) are for, while they run, oldest
+	// first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
+	WaitingFor    []string `protobuf:"bytes,30,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -571,6 +574,13 @@ func (x *Thread) GetLanguage() string {
 func (x *Thread) GetResumeCommand() []string {
 	if x != nil {
 		return x.ResumeCommand
+	}
+	return nil
+}
+
+func (x *Thread) GetWaitingFor() []string {
+	if x != nil {
+		return x.WaitingFor
 	}
 	return nil
 }
@@ -2559,7 +2569,10 @@ type ToolCall struct {
 	Agents []*WorkflowAgent `protobuf:"bytes,8,rep,name=agents,proto3" json:"agents,omitempty"`
 	// The images the tool gave back, such as a picture it read, kept out of output; held to
 	// a message's caps on images. An update without them leaves them as they were.
-	Images        []*Attachment `protobuf:"bytes,9,rep,name=images,proto3" json:"images,omitempty"`
+	Images []*Attachment `protobuf:"bytes,9,rep,name=images,proto3" json:"images,omitempty"`
+	// A task the call started in the background, as a command or a subagent, which the agent is told
+	// of when it ends: what it is for while it runs, empty once it has ended; unset says nothing of one.
+	Background    *string `protobuf:"bytes,10,opt,name=background,proto3,oneof" json:"background,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2655,6 +2668,13 @@ func (x *ToolCall) GetImages() []*Attachment {
 		return x.Images
 	}
 	return nil
+}
+
+func (x *ToolCall) GetBackground() string {
+	if x != nil && x.Background != nil {
+		return *x.Background
+	}
+	return ""
 }
 
 // One agent of a background workflow, such as Claude Code's ultracode runs.
@@ -10890,7 +10910,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"structured\x121\n" +
 	"\aoptions\x18\x05 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\x12!\n" +
 	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\x12\x12\n" +
-	"\x04icon\x18\a \x01(\tR\x04icon\"\xc4\b\n" +
+	"\x04icon\x18\a \x01(\tR\x04icon\"\xe5\b\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x10\n" +
@@ -10923,7 +10943,9 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\factivity_seq\x18\x1a \x01(\x04R\vactivitySeq\x12+\n" +
 	"\x11background_agents\x18\x1b \x01(\rR\x10backgroundAgents\x12\x1a\n" +
 	"\blanguage\x18\x1c \x01(\tR\blanguage\x12%\n" +
-	"\x0eresume_command\x18\x1d \x03(\tR\rresumeCommand\x1a9\n" +
+	"\x0eresume_command\x18\x1d \x03(\tR\rresumeCommand\x12\x1f\n" +
+	"\vwaiting_for\x18\x1e \x03(\tR\n" +
+	"waitingFor\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x14\x10\x15\"S\n" +
@@ -11085,7 +11107,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fKIND_MESSAGE\x10\x01\x12\x10\n" +
-	"\fKIND_THOUGHT\x10\x02\"\x93\x02\n" +
+	"\fKIND_THOUGHT\x10\x02\"\xc7\x02\n" +
 	"\bToolCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -11095,7 +11117,12 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x05input\x18\x06 \x01(\tR\x05input\x12\x16\n" +
 	"\x06output\x18\a \x01(\tR\x06output\x12/\n" +
 	"\x06agents\x18\b \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\x12,\n" +
-	"\x06images\x18\t \x03(\v2\x14.inaba.v1.AttachmentR\x06images\"\xcf\x02\n" +
+	"\x06images\x18\t \x03(\v2\x14.inaba.v1.AttachmentR\x06images\x12#\n" +
+	"\n" +
+	"background\x18\n" +
+	" \x01(\tH\x00R\n" +
+	"background\x88\x01\x01B\r\n" +
+	"\v_background\"\xcf\x02\n" +
 	"\rWorkflowAgent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x14\n" +
@@ -12266,6 +12293,7 @@ func file_inaba_v1_host_proto_init() {
 		(*Event_PromptSuggestions)(nil),
 		(*Event_Compaction)(nil),
 	}
+	file_inaba_v1_host_proto_msgTypes[26].OneofWrappers = []any{}
 	file_inaba_v1_host_proto_msgTypes[51].OneofWrappers = []any{}
 	file_inaba_v1_host_proto_msgTypes[85].OneofWrappers = []any{}
 	type x struct{}

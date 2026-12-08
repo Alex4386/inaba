@@ -6,6 +6,8 @@ public enum ThreadState: Equatable, Sendable {
     case asks
     /// In a turn: what the agent is doing, empty when it does not say.
     case working(String)
+    /// Waiting on tasks its agent started in the background: what the first is for, and how many more.
+    case waiting(String, Int)
     case background(UInt32)
     case failed
     case inTerminal
@@ -14,8 +16,8 @@ public enum ThreadState: Equatable, Sendable {
 }
 
 extension Inaba_V1_Thread {
-    /// In a turn, or with agents of a background workflow still running after it.
-    public var isWorking: Bool { status == .running || backgroundAgents > 0 }
+    /// In a turn, or with agents of a background workflow or tasks it waits on still running after it.
+    public var isWorking: Bool { status == .running || backgroundAgents > 0 || !waitingFor.isEmpty }
     /// The last turn ended in an error; a new turn clears it.
     public var hasFailed: Bool { status == .idle && lastTurnFailed }
     // Labels are on when set to anything, as the web UI reads them.
@@ -27,6 +29,8 @@ extension Inaba_V1_Thread {
     public var state: ThreadState {
         if status == .waiting { return .asks }
         if status == .running { return .working(activity) }
+        // What it waits on rather than done: the agent goes on once the task ends.
+        if let first = waitingFor.first { return .waiting(first, waitingFor.count - 1) }
         if backgroundAgents > 0 { return .background(backgroundAgents) }
         if hasFailed { return .failed }
         if mode == .terminal { return .inTerminal }

@@ -373,6 +373,8 @@ export const zhHans: Record<MessageKey, string> = {
   "thread.asks": "等待你的回复",
   "thread.working": "工作中…",
   "thread.background": "{count} 个后台任务运行中…",
+  "thread.waitingFor": "等待中：{what}…",
+  "thread.waitingForMore": "等待中：{what} 等 {count} 项…",
   "thread.done": "完成",
   "thread.inTerminal": "在终端中运行",
   "thread.notStarted": "未开始",

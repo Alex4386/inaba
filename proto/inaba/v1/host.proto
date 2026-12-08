@@ -107,6 +107,9 @@ message Thread {
   // How to go on with its agent's session at a terminal on the host, as the provider's resume
   // command with the session filled in. Only GetThread says it, and only when there is one.
   repeated string resume_command = 29;
+  // What the background tasks its agent started (commands, subagents) are for, while they run, oldest
+  // first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
+  repeated string waiting_for = 30;
 }
 
 // A slash command the agent offers, run by sending "/name" and its input as a message.
@@ -404,6 +407,9 @@ message ToolCall {
   // The images the tool gave back, such as a picture it read, kept out of output; held to
   // a message's caps on images. An update without them leaves them as they were.
   repeated Attachment images = 9;
+  // A task the call started in the background, as a command or a subagent, which the agent is told
+  // of when it ends: what it is for while it runs, empty once it has ended; unset says nothing of one.
+  optional string background = 10;
 }
 
 // One agent of a background workflow, such as Claude Code's ultracode runs.

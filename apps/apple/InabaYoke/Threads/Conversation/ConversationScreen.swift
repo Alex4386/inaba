@@ -358,6 +358,7 @@ struct ConversationScreen: View {
         switch conversation.thread.state {
         case .asks: String(localized: "Waiting for your answer")
         case .working(let what): what.isEmpty ? String(localized: "Working…") : what
+        case .waiting(let what, let more): more > 0 ? String(localized: "Waiting: \(what) and \(more) more…") : String(localized: "Waiting: \(what)…")
         case .background(let n): String(localized: "\(n) background tasks running…")
         case .failed: String(localized: "Failed")
         case .inTerminal: String(localized: "In the terminal")

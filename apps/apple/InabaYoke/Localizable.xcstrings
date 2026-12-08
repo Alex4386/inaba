@@ -13487,6 +13487,62 @@
         }
       }
     },
+    "Waiting: %@ and %lld more…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中: %@ ほか%lld件…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중: %@ 외 %lld개…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中：%@ 等 %lld 项…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中：%@ 等 %lld 項…"
+          }
+        }
+      }
+    },
+    "Waiting: %@…": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中: %@…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중: %@…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中：%@…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待中：%@…"
+          }
+        }
+      }
+    },
     "Whose logins this project's threads use: its own, or a profile made in the host's browser settings, shared with every project that picks it. Switches go one per line, used instead of the host's of the same name.": {
       "localizations": {
         "ja": {
