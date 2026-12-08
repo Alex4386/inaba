@@ -843,6 +843,14 @@ public struct Inaba_V1_Event: Sendable {
     set {payload = .compaction(newValue)}
   }
 
+  public var queueChanged: Inaba_V1_QueueChanged {
+    get {
+      if case .queueChanged(let v)? = payload {return v}
+      return Inaba_V1_QueueChanged()
+    }
+    set {payload = .queueChanged(newValue)}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public enum OneOf_Payload: Equatable, Sendable {
@@ -868,12 +876,25 @@ public struct Inaba_V1_Event: Sendable {
     case notice(Inaba_V1_Notice)
     case promptSuggestions(Inaba_V1_PromptSuggestions)
     case compaction(Inaba_V1_Compaction)
+    case queueChanged(Inaba_V1_QueueChanged)
 
   }
 
   public init() {}
 
   fileprivate var _time: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
+/// from anywhere: a client reads the thread again for it, as the queue is not in the event.
+public struct Inaba_V1_QueueChanged: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// The agent compacting its context: it replaces the conversation so far with a summary, by itself
@@ -4935,7 +4956,7 @@ extension Inaba_V1_NewThreadDefaults: SwiftProtobuf.Message, SwiftProtobuf._Mess
 
 extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Event"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}thread_id\0\u{1}time\0\u{4}\u{7}user_message\0\u{3}text_delta\0\u{3}tool_call\0\u{3}permission_request\0\u{3}permission_resolved\0\u{3}turn_started\0\u{3}turn_ended\0\u{3}mode_changed\0\u{1}raw\0\u{3}options_changed\0\u{3}turn_changes\0\u{3}commands_changed\0\u{3}usage_changed\0\u{1}rewound\0\u{1}plan\0\u{3}layout_changed\0\u{3}thread_title\0\u{3}provider_changed\0\u{3}form_request\0\u{1}notice\0\u{3}prompt_suggestions\0\u{1}compaction\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}thread_id\0\u{1}time\0\u{4}\u{7}user_message\0\u{3}text_delta\0\u{3}tool_call\0\u{3}permission_request\0\u{3}permission_resolved\0\u{3}turn_started\0\u{3}turn_ended\0\u{3}mode_changed\0\u{1}raw\0\u{3}options_changed\0\u{3}turn_changes\0\u{3}commands_changed\0\u{3}usage_changed\0\u{1}rewound\0\u{1}plan\0\u{3}layout_changed\0\u{3}thread_title\0\u{3}provider_changed\0\u{3}form_request\0\u{1}notice\0\u{3}prompt_suggestions\0\u{1}compaction\0\u{3}queue_changed\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5232,6 +5253,19 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
           self.payload = .compaction(v)
         }
       }()
+      case 32: try {
+        var v: Inaba_V1_QueueChanged?
+        var hadOneofValue = false
+        if let current = self.payload {
+          hadOneofValue = true
+          if case .queueChanged(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.payload = .queueChanged(v)
+        }
+      }()
       default: break
       }
     }
@@ -5340,6 +5374,10 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       guard case .compaction(let v)? = self.payload else { preconditionFailure() }
       try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
     }()
+    case .queueChanged?: try {
+      guard case .queueChanged(let v)? = self.payload else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
+    }()
     case nil: break
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -5350,6 +5388,25 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if lhs.threadID != rhs.threadID {return false}
     if lhs._time != rhs._time {return false}
     if lhs.payload != rhs.payload {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_QueueChanged: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".QueueChanged"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_QueueChanged, rhs: Inaba_V1_QueueChanged) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

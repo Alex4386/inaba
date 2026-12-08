@@ -218,6 +218,12 @@ func (t *thread) snapshot() *inabav1.Thread {
 	return proto.Clone(t.meta).(*inabav1.Thread)
 }
 
+// queueChanged tells everyone watching that the queue changed, which they read again: a message queued from
+// a notification's reply, or another tab, showed nowhere else until something else had the thread read.
+func (t *thread) queueChanged() {
+	t.emit(&inabav1.Event{Payload: &inabav1.Event_QueueChanged{QueueChanged: &inabav1.QueueChanged{}}})
+}
+
 // emit appends an event, stamping its sequence number, and wakes subscribers.
 func (t *thread) emit(e *inabav1.Event) {
 	t.mu.Lock()
@@ -512,7 +518,7 @@ func (t *thread) messageStart(i uint64) uint64 {
 // quiet is whether an event leaves the conversation as it reads, so text either side of it is one message.
 func quiet(e *inabav1.Event) bool {
 	switch e.Payload.(type) {
-	case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_LayoutChanged, *inabav1.Event_ThreadTitle:
+	case *inabav1.Event_OptionsChanged, *inabav1.Event_CommandsChanged, *inabav1.Event_UsageChanged, *inabav1.Event_LayoutChanged, *inabav1.Event_ThreadTitle, *inabav1.Event_QueueChanged:
 		return true
 	}
 	return false
@@ -1088,6 +1094,7 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 	t.meta.QueuePaused = false
 	t.save.meta(t.meta)
 	t.mu.Unlock()
+	t.queueChanged()
 	switch {
 	case !busy:
 		t.runNext()
@@ -1335,6 +1342,9 @@ func (h *Host) CancelQueued(_ context.Context, req *inabav1.CancelQueuedRequest)
 	}
 	t.save.meta(t.meta)
 	t.mu.Unlock()
+	if found {
+		t.queueChanged()
+	}
 	if !found {
 		// It ran, or was cancelled, in the meantime.
 		return nil, connect.NewError(connect.CodeNotFound, "that message is no longer queued")
@@ -1377,7 +1387,13 @@ func (h *Host) EditQueued(ctx context.Context, req *inabav1.EditQueuedRequest) (
 		}
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
+	changed := false
+	defer func() {
+		t.mu.Unlock()
+		if changed {
+			t.queueChanged()
+		}
+	}()
 	// It may have run, or been edited, while the files were written; those stay behind as a failed send's do.
 	if i, err := t.queuedAt(req.QueuedId); err != nil {
 		return nil, err
@@ -1393,6 +1409,7 @@ func (h *Host) EditQueued(ctx context.Context, req *inabav1.EditQueuedRequest) (
 	}
 	t.askers[q.Id] = askedBy(ctx)
 	t.save.meta(t.meta)
+	changed = true
 	return proto.Clone(t.meta).(*inabav1.Thread), nil
 }
 
@@ -1436,9 +1453,9 @@ func (h *Host) MoveQueued(_ context.Context, req *inabav1.MoveQueuedRequest) (*i
 		return nil, err
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	i, err := t.queuedAt(req.QueuedId)
 	if err != nil {
+		t.mu.Unlock()
 		return nil, err
 	}
 	q := t.meta.Queue[i]
@@ -1446,7 +1463,10 @@ func (h *Host) MoveQueued(_ context.Context, req *inabav1.MoveQueuedRequest) (*i
 	to := min(int(req.ToIndex), len(rest))
 	t.meta.Queue = slices.Insert(rest, to, q)
 	t.save.meta(t.meta)
-	return proto.Clone(t.meta).(*inabav1.Thread), nil
+	moved := proto.Clone(t.meta).(*inabav1.Thread)
+	t.mu.Unlock()
+	t.queueChanged()
+	return moved, nil
 }
 
 func (h *Host) SendQueuedNow(ctx context.Context, req *inabav1.SendQueuedNowRequest) (*inabav1.Thread, error) {
@@ -1476,6 +1496,7 @@ func (h *Host) SendQueuedNow(ctx context.Context, req *inabav1.SendQueuedNowRequ
 	busy := t.meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE
 	t.save.meta(t.meta)
 	t.mu.Unlock()
+	t.queueChanged()
 	switch {
 	case !busy:
 		t.runNext()
@@ -1503,6 +1524,7 @@ func (h *Host) ResumeQueue(_ context.Context, req *inabav1.ResumeQueueRequest) (
 	t.meta.QueuePaused = false
 	t.save.meta(t.meta)
 	t.mu.Unlock()
+	t.queueChanged()
 	t.runNext()
 	return t.snapshot(), nil
 }

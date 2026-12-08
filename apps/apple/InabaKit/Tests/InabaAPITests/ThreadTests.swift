@@ -248,6 +248,8 @@ final class ThreadMetaTests: XCTestCase {
         XCTAssertFalse(ThreadMeta.needsRead([ev(2, tool("x", title: "a"))]))
         // A task started or ended in the background: the tasks waited on are read, not carried.
         XCTAssertTrue(ThreadMeta.needsRead([ev(2, .toolCall(.with { $0.id = "x"; $0.background = "" }))]))
+        // A message queued, from a notification's reply or another tab, is not in the event: the queue is read.
+        XCTAssertTrue(ThreadMeta.needsRead([ev(2, .queueChanged(.init()))]))
     }
 
     func testALongTitleIsCut() {

@@ -30,5 +30,7 @@ describe("needsRead", () => {
     expect(needsRead([ev(1n, { case: "optionsChanged", value: {} }), ev(2n, { case: "toolCall", value: { id: "t" } })])).toBe(false);
     expect(needsRead([ev(1n, { case: "userMessage", value: { text: "hi" } })])).toBe(true);
     expect(needsRead([ev(1n, { case: "toolCall", value: { id: "t", agents: [{ id: "x" }] } })])).toBe(true);
+    // A message queued elsewhere, as from a notification's reply: the queue is read, not carried.
+    expect(needsRead([ev(1n, { case: "queueChanged", value: {} })])).toBe(true);
   });
 });

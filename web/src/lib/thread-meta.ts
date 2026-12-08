@@ -61,6 +61,7 @@ export function needsRead(events: Event[]): boolean {
       case "turnEnded":
       case "rewound":
       case "providerChanged":
+      case "queueChanged":
         return true;
       case "toolCall":
         return p.value.agents.length > 0;

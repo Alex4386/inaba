@@ -58,7 +58,7 @@ public enum ThreadMeta {
     public static func needsRead(_ events: [Inaba_V1_Event]) -> Bool {
         events.contains {
             switch $0.payload {
-            case .userMessage, .turnEnded, .rewound, .providerChanged: true
+            case .userMessage, .turnEnded, .rewound, .providerChanged, .queueChanged: true
             case .toolCall(let p): !p.agents.isEmpty || p.hasBackground
             default: false
             }

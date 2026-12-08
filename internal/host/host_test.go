@@ -699,6 +699,10 @@ func TestQueueRunsInOrderAndStopsWhenTold(t *testing.T) {
 	if a == "" {
 		t.Fatal("message sent during a turn was not queued")
 	}
+	// Queued from anywhere, it is told to everyone watching, who read the queue again: the event alone carries nothing.
+	if evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id}); !slices.ContainsFunc(evs.GetEvents(), func(e *inabav1.Event) bool { return e.GetQueueChanged() != nil }) {
+		t.Fatal("queueing a message told no one")
+	}
 	if _, err := h.CancelQueued(ctx, &inabav1.CancelQueuedRequest{ThreadId: th.Id, QueuedId: a}); err != nil {
 		t.Fatal(err)
 	}

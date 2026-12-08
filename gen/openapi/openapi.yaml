@@ -7353,6 +7353,8 @@ components:
                     $ref: '#/components/schemas/PromptSuggestions'
                 compaction:
                     $ref: '#/components/schemas/Compaction'
+                queue_changed:
+                    $ref: '#/components/schemas/QueueChanged'
         ExchangeAppCodeRequest:
             type: object
             properties:
@@ -8881,6 +8883,12 @@ components:
                 endpoint:
                     type: string
                     description: The endpoint, so a browser can find its own subscription in the list.
+        QueueChanged:
+            type: object
+            properties: {}
+            description: |-
+                Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
+                 from anywhere: a client reads the thread again for it, as the queue is not in the event.
         QueuedAttachmentsEdit:
             type: object
             properties:

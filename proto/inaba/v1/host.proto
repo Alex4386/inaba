@@ -268,8 +268,13 @@ message Event {
     Notice notice = 29;
     PromptSuggestions prompt_suggestions = 30;
     Compaction compaction = 31;
+    QueueChanged queue_changed = 32;
   }
 }
+
+// Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
+// from anywhere: a client reads the thread again for it, as the queue is not in the event.
+message QueueChanged {}
 
 // The agent compacting its context: it replaces the conversation so far with a summary, by itself
 // as the context fills up, or when asked with /compact. Sent as it starts and again as it ends, with
