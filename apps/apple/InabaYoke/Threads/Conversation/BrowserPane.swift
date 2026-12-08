@@ -51,10 +51,13 @@ struct BrowserPane: View {
                     ProgressView()
                 }
             }
+            // The size it is drawn at, under the bars: measured outside, it was the space between them, and the page
+            // was asked for a window that much shorter.
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
             // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
             .ignoresSafeArea(.keyboard)
-            .ignoresSafeArea(edges: .bottom)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 }
+            // Top to bottom, under the close button and the bottom bar both, as Safari's page is under its bars.
+            .ignoresSafeArea(edges: .vertical)
             .toolbar { toolbar }
             .toolbar(typing ? .hidden : .automatic, for: .bottomBar)
             .safeAreaInset(edge: .bottom) { if typing { addressBar } }
