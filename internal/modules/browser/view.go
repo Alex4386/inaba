@@ -300,9 +300,9 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	}
 	switch {
 	case req.Action == "back":
-		err = p.NavigateBack()
+		err = step(p, -1)
 	case req.Action == "forward":
-		err = p.NavigateForward()
+		err = step(p, 1)
 	case req.Action == "reload":
 		err = p.Reload()
 	case req.Action == "close":
@@ -321,6 +321,20 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	// Answer with the page where it went; a page that never finishes loading is not waited for long.
 	_ = p.Timeout(loadWait).WaitLoad()
 	return state(in)
+}
+
+// step goes back or forward in the page's history through Chrome's own, not the page's history.back(), which
+// failed as the page it ran in went away ("Inspected target navigated or closed"), as going back to a blank one.
+func step(p *rod.Page, by int) error {
+	h, err := proto.PageGetNavigationHistory{}.Call(p)
+	if err != nil {
+		return err
+	}
+	at := h.CurrentIndex + by
+	if at < 0 || at >= len(h.Entries) {
+		return nil
+	}
+	return proto.PageNavigateToHistoryEntry{EntryID: h.Entries[at].ID}.Call(p)
 }
 
 // How long Navigate waits for a page to load before answering anyway.

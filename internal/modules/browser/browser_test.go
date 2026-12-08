@@ -714,8 +714,37 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the driver's browser: %v", err)
 	}
+	// A new page has nowhere to go back or forward to, and says so.
+	if first.CanGoBack == nil || first.GetCanGoBack() || first.CanGoForward == nil || first.GetCanGoForward() {
+		t.Fatalf("a new page's history: back %v, forward %v", first.CanGoBack, first.CanGoForward)
+	}
 	if again, err := watch("bob", 500); err != nil || again.ViewportWidth != first.ViewportWidth {
 		t.Fatalf("someone else watching the running browser: %v, %v wide, not %v", err, again.GetViewportWidth(), first.ViewportWidth)
+	}
+	// Back goes back, from a page to the one before, and then there is somewhere to go forward to.
+	for _, to := range []string{"data:text/html,one", "data:text/html,two"} {
+		if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, Url: to}); err != nil {
+			t.Fatalf("going to %s: %v", to, err)
+		}
+	}
+	if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, Action: "back"}); err != nil {
+		t.Fatalf("going back: %v", err)
+	}
+	back, err := client.WatchPage(as("alice", ""), &inabav1.WatchPageRequest{ThreadId: th.Id, WindowWidth: 900, WindowHeight: 600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The picture from before may come first.
+	f, err := picture(back.Receive)
+	for err == nil && f.Url != "data:text/html,one" {
+		f, err = picture(back.Receive)
+	}
+	if err != nil || !f.GetCanGoForward() || !f.GetCanGoBack() {
+		t.Fatalf("after going back: %v, back %v, forward %v", err, f.GetCanGoBack(), f.GetCanGoForward())
+	}
+	// Back to the blank page the browser began with, as well.
+	if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, Action: "back"}); err != nil {
+		t.Fatalf("going back to the blank page: %v", err)
 	}
 	in := s.running(th.Id)
 	// A page opened behind the one shown, as a sign-in popup is, still has a picture once watched.

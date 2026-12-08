@@ -819,7 +819,11 @@ type PageFrame struct {
 	// Where the agent last put the mouse on this page, for a viewer to see it act; unset until it has.
 	AgentCursor *AgentCursor `protobuf:"bytes,8,opt,name=agent_cursor,json=agentCursor,proto3" json:"agent_cursor,omitempty"`
 	// The dialog the page shows and waits on, as of this frame; unset when there is none.
-	Dialog        *PageDialog `protobuf:"bytes,9,opt,name=dialog,proto3" json:"dialog,omitempty"`
+	Dialog *PageDialog `protobuf:"bytes,9,opt,name=dialog,proto3" json:"dialog,omitempty"`
+	// Whether the page has history to go back or forward to, for a viewer's back and forward buttons; unset from a
+	// host before these, which says nothing either way.
+	CanGoBack     *bool `protobuf:"varint,10,opt,name=can_go_back,json=canGoBack,proto3,oneof" json:"can_go_back,omitempty"`
+	CanGoForward  *bool `protobuf:"varint,11,opt,name=can_go_forward,json=canGoForward,proto3,oneof" json:"can_go_forward,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -915,6 +919,20 @@ func (x *PageFrame) GetDialog() *PageDialog {
 		return x.Dialog
 	}
 	return nil
+}
+
+func (x *PageFrame) GetCanGoBack() bool {
+	if x != nil && x.CanGoBack != nil {
+		return *x.CanGoBack
+	}
+	return false
+}
+
+func (x *PageFrame) GetCanGoForward() bool {
+	if x != nil && x.CanGoForward != nil {
+		return *x.CanGoForward
+	}
+	return false
 }
 
 // A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
@@ -1623,7 +1641,7 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\n" +
 	"max_height\x18\x04 \x01(\rR\tmaxHeight\x12!\n" +
 	"\fwindow_width\x18\x05 \x01(\rR\vwindowWidth\x12#\n" +
-	"\rwindow_height\x18\x06 \x01(\rR\fwindowHeight\"\xcc\x02\n" +
+	"\rwindow_height\x18\x06 \x01(\rR\fwindowHeight\"\xbf\x03\n" +
 	"\tPageFrame\x12\x17\n" +
 	"\apage_id\x18\x01 \x01(\tR\x06pageId\x12\x12\n" +
 	"\x04jpeg\x18\x02 \x01(\fR\x04jpeg\x12%\n" +
@@ -1633,7 +1651,12 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x05title\x18\x06 \x01(\tR\x05title\x122\n" +
 	"\acontrol\x18\a \x01(\x0e2\x18.inaba.v1.BrowserControlR\acontrol\x128\n" +
 	"\fagent_cursor\x18\b \x01(\v2\x15.inaba.v1.AgentCursorR\vagentCursor\x12,\n" +
-	"\x06dialog\x18\t \x01(\v2\x14.inaba.v1.PageDialogR\x06dialog\"a\n" +
+	"\x06dialog\x18\t \x01(\v2\x14.inaba.v1.PageDialogR\x06dialog\x12#\n" +
+	"\vcan_go_back\x18\n" +
+	" \x01(\bH\x00R\tcanGoBack\x88\x01\x01\x12)\n" +
+	"\x0ecan_go_forward\x18\v \x01(\bH\x01R\fcanGoForward\x88\x01\x01B\x0e\n" +
+	"\f_can_go_backB\x11\n" +
+	"\x0f_can_go_forward\"a\n" +
 	"\n" +
 	"PageDialog\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x18\n" +
@@ -1793,6 +1816,7 @@ func file_inaba_v1_browser_proto_init() {
 	if File_inaba_v1_browser_proto != nil {
 		return
 	}
+	file_inaba_v1_browser_proto_msgTypes[12].OneofWrappers = []any{}
 	file_inaba_v1_browser_proto_msgTypes[16].OneofWrappers = []any{
 		(*BrowserInputRequest_Mouse)(nil),
 		(*BrowserInputRequest_Key)(nil),

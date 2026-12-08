@@ -78,6 +78,9 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	_ = proto.PageStopScreencast{}.Call(p)
 	p = p.Context(ctx)
 	start := proto.PageStartScreencast{Format: proto.PageStartScreencastFormatJpeg, Quality: ptr(70)}
+	// The history moves only as the address does, so it is asked for again only then, not each frame.
+	var at string
+	var back, forward bool
 	wait := p.EachEvent(func(f *proto.PageScreencastFrame) bool {
 		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id), Dialog: in.dialogOf(id)}
 		if m := f.Metadata; m != nil {
@@ -86,6 +89,13 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 		if info, err := p.Info(); err == nil {
 			frame.Url, frame.Title = info.URL, info.Title
 		}
+		if frame.Url != at {
+			at = frame.Url
+			if h, err := (proto.PageGetNavigationHistory{}).Call(p); err == nil {
+				back, forward = h.CurrentIndex > 0, h.CurrentIndex < len(h.Entries)-1
+			}
+		}
+		frame.CanGoBack, frame.CanGoForward = gproto.Bool(back), gproto.Bool(forward)
 		s.mu.Lock()
 		c.last = frame
 		for sub := range c.subs {

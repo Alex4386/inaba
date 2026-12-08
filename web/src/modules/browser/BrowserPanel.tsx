@@ -73,6 +73,8 @@ export function BrowserPanel({
     // Only when the name changes; the callback is new each render.
   }, [title]);
   const [address, setAddress] = useState("");
+  // Where the page can go in its history; undefined from a host that does not say, which leaves both on.
+  const [history, setHistory] = useState<{ back?: boolean; forward?: boolean }>({});
   const editing = useRef(false);
   const [image, setImage] = useState<string>();
   const [error, setError] = useState("");
@@ -211,6 +213,7 @@ export function BrowserPanel({
             if (shown) URL.revokeObjectURL(shown);
             shown = next;
             if (!editing.current) setAddress(frame.url);
+            setHistory({ back: frame.canGoBack, forward: frame.canGoForward });
           }
         } catch {
           // Retried below.
@@ -382,10 +385,10 @@ export function BrowserPanel({
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
         {/* A watcher sees the controls but cannot use them until they take over. */}
         <fieldset disabled={!driving || agentHas} className="contents">
-        <Button size="icon-sm" variant="ghost" aria-label={t("browser.back")} title={t("browser.back")} onClick={() => void go({ action: "back" })}>
+        <Button size="icon-sm" variant="ghost" aria-label={t("browser.back")} title={t("browser.back")} disabled={history.back === false} onClick={() => void go({ action: "back" })}>
           <ArrowLeftIcon />
         </Button>
-        <Button size="icon-sm" variant="ghost" aria-label={t("browser.forward")} title={t("browser.forward")} onClick={() => void go({ action: "forward" })}>
+        <Button size="icon-sm" variant="ghost" aria-label={t("browser.forward")} title={t("browser.forward")} disabled={history.forward === false} onClick={() => void go({ action: "forward" })}>
           <ArrowRightIcon />
         </Button>
         <Button size="icon-sm" variant="ghost" aria-label={t("browser.reload")} title={t("browser.reload")} onClick={() => void go({ action: "reload" })}>

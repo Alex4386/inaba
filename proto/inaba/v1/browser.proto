@@ -200,6 +200,10 @@ message PageFrame {
   AgentCursor agent_cursor = 8;
   // The dialog the page shows and waits on, as of this frame; unset when there is none.
   PageDialog dialog = 9;
+  // Whether the page has history to go back or forward to, for a viewer's back and forward buttons; unset from a
+  // host before these, which says nothing either way.
+  optional bool can_go_back = 10;
+  optional bool can_go_forward = 11;
 }
 
 // A page's own dialog, which a headless browser cannot show: the viewer shows it instead.

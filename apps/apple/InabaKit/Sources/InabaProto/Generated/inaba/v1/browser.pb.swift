@@ -361,12 +361,34 @@ public struct Inaba_V1_PageFrame: Sendable {
   /// Clears the value of `dialog`. Subsequent reads from it will return its default value.
   public mutating func clearDialog() {self._dialog = nil}
 
+  /// Whether the page has history to go back or forward to, for a viewer's back and forward buttons; unset from a
+  /// host before these, which says nothing either way.
+  public var canGoBack: Bool {
+    get {return _canGoBack ?? false}
+    set {_canGoBack = newValue}
+  }
+  /// Returns true if `canGoBack` has been explicitly set.
+  public var hasCanGoBack: Bool {return self._canGoBack != nil}
+  /// Clears the value of `canGoBack`. Subsequent reads from it will return its default value.
+  public mutating func clearCanGoBack() {self._canGoBack = nil}
+
+  public var canGoForward: Bool {
+    get {return _canGoForward ?? false}
+    set {_canGoForward = newValue}
+  }
+  /// Returns true if `canGoForward` has been explicitly set.
+  public var hasCanGoForward: Bool {return self._canGoForward != nil}
+  /// Clears the value of `canGoForward`. Subsequent reads from it will return its default value.
+  public mutating func clearCanGoForward() {self._canGoForward = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _agentCursor: Inaba_V1_AgentCursor? = nil
   fileprivate var _dialog: Inaba_V1_PageDialog? = nil
+  fileprivate var _canGoBack: Bool? = nil
+  fileprivate var _canGoForward: Bool? = nil
 }
 
 /// A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
@@ -1029,7 +1051,7 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PageFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0\u{3}can_go_back\0\u{3}can_go_forward\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1046,6 +1068,8 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       case 7: try { try decoder.decodeSingularEnumField(value: &self.control) }()
       case 8: try { try decoder.decodeSingularMessageField(value: &self._agentCursor) }()
       case 9: try { try decoder.decodeSingularMessageField(value: &self._dialog) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self._canGoBack) }()
+      case 11: try { try decoder.decodeSingularBoolField(value: &self._canGoForward) }()
       default: break
       }
     }
@@ -1083,6 +1107,12 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     try { if let v = self._dialog {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
     } }()
+    try { if let v = self._canGoBack {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 10)
+    } }()
+    try { if let v = self._canGoForward {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 11)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1096,6 +1126,8 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if lhs.control != rhs.control {return false}
     if lhs._agentCursor != rhs._agentCursor {return false}
     if lhs._dialog != rhs._dialog {return false}
+    if lhs._canGoBack != rhs._canGoBack {return false}
+    if lhs._canGoForward != rhs._canGoForward {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
