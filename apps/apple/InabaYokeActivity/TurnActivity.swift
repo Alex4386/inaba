@@ -12,9 +12,9 @@ struct InabaYokeActivity: WidgetBundle {
 /// A thread's turn, sent from yoke, on the Lock Screen and in the Dynamic Island, laid out as Clock's timer is: its control
 /// at the start (Stop, while the agent works), how long it has been at it large at the end under where it is, and the thread.
 struct TurnActivity: Widget {
-    /// The width of each side of the compact island: the timer's at its widest, 0:00:00, in the island's 17-point digits
-    /// (61); left to itself the timer asks for far more.
-    static let compact: CGFloat = 62
+    /// The width of each side of the compact island: the timer's up to an hour, 00:00, in the island's 17-point digits
+    /// (46). Left to itself the timer asks for far more, and room for hours made the island wide and empty.
+    static let compact: CGFloat = 46
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
@@ -53,19 +53,20 @@ struct TurnActivity: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                // Both sides as wide, each centred in its own: the system pads the narrower to the wider, which left the
-                // mark alone at the far edge.
-                Ears().frame(width: 20, height: 20).foregroundStyle(.tint).frame(width: Self.compact)
+                // Both sides as wide, as the system pads the narrower to the wider anyway; each holds to its outer edge.
+                Ears().frame(width: 20, height: 20).foregroundStyle(.tint).accessibilityLabel(Text(verbatim: "Inaba"))
+                    .frame(width: Self.compact, alignment: .leading)
             } compactTrailing: {
                 Group {
                     if let since = turn.since {
+                        // Past an hour it is wider than the side: smaller, rather than cut short.
                         Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                            .monospacedDigit().multilineTextAlignment(.center)
+                            .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
                     } else {
                         turn.symbol
                     }
                 }
-                .frame(width: Self.compact)
+                .frame(width: Self.compact, alignment: .trailing)
             } minimal: {
                 Ears().frame(width: 18, height: 18).foregroundStyle(.tint)
             }
