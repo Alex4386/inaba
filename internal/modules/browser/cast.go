@@ -143,7 +143,6 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	_ = proto.PageStopScreencast{}.Call(p.Context(context.Background()))
 }
 
-
 // keepInFront brings the page back to the front while it is watched, each time it finds it hidden.
 func keepInFront(ctx context.Context, p *rod.Page) {
 	tick := time.NewTicker(frontCheck)

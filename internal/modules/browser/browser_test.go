@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,6 +280,23 @@ func TestABrowserForEachThread(t *testing.T) {
 		stop()
 		if err != nil || f.ViewportWidth != float64(size[0]) || f.ViewportHeight != float64(size[1]) {
 			t.Fatalf("at %v the page is %vx%v: %v", size, f.GetViewportWidth(), f.GetViewportHeight(), err)
+		}
+	}
+	// A phone's panel, narrower than Chrome lets a window be: the page is wider, and as much taller, its shape kept.
+	{
+		watching, stop := context.WithCancel(ctx)
+		sized, err := client.WatchPage(watching, &inabav1.WatchPageRequest{ThreadId: th.Id, PageId: page, WindowWidth: 400, WindowHeight: 800})
+		if err != nil {
+			stop()
+			t.Fatal(err)
+		}
+		f, err := picture(sized.Receive)
+		for err == nil && f.ViewportWidth == 1000 {
+			f, err = picture(sized.Receive)
+		}
+		stop()
+		if err != nil || f.ViewportWidth < 400 || math.Abs(f.ViewportHeight/f.ViewportWidth-2) > 0.02 {
+			t.Fatalf("at a phone's 400x800 the page is %vx%v: %v", f.GetViewportWidth(), f.GetViewportHeight(), err)
 		}
 	}
 

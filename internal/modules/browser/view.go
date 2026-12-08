@@ -205,9 +205,23 @@ func resize(p *rod.Page, width, height int) error {
 		time.Sleep(50 * time.Millisecond)
 	}
 	extraW, extraH = min(max(0, extraW), maxFrame), min(max(0, extraH), maxFrame)
-	return proto.BrowserSetWindowBounds{WindowID: win.WindowID, Bounds: &proto.BrowserBounds{
-		Width: ptr(max(width, minWindowWidth) + extraW), Height: ptr(max(height, minWindowHeight) + extraH),
-	}}.Call(p)
+	width, height = max(width, minWindowWidth), max(height, minWindowHeight)
+	set := func(w, h int) error {
+		return proto.BrowserSetWindowBounds{WindowID: win.WindowID, Bounds: &proto.BrowserBounds{Width: ptr(w + extraW), Height: ptr(h + extraH)}}.Call(p)
+	}
+	if err := set(width, height); err != nil {
+		return err
+	}
+	// Chrome keeps a window at least some 500 wide, wider than a phone: the page then came out wider and shorter
+	// than the panel, a picture that stopped short of its foot. Made as much taller, it keeps the panel's shape.
+	inner, err := proto.RuntimeEvaluate{Expression: "innerWidth", ReturnByValue: true}.Call(p)
+	if err != nil {
+		return nil
+	}
+	if got := inner.Result.Value.Int(); got > width {
+		return set(got, height*got/width)
+	}
+	return nil
 }
 
 func (s *service) Input(ctx context.Context, req *inabav1.BrowserInputRequest) (*inabav1.BrowserInputResponse, error) {
