@@ -212,21 +212,41 @@ func resize(p *rod.Page, width, height int) error {
 	if err := set(width, height); err != nil {
 		return err
 	}
+	// The page takes its new size a moment after its window, so it is read until it has the size asked for.
+	read := func() (w, h int, err error) {
+		for try := 0; try < 10; try++ {
+			inner, err := proto.RuntimeEvaluate{Expression: "[innerWidth, innerHeight]", ReturnByValue: true}.Call(p)
+			if err != nil {
+				return 0, 0, err
+			}
+			if size := inner.Result.Value.Arr(); len(size) == 2 {
+				w, h = size[0].Int(), size[1].Int()
+			}
+			if w == width && h == height {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		return w, h, nil
+	}
+	got, gotH, err := read()
+	if err != nil {
+		return nil
+	}
+	// The frame measured above can be off, read while the page still had the size before; how far the page
+	// came out from the size asked for is the frame's error, put right once.
+	fixW, fixH := min(max(0, extraW+width-got), maxFrame), min(max(0, extraH+height-gotH), maxFrame)
+	if fixW != extraW || fixH != extraH {
+		extraW, extraH = fixW, fixH
+		if err := set(width, height); err != nil {
+			return err
+		}
+		if got, _, err = read(); err != nil {
+			return nil
+		}
+	}
 	// Chrome keeps a window at least some 500 wide, wider than a phone: the page then came out wider and shorter
 	// than the panel, a picture that stopped short of its foot. Made as much taller, it keeps the panel's shape.
-	// The page takes its new size a moment later, so it is read until it has it, and only a width it keeps
-	// past that is Chrome's: read at once, the size before read as one Chrome widened.
-	got := width
-	for try := 0; try < 10; try++ {
-		inner, err := proto.RuntimeEvaluate{Expression: "innerWidth", ReturnByValue: true}.Call(p)
-		if err != nil {
-			return nil
-		}
-		if got = inner.Result.Value.Int(); got == width {
-			return nil
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
 	if got > width {
 		return set(got, height*got/width)
 	}
