@@ -159,6 +159,8 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var finding by rememberSaveable { mutableStateOf(false) }
     // The changes shown over the conversation: a turn's before and after snapshots, or two empty ones for what is not committed.
     var changes by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    // The Git panel, over the conversation as the changes are, and under them when it leads there.
+    var git by rememberSaveable { mutableStateOf(false) }
     val closeFind = {
         finding = false
         vm.find("")
@@ -179,7 +181,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     }
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
-        modifier = if (changes != null) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (changes != null || git) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
             if (finding) FindBar(vm, closeFind) else TopAppBar(
                 title = {
@@ -207,7 +209,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                     if (steady != null && steady.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
                     }
-                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onSettings = { settings = true })
+                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onSettings = { settings = true })
                 },
             )
         },
@@ -244,6 +246,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     if (renaming && steady != null) RenameThreadDialog(steady, { renaming = false }) { vm.update { setTitle(it) } }
     if (ending && steady != null) EndThreadDialog(steady, { ending = false }) { vm.end(onBack) }
     if (info && steady != null) ThreadInfoSheet(vm, steady, onChanges = { info = false; changes = "" to "" }) { info = false }
+    if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
@@ -362,7 +365,7 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
 @Composable
 private fun MoreMenu(
     workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes,
-    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onSettings: () -> Unit,
+    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // Opens at its first page each time.
@@ -374,7 +377,7 @@ private fun MoreMenu(
                 workspace, steady, unread = false, page = page, onPage = { page = it }, onDismiss = { open = false },
                 onOpen = to::thread, onNewThread = { to.newThread(it) },
                 onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
-                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onSettings = onSettings,
+                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onSettings = onSettings,
             )
         }
     }

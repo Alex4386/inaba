@@ -228,7 +228,7 @@ fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: 
 // The colours the iPhone app gives what is done, under way, and worth a look (Rows.swift's .green, .blue, .orange).
 private val Green = Color(0xFF2E9E4F)
 private val Blue = Color(0xFF2F7DE1)
-private val Orange = Color(0xFFE67E00)
+internal val Orange = Color(0xFFE67E00)
 
 /** Opens another thread from inside the conversation: a fork made from an answer. */
 internal val LocalOpenThread = compositionLocalOf<(String) -> Unit> { {} }

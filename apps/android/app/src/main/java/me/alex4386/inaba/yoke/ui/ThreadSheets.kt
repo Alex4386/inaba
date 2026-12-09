@@ -78,12 +78,12 @@ internal fun Group(rows: List<SheetRow>) {
 /** A name and what it is, to read. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ValueRow(label: String, shapes: ListItemShapes, value: @Composable () -> Unit) {
+internal fun ValueRow(label: String, shapes: ListItemShapes, value: @Composable () -> Unit) {
     SegmentedListItem(shapes = shapes, trailingContent = value) { Text(label) }
 }
 
 @Composable
-private fun Plain(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Plain(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** A value to read, select and copy: an id, a folder, a command (CopyRow). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -53,10 +53,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -114,7 +112,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -178,7 +175,7 @@ private fun GitAheadBehind(status: Host.GitStatus) {
 /**
  * The changes of the open thread's folder: what is not committed, or one turn's (from and to, a turn's before and
  * after snapshots). Every changed file in one scroll, each folding on its own, over the conversation as the iPhone's
- * panel is (ChangesView.swift). Committing, branches and the remote are the Git screens', not here yet.
+ * panel is (ChangesView.swift), with committing, branches and the remote in the top bar (ui/GitScreen.kt).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -262,19 +259,9 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
     }
     val list = rememberLazyListState()
 
-    // What a git action did, at the foot for a few seconds: 15 with something to do about it, 4 without, as the iPhone's banner.
     val snackbar = remember { SnackbarHostState() }
-    val notice = repo.notice
-    val noticeText = notice?.let { if (it.text != 0) stringResource(it.text) else it.message }
-    val undo = stringResource(R.string.undo)
-    LaunchedEffect(notice) {
-        if (notice == null || noticeText == null) return@LaunchedEffect
-        val result = withTimeoutOrNull(if (notice.undo.isEmpty()) 4_000L else 15_000L) {
-            snackbar.showSnackbar(noticeText, actionLabel = undo.takeIf { notice.undo.isNotEmpty() }, duration = SnackbarDuration.Indefinite)
-        }
-        if (repo.notice === notice) repo.notice = null
-        if (result == SnackbarResult.ActionPerformed) repo.restore(notice.undo, undoing = true)
-    }
+    GitNotices(repo, snackbar)
+    var committing by remember { mutableStateOf(false) }
 
     // The composer under this screen lets go of the keyboard.
     val focus = LocalFocusManager.current
@@ -287,10 +274,14 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(status?.branch?.ifEmpty { null } ?: stringResource(R.string.changes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BranchTitle(repo, readOnly) },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     if (status?.repository == true) {
+                        // In words: no symbol says commit. Only what is not committed can be.
+                        if (!readOnly && turn == null && status.filesCount > 0) {
+                            TextButton(onClick = { committing = true }, enabled = repo.busy == null) { Text(stringResource(R.string.commit_ellipsis)) }
+                        }
                         ViewOptions(
                             shown = shownScope, turns = turns.asReversed().map { it.after to turnName(it) }, onShow = show,
                             split = split.takeIf { wide }, onSplit = { split = it; store.setDiffOption("split", it) },
@@ -313,6 +304,7 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
                                 coroutines.launch { list.animateScrollToItem(index) }
                             },
                         )
+                        if (!readOnly) GitActionsMenu(repo)
                     }
                 },
             )
@@ -390,6 +382,7 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
             }
         }
     }
+    if (committing) CommitSheet(repo) { committing = false }
     if (restoring) {
         AlertDialog(
             onDismissRequest = { restoring = false },
@@ -530,7 +523,7 @@ private fun ViewOptions(
 
 /** A menu's row that is on or off, or the one picked of a few: a tick before it when it is. */
 @Composable
-private fun Checked(label: String, checked: Boolean, onClick: () -> Unit) {
+internal fun Checked(label: String, checked: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label) },
         onClick = onClick,

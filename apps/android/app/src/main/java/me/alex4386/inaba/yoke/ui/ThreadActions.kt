@@ -222,6 +222,7 @@ internal fun ThreadMenu(
     /** The open thread: read again after a change, and a row's menu leaves out what cannot be done now where its More menu dims it, so it can be found. */
     conversation: Conversation? = null,
     onInfo: (() -> Unit)? = null,
+    onGit: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
 ) {
     val copy = rememberCopy()
@@ -246,6 +247,8 @@ internal fun ThreadMenu(
                 }
                 HorizontalDivider()
                 if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
+                // Only in a repository, as the header's badge.
+                if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {
