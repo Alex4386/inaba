@@ -125,8 +125,19 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
     }
     NavHost(nav, startDestination = "hosts") {
         composable("hosts") {
-            HostsScreen(signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") })
+            HostsScreen(
+                signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") },
+                onAdd = { nav.navigate("addhost") }, onHostSettings = { nav.navigate("hostsettings/${it.id}") },
+            )
         }
+        composable("addhost") {
+            AddHostScreen(signedIn.server, onBack = { nav.popBackStack() }, onManual = { nav.navigate("addhost/manual") }, onInvite = { nav.navigate("addhost/invite") })
+        }
+        composable("addhost/manual") { ManualSetupScreen(signedIn.server, onBack = { nav.popBackStack() }, onCode = { nav.navigate("addhost/code") }) }
+        // TODO(android-parity): not built; approving a machine by its code and joining with an invite, each opening the
+        // host it adds (ApproveMachineView, AcceptInviteView), are lines of docs/ai/android-parity.md.
+        composable("addhost/code") { NotBuiltScreen(stringResource(R.string.enter_the_code)) { nav.popBackStack() } }
+        composable("addhost/invite") { NotBuiltScreen(stringResource(R.string.join_with_invite)) { nav.popBackStack() } }
         // A host's screens share its workspace, kept by the host's own screen under them, so each opens on what is
         // already read, and a thread of the list is there on the way back, with its marks.
         fun host(route: String, optional: String? = null, screen: @Composable (hostId: String, vm: HostWorkspace, to: HostRoutes, entry: NavBackStackEntry) -> Unit) = composable(
@@ -269,47 +280,6 @@ private fun DeviceSignInScreen(device: DeviceSignIn, server: String) {
             }
         }
         }
-    }
-}
-
-/** Loads with load() on first show, and again when pulled. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, empty: String, row: @Composable (T) -> Unit) {
-    var items by remember { mutableStateOf<List<T>?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    var refreshing by remember { mutableStateOf(false) }
-    var tries by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tries) {
-        try {
-            items = load()
-            problem = null
-        } catch (e: Exception) {
-            problem = Problem.describe(e)
-        }
-        refreshing = false
-    }
-    // Back from the browser or another app: what is listed may have moved on.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (items != null) tries++ }
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.padding(padding).fillMaxSize()) {
-        val list = items
-        when {
-            list == null && problem == null -> LoadingIndicator(Modifier.align(Alignment.Center))
-            // Nothing could be read at all: why, and a way to ask again (HostsList.swift's Can't Reach the Server).
-            list == null -> LazyColumn(Modifier.fillMaxSize()) {
-                item {
-                    Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem) {
-                        Button(onClick = { tries++ }) { Text(stringResource(R.string.try_again)) }
-                    }
-                }
-            }
-            list.isEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
-                item { Text(empty, Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
-            }
-            else -> LazyColumn(Modifier.fillMaxSize()) { items(list) { row(it) } }
-        }
-        // A later read that failed: the list stays, with why under it.
-        if (list != null) problem?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 

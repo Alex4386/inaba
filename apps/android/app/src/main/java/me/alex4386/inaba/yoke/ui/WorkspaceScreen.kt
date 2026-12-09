@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ExpandLess
@@ -86,6 +87,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -97,9 +99,11 @@ import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
 import inaba.v1.Terminal
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
+import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.thread.HostWorkspace
@@ -112,9 +116,11 @@ import me.alex4386.inaba.yoke.thread.isPinned
 import me.alex4386.inaba.yoke.thread.isUnread
 import me.alex4386.inaba.yoke.thread.isWorking
 import me.alex4386.inaba.yoke.thread.lastActive
+import me.alex4386.inaba.yoke.thread.may
 import me.alex4386.inaba.yoke.thread.platformName
 import me.alex4386.inaba.yoke.thread.stableHue
 import me.alex4386.inaba.yoke.thread.state
+import me.alex4386.inaba.yoke.thread.steadyHosts
 
 /** How often a host's list on screen is read again, as yoke's on iOS and the web UI's sidebar are. */
 private const val READ_EVERY = 3_000L
@@ -122,27 +128,118 @@ private const val READ_EVERY = 3_000L
 /** How often the list says it is on screen, so others see who is on the host, as yoke's on iOS does. */
 private const val BEAT_EVERY = 10_000L
 
-/** The server's hosts, those online first (HostsList.swift). */
+/** How often the hosts are read again while the app is in front, as yoke's on iOS are. */
+private const val HOSTS_EVERY = 5_000L
+
+/**
+ * The server's hosts, those online first, read again every few seconds while the app is in front; a row held down or
+ * swiped offers what the account may do to its host (HostsList.swift).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings: () -> Unit) {
+internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onHostSettings: (Server.Host) -> Unit) {
+    var hosts by remember { mutableStateOf<List<Server.Host>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    // Hosts the last read said were online: one counts as offline only once two reads say so.
+    var wasOnline by remember { mutableStateOf(emptySet<String>()) }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val load: suspend () -> Unit = {
+        try {
+            val read = inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList
+            hosts = steadyHosts(read, wasOnline)
+            wasOnline = read.filter { it.online }.map { it.id }.toSet()
+            problem = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = Problem.describe(e)
+        }
+    }
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                load()
+                delay(HOSTS_EVERY)
+            }
+        }
+    }
     Screen(
         stringResource(R.string.hosts),
-        actions = { IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) } },
+        actions = {
+            IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, stringResource(R.string.add_host)) }
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+        },
     ) { padding ->
-        Loaded(
-            load = { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.sortedByDescending { it.online } },
-            padding = padding,
-            empty = stringResource(R.string.no_hosts),
-        ) { host ->
-            val place = platformName(host.os, host.arch)
-            val what = if (host.shared) stringResource(R.string.shared_by, host.ownerName) else place
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                scope.launch {
+                    load()
+                    refreshing = false
+                }
+            },
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            val list = hosts
+            // The states too are in a list, so they can be pulled to read again.
+            LazyColumn(Modifier.fillMaxSize()) {
+                when {
+                    list == null && problem == null -> item { Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                    list == null -> item {
+                        Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem) {
+                            Button(onClick = { scope.launch { load() } }) { Text(stringResource(R.string.try_again)) }
+                        }
+                    }
+                    list.isEmpty() -> item {
+                        Unavailable(Icons.Outlined.Dns, stringResource(R.string.no_hosts), stringResource(R.string.no_hosts_detail)) {
+                            Button(onClick = onAdd) { Text(stringResource(R.string.add_host)) }
+                        }
+                    }
+                    else -> items(list, key = { it.id }) { host -> HostRow(host, { onHost(host) }, { onHostSettings(host) }) }
+                }
+            }
+            // A later read that failed: the list stays, with why under it.
+            if (list != null) problem?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
+        }
+    }
+}
+
+/** A host's row: where it runs and whose it is, an offline one saying so in words; swiped or held, Host Settings where the account may. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun HostRow(host: Server.Host, onOpen: () -> Unit, onSettings: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    val maySet = host.may(Server.Permission.PERMISSION_HOST_SETTINGS)
+    val place = platformName(host.os, host.arch)
+    val what = if (host.shared) stringResource(R.string.shared_by, host.ownerName) else place
+    val state = stringResource(if (host.online) R.string.online else R.string.offline)
+    SwipeActions(emptyList(), if (maySet) listOf(SwipeAction(R.string.host_settings, Icons.Outlined.Settings, colors.secondary, colors.onSecondary, onSettings)) else emptyList()) {
+        Box {
             ListItem(
-                onClick = { onHost(host) },
+                onClick = onOpen,
+                // A row with nothing to offer has no menu to hold it down for.
+                onLongClick = if (maySet) ({ menu = true }) else null,
+                onLongClickLabel = if (maySet) stringResource(R.string.more) else null,
+                modifier = Modifier.semantics { stateDescription = state },
                 supportingContent = {
                     Text(if (host.online) what else listOf(stringResource(R.string.offline), what).filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 1)
                 },
                 leadingContent = { HostIcon(host) },
             ) { Text(host.name) }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.host_settings)) },
+                    leadingIcon = { Icon(Icons.Outlined.Settings, null) },
+                    onClick = {
+                        menu = false
+                        onSettings()
+                    },
+                )
+            }
         }
     }
 }
