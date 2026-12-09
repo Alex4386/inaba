@@ -215,10 +215,13 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
         Task {
             while !queued.isEmpty {
                 let next = queued.removeFirst()
+                // Only keys that were lost are said: a size refused is no input.
                 let ok: Bool
                 switch next {
                 case .data(let data): ok = await io.write(data) == .ok
-                case .size(let cols, let rows): ok = await io.resize(cols, rows) == .ok
+                case .size(let cols, let rows):
+                    _ = await io.resize(cols, rows)
+                    ok = true
                 }
                 if !ok, Date.now.timeIntervalSince(failed) > 2 {
                     failed = .now

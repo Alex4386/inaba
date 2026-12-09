@@ -126,7 +126,9 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
     const send = inputLine<{ data: Uint8Array } | { size: { cols: number; rows: number } }>(
       (call) =>
         ("data" in call ? to.write(call.data) : to.resize(call.size)).catch(() => {
-          if (Date.now() - failed < 2_000) return;
+          // Only keys that were lost are said: a size refused is no input, as the first one is, sent as the
+          // terminal is laid out, before attaching has started its process (attaching gives the size too).
+          if (!("data" in call) || Date.now() - failed < 2_000) return;
           failed = Date.now();
           term.write(`\r\n\x1b[2m[${notSentText.current}]\x1b[0m\r\n`);
         }),
