@@ -436,12 +436,17 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 				secret = c.Value
 			}
 		}
-		// Any failure to find the token or its user reads as not signed in.
 		t, err := s.store.LookupToken(secret)
 		var u *store.User
 		// A host's tokens stand for the host, never for a user.
 		if err == nil && (t.Kind == store.KindSession || t.Kind == store.KindAPI) {
-			u, _ = s.store.User(t.Owner)
+			u, err = s.store.User(t.Owner)
+		}
+		// A token or user that is not there reads as not signed in. A store that could not say (closing as the
+		// server stops, or busy) does not: an app signs itself out at "unauthenticated", and its sign-in is still good.
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusServiceUnavailable, "unavailable", "could not check the sign-in; try again")
+			return
 		}
 		if u == nil {
 			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in, or send an API token as a Bearer token")

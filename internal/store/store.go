@@ -206,6 +206,15 @@ func Open(path string) (*Store, error) {
 	return &Store{db: g, path: path}, nil
 }
 
+// Close closes the database; what is asked of the store after it fails.
+func (s *Store) Close() error {
+	sql, err := s.db.DB()
+	if err != nil {
+		return err
+	}
+	return sql.Close()
+}
+
 // Upkeep is what the store holds that housekeeping is about.
 type Upkeep struct {
 	DatabaseBytes uint64

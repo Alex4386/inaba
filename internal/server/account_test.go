@@ -12,6 +12,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
+	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
 )
 
@@ -128,3 +129,29 @@ func getJSON(t *testing.T, url, token string) (int, map[string]any) {
 }
 
 func jsonDecode(res *http.Response, v any) error { return json.NewDecoder(res.Body).Decode(v) }
+
+// A store that cannot say whether a token is good is not a refusal: an app signs itself out at
+// "unauthenticated", and its sign-in may be as good as ever.
+func TestAStoreThatCannotAnswerIsNotASignOut(t *testing.T) {
+	s, err := New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := s.Handler()
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
+	_, secret, _ := s.store.NewToken(store.KindAPI, ann.ID, "t", 0)
+	if code, _ := getJSON(t, srv.URL+"/v1/auth/me", secret); code != http.StatusOK {
+		t.Fatalf("signed in: %d", code)
+	}
+	if code, _ := getJSON(t, srv.URL+"/v1/auth/me", "inaba_api_unknown"); code != http.StatusUnauthorized {
+		t.Fatalf("an unknown token: %d", code)
+	}
+	if err := s.store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := getJSON(t, srv.URL+"/v1/auth/me", secret); code != http.StatusServiceUnavailable {
+		t.Fatalf("with the store closed: %d", code)
+	}
+}
