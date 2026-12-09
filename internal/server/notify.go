@@ -236,6 +236,7 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		if !urgent(al) && s.snoozed(u, hostID, al) {
 			continue
 		}
+		s.tellWatchers(u, hostID, al, msg)
 		devices, err := s.store.Devices(u)
 		if err != nil {
 			slog.Warn("could not read the account's devices", "user", u, "error", err)

@@ -132,6 +132,9 @@ type Server struct {
 	activities   map[activityKey][]*liveActivity
 	// seenPhases are threads' last phases, for activities given after them (followActivity).
 	seenPhases map[activityKey]seenPhase
+	// watchers are the open WatchNotifications calls, by account id, then by call.
+	watchersMu sync.Mutex
+	watchers   map[string]map[chan *inabav1.Notification]struct{}
 	// ipGuesses and accountGuesses pace password and one-time-code checks.
 	ipGuesses, accountGuesses *attempts
 	// totpSteps is the last time step whose code each user signed in with, by user id, under mu.

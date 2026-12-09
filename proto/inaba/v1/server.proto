@@ -955,6 +955,11 @@ service NotificationService {
       body: "*"
     };
   }
+  // Streams the caller's notifications as the server sends them to its devices, for an app that
+  // keeps a connection to the server in place of a push service (Android without FCM). Only what
+  // is sent while the call is open; nothing is replayed. An empty notification comes first, when the
+  // call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
+  rpc WatchNotifications(WatchNotificationsRequest) returns (stream Notification);
   rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse) {
     option (google.api.http) = {delete: "/v1/me/devices/{id}"};
   }
@@ -1056,6 +1061,24 @@ message RegisterDeviceRequest {
   // For an app, the push relay that handle is from: the app's own, which holds its push
   // credentials. https, outside the server's network.
   string relay_url = 7;
+}
+
+message WatchNotificationsRequest {}
+
+// One notification, as a device shows it.
+message Notification {
+  string title = 1;
+  string body = 2;
+  // The web UI's page for it, such as /ui/hosts/{host}/threads/{thread}.
+  string url = 3;
+  // Folds repeats: a later notification with the same tag takes the place of the earlier.
+  string tag = 4;
+  // Something waiting on its person, kept on screen until dealt with.
+  bool high = 5;
+  string host_id = 6;
+  string thread_id = 7;
+  // The alert it is about: "turn.ended", "turn.failed", "input.needed" or "agent.notified".
+  string event = 8;
 }
 
 message PushDevice {

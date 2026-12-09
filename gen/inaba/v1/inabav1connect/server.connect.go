@@ -183,6 +183,9 @@ const (
 	// NotificationServiceStartLiveActivityProcedure is the procedure name of the NotificationService's
 	// StartLiveActivity RPC.
 	NotificationServiceStartLiveActivityProcedure = "/inaba.v1.NotificationService/StartLiveActivity"
+	// NotificationServiceWatchNotificationsProcedure is the procedure name of the NotificationService's
+	// WatchNotifications RPC.
+	NotificationServiceWatchNotificationsProcedure = "/inaba.v1.NotificationService/WatchNotifications"
 	// NotificationServiceDeleteDeviceProcedure is the procedure name of the NotificationService's
 	// DeleteDevice RPC.
 	NotificationServiceDeleteDeviceProcedure = "/inaba.v1.NotificationService/DeleteDevice"
@@ -2463,6 +2466,13 @@ var (
 			Procedure:  NotificationServiceStartLiveActivityProcedure,
 		}
 	})
+	notificationServiceWatchNotificationsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("NotificationService").Methods().ByName("WatchNotifications"),
+			Procedure:  NotificationServiceWatchNotificationsProcedure,
+		}
+	})
 	notificationServiceDeleteDeviceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -2547,6 +2557,11 @@ type NotificationServiceClient interface {
 	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
 	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
 	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
+	// Streams the caller's notifications as the server sends them to its devices, for an app that
+	// keeps a connection to the server in place of a push service (Android without FCM). Only what
+	// is sent while the call is open; nothing is replayed. An empty notification comes first, when the
+	// call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
+	WatchNotifications(context.Context, *v1.WatchNotificationsRequest) (NotificationServiceWatchNotificationsClientStream, error)
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -2581,6 +2596,27 @@ func NewNotificationServiceClient(client *connect.Client) NotificationServiceCli
 	return &notificationServiceClient{client: client}
 }
 
+// NotificationServiceWatchNotificationsClientStream is the client stream for the
+// NotificationService's WatchNotifications RPC.
+type NotificationServiceWatchNotificationsClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s NotificationServiceWatchNotificationsClientStream) Receive() (*v1.Notification, error) {
+	var res v1.Notification
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s NotificationServiceWatchNotificationsClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // NotificationServiceHandler is an implementation of the inaba.v1.NotificationService service.
 type NotificationServiceHandler interface {
 	// What a browser subscribes with: the server's VAPID public key.
@@ -2593,6 +2629,11 @@ type NotificationServiceHandler interface {
 	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
 	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
 	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
+	// Streams the caller's notifications as the server sends them to its devices, for an app that
+	// keeps a connection to the server in place of a push service (Android without FCM). Only what
+	// is sent while the call is open; nothing is replayed. An empty notification comes first, when the
+	// call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
+	WatchNotifications(context.Context, *v1.WatchNotificationsRequest, NotificationServiceWatchNotificationsServerStream) error
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -2630,6 +2671,7 @@ func RegisterNotificationServiceHandler(server *connect.Server, svc Notification
 		connect.Method{Spec: notificationServiceRegisterDeviceSpec(), Handler: adapter.registerDevice},
 		connect.Method{Spec: notificationServiceListDevicesSpec(), Handler: adapter.listDevices},
 		connect.Method{Spec: notificationServiceStartLiveActivitySpec(), Handler: adapter.startLiveActivity},
+		connect.Method{Spec: notificationServiceWatchNotificationsSpec(), Handler: adapter.watchNotifications},
 		connect.Method{Spec: notificationServiceDeleteDeviceSpec(), Handler: adapter.deleteDevice},
 		connect.Method{Spec: notificationServiceTestDeviceSpec(), Handler: adapter.testDevice},
 		connect.Method{Spec: notificationServiceListSnoozesSpec(), Handler: adapter.listSnoozes},
@@ -2641,6 +2683,22 @@ func RegisterNotificationServiceHandler(server *connect.Server, svc Notification
 		connect.Method{Spec: notificationServiceDeleteChannelSpec(), Handler: adapter.deleteChannel},
 		connect.Method{Spec: notificationServiceTestChannelSpec(), Handler: adapter.testChannel},
 	)
+}
+
+// NotificationServiceWatchNotificationsServerStream is the server stream for the
+// NotificationService's WatchNotifications RPC.
+type NotificationServiceWatchNotificationsServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s NotificationServiceWatchNotificationsServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s NotificationServiceWatchNotificationsServerStream) Send(res *v1.Notification) error {
+	return s.stream.Send(res)
 }
 
 // UnimplementedNotificationServiceHandler returns CodeUnimplemented from all methods.
@@ -2660,6 +2718,10 @@ func (UnimplementedNotificationServiceHandler) ListDevices(context.Context, *v1.
 
 func (UnimplementedNotificationServiceHandler) StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.StartLiveActivity is not implemented")
+}
+
+func (UnimplementedNotificationServiceHandler) WatchNotifications(context.Context, *v1.WatchNotificationsRequest, NotificationServiceWatchNotificationsServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.WatchNotifications is not implemented")
 }
 
 func (UnimplementedNotificationServiceHandler) DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error) {
@@ -2736,6 +2798,14 @@ func (c *notificationServiceClient) StartLiveActivity(ctx context.Context, req *
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *notificationServiceClient) WatchNotifications(ctx context.Context, req *v1.WatchNotificationsRequest) (NotificationServiceWatchNotificationsClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, notificationServiceWatchNotificationsSpec(), req)
+	if err != nil {
+		return NotificationServiceWatchNotificationsClientStream{}, err
+	}
+	return NotificationServiceWatchNotificationsClientStream{stream: stream}, nil
 }
 
 func (c *notificationServiceClient) DeleteDevice(ctx context.Context, req *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error) {
@@ -2866,6 +2936,14 @@ func (h notificationServiceHandler) startLiveActivity(ctx context.Context, _ con
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h notificationServiceHandler) watchNotifications(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WatchNotificationsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchNotifications(ctx, &req, NotificationServiceWatchNotificationsServerStream{stream: stream})
 }
 
 func (h notificationServiceHandler) deleteDevice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
