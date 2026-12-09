@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.notify
 
 import android.security.keystore.KeyGenParameterSpec
+import androidx.annotation.RequiresApi
 import android.security.keystore.KeyProperties
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -20,6 +21,7 @@ import javax.crypto.spec.SecretKeySpec
  * HKDF-SHA256(X25519(ephemeral, recipient), salt = ephemeral | recipient, info = "inaba push v1").
  * shortcut: pushseal's opening in Kotlin, as yoke's Sealed.open is in Swift; take it from libinaba once linked.
  */
+@RequiresApi(31)
 object PushKey {
     private const val ALIAS = "yoke.push"
 

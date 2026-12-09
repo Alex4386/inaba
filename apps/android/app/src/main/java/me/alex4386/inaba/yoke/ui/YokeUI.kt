@@ -106,10 +106,11 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     var typed by rememberSaveable { mutableStateOf(app.store.pendingServer ?: "") }
     var problem by remember { mutableStateOf<String?>(null) }
     val finishing by activity.signInProblem.collectAsState()
+    val badServer = stringResource(R.string.sign_in_bad_server)
     val go = {
         val server = Inaba.serverURL(typed)
         if (server == null) {
-            problem = context.getString(R.string.sign_in_bad_server)
+            problem = badServer
         } else {
             problem = null
             SignIn.begin(context, app, server)

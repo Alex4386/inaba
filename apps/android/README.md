@@ -11,6 +11,12 @@ There are two flavors. They differ only in how notifications arrive.
 | `fdroid` | Over the app's own connection to the server (`WatchNotifications`), kept by a foreground service | F-Droid: free dependencies only |
 | `play` | The same, or through FCM and the push relay, sealed to the device | A build with its own Firebase project |
 
+Both run on Android 7.0 (API 24) and later, as far down as AndroidX goes:
+
+- Before Android 12 there are no wallpaper colors, so the app uses Material's own.
+- Before Android 7.1.1 the system doesn't trust Let's Encrypt, so the app carries its roots (`res/raw`).
+- FCM needs Android 12, whose Keystore holds the X25519 key. Before it, `play` offers only the server's own connection.
+
 The `play` flavor offers FCM only when it is built with a Firebase project. Pass it as Gradle properties, for example in `~/.gradle/gradle.properties`:
 
 ```

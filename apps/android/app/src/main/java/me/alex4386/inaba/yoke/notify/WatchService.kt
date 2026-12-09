@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -16,9 +18,8 @@ import inaba.v1.Server
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.onTimeout
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.MainActivity
 import me.alex4386.inaba.yoke.R
@@ -50,8 +51,14 @@ class WatchService : LifecycleService() {
             .setContentIntent(open)
             .setOngoing(true)
             .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .build()
-        startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
+        // remoteMessaging is Android 14's; before it the manifest's type, or none, stands.
+        if (Build.VERSION.SDK_INT >= 34) {
+            ServiceCompat.startForeground(this, ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
+        } else {
+            startForeground(ID, n)
+        }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
     }
 
@@ -66,7 +73,6 @@ class WatchService : LifecycleService() {
         super.onDestroy()
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun run() {
         val app = application as YokeApp
         var backoff = 1.seconds
@@ -81,10 +87,7 @@ class WatchService : LifecycleService() {
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 // Quiet past its beats: the connection is gone without saying so.
             }
-            select {
-                poke.onReceive {}
-                onTimeout(backoff) {}
-            }
+            withTimeoutOrNull(backoff) { poke.receive() }
             backoff = minOf(backoff * 2, 60.seconds)
         }
         stopSelf()

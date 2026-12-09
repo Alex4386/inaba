@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "me.alex4386.inaba.yoke"
-        // 31 for X25519 in the Android Keystore, which keeps the notification key (play's relay mode).
-        minSdk = 31
+        // 24, as AndroidX goes. FCM (play) asks 31 at run time, for X25519 in the Android Keystore.
+        minSdk = 24
         targetSdk = 37
         versionCode = 1
         versionName = "0.0.1-alpha.1"

@@ -1,11 +1,10 @@
 package me.alex4386.inaba.yoke.notify
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import me.alex4386.inaba.yoke.MainActivity
@@ -23,15 +22,17 @@ object Notifier {
     const val CONNECTION = "connection"
 
     fun channels(context: Context) {
-        val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannels(
+        // Before Android 8 there are no channels: each notification's priority stands in.
+        NotificationManagerCompat.from(context).createNotificationChannelsCompat(
             listOf(
-                NotificationChannel(ATTENTION, context.getString(R.string.channel_attention), NotificationManager.IMPORTANCE_HIGH),
-                NotificationChannel(UPDATES, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CONNECTION, context.getString(R.string.channel_connection), NotificationManager.IMPORTANCE_MIN).apply {
-                    description = context.getString(R.string.channel_connection_description)
-                    setShowBadge(false)
-                },
+                NotificationChannelCompat.Builder(ATTENTION, NotificationManagerCompat.IMPORTANCE_HIGH)
+                    .setName(context.getString(R.string.channel_attention)).build(),
+                NotificationChannelCompat.Builder(UPDATES, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.channel_updates)).build(),
+                NotificationChannelCompat.Builder(CONNECTION, NotificationManagerCompat.IMPORTANCE_MIN)
+                    .setName(context.getString(R.string.channel_connection))
+                    .setDescription(context.getString(R.string.channel_connection_description))
+                    .setShowBadge(false).build(),
             ),
         )
     }
@@ -57,6 +58,7 @@ object Notifier {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .build()
