@@ -18,6 +18,7 @@ import (
 	"github.com/Alex4386/inaba/internal/ezmode"
 	"github.com/Alex4386/inaba/internal/hostrun"
 	"github.com/Alex4386/inaba/internal/mcpbridge"
+	"github.com/Alex4386/inaba/internal/modules/browser"
 	"github.com/Alex4386/inaba/internal/version"
 )
 
@@ -35,10 +36,28 @@ func main() {
 	f.StringVar(&configPath, "config", "", "JSON or YAML settings file read last, over the others found (default: $INABA_CONFIG; see the README)")
 	f.String("data", "", "SQLite file that stores this host's projects and threads; its folder also holds worktrees and the sign-in (default: see the README)")
 	f.String("socket", "", "control socket the host listens on and the other commands talk to (default: see the README)")
-	root.AddCommand(loginCommand(), logoutCommand(), connectCommand(), openCommand(), projectCommand(), sessionCommand(), housekeepingCommand(), automationCommand(), moduleCommand(), mcpCommand(), mcpBridgeCommand(), updateCommand(), restartCommand(), ezmodeCommand())
+	root.AddCommand(loginCommand(), logoutCommand(), connectCommand(), openCommand(), projectCommand(), sessionCommand(), housekeepingCommand(), automationCommand(), moduleCommand(), mcpCommand(), mcpBridgeCommand(), browserMCPCommand(), updateCommand(), restartCommand(), ezmodeCommand())
 	if err := root.Execute(); err != nil {
 		slog.Error(err.Error())
 		os.Exit(1)
+	}
+}
+
+// browserMCPCommand runs an agent's browser tools (Playwright MCP) on stdio; the host has agents
+// start them through it, so a tool called while a person has the browser is answered.
+func browserMCPCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:    browser.GateCommand + " CONTROL COMMAND [ARG...]",
+		Short:  "Run the MCP server COMMAND on stdio, answering for a browser a person has taken",
+		Hidden: true,
+		Args:   cobra.MinimumNArgs(2),
+		// The command's own flags are its own.
+		DisableFlagParsing: true,
+		// It needs its arguments alone: the host's settings, read in the agent's folder, must not stop an agent's tools.
+		PersistentPreRunE: func(*cobra.Command, []string) error { return nil },
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return browser.RunGate(cmd.Context(), args[0], args[1:], os.Stdin, os.Stdout)
+		},
 	}
 }
 

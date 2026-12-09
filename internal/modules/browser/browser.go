@@ -270,9 +270,12 @@ func (s *service) contribution() module.Contribution {
 
 // browserInstructions has the agent open pages in the thread's browser, which its people see in inaba, rather than
 // the system's: "open" puts a page on the host's own screen, which is seldom where they are.
+// And says what a taken browser answers, so it asks for it rather than trying again.
 const browserInstructions = "To open a web page for the person, such as a sign-in, use your browser tools: they drive " +
 	"this thread's browser, which the person sees and can use in inaba. Do not open pages in the system's browser " +
-	"(open, xdg-open, start), which shows them on the host machine's screen, not to the person."
+	"(open, xdg-open, start), which shows them on the host machine's screen, not to the person. " +
+	"The person can take the browser from you: a tool then answers that the user has taken the browser. " +
+	"Ask them to give control back rather than trying again."
 
 // instructionsFor tells the agent of the browser, unless the project goes without the module's tools.
 func instructionsFor(_ *inabav1.Thread, project *inabav1.Project) string {
@@ -284,12 +287,13 @@ func instructionsFor(_ *inabav1.Thread, project *inabav1.Project) string {
 
 // mcpFor gives the thread's agent Playwright MCP, on the thread's browser.
 func (s *service) mcpFor(thread *inabav1.Thread, _ *inabav1.Project) []provider.MCPServer {
-	return []provider.MCPServer{{
-		Name:    "browser",
-		Command: "npx",
-		// Its snapshots and logs go to the module's folder, not the thread's: they are not the thread's work.
-		Args: []string{"-y", playwrightMCP, "--cdp-endpoint", s.endpoint(thread.Id), "--output-dir", s.output(thread.Id)},
-	}}
+	// Its snapshots and logs go to the module's folder, not the thread's: they are not the thread's work.
+	command := []string{"npx", "-y", playwrightMCP, "--cdp-endpoint", s.endpoint(thread.Id), "--output-dir", s.output(thread.Id)}
+	// Behind the gate where there is one, which answers a tool called while a person has the browser.
+	if len(Gate) > 0 {
+		command = append(append(slices.Clone(Gate), s.endpoint(thread.Id)+"/control"), command...)
+	}
+	return []provider.MCPServer{{Name: "browser", Command: command[0], Args: command[1:]}}
 }
 
 // output is where the thread's Playwright MCP writes the files it names itself.

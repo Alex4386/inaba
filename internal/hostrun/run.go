@@ -25,6 +25,7 @@ import (
 	"github.com/Alex4386/inaba/internal/host"
 	"github.com/Alex4386/inaba/internal/hostconfig"
 	"github.com/Alex4386/inaba/internal/modules"
+	"github.com/Alex4386/inaba/internal/modules/browser"
 	"github.com/Alex4386/inaba/internal/provider/acp"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/rules"
@@ -71,7 +72,8 @@ type Options struct {
 	UserFile      string
 	// MCPBridge is the command that serves an HTTP MCP server on stdio, to which the URL is
 	// added: the inaba CLI's own `mcp-bridge`. Empty leaves agents that only start MCP
-	// servers as commands without the host's tools.
+	// servers as commands without the host's tools. The same CLI's `browser-mcp` runs the
+	// agents' browser tools (browser.Gate).
 	MCPBridge []string
 	// Connected, if set, is told when the link to the server comes up and goes down.
 	Connected func(bool)
@@ -85,6 +87,8 @@ func Run(ctx context.Context, o Options) error {
 	// Agents that cannot reach HTTP MCP servers get them through the CLI.
 	if len(o.MCPBridge) > 0 {
 		acp.MCPBridge = o.MCPBridge
+		// The same CLI runs the agents' browser tools, to answer for a browser a person has taken.
+		browser.Gate = []string{o.MCPBridge[0], browser.GateCommand}
 	}
 	serverURL := o.Server
 	// A static token connects as it is; otherwise the sign-in from `inaba login` buys access tokens.

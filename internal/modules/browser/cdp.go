@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
 
 // hostOf is the host:port of a DevTools address such as ws://127.0.0.1:9222/devtools/browser/x.
@@ -26,9 +28,12 @@ func hostOf(controlURL string) string {
 	return u.Host
 }
 
+// controlUser is what the proxy's /control answers while a person has the browser; nothing otherwise.
+const controlUser = "user"
+
 // proxy serves each thread's browser to the agent's Playwright, at
 // /{token}/{thread}/: DevTools' discovery document, which it starts the browser for,
-// and the DevTools WebSocket behind it.
+// the DevTools WebSocket behind it, and who has the browser.
 func (s *service) proxy() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/{token}/{thread}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +42,14 @@ func (s *service) proxy() http.Handler {
 			return
 		}
 		thread, rest := r.PathValue("thread"), "/"+r.PathValue("rest")
+		// Who has the thread's browser, for the agent's tools to ask before they act (RunGate): one not
+		// running is no one's, and asking starts none.
+		if rest == "/control" {
+			if in := s.running(thread); in != nil && in.controlNow() == inabav1.BrowserControl_BROWSER_CONTROL_USER {
+				_, _ = io.WriteString(w, controlUser)
+			}
+			return
+		}
 		in, err := s.open(r.Context(), thread)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
@@ -57,9 +70,15 @@ func (s *service) proxy() http.Handler {
 	return mux
 }
 
+// takenWait is how long an agent's command waits for a person who has the browser. A person who had it
+// a moment is waited out; one who keeps it has the agent's tool fail, which RunGate gives its reason,
+// rather than hang, and what was left of the tool does not run whenever the browser is given back, on
+// a page that may be another by then. Playwright MCP connects again for its next tool.
+var takenWait = 5 * time.Second
+
 // relay carries the agent's DevTools connection to the browser a message at a time, so each
-// command it sends takes the browser for it, or waits while a person has it. What the browser
-// sends back goes straight through.
+// command it sends takes the browser for it, or waits while a person has it, up to takenWait. What
+// the browser sends back goes straight through.
 func (s *service) relay(w http.ResponseWriter, r *http.Request, in *instance, thread, path string) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -179,9 +198,15 @@ func (s *service) relay(w http.ResponseWriter, r *http.Request, in *instance, th
 			case <-ctx.Done():
 				return
 			}
-			if !c.passive && in.agentActs(ctx, thread) != nil {
-				cancel()
-				return
+			if !c.passive {
+				// No longer than takenWait: the agent's connection is then dropped, and what waited with it.
+				wait, done := context.WithTimeout(ctx, takenWait)
+				err := in.agentActs(wait, thread)
+				done()
+				if err != nil {
+					cancel()
+					return
+				}
 			}
 			// Its mouse, shown where it goes; only once it may act, so a waiting click is not shown early.
 			if c.method == "Input.dispatchMouseEvent" && c.page != "" {
