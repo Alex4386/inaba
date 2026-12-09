@@ -5,6 +5,23 @@ import android.icu.text.CompactDecimalFormat
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
+import me.alex4386.inaba.yoke.thread.ComposerInput
+import me.alex4386.inaba.yoke.thread.ComposerInput.Trigger
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,9 +143,24 @@ import me.alex4386.inaba.yoke.thread.shownName
  * The queue, what the agent suggests saying next, the model and usage, then the box to write in with Stop and Send
  * beside it.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpen: (String) -> Unit) {
+    // Files left out of the last ones added, and why: said by the attachments, not in a dialog.
+    var refused by remember { mutableStateOf(emptyList<String>()) }
+    val attach = rememberAttach(held = { vm.attachments }, add = { vm.attachments += it }, refused = { refused += it }, started = { refused = emptyList() })
+    Column(
+        Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
+            // Files dropped on the box from another app, or put in by the keyboard, are attached; text goes on to the field.
+            .contentReceiver { content ->
+                val clip = content.clipEntry.clipData
+                val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+                if (uris.isEmpty() || vm.watching) return@contentReceiver content
+                attach.take(uris)
+                content.consume { it.uri != null }
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (steady.mode == Host.ThreadMode.THREAD_MODE_TERMINAL) {
             // shortcut: the terminal itself is not drawn here yet; the conversation stays readable, and chat is one tap away.
             Button(onClick = { vm.backToChat() }, enabled = !vm.watching, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back_to_chat)) }
@@ -139,19 +171,70 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
         val text = vm.draft
         val length = text.trim().length
         val over = length > MAX_CHARS
-        val offered = offered(vm.log.suggestions, busy, text)?.takeIf { !vm.watching }
+        val attachments = vm.attachments
+        val offered = offered(vm.log.suggestions, busy, text)?.takeIf { !vm.watching && attachments.isEmpty() }
         var tooLong by remember { mutableStateOf(false) }
         val focus = remember { FocusRequester() }
+        // The token closed with Escape, until what is typed changes.
+        var dismissed by remember(text) { mutableStateOf(false) }
+        val trigger = ComposerInput.trigger(text)?.takeIf { !dismissed && !vm.watching && (it !is Trigger.File || vm.filesModule) }
+        val fileQuery = (trigger as? Trigger.File)?.query
+        var files by remember { mutableStateOf(emptyList<String>()) }
+        // Waits for a pause in typing before asking the host; a reply to an older query is dropped with its effect.
+        LaunchedEffect(fileQuery) {
+            if (fileQuery == null) {
+                files = emptyList()
+            } else {
+                delay(120)
+                vm.searchFiles(fileQuery)?.let { files = it }
+            }
+        }
+        val suggestions = when (trigger) {
+            is Trigger.Command -> ComposerInput.commands(trigger.query, steady.commandsList).let { (ours, theirs) ->
+                ours.map { Suggestion("/$it", stringResource(if (it == "clear") R.string.command_clear else if (it == "model") R.string.command_model else R.string.command_compact), "/$it ", builtin = it) } +
+                    theirs.map { Suggestion("/${it.name}", if (it.hint.isEmpty()) it.description else "${it.description} · ${it.hint}", "/${it.name} ") }
+            }
+            is Trigger.File -> files.map { Suggestion(it, "", "@$it ", file = true) }
+            null -> emptyList()
+        }
+        // The one the keys of a keyboard would pick.
+        var active by remember(trigger is Trigger.Command) { mutableIntStateOf(0) }
+        val run: (String, String) -> Unit = { command, arg ->
+            if (command == "model") {
+                vm.showingOptions = true
+            } else {
+                vm.command(command, arg, onOpen)
+            }
+        }
+        val pick: (Suggestion) -> Unit = { s ->
+            active = 0
+            // Commands with nothing to type after them run when picked.
+            if (s.builtin != null && s.builtin in ComposerInput.runsAtOnce) {
+                vm.draft = ""
+                run(s.builtin, "")
+            } else {
+                if (trigger != null) vm.draft = trigger.insert(text, s.insert)
+                focus.requestFocus()
+            }
+        }
         // A keyboard with keys, where → and Return are there to press.
         val keys = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
-        val send = { interrupt: Boolean, takePrediction: Boolean ->
+        val send = send@{ interrupt: Boolean, takePrediction: Boolean ->
+            if (attach.reading > 0) return@send
+            ComposerInput.builtin(text)?.let { (command, arg) ->
+                vm.draft = ""
+                return@send run(command, arg)
+            }
             val message = text.trim().ifEmpty { if (takePrediction) offered?.firstOrNull().orEmpty() else "" }
             when {
-                message.isEmpty() -> {}
+                message.isEmpty() && attachments.isEmpty() -> {}
                 message.length > MAX_CHARS -> tooLong = true
                 else -> {
                     vm.draft = ""
-                    vm.send(message, interrupt)
+                    // Files named with @ go as attachments the agent reads by path.
+                    vm.send(message, attachments + ComposerInput.mentions(message), interrupt)
+                    vm.attachments = emptyList()
+                    refused = emptyList()
                 }
             }
         }
@@ -173,6 +256,7 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
                 }
             }
         }
+        if (suggestions.isNotEmpty()) SuggestionList(suggestions, active, pick)
         val options = !vm.watching && (steady.optionsCount > 0 || vm.providers.size > 1)
         // Its own read of the thread: usage moves with each event of a running turn, which must not draw the whole box again.
         val metered by remember(vm) { derivedStateOf { vm.thread?.takeIf { it.hasUsage() }?.usage?.let { it.size > 0 || it.fullest != null } == true } }
@@ -194,7 +278,17 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
                 }
             }
         }
+        if (attachments.isNotEmpty() || attach.reading > 0) {
+            AttachmentRow(attachments, attach.reading > 0, enabled = !vm.watching) { i -> vm.attachments = attachments.filterIndexed { k, _ -> k != i } }
+        }
+        if (refused.isNotEmpty()) {
+            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(refused.joinToString("\n"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AttachMenu(attach, enabled = !vm.watching)
             // The field's own value, for where its cursor is; what is put in from outside (a suggestion, a message that
             // could not be sent) takes its place with the cursor after it.
             var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
@@ -224,7 +318,25 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
                     val native = e.nativeKeyEvent
                     if (e.type != KeyEventType.KeyDown || native.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0 || native.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD) return@onPreviewKeyEvent false
                     val first = offered?.firstOrNull()
+                    val picked = suggestions.getOrNull(minOf(active, suggestions.size - 1))
                     when {
+                        // The list of commands or files has the arrows, Tab, Return and Escape while it is up.
+                        picked != null && e.key == Key.DirectionUp -> {
+                            active = (active - 1 + suggestions.size) % suggestions.size
+                            true
+                        }
+                        picked != null && e.key == Key.DirectionDown -> {
+                            active = (active + 1) % suggestions.size
+                            true
+                        }
+                        picked != null && (e.key == Key.Tab || ((e.key == Key.Enter || e.key == Key.NumPadEnter) && !e.isShiftPressed)) -> {
+                            pick(picked)
+                            true
+                        }
+                        picked != null && e.key == Key.Escape -> {
+                            dismissed = true
+                            true
+                        }
                         // → on an empty box takes the prediction the placeholder shows, rather than sending it on a stray Return.
                         e.key == Key.DirectionRight && first != null && !e.isShiftPressed && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed -> {
                             vm.draft = first
@@ -242,7 +354,7 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
             )
             if (busy) StopButton(vm, busy)
             SendButton(
-                enabled = !vm.watching && !over && (length > 0 || offered != null),
+                enabled = !vm.watching && !over && attach.reading == 0 && (length > 0 || attachments.isNotEmpty() || offered != null),
                 over = over,
                 busy = busy,
                 onSend = { send(false, true) },
@@ -256,6 +368,57 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
                 text = { Text(stringResource(R.string.too_long, MAX_CHARS)) },
                 confirmButton = { TextButton(onClick = { tooLong = false }) { Text(stringResource(R.string.ok)) } },
             )
+        }
+    }
+}
+
+/** A command or a file the list under way offers: what it shows, and what picking it writes. */
+private data class Suggestion(val label: String, val detail: String, val insert: String, val builtin: String? = null, val file: Boolean = false)
+
+/**
+ * What "/" or "@" being typed offers, over the box: inaba's own commands, then the agent's with what each does, or the
+ * folder's files (Composer.suggestionList). active is the one a keyboard's Return picks.
+ */
+@Composable
+private fun SuggestionList(suggestions: List<Suggestion>, active: Int, pick: (Suggestion) -> Unit) {
+    val state = rememberLazyListState()
+    val (ours, theirs) = suggestions.partition { it.builtin != null }
+    // Headers are rows of the list too, so the one picked by the keys is found after them.
+    LaunchedEffect(active) { state.animateScrollToItem(if (active == 0) 0 else active + (if (ours.isNotEmpty()) 1 else 0) + (if (active >= ours.size) 1 else 0)) }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+        LazyColumn(state = state) {
+            val section = { title: Int, rows: List<Suggestion> ->
+                if (rows.isNotEmpty()) {
+                    item {
+                        Text(
+                            stringResource(title), Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    items(rows) { s ->
+                        Row(
+                            Modifier.fillMaxWidth().background(if (suggestions.indexOf(s) == active) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                                .clickable(role = Role.Button) { pick(s) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                if (s.builtin != null) Icons.Outlined.AutoAwesome else if (s.file) Icons.Outlined.AlternateEmail else Icons.Outlined.Terminal, null,
+                                Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // A path's end says the most.
+                            Text(s.label, maxLines = 1, overflow = if (s.file) TextOverflow.StartEllipsis else TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            if (s.detail.isNotEmpty()) {
+                                Text(
+                                    s.detail, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            section(R.string.inaba_commands, ours)
+            section(if (theirs.firstOrNull()?.file == true) R.string.files else R.string.commands, theirs)
         }
     }
 }
@@ -529,17 +692,19 @@ private fun Queue(vm: Conversation, steady: Host.Thread) {
 }
 
 /**
- * A queued message open for editing: its text, and which of its attachments it keeps (QueueEditSheet).
+ * A queued message open for editing: its text, which of its attachments it keeps, and files added (QueueEditSheet).
  */
-// shortcut: no files are added here, as the open thread's composer attaches none yet; with it (its pickers and the host's caps).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf(queued.text) }
     var kept by remember { mutableStateOf(queued.attachmentsList.indices.toList()) }
+    var added by remember { mutableStateOf(emptyList<Host.Attachment>()) }
     var saving by remember { mutableStateOf(false) }
     val tooLong = stringResource(R.string.too_long, MAX_CHARS)
+    // Checked against the same caps as the composer, counting what the message keeps.
+    val attach = rememberAttach(held = { kept.map { queued.getAttachments(it) } + added }, add = { added += it }, refused = { vm.problem = it })
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.edit_queued_message), style = MaterialTheme.typography.titleLarge)
@@ -547,21 +712,33 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
                 text, { text = it }, Modifier.fillMaxWidth(), enabled = !saving, label = { Text(stringResource(R.string.queued_message)) }, minLines = 3, maxLines = 12,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            if (kept.isNotEmpty()) {
-                Text(stringResource(R.string.attachments), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                for (k in kept) {
-                    val name = queued.getAttachments(k).name
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.AttachFile, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                        IconButton(onClick = { kept = kept - k }, enabled = !saving) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, name)) }
-                    }
+            Text(stringResource(R.string.attachments), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            val row = @Composable { a: Host.Attachment, remove: () -> Unit ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FileChip(a)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = remove, enabled = !saving) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, a.name)) }
                 }
+            }
+            for (k in kept) row(queued.getAttachments(k)) { kept = kept - k }
+            added.forEachIndexed { i, a -> row(a) { added = added.filterIndexed { k, _ -> k != i } } }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = attach.photos, enabled = !saving) {
+                    Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.add_photos))
+                }
+                TextButton(onClick = attach.files, enabled = !saving) {
+                    Icon(Icons.Outlined.Folder, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.add_files))
+                }
+                if (attach.reading > 0) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             }
             Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 Button(
-                    enabled = !saving && (text.isNotBlank() || kept.isNotEmpty()),
+                    enabled = !saving && attach.reading == 0 && (text.isNotBlank() || kept.isNotEmpty() || added.isNotEmpty()),
                     onClick = {
                         if (text.trim().length > MAX_CHARS) {
                             vm.problem = tooLong
@@ -569,7 +746,7 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
                             saving = true
                             scope.launch {
                                 // A failure keeps the editor open.
-                                if (vm.editQueued(queued, text, kept)) onDismiss()
+                                if (vm.editQueued(queued, text, kept, added)) onDismiss()
                                 saving = false
                             }
                         }

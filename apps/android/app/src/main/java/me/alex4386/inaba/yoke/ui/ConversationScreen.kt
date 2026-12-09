@@ -158,7 +158,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 },
             )
         },
-        bottomBar = { if (steady != null) Composer(vm, steady, app.store) },
+        bottomBar = { if (steady != null) Composer(vm, steady, app.store, to::thread) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }

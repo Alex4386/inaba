@@ -13,6 +13,7 @@ import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.ServerOnlyStreamInterface
 import com.connectrpc.getOrThrow
+import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
 import kotlinx.coroutines.CancellationException
@@ -121,8 +122,15 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
             }
         }
 
+    /** The files going with the next message. */
+    var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
+
+    /** The host has its files module on, so @ can search the folder. */
+    var filesModule by mutableStateOf(false)
+        private set
+
     /** A message on its way; compared by identity, as the same text may be sent twice. */
-    class Sending(val text: String)
+    class Sending(val text: String, val attachments: List<Host.Attachment>)
 
     val busy get() = steady?.let { it.status != Host.ThreadStatus.THREAD_STATUS_IDLE } ?: false
     val moreAbove get() = log.firstSeq > 1
@@ -138,7 +146,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     private var seenJob: Job? = null
     /** Try again pressed: the stream reconnects now, not after its backoff. */
     private val poke = Channel<Unit>(Channel.CONFLATED)
-    private val attachments = HashMap<String, Deferred<Host.Attachment>>()
+    private val fetched = HashMap<String, Deferred<Host.Attachment>>()
 
     /** Everything the thread follows while it is on screen; ends when the screen stops. */
     suspend fun run() = coroutineScope {
@@ -147,6 +155,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         launch { host = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()?.find { it.id == hostId } }
         // What changed in the folder is worth another look whenever the thread starts or comes to rest.
         launch { snapshotFlow { steady?.status }.filterNotNull().collect { loadGit() } }
+        launch {
+            runCatching { inaba.modules(hostId).listModules(Host.ListModulesRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
+                ?.let { r -> filesModule = r.modulesList.any { it.name == "files" && it.enabled } }
+        }
         launch { runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { providers = it.providersList } }
         launch {
             val id = snapshotFlow { thread?.projectId }.filterNotNull().first()
@@ -355,13 +367,13 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     private fun act(call: suspend () -> Unit): Job = viewModelScope.launch { run(call) }
 
     /** Sends a message, shown as on its way until the host has it; if it never gets there, it goes back to the composer. */
-    fun send(text: String, interrupt: Boolean) {
-        val s = Sending(text)
+    fun send(text: String, attachments: List<Host.Attachment>, interrupt: Boolean) {
+        val s = Sending(text, attachments)
         sending = sending + s
         val before = thread?.activitySeq ?: 0
         viewModelScope.launch {
             try {
-                threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).setInterrupt(interrupt).build()).getOrThrow()
+                threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).addAllAttachments(attachments).setInterrupt(interrupt).build()).getOrThrow()
                 // The turn goes on in the status bar and on the lock screen once the app is left, as on iOS.
                 steady?.let { LiveUpdates.start(app, hostId, threadId, it.title.ifEmpty { it.provider }, before) }
                 sent++
@@ -373,10 +385,74 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
             } catch (e: Exception) {
                 sending = sending - s
                 problem = describe(e)
-                draft = if (draft.isEmpty()) text else text + "\n\n" + draft
+                // Files named by path are named in the text, and are found in it again.
+                restore(text, attachments.filter { !it.data.isEmpty })
             }
         }
     }
+
+    /** A message that failed to send comes back ahead of whatever was typed since, which stays. */
+    private fun restore(text: String, files: List<Host.Attachment>) {
+        draft = if (draft.isEmpty()) text else text + "\n\n" + draft
+        attachments = files + attachments
+    }
+
+    private var starting = false
+
+    /**
+     * inaba's own commands, which the agent never sees (Conversation.command in Conversation.swift). A failed one puts
+     * what was typed back. open shows the thread /clear made.
+     */
+    fun command(name: String, arg: String, open: (String) -> Unit): Job = viewModelScope.launch {
+        when (name) {
+            "clear" -> {
+                // A new thread beside this one: same project, agent and settings, none of the conversation. One at a time.
+                val t = thread ?: return@launch
+                if (starting) return@launch
+                starting = true
+                try {
+                    val next = threads.createThread(
+                        Host.CreateThreadRequest.newBuilder().setProvider(t.provider).setProjectId(t.projectId).setCwd(if (t.projectId.isEmpty()) t.cwd else "")
+                            .setLanguage(t.language).putAllOptions(startOptions(t.optionsList, emptyMap())).build(),
+                    ).getOrThrow()
+                    ask(next.id, arg)
+                    open(next.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = describe(e)
+                    if (arg.isNotEmpty()) restore("/clear $arg", emptyList())
+                } finally {
+                    starting = false
+                }
+            }
+            "compact" -> {
+                // shortcut: only agents with their own /compact compact.
+                if (thread?.commandsList.orEmpty().none { it.name == "compact" }) {
+                    problem = app.getString(R.string.no_compaction)
+                    return@launch
+                }
+                val text = if (arg.isEmpty()) "/compact" else "/compact $arg"
+                val ok = this@Conversation.run { threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).build()).getOrThrow() }
+                if (!ok && arg.isNotEmpty()) restore(text, emptyList())
+            }
+        }
+    }
+
+    /** Sends a thread just made its first message, if there is one; a thread that never got it is dropped. */
+    private suspend fun ask(id: String, text: String) {
+        if (text.isEmpty()) return
+        try {
+            threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(id).setText(text).build()).getOrThrow()
+        } catch (e: Exception) {
+            runCatching { threads.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(id).build()) }
+            throw e
+        }
+    }
+
+    /** The folder's files whose path says what was typed after @, best first; null when the host could not be asked. */
+    suspend fun searchFiles(query: String): List<String>? =
+        runCatching { inaba.files(hostId).searchFiles(Files.SearchFilesRequest.newBuilder().setThreadId(threadId).setQuery(query).build()).getOrThrow().pathsList }.getOrNull()
 
     /** The app leaves the screen while the agent is at it: it goes on as a Live Update, timed from when its turn began. */
     fun carry() {
@@ -410,11 +486,11 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         take(threads.cancelQueued(Host.CancelQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(id).build()).getOrThrow())
     }
 
-    /** A waiting message's new text, and of its attachments those it keeps (by their place) when some were taken off. */
-    suspend fun editQueued(q: Host.QueuedMessage, text: String, kept: List<Int>): Boolean = run {
+    /** A waiting message's new text, and its attachments when they changed: those it keeps (by their place) and those added. */
+    suspend fun editQueued(q: Host.QueuedMessage, text: String, kept: List<Int>, added: List<Host.Attachment>): Boolean = run {
         val req = Host.EditQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(q.id).setText(text)
-        if (kept.size != q.attachmentsCount) {
-            req.setAttachments(Host.QueuedAttachmentsEdit.newBuilder().addAllKeep(kept.sorted()).addAllSeen(q.attachmentsList.map { it.name }))
+        if (added.isNotEmpty() || kept.size != q.attachmentsCount) {
+            req.setAttachments(Host.QueuedAttachmentsEdit.newBuilder().addAllKeep(kept.sorted()).addAllAdd(added).addAllSeen(q.attachmentsList.map { it.name }))
         }
         take(threads.editQueued(req.build()).getOrThrow())
     }
@@ -439,7 +515,8 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     fun pick(optionId: String, value: String) {
         pendingOptions = pendingOptions + (optionId to value)
         viewModelScope.launch {
-            run { take(threads.setOption(Host.SetOptionRequest.newBuilder().setThreadId(threadId).setOptionId(optionId).setValue(value).build()).getOrThrow()) }
+            // Named: inside launch a bare run is Kotlin's own, which catches nothing and reads nothing again.
+            this@Conversation.run { take(threads.setOption(Host.SetOptionRequest.newBuilder().setThreadId(threadId).setOptionId(optionId).setValue(value).build()).getOrThrow()) }
             // A later pick of the same option is still on its way, and keeps showing.
             if (pendingOptions[optionId] == value) pendingOptions = pendingOptions - optionId
         }
@@ -449,7 +526,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     fun switchProvider(id: String) {
         switchingProvider = id
         viewModelScope.launch {
-            run { take(threads.updateThread(Host.UpdateThreadRequest.newBuilder().setThreadId(threadId).setProvider(id).build()).getOrThrow()) }
+            this@Conversation.run { take(threads.updateThread(Host.UpdateThreadRequest.newBuilder().setThreadId(threadId).setProvider(id).build()).getOrThrow()) }
             switchingProvider = null
         }
     }
@@ -515,7 +592,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** An image the event stream left out, fetched once per message and place; a failed one is tried again next time. */
     suspend fun attachment(seq: Long, index: Int): Host.Attachment {
         val key = "$seq/$index"
-        val got = attachments.getOrPut(key) {
+        val got = fetched.getOrPut(key) {
             viewModelScope.async {
                 threads.getAttachment(Host.GetAttachmentRequest.newBuilder().setThreadId(threadId).setSeq(seq).setIndex(index).build()).getOrThrow()
             }
@@ -523,7 +600,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         return try {
             got.await()
         } catch (e: Exception) {
-            if (e !is CancellationException || got.isCancelled) attachments.remove(key)
+            if (e !is CancellationException || got.isCancelled) fetched.remove(key)
             throw e
         }
     }

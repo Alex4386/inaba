@@ -66,6 +66,9 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
         private set
     var terminalMode by mutableStateOf(false)
     var text by mutableStateOf("")
+
+    /** The files going with the first message. */
+    var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
     var git by mutableStateOf<Host.GitStatus?>(null)
         private set
     var worktree by mutableStateOf(false)
@@ -95,7 +98,7 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
     val branchInvalid: Boolean get() = branch.trim().let { it.isNotEmpty() && !validBranchName(it) }
     val inRepository: Boolean get() = git?.repository == true
     val canStart: Boolean
-        get() = project != null && provider != null && !starting && !(worktree && branchInvalid) && (!structured || text.isNotBlank())
+        get() = project != null && provider != null && !starting && !(worktree && branchInvalid) && (!structured || text.isNotBlank() || attachments.isNotEmpty())
 
     init {
         viewModelScope.launch {
@@ -172,6 +175,7 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
             return
         }
         val chat = structured
+        val files = attachments
         starting = true
         viewModelScope.launch {
             try {
@@ -184,8 +188,8 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
                     if (worktree && inRepository) req.setWorktree(Host.Worktree.newBuilder().setBranch(branch.trim()).setBase(base))
                     api.createThread(req.build()).getOrThrow().also { made = it }
                 }
-                if (chat && message.isNotEmpty()) {
-                    api.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(thread.id).setText(message).build()).getOrThrow()
+                if (chat && (message.isNotEmpty() || files.isNotEmpty())) {
+                    api.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(thread.id).setText(message).addAllAttachments(files).build()).getOrThrow()
                     LiveUpdates.start(app, hostId, thread.id, thread.title.ifEmpty { provider.shownName }, thread.activitySeq)
                 }
                 started = thread

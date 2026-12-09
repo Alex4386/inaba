@@ -151,7 +151,9 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
     val (project, provider, providers) = Triple(vm.project, vm.provider, vm.providers)
     val background = MaterialTheme.colorScheme.surfaceContainer
     // Leaving with something typed asks first, by the bar's Close and by the system's back alike.
-    BackHandler(enabled = vm.text.isNotEmpty()) { discarding = true }
+    BackHandler(enabled = vm.text.isNotEmpty() || vm.attachments.isNotEmpty()) { discarding = true }
+    // A file that does not fit is said in the screen's own dialog, as on iPhone.
+    val attach = rememberAttach(held = { vm.attachments }, add = { vm.attachments += it }, refused = { vm.problem = it })
     // A terminal wants a keyboard and a wide screen, so a phone starts agents in the chat.
     val wide = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val agentRows = buildList<@Composable (ListItemShapes) -> Unit> {
@@ -177,10 +179,10 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
             TopAppBar(
                 title = { Text(stringResource(R.string.new_thread)) },
                 navigationIcon = {
-                    IconButton(onClick = { if (vm.text.isEmpty()) onClose() else discarding = true }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+                    IconButton(onClick = { if (vm.text.isEmpty() && vm.attachments.isEmpty()) onClose() else discarding = true }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
                 },
                 actions = {
-                    Button(onClick = onStart, enabled = vm.canStart) {
+                    Button(onClick = onStart, enabled = vm.canStart && attach.reading == 0) {
                         if (vm.starting) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
@@ -242,6 +244,12 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
                     )
                     // Typing need not wait for the lists. Not with something typed: coming back from a page should not raise the keyboard again.
                     LaunchedEffect(Unit) { if (vm.text.isEmpty()) focus.requestFocus() }
+                    if (vm.attachments.isNotEmpty() || attach.reading > 0) {
+                        Box(Modifier.padding(top = 8.dp)) {
+                            AttachmentRow(vm.attachments, attach.reading > 0, enabled = !vm.starting) { i -> vm.attachments = vm.attachments.filterIndexed { k, _ -> k != i } }
+                        }
+                    }
+                    AttachMenu(attach, enabled = !vm.starting)
                 } else {
                     Text(
                         stringResource(R.string.starts_in_terminal), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

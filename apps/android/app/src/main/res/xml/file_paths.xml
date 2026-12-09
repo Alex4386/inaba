@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app lends other apps: the photo the camera writes for a message, and an image being shared. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

@@ -1,6 +1,5 @@
 package me.alex4386.inaba.yoke.ui
 
-import android.graphics.BitmapFactory
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
@@ -34,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -55,7 +53,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -103,6 +100,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -272,7 +270,7 @@ private fun WithMenu(text: String, at: Long, modifier: Modifier = Modifier, cont
 @Composable
 private fun UserBubble(user: Host.ThreadLogItem.User, vm: Conversation) {
     Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (user.attachmentsCount > 0) AttachmentStrip(user.attachmentsList, user.seq, vm)
+        if (user.attachmentsCount > 0) AttachmentStrip(user.attachmentsList, user.seq) { vm.attachment(user.seq, it) }
         if (user.text.isNotEmpty()) {
             WithMenu(user.text, ThreadLog.ms(user.at)) { Bubble(user.text) }
         }
@@ -369,7 +367,7 @@ private fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
             }
             if (t.imagesCount > 0) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    t.imagesList.forEachIndexed { i, a -> SentImage(a, t.imagesSeq, i, vm) }
+                    t.imagesList.forEachIndexed { i, a -> SentImage(a, t.imagesSeq to i) { vm.attachment(t.imagesSeq, i) } }
                 }
             }
         }
@@ -718,67 +716,69 @@ fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLo
     }
 }
 
-/** A message still on its way to the host, dimmed. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** A message still on its way to the host, dimmed, with how much it carries (SendingBubble). */
 @Composable
 fun SendingBubble(s: Conversation.Sending) {
+    val size = s.attachments.sumOf { it.data.size().toLong() }
     Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.alpha(0.6f)) { Bubble(s.text) }
+        Column(Modifier.alpha(0.6f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (s.attachments.any { !it.data.isEmpty }) AttachmentStrip(s.attachments, s) { s.attachments[it] }
+            if (s.text.isNotEmpty()) Bubble(s.text)
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
-            Text(stringResource(R.string.sending), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (size > 0) stringResource(R.string.sending_size, Formatter.formatShortFileSize(LocalContext.current, size)) else stringResource(R.string.sending),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-/** What a message attached: images as thumbnails, other files as chips. */
+/**
+ * What a message attached: images as thumbnails that open at full size, other files as chips (AttachmentStrip). of names
+ * the message, and load fetches the image at a place when the event stream left its bytes out.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttachmentStrip(attachments: List<Host.Attachment>, seq: Long, vm: Conversation) {
-    val context = LocalContext.current
+private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, load: suspend (Int) -> Host.Attachment) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         attachments.forEachIndexed { i, a ->
-            if (a.mimeType.startsWith("image/") && a.path.isEmpty()) {
-                SentImage(a, seq, i, vm)
-            } else {
-                val size = if (a.hasSize()) " · " + Formatter.formatShortFileSize(context, a.size) else ""
-                AssistChip(onClick = {}, label = { Text(a.name.ifEmpty { a.path } + size, maxLines = 1) }, leadingIcon = { Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp)) })
-            }
+            if (a.mimeType.startsWith("image/") && a.path.isEmpty()) SentImage(a, of to i) { load(i) } else FileChip(a)
         }
     }
 }
 
-/** An image the stream left out, fetched when shown. */
+/** An image sent with a message or given back by a tool, fetched when the stream left its bytes out; tapped, it opens at full size (SentImage). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SentImage(a: Host.Attachment, seq: Long, index: Int, vm: Conversation) {
+private fun SentImage(a: Host.Attachment, key: Any, load: suspend () -> Host.Attachment) {
     val px = with(LocalDensity.current) { 140.dp.roundToPx() }
-    val image by produceState<Result<ImageBitmap>?>(null, seq, index) {
+    val name = a.name.ifEmpty { stringResource(R.string.image) }
+    var viewing by remember { mutableStateOf(false) }
+    val image by produceState<Result<Pair<Host.Attachment, ImageBitmap>>?>(null, key) {
         value = runCatching {
-            val bytes = (if (!a.data.isEmpty) a.data else vm.attachment(seq, index).data).toByteArray()
-            withContext(Dispatchers.Default) {
-                // Decoded down to the thumbnail, off the main thread: a screenshot at full size is tens of MB.
-                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-                var sample = 1
-                while (o.outWidth / (sample * 2) >= px && o.outHeight / (sample * 2) >= px) sample *= 2
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })!!.asImageBitmap()
-            }
+            val full = if (a.data.isEmpty) load() else a
+            // Decoded down to the thumbnail, off the main thread: a screenshot at full size is tens of MB.
+            full to withContext(Dispatchers.Default) { decodeImage(full.data.toByteArray(), px)!!.asImageBitmap() }
         }
     }
+    val got = image
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(140.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            val got = image
             when {
                 got == null -> LoadingIndicator()
-                got.isSuccess -> Image(got.getOrThrow(), a.name, contentScale = ContentScale.Crop, modifier = Modifier.size(140.dp))
+                got.isSuccess -> Image(
+                    got.getOrThrow().second, null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(140.dp).clickable(onClickLabel = stringResource(R.string.open_host, name), role = Role.Image) { viewing = true },
+                )
                 // As iOS: the name, marked, the reason left to the retry the next showing makes.
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
                     Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error)
-                    Text(a.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                 }
             }
         }
     }
+    if (viewing && got?.isSuccess == true) ImageViewer(got.getOrThrow().first) { viewing = false }
 }
-

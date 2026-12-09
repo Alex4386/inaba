@@ -1,0 +1,95 @@
+package me.alex4386.inaba.yoke.thread
+
+import inaba.v1.Embed.AttachmentProblem
+import inaba.v1.Host
+
+/**
+ * What the composer checks before anything leaves the device: ComposerInput in InabaKit's ThreadText.swift
+ * (web/src/lib/composer-input.ts).
+ */
+object ComposerInput {
+    // The host's caps on a message's files, and its rule for them, written again from internal/rules/attachments.go
+    // (MaxAttachments…, AttachmentProblem): the Swift asks libinaba (inaba_attachment_limits, inaba_attachment_problem),
+    // which cmd/libinaba/jni.go does not hand to Android.
+    // shortcut: a copy that must follow the Go by hand, until libinaba's JNI has the two routines; then call those.
+    const val MAX_ATTACHMENTS = 20
+    const val MAX_IMAGE_BYTES = 5 shl 20
+    const val MAX_FILE_BYTES = 10 shl 20
+    const val MAX_TOTAL_BYTES = 20 shl 20
+
+    /** Why a file cannot join the attachments already held (their count and bytes), or null when it can. */
+    fun problem(size: Long, mimeType: String, heldCount: Int, heldBytes: Long): AttachmentProblem? {
+        val image = mimeType.startsWith("image/")
+        return when {
+            size <= 0 -> AttachmentProblem.ATTACHMENT_PROBLEM_EMPTY
+            heldCount >= MAX_ATTACHMENTS -> AttachmentProblem.ATTACHMENT_PROBLEM_TOO_MANY
+            image && size > MAX_IMAGE_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_IMAGE_TOO_LARGE
+            !image && size > MAX_FILE_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_FILE_TOO_LARGE
+            heldBytes + size > MAX_TOTAL_BYTES -> AttachmentProblem.ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE
+            else -> null
+        }
+    }
+
+    /** The bytes attachments held take toward the total; an uploaded file the host wrote out keeps its size, not its data. */
+    fun bytes(held: List<Host.Attachment>): Long = held.sumOf { it.data.size() + it.size }
+
+    /** inaba's own slash commands, handled by the thread view instead of the agent. */
+    // shortcut: the Swift's "side" is not among them, as Android has no side chat yet; it joins with that.
+    val builtins = listOf("clear", "model", "compact")
+
+    /** Commands that need no text after them run as soon as they are picked. */
+    val runsAtOnce = setOf("clear", "model", "compact")
+
+    /** The built-in command a message is, with the text after it; null for an ordinary prompt. */
+    fun builtin(message: String): Pair<String, String>? {
+        val text = message.trim()
+        if (!text.startsWith("/")) return null
+        val end = text.indexOfFirst { it.isWhitespace() }.let { if (it < 0) text.length else it }
+        val name = text.substring(1, end)
+        return if (name in builtins) name to text.substring(end).trim() else null
+    }
+
+    sealed interface Trigger {
+        data class Command(val query: String) : Trigger
+
+        /** start is where the @ is. */
+        data class File(val query: String, val start: Int) : Trigger
+
+        /** The text with what was picked in the token's place. */
+        fun insert(text: String, picked: String): String = when (this) {
+            is Command -> picked
+            is File -> text.substring(0, start) + picked
+        }
+    }
+
+    /**
+     * The token being typed at the end that asks for suggestions: "/name" at the start, or "@path" after a space.
+     * Read at the end of the text, not at the caret, as the Swift does.
+     */
+    fun trigger(text: String): Trigger? {
+        if (text.startsWith("/") && text.none { it.isWhitespace() }) return Trigger.Command(text.drop(1))
+        val at = text.lastIndexOf('@')
+        if (at < 0) return null
+        val query = text.substring(at + 1)
+        if (query.any { it.isWhitespace() }) return null
+        if (at != 0 && !text[at - 1].isWhitespace()) return null
+        return Trigger.File(query, at)
+    }
+
+    /** The files a message names with @path, each once, as attachments the agent reads by path. */
+    fun mentions(message: String): List<Host.Attachment> = message.split(Regex("\\s+"))
+        .filter { it.startsWith("@") && it.length > 1 && !it.drop(1).contains("@") }
+        .map { it.drop(1) }.distinct()
+        .map { Host.Attachment.newBuilder().setName(it).setPath(it).build() }
+
+    /**
+     * The commands "/query" lists: inaba's own, then the agent's, those starting with what was typed first
+     * (Composer.suggestions in Composer.swift). Ours win a name clash with the agent's.
+     */
+    fun commands(query: String, agents: List<Host.Command>): Pair<List<String>, List<Host.Command>> {
+        val q = query.lowercase()
+        // sortedByDescending is stable, so the order given is kept among those that start alike.
+        return builtins.filter { it.contains(q) }.sortedByDescending { it.startsWith(q) } to
+            agents.filter { it.name.lowercase().contains(q) && it.name !in builtins }.sortedByDescending { it.name.lowercase().startsWith(q) }
+    }
+}

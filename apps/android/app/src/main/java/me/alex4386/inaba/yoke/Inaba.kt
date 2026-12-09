@@ -7,6 +7,7 @@ import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
 import inaba.v1.BrowserServiceClient
+import inaba.v1.FileServiceClient
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.InstructionServiceClient
@@ -58,6 +59,7 @@ class Inaba(val server: String, token: String?) {
     fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
     fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))
     fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
+    fun files(hostId: String) = FileServiceClient(client("$server/hosts/$hostId"))
     fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
