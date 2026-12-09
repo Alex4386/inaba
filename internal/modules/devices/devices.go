@@ -74,6 +74,8 @@ type service struct {
 	// starting is closed once the hub being brought up is ready or has failed; nil when none is.
 	starting chan struct{}
 	stopped  bool
+	// sdkChanged hands the supervisor the next start's channel when rescan took its hub out of service.
+	sdkChanged chan chan struct{}
 	// supervising is done once the hub's supervisor has stopped it.
 	supervising sync.WaitGroup
 
@@ -131,7 +133,7 @@ func newService(threads module.Threads, events module.Events, dataDir module.Dat
 		}
 	}
 	life, end := context.WithCancel(context.Background())
-	return &service{threads: threads, events: events, db: store.DB, dir: dir, node: node, life: life, end: end, settings: settings, state: &inabav1.DeviceState{}, changed: make(chan struct{})}, nil
+	return &service{threads: threads, events: events, db: store.DB, dir: dir, node: node, life: life, end: end, settings: settings, state: &inabav1.DeviceState{}, changed: make(chan struct{}), sdkChanged: make(chan chan struct{}, 1)}, nil
 }
 
 // start only listens for deleted threads and agents: the hub is installed and started when
@@ -288,18 +290,44 @@ func (s *service) supervise(started chan struct{}) {
 		}
 		h.sdk = root
 		settle(h, inabav1.DeviceHubStatus_DEVICE_HUB_STATUS_READY, "")
+		var next chan struct{}
 		select {
 		case <-s.life.Done():
 			h.stop()
+			// A start rescan handed over is ended too, so no one waits on it: stopped is set, so no more come.
+			s.mu.Lock()
+			select {
+			case next = <-s.sdkChanged:
+				close(next)
+				s.starting = nil
+			default:
+			}
+			s.mu.Unlock()
 			s.setStatus(inabav1.DeviceHubStatus_DEVICE_HUB_STATUS_UNSPECIFIED, "")
 			return
 		case <-h.exited:
+		case next = <-s.sdkChanged:
+			h.stop()
 		}
-		delay := b.after(time.Since(h.started))
-		slog.Warn("the device hub exited; restarting it", "delay", delay)
+		if next != nil {
+			// Started again at once, with the SDK found now; callers wait on next, as for the first start.
+			started = next
+			b = backoff{}
+			continue
+		}
 		// Callers wait for the restart, as for the first start.
 		s.mu.Lock()
 		s.hub = nil
+		// rescan may have taken the hub out of service, under s.mu, after it ended: make that start, at once.
+		select {
+		case next = <-s.sdkChanged:
+			s.mu.Unlock()
+			started, b = next, backoff{}
+			continue
+		default:
+		}
+		delay := b.after(time.Since(h.started))
+		slog.Warn("the device hub exited; restarting it", "delay", delay)
 		started = make(chan struct{})
 		s.starting = started
 		s.update(func(st *inabav1.DeviceState) {
@@ -331,8 +359,34 @@ func (s *service) find(id string) *inabav1.Device {
 	return nil
 }
 
+// rescan starts the hub again when the Android SDK it would find now is not the one it was started
+// with: one installed, or set in the settings, after it started. A hub started without one lists
+// no Android devices at all. The caller holds s.mu.
+func (s *service) rescan() {
+	if s.stopped || s.hub == nil || androidSDK(s.settings.GetAndroidSdkPath()) == s.hub.sdk {
+		return
+	}
+	// agent-device's daemon has the SDK it started with too: the next device command starts it again.
+	// Apart, as stopDaemon takes agentMu, which daemon holds while it takes s.mu.
+	s.stopping.Add(1)
+	go func() {
+		defer s.stopping.Done()
+		s.stopDaemon()
+	}()
+	next := make(chan struct{})
+	s.hub, s.starting = nil, next
+	s.update(func(st *inabav1.DeviceState) {
+		st.Status, st.Detail = inabav1.DeviceHubStatus_DEVICE_HUB_STATUS_STARTING, "The Android SDK changed; starting the device hub again"
+	})
+	// Never full: the hub stays out of service, so rescan does nothing, until the supervisor takes this.
+	s.sdkChanged <- next
+}
+
 // list lists the host's devices afresh from the hub, starting it if need be.
 func (s *service) list(ctx context.Context, retry bool) (*inabav1.DeviceState, error) {
+	s.mu.Lock()
+	s.rescan()
+	s.mu.Unlock()
 	c, err := s.ready(ctx, true, retry)
 	if err != nil {
 		return nil, err

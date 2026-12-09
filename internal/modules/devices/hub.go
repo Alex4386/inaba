@@ -76,8 +76,9 @@ func (b *backoff) after(uptime time.Duration) time.Duration {
 }
 
 // androidSDK is the Android SDK's folder: the one set, else the first that holds adb or the
-// emulator among ANDROID_HOME, ANDROID_SDK_ROOT, the usual places, and where adb on the PATH
-// lives; empty when there is none.
+// emulator among ANDROID_HOME, ANDROID_SDK_ROOT, the usual places, and the folders above the
+// SDK's tools on the PATH (Homebrew's android-commandlinetools puts sdkmanager there, not adb);
+// empty when there is none.
 func androidSDK(set string) string {
 	if set != "" {
 		return set
@@ -99,11 +100,19 @@ func androidSDK(set string) string {
 	if local := os.Getenv("LOCALAPPDATA"); local != "" {
 		candidates = append(candidates, filepath.Join(local, "Android", "Sdk"))
 	}
-	if adb, err := exec.LookPath("adb"); err == nil {
-		if real, err := filepath.EvalSymlinks(adb); err == nil {
-			adb = real
+	// platform-tools/adb and emulator/emulator are a folder under the SDK, cmdline-tools/latest/bin/sdkmanager three.
+	for _, tool := range []string{"adb", "emulator", "sdkmanager", "avdmanager"} {
+		p, err := exec.LookPath(tool)
+		if err != nil {
+			continue
 		}
-		candidates = append(candidates, filepath.Dir(filepath.Dir(adb)))
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			p = real
+		}
+		for range 4 {
+			p = filepath.Dir(p)
+			candidates = append(candidates, p)
+		}
 	}
 	for _, root := range candidates {
 		if root = strings.TrimSpace(root); root != "" && has(root) {

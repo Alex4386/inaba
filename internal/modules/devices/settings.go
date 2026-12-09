@@ -63,5 +63,6 @@ func (s *service) SaveDevicesSettings(ctx context.Context, req *inabav1.DevicesS
 		}()
 	}
 	s.settings = set
+	s.rescan()
 	return proto.Clone(set).(*inabav1.DevicesSettings), nil
 }

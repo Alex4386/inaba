@@ -324,6 +324,7 @@ func TestWatchingListsTheDevices(t *testing.T) {
 		_, _ = w.Write([]byte(`{"simulators":[],"emulators":[{"id":"emulator-5554","name":"Pixel","platform":"android","booted":true}],"errors":[]}`))
 	}))
 	defer srv.Close()
+	noSDK(t)
 	s := &service{life: context.Background(), hub: &hub{origin: srv.URL, token: "tok"}, state: &inabav1.DeviceState{}, changed: make(chan struct{})}
 	server := connect.NewServer()
 	inabav1connect.RegisterDevicesServiceHandler(server, s)
