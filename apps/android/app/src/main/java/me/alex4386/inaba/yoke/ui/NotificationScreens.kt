@@ -94,7 +94,7 @@ private suspend fun attempt(told: (String) -> Unit, call: suspend () -> Unit) {
 
 /** A question before something is taken away: its name, what follows, and the word that does it, in the error color. */
 @Composable
-private fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

@@ -219,8 +219,10 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("new/{host}", optional = "project") { hostId, vm, to, entry -> NewThreadScreen(app, signedIn, vm, hostId, entry.arguments?.getString("project"), to) }
         host("projectsettings/{host}/{project}") { _, vm, to, entry -> ProjectSettingsScreen(app.store, signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
         host("addproject/{host}") { _, vm, to, _ -> AddProjectScreen(signedIn, vm, to) }
-        // TODO(android-parity): not built; a line of docs/ai/android-parity.md.
-        host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
+        // At Software Update when "page" says so, as the update alert opens it.
+        host("hostsettings/{host}", optional = "page") { _, vm, to, entry -> HostSettingsScreen(signedIn, vm, entry.arguments?.getString("page"), to) }
+        // TODO(android-parity): not built; each a line of docs/ai/android-parity.md. A part that is built takes its route out of the list.
+        for ((part, title) in HOST_SETTINGS_PARTS) host("hostsettings/{host}/$part") { _, _, to, _ -> NotBuiltScreen(stringResource(title), to::back) }
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->
             val threadId = entry.arguments?.getString("thread") ?: return@host
             // A box, so the thread's changes lie over its conversation.

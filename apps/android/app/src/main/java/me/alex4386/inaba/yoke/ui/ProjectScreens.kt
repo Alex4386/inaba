@@ -306,7 +306,7 @@ internal fun AddProjectScreen(inaba: Inaba, workspace: HostWorkspace, to: HostRo
 // A project's settings
 
 /** At most this much of a picture, as the data: URL the host keeps (ProjectSettingsView.usePhoto). */
-private const val MAX_ICON = 256 shl 10
+internal const val MAX_ICON = 256 shl 10
 
 /**
  * A picked picture, made a square PNG of side pixels, filled from its middle, as the data: URL the host keeps

@@ -98,6 +98,17 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
     }
     fun hostSettings() = nav.navigate("hostsettings/$hostId")
 
+    /** Host settings at Software Update, as the update alert opens them. */
+    fun softwareUpdate() = nav.navigate("hostsettings/$hostId?page=update")
+
+    /** A part of host settings on a screen of its own: one of HOST_SETTINGS_PARTS. */
+    fun hostSetting(part: String) = nav.navigate("hostsettings/$hostId/$part")
+
+    /** The host is gone: back to the list of them. */
+    fun hosts() {
+        nav.popBackStack("hosts", inclusive = false)
+    }
+
     /** One of the host's own terminals, full screen. */
     fun terminal(id: String) = nav.navigate("hostterminal/$hostId/${Uri.encode(id)}")
 }

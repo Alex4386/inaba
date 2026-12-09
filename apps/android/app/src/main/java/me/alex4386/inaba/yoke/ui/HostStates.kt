@@ -209,46 +209,22 @@ internal fun ProblemBanner(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * A newer build of inaba for a host the account may update: Ignore, remembered for the account on the host, or Update.
- * Update asks as host settings' Software Update does on iOS, then updates here, as this app has no host settings to open
- * at it yet (ThreadsList.swift's alert, HostUpdateSection's confirmation and notice).
+ * A newer build of inaba for a host the account may update: Ignore, remembered for the account on the host, or Update,
+ * which opens host settings at Software Update (ThreadsList.swift's alert).
  */
 @Composable
-internal fun UpdateDialogs(workspace: HostWorkspace) {
-    val name = workspace.host?.name.orEmpty()
-    val update = workspace.update
-    var confirming by remember(update?.latest) { mutableStateOf(false) }
-    if (update != null && !confirming) {
-        AlertDialog(
-            onDismissRequest = { workspace.update = null },
-            title = { Text(stringResource(R.string.update_available)) },
-            text = { Text(stringResource(R.string.update_to, name, update.latest)) },
-            confirmButton = { TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.update)) } },
-            dismissButton = { TextButton(onClick = workspace::ignoreUpdate) { Text(stringResource(R.string.ignore)) } },
-        )
-    }
-    if (update != null && confirming) {
-        val busy = workspace.upgrading
-        AlertDialog(
-            // Not while it updates: what it did is said when it ends.
-            onDismissRequest = { if (!busy) workspace.update = null },
-            title = { Text(stringResource(R.string.update_confirm, name)) },
-            text = { Text(stringResource(R.string.update_confirm_detail)) },
-            confirmButton = {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-                } else {
-                    TextButton(onClick = { workspace.upgrade(update) }) { Text(stringResource(R.string.update), color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { workspace.update = null }, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-    workspace.upgraded?.let { r ->
-        AlertDialog(
-            onDismissRequest = { workspace.upgraded = null },
-            text = { Text(if (r.updated) stringResource(R.string.updated_restarting, name, r.to) else stringResource(R.string.runs_newest, name)) },
-            confirmButton = { TextButton(onClick = { workspace.upgraded = null }) { Text(stringResource(R.string.ok)) } },
-        )
-    }
+internal fun UpdateDialogs(workspace: HostWorkspace, to: HostRoutes) {
+    val update = workspace.update ?: return
+    AlertDialog(
+        onDismissRequest = { workspace.update = null },
+        title = { Text(stringResource(R.string.update_available)) },
+        text = { Text(stringResource(R.string.update_to, workspace.host?.name.orEmpty(), update.latest)) },
+        confirmButton = {
+            TextButton(onClick = {
+                workspace.update = null
+                to.softwareUpdate()
+            }) { Text(stringResource(R.string.update)) }
+        },
+        dismissButton = { TextButton(onClick = workspace::ignoreUpdate) { Text(stringResource(R.string.ignore)) } },
+    )
 }

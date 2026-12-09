@@ -16,6 +16,7 @@ import inaba.v1.FileServiceClient
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.HostTerminalServiceClient
+import inaba.v1.HousekeepingServiceClient
 import inaba.v1.InstructionServiceClient
 import inaba.v1.McpServiceClient
 import inaba.v1.ModuleServiceClient
@@ -118,6 +119,7 @@ class Inaba(
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
     fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
     fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
+    fun housekeeping(hostId: String) = HousekeepingServiceClient(client("$server/hosts/$hostId"))
     fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
     fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))
     fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))

@@ -134,10 +134,6 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     /** What the host's automatic update check found, while it is to be told. */
     var update by mutableStateOf<Host.UpdateCheck?>(null)
 
-    /** The update under way, and what it did, said once. */
-    var upgrading by mutableStateOf(false)
-        private set
-    var upgraded by mutableStateOf<Host.UpgradeHostResponse?>(null)
     private var updateAsked = 0L
 
     /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
@@ -183,9 +179,21 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         if (error != null || host?.online == false) refreshHost()
     }
 
-    private suspend fun refreshHost() {
-        runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow() }
-            .onSuccess { r -> r.hostsList.find { it.id == hostId }?.let { host = it } }
+    /** The host as the server lists it now; why not, when it could not be asked. */
+    suspend fun refreshHost(): String? {
+        try {
+            inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.find { it.id == hostId }?.let { host = it }
+            return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Problem.describe(e)
+        }
+    }
+
+    /** The host as its settings just changed it. The answer is the host as anyone sees it; the account's own place on it stays (HostAboutView.update). */
+    fun hostChanged(updated: Server.Host) {
+        host = host?.toBuilder()?.setName(updated.name)?.setIcon(updated.icon)?.setImage(updated.image)?.setOwnerTakesSeats(updated.ownerTakesSeats)?.build()
     }
 
     /** Messages that say what was typed; null when the host could not be asked, so what was found before stays. */
@@ -356,25 +364,9 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         viewModelScope.launch { runCatching { inaba.system(hostId).ignoreUpdate(Host.IgnoreUpdateRequest.newBuilder().setVersion(version).build()) } }
     }
 
-    /**
-     * Replaces the host's inaba with the newest build of the channel the check was of, and restarts onto it: host
-     * settings' Update Now on iOS (HostUpdateSection.upgrade). Nightly builds are not checked, so gh is never needed here.
-     */
-    fun upgrade(u: Host.UpdateCheck) {
-        if (upgrading) return
-        upgrading = true
-        viewModelScope.launch {
-            try {
-                upgraded = inaba.system(hostId).upgradeHost(Host.UpgradeHostRequest.newBuilder().setChannel(u.channel).build()).getOrThrow()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                problem = Problem.describe(e)
-            } finally {
-                upgrading = false
-                update = null
-            }
-        }
+    /** Host settings closed: the host is asked again right away, as an update made there, or not, changes what there is to tell. */
+    fun askUpdateAgain() {
+        updateAsked = 0
     }
 
     /** Runs a change, says why it failed in the list's dialog, and reads the lists again either way. */

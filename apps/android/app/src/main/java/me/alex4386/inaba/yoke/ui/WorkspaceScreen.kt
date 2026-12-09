@@ -130,7 +130,7 @@ private const val READ_EVERY = 3_000L
 private const val BEAT_EVERY = 10_000L
 
 /** How often the hosts are read again while the app is in front, as yoke's on iOS are. */
-private const val HOSTS_EVERY = 5_000L
+internal const val HOSTS_EVERY = 5_000L
 
 /**
  * The server's hosts, those online first, read again every few seconds while the app is in front; a row held down or
@@ -247,14 +247,14 @@ private fun HostRow(host: Server.Host, onOpen: () -> Unit, onSettings: () -> Uni
 
 /** A host at a glance: its picture, the icon it was given, or a mark for the system it last connected from (HostIcon.swift). */
 @Composable
-private fun HostIcon(host: Server.Host) {
-    Box(Modifier.size(40.dp)) {
+internal fun HostIcon(host: Server.Host, size: Dp = 40.dp) {
+    Box(Modifier.size(size)) {
         val picture = remember(host.image) { picture(host.image) }
         if (picture != null) {
             Image(picture, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
         } else {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(hostSymbol(host), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Icon(hostSymbol(host), null, Modifier.size(size * 0.55f), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
         // Whether it is online, in words in the row under its name too.
@@ -265,20 +265,24 @@ private fun HostIcon(host: Server.Host) {
     }
 }
 
-/** The icons a host can be given, by the name the server keeps; else one for its system. */
-private fun hostSymbol(host: Server.Host): ImageVector = when (host.icon) {
-    "server" -> Icons.Outlined.Dns
-    "laptop" -> Icons.Outlined.Laptop
-    "desktop" -> Icons.Outlined.DesktopWindows
-    "cloud" -> Icons.Outlined.Cloud
-    "board" -> Icons.Outlined.Memory
-    "storage" -> Icons.Outlined.Storage
-    else -> when (host.os) {
-        "darwin" -> Icons.Outlined.LaptopMac
-        "windows", "" -> Icons.Outlined.DesktopWindows
-        else -> Icons.Outlined.Dns
-    }
+/** The icons a host can be given, by the name the server keeps, and what each is called (HostIcon.icons). */
+internal val HOST_ICONS: List<Triple<String, ImageVector, Int>> = listOf(
+    Triple("server", Icons.Outlined.Dns, R.string.server),
+    Triple("laptop", Icons.Outlined.Laptop, R.string.icon_laptop),
+    Triple("desktop", Icons.Outlined.DesktopWindows, R.string.icon_desktop),
+    Triple("cloud", Icons.Outlined.Cloud, R.string.icon_cloud),
+    Triple("board", Icons.Outlined.Memory, R.string.icon_board),
+    Triple("storage", Icons.Outlined.Storage, R.string.icon_storage),
+)
+
+/** The mark for the system a host last connected from (HostIcon.systemSymbol). */
+internal fun systemSymbol(os: String): ImageVector = when (os) {
+    "darwin" -> Icons.Outlined.LaptopMac
+    "windows", "" -> Icons.Outlined.DesktopWindows
+    else -> Icons.Outlined.Dns
 }
+
+private fun hostSymbol(host: Server.Host): ImageVector = HOST_ICONS.find { it.first == host.icon }?.second ?: systemSymbol(host.os)
 
 /** The picture a base64 data: URL holds (a host's, a project's); null for anything else. */
 internal fun picture(url: String): ImageBitmap? {
@@ -444,7 +448,7 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         }
     }
     WorkspaceDialogs(vm)
-    UpdateDialogs(vm)
+    UpdateDialogs(vm, to)
     HostTerminalDialogs(terminals, renamingTerminal, { renamingTerminal = it }, closingTerminal, { closingTerminal = it })
 }
 
