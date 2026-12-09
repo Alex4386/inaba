@@ -38,6 +38,15 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="me.alex4386.inaba" android:host="auth-callback" />
             </intent-filter>
+            <!-- The web UI's addresses in the app's own scheme: a host, a project, a thread (as notifications open),
+                 a machine's code to approve (ui/device?code=) and an invite (ui/invite/{token}). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="me.alex4386.inaba" android:host="hosts" />
+                <data android:scheme="me.alex4386.inaba" android:host="ui" />
+            </intent-filter>
         </activity>
 
         <service

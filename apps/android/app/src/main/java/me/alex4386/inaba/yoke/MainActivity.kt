@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.thread.link
 import me.alex4386.inaba.yoke.ui.YokeTheme
 import me.alex4386.inaba.yoke.ui.YokeUI
 
@@ -15,14 +16,22 @@ class MainActivity : ComponentActivity() {
     /** What went wrong finishing a sign-in, for the sign-in screen to say. */
     val signInProblem = MutableStateFlow<String?>(null)
 
-    /** A thread to open, as host and thread ids, from a notification: YokeUI takes it. */
-    val openThread = MutableStateFlow<Pair<String, String>?>(null)
+    /**
+     * An address opened in the app that leads somewhere in it, a notification's thread among them: YokeUI takes it
+     * once signed in, so one that comes while signed out waits here for the sign-in, over the activity being made again.
+     */
+    val opened = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { YokeTheme { YokeUI(application as YokeApp, this) } }
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) handle(intent) else opened.value = savedInstanceState.getString("opened")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("opened", opened.value)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -42,8 +51,9 @@ class MainActivity : ComponentActivity() {
                     signInProblem.value = e.message ?: e.toString()
                 }
             }
-            // me.alex4386.inaba://hosts/{host}/threads/{thread}, from a notification.
-            "hosts" -> uri.pathSegments.takeIf { it.size == 3 && it[1] == "threads" }?.let { openThread.value = it[0] to it[2] }
+            // A web UI address in yoke's scheme: me.alex4386.inaba://hosts/{host}/threads/{thread} from a notification,
+            // …://ui/device?code=… and …://ui/invite/{token} as well.
+            else -> uri.toString().takeIf { link(it) != null }?.let { opened.value = it }
         }
     }
 }

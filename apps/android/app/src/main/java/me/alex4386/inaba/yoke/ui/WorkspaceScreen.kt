@@ -381,9 +381,9 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                         val again = @Composable { Button(onClick = { scope.launch { vm.refresh() } }) { Text(stringResource(R.string.try_again)) } }
                         when {
                             // The hosts could not be read either: it is the server that is out of reach.
-                            host == null -> Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem, again)
-                            host.online -> Unavailable(Icons.Outlined.Warning, stringResource(R.string.cant_reach, host.name), problem, again)
-                            else -> Unavailable(Icons.Outlined.Bedtime, stringResource(R.string.host_offline, host.name), stringResource(R.string.host_offline_detail), again)
+                            host == null -> Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem, action = again)
+                            host.online -> Unavailable(Icons.Outlined.Warning, stringResource(R.string.cant_reach, host.name), problem, action = again)
+                            else -> Unavailable(Icons.Outlined.Bedtime, stringResource(R.string.host_offline, host.name), stringResource(R.string.host_offline_detail), action = again)
                         }
                     }
                 }

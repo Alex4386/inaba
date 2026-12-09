@@ -78,6 +78,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.alex4386.inaba.yoke.thread.HostWorkspace
+import me.alex4386.inaba.yoke.thread.Link
+import me.alex4386.inaba.yoke.thread.link
 import me.alex4386.inaba.yoke.thread.TerminalTheme
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.navArgument
@@ -115,12 +117,32 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
     val nav = rememberNavController()
     // One per window, as iOS keeps one per scene: the driver seat is this window's.
     val clientId = rememberSaveable { UUID.randomUUID().toString() }
-    // A thread from a notification.
-    val opening by activity.openThread.collectAsState()
+    // A host just added or linked to: its threads, over the list of hosts and nothing else.
+    val openHost = { host: String ->
+        nav.popBackStack("hosts", inclusive = false)
+        nav.navigate("threads/${Uri.encode(host)}")
+    }
+    // An address opened in the app, a notification's thread among them (RootView's onOpenURL).
+    val opening by activity.opened.collectAsState()
     LaunchedEffect(opening) {
-        opening?.let { (host, thread) ->
-            activity.openThread.value = null
-            nav.navigate("thread/${Uri.encode(host)}/${Uri.encode(thread)}")
+        val address = opening ?: return@LaunchedEffect
+        activity.opened.value = null
+        when (val link = link(address)) {
+            null -> {}
+            is Link.Approve -> nav.navigate("addhost/code?code=${Uri.encode(link.code)}")
+            is Link.Join -> nav.navigate("addhost/invite?token=${Uri.encode(link.token)}")
+            is Link.Place -> {
+                val host = Uri.encode(link.host)
+                when {
+                    // As a notification's does: the thread alone, with the hosts under it.
+                    link.thread != null -> nav.navigate("thread/$host/${Uri.encode(link.thread)}")
+                    else -> {
+                        openHost(link.host)
+                        // A project's threads, or a new thread in it, over its host.
+                        if (link.project != null) HostRoutes(nav, link.host).run { if (link.projectThreads) projects(link.project) else newThread(link.project) }
+                    }
+                }
+            }
         }
     }
     NavHost(nav, startDestination = "hosts") {
@@ -134,10 +156,13 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             AddHostScreen(signedIn.server, onBack = { nav.popBackStack() }, onManual = { nav.navigate("addhost/manual") }, onInvite = { nav.navigate("addhost/invite") })
         }
         composable("addhost/manual") { ManualSetupScreen(signedIn.server, onBack = { nav.popBackStack() }, onCode = { nav.navigate("addhost/code") }) }
-        // TODO(android-parity): not built; approving a machine by its code and joining with an invite, each opening the
-        // host it adds (ApproveMachineView, AcceptInviteView), are lines of docs/ai/android-parity.md.
-        composable("addhost/code") { NotBuiltScreen(stringResource(R.string.enter_the_code)) { nav.popBackStack() } }
-        composable("addhost/invite") { NotBuiltScreen(stringResource(R.string.join_with_invite)) { nav.popBackStack() } }
+        // With a code or a token, from a link opened in the app; without, from Add a Host, to type one.
+        composable("addhost/code?code={code}", arguments = listOf(navArgument("code") { type = NavType.StringType; defaultValue = "" })) { entry ->
+            ApproveMachineScreen(signedIn, entry.arguments?.getString("code").orEmpty(), onBack = { nav.popBackStack() }, onOpen = openHost)
+        }
+        composable("addhost/invite?token={token}", arguments = listOf(navArgument("token") { type = NavType.StringType; defaultValue = "" })) { entry ->
+            AcceptInviteScreen(signedIn, entry.arguments?.getString("token").orEmpty(), onBack = { nav.popBackStack() }, onJoined = openHost)
+        }
         // A host's screens share its workspace, kept by the host's own screen under them, so each opens on what is
         // already read, and a thread of the list is there on the way back, with its marks.
         fun host(route: String, optional: String? = null, screen: @Composable (hostId: String, vm: HostWorkspace, to: HostRoutes, entry: NavBackStackEntry) -> Unit) = composable(

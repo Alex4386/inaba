@@ -262,9 +262,12 @@ internal fun LazyListScope.filtered(filter: String, onFilter: (String) -> Unit, 
 
 /** What a screen says in place of what it has none of: a symbol, what is the matter, and what to do about it (ContentUnavailableView). */
 @Composable
-internal fun Unavailable(icon: ImageVector, title: String, detail: String? = null, action: (@Composable () -> Unit)? = null) {
+internal fun Unavailable(
+    icon: ImageVector, title: String, detail: String? = null, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    action: (@Composable () -> Unit)? = null,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(icon, null, Modifier.size(48.dp), tint = tint)
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
