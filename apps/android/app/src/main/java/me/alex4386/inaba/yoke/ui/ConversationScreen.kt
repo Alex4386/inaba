@@ -161,6 +161,8 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var changes by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     // The Git panel, over the conversation as the changes are, and under them when it leads there.
     var git by rememberSaveable { mutableStateOf(false) }
+    // The Files panel, over the conversation as they are.
+    var files by rememberSaveable { mutableStateOf(false) }
     val closeFind = {
         finding = false
         vm.find("")
@@ -181,9 +183,9 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     }
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
-        modifier = if (changes != null || git) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (changes != null || git || files) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
-            if (finding) FindBar(vm, closeFind) else TopAppBar(
+            if (finding) FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind) else TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (thread?.isWorking == true) {
@@ -209,7 +211,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                     if (steady != null && steady.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
                     }
-                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onSettings = { settings = true })
+                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onFiles = if (vm.filesModule) ({ files = true }) else null, onSettings = { settings = true })
                 },
             )
         },
@@ -248,44 +250,48 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     if (info && steady != null) ThreadInfoSheet(vm, steady, onChanges = { info = false; changes = "" to "" }) { info = false }
     if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
+    if (files) FilesScreen(app, vm) { files = false }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
 }
 
 /**
- * Find in Conversation, in the top bar's place: the text looked for, which match of how many, and the way to the one
- * before and after (ConversationScreen.swift's FindField and its toolbar group).
+ * Find, in the top bar's place: the text looked for, which match of how many, and the way to the one before and
+ * after. Find in Conversation (ConversationScreen.swift's FindField and its toolbar group) and an open file's Find.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FindBar(vm: Conversation, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val total = vm.findHits.sumOf { it.second }
-    val at = if (total == 0) 0 else minOf(vm.findIndex, total - 1) + 1
+internal fun FindBar(query: String, onQuery: (String) -> Unit, placeholder: String, index: Int, total: Int, onStep: (Int) -> Unit, onClose: () -> Unit) {
+    val at = if (total == 0) 0 else minOf(index, total - 1) + 1
     TopAppBar(
-        title = {
-            TextField(
-                value = vm.findQuery, onValueChange = vm::find, singleLine = true,
-                placeholder = { Text(stringResource(R.string.find_in_conversation), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                textStyle = MaterialTheme.typography.bodyLarge,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { vm.findStep(1) }),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-        },
+        title = { BarField(query, onQuery, placeholder) { onStep(1) } },
         subtitle = {},
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
             val said = stringResource(R.string.match_of, at, total)
             Text("$at/$total", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = said })
-            IconButton(onClick = { vm.findStep(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.previous_match)) }
-            IconButton(onClick = { vm.findStep(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.next_match)) }
+            IconButton(onClick = { onStep(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.previous_match)) }
+            IconButton(onClick = { onStep(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.next_match)) }
         },
+    )
+}
+
+/** What is looked for, typed in a top bar's title: the keyboard comes up for it, and its Search key does onSearch. */
+@Composable
+internal fun BarField(query: String, onQuery: (String) -> Unit, placeholder: String, onSearch: () -> Unit = {}) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TextField(
+        value = query, onValueChange = onQuery, singleLine = true,
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
 }
 
@@ -365,7 +371,7 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
 @Composable
 private fun MoreMenu(
     workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes,
-    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onSettings: () -> Unit,
+    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onFiles: (() -> Unit)?, onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // Opens at its first page each time.
@@ -377,7 +383,7 @@ private fun MoreMenu(
                 workspace, steady, unread = false, page = page, onPage = { page = it }, onDismiss = { open = false },
                 onOpen = to::thread, onNewThread = { to.newThread(it) },
                 onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
-                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onSettings = onSettings,
+                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onFiles = onFiles, onSettings = onSettings,
             )
         }
     }

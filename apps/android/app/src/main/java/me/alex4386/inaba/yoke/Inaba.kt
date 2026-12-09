@@ -18,9 +18,11 @@ import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
 import inaba.v1.SystemServiceClient
 import inaba.v1.ThreadServiceClient
+import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -50,6 +52,19 @@ class Inaba(val server: String, token: String?) {
     /** What the server serves at a path under its own address, such as a person's picture (/v1/avatars/{id}?v=…); null when it could not be had. */
     suspend fun bytes(path: String): ByteArray? = withContext(Dispatchers.IO) {
         runCatching { http.newCall(Request.Builder().url(server + path).build()).execute().use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull()
+    }
+
+    /**
+     * A file of a thread's folder as it is, written to a file here: the files module's raw route, which sends the whole
+     * of it where ReadFile stops at 1 MiB. The host's own words when it refuses.
+     */
+    suspend fun download(hostId: String, threadId: String, path: String, to: File) = withContext(Dispatchers.IO) {
+        val url = "$server/v1/hosts/$hostId/threads/$threadId/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
+        http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            check(r.isSuccessful) { r.body.string().trim().ifEmpty { "HTTP ${r.code}" } }
+            to.parentFile?.mkdirs()
+            to.outputStream().use { r.body.byteStream().copyTo(it) }
+        }
     }
 
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))

@@ -107,7 +107,7 @@ import me.alex4386.inaba.yoke.thread.Reading
 // and NewThreadView.swift.
 
 /** The authority of the app's FileProvider (AndroidManifest.xml), which lends other apps the files under cache/shared. */
-private val Context.fileAuthority get() = "$packageName.files"
+internal val Context.fileAuthority get() = "$packageName.files"
 
 /**
  * An image's bytes as a bitmap, turned the way it was taken: read at half the size again and again while its shorter side
@@ -361,39 +361,9 @@ internal fun ImageViewer(a: Host.Attachment, onDismiss: () -> Unit) {
         if (to != null) scope.launch(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(to)?.use { a.data.writeTo(it) } } }
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        var scale by remember { mutableFloatStateOf(1f) }
-        var offset by remember { mutableStateOf(Offset.Zero) }
-        var size by remember { mutableStateOf(IntSize.Zero) }
-        Box(Modifier.fillMaxSize().background(Color.Black).onSizeChanged { size = it }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val shown = image
-            if (shown == null) {
-                CircularProgressIndicator(color = Color.White)
-            } else {
-                Image(
-                    shown, name, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTapGestures(onDoubleTap = {
-                                scale = if (scale > 1f) 1f else 2.5f
-                                offset = Offset.Zero
-                            })
-                        }
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 8f)
-                                // Dragged no further than its edge.
-                                val (x, y) = size.width * (scale - 1) / 2 to size.height * (scale - 1) / 2
-                                offset = Offset((offset.x + pan.x).coerceIn(-x, x), (offset.y + pan.y).coerceIn(-y, y))
-                            }
-                        }
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offset.x
-                            translationY = offset.y
-                        },
-                )
-            }
+            if (shown == null) CircularProgressIndicator(color = Color.White) else ZoomableImage(shown, name, Modifier.fillMaxSize())
             Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White) }
                 Text(name, Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.titleMedium)
@@ -402,6 +372,39 @@ internal fun ImageViewer(a: Host.Attachment, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** An image fitted to its place: pinched or double-tapped to zoom, and dragged about no further than its edge. */
+@Composable
+internal fun ZoomableImage(image: ImageBitmap, name: String, modifier: Modifier = Modifier) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    Image(
+        image, name, contentScale = ContentScale.Fit,
+        modifier = modifier
+            .onSizeChanged { size = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onDoubleTap = {
+                    scale = if (scale > 1f) 1f else 2.5f
+                    offset = Offset.Zero
+                })
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(1f, 8f)
+                    // Dragged no further than its edge.
+                    val (x, y) = size.width * (scale - 1) / 2 to size.height * (scale - 1) / 2
+                    offset = Offset((offset.x + pan.x).coerceIn(-x, x), (offset.y + pan.y).coerceIn(-y, y))
+                }
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offset.x
+                translationY = offset.y
+            },
+    )
 }
 
 /** Hands an image to the system's share sheet, as a file the app lends for that. */

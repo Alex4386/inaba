@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,11 +97,14 @@ internal fun plain(text: String): AnnotatedString {
  * Custom Tab, as iOS opens them in Safari's view. Mermaid shows as code.
  */
 @Composable
-fun Markdown(text: String, modifier: Modifier = Modifier) {
+fun Markdown(text: String, modifier: Modifier = Modifier, onLink: ((String) -> Boolean)? = null) {
     val context = LocalContext.current
+    // A link the screen takes itself, as one to a file beside the file shown, opens no browser.
+    val taken by rememberUpdatedState(onLink)
     val links = remember(context) {
         object : UriHandler {
             override fun openUri(uri: String) {
+                if (taken?.invoke(uri) == true) return
                 runCatching { CustomTabsIntent.Builder().build().launchUrl(context, uri.toUri()) }
             }
         }
@@ -158,7 +162,7 @@ private fun Marked(content: String, node: org.intellij.markdown.ast.ASTNode, sty
 }
 
 /** GitHub's colours for code, light and dark, as the web's shiki and the iPhone app's highlight.js draw it. */
-private fun codeColor(kind: Highlight.Kind, dark: Boolean): Color = Color(
+internal fun codeColor(kind: Highlight.Kind, dark: Boolean): Color = Color(
     when (kind) {
         Highlight.Kind.Keyword -> if (dark) 0xFFFF7B72 else 0xFFD73A49
         Highlight.Kind.String -> if (dark) 0xFFA5D6FF else 0xFF032F62
@@ -170,9 +174,9 @@ private fun codeColor(kind: Highlight.Kind, dark: Boolean): Color = Color(
     },
 )
 
-/** Code coloured by its language; plain when the language is not known. */
-internal fun coloured(code: String, language: String?, dark: Boolean): AnnotatedString {
-    val spans = Highlight.spans(code, language.orEmpty()) ?: return AnnotatedString(code)
+/** Code coloured by its language; plain when the language is not known, or the code is longer than the limit. */
+internal fun coloured(code: String, language: String?, dark: Boolean, limit: Int = Highlight.LIMIT): AnnotatedString {
+    val spans = Highlight.spans(code, language.orEmpty(), limit) ?: return AnnotatedString(code)
     return buildAnnotatedString {
         append(code)
         spans.forEach { addStyle(SpanStyle(color = codeColor(it.kind, dark)), it.start, it.end) }

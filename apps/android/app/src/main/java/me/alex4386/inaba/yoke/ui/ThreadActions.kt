@@ -223,6 +223,8 @@ internal fun ThreadMenu(
     conversation: Conversation? = null,
     onInfo: (() -> Unit)? = null,
     onGit: (() -> Unit)? = null,
+    /** Given only while the host's files module is on. */
+    onFiles: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
 ) {
     val copy = rememberCopy()
@@ -249,6 +251,7 @@ internal fun ThreadMenu(
                 if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
                 // Only in a repository, as the header's badge.
                 if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
+                if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = then(onFiles))
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {

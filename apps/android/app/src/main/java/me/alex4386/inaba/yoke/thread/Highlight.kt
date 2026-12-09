@@ -16,8 +16,8 @@ object Highlight {
     const val LIMIT = 20_000
 
     /** The coloured stretches of the code, in order and apart; null for a language not known or code too long. */
-    fun spans(code: String, language: String): List<Span>? {
-        if (code.length > LIMIT) return null
+    fun spans(code: String, language: String, limit: Int = LIMIT): List<Span>? {
+        if (code.length > limit) return null
         return grammars[language.trim().lowercase()]?.invoke(code)
     }
 
