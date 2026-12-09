@@ -27,6 +27,7 @@ import inaba.v1.ShellServiceClient
 import inaba.v1.SystemServiceClient
 import inaba.v1.TerminalServiceClient
 import inaba.v1.ThreadServiceClient
+import inaba.v1.UsageServiceClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +120,7 @@ class Inaba(
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
     fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
     fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
+    fun usage(hostId: String) = UsageServiceClient(client("$server/hosts/$hostId"))
     fun housekeeping(hostId: String) = HousekeepingServiceClient(client("$server/hosts/$hostId"))
     fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
     fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))

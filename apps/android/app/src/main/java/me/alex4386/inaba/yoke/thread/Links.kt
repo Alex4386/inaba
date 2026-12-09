@@ -71,3 +71,6 @@ fun inviteToken(typed: String): String? {
     }
     return s.takeUnless { it.isEmpty() || '/' in it || it.any(Char::isWhitespace) }
 }
+
+/** Where an invite leads, for passing on: the web UI's page for it. Mirrors HostAdmin.inviteURL in InabaKit's HostAdmin.swift. */
+fun inviteURL(server: String, token: String): String = "${server.trimEnd('/')}/ui/invite/$token"

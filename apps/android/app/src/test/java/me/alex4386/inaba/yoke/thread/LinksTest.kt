@@ -27,6 +27,9 @@ class LinksTest {
         assertNull(inviteToken(""))
         assertEquals(Link.Join("t"), link("https://x/ui/invite/t"))
         assertEquals(Link.Join("t"), link("me.alex4386.inaba://ui/invite/t"))
+        // The link made for an invite is one that is read back.
+        assertEquals("https://x/inaba/ui/invite/abc123", inviteURL("https://x/inaba/", "abc123"))
+        assertEquals("abc123", inviteToken(inviteURL("https://x", "abc123")))
     }
 
     @Test

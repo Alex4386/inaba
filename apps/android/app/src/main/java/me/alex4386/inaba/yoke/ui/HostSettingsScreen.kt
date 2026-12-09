@@ -109,11 +109,9 @@ import me.alex4386.inaba.yoke.thread.uptimeParts
 
 /**
  * The parts of host settings that are screens of their own, by their route under hostsettings/{host}, and what each is called.
- * TODO(android-parity): none is built yet; YokeUI's NavHost shows NotBuiltScreen for each.
+ * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. Usage and Sharing are built, on routes of their own.
  */
 internal val HOST_SETTINGS_PARTS: List<Pair<String, Int>> = listOf(
-    "usage" to R.string.usage,
-    "sharing" to R.string.sharing,
     "providers" to R.string.providers,
     "modules" to R.string.modules,
     "mcp" to R.string.mcp_servers,
@@ -464,7 +462,7 @@ private fun LazyListScope.liveSystem(info: Host.SystemInfo?, noInfo: Boolean) {
 /** A figure with a meter of how full it is, and what it is of (MeterRow). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MeterRow(title: String, value: String, detail: String, share: Double?, shapes: ListItemShapes) {
+internal fun MeterRow(title: String, value: String, detail: String, share: Double?, shapes: ListItemShapes) {
     SegmentedListItem(
         shapes = shapes,
         // One thing to hear: the figure says what the meter draws.

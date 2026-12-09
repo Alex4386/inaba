@@ -500,7 +500,7 @@ internal fun SecretShown(title: String, secret: String, footer: String) {
 }
 
 /** A secret on the clipboard, marked as one so the system does not show it in the clipboard's preview. */
-private fun copySecret(context: Context, secret: String) {
+internal fun copySecret(context: Context, secret: String) {
     val clip = ClipData.newPlainText(null, secret)
     clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
