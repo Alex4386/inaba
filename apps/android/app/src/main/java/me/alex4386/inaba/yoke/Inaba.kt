@@ -9,7 +9,6 @@ import inaba.v1.AuthServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.ThreadServiceClient
-import java.net.URI
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
@@ -43,19 +42,5 @@ class Inaba(val server: String, token: String?) {
     companion object {
         /** What the server lists this device as. */
         val device: String get() = "Yoke on ${Build.MODEL}".take(64)
-
-        /**
-         * The server's address from what was typed: https unless said, without the web UI's /ui/ or a query.
-         * shortcut: rules.ServerURL's twin in Kotlin; take it from libinaba once the Android app links it.
-         */
-        fun serverURL(typed: String): String? {
-            var s = typed.trim()
-            if (!s.contains("://")) s = "https://$s"
-            val u = runCatching { URI(s) }.getOrNull() ?: return null
-            val scheme = u.scheme?.lowercase()
-            if ((scheme != "http" && scheme != "https") || u.host.isNullOrEmpty()) return null
-            val path = (u.rawPath ?: "").substringBefore("/ui/").removeSuffix("/ui").trimEnd('/')
-            return "$scheme://${u.rawAuthority}$path"
-        }
     }
 }

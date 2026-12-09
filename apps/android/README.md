@@ -15,7 +15,6 @@ Both run on Android 7.0 (API 24) and later, as far down as AndroidX goes:
 
 - Before Android 12 there are no wallpaper colors, so the app uses Material's own.
 - Before Android 7.1.1 the system doesn't trust Let's Encrypt, so the app carries its roots (`res/raw`).
-- FCM needs Android 12, whose Keystore holds the X25519 key. Before it, `play` offers only the server's own connection.
 
 The `play` flavor offers FCM only when it is built with a Firebase project. Pass it as Gradle properties, for example in `~/.gradle/gradle.properties`:
 
@@ -31,12 +30,17 @@ The relay then needs the same project's service account as `push.fcm_credentials
 
 ## Building
 
-You need JDK 21 and the Android SDK (platform 37.2). Put the SDK's path in `local.properties` as `sdk.dir`.
+You need:
+
+- JDK 21.
+- The Android SDK (platform 37.2) and NDK (the `ndkVersion` in `app/build.gradle.kts`). Put the SDK's path in `local.properties` as `sdk.dir`.
+- Go, at the version `go.mod` asks for, on `PATH` (or give it as the Gradle property `yoke.go`).
+
+Gradle builds libinaba's yoke subset (`cmd/libinaba`) with Go for each ABI, as `libinaba.so`. The app reaches it over JNI (`cmd/libinaba/jni.go`, `Libinaba.kt`).
 
 ```
 ./gradlew assembleFdroidRelease
-./gradlew testFdroidDebugUnitTest testPlayDebugUnitTest
-./gradlew connectedPlayDebugAndroidTest   # on a device or emulator: the notification key
+./gradlew connectedFdroidDebugAndroidTest   # on a device or emulator: libinaba over JNI
 ```
 
 The API comes from the repository's own protos at build time. `app/src/main/proto/inaba` links to `../../proto/inaba`, and Gradle gets protoc and the Connect plugin from Maven Central. Nothing generated is checked in.
@@ -45,3 +49,4 @@ The API comes from the repository's own protos at build time. `app/src/main/prot
 
 - The store listing is in `fastlane/metadata/android`.
 - F-Droid builds the `fdroid` flavor from source, in the `apps/android/app` subdirectory.
+- Its recipe needs the NDK (`ndk:`) and Go, at `go.mod`'s version.

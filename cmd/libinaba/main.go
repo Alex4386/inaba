@@ -3,7 +3,8 @@
 // libinaba is inaba as a C library, for an app that carries it: built with -buildmode=c-archive.
 // What every build has is in the files without a build tag: yoke's subset of routines
 // (libinaba.yoke.h, make libinaba-yoke builds it alone with -tags yoke). host.go adds the host
-// itself (libinaba.h, make libinaba). The logic is in internal/; these files only cross the boundary.
+// itself (libinaba.h, make libinaba). jni.go is the yoke subset for Android, over JNI. The logic is in
+// internal/; these files only cross the boundary.
 package main
 
 /*

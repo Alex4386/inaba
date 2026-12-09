@@ -1,6 +1,5 @@
 package me.alex4386.inaba.yoke.notify
 
-import android.os.Build
 import android.util.Base64
 import com.connectrpc.getOrThrow
 import com.google.firebase.FirebaseApp
@@ -27,11 +26,8 @@ import org.json.JSONObject
  * What arrives is sealed to that key (PushKey). Each launch does it again, as handles expire.
  */
 object Relay {
-    /**
-     * Built with a Firebase project (gradle properties yoke.firebase.*): without one there is no FCM. And Android 12
-     * on, whose Keystore holds the X25519 key notifications are sealed to (PushKey).
-     */
-    val available = BuildConfig.FIREBASE_APP.isNotEmpty() && Build.VERSION.SDK_INT >= 31
+    /** Built with a Firebase project (gradle properties yoke.firebase.*): without one there is no FCM. */
+    val available = BuildConfig.FIREBASE_APP.isNotEmpty()
 
     private fun firebase(app: YokeApp) {
         if (FirebaseApp.getApps(app).isNotEmpty()) return
@@ -63,7 +59,7 @@ object Relay {
                 Server.RegisterDeviceRequest.newBuilder()
                     .setPlatform(Server.PushPlatform.PUSH_PLATFORM_FCM)
                     .setEndpoint(handle)
-                    .setPublicKey(Base64.encodeToString(PushKey.publicKey(), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+                    .setPublicKey(Base64.encodeToString(PushKey.publicKey(app.store), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
                     .setRelayUrl(BuildConfig.PUSH_RELAY)
                     .setLabel(Inaba.device)
                     .build(),

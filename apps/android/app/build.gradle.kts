@@ -6,13 +6,14 @@ plugins {
 
 android {
     namespace = "me.alex4386.inaba.yoke"
+    ndkVersion = "30.0.16248370"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
         applicationId = "me.alex4386.inaba.yoke"
-        // 24, as AndroidX goes. FCM (play) asks 31 at run time, for X25519 in the Android Keystore.
+        // 24, as far down as AndroidX goes.
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -54,6 +55,50 @@ android {
         includeInBundle = false
     }
 }
+
+// libinaba's yoke subset (cmd/libinaba, its JNI in jni.go), built by Go for each ABI with the NDK's clang as libinaba.so:
+// the business routines yoke shares with the host. Go comes from PATH, or the gradle property yoke.go.
+val libinabaABIs = mapOf(
+    // ABI to GOARCH and clang's target.
+    "arm64-v8a" to ("arm64" to "aarch64-linux-android"),
+    "armeabi-v7a" to ("arm" to "armv7a-linux-androideabi"),
+    "x86_64" to ("amd64" to "x86_64-linux-android"),
+    "x86" to ("386" to "i686-linux-android"),
+)
+val repository = rootDir.resolve("../..")
+val libinabaDir = layout.buildDirectory.dir("libinaba")
+val ndkHost = System.getProperty("os.name").lowercase().let {
+    when {
+        it.startsWith("mac") -> "darwin-x86_64"
+        it.startsWith("windows") -> "windows-x86_64"
+        else -> "linux-x86_64"
+    }
+}
+val libinaba = libinabaABIs.map { (abi, target) ->
+    tasks.register<Exec>("libinaba-$abi") {
+        val (goarch, clang) = target
+        val minSdk = android.defaultConfig.minSdk!!
+        inputs.files(fileTree(repository) { include("cmd/**/*.go", "cmd/**/*.h", "internal/**/*.go", "gen/**/*.go", "pkg/**/*.go", "go.mod", "go.sum"); exclude("**/*_test.go") })
+        inputs.property("minSdk", minSdk)
+        val out = libinabaDir.map { it.file("$abi/libinaba.so") }
+        outputs.file(out)
+        workingDir = repository
+        val cc = androidComponents.sdkComponents.ndkDirectory.map { it.file("toolchains/llvm/prebuilt/$ndkHost/bin/$clang$minSdk-clang").asFile.path }
+        doFirst { environment("CC", cc.get()) }
+        environment("CGO_ENABLED", "1")
+        environment("GOOS", "android")
+        environment("GOARCH", goarch)
+        if (goarch == "arm") environment("GOARM", "7")
+        // Reproducible, as F-Droid builds it again: no paths, no VCS stamp, no symbols; 16 KB pages, as Android 15 on asks.
+        commandLine(
+            providers.gradleProperty("yoke.go").getOrElse("go"), "build", "-tags", "yoke", "-trimpath", "-buildvcs=false",
+            "-buildmode=c-shared", "-ldflags=-s -w -extldflags=-Wl,-z,max-page-size=16384",
+            "-o", out.get().asFile.path, "./cmd/libinaba",
+        )
+    }
+}
+tasks.named("preBuild") { dependsOn(libinaba) }
+android.sourceSets.getByName("main").jniLibs.directories.add(libinabaDir.get().asFile.path)
 
 val connectGenerator: Configuration by configurations.creating { isTransitive = false }
 dependencies { connectGenerator(libs.connect.generator) }

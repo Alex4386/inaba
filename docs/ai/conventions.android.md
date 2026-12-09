@@ -18,5 +18,6 @@ A draft, written with the first Android app. The rules from the Apple convention
   - Nothing in `main` may need it.
 - **No generated code checked in.** The protos are compiled at build time, as F-Droid builds from source.
 - **Business routines are not duplicated.**
-  - The Kotlin copies of `rules.ServerURL` and pushseal's opening are marked `shortcut:`.
-  - They move to libinaba once the Android app links it.
+  - They come from libinaba's yoke subset over JNI (`cmd/libinaba/jni.go`, `Libinaba.kt`).
+  - Gradle builds it with Go for each ABI.
+  - A routine the app needs gets a JNI function there, calling the same `internal/` code as the C one.

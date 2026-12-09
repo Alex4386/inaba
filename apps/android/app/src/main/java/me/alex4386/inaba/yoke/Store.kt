@@ -34,8 +34,8 @@ class Store(context: Context) {
         set(v) = prefs.edit().putString("server", v).apply()
 
     var token: String?
-        get() = prefs.getString("token", null)?.let { runCatching { open(it) }.getOrNull() }
-        set(v) = prefs.edit().putString("token", v?.let(::seal)).apply()
+        get() = prefs.getString("token", null)?.let { runCatching { String(open(it)) }.getOrNull() }
+        set(v) = prefs.edit().putString("token", v?.let { seal(it.toByteArray()) }).apply()
 
     /** The token's id, to end the sign-in on the server when signing out. */
     var tokenId: String?
@@ -61,6 +61,11 @@ class Store(context: Context) {
         get() = prefs.getString("relayDevice", null)
         set(v) = prefs.edit().putString("relayDevice", v).apply()
 
+    /** This device's X25519 private key for notifications sealed to it (play's FCM), made on first use. */
+    var pushKey: ByteArray?
+        get() = prefs.getString("pushKey", null)?.let { runCatching { open(it) }.getOrNull() }
+        set(v) = prefs.edit().putString("pushKey", v?.let(::seal)).apply()
+
     /** The battery prompt was answered Not Now: shown again only from Settings. */
     var batteryAsked: Boolean
         get() = prefs.getBoolean("batteryAsked", false)
@@ -83,15 +88,15 @@ class Store(context: Context) {
         }.generateKey()
     }
 
-    private fun seal(plain: String): String {
+    private fun seal(plain: ByteArray): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        return Base64.encodeToString(c.iv + c.doFinal(plain.toByteArray()), Base64.NO_WRAP)
+        return Base64.encodeToString(c.iv + c.doFinal(plain), Base64.NO_WRAP)
     }
 
-    private fun open(sealed: String): String {
+    private fun open(sealed: String): ByteArray {
         val b = Base64.decode(sealed, Base64.NO_WRAP)
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12)) }
-        return String(c.doFinal(b, 12, b.size - 12))
+        return c.doFinal(b, 12, b.size - 12)
     }
 
     private companion object {

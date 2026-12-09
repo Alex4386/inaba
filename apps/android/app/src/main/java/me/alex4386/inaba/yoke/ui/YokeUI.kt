@@ -70,6 +70,7 @@ import inaba.v1.Host
 import inaba.v1.Server
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
+import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.MainActivity
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
@@ -108,7 +109,7 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     val finishing by activity.signInProblem.collectAsState()
     val badServer = stringResource(R.string.sign_in_bad_server)
     val go = {
-        val server = Inaba.serverURL(typed)
+        val server = runCatching { Libinaba.serverURL(typed) }.getOrNull()
         if (server == null) {
             problem = badServer
         } else {
