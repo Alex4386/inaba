@@ -11,6 +11,7 @@ import inaba.v1.HostServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
+import inaba.v1.SystemServiceClient
 import inaba.v1.ThreadServiceClient
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class Inaba(val server: String, token: String?) {
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
     fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
+    fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
         /** What the server lists this device as. */

@@ -63,6 +63,11 @@ class Store(context: Context) {
         get() = prefs.getStringSet("favoriteModels", null).orEmpty()
         set(v) = prefs.edit().putStringSet("favoriteModels", v).apply()
 
+    /** The hosts whose first-run guide was dismissed, on this device, as iOS keeps them (welcomeDismissed). */
+    var welcomeDismissed: Set<String>
+        get() = prefs.getStringSet("welcomeDismissed", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("welcomeDismissed", v).apply()
+
     var pushMode: PushMode
         get() = runCatching { PushMode.valueOf(prefs.getString("pushMode", null)!!) }.getOrDefault(PushMode.OFF)
         set(v) = prefs.edit().putString("pushMode", v.name).apply()

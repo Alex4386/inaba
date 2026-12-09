@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -88,6 +89,7 @@ import me.alex4386.inaba.yoke.DeviceSignIn
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.MainActivity
+import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.SignIn
@@ -273,7 +275,7 @@ internal fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, emp
             items = load()
             problem = null
         } catch (e: Exception) {
-            problem = e.message ?: e.toString()
+            problem = Problem.describe(e)
         }
         refreshing = false
     }
@@ -283,14 +285,21 @@ internal fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, emp
         val list = items
         when {
             list == null && problem == null -> LoadingIndicator(Modifier.align(Alignment.Center))
-            list.isNullOrEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
-                item { Text(problem ?: empty, Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
+            // Nothing could be read at all: why, and a way to ask again (HostsList.swift's Can't Reach the Server).
+            list == null -> LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem) {
+                        Button(onClick = { tries++ }) { Text(stringResource(R.string.try_again)) }
+                    }
+                }
             }
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                problem?.let { item { Text(it, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) } }
-                items(list) { row(it) }
+            list.isEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
+                item { Text(empty, Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
             }
+            else -> LazyColumn(Modifier.fillMaxSize()) { items(list) { row(it) } }
         }
+        // A later read that failed: the list stays, with why under it.
+        if (list != null) problem?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
     }
 }
 

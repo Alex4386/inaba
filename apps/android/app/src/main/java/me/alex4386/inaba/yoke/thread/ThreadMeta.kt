@@ -106,6 +106,28 @@ fun projectThreads(threads: List<Host.Thread>, projectId: String, filter: String
     return pinnedFirst(newest(threads.filter { it.projectId == projectId && (q.isEmpty() || it.title.contains(q, true)) }))
 }
 
+// Search on a host's list (ThreadsList.swift's found, foundProjects and SearchHitRow's snippet).
+
+/** Threads whose title, agent or project says what was typed, the latest first; archived ones are left out. */
+fun foundThreads(threads: List<Host.Thread>, query: String, agent: (String) -> String, project: (String) -> String?): List<Host.Thread> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    return newest(threads).filter { t -> !t.isArchived && listOf(t.title, agent(t.provider), project(t.projectId).orEmpty()).any { it.contains(q, true) } }
+}
+
+/** Projects, not put away, whose name or folder says what was typed. */
+fun foundProjects(projects: List<Host.Project>, query: String): List<Host.Project> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    return projects.filter { !it.archived && (it.name.contains(q, true) || it.cwd.contains(q, true)) }
+}
+
+/**
+ * Where a search hit's match is in its snippet, to draw it in bold. The server counts in UTF-16 code units, as a
+ * String's indices are; null when it says no match, or one outside the snippet.
+ */
+fun matchRange(snippet: String, start: Int, end: Int): IntRange? = if (start in 0 until end && end <= snippet.length) start until end else null
+
 /** A host's list: each project that is not put away with its threads, then the threads in no project it has. */
 data class Workspace(val projects: List<Pair<Host.Project, List<Host.Thread>>>, val other: List<Host.Thread>) {
     companion object {

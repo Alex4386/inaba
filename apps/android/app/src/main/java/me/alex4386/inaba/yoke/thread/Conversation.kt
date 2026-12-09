@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.LiveUpdates
@@ -402,6 +403,6 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     }
 
     companion object {
-        fun describe(e: Throwable): String = e.message ?: e.toString()
+        fun describe(e: Throwable): String = Problem.describe(e)
     }
 }

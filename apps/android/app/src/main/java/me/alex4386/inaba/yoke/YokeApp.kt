@@ -27,6 +27,7 @@ class YokeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         store = Store(this)
+        Problem.app = this
         Notifier.channels(this)
         val server = store.server
         val token = store.token

@@ -74,7 +74,8 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
         nav.popBackStack()
     }
 
-    fun thread(t: Host.Thread) = nav.navigate("thread/$hostId/${t.id}")
+    fun thread(t: Host.Thread) = thread(t.id)
+    fun thread(id: String) = nav.navigate("thread/$hostId/$id")
 
     /** A thread just started or imported: it takes the place of the screen that made it. */
     fun started(t: Host.Thread) {

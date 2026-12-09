@@ -59,4 +59,32 @@ class WorkspaceTest {
         assertEquals("", platformName("", ""))
         assertEquals(stableHue("abc"), ((('a'.code * 31 + 'b'.code) % 360) * 31 + 'c'.code) % 360)
     }
+
+    @Test
+    fun searchFindsThreadsByTitleAgentOrProjectAndProjectsByNameOrFolder() {
+        val named = threads.map { if (it.id == "t1") it.toBuilder().setTitle("Fix the Parser").setProvider("claude").build() else it.toBuilder().setProvider("codex").build() }
+        fun ids(q: String) = foundThreads(named, q, { if (it == "claude") "Claude Code" else it }) { id -> projects.find { it.id == id }?.name }.map { it.id }
+        assertEquals(listOf("t1"), ids(" parser "))
+        assertEquals(listOf("t1"), ids("claude code"))
+        // A project the host does not have gives its threads no name to be found by.
+        assertEquals(emptyList<String>(), ids("nowhere"))
+        // By the project's name, the latest first; the archived thread is left out.
+        assertEquals(listOf("t5"), ids("gone"))
+        assertEquals(emptyList<String>(), ids("  "))
+
+        val folders = projects.map { it.toBuilder().setCwd("/home/me/src/${it.id}-repo").build() }
+        assertEquals(listOf("pin"), foundProjects(folders, "PIN").map { it.id })
+        assertEquals(listOf("a"), foundProjects(folders, "src/a-").map { it.id })
+        // An archived project is not offered to start a thread in.
+        assertEquals(emptyList<String>(), foundProjects(folders, "gone").map { it.id })
+    }
+
+    @Test
+    fun aHitsMatchIsCountedInUtf16() {
+        // The emoji before the match is two code units, as the server counts it.
+        val snippet = "\uD83D\uDE00 fix the parser"
+        assertEquals("parser", snippet.substring(matchRange(snippet, 11, 17)!!))
+        assertEquals(null, matchRange(snippet, 5, 5))
+        assertEquals(null, matchRange(snippet, 11, 99))
+    }
 }

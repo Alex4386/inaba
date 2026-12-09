@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
+import me.alex4386.inaba.yoke.Problem
 
 // What the account keeps about a host's threads, as InabaKit's Workspace.swift has it (isUnread, SnoozePreset, Muted,
 // Snoozes): a change to one is a change to the other.
@@ -95,6 +96,10 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     var providers by mutableStateOf<List<Host.Provider>>(emptyList())
         private set
 
+    /** Whether the agents were read: none before that is not yet "none configured". */
+    var providersRead by mutableStateOf(false)
+        private set
+
     /** Seen up to which event, by thread; null until read. */
     var marks by mutableStateOf<Map<String, Long>?>(null)
         private set
@@ -118,6 +123,15 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     var removing by mutableStateOf<Host.Project?>(null)
     var forking by mutableStateOf(false)
         private set
+
+    /** What the host's automatic update check found, while it is to be told. */
+    var update by mutableStateOf<Host.UpdateCheck?>(null)
+
+    /** The update under way, and what it did, said once. */
+    var upgrading by mutableStateOf(false)
+        private set
+    var upgraded by mutableStateOf<Host.UpgradeHostResponse?>(null)
+    private var updateAsked = 0L
 
     /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
     private var reads = 0
@@ -153,9 +167,20 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (read == reads) error = Conversation.describe(e)
+            if (read == reads) error = Problem.describe(e)
         }
+        // Whether it is the host that dropped: asked while a read fails, and until it is back.
+        if (error != null || host?.online == false) refreshHost()
     }
+
+    private suspend fun refreshHost() {
+        runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow() }
+            .onSuccess { r -> r.hostsList.find { it.id == hostId }?.let { host = it } }
+    }
+
+    /** Messages that say what was typed; null when the host could not be asked, so what was found before stays. */
+    suspend fun search(query: String): List<Host.SearchHit>? =
+        runCatching { api.searchThreads(Host.SearchThreadsRequest.newBuilder().setQuery(query).build()).getOrThrow().hitsList }.getOrNull()
 
     /** The account's marks and snoozes, the host and its agents: read each time the list comes back. */
     suspend fun refreshAccount(): Unit = coroutineScope {
@@ -171,11 +196,13 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
                 .onSuccess { snoozes = Snoozes(it.snoozesList) }
         }
         // The agents' names are for show: a host that lists none still lists its threads.
-        launch { runCatching { api.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.onSuccess { providers = it.providersList } }
         launch {
-            runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow() }
-                .onSuccess { r -> r.hostsList.find { it.id == hostId }?.let { host = it } }
+            runCatching { api.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.onSuccess {
+                providers = it.providersList
+                providersRead = true
+            }
         }
+        launch { refreshHost() }
     }
 
     /** Says the list is on screen, on no thread, and takes who else is on the host from the answer. */
@@ -298,6 +325,48 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         }
     }
 
+    // Updates
+
+    /**
+     * Asks the host whether it found a newer build, at most hourly, as the web does. Only those who may update the host are
+     * told (removable is the same permission); a host too old to check by itself answers Unimplemented, and so tells nothing.
+     */
+    suspend fun checkUpdate(now: Long = System.currentTimeMillis()) {
+        val h = host ?: return
+        if (!h.removable || !h.online || now - updateAsked < UPDATE_EVERY) return
+        updateAsked = now
+        val c = runCatching { inaba.system(hostId).getUpdateCheck(Host.GetUpdateCheckRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
+        update = c?.takeIf { it.tell }
+    }
+
+    /** Ignored for this account on the host, so the web does not tell of it either, until a newer one. */
+    fun ignoreUpdate() {
+        val version = update?.latest ?: return
+        update = null
+        viewModelScope.launch { runCatching { inaba.system(hostId).ignoreUpdate(Host.IgnoreUpdateRequest.newBuilder().setVersion(version).build()) } }
+    }
+
+    /**
+     * Replaces the host's inaba with the newest build of the channel the check was of, and restarts onto it: host
+     * settings' Update Now on iOS (HostUpdateSection.upgrade). Nightly builds are not checked, so gh is never needed here.
+     */
+    fun upgrade(u: Host.UpdateCheck) {
+        if (upgrading) return
+        upgrading = true
+        viewModelScope.launch {
+            try {
+                upgraded = inaba.system(hostId).upgradeHost(Host.UpgradeHostRequest.newBuilder().setChannel(u.channel).build()).getOrThrow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problem = Problem.describe(e)
+            } finally {
+                upgrading = false
+                update = null
+            }
+        }
+    }
+
     /** Runs a change, says why it failed in the list's dialog, and reads the lists again either way. */
     private fun act(body: suspend () -> Unit): Job = viewModelScope.launch {
         try {
@@ -305,8 +374,12 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            problem = Conversation.describe(e)
+            problem = Problem.describe(e)
         }
         refresh()
+    }
+
+    private companion object {
+        const val UPDATE_EVERY = 60 * 60 * 1000L
     }
 }

@@ -4,6 +4,17 @@ import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import android.util.Base64
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Button
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import me.alex4386.inaba.yoke.thread.foundProjects
+import me.alex4386.inaba.yoke.thread.foundThreads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -196,8 +207,33 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         vm.markSeen(t)
         to.thread(t)
     }
-    val row = @Composable { t: Host.Thread ->
-        ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null)
+    val row = @Composable { t: Host.Thread, project: String? ->
+        ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null, project = project)
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<Host.SearchHit>>(emptyList()) }
+    // Messages that say what was typed, asked of the host once typing pauses.
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.length < 2) {
+            hits = emptyList()
+            return@LaunchedEffect
+        }
+        delay(200)
+        vm.search(q)?.let { hits = it }
+    }
+    var dismissed by remember { mutableStateOf(store.welcomeDismissed) }
+    val host = vm.host
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current
+    // Asked while the screen is up; the workspace keeps it to once an hour.
+    LaunchedEffect(vm, host?.removable, host?.online) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                vm.checkUpdate()
+                delay(60_000)
+            }
+        }
     }
     Screen(
         vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
@@ -216,17 +252,54 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             }
         },
     ) { padding ->
-        LiveBox(vm, Modifier.padding(padding)) {
-            if ((threads == null || projects == null) && problem == null) {
-                LoadingIndicator(Modifier.align(Alignment.Center))
+        Column(Modifier.padding(padding)) {
+        HostSearchBar(query) { query = it }
+        LiveBox(vm) {
+            // The room under the last row, so the New Thread button does not sit on it.
+            val room = PaddingValues(bottom = 88.dp)
+            if (query.isNotBlank()) {
+                val found = remember(threads, query, vm.providers, projects) { foundThreads(threads.orEmpty(), query, vm::agentName) { vm.project(it)?.name } }
+                val foundIn = remember(projects, query) { foundProjects(projects.orEmpty(), query) }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
+                    searchResults(
+                        query, found, hits, foundIn, threads.orEmpty(), row = { t -> row(t, vm.project(t.projectId)?.name) },
+                        onHit = { hit -> threads?.find { it.id == hit.threadId }?.let(open) ?: to.thread(hit.threadId) }, onNewThread = to::newThread,
+                    )
+                }
                 return@LiveBox
             }
-            val workspace = remember(threads, projects, sort) { if (threads != null && projects != null) Workspace.of(projects, threads, sort) else null }
-            // Room under the last row, so the New Thread button does not sit on it.
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                problem?.let { item { Text(it, Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.error) } }
-                if (workspace == null) return@LazyColumn
-                if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
+            if (threads == null || projects == null) {
+                if (problem == null) {
+                    LoadingIndicator(Modifier.align(Alignment.Center))
+                } else {
+                    // Scrolls, so that it can be pulled to read again.
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        val again = @Composable { Button(onClick = { scope.launch { vm.refresh() } }) { Text(stringResource(R.string.try_again)) } }
+                        when {
+                            // The hosts could not be read either: it is the server that is out of reach.
+                            host == null -> Unavailable(Icons.Outlined.CloudOff, stringResource(R.string.cant_reach_server), problem, again)
+                            host.online -> Unavailable(Icons.Outlined.Warning, stringResource(R.string.cant_reach, host.name), problem, again)
+                            else -> Unavailable(Icons.Outlined.Bedtime, stringResource(R.string.host_offline, host.name), stringResource(R.string.host_offline_detail), again)
+                        }
+                    }
+                }
+                return@LiveBox
+            }
+            val workspace = remember(threads, projects, sort) { Workspace.of(projects, threads, sort) }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
+                if (projects.isEmpty() && vm.hostId !in dismissed) {
+                    welcome(vm, to) {
+                        dismissed = dismissed + vm.hostId
+                        store.welcomeDismissed = dismissed
+                    }
+                } else if (projects.isEmpty() && threads.isEmpty()) {
+                    item {
+                        // What can be done about it is known once the host, with what the account may do on it, is read.
+                        Unavailable(Icons.Outlined.Folder, stringResource(R.string.no_projects), host?.let { stringResource(if (mayManage) R.string.no_projects_add else R.string.no_projects_ask) }) {
+                            if (mayManage) Button(onClick = to::addProject) { Text(stringResource(R.string.add_project)) }
+                        }
+                    }
+                } else if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
                     item { Text(stringResource(R.string.no_threads), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
                 for ((project, list) in workspace.projects) {
@@ -243,16 +316,24 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                             )
                         }
                     }
-                    items(list, key = { "thread:${it.id}" }) { row(it) }
+                    items(list, key = { "thread:${it.id}" }) { row(it, null) }
                 }
                 if (workspace.other.isNotEmpty()) {
                     item(key = "other") { Header(stringResource(R.string.other_threads)) }
-                    items(workspace.other, key = { "thread:${it.id}" }) { row(it) }
+                    items(workspace.other, key = { "thread:${it.id}" }) { row(it, null) }
                 }
             }
+            // The last list stays: a host that dropped says it is coming back, another failed read says why.
+            if (host?.online == false) {
+                ReconnectingBanner(host.name, Modifier.align(Alignment.TopCenter))
+            } else if (problem != null) {
+                ProblemBanner(problem, Modifier.align(Alignment.BottomCenter).padding(bottom = if (vm.canStart) 72.dp else 0.dp))
+            }
+        }
         }
     }
     WorkspaceDialogs(vm)
+    UpdateDialogs(vm)
 }
 
 /**
@@ -385,10 +466,12 @@ internal fun Pin() {
 internal fun ThreadRow(
     inaba: Inaba, workspace: HostWorkspace, thread: Host.Thread, onThread: (Host.Thread) -> Unit,
     onNewThread: ((String) -> Unit)? = null, onProjectSettings: ((Host.Project) -> Unit)? = null,
+    // The project's name in place of the agent's, where the list mixes projects.
+    project: String? = null,
 ) {
     val unread = thread.isUnread(workspace.marks)
     val muted = workspace.snoozes.thread(thread.id)
-    val agent = workspace.agentName(thread.provider)
+    val agent = project ?: workspace.agentName(thread.provider)
     val unreadLabel = stringResource(R.string.unread)
     ThreadActions(workspace, thread, onOpen = onThread, onNewThread = onNewThread, onProjectSettings = onProjectSettings) { onMenu ->
         ListItem(
