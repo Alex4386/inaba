@@ -23,6 +23,7 @@ import inaba.v1.ModuleServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
+import inaba.v1.ProviderConfigServiceClient
 import inaba.v1.ShellServiceClient
 import inaba.v1.SystemServiceClient
 import inaba.v1.TerminalServiceClient
@@ -77,6 +78,9 @@ class Inaba(
         },
     )
 
+    /** For addresses that are not the server's: it carries no token. */
+    private val strangers by lazy { OkHttpClient() }
+
     private val root by lazy { client(server) }
     val auth by lazy { AuthServiceClient(root) }
     val hosts by lazy { HostServiceClient(root) }
@@ -116,10 +120,24 @@ class Inaba(
         }
     }
 
+    /**
+     * A picture kept somewhere that is not the server, such as the ACP registry's icon for an agent, at most max bytes
+     * of it; null when it could not be had. Asked without the token, which is for the server alone.
+     */
+    suspend fun outside(url: String, max: Long = 1L shl 20): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching {
+            strangers.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                val source = r.body.source()
+                if (!r.isSuccessful || source.request(max + 1)) null else source.readByteArray()
+            }
+        }.getOrNull()
+    }
+
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
     fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
     fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
+    fun providers(hostId: String) = ProviderConfigServiceClient(client("$server/hosts/$hostId"))
     fun usage(hostId: String) = UsageServiceClient(client("$server/hosts/$hostId"))
     fun housekeeping(hostId: String) = HousekeepingServiceClient(client("$server/hosts/$hostId"))
     fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))

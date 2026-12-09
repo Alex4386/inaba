@@ -223,6 +223,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("hostsettings/{host}", optional = "page") { _, vm, to, entry -> HostSettingsScreen(signedIn, vm, entry.arguments?.getString("page"), to) }
         host("hostsettings/{host}/usage") { _, vm, to, _ -> HostUsageScreen(signedIn, vm, to) }
         host("hostsettings/{host}/sharing") { _, vm, to, _ -> HostSharingScreen(signedIn, vm, to) }
+        host("hostsettings/{host}/providers") { _, vm, to, _ -> HostProvidersScreen(signedIn, vm, to) }
         // TODO(android-parity): not built; each a line of docs/ai/android-parity.md. A part that is built takes its route out of the list.
         for ((part, title) in HOST_SETTINGS_PARTS) host("hostsettings/{host}/$part") { _, _, to, _ -> NotBuiltScreen(stringResource(title), to::back) }
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->

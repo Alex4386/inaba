@@ -177,6 +177,8 @@ dependencies {
     implementation(libs.protobuf.javalite)
     // Apache-2.0, drawn in Compose with no WebView: free, for F-Droid.
     implementation(libs.markdown.m3)
+    // Apache-2.0. The ACP registry's agent icons are SVG, which Android decodes none of.
+    implementation(libs.androidsvg)
     "playImplementation"(libs.firebase.messaging)
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.runner)

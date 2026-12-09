@@ -109,10 +109,9 @@ import me.alex4386.inaba.yoke.thread.uptimeParts
 
 /**
  * The parts of host settings that are screens of their own, by their route under hostsettings/{host}, and what each is called.
- * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. Usage and Sharing are built, on routes of their own.
+ * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. Usage, Sharing and Providers are built, on routes of their own.
  */
 internal val HOST_SETTINGS_PARTS: List<Pair<String, Int>> = listOf(
-    "providers" to R.string.providers,
     "modules" to R.string.modules,
     "mcp" to R.string.mcp_servers,
     "instructions" to R.string.instructions,
@@ -129,7 +128,7 @@ private fun LazyListScope.gap() = item { Spacer(Modifier.height(16.dp)) }
 /** Settings' list of grouped rows, under the bar. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
+internal fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
     LazyColumn(
         Modifier.padding(padding).fillMaxSize().imePadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
