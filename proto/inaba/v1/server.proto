@@ -1139,6 +1139,8 @@ message LiveState {
   // The thread's background agents running, and in all, while it has any.
   uint32 agents_running = 3;
   uint32 agents_total = 4;
+  // What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
+  string activity = 5;
 }
 
 message PushDevice {

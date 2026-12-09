@@ -105,7 +105,9 @@ private struct Clock: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
+            // Narrow, as what the agent is doing can be long: it wraps under the timer's width rather than taking the thread's.
             turn.words.font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.trailing).contentTransition(.opacity)
+                .frame(maxWidth: 160, alignment: .trailing)
             if let since = turn.since {
                 Text(timerInterval: since...Date.distantFuture, countsDown: false)
                     .font(.system(size: size, weight: .light, design: .rounded))
@@ -148,11 +150,14 @@ private struct Turn {
         return Date(timeIntervalSince1970: state.at)
     }
 
-    /// The threads list's words for it (ThreadStateText), with no detail; how far its background agents are while
-    /// some run while it is at work, so "Needs you" always shows.
+    /// The threads list's words for it (ThreadStateText): while it is at work, how far its background agents are while
+    /// some run, else what the agent is doing or waits on, as the list's row says it; so "Needs you" always shows.
     @ViewBuilder var words: some View {
-        if let agents = state?.agents, state?.phase == .working || state?.phase == .waiting {
+        let going = state?.phase == .working || state?.phase == .waiting
+        if let agents = state?.agents, going {
             Text("Running background agents (\(agents.finished)/\(agents.total))").foregroundStyle(.secondary)
+        } else if let activity = state?.activity, going {
+            Text(verbatim: activity).foregroundStyle(.secondary)
         } else {
             phaseWords
         }

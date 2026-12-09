@@ -2055,4 +2055,7 @@ message Alert {
   // when these change, its phase or not. An older server ignores them.
   uint32 agents_running = 11;
   uint32 agents_total = 12;
+  // For thread.state, what the agent is doing while working (the thread's activity), or what it waits
+  // on while waiting (its first waiting_for): sent again when it changes. An older server ignores it.
+  string activity = 13;
 }

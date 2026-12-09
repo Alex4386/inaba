@@ -225,3 +225,36 @@ func TestWatchAlertsAgents(t *testing.T) {
 		since = al.At
 	}
 }
+
+func TestWatchAlertsActivity(t *testing.T) {
+	threads, ctx, opened, h := openAlerts(t, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+	th, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(th.Id)
+	tool := func(id, title string) {
+		tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Title: title}}})
+	}
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	tool("a", "Bash: ls")
+	tool("a", "Bash: ls")
+	tool("b", "Read: x.go")
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}})
+	watch := <-opened
+	defer watch.Close()
+	// What the agent is doing goes with its phase, again as it changes only; none once the turn is over.
+	var got []string
+	for len(got) < 4 {
+		al, err := watch.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if al.Event == rules.EventThreadState {
+			got = append(got, al.Message+" "+al.Activity)
+		}
+	}
+	if want := []string{"working ", "working Bash: ls", "working Read: x.go", "done "}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("states %q, want %q", got, want)
+	}
+}

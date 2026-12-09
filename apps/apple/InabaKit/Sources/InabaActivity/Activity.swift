@@ -16,11 +16,20 @@ public struct TurnState: Codable, Equatable, Sendable {
     /// background_agents and background_agents_total); nil at none, and from a server that sends no counts.
     public var agentsRunning: Int?
     public var agentsTotal: Int?
+    /// What the agent is doing while working, as its tool call in progress, or what it waits on while waiting; nil when
+    /// it does not say, and from a server that sends none.
+    public var activity: String?
 
-    public init(phase: Phase, at: Double, agentsRunning: Int = 0, agentsTotal: Int = 0) {
+    public init(phase: Phase, at: Double, agentsRunning: Int = 0, agentsTotal: Int = 0, activity: String = "") {
         (self.phase, self.at) = (phase, at)
         (self.agentsRunning, self.agentsTotal) = agentsRunning > 0 ? (agentsRunning, agentsTotal) : (nil, nil)
+        // On one line and short, as the server pushes it: ActivityKit refuses a state past 4 KB, and a command can be longer.
+        let line = activity.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        self.activity = line.isEmpty ? nil : line.count > Self.maxActivity ? String(line.prefix(Self.maxActivity - 1)) + "…" : line
     }
+
+    /// How many characters of what the agent is doing are kept.
+    static let maxActivity = 100
 
     /// done and failed end the activity; the rest keep it.
     public var ended: Bool { phase == .done || phase == .failed }
@@ -186,16 +195,17 @@ public struct ThreadActivity: ActivityAttributes {
         public var at: Double?
         public var agentsRunning: Int?
         public var agentsTotal: Int?
+        public var activity: String?
 
         public init(_ state: TurnState) {
-            (phase, at, agentsRunning, agentsTotal) = (state.phase.rawValue, state.at, state.agentsRunning, state.agentsTotal)
+            (phase, at, agentsRunning, agentsTotal, activity) = (state.phase.rawValue, state.at, state.agentsRunning, state.agentsTotal, state.activity)
         }
 
         /// The state in plain, opened with the key when sealed; nil when it cannot be.
         public func turn(key: () -> Curve25519.KeyAgreement.PrivateKey?) -> TurnState? {
             if let sealed { return key().flatMap { try? Sealed.open(TurnState.self, base64URL: sealed, with: $0) } }
             guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)), let at else { return nil }
-            return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0)
+            return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0, activity: activity ?? "")
         }
     }
 

@@ -11203,6 +11203,9 @@ type Alert struct {
 	// when these change, its phase or not. An older server ignores them.
 	AgentsRunning uint32 `protobuf:"varint,11,opt,name=agents_running,json=agentsRunning,proto3" json:"agents_running,omitempty"`
 	AgentsTotal   uint32 `protobuf:"varint,12,opt,name=agents_total,json=agentsTotal,proto3" json:"agents_total,omitempty"`
+	// For thread.state, what the agent is doing while working (the thread's activity), or what it waits
+	// on while waiting (its first waiting_for): sent again when it changes. An older server ignores it.
+	Activity      string `protobuf:"bytes,13,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11319,6 +11322,13 @@ func (x *Alert) GetAgentsTotal() uint32 {
 		return x.AgentsTotal
 	}
 	return 0
+}
+
+func (x *Alert) GetActivity() string {
+	if x != nil {
+		return x.Activity
+	}
+	return ""
 }
 
 type SessionOption_Choice struct {
@@ -13758,7 +13768,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x0fEndPeersRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\ttoken_ids\x18\x02 \x03(\tR\btokenIds\"\x12\n" +
-	"\x10EndPeersResponse\"\xfb\x02\n" +
+	"\x10EndPeersResponse\"\x97\x03\n" +
 	"\x05Alert\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
@@ -13775,7 +13785,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x05title\x18\n" +
 	" \x01(\tR\x05title\x12%\n" +
 	"\x0eagents_running\x18\v \x01(\rR\ragentsRunning\x12!\n" +
-	"\fagents_total\x18\f \x01(\rR\vagentsTotal*_\n" +
+	"\fagents_total\x18\f \x01(\rR\vagentsTotal\x12\x1a\n" +
+	"\bactivity\x18\r \x01(\tR\bactivity*_\n" +
 	"\n" +
 	"ThreadMode\x12\x1b\n" +
 	"\x17THREAD_MODE_UNSPECIFIED\x10\x00\x12\x1a\n" +

@@ -132,6 +132,8 @@ type Server struct {
 	activities   map[activityKey][]*liveActivity
 	// seenPhases are threads' last phases, for activities given after them (followActivity).
 	seenPhases map[activityKey]seenPhase
+	// activityLater are the threads whose activities wait to be told what the agent is doing (pushActivityLater).
+	activityLater map[activityKey]*time.Timer
 	// watchers are the open WatchNotifications calls, by account id, then by call.
 	watchersMu sync.Mutex
 	watchers   map[string]map[chan *inabav1.Notification]struct{}

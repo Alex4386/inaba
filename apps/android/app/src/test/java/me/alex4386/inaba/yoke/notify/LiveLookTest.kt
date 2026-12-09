@@ -29,6 +29,21 @@ class LiveLookTest {
     }
 
     @Test
+    fun whatTheAgentIsDoingTakesTheWordsPlace() {
+        fun doing(phase: String, running: Int = 0, total: Int = 0) = LiveLook.of(TurnState(phase, 1000, running, total, "Bash: go test")).text
+        assertEquals("Bash: go test", doing(TurnState.WORKING))
+        assertEquals("Bash: go test", doing(TurnState.WAITING))
+        // Needs you and the end say so; running agents' counts go first.
+        assertEquals(null, doing(TurnState.NEEDS_YOU))
+        assertEquals(null, doing(TurnState.DONE))
+        assertEquals(null, doing(TurnState.WORKING, 1, 4))
+        assertEquals(null, look(TurnState.WORKING).text)
+        // The app's own, from the thread, goes on one line and short, as the server's does.
+        assertEquals("Bash: cat <<EOF a EOF", TurnState.oneLine("Bash: cat <<EOF\n  a\nEOF"))
+        assertEquals(100, TurnState.oneLine("x".repeat(5000)).length)
+    }
+
+    @Test
     fun aThreadsStateIsItsTurnsPhase() {
         fun phase(b: Host.Thread.Builder.() -> Unit) = TurnState.of(Host.Thread.newBuilder().apply(b).build(), 0).phase
         assertEquals(TurnState.NEEDS_YOU, phase { status = Host.ThreadStatus.THREAD_STATUS_WAITING })

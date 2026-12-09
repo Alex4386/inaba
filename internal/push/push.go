@@ -60,7 +60,7 @@ func NewWeb(public, private, subscriber string) Sender {
 var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (w *web) Send(ctx context.Context, d store.PushDevice, m Message) error {
-	m.Title, m.Body = cut(m.Title, maxTitle), cut(m.Body, maxBody)
+	m.Title, m.Body = Cut(m.Title, maxTitle), Cut(m.Body, maxBody)
 	payload, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -96,8 +96,8 @@ func topic(tag string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:24])
 }
 
-// cut shortens s to at most n bytes without splitting a character.
-func cut(s string, n int) string {
+// Cut shortens s to at most n bytes without splitting a character.
+func Cut(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}

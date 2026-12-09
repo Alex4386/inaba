@@ -34,6 +34,20 @@ final class ActivityTests: XCTestCase {
         XCTAssertNil(TurnState(phase: .working, at: 1, agentsRunning: 5, agentsTotal: 4).agents)
     }
 
+    // What the agent is doing comes with the state, and an older server's state, with none, has none.
+    func testTheTurnSaysWhatTheAgentIsDoing() throws {
+        let doing = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"working","at":1765000000,"activity":"Bash: go test"}"#.utf8))
+        XCTAssertEqual(doing, TurnState(phase: .working, at: 1_765_000_000, activity: "Bash: go test"))
+        XCTAssertNil(TurnState(phase: .working, at: 1, activity: "").activity)
+        // The app's own, from the thread, goes on one line and short, as the server's does.
+        XCTAssertEqual(TurnState(phase: .working, at: 1, activity: "Bash: cat <<EOF\n  a\nEOF").activity, "Bash: cat <<EOF a EOF")
+        XCTAssertEqual(TurnState(phase: .working, at: 1, activity: String(repeating: "가", count: 5000)).activity?.count, 100)
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        // As the app sets it on the device, in plain, it comes back the same.
+        XCTAssertEqual(ThreadActivity.ContentState(doing).turn { nil }, doing)
+        #endif
+    }
+
     // The watch's notification extension opens what the server sealed with CryptoKit, as the widget does: the
     // vector InabaPushTests opens with libinaba (internal/pushseal's TestTheAppOpensWhatGoSeals keeps it).
     func testTheWatchOpensTheNotificationTheServerSealed() throws {

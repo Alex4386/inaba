@@ -57,7 +57,7 @@ func TestLiveActivities(t *testing.T) {
 				Phase                      string
 				At                         int64
 				AgentsRunning, AgentsTotal *uint32
-				Host, Thread               string
+				Host, Thread, Activity     string
 			}
 			if err != nil || json.Unmarshal(plain, &st) != nil {
 				t.Fatalf("not opened: %q, %v", plain, err)
@@ -68,6 +68,9 @@ func TestLiveActivities(t *testing.T) {
 			}
 			if st.Thread != "" {
 				line += " " + st.Host + "/" + st.Thread
+			}
+			if st.Activity != "" {
+				line += " · " + st.Activity
 			}
 			out = append(out, line)
 		}
@@ -175,6 +178,48 @@ func TestLiveActivities(t *testing.T) {
 	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
 	if got := take(); fmt.Sprint(got) != fmt.Sprint([]string{"act update working 1700000700 false 1/1", "act end done 1700000000 true"}) {
 		t.Fatalf("an old phase: %v", got)
+	}
+
+	// What the agent is doing is pushed as it changes, on one line and cut short, the phase's timer left where it is.
+	every := activityEvery
+	activityEvery = 0
+	defer func() { activityEvery = every }()
+	doing := func(phase, activity string, sec int64) *inabav1.Alert {
+		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, Activity: activity, At: timestamppb.New(time.Unix(sec, 0))}
+	}
+	long := strings.Repeat("가", 100)
+	s.liveAlert(h.ID, doing("working", "Bash: go test", 1700000800), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	s.liveAlert(h.ID, doing("working", "Bash: go test", 1700000900), true)
+	s.liveAlert(h.ID, doing("working", "Read:\n  a.go", 1700000900), true)
+	s.liveAlert(h.ID, doing("working", long, 1700000900), true)
+	s.liveAlert(h.ID, doing("done", "", 1700000000), true)
+	want = []string{"act update working 1700000800 false · Bash: go test", "act update working 1700000800 false · Read: a.go",
+		"act update working 1700000800 false · " + push.Cut(long, maxActivityText), "act end done 1700000000 true"}
+	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("what the agent is doing: %v", got)
+	}
+	if len(push.Cut(long, maxActivityText)) > maxActivityText {
+		t.Fatal("not cut short")
+	}
+	// Changes that come quicker than activityEvery go as one, the latest, once it has passed; a phase goes at once.
+	activityEvery = 100 * time.Millisecond
+	s.liveAlert(h.ID, doing("working", "A", 1700001000), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	s.liveAlert(h.ID, doing("working", "B", 1700001000), true)
+	s.liveAlert(h.ID, doing("working", "C", 1700001000), true)
+	s.liveAlert(h.ID, doing("working", "D", 1700001000), true)
+	held := take()
+	for deadline := time.Now().Add(5 * time.Second); len(held) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		held = append(held, take()...)
+	}
+	if want := []string{"act update working 1700001000 false · B", "act update working 1700001000 false · D"}; fmt.Sprint(held) != fmt.Sprint(want) {
+		t.Fatalf("held back: %v", held)
+	}
+	s.liveAlert(h.ID, doing("needsYou", "", 1700001100), true)
+	s.liveAlert(h.ID, doing("done", "", 1700000000), true)
+	if want := []string{"act update needsYou 1700001100 true", "act end done 1700000000 true"}; fmt.Sprint(take()) != fmt.Sprint(want) {
+		t.Fatal("a phase held back")
 	}
 
 	// An activity given after its turn ended is ended at once; one given as a new turn works is not.

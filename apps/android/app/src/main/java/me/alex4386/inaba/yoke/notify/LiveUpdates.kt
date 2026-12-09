@@ -27,7 +27,7 @@ import org.json.JSONObject
  * A followed turn's state, as the server sends it (Notification.live, or sealed over FCM) or the app reads it from the
  * thread: InabaActivity's TurnState. at is when the phase began, in milliseconds.
  */
-data class TurnState(val phase: String, val at: Long, val running: Int = 0, val total: Int = 0) {
+data class TurnState(val phase: String, val at: Long, val running: Int = 0, val total: Int = 0, val activity: String = "") {
     val ended get() = phase == DONE || phase == FAILED
 
     /** How far its background agents are, while some run: finished of all. */
@@ -50,12 +50,25 @@ data class TurnState(val phase: String, val at: Long, val running: Int = 0, val 
                 else -> DONE
             },
             at, thread.backgroundAgents, thread.backgroundAgentsTotal,
+            when (val s = thread.state) {
+                is ThreadState.Working -> s.what
+                is ThreadState.Waiting -> s.what
+                else -> ""
+            }.let(::oneLine),
         )
 
-        fun of(live: Server.LiveState) = TurnState(live.phase, live.at.seconds * 1000, live.agentsRunning, live.agentsTotal)
+        /** What the agent is doing on one line and short, as the server pushes it: a command can be pages long. */
+        fun oneLine(s: String): String {
+            val line = s.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            return if (line.length > MAX_ACTIVITY) line.take(MAX_ACTIVITY - 1) + "…" else line
+        }
+
+        private const val MAX_ACTIVITY = 100
+
+        fun of(live: Server.LiveState) = TurnState(live.phase, live.at.seconds * 1000, live.agentsRunning, live.agentsTotal, live.activity)
 
         /** internal/server's sealed state: at in seconds. */
-        fun of(json: JSONObject) = TurnState(json.optString("phase"), json.optLong("at") * 1000, json.optInt("agentsRunning"), json.optInt("agentsTotal"))
+        fun of(json: JSONObject) = TurnState(json.optString("phase"), json.optLong("at") * 1000, json.optInt("agentsRunning"), json.optInt("agentsTotal"), json.optString("activity"))
     }
 }
 
@@ -72,6 +85,8 @@ data class LiveLook(
     val stop: Boolean,
     /** A progress bar while it goes on: indeterminate, or the agents' finished of all; none once it needs the person or ends. */
     val progress: Boolean,
+    /** What the agent is doing or waits on, shown in place of words while it goes on and no agents' counts are. */
+    val text: String? = null,
 ) {
     companion object {
         fun of(s: TurnState): LiveLook {
@@ -85,7 +100,8 @@ data class LiveLook(
                 s.phase == TurnState.FAILED -> R.string.state_failed
                 else -> R.string.working
             }
-            return LiveLook(words, agents, agents?.let { "${it.first}/${it.second}" }, going, s.phase == TurnState.WORKING, going)
+            val text = s.activity.takeIf { going && agents == null && it.isNotEmpty() }
+            return LiveLook(words, agents, agents?.let { "${it.first}/${it.second}" }, going, s.phase == TurnState.WORKING, going, text)
         }
     }
 }
@@ -107,6 +123,7 @@ object LiveUpdates {
     private const val SEQ = "inaba.seq"
     private const val RUNNING = "inaba.running"
     private const val TOTAL = "inaba.total"
+    private const val ACTIVITY = "inaba.activity"
     private const val TAG = "live:"
 
     fun channel(context: Context) = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -159,7 +176,7 @@ object LiveUpdates {
         if (state.ended && thread.activitySeq <= e.getLong(SEQ)) return
         if (state.phase == e.getString(PHASE)) {
             state = state.copy(at = e.getLong(AT))
-            if (state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL)) return
+            if (state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL) && state.activity == e.getString(ACTIVITY).orEmpty()) return
         }
         // Brought back from its end by a turn after it: the server forgot it as it pushed the end, so it is asked again.
         val back = !state.ended && e.getString(PHASE).let { it == TurnState.DONE || it == TurnState.FAILED }
@@ -201,7 +218,7 @@ object LiveUpdates {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled() || (context.applicationContext as YokeApp).store.pushMode == PushMode.OFF) return false
         val look = LiveLook.of(s)
-        val words = look.agents?.let { context.getString(look.words, it.first, it.second) } ?: context.getString(look.words)
+        val words = look.text ?: look.agents?.let { context.getString(look.words, it.first, it.second) } ?: context.getString(look.words)
         val b = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -209,7 +226,7 @@ object LiveUpdates {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(Notifier.open(context, hostId to threadId))
             .setOnlyAlertOnce(true)
-            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total))
+            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total, ACTIVITY to s.activity))
         if (s.ended) {
             // Shown a moment, as the Live Activity's end is, then gone: the finished turn's own notification says the rest.
             b.setTimeoutAfter(END_SHOWN).setAutoCancel(true).setStyle(NotificationCompat.BigTextStyle().bigText(words))

@@ -156,9 +156,15 @@ extension Inaba_V1_Thread {
         }
     }
 
-    /// Its turn's state from its row, its background agents with it, the phase begun at at.
+    /// Its turn's state from its row, its background agents and what it is doing or waits on with it, the phase begun at at.
     func turnState(at: Double) -> TurnState {
-        TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal))
+        let activity: String
+        switch state {
+        case .working(let what): activity = what
+        case .waiting(let first, _): activity = first
+        default: activity = ""
+        }
+        return TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal), activity: activity)
     }
 }
 #endif

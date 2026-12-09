@@ -57,12 +57,12 @@ var Kinds = map[string]Kind{
 	"discord": {Check: func(c *store.Channel) error {
 		return checkURL(c.URL, []string{"discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"}, "/api/webhooks/")
 	}, Request: func(ctx context.Context, c *store.Channel, e Event) (*http.Request, error) {
-		return postJSON(ctx, c.URL, map[string]any{"content": cut(text(e), 2000), "allowed_mentions": map[string]any{"parse": []string{}}})
+		return postJSON(ctx, c.URL, map[string]any{"content": Cut(text(e), 2000), "allowed_mentions": map[string]any{"parse": []string{}}})
 	}},
 	"slack": {Check: func(c *store.Channel) error {
 		return checkURL(c.URL, []string{"hooks.slack.com"}, "/")
 	}, Request: func(ctx context.Context, c *store.Channel, e Event) (*http.Request, error) {
-		return postJSON(ctx, c.URL, map[string]any{"text": cut(text(e), 3000)})
+		return postJSON(ctx, c.URL, map[string]any{"text": Cut(text(e), 3000)})
 	}},
 	"telegram": {Check: func(c *store.Channel) error {
 		if !botToken.MatchString(c.Secret) || !chatID.MatchString(c.ChatID) {
@@ -70,7 +70,7 @@ var Kinds = map[string]Kind{
 		}
 		return nil
 	}, Request: func(ctx context.Context, c *store.Channel, e Event) (*http.Request, error) {
-		return postJSON(ctx, "https://api.telegram.org/bot"+c.Secret+"/sendMessage", map[string]any{"chat_id": c.ChatID, "text": cut(text(e), 4000), "link_preview_options": map[string]any{"is_disabled": true}})
+		return postJSON(ctx, "https://api.telegram.org/bot"+c.Secret+"/sendMessage", map[string]any{"chat_id": c.ChatID, "text": Cut(text(e), 4000), "link_preview_options": map[string]any{"is_disabled": true}})
 	}},
 }
 
@@ -164,7 +164,7 @@ func webhook(ctx context.Context, c *store.Channel, e Event) (*http.Request, err
 
 // ntfy publishes as JSON, which carries any language, unlike ntfy's headers.
 func ntfy(ctx context.Context, c *store.Channel, e Event) (*http.Request, error) {
-	msg := map[string]any{"topic": c.Topic, "title": cut(e.Title, maxTitle), "message": cut(e.Body, maxBody), "priority": 3}
+	msg := map[string]any{"topic": c.Topic, "title": Cut(e.Title, maxTitle), "message": Cut(e.Body, maxBody), "priority": 3}
 	if e.High {
 		msg["priority"] = 4
 	}

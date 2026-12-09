@@ -6302,6 +6302,8 @@ type LiveState struct {
 	// The thread's background agents running, and in all, while it has any.
 	AgentsRunning uint32 `protobuf:"varint,3,opt,name=agents_running,json=agentsRunning,proto3" json:"agents_running,omitempty"`
 	AgentsTotal   uint32 `protobuf:"varint,4,opt,name=agents_total,json=agentsTotal,proto3" json:"agents_total,omitempty"`
+	// What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
+	Activity      string `protobuf:"bytes,5,opt,name=activity,proto3" json:"activity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6362,6 +6364,13 @@ func (x *LiveState) GetAgentsTotal() uint32 {
 		return x.AgentsTotal
 	}
 	return 0
+}
+
+func (x *LiveState) GetActivity() string {
+	if x != nil {
+		return x.Activity
+	}
+	return ""
 }
 
 type PushDevice struct {
@@ -8294,12 +8303,13 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\ahost_id\x18\x06 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\tthread_id\x18\a \x01(\tR\bthreadId\x12\x14\n" +
 	"\x05event\x18\b \x01(\tR\x05event\x12'\n" +
-	"\x04live\x18\t \x01(\v2\x13.inaba.v1.LiveStateR\x04live\"\x97\x01\n" +
+	"\x04live\x18\t \x01(\v2\x13.inaba.v1.LiveStateR\x04live\"\xb3\x01\n" +
 	"\tLiveState\x12\x14\n" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12%\n" +
 	"\x0eagents_running\x18\x03 \x01(\rR\ragentsRunning\x12!\n" +
-	"\fagents_total\x18\x04 \x01(\rR\vagentsTotal\"\xfb\x01\n" +
+	"\fagents_total\x18\x04 \x01(\rR\vagentsTotal\x12\x1a\n" +
+	"\bactivity\x18\x05 \x01(\tR\bactivity\"\xfb\x01\n" +
 	"\n" +
 	"PushDevice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +

@@ -4911,6 +4911,10 @@ public struct Inaba_V1_Alert: Sendable {
 
   public var agentsTotal: UInt32 = 0
 
+  /// For thread.state, what the agent is doing while working (the thread's activity), or what it waits
+  /// on while waiting (its first waiting_for): sent again when it changes. An older server ignores it.
+  public var activity: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -13509,7 +13513,7 @@ extension Inaba_V1_EndPeersResponse: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Alert"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0\u{1}message\0\u{1}title\0\u{3}agents_running\0\u{3}agents_total\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0\u{1}message\0\u{1}title\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -13529,6 +13533,7 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       case 10: try { try decoder.decodeSingularStringField(value: &self.title) }()
       case 11: try { try decoder.decodeSingularUInt32Field(value: &self.agentsRunning) }()
       case 12: try { try decoder.decodeSingularUInt32Field(value: &self.agentsTotal) }()
+      case 13: try { try decoder.decodeSingularStringField(value: &self.activity) }()
       default: break
       }
     }
@@ -13575,6 +13580,9 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if self.agentsTotal != 0 {
       try visitor.visitSingularUInt32Field(value: self.agentsTotal, fieldNumber: 12)
     }
+    if !self.activity.isEmpty {
+      try visitor.visitSingularStringField(value: self.activity, fieldNumber: 13)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -13591,6 +13599,7 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if lhs.title != rhs.title {return false}
     if lhs.agentsRunning != rhs.agentsRunning {return false}
     if lhs.agentsTotal != rhs.agentsTotal {return false}
+    if lhs.activity != rhs.activity {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

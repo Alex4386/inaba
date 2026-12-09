@@ -46,7 +46,7 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
 		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified() ||
-			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || (e.GetToolCall() != nil && (e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
+			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || (e.GetToolCall() != nil && (e.GetToolCall().Title != "" || e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
 			return
@@ -56,12 +56,12 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		th := te.Thread
 		// Counts that change in a phase keep its start, as a server that keeps none times from it.
 		prev := states[th.GetId()]
-		if st := (sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), prev.since}); states != nil && prev != st {
+		if st := (sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), prev.since}); states != nil && prev != st {
 			if st.phase != prev.phase {
 				st.since = cmp.Or(te.Event.GetTime(), timestamppb.Now())
 			}
 			states[th.GetId()] = st
-			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total, At: st.since})
+			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total, Activity: st.activity, At: st.since})
 		}
 		// An older server would word an event it does not know as "Finished".
 		if al := h.alertFor(te); al != nil && (al.Event != rules.EventAgentNotified || slices.Contains(req.Events, al.Event)) {
@@ -93,7 +93,22 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 type sentState struct {
 	phase          string
 	running, total uint32
+	activity       string
 	since          *timestamppb.Timestamp // when the phase began
+}
+
+// activityOf is what a thread.state tells the agent is doing: its activity while working, what it
+// waits on first while waiting, as the threads list shows them.
+func activityOf(th *inabav1.Thread) string {
+	switch phaseOf(th) {
+	case rules.PhaseWorking:
+		return th.GetActivity()
+	case rules.PhaseWaiting:
+		if w := th.GetWaitingFor(); len(w) > 0 {
+			return w[0]
+		}
+	}
+	return ""
 }
 
 // phaseOf is a thread's phase (rules.Phase…), as its people's clients show it: a background task

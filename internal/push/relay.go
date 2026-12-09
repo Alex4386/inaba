@@ -56,7 +56,7 @@ func Sign(key ed25519.PrivateKey, t time.Time, body []byte) string {
 }
 
 func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
-	m.Title, m.Body = cut(m.Title, maxTitle), cut(m.Body, maxBody)
+	m.Title, m.Body = Cut(m.Title, maxTitle), Cut(m.Body, maxBody)
 	plain, err := json.Marshal(m)
 	if err != nil {
 		return err

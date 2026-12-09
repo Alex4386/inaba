@@ -40,7 +40,8 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 - **Live Activities** (iPhone and iPad):
   - A turn sent from yoke starts one. The thread's title and host are set on the device and go nowhere else.
   - Its push token is registered at the relay like the device's, then given to the server (`StartLiveActivity`).
-  - The server pushes the turn's state alone, sealed to the device's key.
+  - The server pushes the turn's state alone (its phase, background agents' counts, and what the agent is
+    doing), sealed to the device's key.
   - The widget (`InabaYokeActivity`) opens it with CryptoKit.
   - The server keeps them in memory. yoke gives every running one again when it registers for
     notifications, and when a list read succeeds after one failed.

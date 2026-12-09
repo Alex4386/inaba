@@ -2284,6 +2284,9 @@ public struct Inaba_V1_LiveState: Sendable {
 
   public var agentsTotal: UInt32 = 0
 
+  /// What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
+  public var activity: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -6848,7 +6851,7 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".LiveState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{1}at\0\u{3}agents_running\0\u{3}agents_total\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{1}at\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6860,6 +6863,7 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       case 2: try { try decoder.decodeSingularMessageField(value: &self._at) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.agentsRunning) }()
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.agentsTotal) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.activity) }()
       default: break
       }
     }
@@ -6882,6 +6886,9 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if self.agentsTotal != 0 {
       try visitor.visitSingularUInt32Field(value: self.agentsTotal, fieldNumber: 4)
     }
+    if !self.activity.isEmpty {
+      try visitor.visitSingularStringField(value: self.activity, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6890,6 +6897,7 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if lhs._at != rhs._at {return false}
     if lhs.agentsRunning != rhs.agentsRunning {return false}
     if lhs.agentsTotal != rhs.agentsTotal {return false}
+    if lhs.activity != rhs.activity {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

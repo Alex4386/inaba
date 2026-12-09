@@ -50,9 +50,12 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
 - **Live Activities** (yoke, iPhone and iPad; Live Updates on Android), `internal/server/liveactivity.go`:
   - yoke starts one when someone sends a turn from it, and gives the server its push token.
   - The server keeps them in memory only; yoke gives them again after a restart.
-  - The host tells the server each thread's phase and its background agents' counts (running, in all), as
-    `thread.state` alerts the server asks for, whenever either changes.
-  - The server pushes only that phase and those counts, sealed to the device, through the same relay.
+  - The host tells the server each thread's phase, its background agents' counts (running, in all), and what
+    the agent is doing (its tool call in progress while working, what it waits on first while waiting), as
+    `thread.state` alerts the server asks for, whenever any of them changes.
+  - The server pushes only those, sealed to the device, through the same relay. What the agent is doing goes
+    on one line, cut to 120 bytes, and when it alone changes, at most every 10 seconds (the latest): the relay
+    takes 60 pushes a minute a device, its notifications' with them.
   - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once.
   - The Android app's Live Update (a promoted ongoing notification, `notify/LiveUpdates.kt`) follows a turn the same way:
     in FCM mode by the device's own registration (the relay sends it as a data message with `"a"` the event, the host and
