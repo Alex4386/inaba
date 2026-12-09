@@ -163,7 +163,8 @@ class TerminalSession(
     private fun onSize() {
         laid.complete(Unit)
         // While attaching the size goes once output flows; after the exit, nowhere; a watcher's is the driver's, not its own.
-        if (attached && !exited && !watching) resize()
+        // The emulator says its size again when only its pixels changed, as on each frame of the keyboard's way up: the process hears of columns and rows alone.
+        if (attached && !exited && !watching && size != sent) resize()
     }
 
     private fun resize() {
@@ -173,7 +174,7 @@ class TerminalSession(
     }
 
     private fun send(bytes: ByteArray) {
-        if (!exited) enqueue(TerminalQueue.Data(bytes))
+        if (!exited) enqueue(TerminalQueue.Data(ctrlKey(bytes)))
     }
 
     private fun enqueue(call: TerminalQueue.Call) {

@@ -3,12 +3,18 @@ package me.alex4386.inaba.yoke.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Typeface
+import android.text.TextPaint
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +27,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Cancel
@@ -46,6 +54,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,21 +64,31 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlinx.coroutines.awaitCancellation
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
@@ -116,7 +135,8 @@ internal fun terminalBarColors(store: Store): TopAppBarColors {
  * A terminal on the host: output streams in, and what is typed, and the screen's size, go back to it. A thread's
  * terminal (THREAD_MODE_TERMINAL), a shell beside a thread or one of the host's own; TerminalPane.swift.
  * Drawn by ConnectBot's terminal for Compose (termlib, over libvterm), as SwiftTerm draws the iPhone's: held down, text
- * is selected, to copy or share; a link opens on a tap; two fingers change the size of the text.
+ * is selected, to copy or share; a link opens on a tap; two fingers magnify it for as long as they are down.
+ * Watched, it is drawn at the driver's size, which may be more than fits: then a drag moves it about (pan).
  * The terminal is kept in sessions under key, so what it drew outlives this screen: closing it there makes the next one.
  * Ends above the keyboard, with a row of the keys a phone's keyboard lacks. Inside a Scaffold, consume its padding first.
  */
@@ -164,29 +184,96 @@ internal fun TerminalPane(
     }
     val (background, text) = Color(palette.background) to Color(palette.foreground)
     Column(modifier.background(background).imePadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
-            Terminal(
-                terminalEmulator = session.emulator,
-                initialFontSize = 13.sp,
-                backgroundColor = background,
-                foregroundColor = text,
-                // Someone else drives: nothing is typed, and the screen is drawn at the driver's size.
-                keyboardEnabled = !watching,
-                showSoftKeyboard = keyboard,
-                onTerminalTap = { keyboard = true },
-                forcedSize = session.driver.takeIf { watching },
-                modifierManager = session.modifiers,
-                onHyperlinkClick = { url ->
-                    val uri = url.toUri()
-                    if (uri.scheme == "http" || uri.scheme == "https") runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                },
-                onPasteRequest = paste,
-            )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
+            // Someone else drives: nothing is typed, and the screen is drawn at the driver's size (rows, then columns).
+            val driver = session.driver.takeIf { watching }
+            val density = LocalDensity.current
+            // The terminal fits a driver's screen by a text size it reckons without the system's font scale, yet draws
+            // with it: under a scale of its own the screen would not fit. So the scale goes into the sizes it is given.
+            val unscaled = remember(density) { Density(density.density) }
+            val (across, down) = rememberScrollState() to rememberScrollState()
+            // Where the cursor is, mostly.
+            LaunchedEffect(down.maxValue) { down.scrollTo(down.maxValue) }
+            // The driver's screen shrinks to fit only as far as it can be read; wider or taller than that, it is moved about.
+            val room = if (driver == null) Modifier.fillMaxSize() else {
+                val cell = remember(density) { cell(WATCHED_SIZE * density.fontScale * density.density) }
+                val (width, height) = with(density) { (cell.width * driver.second).toDp() to (cell.height * driver.first).toDp() }
+                Modifier.pan(across, down).horizontalScroll(across, enabled = false).verticalScroll(down, enabled = false)
+                    .size(max(maxWidth, width), max(maxHeight, height))
+            }
+            Box(room) {
+                CompositionLocalProvider(LocalDensity provides if (driver == null) density else unscaled) {
+                    val size = if (driver == null) TEXT_SIZE.sp else (TEXT_SIZE * density.fontScale).sp
+                    Terminal(
+                        terminalEmulator = session.emulator,
+                        initialFontSize = size,
+                        // A driver's screen smaller than this one is not blown up to fill it.
+                        maxFontSize = if (driver == null) 30.sp else size,
+                        backgroundColor = background,
+                        foregroundColor = text,
+                        keyboardEnabled = !watching,
+                        showSoftKeyboard = keyboard,
+                        onTerminalTap = { keyboard = true },
+                        forcedSize = driver,
+                        modifierManager = session.modifiers,
+                        onHyperlinkClick = { url ->
+                            val uri = url.toUri()
+                            if (uri.scheme == "http" || uri.scheme == "https") runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        },
+                        onPasteRequest = paste,
+                    )
+                }
+            }
             // Until output flows, and after a break while it attaches again.
             if (!session.attached) LoadingIndicator(Modifier.align(Alignment.Center), color = text)
         }
         // With the keyboard, as the bar SwiftTerm puts over the iPhone's.
         if (!watching && WindowInsets.isImeVisible) TerminalKeys(session, paste) { keyboard = false }
+    }
+}
+
+/** The terminals' text, in sp; and the least a driver's screen is shrunk to before it is moved about instead. */
+private const val TEXT_SIZE = 13f
+private const val WATCHED_SIZE = 9f
+
+/** A cell of the terminal's text at a size in pixels, as the terminal measures one (calculateDimensions in termlib's Terminal.kt). */
+private fun cell(textSize: Float): Size {
+    val paint = TextPaint().apply {
+        typeface = Typeface.MONOSPACE
+        this.textSize = textSize
+    }
+    return Size(paint.measureText("M"), ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent))
+}
+
+/**
+ * A drag moves what is larger than its place, across or down as it began. The terminal under it takes every drag for
+ * its scrollback, so this one is taken first, on the way down to it; one that has nowhere to go is left to it, as is
+ * a finger held still, which selects, and two, which magnify.
+ * shortcut: no fling, the drag stops with the finger; give it one should a watched screen feel stiff.
+ */
+private fun Modifier.pan(across: ScrollState, down: ScrollState) = pointerInput(across, down) {
+    awaitEachGesture {
+        val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var moved = Offset.Zero
+        var take: ((Offset) -> Float)? = null
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == first.id } ?: break
+            if (!change.pressed || event.changes.count { it.pressed } > 1) break
+            val taking = take
+            if (taking != null) {
+                taking(change.positionChange())
+                change.consume()
+                continue
+            }
+            if (change.uptimeMillis - first.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+            moved += change.positionChange()
+            if (moved.getDistance() < viewConfiguration.touchSlop) continue
+            val begun: (Offset) -> Float = if (abs(moved.x) > abs(moved.y)) ({ across.dispatchRawDelta(-it.x) }) else ({ down.dispatchRawDelta(-it.y) })
+            if (begun(moved) == 0f) break
+            take = begun
+            change.consume()
+        }
     }
 }
 

@@ -63,6 +63,31 @@ class TerminalTest {
     }
 
     @Test
+    fun ctrlMakesTheControlCharacterWhereTheEmulatorDidNot() {
+        fun sent(key: String) = ctrlKey(key.toByteArray()).toList()
+        fun csi(code: Int) = "\u001b[$code;5u"
+        // Escape by Ctrl with [, and i, j and m, which libvterm leaves as sequences.
+        assertEquals(listOf<Byte>(0x1b), sent(csi('['.code)))
+        assertEquals(listOf<Byte>(0x09), sent(csi('i'.code)))
+        assertEquals(listOf<Byte>(0x0a), sent(csi('j'.code)))
+        assertEquals(listOf<Byte>(0x0d), sent(csi('m'.code)))
+        // Under Shift or Caps Lock a letter is the same control character.
+        assertEquals(listOf<Byte>(0x03), sent(csi('C'.code)))
+        assertEquals(listOf<Byte>(0x00), sent(csi('@'.code)))
+        assertEquals(listOf<Byte>(0x7f), sent(csi('?'.code)))
+        // A key with no control character goes as it is: the row's Tab and Esc, a digit, a letter of another script.
+        assertEquals(listOf<Byte>(0x09), sent(csi(9)))
+        assertEquals(listOf<Byte>(0x1b), sent(csi(27)))
+        assertEquals("1".toByteArray().toList(), sent(csi('1'.code)))
+        assertEquals("가".toByteArray().toList(), sent(csi('가'.code)))
+        // Anything else is not touched: what the emulator already made, an arrow with Ctrl, text that only holds one.
+        assertEquals(listOf<Byte>(0x03), sent("\u0003"))
+        assertEquals("\u001b[1;5D".toByteArray().toList(), sent("\u001b[1;5D"))
+        assertEquals("\u001b[99;2u".toByteArray().toList(), sent("\u001b[99;2u"))
+        assertEquals("a\u001b[99;5u".toByteArray().toList(), sent("a\u001b[99;5u"))
+    }
+
+    @Test
     fun sessionsKeepATerminalUntilItIsClosed() {
         val made = mutableListOf<String>()
         val closed = mutableListOf<String>()

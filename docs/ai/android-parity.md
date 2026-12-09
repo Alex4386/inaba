@@ -101,11 +101,13 @@ Said wrong by the second reader:
 Missed by the first reader:
 
 - Terminals, what Android's differ in:
-  - They are drawn by ConnectBot's termlib, where the iPhone has SwiftTerm: text held down is selected, with the library's own Copy and menu (Select All, Share, Paste), and two fingers change the text's size.
+  - They are drawn by ConnectBot's termlib, where the iPhone has SwiftTerm: text held down is selected, with the library's own Copy and menu (Select All, Share, Paste), and two fingers magnify it while they are down (the size itself stays 13sp: termlib 0.4.0 lets go of the zoom with the fingers, and there is no setting for it).
+  - Watched, it is drawn at the driver's rows and columns: shrunk to fit as far as 9sp, and past that larger than the screen, moved about by a drag across or down (no fling), as the web's scrolls. termlib draws a green line around a screen at a forced size, which cannot be turned off.
+  - Ctrl of the key row with a key libvterm sends as CSI u (`[`, i, j, m, a capital, Tab, Esc) is turned into the control character it means (ctrlKey).
   - The top bar takes the terminal's colors, as it does not float over it; the Watching banner between them keeps the app's.
   - A terminal is kept by its screen's ViewModel: a rotation leaves it attached, and one left for another screen keeps what it drew. Its stream stops 3 seconds after its screen goes or the app leaves the front; on return it attaches again, and the replay of the recent output takes the place of what was drawn (scrollback older than the host's replay is lost then).
   - A program's query answered during that replay is answered again, as on the web and the iPhone.
-  - Never run on a device or an emulator: it compiles and its unit tests pass, but the keyboard (composing input above all), selection, the watcher's forced size and the status bar's icons over a dark terminal in a light app are unchecked.
+  - Never run on a device or an emulator: it compiles and its unit tests pass, but the keyboard (composing input above all), selection, the watcher's forced size and its drag, the status bar's icons over a dark terminal in a light app are unchecked.
 - Image thumbnails: while loading, a spinner in a 140pt rounded square; on failure iOS shows the name in red with an error icon inline (Android has this); iOS scales the thumbnail side with the text size setting, Android's is fixed at 140dp. Android thumbnails are not tappable at all (already in the list) and have no click affordance.
 - File viewer accessibility: Android's read-only code view is read line by line ('Line N: …') and its editor is the system's text field. Unlike the iPhone's, the editor has no colouring and no Find, and Find works only while reading; the viewer colours the languages `thread/Highlight.kt` knows, up to 200,000 characters. (Diff lines read 'Added, line N: …' when wrapped or side by side; unwrapped, where a hunk is one text scrolling sideways, TalkBack reads it whole.)
 

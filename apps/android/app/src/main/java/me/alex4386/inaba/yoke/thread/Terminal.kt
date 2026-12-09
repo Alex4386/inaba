@@ -72,7 +72,7 @@ class TerminalQueue {
 
 /**
  * The Ctrl of the row of keys over the keyboard: down, it goes with the next key, typed or of the row, and lets go
- * after it. The terminal's emulator makes the control character, as SwiftTerm's own accessory does on iOS.
+ * after it. The terminal's emulator makes the control character, and ctrlKey the ones it does not.
  */
 class TerminalModifiers : ModifierManager {
     var ctrl by mutableStateOf(false)
@@ -89,6 +89,23 @@ class TerminalModifiers : ModifierManager {
 
     private companion object {
         const val CTRL = 4
+    }
+}
+
+private val CTRL_KEY = Regex("\u001b\\[(\\d+);5u")
+
+/**
+ * What a key with Ctrl sends, given what the emulator made of it. libvterm makes the control character of a to z (but
+ * i, j and m) and of \ ] ^ _ alone, and of any other key a CSI u sequence (ESC [ code ; 5 u), which a shell does not
+ * read: Ctrl with [ would type "91;5u" where Escape was meant, and Ctrl with C under Caps Lock would not interrupt.
+ * Those become the control character too, and a key that has none goes as it is.
+ */
+fun ctrlKey(sent: ByteArray): ByteArray {
+    val code = CTRL_KEY.matchEntire(String(sent, Charsets.ISO_8859_1))?.groupValues?.get(1)?.toIntOrNull() ?: return sent
+    return when (code) {
+        '?'.code -> byteArrayOf(0x7f)
+        in '@'.code..'_'.code, in 'a'.code..'z'.code -> byteArrayOf((code and 0x1f).toByte())
+        else -> if (Character.isValidCodePoint(code)) String(Character.toChars(code)).toByteArray() else sent
     }
 }
 
