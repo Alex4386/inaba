@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,8 +155,12 @@ internal fun HostTerminalDialogs(
 @Composable
 internal fun HostTerminalScreen(store: Store, terminals: HostTerminals, id: String, onBack: () -> Unit) {
     LiveHostTerminals(terminals)
-    // As the list last read it: its name and whether it exited change while it is open.
-    val current = terminals.list.find { it.id == id }
+    // As the list last read it: its name and whether it exited change while it is open. One that has left the list,
+    // closed elsewhere, stays as it was last read; one the list has not had yet is known by its id, enough to rename and close it.
+    var known by remember(id) { mutableStateOf(Terminal.HostTerminal.newBuilder().setId(id).build()) }
+    val listed = terminals.list.find { it.id == id }
+    if (listed != null) SideEffect { known = listed }
+    val current = listed ?: known
     var renaming by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var closing by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -165,10 +170,10 @@ internal fun HostTerminalScreen(store: Store, terminals: HostTerminals, id: Stri
         topBar = {
             TopAppBar(
                 colors = colors,
-                title = { Text(current?.shown ?: stringResource(R.string.terminal), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(current.shown.ifEmpty { stringResource(R.string.terminal) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
-                    if (current != null) Box {
+                    Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(menu, { menu = false }) { HostTerminalMenu(terminals, current, { menu = false }, { renaming = current }, { closing = current }) }
                     }

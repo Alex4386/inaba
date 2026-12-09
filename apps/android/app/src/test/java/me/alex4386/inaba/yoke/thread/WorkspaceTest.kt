@@ -75,9 +75,27 @@ class WorkspaceTest {
 
         val folders = projects.map { it.toBuilder().setCwd("/home/me/src/${it.id}-repo").build() }
         assertEquals(listOf("pin"), foundProjects(folders, "PIN").map { it.id })
-        assertEquals(listOf("a"), foundProjects(folders, "src/a-").map { it.id })
+        // By its name alone: its folder would find nearly every project.
+        assertEquals(emptyList<String>(), foundProjects(folders, "src/a-").map { it.id })
         // An archived project is not offered to start a thread in.
         assertEquals(emptyList<String>(), foundProjects(folders, "gone").map { it.id })
+    }
+
+    @Test
+    fun aSearchIgnoresCaseAccentsAndWidth() {
+        assert("Café Résumé".says("cafe res"))
+        assert("ｃａｆｅ".says("CAFE"))
+        assert("cafe".says("Café"))
+        assert(!"cafe".says("coffee"))
+        // A syllable is not found by its first letters, though the accents are dropped by taking the text apart.
+        assert("한글".says("한"))
+        assert(!"한글".says("하"))
+    }
+
+    @Test
+    fun namesAreOrderedWithTheirNumbersCounted() {
+        assertEquals(listOf("Project 2", "Project 10", "project 11", "Zeta"), listOf("Zeta", "project 11", "Project 10", "Project 2").sortedWith(::compareNames))
+        assertEquals(listOf("a", "a1", "b"), listOf("b", "a1", "a").sortedWith(::compareNames))
     }
 
     @Test

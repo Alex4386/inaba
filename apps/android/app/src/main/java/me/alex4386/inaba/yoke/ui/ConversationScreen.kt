@@ -105,6 +105,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import inaba.v1.Host
 import inaba.v1.Server
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -142,6 +143,15 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Read in the host's lists once it has been on screen a moment, and again as it moves while it is (RootView's markSeen);
+    // the conversation tells the server so itself.
+    val shown = vm.thread
+    LaunchedEffect(shown?.id, shown?.activitySeq, workspace.marks == null) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(1000)
+            shown?.let(workspace::noteSeen)
+        }
+    }
     // The stream stops in the background and takes up again after the last event on return.
     LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
     LifecycleResumeEffect(vm) {

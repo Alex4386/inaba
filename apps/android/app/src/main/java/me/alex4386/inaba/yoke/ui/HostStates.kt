@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -64,12 +66,14 @@ import me.alex4386.inaba.yoke.thread.matchRange
 /** The search of a host's threads, the messages in them, and its projects: what it finds takes the list's place under it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HostSearchBar(query: String, onQuery: (String) -> Unit) {
+internal fun HostSearchBar(query: String, focus: FocusRequester, onQuery: (String) -> Unit) {
     // Never expanded: the results are the screen's own list, as on iOS, rather than a sheet over it.
     DockedSearchBar(
         inputField = {
             SearchBarDefaults.InputField(
                 query = query, onQueryChange = onQuery, onSearch = {}, expanded = false, onExpandedChange = {},
+                // Where a keyboard's Search shortcut puts the typing.
+                modifier = Modifier.focusRequester(focus),
                 placeholder = { Text(stringResource(R.string.search_host), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = if (query.isEmpty()) null else { { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.clear)) } } },
@@ -99,7 +103,7 @@ internal fun LazyListScope.searchResults(
     if (projects.isNotEmpty()) {
         item { Header(stringResource(R.string.projects)) }
         items(projects, key = { "project:${it.id}" }) { p ->
-            ListItem(onClick = { onNewThread(p.id) }, leadingContent = { ProjectIcon(p, 40.dp) }, trailingContent = { Icon(Icons.Outlined.AddComment, null) }) {
+            ListItem(onClick = { onNewThread(p.id) }, leadingContent = { ProjectIcon(p, 40.dp) }) {
                 Text(stringResource(R.string.new_thread_in, p.name))
             }
         }
@@ -117,12 +121,14 @@ private fun SearchHitRow(hit: Host.SearchHit, thread: Host.Thread?, onClick: () 
         }
     }
     val mine = hit.kind == "user"
+    val words = @Composable { Text(snippet, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     ListItem(
         onClick = onClick,
         leadingContent = { Icon(if (mine) Icons.Outlined.Person else Icons.Outlined.AutoAwesome, stringResource(if (mine) R.string.you else R.string.agent)) },
-        supportingContent = { Text(snippet, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        // A thread the list does not have gives the words alone, with no title over them.
+        supportingContent = if (thread != null) words else null,
     ) {
-        Text(thread?.title?.ifEmpty { null } ?: stringResource(R.string.new_thread), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (thread != null) Text(thread.title.ifEmpty { stringResource(R.string.untitled_thread) }, maxLines = 1, overflow = TextOverflow.Ellipsis) else words()
     }
 }
 

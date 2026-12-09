@@ -84,10 +84,10 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
     fun thread(id: String) = nav.navigate("thread/$hostId/$id")
 
     /**
-     * A thread opened from host settings (Usage's top threads, an automation's run): the settings close and the thread
-     * shows over its host's list, which is put under it when the settings were reached from the list of hosts (onOpenThread).
+     * Back to the host's own list, closing what was opened over it as the iPhone closes a sheet; the list is put there
+     * when what is closed was reached from the list of hosts.
      */
-    fun threadFromSettings(id: String) {
+    private fun toList() {
         val under = runCatching { nav.getBackStackEntry("threads/{host}") }.getOrNull()?.takeIf { it.arguments?.getString("host") == hostId }
         if (under != null) {
             nav.popBackStack("threads/{host}", inclusive = false)
@@ -95,7 +95,26 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
             nav.popBackStack("hosts", inclusive = false)
             nav.navigate("threads/${Uri.encode(hostId)}")
         }
+    }
+
+    /**
+     * A thread opened from host settings (Usage's top threads, an automation's run) or from All Projects: what it was
+     * opened from closes, and the thread shows over its host's list (onOpenThread, ProjectsView's onOpen).
+     */
+    fun threadFromSettings(id: String) {
+        toList()
         thread(id)
+    }
+
+    /** New Thread and Add Project from All Projects or a project's threads, which close first (ProjectsView's onNewThread). */
+    fun newThreadFromProjects(project: String?) {
+        toList()
+        newThread(project)
+    }
+
+    fun addProjectFromProjects() {
+        toList()
+        addProject()
     }
 
     /** A thread just started or imported: it takes the place of the screen that made it. */
@@ -147,7 +166,7 @@ internal fun ProjectsScreen(vm: HostWorkspace, to: HostRoutes) {
     Screen(
         stringResource(R.string.projects),
         onBack = to::back,
-        actions = { if (mayManage) IconButton(onClick = to::addProject) { Icon(Icons.Filled.Add, stringResource(R.string.add_project)) } },
+        actions = { if (mayManage) IconButton(onClick = to::addProjectFromProjects) { Icon(Icons.Filled.Add, stringResource(R.string.add_project)) } },
     ) { padding ->
         LiveBox(vm, Modifier.padding(padding)) {
             val all = vm.projects
@@ -217,7 +236,7 @@ private fun ProjectRow(workspace: HostWorkspace, project: Host.Project, threads:
                 }
             }
             ProjectMenu(
-                workspace, project, menu, { menu = false }, onNewThread = { to.newThread(project.id) },
+                workspace, project, menu, { menu = false }, onNewThread = { to.newThreadFromProjects(project.id) },
                 onThreads = { to.projects(project.id) }, onSettings = { to.projectSettings(project.id) },
             )
         }
@@ -238,19 +257,17 @@ internal fun ProjectThreadsScreen(inaba: Inaba, vm: HostWorkspace, projectId: St
     // Removed, here or elsewhere: there is nothing left to list.
     val gone = vm.projects != null && project == null
     LaunchedEffect(gone) { if (gone) to.back() }
-    val open = { t: Host.Thread ->
-        vm.markSeen(t)
-        to.thread(t)
-    }
+    // This list and All Projects under it close, as the iPhone's sheet does: back from the thread is the host's list.
+    val open = { t: Host.Thread -> to.threadFromSettings(t.id) }
     Screen(
         project?.name.orEmpty(),
         onBack = to::back,
         actions = {
-            IconButton(onClick = { to.newThread(projectId) }) { Icon(Icons.Outlined.AddComment, stringResource(R.string.new_thread)) }
+            IconButton(onClick = { to.newThreadFromProjects(projectId) }) { Icon(Icons.Outlined.AddComment, stringResource(R.string.new_thread)) }
             if (project != null) {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
-                    ProjectMenu(vm, project, menu, { menu = false }, onNewThread = { to.newThread(projectId) }, onSettings = { to.projectSettings(projectId) })
+                    ProjectMenu(vm, project, menu, { menu = false }, onNewThread = { to.newThreadFromProjects(projectId) }, onSettings = { to.projectSettings(projectId) })
                 }
             }
         },
@@ -265,7 +282,7 @@ internal fun ProjectThreadsScreen(inaba: Inaba, vm: HostWorkspace, projectId: St
             LazyColumn(Modifier.fillMaxSize()) {
                 filtered(filter, { filter = it }, R.string.filter_threads, threads.isEmpty(), Icons.Outlined.Forum, R.string.no_threads_title)
                 items(threads, key = { it.id }) { t ->
-                    ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null)
+                    ThreadRow(inaba, vm, t, open, onNewThread = to::newThreadFromProjects, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null, people = false)
                 }
             }
         }

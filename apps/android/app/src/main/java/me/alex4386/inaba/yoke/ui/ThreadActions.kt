@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Textsms
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +57,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -72,7 +76,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -100,16 +107,16 @@ import me.alex4386.inaba.yoke.thread.isWorking
 // And a project's menu. Inaba Yoke's Workspace/Actions.swift (ThreadActions, ThreadMenu, SnoozeMenu, ProjectMenu,
 // ThreadDialogs, WorkspaceDialogs).
 
-private enum class Swiped { Closed, Leading, Trailing }
+private enum class Swiped { Closed, Leading, Trailing, LeadingFull, TrailingFull }
 
 internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
-internal enum class MenuPage { Main, Mute, Project, Copy, Give, Terminal, Browser }
+internal enum class MenuPage { Main, Mute, Project, Thread, Copy, Give, Terminal, Browser }
 
 /**
  * A thread's row with its actions: swiped from the start, Read or Unread and Pin; from the end, Archive and End (which
- * asks first); held down, its menu. row draws the thread, and calls its argument when held.
+ * asks first); swiped all the way, the first of them; held down, its menu. row draws the thread, and calls its argument when held.
  */
 @Composable
 internal fun ThreadActions(
@@ -158,18 +165,23 @@ internal fun ThreadActions(
 
 /**
  * A row that slides aside to show its actions, as a Mail row does on iOS: Material 3 has a swipe that dismisses with
- * one action a side (SwipeToDismissBox) and none that shows two. Everything here is in the row's menu too, for those
- * who do not swipe.
+ * one action a side (SwipeToDismissBox) and none that shows two. Swiped on past them, most of the way across, it does
+ * the action at its edge, the first from the start and the last from the end, as a full swipe does on iOS. Everything
+ * here is in the row's menu too, for those who do not swipe.
  */
 @Composable
 internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction>, shape: Shape = RectangleShape, content: @Composable () -> Unit) {
     val width = with(LocalDensity.current) { 72.dp.toPx() }
     val state = remember { AnchoredDraggableState(Swiped.Closed) }
-    val anchors = remember(leading.size, trailing.size, width) {
+    var across by remember { mutableIntStateOf(0) }
+    val anchors = remember(leading.size, trailing.size, width, across) {
         DraggableAnchors {
             Swiped.Closed at 0f
             if (leading.isNotEmpty()) Swiped.Leading at width * leading.size
             if (trailing.isNotEmpty()) Swiped.Trailing at -width * trailing.size
+            // Only in a row wide enough to tell the two swipes apart.
+            if (leading.isNotEmpty() && across > width * (leading.size + 1)) Swiped.LeadingFull at across.toFloat()
+            if (trailing.isNotEmpty() && across > width * (trailing.size + 1)) Swiped.TrailingFull at -across.toFloat()
         }
     }
     SideEffect { state.updateAnchors(anchors) }
@@ -177,25 +189,47 @@ internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction
     val offset = { state.offset.takeUnless { it.isNaN() } ?: 0f }
     // The actions are drawn only while the row is aside: under it they would be read out, and reached by keyboard.
     val aside by remember { derivedStateOf { offset() != 0f } }
+    // Let go now, the row would go all the way: the action at its edge takes the others' place, to say so.
+    val full by remember { derivedStateOf { state.targetValue.takeIf { it == Swiped.LeadingFull || it == Swiped.TrailingFull } } }
+    val first by rememberUpdatedState(leading.firstOrNull())
+    val last by rememberUpdatedState(trailing.lastOrNull())
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(full) { if (full != null) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+    LaunchedEffect(state.settledValue) {
+        val edge = when (state.settledValue) {
+            Swiped.LeadingFull -> first
+            Swiped.TrailingFull -> last
+            else -> return@LaunchedEffect
+        }
+        edge?.run?.invoke()
+        state.animateTo(Swiped.Closed)
+    }
     // In the row's own shape, so a rounded row has no square backing at its corners, and its actions are cut to it.
-    Box(Modifier.clip(shape)) {
-        if (aside) {
+    Box(Modifier.clip(shape).onSizeChanged { across = it.width }) {
+        val button = @Composable { a: SwipeAction, modifier: Modifier ->
+            Column(
+                modifier.width(72.dp).fillMaxHeight().background(a.color).clickable(role = Role.Button) {
+                    scope.launch { state.animateTo(Swiped.Closed) }
+                    a.run()
+                },
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(a.icon, null, tint = a.onColor)
+                Text(stringResource(a.label), color = a.onColor, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+        val edge = if (full == Swiped.LeadingFull) first else if (full == Swiped.TrailingFull) last else null
+        if (edge != null) {
+            // Alone over all that shows, beside the row as it goes.
+            Box(Modifier.matchParentSize().background(edge.color)) {
+                val start = full == Swiped.LeadingFull
+                button(edge, Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).offset { IntOffset((offset() + if (start) -width else width).roundToInt(), 0) })
+            }
+        } else if (aside) {
             Row(Modifier.matchParentSize()) {
-                val button = @Composable { a: SwipeAction ->
-                    Column(
-                        Modifier.width(72.dp).fillMaxHeight().background(a.color).clickable(role = Role.Button) {
-                            scope.launch { state.animateTo(Swiped.Closed) }
-                            a.run()
-                        },
-                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(a.icon, null, tint = a.onColor)
-                        Text(stringResource(a.label), color = a.onColor, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
-                }
-                for (a in leading) button(a)
+                for (a in leading) button(a, Modifier)
                 Spacer(Modifier.weight(1f))
-                for (a in trailing) button(a)
+                for (a in trailing) button(a, Modifier)
             }
         }
         Box(
@@ -248,14 +282,14 @@ internal fun ThreadMenu(
             val pin = stringResource(if (thread.isPinned) R.string.unpin else R.string.pin_to_top)
             val archive = stringResource(if (thread.isArchived) R.string.unarchive else R.string.archive)
             val archiveIcon = if (thread.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive
+            // The commonest, as a row of icons over the rest, as Chrome's menu has and the iPhone's.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Control(pin, Icons.Outlined.PushPin) { change(workspace.setPinned(thread, !thread.isPinned)) }
+                Control(archive, archiveIcon) { change(workspace.setArchived(thread, !thread.isArchived)) }
+                Control(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then(rename))
+            }
+            HorizontalDivider()
             if (conversation != null) {
-                // The commonest, as a row of icons over the rest, as Chrome's menu has and the iPhone's.
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Control(pin, Icons.Outlined.PushPin) { change(workspace.setPinned(thread, !thread.isPinned)) }
-                    Control(archive, archiveIcon) { change(workspace.setArchived(thread, !thread.isArchived)) }
-                    Control(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then(rename))
-                }
-                HorizontalDivider()
                 if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
                 // Only in a repository, as the header's badge.
                 if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
@@ -272,33 +306,42 @@ internal fun ThreadMenu(
                         Item(stringResource(R.string.give_control_to), Icons.Outlined.Group, more = true) { onPage(MenuPage.Give) }
                     }
                 }
-            } else {
-                Item(pin, Icons.Outlined.PushPin, onClick = then { workspace.setPinned(thread, !thread.isPinned) })
-                Item(archive, archiveIcon, onClick = then { workspace.setArchived(thread, !thread.isArchived) })
-                Item(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then(rename))
+                HorizontalDivider()
             }
-            HorizontalDivider()
             val own = workspace.snoozes.thread(thread.id)
+            val byProject = thread.projectId.isNotEmpty() && workspace.snoozes.project(thread.projectId) != null
+            // The open thread is on screen: it reads as read, and marking it unread would not last. Read is the swipe's alone.
+            val markUnread = conversation == null && !unread && thread.activitySeq > 0
             when {
                 own != null -> Item(
                     own.until?.let { stringResource(R.string.unmute_until, wakeTime(it)) } ?: stringResource(R.string.unmute), Icons.Outlined.Notifications,
                     onClick = { change(workspace.unsnooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id)) },
                 )
-                // Dimmed rather than left out, as Android's menus do: it says why there is no Mute.
-                thread.projectId.isNotEmpty() && workspace.snoozes.project(thread.projectId) != null ->
-                    Item(stringResource(R.string.muted_by_project), Icons.Outlined.NotificationsOff, enabled = false) {}
+                // Dimmed in the open thread's menu, where it says why there is no Mute; a row's leaves out what cannot be pressed.
+                byProject -> if (conversation != null) Item(stringResource(R.string.muted_by_project), Icons.Outlined.NotificationsOff, enabled = false) {}
                 else -> Item(stringResource(R.string.mute), Icons.Outlined.NotificationsOff, more = true) { onPage(MenuPage.Mute) }
             }
-            // The open thread is on screen: it reads as read, and marking it unread would not last.
-            when {
-                conversation != null -> {}
-                unread -> Item(stringResource(R.string.mark_read), Icons.Outlined.MarkEmailRead, onClick = then { workspace.markSeen(thread) })
-                thread.activitySeq > 0 -> Item(stringResource(R.string.mark_unread), Icons.Outlined.MarkEmailUnread, onClick = then { workspace.markUnread(thread) })
-            }
-            HorizontalDivider()
+            if (markUnread) Item(stringResource(R.string.mark_unread), Icons.Outlined.MarkEmailUnread, onClick = then { workspace.markUnread(thread) })
+            // Not a second line under the first, in a row's menu with neither.
+            if (own != null || !byProject || conversation != null || markUnread) HorizontalDivider()
             if (project != null && (onNewThread != null || onProjectSettings != null)) {
                 Item(stringResource(R.string.project), Icons.Outlined.Folder, more = true) { onPage(MenuPage.Project) }
             }
+            // What is changed or done now and then, out of the way.
+            Item(stringResource(R.string.thread), Icons.Outlined.Textsms, more = true) { onPage(MenuPage.Thread) }
+            HorizontalDivider()
+            Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, enabled = !watching, danger = true, onClick = then(end))
+        }
+        MenuPage.Mute -> MutePage({ onPage(MenuPage.Main) }) { change(workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, it)) }
+        MenuPage.Project -> {
+            Back(stringResource(R.string.project)) { onPage(MenuPage.Main) }
+            if (onNewThread != null) Item(stringResource(R.string.new_thread), Icons.Outlined.AddComment, onClick = then { onNewThread(thread.projectId) })
+            if (onProjectSettings != null && project != null) {
+                Item(stringResource(R.string.project_settings_ellipsis), Icons.Outlined.Settings, onClick = then { onProjectSettings(project) })
+            }
+        }
+        MenuPage.Thread -> {
+            Back(stringResource(R.string.thread)) { onPage(MenuPage.Main) }
             if (onSettings != null) Item(stringResource(R.string.thread_settings_ellipsis), Icons.Outlined.Settings, onClick = then(onSettings))
             val busy = thread.isWorking || workspace.forking
             if (conversation != null || !busy) {
@@ -320,19 +363,9 @@ internal fun ThreadMenu(
                 }
             }
             Item(stringResource(R.string.copy), Icons.Outlined.ContentCopy, more = true) { onPage(MenuPage.Copy) }
-            HorizontalDivider()
-            Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, enabled = !watching, danger = true, onClick = then(end))
-        }
-        MenuPage.Mute -> MutePage({ onPage(MenuPage.Main) }) { change(workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, it)) }
-        MenuPage.Project -> {
-            Back(stringResource(R.string.project)) { onPage(MenuPage.Main) }
-            if (onNewThread != null) Item(stringResource(R.string.new_thread), Icons.Outlined.AddComment, onClick = then { onNewThread(thread.projectId) })
-            if (onProjectSettings != null && project != null) {
-                Item(stringResource(R.string.project_settings_ellipsis), Icons.Outlined.Settings, onClick = then { onProjectSettings(project) })
-            }
         }
         MenuPage.Copy -> {
-            Back(stringResource(R.string.copy)) { onPage(MenuPage.Main) }
+            Back(stringResource(R.string.copy)) { onPage(MenuPage.Thread) }
             Item(stringResource(R.string.thread_id), null, onClick = then { copy(thread.id) })
             Item(stringResource(R.string.folder_path), null, onClick = then { copy(thread.cwd) })
             if (thread.nativeSessionId.isNotEmpty()) Item(stringResource(R.string.session_id), null, onClick = then { copy(thread.nativeSessionId) })

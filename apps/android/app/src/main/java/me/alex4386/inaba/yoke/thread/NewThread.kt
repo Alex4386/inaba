@@ -43,7 +43,7 @@ fun startOptions(offered: List<Host.SessionOption>, chosen: Map<String, String>)
  */
 fun Host.SessionOption.models(query: String, favorites: Set<String>?): List<Host.SessionOption.Choice> {
     val q = query.trim()
-    return choicesList.filter { c -> (favorites == null || c.value in favorites) && (q.isEmpty() || c.name.contains(q, ignoreCase = true) || c.value.contains(q, ignoreCase = true)) }
+    return choicesList.filter { c -> (favorites == null || c.value in favorites) && (q.isEmpty() || c.name.says(q) || c.value.says(q)) }
 }
 
 /**

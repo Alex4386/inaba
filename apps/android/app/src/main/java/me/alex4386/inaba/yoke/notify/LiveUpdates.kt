@@ -183,6 +183,13 @@ object LiveUpdates {
         if (post(context, hostId, thread.id, title(shown), state, e.getLong(SEQ)) && back) follow(context.applicationContext as YokeApp, hostId, thread.id)
     }
 
+    /** A host's threads as its list just read them: each one that has a Live Update, moved as sync moves it (LiveActivities.update). */
+    fun sync(context: Context, hostId: String, threads: List<Host.Thread>) {
+        // Asked once for the lot: the list is read every few seconds.
+        val live = shown(context).filter { it.first == hostId }.map { it.second }.toSet()
+        for (t in threads) if (t.id in live) sync(context, hostId, t)
+    }
+
     private fun title(n: android.app.Notification) = n.extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty()
 
     /** Every one taken off: signed out, nothing the server sends could be opened. */

@@ -34,28 +34,20 @@ Missed by the first reader:
 
 ## A host's workspace
 
-- [L, missing] The host's screen groups threads under collapsible project sections (project icon, name, pin mark, mute mark, presence avatars, working spinner), each opening by itself while one of its threads works, asks or is open, with 'No threads yet' in an empty one. Needs: ProjectService.ListProjects read alongside ListThreads; a shared workspace holder (HostWorkspace counterpart) for threads+projects+marks+snoozes+providers; collapsible section headers in LazyColumn (stickyHeader + remembered toggled map).
-- [S, missing] Threads whose project is gone are listed under an 'Other Threads' section after the projects. Needs: Follows from project sections.
-- [S, different] Archived threads and archived projects are left out of the host's threads list (found again under All Projects). Needs: Filter on isArchived / project.archived.
-- [S, missing] Pinned threads come first inside their project, pinned projects come first, and a 'Sort Projects' picker (Most Recent / Name / Date Added) in the More menu orders the rest, remembered on the device. Needs: Port newest/pinnedFirst/sortProjects (locale-aware name compare via Collator); a Store pref for projectSort.
-- [S, missing] Each thread row shows a leading glyph for what it is: spinner while working, blue question mark when it asks, red exclamation when failed, terminal icon for terminal threads, chat bubble otherwise. Needs: Material icons + a small LoadingIndicator in ListItem leadingContent; isWorking/hasFailed already in thread/ThreadMeta.kt:19-23.
-- [S, partial] Each thread row's second line says its state in words (Needs you in blue, the agent's activity or Working…, 'Waiting: X and N more…', 'N background agents', Failed in red, In the terminal, Done, Not started) followed by '· agent name' (or the project name in mixed lists), with the relative time on the title line. Needs: Use Host.Thread.state; ListProviders for agent display names.
-- [S, missing] Project icons everywhere a project is named: its picture (a data: URL) or its initial in white on a colour derived from its id, in a rounded square. Needs: Decode base64 data URL to a Bitmap (cached); the same stable id→colour function as iOS/web (Color.stable) so colours match across clients.
-- [S, missing] The model picker is its own searchable page with descriptions, a checkmark on the chosen one, starring favourites (swipe or long-press), and a Favorites Only filter with a 'No Favorites' empty state; favourites are kept on the device. Needs: A Store pref for favourite models; a list screen with search.
-- [S, partial] Project Settings ▸ Instructions, and the host's: an instruction is written in a plain text field; the iPhone writes it in its files' editor, which colours Markdown. Needs: the files' code editor on Android (another area).
-- [S, missing] After ending the thread you were on from the list, the selection clears; after forking, the fork opens; after adding a project, New Thread opens in it — the list actions chain into the next screen. Needs: Navigation callbacks once the actions exist.
+- The host's lists (`ui/WorkspaceScreen.kt`, `ui/ThreadActions.kt`, `ui/ProjectsScreen.kt`, `thread/ThreadMeta.kt`), where they differ from the iPhone on purpose, or fall short:
+  - A row swiped most of the way across does the action at its edge (`SwipeActions`): every swiped row of the app, as every one on iOS.
+  - A keyboard's shortcuts on a host's list are Ctrl-Shift-N (New Thread), Ctrl-K (Search) and Ctrl-R (Refresh), and Ctrl-Return in New Thread. The iPhone's Host menu (Add Project, All Projects, New Terminal, Host Settings) has no keys: it is the menu bar's, which Android has none of; they are in the More menu.
+  - Ctrl-R on the list of hosts and Ctrl-, for Settings, which the iPhone has for the whole window, are not built.
+  - Names are ordered by `compareNames` and searched by `says`: Kotlin for Swift's localizedStandardCompare and localizedStandardContains, on `java.text` so they are tested off a device.
+  - New Thread with no project to start in is dimmed, not gone; a FloatingActionButton has no disabled look of its own.
+  - With every project put away the list says No Threads with a button to All Projects, where the iPhone's is empty.
+  - The update alert tapped away, neither Ignore nor Update, is asked again the next time the list comes to the front.
+  - A thread reads as read once it was on screen a second (`ConversationScreen`, `HostWorkspace.noteSeen`), not at the tap.
+  - An instruction is written in a text field that colours Markdown as `thread/Highlight.kt` reads it (headings, quotes, list marks, code, bold, a link's address), not the files' editor, which still has no colouring.
+  - Never tried on a device: the full swipe, the shortcuts and the rows at large text sizes compile and are unchecked.
 
 Said wrong by the second reader:
 
-- CAVEAT for every 'Android already has it' entry below: it is true only of the UNCOMMITTED working tree (apps/android/.../ui/WorkspaceScreen.kt is untracked, with ThreadMeta.kt, Store.kt, YokeUI.kt, strings.xml modified by another session while I was reading; snapshot about 00:23 KST). In the last commit the host screen is still the flat ThreadsScreen, so against HEAD these entries are real gaps.
-- Entry 1 (collapsible project sections) is done on Android but for one thing a single-pane phone has no use for: auto-open for the thread that is open.
-- Entry 2 ('Other Threads' section) - Android now has it (Workspace.other, R.string.other_threads).
-- Entry 3 (archived threads and archived projects left out of the host list) - Android now does this (Workspace.of in thread/ThreadMeta.kt), and they are found again under All Projects.
-- Entry 4 (pinned threads first, pinned projects first, Sort Projects Most Recent / Name / Date Added, remembered on device) - Android now has it (sortProjects, pinnedFirst, HostMenu, Store.projectSort).
-- Entry 5 (leading glyph: spinner / blue question mark / red exclamation / terminal / chat bubble) - Android now has it (ThreadGlyph in WorkspaceScreen.kt).
-- Entry 6 (second line: state in words, coloured Needs you / Failed, '· agent name', relative time) - Android has it (ThreadRow + stateText), with the project's name in place of the agent's in search results. The time sits in the trailing slot rather than on the title line.
-- Entry 15 (project icons: picture from data: URL or white initial on id-derived colour in a rounded square) - Android now has it (ProjectIcon + stableHue + picture()), on the section header and in All Projects.
-- 'Muted by Project': iOS leaves the item out of a row's long-press menu (inContextMenu) and dims it in the open thread's More menu; Android's row menu dims it. The row's muted bell is only for the thread's own snooze (snoozes.thread), not its project's, on both.
 - Entry 14 is imprecise about iOS: the project header's long-press menu does not appear on iPhone (the code comment says a collapsible section header gives none there), which is why the More (…) button exists. Android has both the button and the long-press.
 - Entry 19 detail: on iPhone the agent options do not include 'Start in Its Terminal' (hidden when userInterfaceIdiom == .phone), so a phone port needs only the terminal-only-agent case in entry 23.
 
@@ -63,12 +55,7 @@ Missed by the first reader:
 
 - Long-press menu leaves out what cannot be done now: Fork Thread hidden while the thread works or another fork is under way; 'Bring In from Agent's Session' only for chat threads that have an agent session id; 'Agent's Session ID' copy only when there is one; the Project submenu only when the thread's project still exists.
 - End confirmation names the thread by its agent when it has no title, with buttons 'End Thread' / 'Keep It'; the rename dialog is pre-filled with the current title.
-- Thread row accessibility: at accessibility text sizes the date and avatars drop under the title on iOS; not on Android.
-- New Thread: Command-Return on a hardware keyboard starts the thread on the iPhone and iPad; Android has no such shortcut.
 - Model picker: search matches the model's name or its id; picking one returns to the form; the row shows a yellow star for favourites; the model row in the form shows the chosen model's name.
-- The first load shows a spinner until BOTH threads and projects are in; Android's empty state is a single 'No threads' line with no icon, no explanation and no Add Project button, and its load failure is one red line with no host name, no offline/unreachable distinction and no Try Again button.
-- Update alert details: shown only while the host is online and the app is in front; asked again right after host settings close; a host too old to check tells nothing.
-- The host list refresh also feeds the Live Activities (LiveActivities.update per read, resume after a failed read) and starting a thread starts one at once - on Android check that the Live Update is started from New Thread and kept in step from the list, not only from WatchService.
 - Host Settings opened from this screen can open a thread (onOpenThread) and returns to the list with it selected.
 
 ## The conversation

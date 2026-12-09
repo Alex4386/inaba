@@ -73,7 +73,6 @@
     <string name="online">オンライン</string>
     <string name="offline">オフライン</string>
     <string name="threads">スレッド</string>
-    <string name="no_threads">スレッドなし</string>
     <string name="other_threads">その他のスレッド</string>
     <string name="no_threads_yet">まだスレッドがありません</string>
     <string name="sort_projects">プロジェクトを並べ替え</string>
@@ -103,6 +102,7 @@
     <string name="shared_by">%1$s さんが共有</string>
     <string name="pinned">ピン留め</string>
     <string name="new_thread">新規スレッド</string>
+    <string name="untitled_thread">新しいスレッド</string>
     <string name="working">作業中…</string>
     <string name="needs_you">確認が必要</string>
     <string name="back">戻る</string>
@@ -206,7 +206,6 @@
     <string name="muted">ミュート中</string>
     <string name="muted_until">%1$sまでミュート</string>
     <string name="mark_unread">未読にする</string>
-    <string name="mark_read">既読にする</string>
     <string name="read">既読にする</string>
     <string name="unread">未読</string>
     <string name="end">終了</string>

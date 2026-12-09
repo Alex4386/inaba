@@ -56,7 +56,6 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -148,8 +147,6 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
             }
         }
     }
-    // The host's own screen asks about an update again once these close (ThreadsList's updateAsks).
-    DisposableEffect(vm) { onDispose { vm.askUpdateAgain() } }
     val host = vm.host
     if (host == null) {
         Screen(stringResource(R.string.host_settings), onBack = to::back, background = background) { padding ->

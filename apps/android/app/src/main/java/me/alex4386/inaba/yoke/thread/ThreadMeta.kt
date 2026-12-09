@@ -84,17 +84,48 @@ enum class ProjectSort { RECENT, NAME, CREATED }
  */
 fun sortProjects(projects: List<Host.Project>, threads: List<Host.Thread>, by: ProjectSort): List<Host.Project> {
     val last = if (by == ProjectSort.RECENT) threads.groupBy { it.projectId }.mapValues { (_, l) -> l.maxOf { it.lastActive } } else emptyMap()
-    val names = java.text.Collator.getInstance()
     val key = { p: Host.Project -> if (by == ProjectSort.RECENT) last[p.id] ?: p.createdAt.seconds else p.createdAt.seconds }
     return projects.sortedWith { a, b ->
         when {
             a.pinned != b.pinned -> if (a.pinned) -1 else 1
-            by == ProjectSort.NAME -> names.compare(a.name, b.name)
+            by == ProjectSort.NAME -> compareNames(a.name, b.name)
             key(a) != key(b) -> key(b).compareTo(key(a))
-            else -> names.compare(a.name, b.name)
+            else -> compareNames(a.name, b.name)
         }
     }
 }
+
+private val RUNS = Regex("""\d+|\D+""")
+
+/**
+ * Names in the order a file manager lists them: by the locale's alphabet, a number in a name by what it counts, so
+ * "Project 2" comes before "Project 10". Swift's localizedStandardCompare, which the iPhone sorts projects by;
+ * android.icu's numeric collation does the same, but only on a device, and this is tested off one.
+ */
+fun compareNames(a: String, b: String): Int {
+    // The letters first, their case and accents only between names otherwise the same.
+    val letters = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+    val (x, y) = RUNS.findAll(a).map { it.value }.toList() to RUNS.findAll(b).map { it.value }.toList()
+    for (i in 0 until minOf(x.size, y.size)) {
+        val (p, q) = x[i] to y[i]
+        val c = if (p[0].isDigit() && q[0].isDigit()) p.toBigInteger().compareTo(q.toBigInteger()) else letters.compare(p, q)
+        if (c != 0) return c
+    }
+    return if (x.size != y.size) x.size.compareTo(y.size) else java.text.Collator.getInstance().compare(a, b)
+}
+
+private val MARKS = Regex("""\p{Mn}+""")
+
+/** A text as a search reads it: without case, accents or width, so "cafe" is "Café" and "ｃａｆｅ". */
+private fun folded(s: String): String =
+    // Taken apart to drop the accents, then put together again, so a Hangul syllable is not found by its first letters.
+    java.text.Normalizer.normalize(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD).replace(MARKS, ""), java.text.Normalizer.Form.NFKC).lowercase()
+
+/**
+ * Whether a text says what was typed, as every search and filter of the lists asks: ignoring case, accents and width.
+ * Swift's localizedStandardContains, which the iPhone's lists use.
+ */
+fun String.says(query: String): Boolean = folded(query) in folded(this)
 
 /**
  * Every project of a host, put away or not, by name with the pinned first; with a filter, those whose name or folder
@@ -102,7 +133,7 @@ fun sortProjects(projects: List<Host.Project>, threads: List<Host.Thread>, by: P
  */
 fun allProjects(projects: List<Host.Project>, filter: String): List<Host.Project> {
     val q = filter.trim()
-    return sortProjects(projects, emptyList(), ProjectSort.NAME).filter { q.isEmpty() || it.name.contains(q, true) || it.cwd.contains(q, true) }
+    return sortProjects(projects, emptyList(), ProjectSort.NAME).filter { q.isEmpty() || it.name.says(q) || it.cwd.says(q) }
 }
 
 /**
@@ -111,7 +142,7 @@ fun allProjects(projects: List<Host.Project>, filter: String): List<Host.Project
  */
 fun projectThreads(threads: List<Host.Thread>, projectId: String, filter: String): List<Host.Thread> {
     val q = filter.trim()
-    return pinnedFirst(newest(threads.filter { it.projectId == projectId && (q.isEmpty() || it.title.contains(q, true)) }))
+    return pinnedFirst(newest(threads.filter { it.projectId == projectId && (q.isEmpty() || it.title.says(q)) }))
 }
 
 // Search on a host's list (ThreadsList.swift's found, foundProjects and SearchHitRow's snippet).
@@ -120,14 +151,14 @@ fun projectThreads(threads: List<Host.Thread>, projectId: String, filter: String
 fun foundThreads(threads: List<Host.Thread>, query: String, agent: (String) -> String, project: (String) -> String?): List<Host.Thread> {
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
-    return newest(threads).filter { t -> !t.isArchived && listOf(t.title, agent(t.provider), project(t.projectId).orEmpty()).any { it.contains(q, true) } }
+    return newest(threads).filter { t -> !t.isArchived && listOf(t.title, agent(t.provider), project(t.projectId).orEmpty()).any { it.says(q) } }
 }
 
-/** Projects, not put away, whose name or folder says what was typed. */
+/** Projects, not put away, whose name says what was typed: each is offered to start a thread in, so its folder is not searched. */
 fun foundProjects(projects: List<Host.Project>, query: String): List<Host.Project> {
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
-    return projects.filter { !it.archived && (it.name.contains(q, true) || it.cwd.contains(q, true)) }
+    return projects.filter { !it.archived && it.name.says(q) }
 }
 
 /**

@@ -83,7 +83,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -823,12 +827,13 @@ internal fun InstructionEditor(instruction: Instruction, footer: String, onBack:
         LazyColumn(Modifier.padding(padding).fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.name)) }) }
             item { Footer(footer) }
-            // Markdown, as agents read it.
-            // shortcut: a plain field; iOS writes it in its files' editor, which colours Markdown. Use that editor here once Android has one.
+            // Markdown, as agents read it, coloured as it is typed, as the iPhone's editor colours it.
             item {
+                val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
                 OutlinedTextField(
                     text, { text = it }, Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 12, label = { Text(stringResource(R.string.agent_is_told)) },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    visualTransformation = remember(dark) { VisualTransformation { TransformedText(coloured(it.text, "markdown", dark), OffsetMapping.Identity) } },
                 )
             }
         }

@@ -42,6 +42,16 @@ class HighlightTest {
         assertEquals(listOf("<!-- c -->" to Kind.Comment, "a" to Kind.Tag, "href" to Kind.Literal, "\"x\"" to Kind.String, "a" to Kind.Tag), read("<!-- c --><a href=\"x\">t</a>", "html"))
     }
 
+    @Test fun markdownAsItIsWritten() {
+        assertEquals(
+            listOf(
+                "# Rules" to Highlight.Kind.Title, "-" to Highlight.Kind.Keyword, "`go vet`" to Highlight.Kind.String, "**always**" to Highlight.Kind.Literal,
+                "(https://go.dev)" to Highlight.Kind.Tag, "> said" to Highlight.Kind.Comment, "```sh\n# not a heading\n```" to Highlight.Kind.String,
+            ),
+            read("# Rules\n- run `go vet` **always**, see [go](https://go.dev)\n> said\n```sh\n# not a heading\n```\nplain", "md"),
+        )
+    }
+
     @Test fun spansAreInOrderAndApart() {
         val code = "class A { fun b() = \"c\" /* d */ } // e\n@X val y = 1"
         val spans = Highlight.spans(code, "kotlin")!!

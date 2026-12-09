@@ -73,7 +73,6 @@
     <string name="online">온라인</string>
     <string name="offline">오프라인</string>
     <string name="threads">스레드</string>
-    <string name="no_threads">스레드 없음</string>
     <string name="other_threads">기타 스레드</string>
     <string name="no_threads_yet">아직 스레드가 없습니다</string>
     <string name="sort_projects">프로젝트 정렬</string>
@@ -103,6 +102,7 @@
     <string name="shared_by">%1$s 님이 공유함</string>
     <string name="pinned">고정됨</string>
     <string name="new_thread">새로운 스레드</string>
+    <string name="untitled_thread">새 스레드</string>
     <string name="working">작업 중…</string>
     <string name="needs_you">확인 필요</string>
     <string name="back">뒤로</string>
@@ -206,7 +206,6 @@
     <string name="muted">알림 비활성화됨</string>
     <string name="muted_until">%1$s까지 알림 비활성화됨</string>
     <string name="mark_unread">읽지 않음으로 표시</string>
-    <string name="mark_read">읽음으로 표시</string>
     <string name="read">읽음</string>
     <string name="unread">읽지 않음</string>
     <string name="end">종료</string>

@@ -18,6 +18,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
+import me.alex4386.inaba.yoke.YokeApp
+import me.alex4386.inaba.yoke.notify.LiveUpdates
 
 // What the account keeps about a host's threads, as InabaKit's Workspace.swift has it (isUnread, SnoozePreset, Muted,
 // Snoozes): a change to one is a change to the other.
@@ -84,7 +86,7 @@ fun Server.Host.may(p: Server.Permission): Boolean = p in grantsList
  * One host's projects and threads, with what the account keeps about them (read marks, snoozes) and who else is there:
  * Inaba Yoke's HostWorkspace.swift, for the host's list. Changes show at once; the next read puts back what the host has.
  */
-class HostWorkspace(private val inaba: Inaba, val hostId: String, private val clientId: String) : ViewModel() {
+class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val hostId: String, private val clientId: String) : ViewModel() {
     private val api = inaba.threads(hostId)
 
     /** The host's own terminals, for its list and a terminal's screen. */
@@ -134,8 +136,6 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     /** What the host's automatic update check found, while it is to be told. */
     var update by mutableStateOf<Host.UpdateCheck?>(null)
 
-    private var updateAsked = 0L
-
     /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
     private var reads = 0
 
@@ -160,6 +160,7 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     /** The threads and projects, unless a later read or a change began meanwhile: that one has what is newer. */
     suspend fun refresh() {
         val read = ++reads
+        val failed = error != null
         try {
             coroutineScope {
                 val t = async { api.listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }
@@ -169,6 +170,10 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
                 threads = listed
                 projects = folders
                 error = null
+                // Each Live Update of the host moved to what its thread does now, and ended once its turn has (LiveActivities.update).
+                LiveUpdates.sync(app, hostId, listed)
+                // Read again after failing: the server may have restarted meanwhile, forgetting the threads it followed.
+                if (failed) LiveUpdates.resume(app)
             }
         } catch (e: CancellationException) {
             throw e
@@ -297,13 +302,23 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     fun catchUp(t: Host.Thread) = act { api.catchUp(Host.CatchUpRequest.newBuilder().setThreadId(t.id).build()).getOrThrow() }
 
     fun markSeen(t: Host.Thread) {
-        keptUnread -= t.id
-        val (seq, m) = t.activitySeq to (marks ?: return)
-        if (seq <= 0 || (m[t.id] ?: 0) >= seq) return
-        marks = m + (t.id to seq)
+        if (!noteSeen(t)) return
+        val seq = t.activitySeq
         viewModelScope.launch {
             runCatching { inaba.presence.markThreadSeen(Server.MarkThreadSeenRequest.newBuilder().setHostId(hostId).setThreadId(t.id).setSeq(seq).build()) }
         }
+    }
+
+    /**
+     * The thread reads as read in the lists from now; whether that was news. The open thread says so once it has been on
+     * screen a moment, and tells the server itself (Conversation.markSeenSoon).
+     */
+    fun noteSeen(t: Host.Thread): Boolean {
+        keptUnread -= t.id
+        val (seq, m) = t.activitySeq to (marks ?: return false)
+        if (seq <= 0 || (m[t.id] ?: 0) >= seq) return false
+        marks = m + (t.id to seq)
+        return true
     }
 
     // shortcut: kept in this list only, as the web UI's and iOS's: the server's marks only move forward. Add a server reset when unread should last.
@@ -365,13 +380,12 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     // Updates
 
     /**
-     * Asks the host whether it found a newer build, at most hourly, as the web does. Only those who may update the host are
-     * told (removable is the same permission); a host too old to check by itself answers Unimplemented, and so tells nothing.
+     * Asks the host whether it found a newer build. Only those who may update the host are told (removable is the same
+     * permission); a host too old to check by itself answers Unimplemented, and so tells nothing.
      */
-    suspend fun checkUpdate(now: Long = System.currentTimeMillis()) {
+    suspend fun checkUpdate() {
         val h = host ?: return
-        if (!h.removable || !h.online || now - updateAsked < UPDATE_EVERY) return
-        updateAsked = now
+        if (!h.removable || !h.online) return
         val c = runCatching { inaba.system(hostId).getUpdateCheck(Host.GetUpdateCheckRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
         update = c?.takeIf { it.tell }
     }
@@ -381,11 +395,6 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         val version = update?.latest ?: return
         update = null
         viewModelScope.launch { runCatching { inaba.system(hostId).ignoreUpdate(Host.IgnoreUpdateRequest.newBuilder().setVersion(version).build()) } }
-    }
-
-    /** Host settings closed: the host is asked again right away, as an update made there, or not, changes what there is to tell. */
-    fun askUpdateAgain() {
-        updateAsked = 0
     }
 
     /** Runs a change, says why it failed in the list's dialog, and reads the lists again either way. */
@@ -401,9 +410,5 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
             acting--
         }
         refresh()
-    }
-
-    private companion object {
-        const val UPDATE_EVERY = 60 * 60 * 1000L
     }
 }

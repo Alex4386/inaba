@@ -213,6 +213,51 @@ object Highlight {
         return out
     }
 
+    private val HEADING = Regex("""^#{1,6}\s""")
+    private val LIST = Regex("""^\s*(?:[-*+]|\d+[.)])\s""")
+    private val INLINE = Regex("""`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<=\])\([^)\s]+\)|<!--.*?-->""")
+
+    /**
+     * Markdown as it is written: headings, quotes, list marks, code between backticks or fences, bold, and a link's
+     * address. By its lines rather than its grammar, as the rest here.
+     */
+    private fun markdown(code: String): List<Span> {
+        val out = ArrayList<Span>()
+        var at = 0
+        var fence: Int? = null
+        for (line in code.split('\n')) {
+            val end = at + line.length
+            val text = line.trimStart()
+            when {
+                text.startsWith("```") || text.startsWith("~~~") -> {
+                    if (fence == null) fence = at else {
+                        out += Span(fence, end, Kind.String)
+                        fence = null
+                    }
+                }
+                fence != null -> {}
+                HEADING.containsMatchIn(text) -> out += Span(at, end, Kind.Title)
+                text.startsWith(">") -> out += Span(at, end, Kind.Comment)
+                else -> {
+                    val mark = LIST.find(line)?.also { out += Span(at + it.range.first, at + it.range.last, Kind.Keyword) }
+                    for (m in INLINE.findAll(line, mark?.range?.last ?: 0)) {
+                        val kind = when (m.value[0]) {
+                            '`' -> Kind.String
+                            '(' -> Kind.Tag
+                            '<' -> Kind.Comment
+                            else -> Kind.Literal
+                        }
+                        out += Span(at + m.range.first, at + m.range.last + 1, kind)
+                    }
+                }
+            }
+            at = end + 1
+        }
+        // A fence never closed runs to the end, as it is drawn.
+        fence?.let { out += Span(it, code.length, Kind.String) }
+        return out
+    }
+
     private const val C = "auto break case char const continue default do double else enum extern float for goto if inline int long register " +
         "restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool"
     private const val JS = "as async await break case catch class const continue debugger default delete do else export extends finally for from " +
@@ -370,6 +415,7 @@ object Highlight {
         add(make, "makefile", "make", "mk")
         add(::diff, "diff", "patch")
         add(::config, "yaml", "yml", "toml", "ini", "properties", "env", "dotenv")
+        add(::markdown, "markdown", "md", "mdx")
         add(::markup, "html", "xml", "svg", "xhtml", "plist", "vue", "svelte")
     }
 }

@@ -74,6 +74,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -176,6 +178,12 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
         }
     }
     Scaffold(
+        // Ctrl-Return on a keyboard starts it, from the message or anywhere on the form, as Command-Return does on the iPhone.
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            val start = e.isShortcut(Key.Enter) || e.isShortcut(Key.NumPadEnter)
+            if (start && vm.canStart && attach.reading == 0) onStart()
+            start
+        },
         containerColor = background,
         topBar = {
             TopAppBar(

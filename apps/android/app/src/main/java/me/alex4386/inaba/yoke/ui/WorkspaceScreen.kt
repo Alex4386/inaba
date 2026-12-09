@@ -3,7 +3,8 @@ package me.alex4386.inaba.yoke.ui
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.SolidColor
 import android.graphics.BitmapFactory
-import android.text.format.DateUtils
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.util.ULocale
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
@@ -93,6 +94,18 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.contentColorFor
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -324,11 +337,8 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     val toggled = vm.toggled
     val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
     val mayManage = vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)
-    // Marked read as it opens, as on iOS: the conversation marks what comes while it is open.
-    val open = { t: Host.Thread ->
-        vm.markSeen(t)
-        to.thread(t)
-    }
+    // Read once it has been on screen a moment, which the conversation sees to.
+    val open = { t: Host.Thread -> to.thread(t) }
     val row = @Composable { t: Host.Thread, project: String? ->
         ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null, project = project)
     }
@@ -353,15 +363,32 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     val host = vm.host
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current
-    // Asked while the screen is up; the workspace keeps it to once an hour.
+    // Asked each time the screen comes to the front and each time the host comes back, then hourly, as the web does
+    // (ThreadsList's update task).
     LaunchedEffect(vm, host?.removable, host?.online) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 vm.checkUpdate()
-                delay(60_000)
+                delay(60 * 60_000)
             }
         }
     }
+    // A keyboard's shortcuts, Ctrl where the iPhone has Command: New Thread, Search and Refresh (YokeCommands). They
+    // reach here from whatever on the screen has the keys, and from the screen itself while nothing on it does.
+    val keys = remember { FocusRequester() }
+    val searching = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
+    Box(
+        Modifier.onPreviewKeyEvent { e ->
+            when {
+                e.isShortcut(Key.N, shift = true) -> if (vm.canStart) to.newThread(null)
+                e.isShortcut(Key.K) -> searching.requestFocus()
+                e.isShortcut(Key.R) -> scope.launch { vm.refresh() }
+                else -> return@onPreviewKeyEvent false
+            }
+            true
+        }.focusRequester(keys).focusTarget(),
+    ) {
     Screen(
         vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
         onBack = to::back,
@@ -369,18 +396,23 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             Box { HostMenu(vm, sort, { sort = it; store.projectSort = it }, to) }
         },
         fab = {
-            // Gone with no project to start one in; not while the projects are still being read, which New Thread does for itself.
-            if (projects == null || vm.canStart) {
-                ExtendedFloatingActionButton(
-                    text = { Text(stringResource(R.string.new_thread)) },
-                    icon = { Icon(Icons.Outlined.AddComment, null) },
-                    onClick = { to.newThread(null) },
-                )
-            }
+            // Dimmed with no project to start one in, so it is seen that one could be; not while the projects are still
+            // being read, which New Thread does for itself.
+            val can = projects == null || vm.canStart
+            val colors = MaterialTheme.colorScheme
+            ExtendedFloatingActionButton(
+                text = { Text(stringResource(R.string.new_thread)) },
+                icon = { Icon(Icons.Outlined.AddComment, null) },
+                onClick = { if (can) to.newThread(null) },
+                modifier = if (can) Modifier else Modifier.semantics { disabled() },
+                containerColor = if (can) FloatingActionButtonDefaults.containerColor else colors.surfaceContainerHighest,
+                contentColor = if (can) contentColorFor(FloatingActionButtonDefaults.containerColor) else colors.onSurface.copy(alpha = 0.38f),
+                elevation = if (can) FloatingActionButtonDefaults.elevation() else FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+            )
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-        HostSearchBar(query) { query = it }
+        HostSearchBar(query, searching) { query = it }
         LiveBox(vm) {
             // The room under the last row, so the New Thread button does not sit on it.
             val room = PaddingValues(bottom = 88.dp)
@@ -427,7 +459,12 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                         }
                     }
                 } else if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
-                    item { Text(stringResource(R.string.no_threads), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
+                    // Every project is put away: All Projects is where they are found again.
+                    item {
+                        Unavailable(Icons.Outlined.Forum, stringResource(R.string.no_threads_title)) {
+                            Button(onClick = { to.projects() }) { Text(stringResource(R.string.all_projects)) }
+                        }
+                    }
                 }
                 for ((project, list) in workspace.projects) {
                     val unfolded = toggled[project.id] ?: list.any { it.isWorking || it.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
@@ -460,10 +497,11 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             if (host?.online == false) {
                 ReconnectingBanner(host.name, Modifier.align(Alignment.TopCenter))
             } else if (problem != null) {
-                ProblemBanner(problem, Modifier.align(Alignment.BottomCenter).padding(bottom = if (vm.canStart) 72.dp else 0.dp))
+                ProblemBanner(problem, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
             }
         }
         }
+    }
     }
     WorkspaceDialogs(vm)
     UpdateDialogs(vm, to)
@@ -614,11 +652,21 @@ internal fun ThreadRow(
     onNewThread: ((String) -> Unit)? = null, onProjectSettings: ((Host.Project) -> Unit)? = null,
     // The project's name in place of the agent's, where the list mixes projects.
     project: String? = null,
+    /** Who else is on the thread; not in a project's own list of all its threads, as on iOS. */
+    people: Boolean = true,
 ) {
     val unread = thread.isUnread(workspace.marks)
     val muted = workspace.snoozes.thread(thread.id)
     val agent = project ?: workspace.agentName(thread.provider)
     val unreadLabel = stringResource(R.string.unread)
+    // At the largest text sizes who is here and the date go under the title rather than squeeze it (ThreadRow's isAccessibilitySize).
+    val large = LocalDensity.current.fontScale >= 1.3f
+    val aside = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (people) PeopleStack(inaba, workspace.people.filter { it.threadId == thread.id })
+            Text(relativeTime(thread.lastActive * 1000), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     ThreadActions(workspace, thread, onOpen = onThread, onNewThread = onNewThread, onProjectSettings = onProjectSettings) { onMenu ->
         ListItem(
             onClick = { onThread(thread) },
@@ -651,25 +699,51 @@ internal fun ThreadRow(
                     if (agent.isNotEmpty()) Text("· $agent", maxLines = 1)
                 }
             },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PeopleStack(inaba, workspace.people.filter { it.threadId == thread.id })
-                    Text(
-                        DateUtils.getRelativeTimeSpanString(thread.lastActive * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            },
+            trailingContent = if (large) null else aside,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    thread.title.ifEmpty { stringResource(R.string.new_thread) }, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (unread) FontWeight.SemiBold else null,
-                )
-                if (thread.isPinned) Pin()
-                if (thread.isArchived) Icon(Icons.Outlined.Archive, stringResource(R.string.archived), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (muted != null) MutedMark(muted)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        thread.title.ifEmpty { stringResource(R.string.untitled_thread) }, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (unread) FontWeight.SemiBold else null,
+                    )
+                    if (thread.isPinned) Pin()
+                    if (thread.isArchived) Icon(Icons.Outlined.Archive, stringResource(R.string.archived), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (muted != null) MutedMark(muted)
+                }
+                if (large) aside()
             }
+        }
+    }
+}
+
+/**
+ * When something last moved, in words: "now", "2 hours ago", "yesterday", "last week", as the iPhone's rows say it
+ * (.relative(presentation: .named)). Said again each minute, as a list that reads nothing new draws nothing new.
+ */
+@Composable
+internal fun relativeTime(at: Long): String {
+    val now by produceState(System.currentTimeMillis(), at) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(60_000)
+        }
+    }
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(at, now / 60_000, locale) {
+        val f = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale))
+        val ago = (now - at).coerceAtLeast(0) / 1000
+        // A count of one is said by its name, "yesterday" and not "1 day ago", where the language has one.
+        fun said(n: Long, unit: RelativeDateTimeFormatter.RelativeUnit, one: RelativeDateTimeFormatter.AbsoluteUnit?) =
+            if (n == 1L && one != null) f.format(RelativeDateTimeFormatter.Direction.LAST, one) else f.format(n.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+        when {
+            ago < 60 -> f.format(RelativeDateTimeFormatter.Direction.PLAIN, RelativeDateTimeFormatter.AbsoluteUnit.NOW)
+            ago < 3600 -> said(ago / 60, RelativeDateTimeFormatter.RelativeUnit.MINUTES, null)
+            ago < 86_400 -> said(ago / 3600, RelativeDateTimeFormatter.RelativeUnit.HOURS, null)
+            ago < 7 * 86_400 -> said(ago / 86_400, RelativeDateTimeFormatter.RelativeUnit.DAYS, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+            ago < 30 * 86_400 -> said(ago / (7 * 86_400), RelativeDateTimeFormatter.RelativeUnit.WEEKS, RelativeDateTimeFormatter.AbsoluteUnit.WEEK)
+            ago < 365 * 86_400 -> said(ago / (30 * 86_400), RelativeDateTimeFormatter.RelativeUnit.MONTHS, RelativeDateTimeFormatter.AbsoluteUnit.MONTH)
+            else -> said(ago / (365 * 86_400), RelativeDateTimeFormatter.RelativeUnit.YEARS, RelativeDateTimeFormatter.AbsoluteUnit.YEAR)
         }
     }
 }

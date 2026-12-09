@@ -100,6 +100,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -216,7 +224,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             val owner = remember(entry) {
                 runCatching { nav.getBackStackEntry("threads/{host}") }.getOrNull()?.takeIf { it.arguments?.getString("host") == hostId } ?: entry
             }
-            screen(hostId, viewModel(owner) { HostWorkspace(signedIn, hostId, clientId) }, remember(hostId) { HostRoutes(nav, hostId) }, entry)
+            screen(hostId, viewModel(owner) { HostWorkspace(app, signedIn, hostId, clientId) }, remember(hostId) { HostRoutes(nav, hostId) }, entry)
         }
         host("threads/{host}") { _, vm, to, _ -> WorkspaceScreen(signedIn, app.store, vm, to) }
         host("projects/{host}") { _, vm, to, _ -> ProjectsScreen(vm, to) }
@@ -429,6 +437,10 @@ private fun DeviceSignInScreen(device: DeviceSignIn, server: String) {
         }
     }
 }
+
+/** Whether a key just pressed is a shortcut's: Ctrl with the key, where the iPhone app's commands have Command, and Shift only where asked. */
+internal fun KeyEvent.isShortcut(key: Key, shift: Boolean = false): Boolean =
+    type == KeyEventType.KeyDown && isCtrlPressed && !isAltPressed && isShiftPressed == shift && this.key == key
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
