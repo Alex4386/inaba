@@ -973,6 +973,7 @@ export const ko: Record<MessageKey, string> = {
   "thread.inputNotSent": "입력이 전송되지 않았습니다.",
 
   "chat.empty": "메시지를 보내 시작하세요.",
+  "chat.hostOutdated": "대화를 보려면 이 호스트의 inaba를 업데이트하세요.",
   "chat.placeholder": "에이전트에게 메시지 보내기",
   "chat.message": "메시지",
   "chat.send": "보내기",

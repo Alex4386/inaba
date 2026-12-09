@@ -971,6 +971,7 @@ export const en = {
   "thread.inputNotSent": "Input not sent.",
 
   "chat.empty": "Send a message to start.",
+  "chat.hostOutdated": "Update inaba on this host to see the conversation.",
   "chat.placeholder": "Message the agent",
   "chat.message": "Message",
   "chat.send": "Send",

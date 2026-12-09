@@ -967,6 +967,7 @@ export const zhHant: Record<MessageKey, string> = {
   "thread.exited": "處理程序已結束。",
   "thread.inputNotSent": "輸入未送出。",
   "chat.empty": "傳送訊息以開始。",
+  "chat.hostOutdated": "若要檢視對話，請更新此主機上的 inaba。",
   "chat.placeholder": "傳訊息給代理程式",
   "chat.message": "訊息",
   "chat.send": "傳送",

@@ -967,6 +967,7 @@ export const zhHans: Record<MessageKey, string> = {
   "thread.exited": "进程已退出。",
   "thread.inputNotSent": "输入未发送。",
   "chat.empty": "发送一条消息即可开始。",
+  "chat.hostOutdated": "要查看对话，请更新此主机上的 inaba。",
   "chat.placeholder": "给智能体发消息",
   "chat.message": "消息",
   "chat.send": "发送",

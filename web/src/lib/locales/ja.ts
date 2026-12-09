@@ -967,6 +967,7 @@ export const ja: Record<MessageKey, string> = {
   "thread.exited": "プロセスが終了しました。",
   "thread.inputNotSent": "入力は送信されませんでした。",
   "chat.empty": "メッセージを送って始めましょう。",
+  "chat.hostOutdated": "会話を表示するには、このホストの inaba をアップデートしてください。",
   "chat.placeholder": "エージェントにメッセージを送信",
   "chat.message": "メッセージ",
   "chat.send": "送信",

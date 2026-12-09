@@ -9,41 +9,12 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Spinner } from "@/components/ui/spinner";
+import type { FormField } from "@/gen/inaba/v1/host_pb";
 import { useI18n } from "@/lib/i18n";
 import type { Item } from "@/lib/thread-log";
 
-type Choice = { value: string; title: string; description?: string };
-type Prop = { key: string; type: string; title?: string; description?: string; choices?: Choice[]; multiple?: boolean };
-
-const str = (v: JsonValue | undefined) => (typeof v === "string" ? v : undefined);
-const obj = (v: JsonValue | undefined) => (v && typeof v === "object" && !Array.isArray(v) ? v : undefined);
-
-/** The choices of a oneOf/anyOf of titled consts, or of an enum. */
-function choicesOf(p: JsonObject | undefined): Choice[] | undefined {
-  if (!p) return undefined;
-  const titled = (Array.isArray(p.oneOf) && p.oneOf) || (Array.isArray(p.anyOf) && p.anyOf);
-  if (titled)
-    return titled.map(obj).flatMap((o) => {
-      const value = str(o?.const);
-      return value === undefined ? [] : [{ value, title: str(o?.title) ?? value, description: str(o?.description) }];
-    });
-  if (Array.isArray(p.enum)) return p.enum.flatMap((v) => (typeof v === "string" ? [{ value: v, title: v }] : []));
-  return undefined;
-}
-
-/** The form's fields, in the order the agent listed them. Only flat properties, as ACP forms have. */
-export function fieldsOf(schema: JsonObject): Prop[] {
-  return Object.entries(obj(schema.properties) ?? {}).flatMap(([key, v]) => {
-    const p = obj(v);
-    if (!p) return [];
-    const type = str(p.type) ?? "string";
-    const multiple = type === "array";
-    return [{ key, type, title: str(p.title), description: str(p.description), choices: choicesOf(multiple ? obj(p.items) : p), multiple }];
-  });
-}
-
 /** The answers worth sending: empty strings and empty picks are left out, so the agent reads them as skipped. */
-export function answersOf(fields: Prop[], values: Record<string, JsonValue>): JsonObject {
+export function answersOf(fields: Pick<FormField, "key" | "type">[], values: Record<string, JsonValue>): JsonObject {
   const out: JsonObject = {};
   for (const f of fields) {
     const v = values[f.key];
@@ -67,25 +38,6 @@ const isWeb = (url: string) => URL.canParse(url) && ["http:", "https:"].includes
 
 const shown = (v: JsonValue | undefined) => (Array.isArray(v) ? v.join(", ") : v === undefined || v === null ? "" : String(v));
 
-// The free-text "Other" box Claude's AskUserQuestion puts after each question, question_<n>_custom.
-const customSuffix = "_custom";
-
-/**
- * Each question of an answered form with what was answered to it. A question's own "Other" box
- * counts toward its answer, not as a question; a lone question is the form's message, as the agent
- * sends it, and one of several is its description when it is a pick (the header is its title).
- */
-export function answeredPairs(message: string, fields: Prop[], content: JsonObject | undefined): { question: string; answer: string }[] {
-  const keys = new Set(fields.map((f) => f.key));
-  const asked = fields.filter((f) => !(f.key.endsWith(customSuffix) && keys.has(f.key.slice(0, -customSuffix.length))));
-  return asked.flatMap((f) => {
-    const answer = [shown(content?.[f.key]), shown(content?.[f.key + customSuffix])].filter(Boolean).join(", ");
-    if (!answer) return [];
-    const question = (asked.length === 1 && message) || (f.choices && f.description) || f.title || f.description || f.key;
-    return [{ question, answer }];
-  });
-}
-
 /** A form the agent asks the person to fill in, such as Claude's AskUserQuestion; once answered, what was answered. */
 export function FormRequestView({
   item,
@@ -95,7 +47,8 @@ export function FormRequestView({
   respond?: (requestId: string, optionId: string, content?: JsonObject) => unknown;
 }) {
   const { t } = useI18n();
-  const fields = fieldsOf(item.schema);
+  // The host reads the fields from the schema, in the order they are shown, and what was answered to each.
+  const fields = item.fields;
   const [values, setValues] = useState<Record<string, JsonValue>>({});
   const [sending, setSending] = useState<string>();
   const set = (key: string, v: JsonValue) => setValues((now) => ({ ...now, [key]: v }));
@@ -139,7 +92,7 @@ export function FormRequestView({
           )
         ) : answered ? (
           item.answer === "accept" ? (
-            <AnsweredForm pairs={answeredPairs(item.message, fields, item.content)} fallback={item.message} />
+            <AnsweredForm pairs={item.pairs} fallback={item.message} />
           ) : (
             <span className="ml-2 text-xs">· {item.answer === "decline" ? t("form.skipped") : t("chat.cancelled")}</span>
           )
@@ -154,7 +107,7 @@ export function FormRequestView({
             {fields.map((f) => {
               const label = f.title ?? f.key;
               const id = `${item.requestId}-${f.key}`;
-              if (f.choices && f.multiple) {
+              if (f.hasChoices && f.multiple) {
                 const picked = (values[f.key] as string[] | undefined) ?? [];
                 return (
                   <FieldSet key={f.key}>
@@ -176,7 +129,7 @@ export function FormRequestView({
                   </FieldSet>
                 );
               }
-              if (f.choices) {
+              if (f.hasChoices) {
                 return (
                   <FieldSet key={f.key}>
                     <FieldLegend variant="label">{label}</FieldLegend>

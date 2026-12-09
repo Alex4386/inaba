@@ -45,9 +45,10 @@ import {
 } from "lucide-react";
 import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { bytes } from "@/components/metrics";
 import { useDefaultLayout } from "react-resizable-panels";
-import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
@@ -72,7 +73,6 @@ import {
 import { equals, type JsonObject } from "@bufbuild/protobuf";
 import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
-import { needsRead, withEvents } from "@/lib/thread-meta";
 import { TerminalView } from "./Terminal";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
@@ -111,7 +111,7 @@ import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-se
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
-import { applyAll, blocks, type Block, type Item, isWork, type Log, millis, type Turn } from "@/lib/thread-log";
+import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
 
 
 export function ThreadView({
@@ -467,7 +467,8 @@ export function ThreadView({
         try {
           for await (const event of link.threads.subscribe({ threadId, afterSeq: followedFrom.current }, { signal: abort.signal })) {
             followedFrom.current = event.seq;
-            onEvents([event]);
+            // A seat or mode change is read at once: this tab may be about to type into a terminal no longer its own.
+            onEvents(event.payload.case === "layoutChanged" || event.payload.case === "modeChanged");
             // The terminal was started again, here or in another tab: the one shown has ended.
             if (event.payload.case === "modeChanged" && event.payload.value.mode === ThreadMode.TERMINAL) {
               setExited(false);
@@ -615,11 +616,9 @@ export function ThreadView({
   // one, which takes the agent's page, in the side or bottom dock that is open, where the person is looking, or the
   // side one when neither is. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
   // purpose stays closed.
-  const agentEvents = (events: Event[]) => {
-    onEvents(events);
+  const agentTools = (titles: string[]) => {
     if (!now$.current.driving) return;
-    const recent = Date.now() - 30_000;
-    const called = (is: (title: string) => boolean) => events.some((e) => e.payload.case === "toolCall" && is(e.payload.value.title) && millis(e) > recent);
+    const called = (is: (title: string) => boolean) => titles.some(is);
     const unshown = (surface: Surface) => modules.has(surface) && !allTabs(now.current.docks).some((tab) => surfaceOf(tab) === surface);
     if (!browserShown.current && modules.has("browser") && called(isBrowserTool)) {
       browserShown.current = true;
@@ -859,7 +858,7 @@ export function ThreadView({
           // A wrapper that is always there, so opening the side chat never remounts the conversation.
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-              <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onEvents={agentEvents} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+              <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
           </div>
@@ -980,20 +979,17 @@ function useSlide(strip: RefObject<HTMLElement | null>, order: string) {
 const exchangeText = (it: Extract<Item, { type: "user" }>) => it.text || it.attachments.map((a) => a.name || a.path).join(", ");
 
 /**
- * Keys for the conversation's blocks that stay with them as older turns are read in above, so
- * one does not take over another's state (a step log left open). One without a mark of its own
- * is keyed after the last block before it that has one.
+ * The user's messages from ListEvents' messages, as the map lists them: a rewind takes back those from the one it
+ * went to. Not the conversation, which the host folds: only which messages stand.
  */
-function keyed(list: Block[]): [string, Block][] {
-  let mark = "top";
-  let n = 0;
-  const used = new Set<string>();
-  return list.map((b) => {
-    const own = "work" in b ? `s${b.turn.seq}` : "seq" in b ? `s${b.seq}` : b.type === "tool" ? `t${b.id}` : b.type === "permission" || b.type === "form" ? `p${b.requestId}` : undefined;
-    // A provider reusing an id is no reason to break the list.
-    if (own && !used.has(own)) return used.add(own), (mark = own), (n = 0), [own, b];
-    return [`${mark}+${++n}`, b];
-  });
+function messagesOf(events: Event[]): Extract<Item, { type: "user" }>[] {
+  let out: Extract<Item, { type: "user" }>[] = [];
+  for (const e of events) {
+    const p = e.payload;
+    if (p.case === "userMessage" && !p.value.resume) out.push({ type: "user", text: p.value.text, at: 0, seq: e.seq, attachments: p.value.attachments });
+    else if (p.case === "rewound") out = out.filter((m) => m.seq < p.value.toSeq);
+  }
+  return out;
 }
 type Dock = (typeof DOCKS)[number];
 const dockMoveLabel = { right: "dock.toRight", bottom: "dock.toBottom" } as const;
@@ -1288,26 +1284,21 @@ function useSideSeat(hostId: string, threadId: string, stealth: boolean) {
 }
 
 /**
- * A thread as the host last said, first as the sidebar last saw it, kept current by the events its conversation
- * streams: most say all they change, and the rest ask for one read a second later rather than one each.
+ * A thread as the host last said, first as the sidebar last saw it, kept current by its conversation's stream,
+ * which sends it whenever it changes; a terminal's events ask for one read a second later rather than one each.
  */
 function useThread(link: HostLink, threadId: string, failed: (e: unknown) => void) {
   const [thread, setThread] = useState(() => cached(link.hostId, "threads", ThreadSchema)?.find((t) => t.id === threadId));
   // Whether the host has been read, not only the sidebar's copy.
   const [fresh, setFresh] = useState(false);
-  const now = useRef(thread);
-  now.current = thread;
   const failed$ = useRef(failed);
   failed$.current = failed;
-  // The newest read, so an older one that lands late is dropped, and the events applied since, put back on a read
-  // that left the host before they happened.
+  // The newest read, so an older one that lands late is dropped.
   const read = useRef(0n);
-  const since = useRef<Event[]>([]);
   const take = useCallback((got: Thread) => {
     if (got.lastSeq < read.current) return;
     read.current = got.lastSeq;
-    since.current = since.current.filter((e) => e.seq > got.lastSeq);
-    setThread(withEvents(got, since.current));
+    setThread(got);
     setFresh(true);
   }, []);
   const reading = useRef(0);
@@ -1318,31 +1309,19 @@ function useThread(link: HostLink, threadId: string, failed: (e: unknown) => voi
       .then(take, (e) => failed$.current(e))
       .finally(() => reading.current--);
   }, [link, threadId, take]);
-  // The newest event that asked for a read, and the timer that makes it: one read at a time, a second after.
-  const wanted = useRef(0n);
+  // The timer of the read events ask for: one read at a time, a second after.
   const soon = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(soon.current), []);
-  const onEvents = useCallback(
-    (events: Event[]) => {
-      // What the thread in hand already counts is history replayed, not news.
-      const after = now.current?.lastSeq ?? 0n;
-      const fresh = events.filter((e) => e.seq > after && e.seq > read.current);
-      if (!fresh.length) return;
-      since.current.push(...fresh);
-      setThread((t) => t && withEvents(t, fresh));
-      if (!needsRead(fresh)) return;
-      wanted.current = fresh.at(-1)!.seq;
-      const go = () => {
-        soon.current = undefined;
-        if (wanted.current <= read.current) return;
-        // A read still on its way may have left before the event; look again once it is back.
-        if (reading.current) soon.current = setTimeout(go, 1_000);
-        else void refresh();
-      };
-      soon.current ??= setTimeout(go, 1_000);
-    },
-    [refresh],
-  );
+  const onEvents = useCallback((now = false) => {
+    if (now && !reading.current) return void refresh();
+    const go = () => {
+      soon.current = undefined;
+      // A read still on its way may have left before the event; look again once it is back.
+      if (reading.current) soon.current = setTimeout(go, 1_000);
+      else void refresh();
+    };
+    soon.current ??= setTimeout(go, 1_000);
+  }, [refresh]);
   return { thread, fresh, take, refresh, onEvents };
 }
 
@@ -1370,7 +1349,7 @@ function SideChat({
   // The fork's own seat, not the parent's: a watcher there cannot act through this pane.
   const seated = useSideSeat(link.hostId, threadId, stealth);
   // A side chat deleted elsewhere closes instead of showing an error forever.
-  const { thread, refresh, onEvents } = useThread(link, threadId, (e) => (showError(e), onClose()));
+  const { thread, refresh, take } = useThread(link, threadId, (e) => (showError(e), onClose()));
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -1403,7 +1382,7 @@ function SideChat({
           providers={providers}
           locked={!seated}
           pending={seated === undefined}
-          onEvents={onEvents}
+          onThread={take}
           onSide={onSide}
         />
       ) : (
@@ -1425,7 +1404,8 @@ function Chat({
   providers,
   locked,
   pending = false,
-  onEvents,
+  onThread,
+  onTools,
   onTurns,
   onWorkflows,
   onTurnChanges,
@@ -1452,8 +1432,10 @@ function Chat({
   locked: boolean;
   /** Not yet known whether this browser drives: the composer takes typing, and what is sent waits to be known. */
   pending?: boolean;
-  /** Every batch of events as it is applied, for the thread to take what they say about it. */
-  onEvents?: (events: Event[]) => void;
+  /** The thread as the host sends it with the conversation, whenever it changes. */
+  onThread?: (thread: Thread) => void;
+  /** The titles of tool calls the agent makes as they come, not those of the conversation as it opens. */
+  onTools?: (titles: string[]) => void;
 }) {
   const { t } = useI18n();
   const threadId = thread.id;
@@ -1462,20 +1444,21 @@ function Chat({
   const [rewinding, setRewinding] = useState<Extract<Item, { type: "user" }>>();
   // What a rewind hands back to the composer.
   const [draft, setDraft] = useState<Draft>();
-  // New events fold onto the log; older ones, read back on scrolling up, rebuild it from all of them.
-  const [log, dispatch] = useReducer((log: Log, a: Event[] | { all: Event[] }) => (Array.isArray(a) ? applyAll(log, a) : applyAll({ items: [], lastSeq: 0n }, a.all)), { items: [], lastSeq: 0n });
-  // Every event folded so far, oldest first, to fold again with older ones in front.
-  const folded = useRef<Event[]>([]);
-  // The first event read: a thread opens at its last turns, and 1 means nothing is left above.
-  const [first, setFirst] = useState<bigint>();
-  const firstSeq = useRef<bigint>(undefined);
+  // The conversation as the host folds it, kept current by the deltas it streams.
+  const [log, setLog] = useState<Log>(emptyLog);
+  // The log as last applied, which the next delta goes onto.
+  const log$ = useRef(log);
+  // Whether the first of those is in, and whether the host is too old to send them.
+  const [loaded, setLoaded] = useState(false);
+  const [outdated, setOutdated] = useState(false);
+  const first = loaded ? log.firstSeq : undefined;
   // The user's messages over the whole thread, for the map to show all of the conversation and not only what is read in.
-  const [whole, setWhole] = useState<Item[]>([]);
+  const [whole, setWhole] = useState<Extract<Item, { type: "user" }>[]>([]);
   const [rewinds, setRewinds] = useState(0);
   useEffect(() => {
     let live = true;
     link.threads.listEvents({ threadId, messages: true }).then(
-      ({ events }) => live && setWhole(applyAll({ items: [], lastSeq: 0n }, events).items),
+      ({ events }) => live && setWhole(messagesOf(events)),
       // Without it the map shows what is read in.
       () => {},
     );
@@ -1500,100 +1483,84 @@ function Chat({
   useEffect(() => {
     onWorkflows?.(tools.map((it) => ({ toolCallId: it.id, agents: it.agents })));
   }, [workflowKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lastSeq = useRef(0n);
-  // How far the log went when the thread was opened: the replay up to there is drawn a few times a second, not per event.
-  // A thread first shown as the sidebar last saw it learns how far it really goes when it is read.
-  const opened = useRef(thread.lastSeq);
-  if (thread.lastSeq > opened.current && lastSeq.current < thread.lastSeq) opened.current = thread.lastSeq;
-  // How much of that replay has arrived, for the loading screen.
-  const [received, setReceived] = useState(0n);
   useMarkSeen(link.hostId, threadId, log.lastSeq);
   const readWorkflowAgent = useCallback(
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
     [link, threadId],
   );
   const bottom = useRef<HTMLDivElement>(null);
-  const events$ = useRef(onEvents);
-  events$.current = onEvents;
+  const thread$ = useRef(onThread);
+  thread$.current = onThread;
+  const tools$ = useRef(onTools);
+  tools$.current = onTools;
 
-  // Follow the event log, resuming after the last event seen whenever the stream breaks. The link moving
-  // to the direct connection is no reason to start again: the stream keeps going where it began.
+  // How much of the thread to read: the last OPEN events, or, once the reader went further up, from further back.
+  // Reading further back is a new subscription, whose first message is the whole log from there; it takes the
+  // place of the old one once that message is in.
+  const [span, setSpan] = useState({ tail: OPEN, beforeSeq: 0n });
+  // Follow the log, starting again whenever the stream breaks. The link moving to the direct connection is no
+  // reason to start again: the stream keeps going where it began.
   useEffect(() => {
     const abort = new AbortController();
-    // Events are applied a frame's worth at a time: one render each made a replay freeze the tab.
-    // A timer rather than a frame callback, so a hidden tab still applies them and marks the thread read.
-    let buffer: Event[] = [];
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let progress: ReturnType<typeof setTimeout> | undefined;
-    const flush = () => {
-      timer = undefined;
-      const events = buffer;
-      buffer = [];
-      // A rewind can take back messages not read in yet: the map reads them again.
-      if (events.some((e) => e.payload.case === "rewound")) setRewinds((n) => n + 1);
-      folded.current.push(...events);
-      dispatch(events);
-      events$.current?.(events);
-    };
     void (async () => {
       while (!abort.signal.aborted) {
+        let snapshot = true;
         try {
-          for await (const event of link.threads.subscribe({ threadId, afterSeq: lastSeq.current, tail: OPEN }, { signal: abort.signal })) {
-            if (firstSeq.current === undefined) setFirst((firstSeq.current = event.seq));
-            lastSeq.current = event.seq;
-            buffer.push(event);
-            if (event.seq < opened.current) {
-              progress ??= setTimeout(() => ((progress = undefined), setReceived(lastSeq.current)), 100);
-              // Drawn as it comes over a slow link, a few times a second, so the conversation is there before all of it is.
-              timer ??= setTimeout(flush, 250);
-              continue;
+          for await (const res of link.threads.subscribeLog({ threadId, tail: span.tail, beforeSeq: span.beforeSeq }, { signal: abort.signal })) {
+            if (res.thread) thread$.current?.(res.thread);
+            const delta = res.log;
+            if (!delta) continue;
+            const was = log$.current;
+            const next = (log$.current = applyDelta(snapshot ? emptyLog : was, delta));
+            if (snapshot) {
+              // Older turns read in above keep what the reader was looking at in place; a snapshot after a
+              // reconnect, which adds below, does not move it.
+              const el = scroller.current;
+              if (el && was.items.length && next.firstSeq < was.firstSeq) anchor.current = { height: el.scrollHeight, top: el.scrollTop };
+            } else {
+              // Tool calls new since the last message, or just given their title, are ones the agent makes now.
+              // By id, not place: a plan taken out moves every later item up one.
+              const titled = new Set(was.items.flatMap((o) => (o.type === "tool" && o.title ? [o.id] : [])));
+              const titles = delta.items.flatMap((e) => {
+                const it = next.items[e.index];
+                return it?.type === "tool" && it.title && !titled.has(it.id) ? [it.title] : [];
+              });
+              if (titles.length) tools$.current?.(titles);
+              // A rewind can take back messages not read in yet: the map reads them again.
+              if (delta.itemCount < was.items.length) setRewinds((n) => n + 1);
             }
-            if (event.seq === opened.current) {
-              clearTimeout(timer);
-              flush();
-            } else timer ??= setTimeout(flush, 16);
+            setLog(next);
+            if (snapshot) {
+              snapshot = false;
+              reading.current = false;
+              setLoaded(true);
+            }
           }
-        } catch {
-          // Retried below.
+        } catch (e) {
+          // A host from before SubscribeLog cannot show the conversation; asking again will not change that.
+          if (ConnectError.from(e).code === Code.Unimplemented) {
+            setOutdated(true);
+            return;
+          }
+          // Otherwise retried below.
         }
         // Longer while the host is away, as while it restarts, and at once when it is back.
         await link.settle(abort.signal);
       }
     })();
-    return () => {
-      abort.abort();
-      clearTimeout(timer);
-      clearTimeout(progress);
-      // lastSeq is already past these, so the next subscription will not send them again.
-      if (buffer.length) flush();
-    };
-  }, [link, threadId]);
+    return () => abort.abort();
+  }, [link, threadId, span]);
 
-  // Older turns, read in when the reader nears the top, keeping what they were looking at in place.
-  // One read at a time; after one fails, none for a while, so scrolling does not repeat the error.
+  // Older turns, read in when the reader nears the top. One read at a time.
   const reading = useRef(false);
   const anchor = useRef<{ height: number; top: number }>(undefined);
   // to: read back as far as this event at least, as the map asks to jump to a message above what is read.
   const loadOlder = (to?: bigint): Promise<void> => {
     // Found text is counted from the top: what comes in above would move it.
-    // Not while the last turns are still arriving: that read is the one the reader waits for.
-    if (reading.current || find !== undefined || firstSeq.current === undefined || firstSeq.current <= 1n || lastSeq.current < opened.current) return Promise.resolve();
+    if (reading.current || find !== undefined || !loaded || log.firstSeq <= 1n) return Promise.resolve();
     reading.current = true;
-    const limit = to === undefined ? PAGE : Math.max(PAGE, Number(firstSeq.current - to));
-    return link.threads.listEvents({ threadId, beforeSeq: firstSeq.current, limit }).then(
-      ({ events }) => {
-        reading.current = false;
-        const el = scroller.current;
-        if (el && events.length) anchor.current = { height: el.scrollHeight, top: el.scrollTop };
-        folded.current = [...events, ...folded.current];
-        setFirst((firstSeq.current = events[0]?.seq ?? 1n));
-        if (events.length) dispatch({ all: folded.current });
-      },
-      (e) => {
-        showError(e);
-        setTimeout(() => (reading.current = false), 5_000);
-      },
-    );
+    setSpan({ tail: to === undefined ? PAGE : Math.max(PAGE, Number(log.firstSeq - to)), beforeSeq: log.firstSeq });
+    return Promise.resolve();
   };
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -1602,8 +1569,8 @@ function Chat({
     anchor.current = undefined;
     if (was) el.scrollTop = was.top + el.scrollHeight - was.height;
     // Too little to scroll yet: read further back until there is.
-    if (log.lastSeq > 0n && el.scrollHeight <= el.clientHeight) loadOlder();
-  }, [log, first]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (loaded && el.scrollHeight <= el.clientHeight) loadOlder();
+  }, [log]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Follow new events only while the user is at the bottom; scrolled up, they are reading, so offer a jump instead.
   const near = useRef(true);
@@ -1824,13 +1791,8 @@ function Chat({
     switch (name) {
       case "side": {
         // Forked through the last turn that ended, so a side chat works while the agent is still on the current one.
-        let seq: bigint | undefined;
-        let asked: bigint | undefined;
-        for (const it of log.items) {
-          if (it.type === "user") asked = it.seq;
-          else if (it.type === "turn" && it.endedAt !== undefined) seq = asked;
-        }
-        if (seq === undefined) {
+        const seq = log.sideForkSeq;
+        if (!seq) {
           toast.error(t("side.notYet"));
           return giveBack();
         }
@@ -1923,7 +1885,7 @@ function Chat({
     }
     return out;
   }, [log.items, whole, first]);
-  const laidOut = useMemo(() => blocks(log.items), [log.items]);
+  const blocks = useMemo(() => laidOut(log), [log]);
   const scroller = useRef<HTMLDivElement>(null);
 
   return (
@@ -1992,29 +1954,32 @@ function Chat({
       >
         <WorkflowReader value={readWorkflowAgent}>
           <div ref={content} className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-6">
-            {log.items.length === 0 &&
-              (log.lastSeq < thread.lastSeq || (first ?? 1n) > 1n ? (
+            {outdated ? (
+              <p className="text-muted-foreground py-16 text-center text-sm">{t("chat.hostOutdated")}</p>
+            ) : (
+              log.items.length === 0 &&
+              (!loaded || log.firstSeq > 1n ? (
                 <div className="text-muted-foreground mx-auto my-16 flex flex-col items-center gap-2 text-sm" role="status">
                   <Spinner className="size-6" />
                   {t("chat.loading")}
-                  {received > 0n && <span className="text-xs tabular-nums">{Number(((received - (first ?? 1n)) * 100n) / (thread.lastSeq - (first ?? 1n) + 1n))}%</span>}
                 </div>
               ) : (
                 <p className="text-muted-foreground py-16 text-center text-sm">{t("chat.empty")}</p>
-              ))}
-            {(first ?? 1n) > 1n && log.items.length > 0 && (
+              ))
+            )}
+            {log.firstSeq > 1n && log.items.length > 0 && (
               <div className="text-muted-foreground flex justify-center py-2" role="status">
                 <Spinner className="size-4" />
                 <span className="sr-only">{t("chat.loading")}</span>
               </div>
             )}
-            {keyed(laidOut).map(([key, block]) =>
+            {blocks.map((block) =>
               "work" in block ? (
-                <WorkLog key={key} turn={block.turn} work={block.work} replaying={log.lastSeq < opened.current} loadAttachment={loadAttachment} />
+                <WorkLog key={block.key} turn={block.turn} work={block.work} loadAttachment={loadAttachment} />
               ) : (
                 <ItemView
-                  key={key}
-                  item={block}
+                  key={block.key}
+                  item={block.item}
                   names={names}
                   respond={locked ? undefined : respond}
                   onChanges={changes}
@@ -2150,15 +2115,13 @@ function AgentIcon({ agent, className }: { agent: WorkflowAgentItem; className: 
   return <Spinner className={className} />;
 }
 
-// blocks() makes a new work list each render; the same steps in it need no new render.
+// laidOut() makes a new work list each render; the same steps in it need no new render.
 const WorkLog = memo(
-  function WorkLog({ turn, work, replaying, loadAttachment }: { turn: Turn; work: Item[]; replaying: boolean; loadAttachment: (seq: bigint, index: number) => Promise<Attachment> }) {
+  function WorkLog({ turn, work, loadAttachment }: { turn: Turn; work: Item[]; loadAttachment: (seq: bigint, index: number) => Promise<Attachment> }) {
     const { t, locale } = useI18n();
-    // A turn without its end while the replay is still coming is history not read yet, not work going on.
-    const running = turn.endedAt === undefined && !replaying;
+    const running = turn.endedAt === undefined;
     // What the turn left running in the background once it answered: commands and workflow agents.
     const background = running ? 0 : work.reduce((n, it) => n + (it.type === "tool" ? it.agents.filter(agentRunning).length : 0), 0);
-    if (!running && turn.endedAt === undefined && !work.length) return null;
     const duration = spent((turn.endedAt ?? Date.now()) - turn.startedAt, locale);
     return (
       // Open while the agent works, so its steps show as they happen; folded once it has answered.
@@ -2184,7 +2147,7 @@ const WorkLog = memo(
       </details>
     );
   },
-  (a, b) => a.turn === b.turn && a.replaying === b.replaying && a.loadAttachment === b.loadAttachment && a.work.length === b.work.length && a.work.every((it, i) => it === b.work[i]),
+  (a, b) => a.turn === b.turn && a.loadAttachment === b.loadAttachment && a.work.length === b.work.length && a.work.every((it, i) => it === b.work[i]),
 );
 
 /** A time of day, with the full date on hover. */
