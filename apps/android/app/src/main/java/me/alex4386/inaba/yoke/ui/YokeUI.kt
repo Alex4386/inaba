@@ -135,9 +135,9 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("threads/{host}") { _, vm, to, _ -> WorkspaceScreen(signedIn, app.store, vm, to) }
         host("projects/{host}") { _, vm, to, _ -> ProjectsScreen(vm, to) }
         host("projects/{host}/{project}") { _, vm, to, entry -> ProjectThreadsScreen(signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
-        // TODO(android-parity): the next four are not built; each is a line of docs/ai/android-parity.md.
         // New Thread: its project, when one was picked, is the "project" argument.
-        host("new/{host}", optional = "project") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.new_thread), to::back) }
+        host("new/{host}", optional = "project") { hostId, vm, to, entry -> NewThreadScreen(app, signedIn, vm, hostId, entry.arguments?.getString("project"), to) }
+        // TODO(android-parity): the next three are not built; each is a line of docs/ai/android-parity.md.
         host("projectsettings/{host}/{project}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.project_settings_ellipsis).trimEnd('…'), to::back) }
         host("addproject/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.add_project), to::back) }
         host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
@@ -302,12 +302,14 @@ internal fun Screen(
     actions: @Composable () -> Unit = {},
     // Settings' grouped rows are the surface's color, so they sit on a container of their own.
     background: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
+    fab: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = background,
+        floatingActionButton = fab,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },

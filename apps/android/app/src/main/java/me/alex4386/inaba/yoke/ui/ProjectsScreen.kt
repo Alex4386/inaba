@@ -76,6 +76,12 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
 
     fun thread(t: Host.Thread) = nav.navigate("thread/$hostId/${t.id}")
 
+    /** A thread just started or imported: it takes the place of the screen that made it. */
+    fun started(t: Host.Thread) {
+        nav.popBackStack()
+        thread(t)
+    }
+
     /** A new thread, in the project given or in one to pick. */
     fun newThread(project: String?) = nav.navigate("new/$hostId" + (project?.let { "?project=${Uri.encode(it)}" } ?: ""))
 
@@ -229,7 +235,7 @@ internal fun ProjectThreadsScreen(inaba: Inaba, vm: HostWorkspace, projectId: St
  * The top of a list that can be narrowed: the field to type in, and, with nothing to list, that there is nothing or
  * that nothing says what was typed (SwiftUI's searchable with ContentUnavailableView.search).
  */
-private fun LazyListScope.filtered(filter: String, onFilter: (String) -> Unit, prompt: Int, empty: Boolean, icon: ImageVector, nothing: Int) {
+internal fun LazyListScope.filtered(filter: String, onFilter: (String) -> Unit, prompt: Int, empty: Boolean, icon: ImageVector, nothing: Int, detail: Int? = null) {
     item(key = "filter") {
         OutlinedTextField(
             filter, onFilter, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true, shape = CircleShape,
@@ -240,7 +246,7 @@ private fun LazyListScope.filtered(filter: String, onFilter: (String) -> Unit, p
     }
     if (!empty) return
     item(key = "empty") {
-        if (filter.isBlank()) Unavailable(icon, stringResource(nothing)) else Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, filter.trim()))
+        if (filter.isBlank()) Unavailable(icon, stringResource(nothing), detail?.let { stringResource(it) }) else Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, filter.trim()))
     }
 }
 

@@ -58,6 +58,11 @@ class Store(context: Context) {
         get() = runCatching { ProjectSort.valueOf(prefs.getString("projectSort", null)!!) }.getOrDefault(ProjectSort.RECENT)
         set(v) = prefs.edit().putString("projectSort", v.name).apply()
 
+    /** The models starred in an agent's list of them: one's own, so they stay on this device, as iOS keeps them (favoriteModels). */
+    var favoriteModels: Set<String>
+        get() = prefs.getStringSet("favoriteModels", null).orEmpty()
+        set(v) = prefs.edit().putStringSet("favoriteModels", v).apply()
+
     var pushMode: PushMode
         get() = runCatching { PushMode.valueOf(prefs.getString("pushMode", null)!!) }.getOrDefault(PushMode.OFF)
         set(v) = prefs.edit().putString("pushMode", v.name).apply()

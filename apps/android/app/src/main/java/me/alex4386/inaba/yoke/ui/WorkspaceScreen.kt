@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -201,9 +203,17 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
         onBack = to::back,
         actions = {
-            // Not while the projects are still being read, which New Thread does for itself.
-            IconButton(onClick = { to.newThread(null) }, enabled = projects == null || vm.canStart) { Icon(Icons.Outlined.AddComment, stringResource(R.string.new_thread)) }
             Box { HostMenu(vm, sort, { sort = it; store.projectSort = it }, to) }
+        },
+        fab = {
+            // Gone with no project to start one in; not while the projects are still being read, which New Thread does for itself.
+            if (projects == null || vm.canStart) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.new_thread)) },
+                    icon = { Icon(Icons.Outlined.AddComment, null) },
+                    onClick = { to.newThread(null) },
+                )
+            }
         },
     ) { padding ->
         LiveBox(vm, Modifier.padding(padding)) {
@@ -212,7 +222,8 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                 return@LiveBox
             }
             val workspace = remember(threads, projects, sort) { if (threads != null && projects != null) Workspace.of(projects, threads, sort) else null }
-            LazyColumn(Modifier.fillMaxSize()) {
+            // Room under the last row, so the New Thread button does not sit on it.
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
                 problem?.let { item { Text(it, Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.error) } }
                 if (workspace == null) return@LazyColumn
                 if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {

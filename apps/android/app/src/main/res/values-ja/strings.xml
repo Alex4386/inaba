@@ -72,6 +72,48 @@
     <string name="channel_connection">接続</string>
     <string name="channel_connection_description">通知を受け取るためにYokeがサーバに接続している間に表示されます。</string>
     <string name="connection_title">通知のために接続中</string>
+    <!-- Starting a thread -->
+    <string name="language_tag">ja</string>
+    <string name="ask_for_anything">何でも頼んでください</string>
+    <string name="agent">エージェント</string>
+    <string name="no_agents">このホストにはエージェントがありません。ホスト設定で追加してください。</string>
+    <string name="starts_in_terminal">エージェントはプロジェクトのフォルダにある専用のターミナルで起動し、閉じても実行を続けます。</string>
+    <string name="work_on_in">%1$sで何をしましょうか？</string>
+    <string name="new_worktree">新規ワークツリー</string>
+    <string name="branch">ブランチ</string>
+    <string name="branch_optional">ブランチ名（任意）</string>
+    <string name="from">作成元</string>
+    <string name="branch_invalid">Gitではこのブランチ名を使えません。スペース、\"..\"、~ ^ : ? * [ \\、先頭の\"-\"、末尾の\"/\"、\".\"、\".lock\"は避けてください。</string>
+    <string name="worktree_detail">専用のフォルダとブランチを使うので、変更がほかのスレッドと混ざりません。</string>
+    <string name="discard_title">このメッセージを破棄しますか？</string>
+    <string name="discard">破棄</string>
+    <string name="keep_editing">編集を続ける</string>
+    <string name="start">開始</string>
+    <string name="open_terminal">ターミナルを開く</string>
+    <string name="import_session_ellipsis">セッションを読み込む…</string>
+    <string name="import_session">セッションを読み込む</string>
+    <string name="info">情報</string>
+    <string name="cant_start">スレッドを開始できません</string>
+    <string name="message_too_long">メッセージが長すぎます。最大%1$,d文字です。</string>
+    <string name="start_in_terminal">専用のターミナルで開始</string>
+    <string name="favorite">お気に入り</string>
+    <string name="unfavorite">お気に入りから削除</string>
+    <string name="selected">選択中</string>
+    <string name="no_favorites">お気に入りがありません</string>
+    <string name="no_favorites_detail">モデルを右にスワイプするとスターが付きます。</string>
+    <string name="search_models">モデルを検索</string>
+    <string name="favorites_only">お気に入りのみ</string>
+    <string name="host">ホスト</string>
+    <string name="folder">フォルダ</string>
+    <string name="changes">変更</string>
+    <string name="no_changes">変更なし</string>
+    <string name="not_a_repository">Gitリポジトリではありません</string>
+    <string name="import_action">読み込む</string>
+    <string name="open">開く</string>
+    <string name="sessions_detail">%1$sがこのプロジェクトのフォルダについて保存しているセッション（ターミナルで開始したもの）です。読み込むと、その会話が新しいスレッドに取り込まれ、続きを進められます。</string>
+    <string name="cant_list_sessions">セッションを一覧表示できません</string>
+    <string name="no_sessions">セッションがありません</string>
+    <string name="no_session_list">%1$sはセッションの一覧を提供していません。</string>
     <!-- A thread's conversation -->
     <string name="copy">コピー</string>
     <string name="copied">コピーしました</string>
@@ -187,6 +229,9 @@
     <string name="worked_for">%1$s作業しました</string>
     <plurals name="state_background">
         <item quantity="other">バックグラウンドタスク%d件を実行中…</item>
+    </plurals>
+    <plurals name="changed_files_count">
+        <item quantity="other">変更されたファイル%d個</item>
     </plurals>
     <plurals name="threads_count">
         <item quantity="other">%d件のスレッド</item>

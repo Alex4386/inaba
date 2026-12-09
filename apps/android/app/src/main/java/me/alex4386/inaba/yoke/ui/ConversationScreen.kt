@@ -112,7 +112,7 @@ import me.alex4386.inaba.yoke.thread.state
 
 /** Past this the length is shown, and past the most an agent takes in one prompt it is not sent (ComposerInput.swift). */
 private const val WARN_CHARS = 50_000
-private const val MAX_CHARS = 200_000
+internal const val MAX_CHARS = 200_000
 
 /**
  * One thread's conversation, as Google Messages lays a chat out: a list read from the bottom, the newest at the foot,

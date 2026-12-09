@@ -73,6 +73,48 @@
     <string name="channel_connection">Connection</string>
     <string name="channel_connection_description">Shown while Yoke stays connected to the server for notifications.</string>
     <string name="connection_title">Connected for notifications</string>
+    <!-- Starting a thread -->
+    <string name="language_tag">en</string>
+    <string name="ask_for_anything">Ask for anything</string>
+    <string name="agent">Agent</string>
+    <string name="no_agents">This host has no agents. Add one in the host’s settings.</string>
+    <string name="starts_in_terminal">The agent starts in its own terminal in the project folder, and keeps running when you close it.</string>
+    <string name="work_on_in">What should we work on in %1$s?</string>
+    <string name="new_worktree">New Worktree</string>
+    <string name="branch">Branch</string>
+    <string name="branch_optional">Branch name (optional)</string>
+    <string name="from">From</string>
+    <string name="branch_invalid">Git does not allow this branch name: avoid spaces, \"..\", ~ ^ : ? * [ \\, and a leading \"-\" or trailing \"/\", \".\" or \".lock\".</string>
+    <string name="worktree_detail">A folder and branch of its own, so its changes stay apart from other threads’.</string>
+    <string name="discard_title">Discard this message?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep Editing</string>
+    <string name="start">Start</string>
+    <string name="open_terminal">Open Terminal</string>
+    <string name="import_session_ellipsis">Import a Session…</string>
+    <string name="import_session">Import a Session</string>
+    <string name="info">Info</string>
+    <string name="cant_start">Can’t Start the Thread</string>
+    <string name="message_too_long">The message is too long: at most %1$,d characters.</string>
+    <string name="start_in_terminal">Start in Its Terminal</string>
+    <string name="favorite">Favorite</string>
+    <string name="unfavorite">Unfavorite</string>
+    <string name="selected">Selected</string>
+    <string name="no_favorites">No Favorites</string>
+    <string name="no_favorites_detail">Swipe right on a model to star it.</string>
+    <string name="search_models">Search Models</string>
+    <string name="favorites_only">Favorites Only</string>
+    <string name="host">Host</string>
+    <string name="folder">Folder</string>
+    <string name="changes">Changes</string>
+    <string name="no_changes">No changes</string>
+    <string name="not_a_repository">Not a git repository</string>
+    <string name="import_action">Import</string>
+    <string name="open">Open</string>
+    <string name="sessions_detail">Sessions %1$s keeps for this project’s folder, as ones started at a terminal. Importing one brings its conversation into a new thread, which goes on with it.</string>
+    <string name="cant_list_sessions">Can’t List Sessions</string>
+    <string name="no_sessions">No Sessions</string>
+    <string name="no_session_list">%1$s does not list its sessions.</string>
     <!-- A thread's conversation -->
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
@@ -189,6 +231,10 @@
     <plurals name="state_background">
         <item quantity="one">%d background task running…</item>
         <item quantity="other">%d background tasks running…</item>
+    </plurals>
+    <plurals name="changed_files_count">
+        <item quantity="one">%d changed file</item>
+        <item quantity="other">%d changed files</item>
     </plurals>
     <plurals name="threads_count">
         <item quantity="one">%d thread</item>

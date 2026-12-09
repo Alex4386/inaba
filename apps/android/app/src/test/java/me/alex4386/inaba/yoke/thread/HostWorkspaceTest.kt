@@ -13,6 +13,14 @@ import org.junit.Test
 
 class HostWorkspaceTest {
     @Test
+    fun branchNamesAreTakenAsGitTakesThem() {
+        for (ok in listOf("main", "feat/x", "a.b", "fix-1", "feature/login", "user/a_b", "v1@2")) assertTrue(ok, validBranchName(ok))
+        for (bad in listOf("", "@", "a b", "a..b", "-x", "x/", "x.lock", "a~1", "a:b", "x//y", "a/.b", "a@{b", "a\\b", "a\tb", "x.lock/y", ".x", "x.")) {
+            assertFalse(bad, validBranchName(bad))
+        }
+    }
+
+    @Test
     fun aThreadIsUnreadOnceItMovedPastItsMark() {
         val t = Host.Thread.newBuilder().setId("t").setActivitySeq(5).build()
         // Before the marks are read nothing is unread, rather than everything.

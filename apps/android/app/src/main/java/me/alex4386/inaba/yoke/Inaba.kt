@@ -6,6 +6,7 @@ import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
+import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.PresenceServiceClient
@@ -47,6 +48,7 @@ class Inaba(val server: String, token: String?) {
 
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
+    fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
         /** What the server lists this device as. */

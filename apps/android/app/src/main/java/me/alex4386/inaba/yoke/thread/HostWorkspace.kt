@@ -65,6 +65,16 @@ class Snoozes(private val list: List<Server.Snooze> = emptyList()) {
     fun project(id: String) = find(Server.SnoozeKind.SNOOZE_KIND_PROJECT, id)
 }
 
+/**
+ * Whether git would take a branch name, so a typo shows before the thread starts: validBranchName in InabaKit's
+ * Workspace.swift and the web UI's NewThread.tsx. The host has the final say: it asks git, and answers with git's reason.
+ * shortcut: a simplified `git check-ref-format --branch` written a third time; move it to libinaba's yoke subset when the Swift one moves.
+ */
+fun validBranchName(name: String): Boolean = name != "" && name != "@" && !BRANCH_CHARS.containsMatchIn(name) && !BRANCH_SHAPES.containsMatchIn(name)
+
+private val BRANCH_CHARS = Regex("""[\s\p{Z}~^:?*\[\\\x00-\x1f\x7f]""")
+private val BRANCH_SHAPES = Regex("""\.\.|@\{|//|/\.|^[-./]|[./]$|\.lock$|\.lock/""")
+
 /** Whether the account may do this on the host, as the server granted it (Host.may in InabaKit's Amount.swift). */
 fun Server.Host.may(p: Server.Permission): Boolean = p in grantsList
 
