@@ -168,11 +168,12 @@ struct ConversationScreen: View {
                         .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
                 }
             }
-            .onChange(of: scenePhase, initial: true) { _, phase in
+            .onChange(of: scenePhase, initial: true) { was, phase in
                 conversation.active = phase == .active
                 // Leaving for the Home Screen while the agent works: it goes on in the Dynamic Island. Asked as yoke goes
-                // inactive, while it may still start one; in the background it may not.
-                if phase == .inactive, parent == nil {
+                // inactive, while it may still start one; in the background it may not. Only on the way out: coming back
+                // it passes inactive too, with the thread as read before it left, working though its turn has ended.
+                if was == .active, phase == .inactive, parent == nil {
                     let since = conversation.log.items.last { if case .turn(let t) = $0 { t.endedAt == nil } else { false } }
                     let started: Date? = if case .turn(let t)? = since { t.startedAt } else { nil }
                     LiveActivities.carry(host: conversation.host, thread: conversation.thread, title: conversation.name, since: started)

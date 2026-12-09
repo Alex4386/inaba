@@ -27,10 +27,12 @@ enum LiveActivities {
     static func start(host: Inaba_V1_Host, threadID: String, title: String, seq: UInt64) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        clear(of(hostID: host.id, threadID: threadID))
+        let had = of(hostID: host.id, threadID: threadID)
         let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
+        // What the thread had goes once this one is there: one refused, as in the background, leaves it what it had.
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        clear(had)
         fresh[a.id] = seq
         shown[a.id] = state
         follow(a)
@@ -46,11 +48,11 @@ enum LiveActivities {
         guard phase == .working || phase == .waiting || phase == .needsYou, ActivityAuthorizationInfo().areActivitiesEnabled,
               !had.contains(where: { $0.activityState == .active || $0.activityState == .stale })
         else { return }
-        // One whose turn ended is still on the Lock Screen: it goes as this one comes, so the thread has one.
-        clear(had)
         let state = thread.turnState(at: (since ?? Date()).timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        // One whose turn ended is still on the Lock Screen: it goes as this one comes, so the thread has one.
+        clear(had)
         shown[a.id] = state
         follow(a)
         #endif
