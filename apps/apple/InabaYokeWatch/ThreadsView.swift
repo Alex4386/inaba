@@ -187,21 +187,29 @@ struct ThreadsView: View {
     private func load() async {
         do {
             let online = try await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.filter(\.online)
-            let found = await withTaskGroup(of: (WatchHost, [WatchThread]).self) { group in
+            let found = await withTaskGroup(of: (WatchHost, Result<[WatchThread], Error>).self) { group in
                 for host in online {
                     group.addTask {
                         let api = inaba.host(host.id)
-                        async let threads = try? api.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).value().threads
+                        async let threads = api.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result
                         async let projects = try? api.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value().projects
-                        let list = (await threads ?? []).filter { !$0.isArchived }.map { WatchThread(host: host, thread: $0) }
+                        let list = await threads.map { $0.threads.filter { !$0.isArchived }.map { WatchThread(host: host, thread: $0) } }.mapError { $0 as Error }
                         return (WatchHost(host: host, projects: (await projects ?? []).filter { !$0.archived }), list)
                     }
                 }
-                return await group.reduce(into: [(WatchHost, [WatchThread])]()) { $0.append($1) }
+                return await group.reduce(into: [(WatchHost, Result<[WatchThread], Error>)]()) { $0.append($1) }
+            }
+            // A host whose threads could not be read keeps those it had: none would say it has no threads, as right
+            // after a notification opened the app, with the watch's network still waking. With none read at all, it failed.
+            let before = threads
+            if before == nil, !found.isEmpty, let failed = found.lazy.compactMap({ r -> Error? in if case .failure(let e) = r.1 { e } else { nil } }).first,
+               !found.contains(where: { if case .success = $0.1 { true } else { false } }) {
+                throw failed
             }
             // In the order the server lists them, as the iPhone's host picker.
             hosts = online.compactMap { h in found.first { $0.0.host.id == h.id }?.0 }
-            threads = found.flatMap(\.1).sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
+            threads = found.flatMap { h, read in (try? read.get()) ?? before?.filter { $0.host.id == h.host.id } ?? [] }
+                .sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
             error = ""
         } catch {
             self.error = error.localizedDescription
@@ -210,15 +218,20 @@ struct ThreadsView: View {
 
     /// A notification's thread: opened from the list, or read on its own when the list does not have it yet.
     private func open(host: String, thread: String) async {
-        if threads == nil { await load() }
-        if let t = threads?.first(where: { $0.host.id == host && $0.thread.id == thread }) {
-            path = NavigationPath([t])
-            return
+        // Tried a few times: the watch's network may still be waking as the notification opens the app.
+        for attempt in 0..<5 where !Task.isCancelled {
+            if threads == nil || attempt > 0 { await load() }
+            if let t = threads?.first(where: { $0.host.id == host && $0.thread.id == thread }) {
+                path = NavigationPath([t])
+                return
+            }
+            if let h = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.first(where: { $0.id == host }),
+               let t = try? await inaba.host(host).threads.getThread(request: .with { $0.threadID = thread }).value() {
+                path = NavigationPath([WatchThread(host: h, thread: t)])
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
         }
-        guard let h = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.first(where: { $0.id == host }),
-              let t = try? await inaba.host(host).threads.getThread(request: .with { $0.threadID = thread }).value()
-        else { return }
-        path = NavigationPath([WatchThread(host: h, thread: t)])
     }
 }
 
