@@ -66,7 +66,6 @@ import inaba.v1.Server
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
-import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -80,17 +79,6 @@ import me.alex4386.inaba.yoke.thread.capped
 
 /** How long ago, as the system says it: "5 minutes ago", "Yesterday". */
 private fun ago(ms: Long): String = DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-
-/** Runs a call, saying what went wrong to told. */
-private suspend fun attempt(told: (String) -> Unit, call: suspend () -> Unit) {
-    try {
-        call()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        told(Problem.describe(e))
-    }
-}
 
 /** A question before something is taken away: its name, what follows, and the word that does it, in the error color. */
 @Composable

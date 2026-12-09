@@ -122,7 +122,7 @@ private const val AGENT_ICON_SIDE = 64
 private const val MARK_SIDE = 128
 
 /** A command, an id, a variable: typed as it is, with nothing put right. */
-private val CODE = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
+internal val CODE = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 
 /** A picture read from an address; mark when it is a drawing in one colour, to be shown in the text's. */
 private class AgentPicture(val image: ImageBitmap, val mark: Boolean)
@@ -380,7 +380,7 @@ internal fun HostProvidersScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes
 /** A field for a command or a name in it, in the letters a terminal shows it in. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CodeField(label: Int, value: String, prompt: String, shapes: ListItemShapes, minLines: Int = 1, onChange: (String) -> Unit) {
+internal fun CodeField(label: Int, value: String, prompt: String, shapes: ListItemShapes, minLines: Int = 1, onChange: (String) -> Unit) {
     SegmentedListItem(shapes = shapes) {
         OutlinedTextField(
             value, onChange, Modifier.fillMaxWidth(), minLines = minLines, maxLines = 8,
@@ -392,7 +392,7 @@ private fun CodeField(label: Int, value: String, prompt: String, shapes: ListIte
 
 /** Save, Add: what a page of settings is finished with, in its bar; a spinner while it is done. */
 @Composable
-private fun BarAction(label: Int, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun BarAction(label: Int, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
     if (busy) {
         CircularProgressIndicator(Modifier.padding(horizontal = 16.dp).size(24.dp), strokeWidth = 2.dp)
     } else {

@@ -109,12 +109,9 @@ import me.alex4386.inaba.yoke.thread.uptimeParts
 
 /**
  * The parts of host settings that are screens of their own, by their route under hostsettings/{host}, and what each is called.
- * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. Usage, Sharing and Providers are built, on routes of their own.
+ * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. The rest are built, on routes of their own.
  */
 internal val HOST_SETTINGS_PARTS: List<Pair<String, Int>> = listOf(
-    "modules" to R.string.modules,
-    "mcp" to R.string.mcp_servers,
-    "instructions" to R.string.instructions,
     "automations" to R.string.automations,
 )
 

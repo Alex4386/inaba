@@ -12,6 +12,8 @@ import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
 import inaba.v1.BrowserServiceClient
+import inaba.v1.DesktopServiceClient
+import inaba.v1.DevicesServiceClient
 import inaba.v1.FileServiceClient
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
@@ -145,6 +147,8 @@ class Inaba(
     fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
     fun files(hostId: String) = FileServiceClient(client("$server/hosts/$hostId"))
     fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
+    fun desktop(hostId: String) = DesktopServiceClient(client("$server/hosts/$hostId"))
+    fun devices(hostId: String) = DevicesServiceClient(client("$server/hosts/$hostId"))
     fun terminals(hostId: String) = TerminalServiceClient(client("$server/hosts/$hostId"))
     fun shells(hostId: String) = ShellServiceClient(client("$server/hosts/$hostId"))
     fun hostTerminals(hostId: String) = HostTerminalServiceClient(client("$server/hosts/$hostId"))

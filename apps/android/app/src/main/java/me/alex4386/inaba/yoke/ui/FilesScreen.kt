@@ -164,17 +164,6 @@ import java.io.File
 /** Code as the viewer and the editor draw it: every line the same height, so the line numbers stay beside their lines. */
 private val CodeStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp)
 
-/** Runs a call to the host, and says why it failed. */
-private suspend fun attempt(failed: (String) -> Unit, block: suspend () -> Unit) {
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        failed(Problem.describe(e))
-    }
-}
-
 /** What kind of file a name says it is, for another app to open or take it. */
 private fun mimeOf(name: String, said: String = ""): String =
     MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: said.substringBefore(';').trim().ifEmpty { "*/*" }

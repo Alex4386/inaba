@@ -169,6 +169,17 @@ internal fun BoxScope.Unread(error: String?, retry: () -> Unit) {
     }
 }
 
+/** Does one thing with the host and says why it could not; whether it did. */
+internal suspend fun attempt(failed: (String) -> Unit, body: suspend () -> Unit): Boolean = try {
+    body()
+    true
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    failed(Problem.describe(e))
+    false
+}
+
 @Composable
 internal fun ProblemDialog(title: String, text: String, onDismiss: () -> Unit) {
     AlertDialog(
@@ -699,36 +710,10 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
                 item { Header(stringResource(R.string.project_instructions)) }
                 group(own.ownList.map<Instruction, Row> { i ->
                     { shapes ->
-                        var menu by remember { mutableStateOf(false) }
-                        val turnedOn = stringResource(R.string.turned_on)
-                        val actions = listOf(
-                            SwipeAction(R.string.edit, Icons.Outlined.Edit, colors.secondary, colors.onSecondary) { editing = i },
-                            SwipeAction(R.string.delete, Icons.Outlined.Delete, colors.error, colors.onError) { deleting = i },
-                        )
-                        SwipeActions(emptyList(), actions, shapes.shape) {
-                            Box {
-                                SegmentedListItem(
-                                    onClick = { editing = i },
-                                    onLongClick = { menu = true },
-                                    onLongClickLabel = stringResource(R.string.more),
-                                    shapes = shapes,
-                                    supportingContent = { Text(i.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    trailingContent = {
-                                        Switch(i.enabled, { on -> save { store { ownList.map { if (it.id == i.id) it.toBuilder().setEnabled(on).build() else it }.let { clearOwn().addAllOwn(it) } } } }, Modifier.semantics { contentDescription = turnedOn })
-                                    },
-                                ) { Text(i.name) }
-                                DropdownMenu(menu, { menu = false }) {
-                                    Item(stringResource(R.string.edit), Icons.Outlined.Edit) {
-                                        menu = false
-                                        editing = i
-                                    }
-                                    Item(stringResource(R.string.delete), Icons.Outlined.Delete, danger = true) {
-                                        menu = false
-                                        deleting = i
-                                    }
-                                }
-                            }
-                        }
+                        SwitchedRow(
+                            i.name, i.enabled, shapes, onEdit = { editing = i }, onDelete = { deleting = i },
+                            onTurn = { on -> save { store { ownList.map { if (it.id == i.id) it.toBuilder().setEnabled(on).build() else it }.let { clearOwn().addAllOwn(it) } } } },
+                        ) { Text(i.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 } + { shapes -> ActionRow(stringResource(R.string.add_instruction), Icons.Filled.Add, shapes) { editing = Instruction.newBuilder().setEnabled(true).build() } })
                 item { Footer(footer) }
@@ -752,9 +737,52 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
 
+/**
+ * One of the things a host or a project keeps in a list and turns on and off, an instruction or an MCP server: tapped
+ * to edit, switched on and off, swiped or held to edit or delete (InstructionRow in InstructionsView.swift, and the
+ * row of McpServersView.swift).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SwitchedRow(
+    title: String, on: Boolean, shapes: ListItemShapes, onEdit: () -> Unit, onDelete: () -> Unit, onTurn: (Boolean) -> Unit,
+    icon: ImageVector? = null, detail: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    val turnedOn = stringResource(R.string.turned_on)
+    val actions = listOf(
+        SwipeAction(R.string.edit, Icons.Outlined.Edit, colors.secondary, colors.onSecondary, onEdit),
+        SwipeAction(R.string.delete, Icons.Outlined.Delete, colors.error, colors.onError, onDelete),
+    )
+    SwipeActions(emptyList(), actions, shapes.shape) {
+        Box {
+            SegmentedListItem(
+                onClick = onEdit,
+                onLongClick = { menu = true },
+                onLongClickLabel = stringResource(R.string.more),
+                shapes = shapes,
+                leadingContent = icon?.let { { Icon(it, null) } },
+                supportingContent = detail,
+                trailingContent = { Switch(on, onTurn, Modifier.semantics { contentDescription = "$turnedOn, $title" }) },
+            ) { Text(title) }
+            DropdownMenu(menu, { menu = false }) {
+                Item(stringResource(R.string.edit), Icons.Outlined.Edit) {
+                    menu = false
+                    onEdit()
+                }
+                Item(stringResource(R.string.delete), Icons.Outlined.Delete, danger = true) {
+                    menu = false
+                    onDelete()
+                }
+            }
+        }
+    }
+}
+
 /** One instruction, written: its name and what the agent is told; saved from the bar, and left open with why when it could not be (InstructionEditor). */
 @Composable
-private fun InstructionEditor(instruction: Instruction, footer: String, onBack: () -> Unit, save: suspend (Instruction) -> Unit) {
+internal fun InstructionEditor(instruction: Instruction, footer: String, onBack: () -> Unit, save: suspend (Instruction) -> Unit) {
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(instruction.name) }
     var text by rememberSaveable { mutableStateOf(instruction.text) }
