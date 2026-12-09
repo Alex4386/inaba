@@ -1,7 +1,12 @@
 package me.alex4386.inaba.yoke.thread
 
 import inaba.v1.Embed.AttachmentProblem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import inaba.v1.Host
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * What the composer checks before anything leaves the device: ComposerInput in InabaKit's ThreadText.swift
@@ -11,7 +16,7 @@ object ComposerInput {
     // The host's caps on a message's files, and its rule for them, written again from internal/rules/attachments.go
     // (MaxAttachments…, AttachmentProblem): the Swift asks libinaba (inaba_attachment_limits, inaba_attachment_problem),
     // which cmd/libinaba/jni.go does not hand to Android.
-    // shortcut: a copy that must follow the Go by hand, until libinaba's JNI has the two routines; then call those.
+    // shortcut: a copy until libinaba's JNI has the two routines, then call those; ComposerInputTest fails when the Go's caps move from these.
     const val MAX_ATTACHMENTS = 20
     const val MAX_IMAGE_BYTES = 5 shl 20
     const val MAX_FILE_BYTES = 10 shl 20
@@ -90,5 +95,25 @@ object ComposerInput {
         // sortedByDescending is stable, so the order given is kept among those that start alike.
         return builtins.filter { it.contains(q) }.sortedByDescending { it.startsWith(q) } to
             agents.filter { it.name.lowercase().contains(q) && it.name !in builtins }.sortedByDescending { it.name.lowercase().startsWith(q) }
+    }
+}
+
+/**
+ * The files being read for a message: how many rounds are under way, and the scope they run in. Kept by a view model,
+ * so a read goes on, and is still counted, when the box that asked for it leaves the screen for a rotation or for Find.
+ */
+class Reading(private val scope: CoroutineScope) {
+    var count by mutableIntStateOf(0)
+        private set
+
+    fun launch(round: suspend () -> Unit) {
+        count++
+        scope.launch {
+            try {
+                round()
+            } finally {
+                count--
+            }
+        }
     }
 }

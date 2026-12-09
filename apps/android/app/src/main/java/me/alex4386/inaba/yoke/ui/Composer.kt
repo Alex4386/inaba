@@ -129,6 +129,7 @@ import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.OptionGroups
+import me.alex4386.inaba.yoke.thread.Reading
 import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.fullest
 import me.alex4386.inaba.yoke.thread.offered
@@ -147,8 +148,8 @@ import me.alex4386.inaba.yoke.thread.shownName
 @Composable
 internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpen: (String) -> Unit) {
     // Files left out of the last ones added, and why: said by the attachments, not in a dialog.
-    var refused by remember { mutableStateOf(emptyList<String>()) }
-    val attach = rememberAttach(held = { vm.attachments }, add = { vm.attachments += it }, refused = { refused += it }, started = { refused = emptyList() })
+    val refused = vm.refused
+    val attach = rememberAttach(vm.reading, held = { vm.attachments }, add = { vm.attachments += it }, refused = { vm.refused += it }, started = { vm.refused = emptyList() })
     Column(
         Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)
             // Files dropped on the box from another app, or put in by the keyboard, are attached; text goes on to the field.
@@ -238,7 +239,7 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
                     // Files named with @ go as attachments the agent reads by path.
                     vm.send(message, attachments + ComposerInput.mentions(message), interrupt)
                     vm.attachments = emptyList()
-                    refused = emptyList()
+                    vm.refused = emptyList()
                 }
             }
         }
@@ -577,11 +578,12 @@ private fun UsageMeter(vm: Conversation) {
     val limit = fullest?.let { stringResource(R.string.limit_used, it.name, percent(it.usedFraction)) }
     // What the meter shows, said: the context when its size is known, and the limit drawn in red.
     val said = listOfNotNull(context.takeIf { usage.size > 0 || limit == null }, limit).joinToString(", ")
-    Surface(onClick = { open = true }, shape = CircleShape, color = colors.surfaceContainerHigh, modifier = Modifier.clearAndSetSemantics {
+    Surface(onClick = { open = true }, shape = CircleShape, color = colors.surfaceContainerHigh, modifier = Modifier.semantics(mergeDescendants = true) {
         contentDescription = said
         role = Role.Button
     }) {
-        Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Cleared here, not on the Surface: there it would take the Surface's own click away with the ring and the figure.
+        Row(Modifier.padding(9.dp).clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (usage.size > 0) {
                 CircularProgressIndicator(progress = { share.toFloat() }, modifier = Modifier.size(18.dp), color = ring, trackColor = colors.outlineVariant, strokeWidth = 2.5.dp, strokeCap = StrokeCap.Round, gapSize = 0.dp)
             }
@@ -708,7 +710,8 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
     var saving by remember { mutableStateOf(false) }
     val tooLong = stringResource(R.string.too_long, MAX_CHARS)
     // Checked against the same caps as the composer, counting what the message keeps.
-    val attach = rememberAttach(held = { kept.map { queued.getAttachments(it) } + added }, add = { added += it }, refused = { vm.problem = it })
+    // The sheet's own, as what is added in it is: both go when it closes.
+    val attach = rememberAttach(remember { Reading(scope) }, held = { kept.map { queued.getAttachments(it) } + added }, add = { added += it }, refused = { vm.problem = it })
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.edit_queued_message), style = MaterialTheme.typography.titleLarge)

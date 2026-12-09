@@ -94,7 +94,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -821,7 +820,7 @@ private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf<String?>(null) }
-    var filling by remember { mutableStateOf(false) }
+    var filling by rememberSaveable { mutableStateOf(false) }
     val send = { option: String, content: com.google.protobuf.Struct? ->
         if (sending == null) {
             sending = option
@@ -861,14 +860,17 @@ private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation) {
                     OutlinedButton({ send("decline", null) }, enabled = enabled) { Text(stringResource(R.string.skip)) }
                 }
                 else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Button({ filling = true }, enabled = enabled) { Text(stringResource(R.string.answer)) }
+                    Button({
+                        vm.formAnswers.clear()
+                        filling = true
+                    }, enabled = enabled) { Text(stringResource(R.string.answer)) }
                     OutlinedButton({ send("decline", null) }, enabled = enabled) { Text(stringResource(R.string.skip)) }
                     if (sending != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
             }
         }
     }
-    if (filling) FormSheet(f, onDismiss = { filling = false }) { send("accept", it) }
+    if (filling) FormSheet(f, vm.formAnswers, onDismiss = { filling = false }) { send("accept", it) }
 }
 
 @Composable
@@ -906,12 +908,11 @@ private const val CUSTOM = "_custom"
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit: (com.google.protobuf.Struct) -> Unit) {
+private fun FormSheet(f: Host.ThreadLogItem.Form, answers: MutableMap<String, FormSchema.Answer>, onDismiss: () -> Unit, submit: (com.google.protobuf.Struct) -> Unit) {
     val fields = f.fieldsList
     val keys = fields.map { it.key }.toSet()
     // A question's own answer is typed in that question's section, not asked as one more.
     val asked = fields.filter { !(it.key.endsWith(CUSTOM) && it.key.dropLast(CUSTOM.length) in keys) }
-    val answers = remember { mutableStateMapOf<String, FormSchema.Answer>() }
     val text = { key: String -> (answers[key] as? FormSchema.Answer.Text)?.text.orEmpty() }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -949,7 +950,7 @@ private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit:
                         }
                         field.type == "boolean" -> {
                             val on = (answers[field.key] as? FormSchema.Answer.Flag)?.on == true
-                            Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { answers[field.key] = FormSchema.Answer.Flag(it) }, verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch) { answers[field.key] = FormSchema.Answer.Flag(it) }, verticalAlignment = Alignment.CenterVertically) {
                                 Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                 Switch(on, null)
                             }
@@ -980,7 +981,7 @@ private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit:
 
 @Composable
 private fun ChoiceRow(c: Host.FormChoice, picked: Boolean, role: Role, onClick: () -> Unit, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(picked, role = role, onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(picked, role = role, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         control()
         Column(Modifier.padding(start = 8.dp)) {
             Text(c.title, style = MaterialTheme.typography.bodyLarge)

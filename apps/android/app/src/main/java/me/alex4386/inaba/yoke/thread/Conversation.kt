@@ -3,11 +3,13 @@ package me.alex4386.inaba.yoke.thread
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
@@ -154,6 +156,13 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     /** The files going with the next message. */
     var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
+
+    /** Files being read for it, and those left out of the last ones added, with why. */
+    val reading = Reading(viewModelScope)
+    var refused by mutableStateOf(emptyList<String>())
+
+    /** The answers typed so far in the form that is open, kept here so a rotation does not lose them. */
+    val formAnswers = mutableStateMapOf<String, FormSchema.Answer>()
 
     /** The host has its files module on, so @ can search the folder. */
     var filesModule by mutableStateOf(false)
@@ -369,7 +378,24 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** Hands the seat to another client on the thread, where the server lets this account. */
     fun giveControl(to: String): Job = viewModelScope.launch { beat { setGiveTo(to).setFrom(seat?.driver ?: "") } }
 
+    private var sideStore: Pair<String, ViewModelStore>? = null
+
+    /** Where a side chat's own view model lives: one store a fork, the one before cleared as another fork takes its place. */
+    fun sideStore(forkId: String): ViewModelStore {
+        sideStore?.takeIf { it.first == forkId }?.let { return it.second }
+        sideStore?.second?.clear()
+        return ViewModelStore().also { sideStore = forkId to it }
+    }
+
+    /** The side chat of this fork was closed: its stream stops and its seat is let go. */
+    fun closeSideStore(forkId: String) {
+        if (sideStore?.first != forkId) return
+        sideStore?.second?.clear()
+        sideStore = null
+    }
+
     override fun onCleared() {
+        sideStore?.second?.clear()
         app.store.setDraft(threadId, draft)
         // The seat goes at once rather than when presence forgets this screen, as a web tab closing does.
         val presence = inaba.presence

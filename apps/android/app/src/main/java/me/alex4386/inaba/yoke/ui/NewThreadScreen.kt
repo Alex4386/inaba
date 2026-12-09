@@ -153,7 +153,7 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
     // Leaving with something typed asks first, by the bar's Close and by the system's back alike.
     BackHandler(enabled = vm.text.isNotEmpty() || vm.attachments.isNotEmpty()) { discarding = true }
     // A file that does not fit is said in the screen's own dialog, as on iPhone.
-    val attach = rememberAttach(held = { vm.attachments }, add = { vm.attachments += it }, refused = { vm.problem = it })
+    val attach = rememberAttach(vm.attaching, held = { vm.attachments }, add = { vm.attachments += it }, refused = { vm.problem = it })
     // A terminal wants a keyboard and a wide screen, so a phone starts agents in the chat.
     val wide = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val agentRows = buildList<@Composable (ListItemShapes) -> Unit> {

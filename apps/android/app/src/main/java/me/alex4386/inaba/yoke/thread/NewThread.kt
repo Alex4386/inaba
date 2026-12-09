@@ -69,6 +69,7 @@ class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: 
 
     /** The files going with the first message. */
     var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
+    val attaching = Reading(viewModelScope)
     var git by mutableStateOf<Host.GitStatus?>(null)
         private set
     var worktree by mutableStateOf(false)

@@ -19,7 +19,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -28,11 +27,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,16 +46,18 @@ import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,7 +77,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -100,6 +100,7 @@ import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.ComposerInput
+import me.alex4386.inaba.yoke.thread.Reading
 
 // Files going with a message, in the open thread's composer, a queued message's editor and a new thread: picked, checked
 // against the host's caps, shown, and opened. Inaba Yoke's Attachments.swift, and the attachment half of Composer.swift
@@ -209,39 +210,33 @@ internal class Attach(
 /**
  * The system's camera, photo picker, document picker and clipboard, each adding what it gives to the attachments held:
  * a file that fits the host's caps beside them is added, one that does not is refused with the reason. started is
- * called as a round of reading begins, for what was refused before to go.
+ * called as a round of reading begins, for what was refused before to go. The reads run in reading, which the screen's
+ * view model keeps: what the callbacks touch has to live as long as it does.
  */
 @Composable
-internal fun rememberAttach(held: () -> List<Host.Attachment>, add: (Host.Attachment) -> Unit, refused: (String) -> Unit, started: () -> Unit = {}): Attach {
+internal fun rememberAttach(reading: Reading, held: () -> List<Host.Attachment>, add: (Host.Attachment) -> Unit, refused: (String) -> Unit, started: () -> Unit = {}): Attach {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var reading by remember { mutableIntStateOf(0) }
     val take = { uris: List<Uri>, convert: Boolean ->
         if (uris.isNotEmpty()) {
-            if (reading == 0) started()
-            reading++
-            scope.launch {
-                try {
-                    for (uri in uris) {
-                        try {
-                            // Off the main thread: a file kept in the cloud is fetched first, and a photo is re-encoded.
-                            val f = withContext(Dispatchers.IO) { read(context.applicationContext, uri, convert) }
-                            val now = held()
-                            val problem = ComposerInput.problem(f.data.size.toLong(), f.mime, now.size, ComposerInput.bytes(now))
-                            if (problem != null) {
-                                refused(problem.message(context, f.name))
-                            } else {
-                                // The host tells images from other files by the type, so an unknown type must not be left empty.
-                                add(Host.Attachment.newBuilder().setName(f.name).setMimeType(f.mime.ifEmpty { "application/octet-stream" }).setData(UnsafeByteOperations.unsafeWrap(f.data)).build())
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            refused("${uri.lastPathSegment?.substringAfterLast('/') ?: uri}: ${Problem.describe(e)}")
+            if (reading.count == 0) started()
+            reading.launch {
+                for (uri in uris) {
+                    try {
+                        // Off the main thread: a file kept in the cloud is fetched first, and a photo is re-encoded.
+                        val f = withContext(Dispatchers.IO) { read(context.applicationContext, uri, convert) }
+                        val now = held()
+                        val problem = ComposerInput.problem(f.data.size.toLong(), f.mime, now.size, ComposerInput.bytes(now))
+                        if (problem != null) {
+                            refused(problem.message(context, f.name))
+                        } else {
+                            // The host tells images from other files by the type, so an unknown type must not be left empty.
+                            add(Host.Attachment.newBuilder().setName(f.name).setMimeType(f.mime.ifEmpty { "application/octet-stream" }).setData(UnsafeByteOperations.unsafeWrap(f.data)).build())
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        refused("${uri.lastPathSegment?.substringAfterLast('/') ?: uri}: ${Problem.describe(e)}")
                     }
-                } finally {
-                    reading--
                 }
             }
         }
@@ -254,7 +249,7 @@ internal fun rememberAttach(held: () -> List<Host.Attachment>, add: (Host.Attach
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { take(it, false) }
     val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
     return Attach(
-        reading = reading,
+        reading = reading.count,
         camera = if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
             {
                 shot.parentFile?.mkdirs()
@@ -305,11 +300,12 @@ internal fun AttachmentRow(attachments: List<Host.Attachment>, reading: Boolean,
             if (a.mimeType.startsWith("image/") && !a.data.isEmpty) {
                 Box {
                     Thumbnail(a.data, a.name, 64.dp)
-                    Box(
-                        Modifier.align(Alignment.TopEnd).padding(2.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
-                            .clickable(enabled = enabled, role = Role.Button) { onRemove(i) },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Close, remove, Modifier.size(16.dp), tint = Color.White) }
+                    // Material's smallest button over the picture's corner, its touch target the full 48dp around it.
+                    FilledIconButton(
+                        onClick = { onRemove(i) }, enabled = enabled,
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.Black.copy(alpha = 0.6f), contentColor = Color.White),
+                        modifier = Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).minimumInteractiveComponentSize().size(IconButtonDefaults.extraSmallContainerSize()),
+                    ) { Icon(Icons.Filled.Close, remove, Modifier.size(IconButtonDefaults.extraSmallIconSize)) }
                 }
             } else {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(10.dp)) {

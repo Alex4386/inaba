@@ -48,7 +48,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
@@ -285,13 +284,15 @@ private fun FindBar(vm: Conversation, onClose: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SideChat(app: YokeApp, hostId: String, fork: Host.Thread, clientId: String, main: Conversation, onOpen: (String) -> Unit) {
-    // A store of its own, so the fork's stream stops and its seat is let go when the sheet closes, not when the screen under it does.
+    // A store of its own, so the fork's stream stops and its seat is let go when the sheet closes, not when the screen
+    // under it does. Kept by the thread's view model, so a rotation keeps the fork's as it keeps the thread's.
     val owner = remember(fork.id) {
         object : ViewModelStoreOwner {
-            override val viewModelStore = ViewModelStore()
+            override val viewModelStore = main.sideStore(fork.id)
         }
     }
-    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val activity = LocalActivity.current
+    DisposableEffect(fork.id) { onDispose { if (activity?.isChangingConfigurations != true) main.closeSideStore(fork.id) } }
     ModalBottomSheet(onDismissRequest = { main.side = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val vm = viewModel(owner, key = fork.id) { Conversation(app, hostId, fork.id, "$clientId.side") }
         val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -319,6 +320,7 @@ private fun SideChat(app: YokeApp, hostId: String, fork: Host.Thread, clientId: 
         vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
         CompositionLocalProvider(LocalOpenThread provides onOpen) { Transcript(vm, Modifier.weight(1f)) }
         if (steady != null) Composer(vm, steady, app.store, onOpen)
+        if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
         vm.problem?.let {
             AlertDialog(
                 onDismissRequest = { vm.problem = null },
@@ -428,7 +430,8 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     }
     // Older turns as the top nears; a reversed list keeps its place as they come in above.
     LaunchedEffect(list) {
-        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index to list.layoutInfo.totalItemsCount }.collect { (last, total) ->
+        // Asked again as Find closes, which held it back while the reader may have come to the top (Transcript.swift).
+        snapshotFlow { Triple(list.layoutInfo.visibleItemsInfo.lastOrNull()?.index, list.layoutInfo.totalItemsCount, vm.findQuery.isEmpty()) }.collect { (last, total) ->
             if (last != null && last >= total - 3 && vm.moreAbove && vm.olderError == null) vm.loadOlder()
         }
     }

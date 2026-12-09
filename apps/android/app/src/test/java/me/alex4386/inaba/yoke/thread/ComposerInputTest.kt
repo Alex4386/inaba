@@ -24,6 +24,18 @@ class ComposerInputTest {
         assertNull(ComposerInput.problem(5 shl 20, "text/plain", 1, 15 shl 20))
     }
 
+    /** The caps are the Go's: a change to internal/rules/attachments.go fails here until the copy follows it. */
+    @Test
+    fun capsFollowTheHost() {
+        // Gradle runs the tests in the app module's folder.
+        val go = java.io.File("../../../internal/rules/attachments.go").readText()
+        fun cap(name: String) = Regex("""\b$name\s*=\s*(\d+)(?:\s*<<\s*(\d+))?""").find(go)!!.destructured.let { (n, shift) -> n.toInt() shl (shift.toIntOrNull() ?: 0) }
+        assertEquals(cap("MaxAttachments"), ComposerInput.MAX_ATTACHMENTS)
+        assertEquals(cap("MaxImageBytes"), ComposerInput.MAX_IMAGE_BYTES)
+        assertEquals(cap("MaxFileBytes"), ComposerInput.MAX_FILE_BYTES)
+        assertEquals(cap("MaxAttachmentBytes"), ComposerInput.MAX_TOTAL_BYTES)
+    }
+
     @Test
     fun bytes() {
         val inline = Host.Attachment.newBuilder().setData(ByteString.copyFrom(ByteArray(3))).build()
