@@ -339,6 +339,8 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	// their own, open to a person while the agent works too, and a window of their own, as in the page's they
 	// would take the front from it, which stops it and its picture, and their size would be its size.
 	if req.Action == "devtools" {
+		// Headless, the page goes hidden, which stops it and its picture, once its tools attach, window apart or not.
+		_ = proto.EmulationSetFocusEmulationEnabled{Enabled: true}.Call(p)
 		t, err := proto.TargetCreateTarget{URL: devtoolsURL(in.debug, string(p.TargetID)), NewWindow: true}.Call(in.browser.Timeout(cdpTimeout()))
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, "could not open the developer tools: "+err.Error())
