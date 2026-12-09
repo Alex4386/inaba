@@ -79,6 +79,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +113,8 @@ import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
@@ -577,6 +580,7 @@ private fun ToolsPage(inaba: Inaba, workspace: HostWorkspace, edits: ProjectEdit
                     add { shapes ->
                         SegmentedListItem(
                             onClick = { serversShown = !serversShown },
+                            modifier = Modifier.folds(serversShown) { serversShown = !serversShown },
                             shapes = shapes,
                             trailingContent = { Value("%,d".format(servers.size), if (serversShown) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore) },
                         ) { Text(stringResource(R.string.mcp_servers)) }
@@ -611,10 +615,14 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
     var error by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
-    var editing by remember { mutableStateOf<Instruction?>(null) }
+    // Kept across the activity being made again (turned, the theme changed), with what its editor has typed.
+    var editing by rememberSaveable(stateSaver = Saver<Instruction?, ByteArray>({ it?.toByteArray() }, { Instruction.parseFrom(it) })) { mutableStateOf<Instruction?>(null) }
     var deleting by remember { mutableStateOf<Instruction?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val own = loaded?.projectsMap?.get(projectId) ?: ProjectInstructions.getDefaultInstance()
+    // The host keeps the project's whole, so saves go one at a time in the order they were made, each built from the one before.
+    val order = remember { Mutex() }
+    val saves = remember { intArrayOf(0) }
     LaunchedEffect(tries) {
         try {
             loaded = api.getInstructions(GetInstructionsRequest.getDefaultInstance()).getOrThrow()
@@ -626,15 +634,27 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
         }
         refreshing = false
     }
-    // Saves the project's whole; throws so an editor stays open on a failure.
-    val store: suspend (ProjectInstructions) -> Unit = { next ->
-        loaded = api.saveProjectInstructions(
-            SaveProjectInstructionsRequest.newBuilder().setProjectId(projectId).setInstructions(next).build(),
-        ).getOrThrow()
+    // Changes what the project has as it is now, not as the row was drawn, shows it at once and saves its whole: two
+    // switches flipped quickly both count, as on the tools page. Throws so an editor stays open on a failure.
+    val store: suspend (ProjectInstructions.Builder.() -> Unit) -> Unit = { change ->
+        val save = ++saves[0]
+        val next = (loaded?.projectsMap?.get(projectId) ?: ProjectInstructions.getDefaultInstance()).toBuilder().apply(change).build()
+        loaded = loaded?.toBuilder()?.putProjects(projectId, next)?.build()
+        try {
+            val answer = order.withLock {
+                api.saveProjectInstructions(SaveProjectInstructionsRequest.newBuilder().setProjectId(projectId).setInstructions(next).build()).getOrThrow()
+            }
+            // A later save has what is newer on screen already; its answer has this one in it.
+            if (save == saves[0]) loaded = answer
+        } catch (e: Exception) {
+            // What was shown was not kept: what the host has is read again.
+            tries++
+            throw e
+        }
     }
     // In place of the one with its id, or added at the end.
     val put: suspend (Instruction) -> Unit = { i ->
-        store(own.toBuilder().clearOwn().addAllOwn(if (i.id.isEmpty()) own.ownList + i else own.ownList.map { if (it.id == i.id) i else it }).build())
+        store { ownList.toList().let { own -> clearOwn().addAllOwn(if (i.id.isEmpty()) own + i else own.map { if (it.id == i.id) i else it }) } }
     }
     val save = { next: suspend () -> Unit ->
         scope.launch {
@@ -671,7 +691,7 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
                     group(fromHost.map<Instruction, Row> { i ->
                         { shapes ->
                             SwitchRow(i.name, i.id !in own.offList, shapes, detail = i.text, detailLines = 2) { on ->
-                                save { store(own.toBuilder().clearOff().addAllOff(toggled(own.offList, i.id, on)).build()) }
+                                save { store { toggled(offList.toList(), i.id, on).let { clearOff().addAllOff(it) } } }
                             }
                         }
                     })
@@ -685,7 +705,7 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
                             SwipeAction(R.string.edit, Icons.Outlined.Edit, colors.secondary, colors.onSecondary) { editing = i },
                             SwipeAction(R.string.delete, Icons.Outlined.Delete, colors.error, colors.onError) { deleting = i },
                         )
-                        SwipeActions(emptyList(), actions) {
+                        SwipeActions(emptyList(), actions, shapes.shape) {
                             Box {
                                 SegmentedListItem(
                                     onClick = { editing = i },
@@ -694,7 +714,7 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
                                     shapes = shapes,
                                     supportingContent = { Text(i.text, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                     trailingContent = {
-                                        Switch(i.enabled, { on -> save { put(i.toBuilder().setEnabled(on).build()) } }, Modifier.semantics { contentDescription = turnedOn })
+                                        Switch(i.enabled, { on -> save { store { ownList.map { if (it.id == i.id) it.toBuilder().setEnabled(on).build() else it }.let { clearOwn().addAllOwn(it) } } } }, Modifier.semantics { contentDescription = turnedOn })
                                     },
                                 ) { Text(i.name) }
                                 DropdownMenu(menu, { menu = false }) {
@@ -723,7 +743,7 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
-                    save { store(own.toBuilder().clearOwn().addAllOwn(own.ownList.filter { it.id != i.id }).build()) }
+                    save { store { ownList.filter { it.id != i.id }.let { clearOwn().addAllOwn(it) } } }
                 }) { Text(stringResource(R.string.delete), color = colors.error) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
@@ -801,8 +821,10 @@ private fun BrowserPage(inaba: Inaba, hostId: String, projectId: String, onBack:
     var problem by remember { mutableStateOf<String?>(null) }
     var resetting by remember { mutableStateOf(false) }
     // The named profile picked; empty for the project's own.
-    var profile by remember { mutableStateOf("") }
-    var flags by remember { mutableStateOf("") }
+    var profile by rememberSaveable { mutableStateOf("") }
+    var flags by rememberSaveable { mutableStateOf("") }
+    // Whether they were taken from the host once: read again after the activity is made again, what was typed stays.
+    var taken by rememberSaveable { mutableStateOf(false) }
     val take = {
         val own = settings?.projectsMap?.get(projectId)
         profile = own?.profile.orEmpty()
@@ -812,7 +834,8 @@ private fun BrowserPage(inaba: Inaba, hostId: String, projectId: String, onBack:
         try {
             settings = api.getBrowserSettings(Browser.GetBrowserSettingsRequest.getDefaultInstance()).getOrThrow()
             error = null
-            take()
+            if (!taken) take()
+            taken = true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

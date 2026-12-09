@@ -70,7 +70,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,7 +82,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -199,7 +200,7 @@ internal fun picture(url: String): ImageBitmap? {
 @Composable
 internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: HostRoutes) {
     var sort by remember { mutableStateOf(store.projectSort) }
-    val toggled = remember { mutableStateMapOf<String, Boolean>() }
+    val toggled = vm.toggled
     val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
     val mayManage = vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)
     // Marked read as it opens, as on iOS: the conversation marks what comes while it is open.
@@ -383,7 +384,7 @@ private fun HostMenu(vm: HostWorkspace, sort: ProjectSort, onSort: (ProjectSort)
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
                     onClick = then { onSort(by) },
-                    trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, null) },
+                    trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, stringResource(R.string.selected)) },
                 )
             }
             return@DropdownMenu
@@ -414,6 +415,7 @@ private fun ProjectHeader(inaba: Inaba, workspace: HostWorkspace, project: Host.
         onClick = onToggle,
         onLongClick = { menu = true },
         onLongClickLabel = stringResource(R.string.more),
+        modifier = Modifier.folds(open, onToggle),
         leadingContent = { ProjectIcon(project, 40.dp) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -437,6 +439,12 @@ private fun ProjectHeader(inaba: Inaba, workspace: HostWorkspace, project: Host.
             if (muted != null) MutedMark(muted)
         }
     }
+}
+
+/** Says whether a row that folds what is under it is open, and offers to open or fold it, as a screen reader reads a disclosure. */
+internal fun Modifier.folds(open: Boolean, onToggle: () -> Unit) = semantics {
+    val act = { onToggle(); true }
+    if (open) collapse(action = act) else expand(action = act)
 }
 
 /** A project's picture, or its initial on its own colour, as the web UI and iOS draw it (ProjectIcon). */

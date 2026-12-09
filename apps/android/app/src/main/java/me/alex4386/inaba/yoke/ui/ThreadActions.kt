@@ -58,6 +58,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -147,7 +150,7 @@ internal fun ThreadActions(
  * who do not swipe.
  */
 @Composable
-internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction>, content: @Composable () -> Unit) {
+internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction>, shape: Shape = RectangleShape, content: @Composable () -> Unit) {
     val width = with(LocalDensity.current) { 72.dp.toPx() }
     val state = remember { AnchoredDraggableState(Swiped.Closed) }
     val anchors = remember(leading.size, trailing.size, width) {
@@ -162,7 +165,8 @@ internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction
     val offset = { state.offset.takeUnless { it.isNaN() } ?: 0f }
     // The actions are drawn only while the row is aside: under it they would be read out, and reached by keyboard.
     val aside by remember { derivedStateOf { offset() != 0f } }
-    Box {
+    // In the row's own shape, so a rounded row has no square backing at its corners, and its actions are cut to it.
+    Box(Modifier.clip(shape)) {
         if (aside) {
             Row(Modifier.matchParentSize()) {
                 val button = @Composable { a: SwipeAction ->
@@ -185,7 +189,7 @@ internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction
         Box(
             Modifier.offset { IntOffset(offset().roundToInt(), 0) }
                 .anchoredDraggable(state, reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl, orientation = Orientation.Horizontal)
-                .background(MaterialTheme.colorScheme.surface),
+                .background(MaterialTheme.colorScheme.surface, shape),
         ) { content() }
     }
 }

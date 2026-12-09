@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
@@ -443,7 +444,9 @@ internal fun ModelList(store: Store, option: Host.SessionOption, value: String, 
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize().imePadding()) {
-            filtered(query, { query = it }, R.string.search_models, shown.isEmpty(), Icons.Outlined.StarBorder, R.string.no_favorites, R.string.no_favorites_detail)
+            // No Favorites only when it is the favourites that leave nothing; otherwise nothing matched, as ModelList.swift says it.
+            filtered(query, { query = it }, R.string.search_models, shown.isEmpty() && (onlyFavorites || query.isNotBlank()), Icons.Outlined.StarBorder, R.string.no_favorites, R.string.no_favorites_detail)
+            if (shown.isEmpty() && !onlyFavorites && query.isBlank()) item { Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, "")) }
             items(shown) { c ->
                 val on = c.value in favorites
                 val (label, icon) = if (on) stringResource(R.string.unfavorite) to Icons.Outlined.StarBorder else stringResource(R.string.favorite) to Icons.Filled.Star

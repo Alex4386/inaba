@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.thread
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -124,6 +125,9 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     var forking by mutableStateOf(false)
         private set
 
+    /** Projects opened or folded by hand, by id: kept here so that they stay so while a thread or another screen of the host is open. */
+    val toggled = mutableStateMapOf<String, Boolean>()
+
     /** What the host's automatic update check found, while it is to be told. */
     var update by mutableStateOf<Host.UpdateCheck?>(null)
 
@@ -135,6 +139,9 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
 
     /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
     private var reads = 0
+
+    /** Changes on their way to the host: a read that lands meanwhile has the lists from before them, and is not taken. */
+    private var acting = 0
     private var me: Server.User? = null
 
     /** Threads marked unread here: the server's marks only move forward, so reading them again must not undo these. */
@@ -159,7 +166,7 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
                 val t = async { api.listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }
                 val p = async { inaba.projects(hostId).listProjects(Host.ListProjectsRequest.getDefaultInstance()).getOrThrow().projectsList }
                 val (listed, folders) = t.await() to p.await()
-                if (read != reads) return@coroutineScope
+                if (read != reads || acting > 0) return@coroutineScope
                 threads = listed
                 projects = folders
                 error = null
@@ -369,12 +376,15 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
 
     /** Runs a change, says why it failed in the list's dialog, and reads the lists again either way. */
     private fun act(body: suspend () -> Unit): Job = viewModelScope.launch {
+        acting++
         try {
             body()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             problem = Problem.describe(e)
+        } finally {
+            acting--
         }
         refresh()
     }
