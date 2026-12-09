@@ -47,7 +47,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   - `fdroid` gets notifications over its own connection to the server, `WatchNotifications` (`internal/server/watchnotify.go`), kept by a foreground service.
   - `play` can also get them through FCM and the push relay, sealed to the device's key.
   - Its business routines are libinaba's yoke subset over JNI (`cmd/libinaba/jni.go`), built by Gradle with Go and the NDK as `libinaba.so` for each ABI.
-  - Its terminals are xterm.js in a WebView (`ui/TerminalPane.kt`, `assets/terminal/index.html`), copied at build time from the web UI's own dependency (`web/node_modules/@xterm`, the `xterm` task in `app/build.gradle.kts`).
+  - Its terminals are native: ConnectBot's termlib (`org.connectbot:termlib`, a Compose component over libvterm through JNI), a dependency from Maven Central.
+    - `thread/TerminalSession.kt` holds the emulator and the stream to the host; `ui/TerminalPane.kt` draws it and has the row of keys.
+    - A screen's ViewModel keeps its sessions (`TerminalSessions`), so a terminal outlives a rotation and a visit to another screen.
 - **Live Activities** (yoke, iPhone and iPad; Live Updates on Android), `internal/server/liveactivity.go`:
   - yoke starts one when someone sends a turn from it, and gives the server its push token.
   - The server keeps them in memory only; yoke gives them again after a restart.

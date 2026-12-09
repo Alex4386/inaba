@@ -198,10 +198,11 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** The terminal shown over the conversation, by its shell id. */
     var shownShell by mutableStateOf<String?>(null)
 
-    /** Moving between the chat and the agent's terminal; the terminal shown is started again with each run. */
+    /** The thread's terminal and the shells beside it as shown here, each kept with what it drew until it ends or the screen goes. */
+    val terminals = TerminalSessions<TerminalSession>(viewModelScope).also(::addCloseable)
+
+    /** Moving between the chat and the agent's terminal. */
     var switching by mutableStateOf(false)
-        private set
-    var terminalRun by mutableIntStateOf(0)
         private set
 
     /** The terminal's process has exited, so it may be started again. */
@@ -213,7 +214,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** Shows the terminal anew, attached again: one shown has ended, and the new one says whether the process exited. */
     fun attachTerminal() {
         terminalExited = false
-        terminalRun++
+        terminals.restart(TERMINAL)
     }
 
     /** An agent can move between its chat and its own terminal; a plain terminal cannot. */
@@ -229,6 +230,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** Ends a shell and what runs in it; it leaves the menu, but for the thread's first, which a new one takes the place of. */
     fun endShell(id: String) {
         if (id.isNotEmpty()) shellIds -= id
+        terminals.close(shellKey(id))
         viewModelScope.launch { runCatching { inaba.shells(hostId).closeShell(Shell.CloseShellRequest.newBuilder().setThreadId(threadId).setShellId(id).build()) } }
     }
 
@@ -311,7 +313,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     private fun show(t: Host.Thread) {
         thread = t
-        if (t.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) terminalExited = false
+        if (t.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
+            terminalExited = false
+            terminals.close(TERMINAL)
+        }
         LiveUpdates.sync(app, hostId, t)
     }
 
@@ -820,6 +825,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     }
 
     companion object {
+        /** What the thread's own terminal, and a shell beside it, are kept under in terminals. */
+        const val TERMINAL = "thread"
+        fun shellKey(id: String) = "shell:$id"
+
         fun describe(e: Throwable): String = Problem.describe(e)
     }
 }

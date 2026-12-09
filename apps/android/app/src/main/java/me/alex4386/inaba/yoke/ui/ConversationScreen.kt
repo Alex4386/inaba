@@ -70,6 +70,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -206,6 +207,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
         modifier = if (changes != null || git || files || browser || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
             if (finding) FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind) else TopAppBar(
+                colors = if (inTerminal && !vm.switching) terminalBarColors(app.store) else TopAppBarDefaults.topAppBarColors(),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (thread?.isWorking == true) {
@@ -253,9 +255,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 // Its end, as the host closes it for the switch, is no exit to report.
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else if (inTerminal) {
-                key(vm.terminalRun) {
-                    TerminalPane(vm.terminalIO, app.store, watching = !drives, Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(padding)) { vm.terminalExited = true }
-                }
+                TerminalPane(vm.terminals, Conversation.TERMINAL, { vm.terminalIO }, app.store, watching = !drives, Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(padding)) { vm.terminalExited = true }
             } else {
                 CompositionLocalProvider(
                     LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread,

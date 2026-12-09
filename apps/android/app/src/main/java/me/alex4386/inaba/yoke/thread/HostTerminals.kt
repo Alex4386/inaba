@@ -32,6 +32,9 @@ class HostTerminals(private val inaba: Inaba, private val hostId: String, privat
 
     fun io(id: String) = TerminalIO.host(inaba, hostId, id)
 
+    /** The terminals opened here, by id, each kept with what it drew until it is closed or the workspace goes. */
+    val sessions = TerminalSessions<TerminalSession>(scope)
+
     suspend fun load() {
         try {
             val got = client.listHostTerminals(Terminal.ListHostTerminalsRequest.getDefaultInstance()).getOrThrow().terminalsList
@@ -61,7 +64,10 @@ class HostTerminals(private val inaba: Inaba, private val hostId: String, privat
     /** An empty name goes back to the shell's title. */
     fun rename(t: Terminal.HostTerminal, name: String): Job = change { client.renameHostTerminal(Terminal.RenameHostTerminalRequest.newBuilder().setId(t.id).setName(name).build()).getOrThrow() }
 
-    fun close(t: Terminal.HostTerminal): Job = change { client.closeHostTerminal(Terminal.CloseHostTerminalRequest.newBuilder().setId(t.id).build()).getOrThrow() }
+    fun close(t: Terminal.HostTerminal): Job = change {
+        sessions.close(t.id)
+        client.closeHostTerminal(Terminal.CloseHostTerminalRequest.newBuilder().setId(t.id).build()).getOrThrow()
+    }
 
     private fun change(call: suspend () -> Unit): Job = scope.launch {
         try {

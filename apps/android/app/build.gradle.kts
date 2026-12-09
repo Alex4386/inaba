@@ -119,19 +119,6 @@ val libinaba = libinabaABIs.map { (abi, target) ->
 tasks.named("preBuild") { dependsOn(libinaba) }
 android.sourceSets.getByName("main").jniLibs.directories.add(libinabaDir.get().asFile.path)
 
-// The terminals' emulator, xterm.js (MIT), with the page that hosts it in a WebView (src/main/assets/terminal): the
-// web UI's own copy (web/package.json), so both run one version, and nothing built by others is checked in.
-val xtermDir = layout.buildDirectory.dir("xterm")
-val xterm = tasks.register<Sync>("xterm") {
-    val modules = repository.resolve("web/node_modules/@xterm")
-    val files = listOf("xterm/lib/xterm.js", "xterm/css/xterm.css", "xterm/LICENSE", "addon-fit/lib/addon-fit.js", "addon-web-links/lib/addon-web-links.js").map(modules::resolve)
-    doFirst { files.forEach { check(it.exists()) { "$it is missing: run pnpm install in web first" } } }
-    from(files)
-    into(xtermDir.map { it.dir("terminal/xterm") })
-}
-tasks.named("preBuild") { dependsOn(xterm) }
-android.sourceSets.getByName("main").assets.directories.add(xtermDir.get().asFile.path)
-
 val connectGenerator: Configuration by configurations.creating { isTransitive = false }
 dependencies { connectGenerator(libs.connect.generator) }
 
@@ -179,6 +166,8 @@ dependencies {
     implementation(libs.markdown.m3)
     // Apache-2.0. The ACP registry's agent icons are SVG, which Android decodes none of.
     implementation(libs.androidsvg)
+    // The terminals: ConnectBot's terminal for Compose (Apache-2.0) over libvterm (MIT), from Maven Central: free, for F-Droid.
+    implementation(libs.termlib)
     "playImplementation"(libs.firebase.messaging)
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.runner)

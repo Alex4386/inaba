@@ -159,10 +159,12 @@ internal fun HostTerminalScreen(store: Store, terminals: HostTerminals, id: Stri
     var renaming by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var closing by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var menu by remember { mutableStateOf(false) }
-    val io = remember(id) { terminals.io(id) }
+    val colors = terminalBarColors(store)
     Scaffold(
+        containerColor = colors.containerColor,
         topBar = {
             TopAppBar(
+                colors = colors,
                 title = { Text(current?.shown ?: stringResource(R.string.terminal), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
@@ -174,7 +176,7 @@ internal fun HostTerminalScreen(store: Store, terminals: HostTerminals, id: Stri
             )
         },
     ) { padding ->
-        TerminalPane(io, store, watching = false, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {}
+        TerminalPane(terminals.sessions, id, { terminals.io(id) }, store, watching = false, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {}
     }
     HostTerminalDialogs(terminals, renaming, { renaming = it }, closing, { closing = it }, onClosed = onBack)
 }

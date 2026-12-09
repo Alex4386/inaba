@@ -1,17 +1,10 @@
 package me.alex4386.inaba.yoke.ui
 
-import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
-import android.util.Base64
-import android.view.inputmethod.InputMethodManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -50,313 +43,150 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitCancellation
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.TerminalIO
-import me.alex4386.inaba.yoke.thread.TerminalQueue
+import me.alex4386.inaba.yoke.thread.TerminalSession
+import me.alex4386.inaba.yoke.thread.TerminalSessions
 import me.alex4386.inaba.yoke.thread.TerminalTheme
-import me.alex4386.inaba.yoke.thread.withCtrl
-import org.json.JSONObject
+import org.connectbot.terminal.Terminal
+import org.connectbot.terminal.VTermKey
 
-/**
- * A terminal on the host: output streams in, and what is typed, and the screen's size, go back to it. A thread's
- * terminal (THREAD_MODE_TERMINAL), a shell beside a thread or one of the host's own terminals; TerminalPane.swift.
- * Drawn by xterm.js, as the web's is, in a WebView (assets/terminal/index.html): iOS has SwiftTerm, and Android has
- * no terminal view of a licence this app can take. Ends above the keyboard, with a row of the keys a phone's keyboard lacks.
- * Give it an io that stays the same across recompositions, as a new one attaches again; inside a Scaffold, consume its padding first.
- */
-// shortcut: text cannot be selected by touch, as xterm.js has no touch selection (OSC 52 copies and Paste work); give
-// the page a selection of its own, or a Copy Screen, when someone needs it. A WebView too old for xterm.js shows only the spinner.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+/** The terminals' colors as Settings has them. The app follows the system, so Follow Global and System are alike here today, as on iOS. */
 @Composable
-internal fun TerminalPane(io: TerminalIO, store: Store, watching: Boolean, modifier: Modifier = Modifier, onExit: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val exit by rememberUpdatedState(onExit)
-    val (exitedText, notSentText) = stringResource(R.string.process_exited) to stringResource(R.string.input_not_sent)
-    val session = remember(io) { TerminalSession(io, scope, watching, exitedText, notSentText) { exit() } }
-    // The app follows the system, so Follow Global and System are alike here today, as on iOS.
+private fun terminalPalette(store: Store): TerminalTheme.Palette {
     val system = isSystemInDarkTheme()
     val dark = store.terminalTheme.dark(app = system, system = system)
-    LaunchedEffect(session, watching) { session.watching = watching }
-    LaunchedEffect(session, dark) { session.dark = dark }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // The stream stops in the background; back in front it attaches again, which replays the recent output.
-    LaunchedEffect(session) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { session.run() } }
-    Column(modifier.background(Color(TerminalSession.background(dark))).imePadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(factory = session::view, onRelease = session::release, modifier = Modifier.fillMaxSize())
-            // Until output flows, and after a break while it attaches again.
-            if (!session.attached) LoadingIndicator(Modifier.align(Alignment.Center), color = if (dark) Color.White else Color.Black)
-        }
-        // With the keyboard, as the bar SwiftTerm puts over the iPhone's.
-        if (!watching && WindowInsets.isImeVisible) TerminalKeys(session)
-    }
+    return remember(dark) { TerminalTheme.palette(dark) }
 }
 
 /**
- * One attachment to a terminal and its screen: attaches, follows the output, attaches again after a break, and sends
- * keys and sizes in the order made (TerminalSession in TerminalPane.swift). All of it on the main thread.
+ * The colors of a top bar over a terminal: the terminal's own, so the two read as one, as the iPhone's bar floats over
+ * its terminal. The status bar's icons follow while it is up, as a dark terminal may sit in a light app.
  */
-internal class TerminalSession(
-    private val io: TerminalIO,
-    private val scope: CoroutineScope,
-    watching: Boolean,
-    private val exitedText: String,
-    private val notSentText: String,
-    private val onExit: () -> Unit,
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun terminalBarColors(store: Store): TopAppBarColors {
+    val palette = terminalPalette(store)
+    val (background, text) = Color(palette.background) to Color(palette.foreground)
+    val light = palette.foreground == TerminalTheme.palette(false).foreground
+    val (window, view) = LocalActivity.current?.window to LocalView.current
+    DisposableEffect(window, light) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        val was = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = light
+        onDispose { if (was != null) bars.isAppearanceLightStatusBars = was }
+    }
+    return TopAppBarDefaults.topAppBarColors(
+        containerColor = background, scrolledContainerColor = background,
+        navigationIconContentColor = text, titleContentColor = text, subtitleContentColor = text, actionIconContentColor = text,
+    )
+}
+
+/**
+ * A terminal on the host: output streams in, and what is typed, and the screen's size, go back to it. A thread's
+ * terminal (THREAD_MODE_TERMINAL), a shell beside a thread or one of the host's own; TerminalPane.swift.
+ * Drawn by ConnectBot's terminal for Compose (termlib, over libvterm), as SwiftTerm draws the iPhone's: held down, text
+ * is selected, to copy or share; a link opens on a tap; two fingers change the size of the text.
+ * The terminal is kept in sessions under key, so what it drew outlives this screen: closing it there makes the next one.
+ * Ends above the keyboard, with a row of the keys a phone's keyboard lacks. Inside a Scaffold, consume its padding first.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun TerminalPane(
+    sessions: TerminalSessions<TerminalSession>, key: String, io: () -> TerminalIO,
+    store: Store, watching: Boolean, modifier: Modifier = Modifier, onExit: () -> Unit,
 ) {
-    var attached by mutableStateOf(false)
-        private set
-
-    /** The Ctrl of the row of keys is down: the next key typed goes with it. */
-    var ctrl by mutableStateOf(false)
-    private var web: WebView? = null
-
-    /** This screen's own size as last laid out, null until its page is up and measured; and the size the process was last given. */
-    private val size = MutableStateFlow<Pair<Int, Int>?>(null)
-    private var sent: Pair<Int, Int>? = null
-    private val queue = TerminalQueue()
-    private var sending = false
-
-    /** When input last failed, so a burst of lost keys leaves one marker rather than one each. */
-    private var failed = 0L
-
-    /** The process is gone: what is typed after has nowhere to go. */
-    private var exited = false
-
-    var dark = true
-        set(v) {
-            field = v
-            paint()
-        }
-
-    /** Someone else drives: nothing goes to the process, and the keyboard stays down. Taking over gives the process this screen's size. */
-    var watching = watching
-        set(v) {
-            if (field == v) return
-            field = v
-            if (v) queue.clear()
-            // Taking over, the page fits itself again and says its size, which onSize gives the process.
-            js("setWatching($v)")
-            if (!v) focus()
-        }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    fun view(context: Context): WebView = WebView(context).also { v ->
-        // Only the app's own page runs here: it never leaves it, and what the host sends is drawn as text.
-        v.settings.javaScriptEnabled = true
-        v.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-        }
-        v.setBackgroundColor(background(dark))
-        v.addJavascriptInterface(Bridge(v), "Yoke")
-        v.loadUrl("file:///android_asset/terminal/index.html")
-        web = v
-    }
-
-    fun release(view: WebView) {
-        if (web === view) web = null
-        view.destroy()
-    }
-
-    /** What the page says, on WebView's own thread: each goes on to the main one. */
-    private inner class Bridge(private val view: WebView) {
-        @JavascriptInterface
-        fun size(cols: Int, rows: Int) = view.post { onSize(cols, rows) }.let {}
-
-        @JavascriptInterface
-        fun data(text: String) = view.post { typed(text) }.let {}
-
-        /** Bytes as characters, as a mouse report is. */
-        @JavascriptInterface
-        fun binary(text: String) = view.post { send(text.toByteArray(Charsets.ISO_8859_1)) }.let {}
-
-        @JavascriptInterface
-        fun link(url: String) = view.post {
-            val uri = url.toUri()
-            if (uri.scheme == "http" || uri.scheme == "https") runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        }.let {}
-
-        /** What the program copies (OSC 52), as a terminal app on a computer would. */
-        @JavascriptInterface
-        fun copy(base64: String) = view.post {
-            runCatching { String(Base64.decode(base64, Base64.DEFAULT)) }.getOrNull()?.let {
-                view.context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, it))
+    val context = LocalContext.current.applicationContext
+    val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
+    val exit by rememberUpdatedState(onExit)
+    val (exitedText, notSentText) = stringResource(R.string.process_exited) to stringResource(R.string.input_not_sent)
+    val palette = terminalPalette(store)
+    val session = remember(sessions, key, sessions.runs) {
+        sessions.session(key) {
+            TerminalSession(io(), sessions.scope, exitedText, notSentText) { clipboard.setPrimaryClip(ClipData.newPlainText(null, it)) }.also {
+                it.watching = watching
+                it.paint(palette)
             }
-        }.let {}
-    }
-
-    private fun js(code: String) {
-        // Before its first size the page is not up, and takes what it missed then.
-        if (size.value != null) web?.evaluateJavascript(code, null)
-    }
-
-    private fun paint() {
-        web?.setBackgroundColor(background(dark))
-        js("paint(${TerminalTheme.json(TerminalTheme.palette(dark))})")
-    }
-
-    private fun write(bytes: ByteArray) {
-        if (bytes.isNotEmpty()) js("write('${Base64.encodeToString(bytes, Base64.NO_WRAP)}')")
-    }
-
-    private fun note(text: String) = write("\r\n\u001b[2m[$text]\u001b[0m\r\n".toByteArray())
-
-    /** The page takes the keys; the keyboard comes up only when the system is asked, as a page may not raise it by itself. */
-    private fun focus() {
-        val v = web ?: return
-        js("term.focus()")
-        v.requestFocus()
-        v.post { v.context.getSystemService(InputMethodManager::class.java).showSoftInput(v, 0) }
-    }
-
-    fun hideKeyboard() {
-        val v = web ?: return
-        v.context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
-    }
-
-    /** A key of the row over the keyboard; cursor keys go as the program asked for them. */
-    fun key(sequence: String, cursor: Boolean = false) = js("key(${JSONObject.quote(sequence)},$cursor)")
-
-    /** The clipboard's text, typed in as a paste: bracketed where the program asked for that. */
-    fun paste() {
-        val v = web ?: return
-        val text = v.context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(v.context)
-        if (!text.isNullOrEmpty()) js("term.paste(${JSONObject.quote(text.toString())})")
-    }
-
-    private fun onSize(cols: Int, rows: Int) {
-        if (cols <= 0 || rows <= 0) return
-        val first = size.value == null
-        size.value = cols to rows
-        if (first) {
-            // The page is up: its colors, and who drives.
-            paint()
-            js("setWatching($watching)")
-            return
         }
-        // While attaching the size goes once output flows; after the exit, nowhere.
-        if (!attached || exited || watching) return
-        sent = cols to rows
-        enqueue(TerminalQueue.Size(cols, rows))
     }
-
-    private fun typed(text: String) {
-        val now = if (ctrl) withCtrl(text) else text
-        ctrl = false
-        send(now.toByteArray())
-    }
-
-    private fun send(bytes: ByteArray) {
-        if (!exited) enqueue(TerminalQueue.Data(bytes))
-    }
-
-    private fun enqueue(call: TerminalQueue.Call) {
-        if (watching) return
-        queue.add(call)
-        if (sending) return
-        sending = true
-        scope.launch {
+    DisposableEffect(session) { onDispose(session.drawn()) }
+    LaunchedEffect(session, watching) { session.watching = watching }
+    LaunchedEffect(session, palette) { session.paint(palette) }
+    // Again for one kept through a rotation, whose screen is new and has not heard.
+    LaunchedEffect(session, session.exited) { if (session.exited) exit() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // The stream stops in the background and when the screen goes; back in front it attaches again, which replays the recent output.
+    LaunchedEffect(session) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            session.shown()
             try {
-                while (true) {
-                    // Only keys that were lost are said: a size refused is no input.
-                    val ok = when (val next = queue.next() ?: break) {
-                        is TerminalQueue.Data -> io.write(next.bytes) == TerminalIO.Sent.OK
-                        is TerminalQueue.Size -> {
-                            io.resize(next.cols, next.rows)
-                            true
-                        }
-                    }
-                    val now = System.currentTimeMillis()
-                    if (!ok && now - failed > 2000) {
-                        failed = now
-                        note(notSentText)
-                    }
-                }
+                awaitCancellation()
             } finally {
-                sending = false
+                session.hidden()
             }
         }
     }
-
-    /** Follows the terminal until the process exits or the screen goes, attaching again after each break. */
-    suspend fun run() {
-        // Back in front after the exit: attaching again would start a shell over unasked.
-        if (exited) return
-        var wait = 1000L
-        // A page not laid out has no size to give: the program starts at the width it is seen at.
-        size.filterNotNull().first()
-        if (!watching) focus()
-        while (true) {
-            // Each attach replays the recent output, so it starts from a clean screen.
-            js("term.reset()")
-            attached = false
-            val now = size.value!!
-            // A watcher gives no size (0 by 0), so the process keeps the driver's; one that takes over before output flows still gives its own.
-            sent = if (watching) null else now
-            var ended = io.attach(if (watching) 0 else now.first, if (watching) 0 else now.second) { out ->
-                // A watcher draws at the driver's size, as each chunk says it, as the web's does.
-                if (watching && out.cols > 0 && out.rows > 0) js("term.resize(${out.cols},${out.rows})")
-                write(out.data.toByteArray())
-                // Laid out again while attaching: the process takes the size as it is now.
-                val here = size.value
-                if (!attached && !watching && here != null && here != sent) {
-                    sent = here
-                    enqueue(TerminalQueue.Size(here.first, here.second))
-                }
-                attached = true
-                wait = 1000
-            }
-            // A stream can also end cleanly when only the connection went; the process is gone only if the host says
-            // so of it. Asking sizes the terminal, which a watcher does not do: to it, as to the web's, a clean end is the exit.
-            if (ended && !watching) ended = size.value!!.let { io.resize(it.first, it.second) } == TerminalIO.Sent.GONE
-            if (ended) {
-                attached = true
-                exited = true
-                note(exitedText)
-                onExit()
-                return
-            }
-            delay(wait)
-            wait = minOf(wait * 2, 30_000)
-        }
+    // Put down by the row's key, the keyboard stays down until the terminal is tapped.
+    var keyboard by remember { mutableStateOf(true) }
+    val paste = {
+        clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.let { session.paste(it.toString()) }
+        Unit
     }
-
-    companion object {
-        /** The web's terminal backgrounds, so the two look alike. */
-        fun background(dark: Boolean): Int = if (dark) 0xff0b0b0d.toInt() else 0xffffffff.toInt()
+    val (background, text) = Color(palette.background) to Color(palette.foreground)
+    Column(modifier.background(background).imePadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
+            Terminal(
+                terminalEmulator = session.emulator,
+                initialFontSize = 13.sp,
+                backgroundColor = background,
+                foregroundColor = text,
+                // Someone else drives: nothing is typed, and the screen is drawn at the driver's size.
+                keyboardEnabled = !watching,
+                showSoftKeyboard = keyboard,
+                onTerminalTap = { keyboard = true },
+                forcedSize = session.driver.takeIf { watching },
+                modifierManager = session.modifiers,
+                onHyperlinkClick = { url ->
+                    val uri = url.toUri()
+                    if (uri.scheme == "http" || uri.scheme == "https") runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                },
+                onPasteRequest = paste,
+            )
+            // Until output flows, and after a break while it attaches again.
+            if (!session.attached) LoadingIndicator(Modifier.align(Alignment.Center), color = text)
+        }
+        // With the keyboard, as the bar SwiftTerm puts over the iPhone's.
+        if (!watching && WindowInsets.isImeVisible) TerminalKeys(session, paste) { keyboard = false }
     }
 }
 
@@ -365,19 +195,20 @@ internal class TerminalSession(
  * arrows, Paste and the way to put the keyboard down. SwiftTerm's own accessory bar gives the iPhone these.
  */
 @Composable
-private fun TerminalKeys(session: TerminalSession) {
+private fun TerminalKeys(session: TerminalSession, onPaste: () -> Unit, onHide: () -> Unit) {
+    val modifiers = session.modifiers
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Key(stringResource(R.string.key_esc)) { session.key("\u001b") }
-            Key(stringResource(R.string.key_tab)) { session.key("\t") }
-            Key(stringResource(R.string.key_ctrl), on = session.ctrl) { session.ctrl = !session.ctrl }
-            for (sign in listOf("~", "|", "/", "-")) Key(sign) { session.key(sign) }
-            Key("←", said = stringResource(R.string.key_left)) { session.key("D", cursor = true) }
-            Key("↓", said = stringResource(R.string.key_down)) { session.key("B", cursor = true) }
-            Key("↑", said = stringResource(R.string.key_up)) { session.key("A", cursor = true) }
-            Key("→", said = stringResource(R.string.key_right)) { session.key("C", cursor = true) }
-            IconButton(onClick = session::paste) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
-            IconButton(onClick = session::hideKeyboard) { Icon(Icons.Outlined.KeyboardHide, stringResource(R.string.hide_keyboard)) }
+            Key(stringResource(R.string.key_esc)) { session.key(VTermKey.ESCAPE) }
+            Key(stringResource(R.string.key_tab)) { session.key(VTermKey.TAB) }
+            Key(stringResource(R.string.key_ctrl), on = modifiers.ctrl) { modifiers.ctrl = !modifiers.ctrl }
+            for (sign in "~|/-") Key(sign.toString()) { session.type(sign) }
+            Key("←", said = stringResource(R.string.key_left)) { session.key(VTermKey.LEFT) }
+            Key("↓", said = stringResource(R.string.key_down)) { session.key(VTermKey.DOWN) }
+            Key("↑", said = stringResource(R.string.key_up)) { session.key(VTermKey.UP) }
+            Key("→", said = stringResource(R.string.key_right)) { session.key(VTermKey.RIGHT) }
+            IconButton(onClick = onPaste) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
+            IconButton(onClick = onHide) { Icon(Icons.Outlined.KeyboardHide, stringResource(R.string.hide_keyboard)) }
         }
     }
 }
@@ -405,22 +236,24 @@ private fun Key(label: String, on: Boolean? = null, said: String? = null, onClic
 internal fun ShellScreen(store: Store, vm: Conversation, shell: String, onClose: () -> Unit) {
     var ending by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    // Counts starts, so Restart attaches anew, which starts the shell again.
-    var run by remember(shell) { mutableIntStateOf(0) }
     var exited by remember(shell) { mutableStateOf(false) }
     val watching = vm.watching
-    val io = remember(shell) { vm.shellIO(shell) }
+    val key = Conversation.shellKey(shell)
+    val colors = terminalBarColors(store)
     BackHandler(onBack = onClose)
     Scaffold(
+        containerColor = colors.containerColor,
         topBar = {
             TopAppBar(
+                colors = colors,
                 title = { Text(stringResource(R.string.terminal)) },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
                     if (exited) {
+                        // Attaching anew starts the shell again.
                         IconButton(enabled = !watching, onClick = {
                             exited = false
-                            run++
+                            vm.terminals.restart(key)
                         }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.restart)) }
                     }
                     Box {
@@ -436,7 +269,7 @@ internal fun ShellScreen(store: Store, vm: Conversation, shell: String, onClose:
             )
         },
     ) { padding ->
-        key(run) { TerminalPane(io, store, watching, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) { exited = true } }
+        TerminalPane(vm.terminals, key, { vm.shellIO(shell) }, store, watching, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) { exited = true }
     }
     if (ending) {
         AlertDialog(
