@@ -139,9 +139,9 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("projects/{host}/{project}") { _, vm, to, entry -> ProjectThreadsScreen(signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
         // New Thread: its project, when one was picked, is the "project" argument.
         host("new/{host}", optional = "project") { hostId, vm, to, entry -> NewThreadScreen(app, signedIn, vm, hostId, entry.arguments?.getString("project"), to) }
-        // TODO(android-parity): the next three are not built; each is a line of docs/ai/android-parity.md.
-        host("projectsettings/{host}/{project}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.project_settings_ellipsis).trimEnd('…'), to::back) }
-        host("addproject/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.add_project), to::back) }
+        host("projectsettings/{host}/{project}") { _, vm, to, entry -> ProjectSettingsScreen(app.store, signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
+        host("addproject/{host}") { _, vm, to, _ -> AddProjectScreen(signedIn, vm, to) }
+        // TODO(android-parity): not built; a line of docs/ai/android-parity.md.
         host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
         composable("thread/{host}/{thread}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable

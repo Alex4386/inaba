@@ -169,18 +169,7 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
         if (vm.structured) {
             for (o in provider.optionsList.ordered()) {
                 val value = vm.chosen[o.id] ?: o.value
-                add { shapes ->
-                    when {
-                        o.boolean -> SwitchRow(o.name, value == "true", shapes) { vm.choose(o.id, if (it) "true" else "false") }
-                        // A page of its own: an agent can offer more models than a menu holds.
-                        o.category == "model" -> SegmentedListItem(
-                            onClick = { onModel(o.id) },
-                            shapes = shapes,
-                            trailingContent = { Value(o.choicesList.find { it.value == value }?.name ?: value, Icons.AutoMirrored.Filled.KeyboardArrowRight) },
-                        ) { Text(o.name) }
-                        else -> PickerRow(o.name, value, o.choicesList.map { Pick(it.value, it.name) }, shapes) { vm.choose(o.id, it) }
-                    }
-                }
+                add { shapes -> OptionRow(o, value, shapes, onModel = { onModel(o.id) }) { vm.choose(o.id, it) } }
             }
         }
     }
@@ -270,7 +259,7 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
             }
             if (vm.inRepository) {
                 item {
-                    SwitchRow(stringResource(R.string.new_worktree), vm.worktree, ListItemDefaults.segmentedShapes(0, 1), Modifier.padding(top = 24.dp), vm::wantWorktree)
+                    SwitchRow(stringResource(R.string.new_worktree), vm.worktree, ListItemDefaults.segmentedShapes(0, 1), Modifier.padding(top = 24.dp), onChange = vm::wantWorktree)
                 }
                 if (vm.worktree) {
                     item {
@@ -318,12 +307,28 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
     }
 }
 
+/** One of the options an agent offers, as its kind of row: a switch, a page of models, or a menu (SessionOptionRows). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun OptionRow(o: Host.SessionOption, value: String, shapes: ListItemShapes, onModel: () -> Unit, onChoose: (String) -> Unit) {
+    when {
+        o.boolean -> SwitchRow(o.name, value == "true", shapes) { onChoose(if (it) "true" else "false") }
+        // A page of its own: an agent can offer more models than a menu holds.
+        o.category == "model" -> SegmentedListItem(
+            onClick = onModel,
+            shapes = shapes,
+            trailingContent = { Value(o.choicesList.find { it.value == value }?.name ?: value, Icons.AutoMirrored.Filled.KeyboardArrowRight) },
+        ) { Text(o.name) }
+        else -> PickerRow(o.name, value, o.choicesList.map { Pick(it.value, it.name) }, shapes, onPick = onChoose)
+    }
+}
+
 /** One of a row's choices: what is kept, what is shown for it, and a symbol when the choices have them. */
-private class Pick(val value: String, val name: String, val icon: ImageVector? = null)
+internal class Pick(val value: String, val name: String, val icon: ImageVector? = null)
 
 /** What a row is set to, at its end, with the mark of what tapping it does. */
 @Composable
-private fun Value(text: String, mark: ImageVector) {
+internal fun Value(text: String, mark: ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, Modifier.widthIn(max = 200.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         Icon(mark, null)
@@ -333,7 +338,7 @@ private fun Value(text: String, mark: ImageVector) {
 /** A row set to one of a few choices, picked from a menu on it (SwiftUI's Picker in a Form). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PickerRow(label: String, value: String, picks: List<Pick>, shapes: ListItemShapes, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+internal fun PickerRow(label: String, value: String, picks: List<Pick>, shapes: ListItemShapes, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shown = picks.find { it.value == value }
     Box(modifier) {
@@ -361,13 +366,21 @@ private fun PickerRow(label: String, value: String, picks: List<Pick>, shapes: L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, shapes: ListItemShapes, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
-    SegmentedListItem(checked = checked, onCheckedChange = onChange, shapes = shapes, modifier = modifier, trailingContent = { Switch(checked, null) }) { Text(label) }
+internal fun SwitchRow(
+    label: String, checked: Boolean, shapes: ListItemShapes, modifier: Modifier = Modifier,
+    /** What is said under the label, cut after detailLines lines. */
+    detail: String? = null, detailLines: Int = Int.MAX_VALUE, enabled: Boolean = true, onChange: (Boolean) -> Unit,
+) {
+    SegmentedListItem(
+        checked = checked, onCheckedChange = onChange, shapes = shapes, modifier = modifier, enabled = enabled,
+        supportingContent = detail?.takeIf { it.isNotEmpty() }?.let { { Text(it, maxLines = detailLines, overflow = TextOverflow.Ellipsis) } },
+        trailingContent = { Switch(checked, null, enabled = enabled) },
+    ) { Text(label) }
 }
 
 /** What is said under a group of rows. */
 @Composable
-private fun Footer(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+internal fun Footer(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = color)
 }
 
@@ -409,7 +422,7 @@ private fun WhereSheet(hostName: String, cwd: String, git: Host.GitStatus?, onDi
 /** The models an agent offers: searched, starred by swiping or holding a row, and the starred ones alone (ModelList). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ModelList(store: Store, option: Host.SessionOption, value: String, onBack: () -> Unit, onPick: (String) -> Unit) {
+internal fun ModelList(store: Store, option: Host.SessionOption, value: String, onBack: () -> Unit, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var onlyFavorites by rememberSaveable { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(store.favoriteModels) }

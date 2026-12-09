@@ -90,6 +90,12 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
     fun projects(id: String? = null) = nav.navigate("projects/$hostId" + (id?.let { "/${Uri.encode(it)}" } ?: ""))
     fun projectSettings(id: String) = nav.navigate("projectsettings/$hostId/${Uri.encode(id)}")
     fun addProject() = nav.navigate("addproject/$hostId")
+
+    /** A project just added: a new thread in it takes the place of the screen that added it. */
+    fun added(p: Host.Project) {
+        nav.popBackStack()
+        newThread(p.id)
+    }
     fun hostSettings() = nav.navigate("hostsettings/$hostId")
 }
 

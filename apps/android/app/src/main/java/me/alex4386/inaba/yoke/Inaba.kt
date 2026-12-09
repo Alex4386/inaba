@@ -6,8 +6,12 @@ import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
+import inaba.v1.BrowserServiceClient
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
+import inaba.v1.InstructionServiceClient
+import inaba.v1.McpServiceClient
+import inaba.v1.ModuleServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
@@ -51,6 +55,10 @@ class Inaba(val server: String, token: String?) {
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
     fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
     fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
+    fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
+    fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))
+    fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
+    fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
         /** What the server lists this device as. */
