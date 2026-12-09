@@ -75,6 +75,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     var sending by mutableStateOf<List<Sending>>(emptyList())
         private set
 
+    /** Messages the host took from here: after the first, the screen asks to allow notifications, as iOS does (Pusher.ask). */
+    var sent by mutableIntStateOf(0)
+        private set
+
     /** What went wrong with something the person did, said once. */
     var problem by mutableStateOf<String?>(null)
     var seat by mutableStateOf<Seat?>(null)
@@ -332,17 +336,23 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     // Acting on the thread
 
-    /** Runs a change and reads the thread again, saying what went wrong; joined by a control that shows it under way. */
-    private fun act(call: suspend () -> Unit): Job = viewModelScope.launch {
-        try {
+    /** Runs a change and reads the thread again, saying what went wrong; whether it went through (Conversation.swift's run). */
+    suspend fun run(call: suspend () -> Unit): Boolean {
+        val ok = try {
             call()
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             problem = describe(e)
+            false
         }
         refresh()
+        return ok
     }
+
+    /** A change run on its own; joined by a control that shows it under way. */
+    private fun act(call: suspend () -> Unit): Job = viewModelScope.launch { run(call) }
 
     /** Sends a message, shown as on its way until the host has it; if it never gets there, it goes back to the composer. */
     fun send(text: String, interrupt: Boolean) {
@@ -354,6 +364,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                 threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).setInterrupt(interrupt).build()).getOrThrow()
                 // The turn goes on in the status bar and on the lock screen once the app is left, as on iOS.
                 steady?.let { LiveUpdates.start(app, hostId, threadId, it.title.ifEmpty { it.provider }, before) }
+                sent++
                 // Kept until the read, so the message does not vanish before the host's copy is drawn.
                 refresh()
                 sending = sending - s
@@ -381,7 +392,67 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         ).getOrThrow()
     }
 
-    fun interrupt(force: Boolean) = act { threads.interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).setForce(force).build()).getOrThrow() }
+    /** Asks the agent to stop, or ends its process; whether the host took the request, so Stop offers to force only then. */
+    suspend fun interrupt(force: Boolean): Boolean = run { threads.interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).setForce(force).build()).getOrThrow() }
+
+    // The queue
+
+    suspend fun moveQueued(id: String, to: Int): Boolean = run {
+        take(threads.moveQueued(Host.MoveQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(id).setToIndex(maxOf(0, to)).build()).getOrThrow())
+    }
+
+    /** Runs a waiting message next, stopping the running turn. */
+    suspend fun sendQueuedNow(id: String): Boolean = run {
+        take(threads.sendQueuedNow(Host.SendQueuedNowRequest.newBuilder().setThreadId(threadId).setQueuedId(id).build()).getOrThrow())
+    }
+
+    suspend fun cancelQueued(id: String): Boolean = run {
+        take(threads.cancelQueued(Host.CancelQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(id).build()).getOrThrow())
+    }
+
+    /** A waiting message's new text, and of its attachments those it keeps (by their place) when some were taken off. */
+    suspend fun editQueued(q: Host.QueuedMessage, text: String, kept: List<Int>): Boolean = run {
+        val req = Host.EditQueuedRequest.newBuilder().setThreadId(threadId).setQueuedId(q.id).setText(text)
+        if (kept.size != q.attachmentsCount) {
+            req.setAttachments(Host.QueuedAttachmentsEdit.newBuilder().addAllKeep(kept.sorted()).addAllSeen(q.attachmentsList.map { it.name }))
+        }
+        take(threads.editQueued(req.build()).getOrThrow())
+    }
+
+    // The agent's options
+
+    /** What was just picked shows at once, until the agent has taken it, so the control does not snap back meanwhile. */
+    var pendingOptions by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+    var switchingProvider by mutableStateOf<String?>(null)
+        private set
+
+    /** The model and options sheet is open. */
+    var showingOptions by mutableStateOf(false)
+
+    /** The agent's options as they are shown: the thread's, with what is on its way to the agent laid over. */
+    val options: List<Host.SessionOption> by derivedStateOf(structuralEqualityPolicy()) {
+        val pending = pendingOptions
+        steady?.optionsList.orEmpty().map { o -> pending[o.id]?.let { o.toBuilder().setValue(it).build() } ?: o }
+    }
+
+    fun pick(optionId: String, value: String) {
+        pendingOptions = pendingOptions + (optionId to value)
+        viewModelScope.launch {
+            run { take(threads.setOption(Host.SetOptionRequest.newBuilder().setThreadId(threadId).setOptionId(optionId).setValue(value).build()).getOrThrow()) }
+            // A later pick of the same option is still on its way, and keeps showing.
+            if (pendingOptions[optionId] == value) pendingOptions = pendingOptions - optionId
+        }
+    }
+
+    /** Hands the conversation over to another provider's agent, between turns. */
+    fun switchProvider(id: String) {
+        switchingProvider = id
+        viewModelScope.launch {
+            run { take(threads.updateThread(Host.UpdateThreadRequest.newBuilder().setThreadId(threadId).setProvider(id).build()).getOrThrow()) }
+            switchingProvider = null
+        }
+    }
 
     fun resumeQueue() = act { take(threads.resumeQueue(Host.ResumeQueueRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()) }
 

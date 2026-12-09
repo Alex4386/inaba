@@ -99,6 +99,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("batteryAsked", false)
         set(v) = prefs.edit().putBoolean("batteryAsked", v).apply()
 
+    /** The system was asked to allow notifications as a thread started or a message was sent: once, as iOS asks (Pusher.ask). */
+    var notificationsAsked: Boolean
+        get() = prefs.getBoolean("notificationsAsked", false)
+        set(v) = prefs.edit().putBoolean("notificationsAsked", v).apply()
+
     /** What was typed into a thread's composer and not sent yet. */
     fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""
 

@@ -121,7 +121,7 @@ internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspac
     val tooLong = stringResource(R.string.message_too_long, MAX_CHARS)
     var modelOption by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val askNotifications = rememberNotificationAsk(app.store)
     val (provider, project) = vm.provider to vm.project
     vm.started?.let { LaunchedEffect(it.id) { to.started(it) } }
     val model = provider?.optionsList?.find { it.id == modelOption }
@@ -134,10 +134,7 @@ internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspac
         else -> Form(
             vm, workspace.host?.name.orEmpty(), onClose = to::back, onModel = { modelOption = it }, onImport = { importing = true },
             onStart = {
-                // Asked as the thread starts, as on iOS: its turn shows as a Live Update, which is a notification here.
-                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                askNotifications()
                 vm.start(language, MAX_CHARS, tooLong)
             },
         )
@@ -311,16 +308,33 @@ private fun Form(vm: NewThread, hostName: String, onClose: () -> Unit, onModel: 
 /** One of the options an agent offers, as its kind of row: a switch, a page of models, or a menu (SessionOptionRows). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun OptionRow(o: Host.SessionOption, value: String, shapes: ListItemShapes, onModel: () -> Unit, onChoose: (String) -> Unit) {
+internal fun OptionRow(o: Host.SessionOption, value: String, shapes: ListItemShapes, enabled: Boolean = true, onModel: () -> Unit, onChoose: (String) -> Unit) {
     when {
-        o.boolean -> SwitchRow(o.name, value == "true", shapes) { onChoose(if (it) "true" else "false") }
+        o.boolean -> SwitchRow(o.name, value == "true", shapes, enabled = enabled) { onChoose(if (it) "true" else "false") }
         // A page of its own: an agent can offer more models than a menu holds.
         o.category == "model" -> SegmentedListItem(
             onClick = onModel,
             shapes = shapes,
+            enabled = enabled,
             trailingContent = { Value(o.choicesList.find { it.value == value }?.name ?: value, Icons.AutoMirrored.Filled.KeyboardArrowRight) },
         ) { Text(o.name) }
-        else -> PickerRow(o.name, value, o.choicesList.map { Pick(it.value, it.name) }, shapes, onPick = onChoose)
+        else -> PickerRow(o.name, value, o.choicesList.map { Pick(it.value, it.name) }, shapes, enabled = enabled, onPick = onChoose)
+    }
+}
+
+/**
+ * Asks the system to allow notifications if this has not asked yet: called as a thread starts or a message is sent, when
+ * "tell me when the agent needs me" means something, and a turn shows as a Live Update, a notification here (Pusher.ask).
+ */
+@Composable
+internal fun rememberNotificationAsk(store: Store): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return {
+        if (Build.VERSION.SDK_INT >= 33 && !store.notificationsAsked && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            store.notificationsAsked = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 

@@ -55,12 +55,12 @@ import me.alex4386.inaba.yoke.thread.shellQuoted
 // An open thread's Info and its settings, from its More menu: Inaba Yoke's Threads/Conversation/ThreadInfoView.swift
 // and ThreadSettingsView.swift (with its CopyRow). A panel and a sheet there; bottom sheets here.
 
-private typealias SheetRow = @Composable (ListItemShapes) -> Unit
+internal typealias SheetRow = @Composable (ListItemShapes) -> Unit
 
 /** A sheet of grouped rows under its title, on the container settings' rows sit on. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RowsSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun RowsSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Text(title, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge)
@@ -72,7 +72,7 @@ private fun RowsSheet(title: String, onDismiss: () -> Unit, content: @Composable
 /** Rows drawn as one group, as Settings groups them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Group(rows: List<SheetRow>) {
+internal fun Group(rows: List<SheetRow>) {
     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         rows.forEachIndexed { i, row -> row(ListItemDefaults.segmentedShapes(i, rows.size)) }
     }

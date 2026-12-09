@@ -373,4 +373,25 @@
     <string name="detached">detached</string>
     <string name="git">Git</string>
     <string name="lines_changed">%1$d added, %2$d removed</string>
+    <string name="model_and_options">Model and Options</string>
+    <string name="all_options">All Options…</string>
+    <string name="suggested_next">Suggested next</string>
+    <string name="fill_in_hint">→ to fill in</string>
+    <string name="press_send_hint">Press Send to send the suggestion</string>
+    <string name="move_up">Move Up</string>
+    <string name="move_down">Move Down</string>
+    <string name="queued_actions">Queued message actions</string>
+    <string name="queued_message">Queued message</string>
+    <string name="queued_messages">Queued messages</string>
+    <string name="edit_queued_message">Edit Queued Message</string>
+    <string name="remove_from_queue">Remove from Queue</string>
+    <string name="has_attachments">Has attachments</string>
+    <string name="attachments">Attachments</string>
+    <string name="remove_named">Remove %1$s</string>
+    <string name="context_full">Context %1$d%% full</string>
+    <string name="context_tokens">Context %1$d%% full (%2$s of %3$s tokens)</string>
+    <string name="limit_used">%1$s limit %2$d%% used</string>
+    <string name="resets">resets %1$s</string>
+    <string name="switch_agent_wait">Wait for the turn to end, or stop it</string>
+    <string name="switch_agent_detail">The new agent gets the conversation so far with your next message.</string>
 </resources>

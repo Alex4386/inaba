@@ -364,4 +364,25 @@
     <string name="detached">デタッチ</string>
     <string name="git">Git</string>
     <string name="lines_changed">%1$d行追加、%2$d行削除</string>
+    <string name="model_and_options">モデルとオプション</string>
+    <string name="all_options">すべてのオプション…</string>
+    <string name="suggested_next">次の提案</string>
+    <string name="fill_in_hint">→で入力</string>
+    <string name="press_send_hint">送信ボタンで候補を送信</string>
+    <string name="move_up">上へ移動</string>
+    <string name="move_down">下へ移動</string>
+    <string name="queued_actions">キューのメッセージの操作</string>
+    <string name="queued_message">キューのメッセージ</string>
+    <string name="queued_messages">キューのメッセージ</string>
+    <string name="edit_queued_message">キューのメッセージを編集</string>
+    <string name="remove_from_queue">キューから削除</string>
+    <string name="has_attachments">添付ファイルあり</string>
+    <string name="attachments">添付ファイル</string>
+    <string name="remove_named">%1$sを削除</string>
+    <string name="context_full">コンテキスト%1$d%%使用</string>
+    <string name="context_tokens">コンテキスト%1$d%%使用（%3$sトークン中%2$s）</string>
+    <string name="limit_used">%1$sの上限を%2$d%%使用</string>
+    <string name="resets">%1$sにリセット</string>
+    <string name="switch_agent_wait">ターンが終わるまで待つか、停止してください</string>
+    <string name="switch_agent_detail">新しいエージェントは次のメッセージとともにここまでの会話を受け取ります。</string>
 </resources>

@@ -1,0 +1,666 @@
+package me.alex4386.inaba.yoke.ui
+
+import android.content.res.Configuration
+import android.icu.text.CompactDecimalFormat
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dangerous
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import inaba.v1.Host
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.Store
+import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.OptionGroups
+import me.alex4386.inaba.yoke.thread.ThreadLog
+import me.alex4386.inaba.yoke.thread.fullest
+import me.alex4386.inaba.yoke.thread.offered
+import me.alex4386.inaba.yoke.thread.percent
+import me.alex4386.inaba.yoke.thread.share
+import me.alex4386.inaba.yoke.thread.shownName
+
+// The message box of an open thread: Inaba Yoke's Threads/Conversation/Composer.swift (Composer, UsageMeter),
+// Options.swift (OptionsButton, OptionsSheet) and Queue.swift (QueueSection, QueueEditSheet).
+
+/**
+ * The queue, what the agent suggests saying next, the model and usage, then the box to write in with Stop and Send
+ * beside it.
+ */
+@Composable
+internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store) {
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (steady.mode == Host.ThreadMode.THREAD_MODE_TERMINAL) {
+            // shortcut: the terminal itself is not drawn here yet; the conversation stays readable, and chat is one tap away.
+            Button(onClick = { vm.backToChat() }, enabled = !vm.watching, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back_to_chat)) }
+            return@Column
+        }
+        if (steady.queueCount > 0) Queue(vm, steady)
+        val busy = vm.busy
+        val text = vm.draft
+        val length = text.trim().length
+        val over = length > MAX_CHARS
+        val offered = offered(vm.log.suggestions, busy, text)?.takeIf { !vm.watching }
+        var tooLong by remember { mutableStateOf(false) }
+        val focus = remember { FocusRequester() }
+        // A keyboard with keys, where → and Return are there to press.
+        val keys = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+        val send = { interrupt: Boolean, takePrediction: Boolean ->
+            val message = text.trim().ifEmpty { if (takePrediction) offered?.firstOrNull().orEmpty() else "" }
+            when {
+                message.isEmpty() -> {}
+                message.length > MAX_CHARS -> tooLong = true
+                else -> {
+                    vm.draft = ""
+                    vm.send(message, interrupt)
+                }
+            }
+        }
+        // Asked once a message is sent, as that is when being told the agent needs one means something.
+        val askNotifications = rememberNotificationAsk(store)
+        LaunchedEffect(vm.sent) { if (vm.sent > 0) askNotifications() }
+        if (offered != null && offered.size > 1) {
+            val label = stringResource(R.string.suggested_next)
+            LazyRow(Modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(offered.drop(1)) { p ->
+                    SuggestionChip(
+                        onClick = {
+                            vm.draft = p
+                            focus.requestFocus()
+                        },
+                        label = { Text(p, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.widthIn(max = 280.dp),
+                    )
+                }
+            }
+        }
+        val options = !vm.watching && (steady.optionsCount > 0 || vm.providers.size > 1)
+        // Its own read of the thread: usage moves with each event of a running turn, which must not draw the whole box again.
+        val metered by remember(vm) { derivedStateOf { vm.thread?.takeIf { it.hasUsage() }?.usage?.let { it.size > 0 || it.fullest != null } == true } }
+        if (offered != null || options || metered || length > WARN_CHARS) {
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // → only where there is a key to press; without a keyboard, what the send button does with it.
+                Text(
+                    if (offered == null) "" else stringResource(if (keys) R.string.fill_in_hint else R.string.press_send_hint),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (options) OptionsButton(vm, steady)
+                if (metered) UsageMeter(vm)
+                if (length > WARN_CHARS) {
+                    Text(
+                        stringResource(R.string.char_count, length, MAX_CHARS), style = MaterialTheme.typography.labelMedium,
+                        color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The field's own value, for where its cursor is; what is put in from outside (a suggestion, a message that
+            // could not be sent) takes its place with the cursor after it.
+            var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+            TextField(
+                value = if (field.text == text) field else TextFieldValue(text, TextRange(text.length)),
+                onValueChange = {
+                    field = it
+                    if (it.text != text) vm.draft = it.text
+                },
+                enabled = !vm.watching,
+                placeholder = {
+                    Text(offered?.firstOrNull() ?: stringResource(if (busy) R.string.placeholder_busy else R.string.placeholder), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                },
+                minLines = 1,
+                maxLines = 6,
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                // The on-screen Return makes a new line, as on iOS: only the Send button sends from it.
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent { e ->
+                    // Keys of a keyboard with keys alone. One an input method is composing with (Japanese, Chinese) never
+                    // gets here: Android hands a key to the input method first, and it keeps the ones it uses.
+                    val native = e.nativeKeyEvent
+                    if (e.type != KeyEventType.KeyDown || native.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0 || native.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD) return@onPreviewKeyEvent false
+                    val first = offered?.firstOrNull()
+                    when {
+                        // → on an empty box takes the prediction the placeholder shows, rather than sending it on a stray Return.
+                        e.key == Key.DirectionRight && first != null && !e.isShiftPressed && !e.isCtrlPressed && !e.isAltPressed && !e.isMetaPressed -> {
+                            vm.draft = first
+                            true
+                        }
+                        // Shift-Return is the field's own new line.
+                        (e.key == Key.Enter || e.key == Key.NumPadEnter) && !e.isShiftPressed -> {
+                            // Ctrl-Return stops the running turn and sends now instead of queueing.
+                            send(e.isCtrlPressed && busy, false)
+                            true
+                        }
+                        else -> false
+                    }
+                },
+            )
+            if (busy) StopButton(vm, busy)
+            SendButton(
+                enabled = !vm.watching && !over && (length > 0 || offered != null),
+                over = over,
+                busy = busy,
+                onSend = { send(false, true) },
+                onSendNow = { send(true, false) },
+            )
+        }
+        if (tooLong) {
+            AlertDialog(
+                onDismissRequest = { tooLong = false },
+                title = { Text(stringResource(R.string.too_long_title)) },
+                text = { Text(stringResource(R.string.too_long, MAX_CHARS)) },
+                confirmButton = { TextButton(onClick = { tooLong = false }) { Text(stringResource(R.string.ok)) } },
+            )
+        }
+    }
+}
+
+// The model and options
+
+/**
+ * The model and the agent's settings, by the usage meter: the model and its effort to pick at once from a menu, and the
+ * sheet with the rest one item down (OptionsButton). Android's menus do not nest, so an option's choices take the menu's place.
+ */
+@Composable
+private fun OptionsButton(vm: Conversation, steady: Host.Thread) {
+    val options = vm.options
+    val pending = vm.pendingOptions
+    val groups = remember(options) { OptionGroups(options) }
+    var open by remember { mutableStateOf(false) }
+    // The option whose choices the menu lists; it opens at its first page each time.
+    var page by remember(open) { mutableStateOf<String?>(null) }
+    val label = groups.label(vm.providerName(steady.provider))
+    val name = stringResource(R.string.model_and_options)
+    Box {
+        FilledTonalButton(
+            onClick = { open = true },
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier.height(36.dp).widthIn(max = 220.dp).semantics { contentDescription = "$name, $label" },
+        ) {
+            if (pending.isNotEmpty() || vm.switchingProvider != null) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        DropdownMenu(open, { open = false }) {
+            val direct = listOfNotNull(groups.model, groups.effort)
+            val picking = direct.find { it.id == page }
+            if (picking != null) {
+                Back(picking.name) { page = null }
+                for (c in picking.choicesList) {
+                    DropdownMenuItem(
+                        text = { Text(c.name) },
+                        onClick = {
+                            open = false
+                            if (c.value != picking.value) vm.pick(picking.id, c.value)
+                        },
+                        trailingIcon = { if (c.value == picking.value) Icon(Icons.Filled.Check, stringResource(R.string.selected)) },
+                    )
+                }
+            } else {
+                for (o in direct) {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(o.name)
+                                Text(
+                                    o.choicesList.find { it.value == o.value }?.name ?: o.value, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        onClick = { page = o.id },
+                        enabled = o.id !in pending,
+                        trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                    )
+                }
+                if (direct.isNotEmpty()) HorizontalDivider()
+                Item(stringResource(R.string.all_options), Icons.Outlined.Tune) {
+                    open = false
+                    vm.showingOptions = true
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The model (on a page of its own: searched, with favorites), its effort, its switches, the mode, the rest of the
+ * agent's options, and the provider to hand the conversation to between turns (OptionsSheet). Each pick goes to the
+ * running session at once.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun OptionsSheet(vm: Conversation, steady: Host.Thread, store: Store, onDismiss: () -> Unit) {
+    val options = vm.options
+    val pending = vm.pendingOptions
+    val groups = remember(options) { OptionGroups(options) }
+    // The option whose models are listed on their page, over the sheet.
+    var modelPage by remember { mutableStateOf<String?>(null) }
+    val row: (Host.SessionOption) -> SheetRow = { o ->
+        { shapes ->
+            if (o.boolean) {
+                SwitchRow(o.name, o.value == "true", shapes, detail = o.description, enabled = o.id !in pending) { vm.pick(o.id, if (it) "true" else "false") }
+            } else {
+                OptionRow(o, o.value, shapes, enabled = o.id !in pending, onModel = { modelPage = o.id }) { if (it != o.value) vm.pick(o.id, it) }
+            }
+        }
+    }
+    val gap = @Composable { Spacer(Modifier.height(16.dp)) }
+    RowsSheet(stringResource(R.string.model_and_options), onDismiss) {
+        val first = listOfNotNull(groups.model, groups.effort)
+        if (first.isNotEmpty()) {
+            gap()
+            Group(first.map(row))
+            groups.effort?.description?.takeIf { it.isNotEmpty() }?.let { Footer(it) }
+        }
+        val second = groups.switches + listOfNotNull(groups.mode)
+        if (second.isNotEmpty()) {
+            gap()
+            Group(second.map(row))
+        }
+        for (o in groups.rest) {
+            gap()
+            Group(listOf(row(o)))
+            // A switch says it under its own name.
+            if (!o.boolean && o.description.isNotEmpty()) Footer(o.description)
+        }
+        // Another provider takes over only between turns; mid-turn the thread keeps its own.
+        val agents = vm.providers.filter { it.structured }
+        if (agents.size > 1) {
+            gap()
+            PickerRow(
+                stringResource(R.string.agent), vm.switchingProvider ?: steady.provider, agents.map { Pick(it.id, it.shownName) },
+                ListItemDefaults.segmentedShapes(0, 1), enabled = !vm.busy && vm.switchingProvider == null, onPick = { if (it != steady.provider) vm.switchProvider(it) },
+            )
+            Footer(stringResource(if (vm.busy) R.string.switch_agent_wait else R.string.switch_agent_detail))
+        }
+    }
+    options.find { it.id == modelPage }?.let { model ->
+        // Over the sheet and the whole screen, as the page is a screen of its own where a thread is started.
+        Dialog(onDismissRequest = { modelPage = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            ModelList(store, model, model.value, onBack = { modelPage = null }) {
+                if (it != model.value) vm.pick(model.id, it)
+                modelPage = null
+                onDismiss()
+            }
+        }
+    }
+}
+
+// Usage
+
+/** How full the agent's context window is, as a ring, and a rate-limit window past 90% in red; tapped, the numbers (UsageMeter). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UsageMeter(vm: Conversation) {
+    val usage = vm.thread?.takeIf { it.hasUsage() }?.usage ?: return
+    val share = usage.share
+    val fullest = usage.fullest
+    var open by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val ring = if (share > 0.8) colors.error else colors.onSurfaceVariant
+    val context = stringResource(R.string.context_full, percent(share))
+    val limit = fullest?.let { stringResource(R.string.limit_used, it.name, percent(it.usedFraction)) }
+    // What the meter shows, said: the context when its size is known, and the limit drawn in red.
+    val said = listOfNotNull(context.takeIf { usage.size > 0 || limit == null }, limit).joinToString(", ")
+    Surface(onClick = { open = true }, shape = CircleShape, color = colors.surfaceContainerHigh, modifier = Modifier.clearAndSetSemantics {
+        contentDescription = said
+        role = Role.Button
+    }) {
+        Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (usage.size > 0) {
+                CircularProgressIndicator(progress = { share.toFloat() }, modifier = Modifier.size(18.dp), color = ring, trackColor = colors.outlineVariant, strokeWidth = 2.5.dp, strokeCap = StrokeCap.Round, gapSize = 0.dp)
+            }
+            if (fullest != null) {
+                Icon(Icons.Filled.Warning, null, Modifier.size(16.dp), tint = colors.error)
+                Text("${percent(fullest.usedFraction)}%", style = MaterialTheme.typography.labelMedium, color = colors.error)
+            }
+        }
+    }
+    if (!open) return
+    ModalBottomSheet(onDismissRequest = { open = false }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (usage.size > 0) {
+                // The window as a ring: what the thread has taken of it, and what is left.
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { share.toFloat() }, modifier = Modifier.size(140.dp), color = if (share > 0.8) colors.error else colors.primary,
+                        trackColor = colors.surfaceContainerHighest, strokeWidth = 16.dp, strokeCap = StrokeCap.Butt, gapSize = 2.dp,
+                    )
+                    Text("${percent(share)}%", style = MaterialTheme.typography.headlineSmall)
+                }
+                val compact = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
+                Text(stringResource(R.string.context_tokens, percent(share), compact.format(usage.used), compact.format(usage.size)))
+            }
+            if (usage.cost > 0) {
+                val money = remember(usage.currency) {
+                    NumberFormat.getCurrencyInstance().apply { currency = runCatching { Currency.getInstance(usage.currency) }.getOrDefault(Currency.getInstance("USD")) }
+                }
+                Text(money.format(usage.cost))
+            }
+            for (l in usage.limitsList) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.limit_used, l.name, percent(l.usedFraction)), color = if (l.usedFraction >= 0.9) colors.error else Color.Unspecified)
+                    if (l.hasResetsAt()) {
+                        val at = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ThreadLog.ms(l.resetsAt)))
+                        Text(stringResource(R.string.resets, at), color = colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The queue
+
+/**
+ * The messages waiting for the running turn, in the order they will go, each one movable, editable, sendable at once
+ * or removable from its menu (QueueSection). The host sends the thread again whenever its queue changes, from here or elsewhere.
+ */
+@Composable
+private fun Queue(vm: Conversation, steady: Host.Thread) {
+    val scope = rememberCoroutineScope()
+    // The message a move, send or removal is on its way for; one at a time.
+    var busy by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Host.QueuedMessage?>(null) }
+    val act: (String, suspend () -> Unit) -> Unit = { id, call ->
+        if (busy == null) {
+            busy = id
+            scope.launch {
+                try {
+                    call()
+                } finally {
+                    busy = null
+                }
+            }
+        }
+    }
+    val label = stringResource(R.string.queued_messages)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
+            val queue = steady.queueList
+            queue.forEachIndexed { i, q ->
+                if (i > 0) HorizontalDivider(Modifier.padding(end = 12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (q.resume) stringResource(R.string.restarted) else q.text.replace('\n', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (busy == q.id) 0.6f else 1f),
+                    )
+                    if (q.attachmentsCount > 0) Icon(Icons.Outlined.AttachFile, stringResource(R.string.has_attachments), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (busy == q.id) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    var menu by remember(q.id) { mutableStateOf(false) }
+                    val then = { run: () -> Unit ->
+                        {
+                            menu = false
+                            run()
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, enabled = busy == null && !vm.watching) { Icon(Icons.Filled.MoreHoriz, stringResource(R.string.queued_actions)) }
+                        DropdownMenu(menu, { menu = false }) {
+                            Item(stringResource(R.string.move_up), Icons.Filled.ArrowUpward, enabled = i > 0, onClick = then { act(q.id) { vm.moveQueued(q.id, i - 1) } })
+                            Item(stringResource(R.string.move_down), Icons.Filled.ArrowDownward, enabled = i < queue.size - 1, onClick = then { act(q.id) { vm.moveQueued(q.id, i + 1) } })
+                            Item(stringResource(R.string.edit), Icons.Outlined.Edit, onClick = then { editing = q })
+                            Item(stringResource(R.string.send_now), Icons.AutoMirrored.Outlined.Send, onClick = then { act(q.id) { vm.sendQueuedNow(q.id) } })
+                            HorizontalDivider()
+                            Item(stringResource(R.string.remove_from_queue), Icons.Filled.Close, danger = true, onClick = then { act(q.id) { vm.cancelQueued(q.id) } })
+                        }
+                    }
+                }
+            }
+            if (steady.queuePaused) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.queue_paused), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    if (busy == "resume") CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    TextButton(onClick = { act("resume") { vm.resumeQueue().join() } }, enabled = busy == null && !vm.watching) { Text(stringResource(R.string.resume)) }
+                }
+            }
+        }
+    }
+    editing?.let { QueueEditSheet(vm, it) { editing = null } }
+}
+
+/**
+ * A queued message open for editing: its text, and which of its attachments it keeps (QueueEditSheet).
+ */
+// shortcut: no files are added here, as the open thread's composer attaches none yet; with it (its pickers and the host's caps).
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf(queued.text) }
+    var kept by remember { mutableStateOf(queued.attachmentsList.indices.toList()) }
+    var saving by remember { mutableStateOf(false) }
+    val tooLong = stringResource(R.string.too_long, MAX_CHARS)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.edit_queued_message), style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth(), enabled = !saving, label = { Text(stringResource(R.string.queued_message)) }, minLines = 3, maxLines = 12,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+            if (kept.isNotEmpty()) {
+                Text(stringResource(R.string.attachments), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                for (k in kept) {
+                    val name = queued.getAttachments(k).name
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.AttachFile, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                        IconButton(onClick = { kept = kept - k }, enabled = !saving) { Icon(Icons.Filled.Close, stringResource(R.string.remove_named, name)) }
+                    }
+                }
+            }
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                Button(
+                    enabled = !saving && (text.isNotBlank() || kept.isNotEmpty()),
+                    onClick = {
+                        if (text.trim().length > MAX_CHARS) {
+                            vm.problem = tooLong
+                        } else {
+                            saving = true
+                            scope.launch {
+                                // A failure keeps the editor open.
+                                if (vm.editQueued(queued, text, kept)) onDismiss()
+                                saving = false
+                            }
+                        }
+                    },
+                ) {
+                    if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.save))
+                }
+            }
+        }
+    }
+}
+
+// Stop and Send
+
+/**
+ * Stop asks the agent to stop; once the host has taken that and the turn still runs, it becomes Force Stop, which asks
+ * first. Held while a request is on its way.
+ */
+@Composable
+private fun StopButton(vm: Conversation, busy: Boolean) {
+    val scope = rememberCoroutineScope()
+    // Whether Stop was pressed for the turn still running.
+    var stopping by remember(busy) { mutableStateOf(false) }
+    var requesting by remember { mutableStateOf(false) }
+    var forcing by remember { mutableStateOf(false) }
+    val stop = { force: Boolean ->
+        requesting = true
+        scope.launch {
+            if (vm.interrupt(force)) stopping = true
+            requesting = false
+        }
+        Unit
+    }
+    FilledTonalIconButton(
+        onClick = {
+            if (stopping) {
+                forcing = true
+            } else {
+                stop(false)
+            }
+        },
+        enabled = !vm.watching && !requesting,
+        modifier = Modifier.size(56.dp),
+    ) {
+        if (stopping) Icon(Icons.Filled.Dangerous, stringResource(R.string.force_stop), tint = MaterialTheme.colorScheme.error) else Icon(Icons.Filled.Stop, stringResource(R.string.stop))
+    }
+    if (forcing) {
+        AlertDialog(
+            onDismissRequest = { forcing = false },
+            title = { Text(stringResource(R.string.not_stopped_title)) },
+            text = { Text(stringResource(R.string.not_stopped)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    forcing = false
+                    stop(true)
+                }) { Text(stringResource(R.string.force_stop), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { forcing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/**
+ * Send, as Messages' round button; while a turn runs it adds to the queue, and a long press offers to send now, stopping
+ * the turn. A Surface with combinedClickable, as IconButton takes no long press.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SendButton(enabled: Boolean, over: Boolean, busy: Boolean, onSend: () -> Unit, onSendNow: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val label = stringResource(if (over) R.string.too_long_title else if (busy) R.string.add_to_queue else R.string.send)
+    val more = stringResource(R.string.more)
+    Box {
+        Surface(
+            shape = CircleShape,
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            modifier = Modifier.size(56.dp).minimumInteractiveComponentSize().clip(CircleShape)
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                }
+                .combinedClickable(enabled = enabled, onClick = onSend, onLongClickLabel = more.takeIf { busy }, onLongClick = { if (busy) menu = true }),
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.ArrowUpward, null) }
+        }
+        DropdownMenu(menu, { menu = false }) {
+            Item(stringResource(R.string.send_now), Icons.Outlined.Bolt) {
+                menu = false
+                onSendNow()
+            }
+        }
+    }
+}

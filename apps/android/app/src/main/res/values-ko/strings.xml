@@ -364,4 +364,25 @@
     <string name="detached">분리됨</string>
     <string name="git">Git</string>
     <string name="lines_changed">%1$d줄 추가, %2$d줄 삭제</string>
+    <string name="model_and_options">모델 및 옵션</string>
+    <string name="all_options">모든 옵션…</string>
+    <string name="suggested_next">추천 메시지</string>
+    <string name="fill_in_hint">→ 키로 채우기</string>
+    <string name="press_send_hint">전송 버튼을 눌러 채운 내용으로 보내기</string>
+    <string name="move_up">위로 이동</string>
+    <string name="move_down">아래로 이동</string>
+    <string name="queued_actions">대기 중인 메시지 동작</string>
+    <string name="queued_message">대기 중인 메시지</string>
+    <string name="queued_messages">대기 중인 메시지</string>
+    <string name="edit_queued_message">대기 중인 메시지 편집</string>
+    <string name="remove_from_queue">대기열에서 제거</string>
+    <string name="has_attachments">첨부 파일 있음</string>
+    <string name="attachments">첨부 파일</string>
+    <string name="remove_named">%1$s 삭제</string>
+    <string name="context_full">컨텍스트 %1$d%% 사용</string>
+    <string name="context_tokens">컨텍스트 %1$d%% 사용(%3$s 토큰 중 %2$s)</string>
+    <string name="limit_used">%1$s 한도 %2$d%% 사용</string>
+    <string name="resets">%1$s에 초기화</string>
+    <string name="switch_agent_wait">턴이 끝날 때까지 기다리거나 중지하세요</string>
+    <string name="switch_agent_detail">새 에이전트는 다음 메시지와 함께 지금까지의 대화를 받습니다.</string>
 </resources>
