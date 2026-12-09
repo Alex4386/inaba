@@ -89,7 +89,7 @@ func New(ctx context.Context, cfg Config) (http.Handler, error) {
 		services["fcm"] = fcm
 	}
 	if len(services) == 0 {
-		return nil, errors.New("the push relay needs push.apns_key or push.fcm_credentials")
+		return nil, errors.New("the push relay needs push.relay.serve.apns.key or push.relay.serve.fcm.credentials")
 	}
 	return newRelay(cfg.Secret, services)
 }

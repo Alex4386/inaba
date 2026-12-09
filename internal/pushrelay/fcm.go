@@ -20,23 +20,23 @@ var fcmEndpoint = "https://fcm.googleapis.com/v1/projects/%s/messages:send"
 
 // newFCM delivers to the Android app through Firebase Cloud Messaging, as the service account in
 // credentials. It sends a data message only, the sealed notification: the app opens and shows it.
+//
+// Every message goes at high priority: each one ends as a notification the app shows, which is what
+// FCM asks high priority for, and a normal one waits out Doze, a finished turn told hours late. None
+// has a collapse key: FCM keeps four at most for a device, and more lose messages kept while it is
+// offline; the app folds repeats itself, by the tag inside the sealed message, which Google then
+// does not see either.
 func newFCM(ctx context.Context, credentials []byte) (deliver, error) {
 	creds, err := google.CredentialsFromJSON(ctx, credentials, "https://www.googleapis.com/auth/firebase.messaging")
 	if err != nil || creds.ProjectID == "" {
-		return nil, errors.New("push.fcm_credentials is not a Firebase service account's JSON")
+		return nil, errors.New("push.relay.serve.fcm.credentials is not a Firebase service account's JSON")
 	}
 	return fcmDeliver(fmt.Sprintf(fcmEndpoint, creds.ProjectID), oauth2.NewClient(ctx, creds.TokenSource)), nil
 }
 
 func fcmDeliver(endpoint string, client *http.Client) deliver {
 	return func(ctx context.Context, d device, in push.RelayRequest) (bool, error) {
-		android := map[string]any{"priority": "NORMAL", "ttl": "3600s"}
-		if in.High {
-			android["priority"] = "HIGH"
-		}
-		if in.Collapse != "" {
-			android["collapse_key"] = in.Collapse
-		}
+		android := map[string]any{"priority": "HIGH", "ttl": "3600s"}
 		body, _ := json.Marshal(map[string]any{"message": map[string]any{"token": d.Token, "data": map[string]string{"s": in.Sealed}, "android": android}})
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 		if err != nil {
@@ -61,9 +61,11 @@ func fcmDeliver(endpoint string, client *http.Client) deliver {
 		}
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 8<<10))
 		_ = json.Unmarshal(b, &e)
-		// A token FCM no longer knows: the app was removed, or its data cleared.
+		// A token FCM no longer knows (the app was removed, or its data cleared), or one of another
+		// Firebase project, which this relay can never reach. Not INVALID_ARGUMENT, also a request FCM
+		// will not take, which says nothing of the device.
 		for _, d := range e.Error.Details {
-			if d.ErrorCode == "UNREGISTERED" {
+			if d.ErrorCode == "UNREGISTERED" || d.ErrorCode == "SENDER_ID_MISMATCH" {
 				return true, nil
 			}
 		}

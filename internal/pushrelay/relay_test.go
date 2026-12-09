@@ -199,13 +199,18 @@ func TestTheRelayRefusesWhatIsNotItsOwn(t *testing.T) {
 
 func TestFCMGetsADataMessageOnly(t *testing.T) {
 	var got map[string]map[string]any
-	gone := false
+	gone := "" // the error FCM answers with, none when empty
 	fcm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewDecoder(r.Body).Decode(&got)
-		if gone {
+		switch {
+		case strings.Contains(gone, "NOT_FOUND"):
 			w.WriteHeader(http.StatusNotFound)
-			w.Write([]byte(`{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}`))
+		case strings.Contains(gone, "PERMISSION_DENIED"):
+			w.WriteHeader(http.StatusForbidden)
+		case gone != "":
+			w.WriteHeader(http.StatusBadRequest)
 		}
+		w.Write([]byte(gone))
 	}))
 	defer fcm.Close()
 	relay := newTestRelay(t, map[string]deliver{"fcm": fcmDeliver(fcm.URL, fcm.Client())})
@@ -217,12 +222,29 @@ func TestFCMGetsADataMessageOnly(t *testing.T) {
 	}
 	m := got["message"]
 	android := m["android"].(map[string]any)
-	if m["token"] != token || m["data"].(map[string]any)["s"] != "c2VhbGVk" || m["notification"] != nil || android["priority"] != "HIGH" || android["collapse_key"] != "t1" {
+	if m["token"] != token || m["data"].(map[string]any)["s"] != "c2VhbGVk" || m["notification"] != nil || android["priority"] != "HIGH" || android["collapse_key"] != nil {
 		t.Fatalf("sent %v", m)
 	}
-	gone = true
-	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); got != http.StatusGone {
-		t.Fatalf("unregistered: %d", got)
+	// Not asked high, it goes at high all the same: every one is shown.
+	if code := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"c2VhbGVk"}`); code != 200 {
+		t.Fatalf("send: %d", code)
+	}
+	if p := got["message"]["android"].(map[string]any)["priority"]; p != "HIGH" {
+		t.Fatalf("not high: %v", p)
+	}
+	for _, reply := range []string{
+		`{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}`,
+		`{"error":{"status":"PERMISSION_DENIED","details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}`,
+	} {
+		gone = reply
+		if code := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); code != http.StatusGone {
+			t.Fatalf("%s: %d", reply, code)
+		}
+	}
+	// A request FCM will not take says nothing of the device: not gone.
+	gone = `{"error":{"status":"INVALID_ARGUMENT","details":[{"errorCode":"INVALID_ARGUMENT"}]}}`
+	if code := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x"}`); code == http.StatusGone {
+		t.Fatalf("invalid argument taken as gone")
 	}
 }
 
