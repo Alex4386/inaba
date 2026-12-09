@@ -12,9 +12,10 @@ struct InabaYokeActivity: WidgetBundle {
 /// A thread's turn, sent from yoke, on the Lock Screen and in the Dynamic Island, laid out as Clock's timer is: its control
 /// at the start (Stop, while the agent works), how long it has been at it large at the end under where it is, and the thread.
 struct TurnActivity: Widget {
-    /// The width of each side of the compact island: the timer's up to an hour, 00:00, in the island's 17-point digits
-    /// (46). Left to itself the timer asks for far more, and room for hours made the island wide and empty.
-    static let compact: CGFloat = 46
+    /// The width of each side of the compact island: the timer's under ten minutes, 0:00, in the island's 17-point digits,
+    /// as narrow as Clock's own. Left to itself the timer asks for far more, and room for 00:00 or hours made the island
+    /// wide and empty beside the mark.
+    static let compact: CGFloat = 40
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
@@ -34,7 +35,8 @@ struct TurnActivity: Widget {
             let turn = Turn(context.state, started: context.attributes.started)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Control(turn: turn, attributes: context.attributes, size: 50)
+                    // The mark at its box's start, in line with the bottom row's, where centred it stood in from it.
+                    Control(turn: turn, attributes: context.attributes, size: 50, mark: .leading)
                         .padding(.leading, 4)
                         .frame(maxHeight: .infinity, alignment: .center)
                 }
@@ -59,9 +61,9 @@ struct TurnActivity: Widget {
             } compactTrailing: {
                 Group {
                     if let since = turn.since {
-                        // Past an hour it is wider than the side: smaller, rather than cut short.
+                        // Past ten minutes, and more past an hour, it is wider than the side: smaller, rather than cut short.
                         Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                            .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.7)
+                            .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.6)
                     } else {
                         turn.symbol
                     }
@@ -80,6 +82,8 @@ private struct Control: View {
     let turn: Turn
     let attributes: ThreadActivity
     let size: CGFloat
+    /// Where the mark sits in Stop's box: centred on the Lock Screen, so the thread's title does not move when Stop goes.
+    var mark: Alignment = .center
 
     var body: some View {
         if turn.running {
@@ -93,7 +97,7 @@ private struct Control: View {
             }
             .buttonStyle(.plain)
         } else {
-            Ears().frame(width: size * 0.6, height: size * 0.6).foregroundStyle(.tint).frame(width: size, height: size)
+            Ears().frame(width: size * 0.6, height: size * 0.6).foregroundStyle(.tint).frame(width: size, height: size, alignment: mark)
         }
     }
 }
@@ -115,7 +119,8 @@ private struct Clock: View {
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 130, alignment: .trailing)
             } else if turn.state != nil {
-                turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace))
+                // The glyph has no line's leading over it, as the timer's digits do: room of its own under the words.
+                turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace)).padding(.top, 6)
             }
         }
     }
