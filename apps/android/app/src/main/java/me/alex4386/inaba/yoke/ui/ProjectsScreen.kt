@@ -101,7 +101,7 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
     /** Host settings at Software Update, as the update alert opens them. */
     fun softwareUpdate() = nav.navigate("hostsettings/$hostId?page=update")
 
-    /** A part of host settings on a screen of its own: one of HOST_SETTINGS_PARTS. */
+    /** A part of host settings on a screen of its own, by its route under hostsettings/{host}. */
     fun hostSetting(part: String) = nav.navigate("hostsettings/$hostId/$part")
 
     /** The host is gone: back to the list of them. */

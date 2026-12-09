@@ -107,14 +107,6 @@ import me.alex4386.inaba.yoke.thread.uptimeParts
 // (with its HostUpdateSection, and MeterRow of HostSettingsSupport.swift). A sheet with a stack of its own there; a
 // screen here, About and Software Update taking its place as a project's settings pages do, the rest on routes of their own.
 
-/**
- * The parts of host settings that are screens of their own, by their route under hostsettings/{host}, and what each is called.
- * TODO(android-parity): those not built yet; YokeUI's NavHost shows NotBuiltScreen for each. The rest are built, on routes of their own.
- */
-internal val HOST_SETTINGS_PARTS: List<Pair<String, Int>> = listOf(
-    "automations" to R.string.automations,
-)
-
 /** How often an online host's system is read again while About is up, as yoke's on iOS does. */
 private const val SYSTEM_EVERY = 3_000L
 

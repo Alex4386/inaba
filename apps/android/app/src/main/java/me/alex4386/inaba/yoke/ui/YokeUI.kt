@@ -227,8 +227,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("hostsettings/{host}/modules") { _, vm, to, _ -> HostModulesScreen(signedIn, vm, to) }
         host("hostsettings/{host}/mcp") { _, vm, to, _ -> HostMcpScreen(signedIn, vm, to) }
         host("hostsettings/{host}/instructions") { _, vm, to, _ -> HostInstructionsScreen(signedIn, vm, to) }
-        // TODO(android-parity): not built; each a line of docs/ai/android-parity.md. A part that is built takes its route out of the list.
-        for ((part, title) in HOST_SETTINGS_PARTS) host("hostsettings/{host}/$part") { _, _, to, _ -> NotBuiltScreen(stringResource(title), to::back) }
+        host("hostsettings/{host}/automations") { _, vm, to, _ -> HostAutomationsScreen(app.store, signedIn, vm, to) }
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->
             val threadId = entry.arguments?.getString("thread") ?: return@host
             // A box, so the thread's changes lie over its conversation.

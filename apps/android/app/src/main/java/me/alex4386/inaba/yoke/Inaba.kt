@@ -11,6 +11,7 @@ import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
+import inaba.v1.AutomationServiceClient
 import inaba.v1.BrowserServiceClient
 import inaba.v1.DesktopServiceClient
 import inaba.v1.DevicesServiceClient
@@ -144,6 +145,7 @@ class Inaba(
     fun housekeeping(hostId: String) = HousekeepingServiceClient(client("$server/hosts/$hostId"))
     fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
     fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))
+    fun automations(hostId: String) = AutomationServiceClient(client("$server/hosts/$hostId"))
     fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
     fun files(hostId: String) = FileServiceClient(client("$server/hosts/$hostId"))
     fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
