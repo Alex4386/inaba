@@ -13,6 +13,7 @@ A draft, written with the first Android app. The rules from the Apple convention
   - Don't rewire Android's behavior (back, notifications, battery) to match another platform.
   - If they clash, it needs a redesign: tell the user about the clash.
 - **Feature, realigned for the platform.** Where the web UI has a pattern Android does not, use the closest thing Android does.
+- **Try to match up feature-parity with iOS yoke**
 - **Free dependencies only in `fdroid`.**
   - Anything from Google Play services or Firebase goes in `play` alone (`playImplementation`, `src/play`).
   - Nothing in `main` may need it.

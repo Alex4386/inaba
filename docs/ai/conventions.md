@@ -58,3 +58,9 @@
   Anything about the design (architecture, where things live, how parts talk) changes often: say at
   the top that it may be out of date and the source comes first, and read the source before acting
   on it.
+- **Human needs to still review the 'AI' notes**: Don't write a longest-sentence-in-the-world-without-proper-line-spacing-etc.  
+  That makes the note unintelligible and can not find discrepancies with the design.  
+  You still need to make sure the notes are eligible. not minified junk.
+- **No insecure start-up bs marketing headings**: "How It works", "My Decision" or stuff aren't really viable for reading
+  instead use heading for "sections" where the texts vastly changes. Do not try to SELL or ADVERTIZE it in Readme.  
+  It won't and never intends to be a product, unlike someone.

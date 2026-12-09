@@ -11,7 +11,9 @@
   people already solved most of the solution that you are writing 5000 lines of Swift. SEARCH UP FIRST.  
   Use system components if possible, DO NOT reimplement via springboard and UIKit by your own when we have
   proper equivalents provided by SwiftUI's design components.
-- **Always keep feature-parity with webUI**
+- **Always keep feature-parity with webUI with caveats**
+  The following can be removed from the app:
+  - Authentication Settings (Passkeys, 2FA) since we handle that into OIDC and such, so it isn't viable here
 - **PLATFORM FIRST, OUR BEHAVIOR SECOND**
   Do NOT rewire the system native behavior just to match with our standards,
   if that clashes, it requires redesign instead, notify user about the clash for resolution.

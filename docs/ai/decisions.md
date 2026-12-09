@@ -102,4 +102,4 @@ is decided.
   ones: a new call rather than a new meaning for an old one, and a fallback where an old peer
   cannot answer.
 - **Licensing.** Since every user runs inaba themselves with their own accounts, an SDK's terms
-  for hosted services are not a blocker.
+  for hosted services are not a blocker. We're NEVER planning to make this a SaaS, unlike someone.
