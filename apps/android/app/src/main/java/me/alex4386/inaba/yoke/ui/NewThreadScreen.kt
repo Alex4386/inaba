@@ -98,6 +98,7 @@ import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.agentLanguageTag
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.NewThread
 import me.alex4386.inaba.yoke.thread.models
@@ -116,8 +117,8 @@ import me.alex4386.inaba.yoke.thread.shownName
 internal fun NewThreadScreen(app: YokeApp, inaba: Inaba, workspace: HostWorkspace, hostId: String, projectId: String?, to: HostRoutes) {
     val vm = viewModel { NewThread(app, inaba, hostId, projectId) }
     val context = LocalContext.current
-    // The language the app is shown in, which the agent answers in, as iOS sends its own by default.
-    val language = stringResource(R.string.language_tag)
+    // The Agent Language chosen in Settings: the app's own unless another was picked (AgentLanguageSetting.tag).
+    val language = agentLanguageTag(app.store.agentLanguage, stringResource(R.string.language_tag))
     val tooLong = stringResource(R.string.message_too_long, MAX_CHARS)
     var modelOption by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }

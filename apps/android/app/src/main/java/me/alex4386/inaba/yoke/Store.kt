@@ -115,6 +115,11 @@ class Store(context: Context) {
         get() = TerminalTheme.entries.find { it.key == prefs.getString("terminalTheme", null) } ?: TerminalTheme.GLOBAL
         set(v) = prefs.edit().putString("terminalTheme", v.key).apply()
 
+    /** The language new threads' agents talk in: "interface" (the app's own), "auto" (whatever is written to them) or a tag, under the name and values iOS keeps it by (agentLanguage). */
+    var agentLanguage: String
+        get() = prefs.getString("agentLanguage", null) ?: "interface"
+        set(v) = prefs.edit().putString("agentLanguage", v).apply()
+
     /** The thread's browser is given the window of a desktop, for pages that will not fit the phone, under the name iOS keeps it by (browserDesktop). */
     var browserDesktop: Boolean
         get() = prefs.getBoolean("browserDesktop", false)

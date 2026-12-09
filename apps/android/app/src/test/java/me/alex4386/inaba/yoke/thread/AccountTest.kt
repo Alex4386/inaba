@@ -28,4 +28,22 @@ class AccountTest {
         assertEquals("localhost:8080", serverName("https://localhost:8080/"))
         assertEquals("not an address", serverName("not an address"))
     }
+
+    @Test
+    fun theAgentLanguageIsTheAppsOwnTheAgentsChoiceOrTheOnePicked() {
+        assertEquals("ko", agentLanguageTag("interface", "ko"))
+        assertEquals("ko", agentLanguageTag("", "ko"))
+        assertEquals("", agentLanguageTag("auto", "ko"))
+        assertEquals("zh-Hant", agentLanguageTag("zh-Hant", "ko"))
+    }
+
+    @Test
+    fun everyChannelEventIsSentAsNoneNamed() {
+        assertEquals(emptyList<String>(), ChannelEvents.wire(ChannelEvents.all.toSet()))
+        assertEquals(emptyList<String>(), ChannelEvents.wire(ChannelEvents.all.toSet() + "one.added.later"))
+        // In the server's order, whatever order they were chosen in.
+        assertEquals(listOf("turn.ended", "input.needed"), ChannelEvents.wire(setOf("input.needed", "turn.ended")))
+        assertEquals(ChannelEvents.all.toSet(), ChannelEvents.chosen(emptyList()))
+        assertEquals(setOf("turn.failed"), ChannelEvents.chosen(listOf("turn.failed")))
+    }
 }

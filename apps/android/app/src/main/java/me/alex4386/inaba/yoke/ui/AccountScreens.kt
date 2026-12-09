@@ -202,7 +202,7 @@ internal fun SignOutRow(app: YokeApp, shapes: ListItemShapes) {
 /** A list of the account's own that is read once and again when pulled: on its way, why it did not come, that there is none, or its rows. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> AccountList(
+internal fun <T> AccountList(
     title: String, onBack: () -> Unit, list: List<T>?, error: String?, load: suspend () -> Unit,
     actions: @Composable () -> Unit = {}, empty: @Composable () -> Unit, rows: LazyListScope.(List<T>) -> Unit,
 ) {
@@ -234,19 +234,24 @@ private fun <T> AccountList(
     }
 }
 
-/** One thing a row offers, in its menu and where it is swiped. */
-private class RowAction(val label: Int, val icon: ImageVector, val danger: Boolean = false, val run: () -> Unit)
+/** One thing a row offers, in its menu and where it is swiped: one that takes the row away from the end, another from the start when swipe says so. */
+internal class RowAction(val label: Int, val icon: ImageVector, val danger: Boolean = false, val swipe: Boolean = danger, val run: () -> Unit)
 
-/** A row with its actions: tapped or held, a menu of them; swiped from the end, the ones that take it away. */
+/** A row with its actions: tapped or held, a menu of them; swiped from the end, the ones that take it away, and from the start, the others it is swiped for. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ActedRow(
+internal fun ActedRow(
     title: String, detail: String, actions: List<RowAction>, busy: Boolean = false,
     leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+    /** What went wrong with it, under its detail. */
+    failure: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    SwipeActions(emptyList(), actions.filter { it.danger }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) }) {
+    SwipeActions(
+        actions.filter { it.swipe && !it.danger }.map { SwipeAction(it.label, it.icon, colors.primary, colors.onPrimary, it.run) },
+        actions.filter { it.swipe && it.danger }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) },
+    ) {
         Box {
             ListItem(
                 onClick = { menu = true },
@@ -254,7 +259,12 @@ private fun ActedRow(
                 onLongClickLabel = stringResource(R.string.more),
                 enabled = !busy,
                 leadingContent = leading,
-                supportingContent = { Text(detail) },
+                supportingContent = {
+                    Column {
+                        Text(detail)
+                        failure?.let { Text(it, color = colors.error) }
+                    }
+                },
                 trailingContent = if (busy) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else trailing,
             ) { Text(title) }
             DropdownMenu(menu, { menu = false }) {
@@ -329,7 +339,7 @@ internal fun SessionsScreen(inaba: Inaba, onBack: () -> Unit) {
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
 
-private const val DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
+internal const val DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 
 /** The account's API tokens: scripts send one as an Authorization: Bearer header to act as the person (TokensView.swift). */
 @Composable
@@ -417,7 +427,6 @@ internal fun TokensScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
 /** Naming a new token, then its secret, shown this once: it stays up until Done (NewTokenView). */
 @Composable
 private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
     // Kept over rotation: it cannot be asked for again.
@@ -455,17 +464,7 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
                     keyboardActions = KeyboardActions(onDone = { create() }),
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.secret), style = MaterialTheme.typography.labelLarge)
-                    SelectionContainer { Text(secret, fontFamily = FontFamily.Monospace) }
-                    Row {
-                        TextButton(onClick = { copySecret(context, secret) }) { Text(stringResource(R.string.copy)) }
-                        TextButton(onClick = {
-                            runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, secret), null)) }
-                        }) { Text(stringResource(R.string.share)) }
-                    }
-                    Text(stringResource(R.string.secret_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                SecretShown(stringResource(R.string.secret), secret, stringResource(R.string.secret_detail))
             }
         },
         confirmButton = {
@@ -479,6 +478,23 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
         },
         dismissButton = if (secret.isEmpty()) ({ TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } }) else null,
     )
+}
+
+/** A secret shown once: selectable, with Copy and Share (SecretSection). */
+@Composable
+internal fun SecretShown(title: String, secret: String, footer: String) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        SelectionContainer { Text(secret, fontFamily = FontFamily.Monospace) }
+        Row {
+            TextButton(onClick = { copySecret(context, secret) }) { Text(stringResource(R.string.copy)) }
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, secret), null)) }
+            }) { Text(stringResource(R.string.share)) }
+        }
+        Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** A secret on the clipboard, marked as one so the system does not show it in the clipboard's preview. */

@@ -23,3 +23,32 @@ fun serverName(address: String): String {
     val url = runCatching { URI(address) }.getOrNull()
     return listOfNotNull(url?.host, url?.port?.takeIf { it >= 0 }?.toString()).joinToString(":").ifEmpty { address }
 }
+
+/** The languages inaba speaks, by tag, each named in itself. Mirrors AgentLanguage.languages in InabaKit's Account.swift. */
+val AGENT_LANGUAGES = listOf("en" to "English", "ko" to "한국어", "ja" to "日本語", "zh-Hans" to "简体中文", "zh-Hant" to "繁體中文")
+
+/**
+ * The tag a new thread is made with for the Agent Language chosen in Settings ("interface", "auto" or a tag), given the
+ * app's own language; empty leaves it to the agent. Mirrors AgentLanguage.tag in InabaKit's Account.swift.
+ */
+fun agentLanguageTag(choice: String, appLanguage: String): String = when (choice) {
+    "", "interface" -> appLanguage
+    "auto" -> ""
+    else -> choice
+}
+
+/**
+ * The events a notification channel can hear, as the server names them. Mirrors ChannelEvents in InabaKit's
+ * Account.swift, which reads the list from libinaba (rules.ChannelEvents in internal/rules/events.go); libinaba's JNI
+ * has no routine for it, so the four names are written again here: a change there is a change here.
+ */
+object ChannelEvents {
+    /** In the order they are offered. */
+    val all = listOf("turn.ended", "turn.failed", "input.needed", "agent.notified")
+
+    /** What is sent for the events chosen: all of them is none named, which also takes events added later. */
+    fun wire(chosen: Set<String>): List<String> = if (chosen.containsAll(all)) emptyList() else all.filter { it in chosen }
+
+    /** The events a channel hears, as chosen: none named is all. */
+    fun chosen(wire: List<String>): Set<String> = if (wire.isEmpty()) all.toSet() else wire.toSet()
+}

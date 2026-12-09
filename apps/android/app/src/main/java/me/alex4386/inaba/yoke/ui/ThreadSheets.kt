@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import inaba.v1.Host
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.thread.AGENT_LANGUAGES
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.isWorking
@@ -169,9 +170,6 @@ internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onChanges: (
     }
 }
 
-// The languages the web UI is in, as it offers them (ThreadSettingsView.languages).
-private val LANGUAGES = listOf("en" to "English", "ko" to "한국어", "ja" to "日本語", "zh-Hans" to "简体中文", "zh-Hant" to "繁體中文")
-
 /**
  * A thread's own settings and what it runs on: the language its agent talks in, and the agent session it goes on with,
  * with the command that takes it up at a terminal on the host (ThreadSettingsView).
@@ -187,9 +185,9 @@ internal fun ThreadSettingsSheet(vm: Conversation, thread: Host.Thread, onDismis
         Header(stringResource(R.string.general))
         val picks = buildList {
             add(Pick("", stringResource(R.string.language_own)))
-            for ((tag, name) in LANGUAGES) add(Pick(tag, name))
+            for ((tag, name) in AGENT_LANGUAGES) add(Pick(tag, name))
             // One set elsewhere, as by an API call, is shown as itself.
-            if (thread.language.isNotEmpty() && LANGUAGES.none { it.first == thread.language }) add(Pick(thread.language, thread.language))
+            if (thread.language.isNotEmpty() && AGENT_LANGUAGES.none { it.first == thread.language }) add(Pick(thread.language, thread.language))
         }
         // Agents still working in the background end with the session a language change closes.
         PickerRow(

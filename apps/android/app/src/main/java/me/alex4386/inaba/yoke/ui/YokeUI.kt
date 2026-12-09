@@ -37,7 +37,17 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NoAccounts
 import androidx.compose.material.icons.outlined.Password
+import android.content.Intent
+import android.provider.Settings
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.core.app.NotificationManagerCompat
+import java.util.Locale
+import me.alex4386.inaba.yoke.BuildConfig
+import me.alex4386.inaba.yoke.thread.AGENT_LANGUAGES
 import androidx.compose.foundation.Image
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.focus.FocusRequester
@@ -223,12 +233,17 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("settings/profile") { ProfileScreen(app, signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/sessions") { SessionsScreen(signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/tokens") { TokensScreen(app, signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/devices") { DevicesScreen(app, signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/channels") { ChannelsScreen(signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/muted") { MutedScreen(signedIn, onBack = { nav.popBackStack() }) }
     }
     BatteryPrompt(app)
 }
 
 private const val SET_UP = "https://github.com/Alex4386/inaba#try-it"
-private const val PRIVACY = "https://github.com/Alex4386/inaba/blob/main/docs/YOKE-PRIVACY.md"
+private const val REPOSITORY = "https://github.com/Alex4386/inaba"
+private const val PRIVACY = "$REPOSITORY/blob/main/docs/YOKE-PRIVACY.md"
+private const val SUPPORT = "$REPOSITORY/issues"
 
 /**
  * The sign-in: the server, then its own sign-in page in the browser, which offers whatever the server does and hands
@@ -426,6 +441,7 @@ internal fun Screen(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -436,6 +452,19 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
     val problem by Push.problem.collectAsState()
     var restricted by remember { mutableStateOf(Push.batteryRestricted(context)) }
     var promotionOff by remember { mutableStateOf(LiveUpdates.promotionOff(context)) }
+    // Whether the system lets the app post any: off there, no way of getting them shows one.
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    // Whether the server sends to the apps through FCM (push.relay.enable); null until it has said.
+    var offered by remember { mutableStateOf<Boolean?>(null) }
+    var serverVersion by remember { mutableStateOf("") }
+    LaunchedEffect(inaba) {
+        launch { serverVersion = runCatching { inaba.auth.getConfig(Server.GetConfigRequest.getDefaultInstance()).getOrThrow().version }.getOrDefault("") }
+        if (Relay.available) {
+            offered = runCatching { inaba.notifications.getPushConfig(Server.GetPushConfigRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { it.relayEnabled && it.relayKey.isNotEmpty() }
+        }
+    }
+    var agentLanguage by remember { mutableStateOf(app.store.agentLanguage) }
+    val browse = { url: String -> runCatching { CustomTabsIntent.Builder().build().launchUrl(context, url.toUri()) }; Unit }
     var terminalTheme by remember { mutableStateOf(app.store.terminalTheme) }
     var pickingTheme by remember { mutableStateOf(false) }
     val themes = listOf(
@@ -445,6 +474,7 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         restricted = Push.batteryRestricted(context)
         promotionOff = LiveUpdates.promotionOff(context)
+        allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
     // The connection kept in the background: the system's own prompt to let it run, after notifications are allowed.
     val askBattery = {
@@ -453,7 +483,10 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
             context.startActivity(Push.batteryRequest(context))
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { askBattery() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        askBattery()
+    }
     val choose = { m: PushMode ->
         mode = m
         scope.launch {
@@ -496,7 +529,7 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                 item {
                     // How the account signs in is changed on the server's website, not here: the arrow says it leaves the app.
                     SegmentedListItem(
-                        onClick = { runCatching { CustomTabsIntent.Builder().build().launchUrl(context, "${inaba.server}/ui/".toUri()) } },
+                        onClick = { browse("${inaba.server}/ui/") },
                         shapes = ListItemDefaults.segmentedShapes(0, 3),
                         leadingContent = { Icon(Icons.Outlined.Password, null) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
@@ -508,11 +541,14 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
             }
             item { Header(stringResource(R.string.notifications)) }
             itemsIndexed(modes) { i, (m, title, detail) ->
+                // Not where it cannot be: the server sends none to the apps, and the row says so in place of what it is.
+                val refused = m == PushMode.RELAY && offered == false
                 SegmentedListItem(
                     selected = mode == m,
                     onClick = { choose(m) },
+                    enabled = !refused,
                     shapes = ListItemDefaults.segmentedShapes(i, modes.size),
-                    supportingContent = detail?.let { { Text(stringResource(it)) } },
+                    supportingContent = (if (refused) R.string.relay_not_offered else detail)?.let { { Text(stringResource(it)) } },
                     leadingContent = { RadioButton(selected = mode == m, onClick = null) },
                 ) { Text(stringResource(title)) }
             }
@@ -537,9 +573,78 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                     ) { Text(stringResource(R.string.live_updates_title)) }
                 }
             }
-            if (mode == PushMode.RELAY && problem != null) {
-                item { Text(problem!!, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error) }
+            // A way is chosen and the system shows none of it: where to turn them on.
+            if (mode != PushMode.OFF && !allowed) {
+                item {
+                    SegmentedListItem(
+                        onClick = {
+                            val settings = if (Build.VERSION.SDK_INT >= 26) {
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            }
+                            runCatching { context.startActivity(settings) }
+                        },
+                        shapes = ListItemDefaults.segmentedShapes(0, 1),
+                        supportingContent = { Text(stringResource(R.string.notifications_denied)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) { Text(stringResource(R.string.turn_on_in_settings)) }
+                }
             }
+            if (mode == PushMode.RELAY && problem != null) {
+                item {
+                    Column(Modifier.padding(8.dp)) {
+                        Text(problem!!, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { Push.apply(app) }) { Text(stringResource(R.string.try_again)) }
+                    }
+                }
+            }
+            // Who else gets them, and what is kept quiet (DevicesView, ChannelsView, MutedView).
+            item {
+                Box(Modifier.padding(top = 8.dp)) {
+                    Group(
+                        listOf(
+                            { EntryRow(stringResource(R.string.devices), Icons.Outlined.Smartphone, it) { onOpen("devices") } },
+                            { EntryRow(stringResource(R.string.channels), Icons.Outlined.NotificationsActive, it) { onOpen("channels") } },
+                            { EntryRow(stringResource(R.string.muted), Icons.Outlined.NotificationsOff, it) { onOpen("muted") } },
+                        ),
+                    )
+                }
+            }
+            item { Header(stringResource(R.string.language)) }
+            item {
+                val own = stringResource(R.string.language_tag)
+                Group(
+                    listOfNotNull(
+                        // The app's own language is the system's to set, per app, from Android 13; before it the app follows the phone's.
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            { shapes ->
+                                SegmentedListItem(
+                                    onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${context.packageName}"))) } },
+                                    shapes = shapes,
+                                    leadingContent = { Icon(Icons.Outlined.Language, null) },
+                                    trailingContent = { Value(Locale.forLanguageTag(own).let { it.getDisplayName(it) }, Icons.AutoMirrored.Outlined.OpenInNew) },
+                                ) { Text(stringResource(R.string.language)) }
+                            }
+                        } else {
+                            null
+                        },
+                        { shapes ->
+                            val picks = buildList {
+                                add(Pick("interface", stringResource(R.string.same_as_yoke)))
+                                add(Pick("auto", stringResource(R.string.whatever_i_write_in)))
+                                for ((tag, name) in AGENT_LANGUAGES) add(Pick(tag, name))
+                            }
+                            PickerRow(stringResource(R.string.agent_language), agentLanguage, picks, shapes) {
+                                agentLanguage = it
+                                app.store.agentLanguage = it
+                            }
+                        },
+                    ),
+                )
+            }
+            item { Footer(stringResource(if (Build.VERSION.SDK_INT >= 33) R.string.app_language_detail else R.string.agent_language_detail)) }
             item { Header(stringResource(R.string.appearance)) }
             item {
                 SegmentedListItem(
@@ -549,6 +654,28 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                     supportingContent = { Text(stringResource(themes.first { it.first == terminalTheme }.second)) },
                 ) { Text(stringResource(R.string.terminal_theme)) }
             }
+            item { Header(stringResource(R.string.about)) }
+            item {
+                // A page of the project's own, in the browser: the arrow says it leaves the app.
+                val link = { title: Int, url: String ->
+                    val row: SheetRow = { shapes ->
+                        SegmentedListItem(onClick = { browse(url) }, shapes = shapes, trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) }) { Text(stringResource(title)) }
+                    }
+                    row
+                }
+                Group(
+                    listOfNotNull(
+                        { ValueRow(stringResource(R.string.app_version), it) { Plain("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") } },
+                        if (serverVersion.isEmpty()) null else ({ ValueRow(stringResource(R.string.server_version), it) { Plain(serverVersion) } }),
+                        link(R.string.source_code, REPOSITORY),
+                        link(R.string.license, "$REPOSITORY/blob/main/LICENSE"),
+                        link(R.string.third_party_notices, "$REPOSITORY/blob/main/THIRD_PARTY_NOTICES.txt"),
+                        link(R.string.privacy_policy, PRIVACY),
+                        link(R.string.support, SUPPORT),
+                    ),
+                )
+            }
+            item { Box(Modifier.padding(bottom = 24.dp)) }
         }
     }
     if (pickingTheme) {
