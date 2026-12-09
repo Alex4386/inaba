@@ -41,6 +41,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   Inaba.app (`InabaClient`), Inaba Yoke (yoke) for iPhone, iPad and Mac (`InabaYoke`, with its notification extension and its Apple Watch app, `InabaYokeWatch`), and
   what they share (`InabaKit`). yoke's notifications go through a push relay
   (`internal/pushrelay`), sealed to each device (`internal/pushseal`, opened on the device through libinaba's yoke subset).
+- **The Android app** is `apps/android` (Kotlin, Compose), built in two flavors:
+  - `fdroid` gets notifications over its own connection to the server, `WatchNotifications` (`internal/server/watchnotify.go`), kept by a foreground service.
+  - `play` can also get them through FCM and the push relay, sealed to a key in the Android Keystore.
 - **Live Activities** (yoke, iPhone and iPad), `internal/server/liveactivity.go`:
   - yoke starts one when someone sends a turn from it, and gives the server its push token.
   - The server keeps them in memory only; yoke gives them again after a restart.

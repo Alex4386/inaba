@@ -1,0 +1,41 @@
+# The Android app
+
+Inaba Yoke for Android (`me.alex4386.inaba.yoke`), in Kotlin and Jetpack Compose. For now it signs in, lists hosts and their threads, and gets notifications. A thread opens in the web UI, in a Custom Tab.
+
+## Builds
+
+There are two flavors. They differ only in how notifications arrive.
+
+| Flavor | Notifications | For |
+| --- | --- | --- |
+| `fdroid` | Over the app's own connection to the server (`WatchNotifications`), kept by a foreground service | F-Droid: free dependencies only |
+| `play` | The same, or through FCM and the push relay, sealed to the device | A build with its own Firebase project |
+
+The `play` flavor offers FCM only when it is built with a Firebase project. Pass it as Gradle properties, for example in `~/.gradle/gradle.properties`:
+
+```
+yoke.firebase.project=…
+yoke.firebase.app=…
+yoke.firebase.apiKey=…
+yoke.firebase.sender=…
+yoke.pushRelay=https://inaba-relay.example.com
+```
+
+The relay then needs the same project's service account as `push.fcm_credentials`.
+
+## Building
+
+You need JDK 21 and the Android SDK (platform 37.2). Put the SDK's path in `local.properties` as `sdk.dir`.
+
+```
+./gradlew assembleFdroidRelease
+./gradlew testFdroidDebugUnitTest testPlayDebugUnitTest
+./gradlew connectedPlayDebugAndroidTest   # on a device or emulator: the notification key
+```
+
+The API comes from the repository's own protos at build time. `app/src/main/proto/inaba` links to `../../proto/inaba`, and Gradle gets protoc and the Connect plugin from Maven Central. Nothing generated is checked in.
+
+## F-Droid
+
+- The store listing is in `fastlane/metadata/android`.
+- F-Droid builds the `fdroid` flavor from source, in the `apps/android/app` subdirectory.

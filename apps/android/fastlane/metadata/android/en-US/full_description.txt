@@ -1,0 +1,4 @@
+<p>Inaba Yoke is the app for <a href="https://github.com/Alex4386/inaba">inaba</a>, which runs coding agents on your own computers and lets you follow them from anywhere.</p>
+<p>Sign in to your inaba server to see its hosts and their threads, and get a notification when an agent finishes, fails or needs your answer.</p>
+<p>This build gets notifications over its own connection to your server, with no Google services: a notification stays in the status bar while it is connected.</p>
+<p>You need your own inaba server.</p>

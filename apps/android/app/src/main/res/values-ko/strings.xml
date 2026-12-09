@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sign_in">로그인</string>
+    <string name="sign_in_explain">inaba 서버에 로그인합니다. 서버의 로그인 페이지가 브라우저에서 열립니다.</string>
+    <string name="sign_in_bad_server">inaba.example.com처럼 서버 주소를 입력하십시오.</string>
+    <string name="sign_in_no_code">로그인을 완료하지 못했습니다. 다시 시도하십시오.</string>
+    <string name="server">서버</string>
+    <string name="hosts">호스트</string>
+    <string name="no_hosts">아직 호스트가 없습니다. 서버 웹사이트에서 추가하십시오.</string>
+    <string name="online">온라인</string>
+    <string name="offline">오프라인</string>
+    <string name="threads">스레드</string>
+    <string name="no_threads">스레드 없음</string>
+    <string name="new_thread">새로운 스레드</string>
+    <string name="working">작업 중…</string>
+    <string name="needs_you">확인 필요</string>
+    <string name="back">뒤로</string>
+    <string name="settings">설정</string>
+    <string name="notifications">알림</string>
+    <string name="push_off">끔</string>
+    <string name="push_direct">서버에서 직접</string>
+    <string name="push_direct_detail">Yoke가 서버와 연결을 유지합니다. 연결 중에는 상태 표시줄에 알림이 표시됩니다.</string>
+    <string name="push_relay">Firebase 클라우드 메시징</string>
+    <string name="push_relay_detail">Google이 전달하며, 이 휴대전화만 읽을 수 있도록 암호화됩니다.</string>
+    <string name="relay_not_offered">이 서버는 앱으로 알림을 보내지 않습니다.</string>
+    <string name="battery_title">백그라운드 사용 허용</string>
+    <string name="battery_detail">배터리를 아끼기 위해 휴대전화가 백그라운드에서 Yoke의 연결을 끊을 수 있으며, 그러면 알림이 오지 않습니다.</string>
+    <string name="battery_prompt_title">알림을 계속 받으시겠습니까?</string>
+    <string name="battery_prompt">배터리를 아끼기 위해 휴대전화가 백그라운드에서 Yoke를 종료할 수 있으며, 그러면 알림이 오지 않습니다. Yoke가 백그라운드에서 실행되도록 허용하십시오.</string>
+    <string name="allow">허용</string>
+    <string name="not_now">나중에</string>
+    <string name="account">계정</string>
+    <string name="sign_out">로그아웃</string>
+    <string name="channel_attention">확인 필요</string>
+    <string name="channel_updates">업데이트</string>
+    <string name="channel_connection">연결</string>
+    <string name="channel_connection_description">알림을 받기 위해 Yoke가 서버와 연결되어 있는 동안 표시됩니다.</string>
+    <string name="connection_title">알림을 위해 연결됨</string>
+</resources>

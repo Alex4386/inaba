@@ -24,6 +24,7 @@ it was, and may be out of date. The code is always the truth.**
 
 - [docs/ai/conventions.md](docs/ai/conventions.md): how code is written here.
 - [docs/ai/conventions.apple.md](docs/ai/conventions.apple.md): on top of those, for the Apple apps.
+- [docs/ai/conventions.android.md](docs/ai/conventions.android.md): on top of those, for the Android app (a draft).
 - [docs/ai/commits.md](docs/ai/commits.md): one feature a commit, how to word it, and the checks before it.
 - [docs/ai/decisions.md](docs/ai/decisions.md): what was chosen on purpose, above all about safety, and why.
 - [docs/ai/architecture.md](docs/ai/architecture.md): the parts and where they live.

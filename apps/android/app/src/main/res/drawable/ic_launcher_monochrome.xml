@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- inaba's ears and head (web/public/favicon.svg), in the adaptive icon's middle 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="27" android:translateY="27" android:scaleX="2.25" android:scaleY="2.25">
+        <group android:rotation="-10" android:pivotX="8" android:pivotY="10">
+            <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
+                android:pathData="M5.2,10a2.8,7.5 0,1 0,5.6 0a2.8,7.5 0,1 0,-5.6 0" />
+        </group>
+        <group android:rotation="10" android:pivotX="16" android:pivotY="10">
+            <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
+                android:pathData="M13.2,10a2.8,7.5 0,1 0,5.6 0a2.8,7.5 0,1 0,-5.6 0" />
+        </group>
+        <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
+            android:pathData="M5,21.5a7,4.5 0,0 1,14 0" />
+    </group>
+</vector>

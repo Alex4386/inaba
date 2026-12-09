@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Inaba Yoke</string>
+    <string name="sign_in">Sign In</string>
+    <string name="sign_in_explain">Sign in to your inaba server. Its sign-in page opens in the browser.</string>
+    <string name="sign_in_bad_server">Enter the server’s address, such as inaba.example.com.</string>
+    <string name="sign_in_no_code">The sign-in didn’t finish. Try again.</string>
+    <string name="server">Server</string>
+    <string name="hosts">Hosts</string>
+    <string name="no_hosts">No hosts yet. Add one on the server’s website.</string>
+    <string name="online">Online</string>
+    <string name="offline">Offline</string>
+    <string name="threads">Threads</string>
+    <string name="no_threads">No threads</string>
+    <string name="new_thread">New Thread</string>
+    <string name="working">Working…</string>
+    <string name="needs_you">Needs you</string>
+    <string name="back">Back</string>
+    <string name="settings">Settings</string>
+    <string name="notifications">Notifications</string>
+    <string name="push_off">Off</string>
+    <string name="push_direct">From the server</string>
+    <string name="push_direct_detail">Yoke stays connected to the server. A notification stays in the status bar while it does.</string>
+    <string name="push_relay">Through Firebase Cloud Messaging</string>
+    <string name="push_relay_detail">Google delivers them, sealed so only this phone can read them.</string>
+    <string name="relay_not_offered">This server doesn’t send notifications to apps.</string>
+    <string name="battery_title">Allow background use</string>
+    <string name="battery_detail">This phone may close Yoke’s connection in the background to save battery, and notifications stop.</string>
+    <string name="battery_prompt_title">Keep notifications coming?</string>
+    <string name="battery_prompt">This phone may close Yoke in the background to save battery, and then notifications stop. Let Yoke run in the background.</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not Now</string>
+    <string name="account">Account</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="channel_attention">Needs you</string>
+    <string name="channel_updates">Updates</string>
+    <string name="channel_connection">Connection</string>
+    <string name="channel_connection_description">Shown while Yoke stays connected to the server for notifications.</string>
+    <string name="connection_title">Connected for notifications</string>
+</resources>

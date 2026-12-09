@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sign_in">サインイン</string>
+    <string name="sign_in_explain">inabaサーバにサインインします。サーバのサインインページがブラウザで開きます。</string>
+    <string name="sign_in_bad_server">inaba.example.comのようにサーバのアドレスを入力してください。</string>
+    <string name="sign_in_no_code">サインインを完了できませんでした。もう一度お試しください。</string>
+    <string name="server">サーバ</string>
+    <string name="hosts">ホスト</string>
+    <string name="no_hosts">ホストはまだありません。サーバのWebサイトで追加してください。</string>
+    <string name="online">オンライン</string>
+    <string name="offline">オフライン</string>
+    <string name="threads">スレッド</string>
+    <string name="no_threads">スレッドなし</string>
+    <string name="new_thread">新規スレッド</string>
+    <string name="working">作業中…</string>
+    <string name="needs_you">確認が必要</string>
+    <string name="back">戻る</string>
+    <string name="settings">設定</string>
+    <string name="notifications">通知</string>
+    <string name="push_off">オフ</string>
+    <string name="push_direct">サーバから直接</string>
+    <string name="push_direct_detail">Yokeがサーバとの接続を保ちます。接続中はステータスバーに通知が表示されます。</string>
+    <string name="push_relay">Firebase Cloud Messaging</string>
+    <string name="push_relay_detail">Googleが配信し、このスマートフォンだけが読めるよう暗号化されます。</string>
+    <string name="relay_not_offered">このサーバはアプリに通知を送信しません。</string>
+    <string name="battery_title">バックグラウンドでの使用を許可</string>
+    <string name="battery_detail">バッテリーを節約するため、スマートフォンがバックグラウンドでYokeの接続を切ることがあり、通知が届かなくなります。</string>
+    <string name="battery_prompt_title">通知を受け取り続けますか?</string>
+    <string name="battery_prompt">バッテリーを節約するため、スマートフォンがバックグラウンドでYokeを終了することがあり、通知が届かなくなります。Yokeのバックグラウンド実行を許可してください。</string>
+    <string name="allow">許可</string>
+    <string name="not_now">今はしない</string>
+    <string name="account">アカウント</string>
+    <string name="sign_out">サインアウト</string>
+    <string name="channel_attention">確認が必要</string>
+    <string name="channel_updates">アップデート</string>
+    <string name="channel_connection">接続</string>
+    <string name="channel_connection_description">通知を受け取るためにYokeがサーバに接続している間に表示されます。</string>
+    <string name="connection_title">通知のために接続中</string>
+</resources>

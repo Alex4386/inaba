@@ -1,0 +1,100 @@
+package me.alex4386.inaba.yoke
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** How notifications reach this device. */
+enum class PushMode {
+    /** None. */
+    OFF,
+
+    /** Over the app's own connection to the server (WatchNotifications), kept by a foreground service. */
+    DIRECT,
+
+    /** Through FCM and the push relay, sealed to this device's key: play builds only. */
+    RELAY,
+}
+
+/**
+ * What the app keeps: the server it signed in to and its API token, the token sealed with a key the
+ * Android Keystore holds, so the file alone does not give it away; and how notifications come.
+ */
+class Store(context: Context) {
+    private val prefs = context.getSharedPreferences("yoke", Context.MODE_PRIVATE)
+
+    var server: String?
+        get() = prefs.getString("server", null)
+        set(v) = prefs.edit().putString("server", v).apply()
+
+    var token: String?
+        get() = prefs.getString("token", null)?.let { runCatching { open(it) }.getOrNull() }
+        set(v) = prefs.edit().putString("token", v?.let(::seal)).apply()
+
+    /** The token's id, to end the sign-in on the server when signing out. */
+    var tokenId: String?
+        get() = prefs.getString("tokenId", null)
+        set(v) = prefs.edit().putString("tokenId", v).apply()
+
+    /** The sign-in under way: the PKCE verifier, kept while the browser has the person. */
+    var verifier: String?
+        get() = prefs.getString("verifier", null)
+        set(v) = prefs.edit().putString("verifier", v).apply()
+
+    /** The server the sign-in under way is for. */
+    var pendingServer: String?
+        get() = prefs.getString("pendingServer", null)
+        set(v) = prefs.edit().putString("pendingServer", v).apply()
+
+    var pushMode: PushMode
+        get() = runCatching { PushMode.valueOf(prefs.getString("pushMode", null)!!) }.getOrDefault(PushMode.OFF)
+        set(v) = prefs.edit().putString("pushMode", v.name).apply()
+
+    /** The server's id for this device in relay mode, to take it off when turned off or signing out. */
+    var relayDevice: String?
+        get() = prefs.getString("relayDevice", null)
+        set(v) = prefs.edit().putString("relayDevice", v).apply()
+
+    /** The battery prompt was answered Not Now: shown again only from Settings. */
+    var batteryAsked: Boolean
+        get() = prefs.getBoolean("batteryAsked", false)
+        set(v) = prefs.edit().putBoolean("batteryAsked", v).apply()
+
+    fun signOut() {
+        prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").apply()
+    }
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(KEY, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(
+                KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build(),
+            )
+        }.generateKey()
+    }
+
+    private fun seal(plain: String): String {
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.encodeToString(c.iv + c.doFinal(plain.toByteArray()), Base64.NO_WRAP)
+    }
+
+    private fun open(sealed: String): String {
+        val b = Base64.decode(sealed, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12)) }
+        return String(c.doFinal(b, 12, b.size - 12))
+    }
+
+    private companion object {
+        const val KEY = "yoke.store"
+    }
+}
