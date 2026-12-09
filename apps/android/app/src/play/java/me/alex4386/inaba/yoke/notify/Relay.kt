@@ -61,7 +61,7 @@ object Relay {
                     .setEndpoint(handle)
                     .setPublicKey(Base64.encodeToString(PushKey.publicKey(app.store), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
                     .setRelayUrl(BuildConfig.PUSH_RELAY)
-                    .setLabel(Inaba.device)
+                    .setLabel(Inaba.device(app))
                     .build(),
             ).getOrThrow()
             app.store.relayDevice = device.id
@@ -83,10 +83,13 @@ object Relay {
         }
     }
 
-    /** Off the server, so it sends this device nothing more. */
+    /** Off the server, so it sends this device nothing more, and FCM's token given up, so nothing is carried to it (Pusher.leaveServer). */
     suspend fun leave(app: YokeApp, inaba: Inaba? = app.inaba.value) {
-        val id = app.store.relayDevice ?: return
-        inaba?.notifications?.deleteDevice(Server.DeleteDeviceRequest.newBuilder().setId(id).build())
-        app.store.relayDevice = null
+        app.store.relayDevice?.let { id ->
+            inaba?.notifications?.deleteDevice(Server.DeleteDeviceRequest.newBuilder().setId(id).build())
+            app.store.relayDevice = null
+        }
+        // Only where FCM was ever set up: there is no token otherwise. A new one is made at the next registration.
+        if (FirebaseApp.getApps(app).isNotEmpty()) runCatching { FirebaseMessaging.getInstance().deleteToken() }
     }
 }

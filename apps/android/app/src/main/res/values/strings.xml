@@ -15,7 +15,7 @@
     <string name="server">Server</string>
     <string name="hosts">Hosts</string>
     <string name="no_hosts">No Hosts</string>
-    <string name="no_hosts_detail">Add a computer with the Inaba app, or inaba login in a terminal.</string>
+    <string name="no_hosts_detail">Add a computer with the Inaba app, or `inaba login` in a terminal.</string>
     <string name="add_host">Add Host</string>
     <string name="add_a_host">Add a Host</string>
     <string name="macos_and_linux">macOS and Linux</string>
@@ -683,7 +683,7 @@
     <string name="sign_in_no_account">This server has no account yet. Open the setup link in its log to create the first one.</string>
     <string name="sign_in_not_kept">The sign-in could not be saved on this device. Try again.</string>
     <string name="sign_in_ended">Your sign-in to %1$s ended. Sign in again.</string>
-    <string name="problem_needs_https">This server needs HTTPS.</string>
+    <string name="problem_needs_https">This server needs HTTPS. Plain http works only on your local network.</string>
     <string name="admin">Admin</string>
     <string name="profile">Profile</string>
     <string name="security">Security</string>
@@ -1174,4 +1174,9 @@
     <string name="search">Search</string>
     <string name="off">Off</string>
     <string name="host_gone">This host is no longer on the server.</string>
+    <string name="reply">Reply</string>
+    <string name="reply_not_sent">Reply Not Sent</string>
+    <string name="device_name">Inaba Yoke on %1$s, %2$s</string>
+    <string name="get_notifications_here">Get Notifications on This Device</string>
+    <string name="push_sealed_detail">Sealed on the server so only this device can read them; the relay and Google carry them unread.</string>
 </resources>

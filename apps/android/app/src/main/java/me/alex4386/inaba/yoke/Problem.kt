@@ -31,7 +31,7 @@ object Problem {
         // The network's failure under a Connect error, as urlError in the Swift finds URLSession's.
         val under = generateSequence((e as? ConnectException)?.exception ?: e) { it.cause }.take(8).firstOrNull { it is IOException }
         if (under is SSLHandshakeException || under is SSLPeerUnverifiedException) return Kind.UNTRUSTED
-        // The app's network security policy has no plain http, on any network; OkHttp refuses it before connecting.
+        // Plain http to a server outside the local network: the app's own clients refuse it before connecting (Inaba.localOnly).
         if (under is UnknownServiceException) return Kind.NEEDS_HTTPS
         if (under != null) return if (online) Kind.UNREACHABLE else Kind.OFFLINE
         return when ((e as? ConnectException)?.code) {

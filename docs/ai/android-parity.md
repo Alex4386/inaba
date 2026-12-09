@@ -10,8 +10,6 @@ Other Threads, thread glyphs and marks, state text, sort) in `ui/WorkspaceScreen
 
 ## Sign-in, hosts, app settings
 
-- [S, different] Each host row shows the host's own picture, or the icon it was given (server, laptop, desktop, cloud, board, storage), or else a mark for its operating system (Apple logo, PC, server rack), tinted/dotted green or grey by online state. Needs: Host.image / Host.icon / Host.os from ListHosts (already returned); an image loader for host.image with the bearer token (iOS RemoteImage); a name-to-Material-icon map for the six icon names plus the OS fallback; an online badge/dot.
-- [S, missing] Hosts are listed online first, then by name. Needs: A sort on (online, lowercase name) after ListHosts.
 
 Said wrong by the second reader:
 
@@ -20,23 +18,18 @@ Said wrong by the second reader:
 Missed by the first reader:
 
 - Tapping a host opens only a flat list of that host's threads on Android (ThreadsScreen); the Hosts list on iOS leads to the host's workspace, and a host removed from its settings drops the window off it and re-reads the list (RootView hostRemoved). Android has no way to remove or change a host at all, so the list never reacts to one.
-- After adding a host from an administrator's Hosts list in Settings (`ui/AdminHostsScreen.kt`, its +) iOS closes the sheet and stays on the list; Android opens the host just approved, as Add a Host does everywhere else, and leaves Settings for it.
-- Notifications are re-registered every time the app comes to the front (YokeApp .task on scenePhase: a server may have turned them on since, and handles expire); Android runs Push.apply only at app start, sign-in and when the mode is changed.
-- A thread's notification can be answered from the notification itself (Reply text action, Pusher.threadCategory / Pusher.reply), taking the seat if free and posting "Reply Not Sent" with the reason ("In use by another user.", "Couldn't take control; someone else has it.") otherwise. Android's Notifier.show adds no action; only the Live Update has Stop and Unpin.
-- Notifications default to Off with nothing prompting the person to turn them on: Android now asks the system's permission once, when the first thread is started or message sent (`rememberNotificationAsk`), as iOS does (Pusher.ask), but allowing it picks no way for them to come (Settings does).
 - Signing in and the account (`SignIn.kt`, `YokeApp.kt`, `ui/AccountScreens.kt`, `thread/Account.kt`) are in. Where they differ from the iPhone on purpose:
-  - Plain http is refused on every network by the app's network security config, so the line reads "This server needs HTTPS." without the iPhone's "works only on your local network".
   - There is no sign-in with a pasted token, so the profile's "The API token you signed in with stays" footer has no case here.
   - A token's secret is copied marked sensitive. A session or token row opens its menu on a tap as well as when held.
 - The rest of app Settings (`ui/YokeUI.kt` SettingsScreen, `ui/NotificationScreens.kt`, `thread/Account.kt`) is in: Devices, Channels, Muted, Language, About. Where it differs from the iPhone on purpose, or falls short:
-  - How this device gets notifications stays Android's three ways in Settings itself, not a switch on Devices. The FCM way is disabled with the server's reason when the server does not send to the apps.
-  - A phone on "From the server" is no device of the server's, so Devices has no row for it and says so.
-  - A new webhook's signing secret, and a new API token's, shows in a dialog that a tap beside it does not close but back does, as back closes any dialog on Android; the iPhone's sheet can only be left with Done.
+  - Devices has the iPhone's switch at its top (on picks FCM where the build and the server have it, else the app's own connection: `Push.best`); which of Android's three ways it is stays Settings' to choose. The FCM way is disabled with the server's reason when the server does not send to the apps.
+  - A phone on "From the server" is no device of the server's, so Devices has no row for it and says so, and it cannot be sent a test: that needs a server call that sends one down WatchNotifications.
+  - Plain http is let through by the network security config, which cannot tell networks apart, and refused by the app's own clients for a server outside the local network (`thread/LocalNetwork.kt`, `Inaba.localOnly`): a rule of the app's own, as iOS has it from the system (NSAllowsLocalNetworking). It takes 100.64/10 for local too.
+  - Notifications allowed at the system's prompt turn on by themselves once (`Push.allowed`), before Android 13 at the first thread started or message sent, as there is no prompt there.
   - This device removed in Devices stays on FCM in Settings and registers again when the app is next brought to the front; the iPhone's switch goes off.
   - The events a channel can hear (`thread/Account.kt` ChannelEvents) are a copy of `internal/rules/events.go`, held to it by `AccountTest`, until libinaba's JNI has `inaba_channel_events` (`cmd/libinaba/jni.go`, `Libinaba.kt`).
   - The app's own language row shows from Android 13, where the system has a page for it (`res/xml/locales_config.xml`); below, the app follows the phone's.
   - Third-Party Notices opens the repository's THIRD_PARTY_NOTICES.txt as the iPhone does. That file does not list the Android app's own libraries (Compose, connect-kotlin, OkHttp, protobuf-javalite, Firebase in play): they need adding to it, or a notices page in the app.
-  - A muted row with no name shows its id in the list's own type, not monospaced.
 - Direction reversed, for the record: Android has things iOS does not in this area (Sign In on Another Device with a code, the Off / From the server / FCM choice, battery and live-update permission rows). They are not gaps but must survive any rewrite toward parity.
 
 ## A host's workspace
@@ -113,13 +106,11 @@ Missed by the first reader:
 
 ## Host settings and admin
 
-- [S, different] Each host shows its own icon in lists: its uploaded picture (round, with a green/grey online dot), the icon it was given (server, laptop, desktop, cloud, board, storage), or else a mark for its OS (Apple logo for darwin, PC for windows, server rack otherwise). Needs: Host.image (data: URL decode to bitmap), Host.icon, Host.os already in ListHosts response; a HostIcon composable with the six-name-to-icon map and an online badge. No new RPC.
 - [S, partial] About's Connection row says Offline or "Going through the server" only: the Android app has no connection straight to a host (iOS Inaba.isDirect), so "Connected straight to the host" is never said. Needs: the direct transport, a feature of its own.
 - [S, partial] Settings lists show load failures with a retry, pull to refresh, and action failures in an alert, everywhere in host settings and admin. Needs: A shared loader for the new screens (YokeUI.kt's Loaded() went when the hosts list got its own; Unavailable and ProblemBanner are there to build it from); a snackbar or dialog for action errors.
 
 Said wrong by the second reader:
 
-- Entry 1 (each host shows its own icon in lists): Android ALREADY HAS this. /home/alex4386/git/inaba/apps/android/app/src/main/java/me/alex4386/inaba/yoke/ui/WorkspaceScreen.kt (untracked, another session's work in progress) has HostIcon(): the uploaded picture clipped round, else the given icon (server/laptop/desktop/cloud/board/storage) or an OS mark, with a green/grey online dot. What still differs is only the look: (a) the symbols are not iOS's: darwin shows Icons.Outlined.LaptopMac instead of an Apple logo, windows shows DesktopWindows instead of a PC mark, board shows Memory, storage shows Storage (iOS: cpu chip, external drive); (b) Android only decodes data: URLs, iOS RemoteImage also loads an http(s) picture address; (c) HostIcon is private to the hosts list and used nowhere else, because none of the other screens that show it on iOS (host settings header, admin lists) exist on Android.
 
 Missed by the first reader:
 
@@ -131,6 +122,6 @@ Missed by the first reader:
 - Usage's chart is drawn on a Canvas (`ui/HostUsageScreen.kt` DayChart): it names its first and last day and its agents' colours, but has no value axis or grid lines as Swift Charts draws; never tried on a device.
 - Providers: an environment variable's row is taken out by its own delete button, where the iPhone swipes it away; a provider's page and the new provider's form lose what was typed when the phone is turned; the registry's SVG icons are drawn by AndroidSVG in the text's colour; a provider id is checked by a copy of `internal/rules/provider.go`'s rule until libinaba's JNI has `provider_id_check`; never tried on a device.
 - Modules, MCP Servers and Instructions: Paste the Address, for a local sign-in, is a dialog over the server's editor, where the iPhone pushes a screen; the import's ticks are lost when the phone is turned; never tried on a device, above all coming back from the sign-in's Custom Tab.
-- Usage's Top Threads and an automation's Open Thread open their thread over the settings rather than in their place (iOS closes the settings, onOpenThread). Admin's Go to Workspace does leave Settings for the host; for someone else's host `HostWorkspace.refreshHost` finds it among every host.
+- Admin's Go to Workspace does leave Settings for the host; for someone else's host `HostWorkspace.refreshHost` finds it among every host.
 - Automations: the editor and an automation's runs are pages on the list's route, where the iPhone has a sheet and a pushed screen; "Every n min" is stepped by − and + buttons (their labels, "Fewer minutes" / "More minutes", are this app's own words, as iOS's Stepper has the system's); weekdays are named by the phone's locale, joined with commas; Once is picked on Material's date picker, then its time picker; an agent's option with many choices (models) is a menu, not New Thread's page; never tried on a device.
 - Administration (`ui/AdminScreens.kt`, `ui/AdminHostsScreen.kt`, `thread/Admin.kt`): Add Account is a page on Accounts' route, where the iPhone has a sheet; a member's or an account's place on a host is picked from the menu its row opens when tapped, which also has Remove Access and Go to Workspace; Remove Access on a host's member asks first, where the iPhone takes it away at the swipe; Overview's Hosts Online also opens Hosts; a host's page finds its host by listing them all every 5 s (the server has no call for one); the CPU chart is a Canvas with no axis; the password's least length is a copy of `internal/rules/password.go`'s until libinaba's JNI has `password_check`; never tried on a device.

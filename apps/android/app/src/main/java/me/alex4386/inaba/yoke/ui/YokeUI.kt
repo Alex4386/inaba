@@ -86,6 +86,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -150,6 +151,8 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
     }
     // Who it is, asked again each time the app comes to the front: a name, a picture, or a sign-in that ended meanwhile.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { app.scope.launch { app.refreshUser() } }
+    // Notifications allowed at the system's prompt, which the app comes back from, or in the system's settings since.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { app.scope.launch { Push.allowed(app) } }
     val nav = rememberNavController()
     // One per window, as iOS keeps one per scene: the driver seat is this window's.
     val clientId = rememberSaveable { UUID.randomUUID().toString() }
@@ -158,6 +161,8 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         nav.popBackStack("hosts", inclusive = false)
         nav.navigate("threads/${Uri.encode(host)}")
     }
+    // Added from an administrator's Hosts list in Settings, Add a Host closes and that list stays (SettingsView's AddHostView).
+    val addedHost = { host: String -> if (!nav.popBackStack("settings/admin/hosts", inclusive = false)) openHost(host) }
     // An address opened in the app, a notification's thread among them (RootView's onOpenURL).
     val opening by activity.opened.collectAsState()
     LaunchedEffect(opening) {
@@ -194,10 +199,10 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("addhost/manual") { ManualSetupScreen(signedIn.server, onBack = { nav.popBackStack() }, onCode = { nav.navigate("addhost/code") }) }
         // With a code or a token, from a link opened in the app; without, from Add a Host, to type one.
         composable("addhost/code?code={code}", arguments = listOf(navArgument("code") { type = NavType.StringType; defaultValue = "" })) { entry ->
-            ApproveMachineScreen(signedIn, entry.arguments?.getString("code").orEmpty(), onBack = { nav.popBackStack() }, onOpen = openHost)
+            ApproveMachineScreen(signedIn, entry.arguments?.getString("code").orEmpty(), onBack = { nav.popBackStack() }, onOpen = addedHost)
         }
         composable("addhost/invite?token={token}", arguments = listOf(navArgument("token") { type = NavType.StringType; defaultValue = "" })) { entry ->
-            AcceptInviteScreen(signedIn, entry.arguments?.getString("token").orEmpty(), onBack = { nav.popBackStack() }, onJoined = openHost)
+            AcceptInviteScreen(signedIn, entry.arguments?.getString("token").orEmpty(), onBack = { nav.popBackStack() }, onJoined = addedHost)
         }
         // A host's screens share its workspace, kept by the host's own screen under them, so each opens on what is
         // already read, and a thread of the list is there on the way back, with its marks.
@@ -312,7 +317,7 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     // Felt as well as read, as the iPhone's error feedback.
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(error) { if (error != null) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
-    Scaffold { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.sign_in)) }) }) { padding ->
         // Centred, and scrolling when the keyboard leaves it no room.
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
             Column(
@@ -475,9 +480,14 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
     var offered by remember { mutableStateOf<Boolean?>(null) }
     var serverVersion by remember { mutableStateOf("") }
     LaunchedEffect(inaba) {
-        launch { serverVersion = runCatching { inaba.auth.getConfig(Server.GetConfigRequest.getDefaultInstance()).getOrThrow().version }.getOrDefault("") }
+        serverVersion = runCatching { inaba.auth.getConfig(Server.GetConfigRequest.getDefaultInstance()).getOrThrow().version }.getOrDefault("")
+    }
+    // Asked each time the app comes to the front, as the server's operator may have turned them on since.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (Relay.available) {
-            offered = runCatching { inaba.notifications.getPushConfig(Server.GetPushConfigRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { it.relayEnabled && it.relayKey.isNotEmpty() }
+            scope.launch {
+                offered = runCatching { inaba.notifications.getPushConfig(Server.GetPushConfigRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { it.relayEnabled && it.relayKey.isNotEmpty() } ?: offered
+            }
         }
     }
     var agentLanguage by remember { mutableStateOf(app.store.agentLanguage) }
@@ -594,14 +604,7 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
             if (mode != PushMode.OFF && !allowed) {
                 item {
                     SegmentedListItem(
-                        onClick = {
-                            val settings = if (Build.VERSION.SDK_INT >= 26) {
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            } else {
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                            }
-                            runCatching { context.startActivity(settings) }
-                        },
+                        onClick = { Push.notificationSettings(context) },
                         shapes = ListItemDefaults.segmentedShapes(0, 1),
                         supportingContent = { Text(stringResource(R.string.notifications_denied)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
@@ -616,6 +619,8 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                         TextButton(onClick = { Push.apply(app) }) { Text(stringResource(R.string.try_again)) }
                     }
                 }
+            } else if (mode == PushMode.RELAY && allowed) {
+                item { Footer(stringResource(R.string.push_sealed_detail)) }
             }
             // Who else gets them, and what is kept quiet (DevicesView, ChannelsView, MutedView).
             item {
@@ -751,9 +756,11 @@ internal fun Header(text: String) {
 private fun BatteryPrompt(app: YokeApp) {
     val context = LocalContext.current
     var show by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        show = app.store.pushMode == PushMode.DIRECT && !app.store.batteryAsked && Push.batteryRestricted(context)
-    }
+    val check = { show = app.store.pushMode == PushMode.DIRECT && !app.store.batteryAsked && Push.batteryRestricted(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { check() }
+    // Turned on by allowing the system's prompt: the connection is chosen after the app is back in front.
+    val turnedOn by Push.turnedOn.collectAsState()
+    LaunchedEffect(turnedOn) { check() }
     if (!show) return
     AlertDialog(
         onDismissRequest = { show = false },

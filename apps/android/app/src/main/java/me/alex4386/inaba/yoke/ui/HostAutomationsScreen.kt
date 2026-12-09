@@ -211,7 +211,7 @@ internal fun HostAutomationsScreen(store: Store, inaba: Inaba, vm: HostWorkspace
     val viewed = viewing?.let { id -> automations?.find { it.id == id } }
     when {
         edited != null -> AutomationEditor(store, inaba, hostId, edited, threads, onBack = { editing = null }) { save(it) }
-        viewed != null -> AutomationRunsPage(viewed, onBack = { viewing = null }, onThread = to::thread)
+        viewed != null -> AutomationRunsPage(viewed, onBack = { viewing = null }, onThread = to::threadFromSettings)
         else -> Screen(
             stringResource(R.string.automations), onBack = to::back, background = MaterialTheme.colorScheme.surfaceContainer,
             actions = {
@@ -278,7 +278,7 @@ internal fun HostAutomationsScreen(store: Store, inaba: Inaba, vm: HostWorkspace
             dismissButton = if (r.threadId.isEmpty()) null else ({
                 TextButton(onClick = {
                     ran = null
-                    to.thread(r.threadId)
+                    to.threadFromSettings(r.threadId)
                 }) { Text(stringResource(R.string.open_thread)) }
             }),
         )

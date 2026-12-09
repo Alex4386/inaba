@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke
 
+import android.content.Context
 import android.os.Build
 import com.connectrpc.Code
 import com.connectrpc.Interceptor
@@ -34,10 +35,14 @@ import inaba.v1.TerminalServiceClient
 import inaba.v1.ThreadServiceClient
 import inaba.v1.UsageServiceClient
 import java.io.File
+import java.net.UnknownServiceException
+import java.text.DateFormat
+import java.util.Date
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import me.alex4386.inaba.yoke.thread.onLocalNetwork
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -52,6 +57,7 @@ class Inaba(
     onUnauthenticated: (() -> Unit)? = null,
 ) {
     private val http = OkHttpClient.Builder()
+        .addInterceptor(localOnly)
         .apply { if (token != null) addInterceptor { it.proceed(it.request().newBuilder().header("Authorization", "Bearer $token").build()) } }
         .build()
 
@@ -83,7 +89,7 @@ class Inaba(
     )
 
     /** For addresses that are not the server's: it carries no token. */
-    private val strangers by lazy { OkHttpClient() }
+    private val strangers by lazy { OkHttpClient.Builder().addInterceptor(localOnly).build() }
 
     private val root by lazy { client(server) }
     val auth by lazy { AuthServiceClient(root) }
@@ -160,7 +166,22 @@ class Inaba(
     fun hostTerminals(hostId: String) = HostTerminalServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
-        /** What the server lists this device as. */
-        val device: String get() = "Yoke on ${Build.MODEL}".take(64)
+        /**
+         * What the server lists this device as, under API Tokens and Devices: Android gives apps the model, not the name
+         * the person gave the phone, so the day it was made tells two of them apart (Session.device).
+         */
+        fun device(context: Context): String =
+            context.getString(R.string.device_name, Build.MODEL, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date())).take(64)
+
+        /**
+         * Plain http goes to the local network alone, as iOS lets it (NSAllowsLocalNetworking); anywhere else it is
+         * refused before connecting, with the exception the system's own policy would throw, which Problem says as
+         * "This server needs HTTPS".
+         */
+        private val localOnly = okhttp3.Interceptor { chain ->
+            val url = chain.request().url
+            if (!url.isHttps && !onLocalNetwork(url.host)) throw UnknownServiceException("plain http to ${url.host} is not allowed")
+            chain.proceed(chain.request())
+        }
     }
 }

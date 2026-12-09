@@ -70,6 +70,11 @@
             android:name=".notify.LiveUpdates$LiveUpdateReceiver"
             android:exported="false" />
 
+        <!-- A reply written into a thread's notification. -->
+        <receiver
+            android:name=".notify.Reply$ReplyReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".notify.BootReceiver"
             android:exported="false">

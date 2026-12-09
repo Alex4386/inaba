@@ -1,5 +1,11 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +82,21 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
 
     fun thread(t: Host.Thread) = thread(t.id)
     fun thread(id: String) = nav.navigate("thread/$hostId/$id")
+
+    /**
+     * A thread opened from host settings (Usage's top threads, an automation's run): the settings close and the thread
+     * shows over its host's list, which is put under it when the settings were reached from the list of hosts (onOpenThread).
+     */
+    fun threadFromSettings(id: String) {
+        val under = runCatching { nav.getBackStackEntry("threads/{host}") }.getOrNull()?.takeIf { it.arguments?.getString("host") == hostId }
+        if (under != null) {
+            nav.popBackStack("threads/{host}", inclusive = false)
+        } else {
+            nav.popBackStack("hosts", inclusive = false)
+            nav.navigate("threads/${Uri.encode(hostId)}")
+        }
+        thread(id)
+    }
 
     /** A thread just started or imported: it takes the place of the screen that made it. */
     fun started(t: Host.Thread) {
@@ -275,14 +296,33 @@ internal fun LazyListScope.filtered(filter: String, onFilter: (String) -> Unit, 
 @Composable
 internal fun Unavailable(
     icon: ImageVector, title: String, detail: String? = null, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    /** The detail where it is more than plain words, in place of detail. */
+    richDetail: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.size(48.dp), tint = tint)
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        val said = richDetail ?: detail?.let { { Text(it) } }
+        if (said != null) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(textAlign = TextAlign.Center)) { said() }
+            }
+        }
         action?.invoke()
     }
+}
+
+/** A sentence with what is between backticks in it set as code, as the iPhone's Markdown strings have a command to type. */
+@Composable
+internal fun CodeMarked(text: String) {
+    Text(
+        buildAnnotatedString {
+            text.split('`').forEachIndexed { i, part ->
+                if (i % 2 == 1) withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(part) } else append(part)
+            }
+        },
+    )
 }
 
 /**

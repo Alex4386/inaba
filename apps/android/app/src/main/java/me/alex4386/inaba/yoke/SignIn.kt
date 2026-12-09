@@ -64,7 +64,7 @@ object SignIn {
         check(server != null && verifier != null && code != null) { app.getString(R.string.sign_in_no_code) }
         app.store.verifier = null
         val made = Inaba(server, null).auth.exchangeAppCode(
-            Server.ExchangeAppCodeRequest.newBuilder().setCode(code).setVerifier(verifier).setName(Inaba.device).build(),
+            Server.ExchangeAppCodeRequest.newBuilder().setCode(code).setVerifier(verifier).setName(Inaba.device(app)).build(),
         ).getOrThrow()
         app.signedIn(server, made.secret, made.token.id)
     }
@@ -110,7 +110,7 @@ class DeviceSignIn(application: Application) : AndroidViewModel(application) {
         state.value = State.Starting
         job = viewModelScope.launch {
             val code = try {
-                Inaba(server, null).auth.startAppLogin(Server.StartAppLoginRequest.newBuilder().setName(Inaba.device).build()).getOrThrow()
+                Inaba(server, null).auth.startAppLogin(Server.StartAppLoginRequest.newBuilder().setName(Inaba.device(getApplication())).build()).getOrThrow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

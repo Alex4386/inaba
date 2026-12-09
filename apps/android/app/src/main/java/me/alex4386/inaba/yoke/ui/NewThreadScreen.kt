@@ -97,6 +97,7 @@ import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.YokeApp
+import me.alex4386.inaba.yoke.notify.Push
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.agentLanguageTag
 import me.alex4386.inaba.yoke.thread.HostWorkspace
@@ -334,15 +335,23 @@ internal fun OptionRow(o: Host.SessionOption, value: String, shapes: ListItemSha
 /**
  * Asks the system to allow notifications if this has not asked yet: called as a thread starts or a message is sent, when
  * "tell me when the agent needs me" means something, and a turn shows as a Live Update, a notification here (Pusher.ask).
+ * Allowed, they are on with nothing more to do (Push.allowed): YokeUI sees to it as the app comes back from the prompt,
+ * since the screen that asked may be gone by then; where the system has no prompt (before Android 13) or already
+ * allows them, at once.
  */
 @Composable
 internal fun rememberNotificationAsk(store: Store): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     return {
-        if (Build.VERSION.SDK_INT >= 33 && !store.notificationsAsked && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (!store.notificationsAsked) {
             store.notificationsAsked = true
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                val app = context.applicationContext as YokeApp
+                app.scope.launch { Push.allowed(app) }
+            }
         }
     }
 }

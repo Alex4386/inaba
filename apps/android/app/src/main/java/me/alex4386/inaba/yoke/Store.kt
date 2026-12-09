@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -95,6 +96,15 @@ class Store(context: Context) {
         }
         set(v) = prefs.edit().putString("deviceLoginServer", v?.first).putString("deviceLogin", v?.second?.let(::seal)).apply()
 
+    /** A way for notifications to come was chosen, Off among them: what allowing the system's prompt turns on by itself does not choose over it. */
+    var pushChosen: Boolean
+        get() = prefs.getBoolean("pushChosen", false)
+        set(v) = prefs.edit().putBoolean("pushChosen", v).apply()
+
+    /** The client a reply written into a notification is sent from, apart from any window's (Pusher.replyClient). */
+    val replyClient: String
+        get() = prefs.getString("replyClient", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("replyClient", it).apply() }
+
     /** The battery prompt was answered Not Now: shown again only from Settings. */
     var batteryAsked: Boolean
         get() = prefs.getBoolean("batteryAsked", false)
@@ -132,8 +142,9 @@ class Store(context: Context) {
         prefs.edit().apply { if (text.isEmpty()) remove("draft.$threadId") else putString("draft.$threadId", text) }.apply()
     }
 
+    /** With the sign-in goes this device's notification key: one still on its way for the account cannot be opened (Pusher.forget). */
     fun signOut() {
-        prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").apply()
+        prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").remove("pushKey").apply()
     }
 
     private fun key(): SecretKey {

@@ -40,8 +40,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as YokeApp
-        // This device taken off in Devices gets its notifications back when the app is opened again, as it was told.
-        if (away && app.store.pushMode == PushMode.RELAY && app.store.relayDevice == null) Push.apply(app)
+        // Registered again each time the app comes back to the front: the server may have turned notifications on since,
+        // the relay's handles expire, and this device taken off in Devices gets them back, as it was told (YokeApp.swift).
+        if (away) Push.apply(app)
         away = false
     }
 

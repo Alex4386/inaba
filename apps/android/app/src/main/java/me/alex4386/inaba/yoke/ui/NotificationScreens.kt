@@ -1,8 +1,15 @@
 package me.alex4386.inaba.yoke.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.icu.text.ListFormatter
 import android.os.Build
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -33,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +48,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -69,6 +80,7 @@ import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
+import me.alex4386.inaba.yoke.notify.Push
 import me.alex4386.inaba.yoke.thread.ChannelEvents
 import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.capped
@@ -99,10 +111,22 @@ internal fun ConfirmDialog(title: String, text: String, confirm: String, onDismi
 
 // Devices
 
-/** Every device of the account that gets notifications: browsers and apps, to test or remove (DevicesView.swift). */
+/**
+ * Every device of the account that gets notifications: browsers and apps, to test or remove, under whether this one
+ * gets them (DevicesView.swift). Which of Android's two ways they come by is Settings' to choose; turned on here, it is
+ * the one Push.best picks.
+ */
 @Composable
 internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var mode by remember { mutableStateOf(app.store.pushMode) }
+    val failure by Push.problem.collectAsState()
+    // Whether the system lets the app post any.
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = NotificationManagerCompat.from(context).areNotificationsEnabled() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+    var turning by remember { mutableStateOf(false) }
     var devices by remember { mutableStateOf<List<Server.PushDevice>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<Server.PushDevice?>(null) }
@@ -111,7 +135,7 @@ internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
     // The id the server gave this device, when its notifications come through FCM.
     var own by remember { mutableStateOf(app.store.relayDevice) }
     // Over its own connection it is no device of the server's, so the list has no row for it: said, not left to wonder at.
-    val direct = app.store.pushMode == PushMode.DIRECT
+    val direct = mode == PushMode.DIRECT
     val browser = stringResource(R.string.browser)
     val name = { d: Server.PushDevice -> d.label.ifEmpty { browser } }
     val load: suspend () -> Unit = {
@@ -142,10 +166,64 @@ internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
         }
         Unit
     }
+    val turn = { on: Boolean ->
+        if (!turning) {
+            turning = true
+            scope.launch {
+                try {
+                    Push.choose(app, if (on) Push.best(inaba) else PushMode.OFF)
+                    // The battery prompt, should it be the app's own connection.
+                    if (on) Push.turnedOn.value++
+                    mode = app.store.pushMode
+                    own = app.store.relayDevice
+                    if (on && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    load()
+                } finally {
+                    turning = false
+                }
+            }
+        }
+    }
+    // Registered since the list was read, as it is a moment after being turned on: its row is there to see.
+    val registrations by Push.registrations.collectAsState()
+    LaunchedEffect(registrations) {
+        if (devices != null) {
+            own = app.store.relayDevice
+            load()
+        }
+    }
     AccountList(
         stringResource(R.string.devices), onBack, devices, error, load,
+        top = {
+            item(key = "this device") {
+                ListItem(
+                    onClick = { turn(mode == PushMode.OFF) },
+                    enabled = !turning,
+                    trailingContent = { Switch(mode != PushMode.OFF, null, enabled = !turning) },
+                ) { Text(stringResource(R.string.get_notifications_here)) }
+            }
+            if (mode != PushMode.OFF) {
+                item(key = "this device's state") {
+                    when {
+                        // On, and the system shows none of it: where to turn them on.
+                        !allowed -> {
+                            TextButton(onClick = { Push.notificationSettings(context) }, Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.turn_on_in_settings)) }
+                            Footer(stringResource(R.string.notifications_denied))
+                        }
+                        mode == PushMode.RELAY && failure != null -> {
+                            TextButton(onClick = { Push.apply(app) }, Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.try_again)) }
+                            Footer(failure!!, MaterialTheme.colorScheme.error)
+                        }
+                        mode == PushMode.RELAY -> Footer(stringResource(R.string.push_sealed_detail))
+                        else -> Footer(stringResource(R.string.devices_direct_detail))
+                    }
+                }
+            }
+        },
         empty = {
-            Unavailable(Icons.Outlined.NotificationsOff, stringResource(R.string.no_devices), stringResource(if (direct) R.string.devices_direct_detail else R.string.no_devices_detail))
+            Unavailable(Icons.Outlined.NotificationsOff, stringResource(R.string.no_devices), stringResource(R.string.no_devices_detail))
         },
     ) { list ->
         items(list, key = { it.id }) { d ->
@@ -176,7 +254,6 @@ internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
                 trailing = if (d.id == own) ({ Text(stringResource(R.string.this_device)) }) else null,
             )
         }
-        if (direct) item { Footer(stringResource(R.string.devices_direct_detail)) }
     }
     removing?.let { d ->
         ConfirmDialog(
@@ -343,6 +420,8 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
                     RowAction(R.string.edit, Icons.Outlined.Edit) { editingId = c.id },
                     RowAction(R.string.delete, Icons.Outlined.Delete, danger = true) { removing = c },
                 ),
+                // Both from the end, as the iPhone's row has them (ChannelsView).
+                swipeFromEnd = true,
                 busy = busy == c.id,
                 leading = { Icon(ChannelKind.of(c).icon, null) },
                 // Its own stop for TalkBack, so named by its channel.
@@ -368,10 +447,10 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
         )
     }
     if (secret.isNotEmpty()) {
-        // Not dismissed by a tap beside it; back closes it, as it does any dialog.
+        // Left with Done alone, not by a tap beside it nor by back: it cannot be shown again.
         AlertDialog(
-            onDismissRequest = { secret = "" },
-            properties = DialogProperties(dismissOnClickOutside = false),
+            onDismissRequest = {},
+            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.signing_secret)) },
             text = { SecretShown(stringResource(R.string.signing_secret), secret, stringResource(R.string.signing_secret_detail)) },
             confirmButton = { TextButton(onClick = { secret = "" }) { Text(stringResource(R.string.done)) } },
@@ -548,6 +627,8 @@ internal fun MutedScreen(inaba: Inaba, onBack: () -> Unit) {
                         if (s.kind == project) Icon(Icons.Outlined.Folder, stringResource(R.string.project)) else Icon(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.thread))
                     },
                     trailing = { TextButton(onClick = { clear(s) }) { Text(stringResource(R.string.unmute)) } },
+                    // One whose name could not be read shows its id, in the type of one.
+                    titleFont = if (s.targetId in names) null else FontFamily.Monospace,
                 )
             }
         }

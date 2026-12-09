@@ -218,7 +218,7 @@ internal fun HostUsageScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                             { shapes ->
                                 val where = listOf(vm.agentName(t.provider), vm.project(t.projectId)?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
                                 SegmentedListItem(
-                                    onClick = { to.thread(t.threadId) }, shapes = shapes,
+                                    onClick = { to.threadFromSettings(t.threadId) }, shapes = shapes,
                                     supportingContent = if (where.isEmpty()) null else ({ Text(where) }),
                                     trailingContent = { Plain(amount(t.totals)) },
                                 ) { Text(t.title.ifEmpty { stringResource(R.string.untitled) }, maxLines = 2, overflow = TextOverflow.Ellipsis) }

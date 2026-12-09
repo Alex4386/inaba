@@ -1,5 +1,7 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.SolidColor
 import android.graphics.BitmapFactory
 import android.text.format.DateUtils
 import android.util.Base64
@@ -48,7 +50,6 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Laptop
-import androidx.compose.material.icons.outlined.LaptopMac
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Settings
@@ -195,7 +196,7 @@ internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings
                         }
                     }
                     list.isEmpty() -> item {
-                        Unavailable(Icons.Outlined.Dns, stringResource(R.string.no_hosts), stringResource(R.string.no_hosts_detail)) {
+                        Unavailable(Icons.Outlined.Dns, stringResource(R.string.no_hosts), richDetail = { CodeMarked(stringResource(R.string.no_hosts_detail)) }) {
                             Button(onClick = onAdd) { Text(stringResource(R.string.add_host)) }
                         }
                     }
@@ -248,22 +249,37 @@ private fun HostRow(host: Server.Host, onOpen: () -> Unit, onSettings: () -> Uni
 /** A host at a glance: its picture, the icon it was given, or a mark for the system it last connected from (HostIcon.swift). */
 @Composable
 internal fun HostIcon(host: Server.Host, size: Dp = 40.dp) {
+    val colors = MaterialTheme.colorScheme
     Box(Modifier.size(size)) {
         val picture = remember(host.image) { picture(host.image) }
         if (picture != null) {
             Image(picture, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+            // A picture cannot be tinted, so a dot says whether the host is online; the row says it in words under its name too.
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(12.dp).background(colors.surface, CircleShape).padding(2.dp)
+                    .background(if (host.online) Color(0xFF34A853) else colors.outline, CircleShape),
+            )
         } else {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(hostSymbol(host), null, Modifier.size(size * 0.55f), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            // The whole badge says it: the app's color while online, grey while not (InabaUI's Badge).
+            Box(Modifier.fillMaxSize().background(if (host.online) colors.primary else colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(hostSymbol(host), null, Modifier.size(size * 0.5f), tint = if (host.online) colors.onPrimary else colors.onSurfaceVariant)
             }
         }
-        // Whether it is online, in words in the row under its name too.
-        Box(
-            Modifier.align(Alignment.BottomEnd).size(12.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp)
-                .background(if (host.online) Color(0xFF34A853) else MaterialTheme.colorScheme.outline, CircleShape),
-        )
     }
 }
+
+/** A system's mark from its path in a 24 by 24 box. The paths are Simple Icons' (CC0), the ones the web UI draws (web/src/components/host-icon.tsx): a change to one is a change to the other. */
+private fun mark(name: String, path: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
+
+private val AppleMark by lazy {
+    mark(
+        "Apple",
+        "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701",
+    )
+}
+
+private val WindowsMark by lazy { mark("Windows", "M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801") }
 
 /** The icons a host can be given, by the name the server keeps, and what each is called (HostIcon.icons). */
 internal val HOST_ICONS: List<Triple<String, ImageVector, Int>> = listOf(
@@ -277,8 +293,10 @@ internal val HOST_ICONS: List<Triple<String, ImageVector, Int>> = listOf(
 
 /** The mark for the system a host last connected from (HostIcon.systemSymbol). */
 internal fun systemSymbol(os: String): ImageVector = when (os) {
-    "darwin" -> Icons.Outlined.LaptopMac
-    "windows", "" -> Icons.Outlined.DesktopWindows
+    "darwin" -> AppleMark
+    "windows" -> WindowsMark
+    // One that has not connected yet.
+    "" -> Icons.Outlined.DesktopWindows
     else -> Icons.Outlined.Dns
 }
 

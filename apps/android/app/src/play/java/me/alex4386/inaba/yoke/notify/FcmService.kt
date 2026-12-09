@@ -12,6 +12,8 @@ import org.json.JSONObject
 class FcmService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val sealed = message.data["s"] ?: return
+        // One still on its way for an account signed out of is not shown, should the server not have heard of the sign-out.
+        if ((application as YokeApp).inaba.value == null) return
         // internal/push.Message, sealed: title, body, url, tag, high; or with "a", a followed turn's state, with its host and thread.
         val m = runCatching { JSONObject(String(PushKey.open((application as YokeApp).store, Base64.decode(sealed, Base64.URL_SAFE or Base64.NO_PADDING)))) }.getOrNull() ?: return
         if (message.data["a"] != null) {

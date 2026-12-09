@@ -58,7 +58,7 @@ object Notifier {
     fun show(context: Context, title: String, body: String, tag: String, high: Boolean, thread: Pair<String, String>?) {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
-        val n = NotificationCompat.Builder(context, if (high) ATTENTION else UPDATES)
+        val b = NotificationCompat.Builder(context, if (high) ATTENTION else UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
@@ -67,9 +67,10 @@ object Notifier {
             .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(open(context, thread, tag.hashCode()))
-            .build()
+        // A thread's notification is answered by writing into it, as Messages' are (Pusher.threadCategory).
+        if (thread != null) b.addAction(Reply.action(context, thread.first, thread.second, tag))
         try {
-            nm.notify(tag, 0, n)
+            nm.notify(tag, 0, b.build())
         } catch (_: SecurityException) {
             // Permission taken away since the check.
         }

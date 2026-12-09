@@ -203,7 +203,10 @@ internal fun SignOutRow(app: YokeApp, shapes: ListItemShapes) {
 @Composable
 internal fun <T> AccountList(
     title: String, onBack: () -> Unit, list: List<T>?, error: String?, load: suspend () -> Unit,
-    actions: @Composable () -> Unit = {}, empty: @Composable () -> Unit, rows: LazyListScope.(List<T>) -> Unit,
+    actions: @Composable () -> Unit = {},
+    /** What stands above the rows, and above there being none. */
+    top: (LazyListScope.() -> Unit)? = null,
+    empty: @Composable () -> Unit, rows: LazyListScope.(List<T>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
@@ -224,8 +227,10 @@ internal fun <T> AccountList(
             LazyColumn(Modifier.fillMaxSize()) {
                 when {
                     list == null -> item { Box(Modifier.fillParentMaxSize()) { Unread(error) { scope.launch { load() } } } }
-                    list.isEmpty() -> item { empty() }
-                    else -> rows(list)
+                    else -> {
+                        top?.invoke(this)
+                        if (list.isEmpty()) item { empty() } else rows(list)
+                    }
                 }
             }
             if (list != null) error?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
@@ -236,7 +241,10 @@ internal fun <T> AccountList(
 /** One thing a row offers, in its menu and where it is swiped: one that takes the row away from the end, another from the start when swipe says so. */
 internal class RowAction(val label: Int, val icon: ImageVector, val danger: Boolean = false, val swipe: Boolean = danger, val run: () -> Unit)
 
-/** A row with its actions: tapped or held, a menu of them; swiped from the end, the ones that take it away, and from the start, the others it is swiped for. */
+/**
+ * A row with its actions: tapped or held, a menu of them; swiped from the end, the ones that take it away, and from the
+ * start, the others it is swiped for, or with swipeFromEnd all of them from the end, the one that takes it away outermost.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ActedRow(
@@ -244,13 +252,15 @@ internal fun ActedRow(
     leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
     /** What went wrong with it, under its detail. */
     failure: String? = null,
+    /** The title's type, for one that is an id and not a name. */
+    titleFont: FontFamily? = null,
+    swipeFromEnd: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    SwipeActions(
-        actions.filter { it.swipe && !it.danger }.map { SwipeAction(it.label, it.icon, colors.primary, colors.onPrimary, it.run) },
-        actions.filter { it.swipe && it.danger }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) },
-    ) {
+    val others = actions.filter { it.swipe && !it.danger }.map { SwipeAction(it.label, it.icon, colors.primary, colors.onPrimary, it.run) }
+    val removing = actions.filter { it.swipe && it.danger }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) }
+    SwipeActions(if (swipeFromEnd) emptyList() else others, if (swipeFromEnd) others + removing else removing) {
         Box {
             ListItem(
                 onClick = { menu = true },
@@ -265,7 +275,7 @@ internal fun ActedRow(
                     }
                 },
                 trailingContent = if (busy) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else trailing,
-            ) { Text(title) }
+            ) { Text(title, fontFamily = titleFont) }
             DropdownMenu(menu, { menu = false }) {
                 for (a in actions) {
                     val color = if (a.danger) colors.error else colors.onSurface
@@ -423,7 +433,7 @@ internal fun TokensScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
 
-/** Naming a new token, then its secret, shown this once: a tap beside it does not close that, though back does, as it does any dialog (NewTokenView). */
+/** Naming a new token, then its secret, shown this once: neither a tap beside it nor back closes that, only Done, as it cannot be shown again (NewTokenView). */
 @Composable
 private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -451,7 +461,7 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDone,
-        properties = DialogProperties(dismissOnClickOutside = secret.isEmpty()),
+        properties = DialogProperties(dismissOnBackPress = secret.isEmpty(), dismissOnClickOutside = secret.isEmpty()),
         title = { Text(stringResource(R.string.new_token)) },
         text = {
             if (secret.isEmpty()) {

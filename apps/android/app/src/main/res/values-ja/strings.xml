@@ -14,7 +14,7 @@
     <string name="server">サーバ</string>
     <string name="hosts">ホスト</string>
     <string name="no_hosts">ホストがありません</string>
-    <string name="no_hosts_detail">Inaba アプリでコンピュータを追加するか、ターミナルで inaba login を実行してください。</string>
+    <string name="no_hosts_detail">Inaba アプリでコンピュータを追加するか、ターミナルで `inaba login` を実行してください。</string>
     <string name="add_host">ホストを追加</string>
     <string name="add_a_host">ホストを追加</string>
     <string name="macos_and_linux">macOS および Linux</string>
@@ -670,7 +670,7 @@
     <string name="sign_in_no_account">このサーバにはまだアカウントがありません。サーバのログにあるセットアップリンクを開いて、最初のアカウントを作成してください。</string>
     <string name="sign_in_not_kept">サインイン情報をこのデバイスに保存できませんでした。もう一度お試しください。</string>
     <string name="sign_in_ended">%1$s からサインアウトされました。もう一度サインインしてください。</string>
-    <string name="problem_needs_https">このサーバにはHTTPSが必要です。</string>
+    <string name="problem_needs_https">このサーバにはHTTPSが必要です。httpはローカルネットワークでのみ使えます。</string>
     <string name="admin">管理者</string>
     <string name="profile">プロフィール</string>
     <string name="security">セキュリティ</string>
@@ -1159,4 +1159,9 @@
     <string name="search">検索</string>
     <string name="off">オフ</string>
     <string name="host_gone">このホストはもうサーバーにありません。</string>
+    <string name="reply">返信</string>
+    <string name="reply_not_sent">返信を送信できませんでした</string>
+    <string name="device_name">Inaba Yoke（%1$s、%2$s）</string>
+    <string name="get_notifications_here">このデバイスで通知を受け取る</string>
+    <string name="push_sealed_detail">サーバで暗号化され、このデバイスだけが読めます。リレーとGoogleは中身を読まずに届けます。</string>
 </resources>

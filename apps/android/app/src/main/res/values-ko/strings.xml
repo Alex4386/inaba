@@ -14,7 +14,7 @@
     <string name="server">서버</string>
     <string name="hosts">호스트</string>
     <string name="no_hosts">호스트 없음</string>
-    <string name="no_hosts_detail">Inaba 앱으로 컴퓨터를 추가하거나, 터미널에서 inaba login을 실행하세요.</string>
+    <string name="no_hosts_detail">Inaba 앱으로 컴퓨터를 추가하거나, 터미널에서 `inaba login`을 실행하세요.</string>
     <string name="add_host">호스트 추가</string>
     <string name="add_a_host">호스트 추가</string>
     <string name="macos_and_linux">macOS 및 Linux</string>
@@ -670,7 +670,7 @@
     <string name="sign_in_no_account">이 서버에는 아직 계정이 없습니다. 서버 로그에 있는 설정 링크를 열어 첫 계정을 만드세요.</string>
     <string name="sign_in_not_kept">로그인 정보를 이 기기에 저장하지 못했습니다. 다시 시도하세요.</string>
     <string name="sign_in_ended">%1$s 로그인이 해제되었습니다. 다시 로그인하세요.</string>
-    <string name="problem_needs_https">이 서버는 HTTPS가 필요합니다.</string>
+    <string name="problem_needs_https">이 서버는 HTTPS가 필요합니다. http는 로컬 네트워크에서만 쓸 수 있습니다.</string>
     <string name="admin">관리자</string>
     <string name="profile">프로필</string>
     <string name="security">보안</string>
@@ -1159,4 +1159,9 @@
     <string name="search">검색</string>
     <string name="off">끔</string>
     <string name="host_gone">이 호스트는 더 이상 서버에 없습니다.</string>
+    <string name="reply">답장</string>
+    <string name="reply_not_sent">답장을 보내지 못함</string>
+    <string name="device_name">Inaba Yoke (%1$s, %2$s)</string>
+    <string name="get_notifications_here">이 기기에서 알림 받기</string>
+    <string name="push_sealed_detail">서버에서 이 기기만 읽을 수 있게 암호화되어, 릴레이와 Google은 내용을 보지 못한 채 전달합니다.</string>
 </resources>
