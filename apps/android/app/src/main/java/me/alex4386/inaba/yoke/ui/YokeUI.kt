@@ -73,6 +73,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import me.alex4386.inaba.yoke.thread.HostWorkspace
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.navArgument
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -117,10 +121,26 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("hosts") {
             HostsScreen(signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") })
         }
-        composable("threads/{host}") { entry ->
+        // A host's screens share its workspace, kept by the host's own screen under them, so each opens on what is
+        // already read, and a thread of the list is there on the way back, with its marks.
+        fun host(route: String, optional: String? = null, screen: @Composable (hostId: String, vm: HostWorkspace, to: HostRoutes, entry: NavBackStackEntry) -> Unit) = composable(
+            route + (optional?.let { "?$it={$it}" } ?: ""),
+            // Declared as one that can be left out, or the route without it leads nowhere.
+            arguments = listOfNotNull(optional?.let { navArgument(it) { type = NavType.StringType; nullable = true } }),
+        ) { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
-            WorkspaceScreen(signedIn, app.store, hostId, clientId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
+            val owner = remember(entry) { runCatching { nav.getBackStackEntry("threads/{host}") }.getOrDefault(entry) }
+            screen(hostId, viewModel(owner) { HostWorkspace(signedIn, hostId, clientId) }, remember(hostId) { HostRoutes(nav, hostId) }, entry)
         }
+        host("threads/{host}") { _, vm, to, _ -> WorkspaceScreen(signedIn, app.store, vm, to) }
+        host("projects/{host}") { _, vm, to, _ -> ProjectsScreen(vm, to) }
+        host("projects/{host}/{project}") { _, vm, to, entry -> ProjectThreadsScreen(signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
+        // TODO(android-parity): the next four are not built; each is a line of docs/ai/android-parity.md.
+        // New Thread: its project, when one was picked, is the "project" argument.
+        host("new/{host}", optional = "project") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.new_thread), to::back) }
+        host("projectsettings/{host}/{project}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.project_settings_ellipsis).trimEnd('…'), to::back) }
+        host("addproject/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.add_project), to::back) }
+        host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
         composable("thread/{host}/{thread}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
             val threadId = entry.arguments?.getString("thread") ?: return@composable

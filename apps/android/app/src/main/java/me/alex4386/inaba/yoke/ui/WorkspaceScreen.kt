@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,10 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Help
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -73,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
@@ -83,7 +88,6 @@ import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.thread.HostWorkspace
-import me.alex4386.inaba.yoke.thread.Muted
 import me.alex4386.inaba.yoke.thread.ProjectSort
 import me.alex4386.inaba.yoke.thread.ThreadState
 import me.alex4386.inaba.yoke.thread.Workspace
@@ -164,7 +168,7 @@ private fun hostSymbol(host: Server.Host): ImageVector = when (host.icon) {
 }
 
 /** The picture a base64 data: URL holds (a host's, a project's); null for anything else. */
-private fun picture(url: String): ImageBitmap? {
+internal fun picture(url: String): ImageBitmap? {
     if (!url.startsWith("data:")) return null
     val comma = url.indexOf(',')
     if (comma < 0 || !url.substring(0, comma).endsWith(";base64")) return null
@@ -178,15 +182,77 @@ private fun picture(url: String): ImageBitmap? {
  * A host's projects, each with its threads, then the threads outside any project: read again every few seconds while it
  * is on screen (ThreadsList.swift). A project is open while a thread of its works or asks, unless opened or folded by hand.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WorkspaceScreen(inaba: Inaba, store: Store, hostId: String, clientId: String, onBack: () -> Unit, onThread: (Host.Thread) -> Unit) {
-    // Kept while a thread of the list is open over it, so the list is there on the way back, with its marks.
-    val vm = viewModel { HostWorkspace(inaba, hostId, clientId) }
-    var refreshing by remember { mutableStateOf(false) }
-    var tries by remember { mutableIntStateOf(0) }
+internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: HostRoutes) {
     var sort by remember { mutableStateOf(store.projectSort) }
     val toggled = remember { mutableStateMapOf<String, Boolean>() }
+    val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
+    val mayManage = vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)
+    // Marked read as it opens, as on iOS: the conversation marks what comes while it is open.
+    val open = { t: Host.Thread ->
+        vm.markSeen(t)
+        to.thread(t)
+    }
+    val row = @Composable { t: Host.Thread ->
+        ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null)
+    }
+    Screen(
+        vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
+        onBack = to::back,
+        actions = {
+            // Not while the projects are still being read, which New Thread does for itself.
+            IconButton(onClick = { to.newThread(null) }, enabled = projects == null || vm.canStart) { Icon(Icons.Outlined.AddComment, stringResource(R.string.new_thread)) }
+            Box { HostMenu(vm, sort, { sort = it; store.projectSort = it }, to) }
+        },
+    ) { padding ->
+        LiveBox(vm, Modifier.padding(padding)) {
+            if ((threads == null || projects == null) && problem == null) {
+                LoadingIndicator(Modifier.align(Alignment.Center))
+                return@LiveBox
+            }
+            val workspace = remember(threads, projects, sort) { if (threads != null && projects != null) Workspace.of(projects, threads, sort) else null }
+            LazyColumn(Modifier.fillMaxSize()) {
+                problem?.let { item { Text(it, Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.error) } }
+                if (workspace == null) return@LazyColumn
+                if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
+                    item { Text(stringResource(R.string.no_threads), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
+                }
+                for ((project, list) in workspace.projects) {
+                    val unfolded = toggled[project.id] ?: list.any { it.isWorking || it.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
+                    item(key = "project:${project.id}") {
+                        ProjectHeader(inaba, vm, project, working = list.any { it.isWorking }, open = unfolded, to) { toggled[project.id] = !unfolded }
+                    }
+                    if (!unfolded) continue
+                    if (list.isEmpty()) {
+                        item(key = "empty:${project.id}") {
+                            Text(
+                                stringResource(R.string.no_threads_yet), Modifier.padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    items(list, key = { "thread:${it.id}" }) { row(it) }
+                }
+                if (workspace.other.isNotEmpty()) {
+                    item(key = "other") { Header(stringResource(R.string.other_threads)) }
+                    items(workspace.other, key = { "thread:${it.id}" }) { row(it) }
+                }
+            }
+        }
+    }
+    WorkspaceDialogs(vm)
+}
+
+/**
+ * Reads a host's lists every few seconds while its screen is up, and at once when pulled; says the screen is up so that
+ * others see who is on the host, and reads the account's marks and snoozes each time it comes back (ThreadsList.swift's live).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LiveBox(vm: HostWorkspace, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    var refreshing by remember { mutableStateOf(false) }
+    var tries by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current
     LaunchedEffect(vm, tries) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -205,85 +271,70 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, hostId: String, clientI
             }
         }
     }
-    val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
-    // Marked read as it opens, as on iOS: the conversation marks what comes while it is open.
-    val open = { t: Host.Thread ->
-        vm.markSeen(t)
-        onThread(t)
-    }
-    Screen(
-        vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
-        onBack = onBack,
-        actions = { SortMenu(sort) { sort = it; store.projectSort = it } },
-    ) { padding ->
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            if ((threads == null || projects == null) && problem == null) {
-                LoadingIndicator(Modifier.align(Alignment.Center))
-                return@PullToRefreshBox
-            }
-            val workspace = remember(threads, projects, sort) { if (threads != null && projects != null) Workspace.of(projects, threads, sort) else null }
-            LazyColumn(Modifier.fillMaxSize()) {
-                problem?.let { item { Text(it, Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.error) } }
-                if (workspace == null) return@LazyColumn
-                if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
-                    item { Text(stringResource(R.string.no_threads), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
-                }
-                for ((project, list) in workspace.projects) {
-                    val unfolded = toggled[project.id] ?: list.any { it.isWorking || it.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
-                    item(key = "project:${project.id}") {
-                        ProjectHeader(
-                            inaba, project, working = list.any { it.isWorking }, open = unfolded, muted = vm.snoozes.project(project.id),
-                            // Those in the project and on no thread of it: a thread's own row has the others.
-                            people = vm.people.filter { it.projectId == project.id && it.threadId.isEmpty() },
-                        ) { toggled[project.id] = !unfolded }
-                    }
-                    if (!unfolded) continue
-                    if (list.isEmpty()) {
-                        item(key = "empty:${project.id}") {
-                            Text(
-                                stringResource(R.string.no_threads_yet), Modifier.padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(list, key = { "thread:${it.id}" }) { ThreadRow(inaba, vm, it, open) }
-                }
-                if (workspace.other.isNotEmpty()) {
-                    item(key = "other") { Header(stringResource(R.string.other_threads)) }
-                    items(workspace.other, key = { "thread:${it.id}" }) { ThreadRow(inaba, vm, it, open) }
-                }
-            }
-        }
-    }
-    WorkspaceDialogs(vm)
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = modifier.fillMaxSize(), content = content)
 }
 
-/** How the projects are ordered, kept for every host (SortProjectsPicker). */
+/**
+ * The host's More menu: how its projects are ordered (kept for every host), adding a project for those who may, all its
+ * projects, and its settings for those who may change them (ThreadsList.swift's toolbar, SortProjectsPicker).
+ */
 @Composable
-private fun SortMenu(sort: ProjectSort, onSort: (ProjectSort) -> Unit) {
+private fun HostMenu(vm: HostWorkspace, sort: ProjectSort, onSort: (ProjectSort) -> Unit, to: HostRoutes) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, stringResource(R.string.sort_by)) }
+    var sorting by remember(open) { mutableStateOf(false) }
+    val then = { action: () -> Unit -> { open = false; action() } }
+    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        for ((by, label) in listOf(ProjectSort.RECENT to R.string.sort_recent, ProjectSort.NAME to R.string.sort_name, ProjectSort.CREATED to R.string.sort_created)) {
-            DropdownMenuItem(
-                text = { Text(stringResource(label)) },
-                onClick = { open = false; onSort(by) },
-                trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, null) },
-            )
+        if (sorting) {
+            Back(stringResource(R.string.sort_projects)) { sorting = false }
+            for ((by, label) in listOf(ProjectSort.RECENT to R.string.sort_recent, ProjectSort.NAME to R.string.sort_name, ProjectSort.CREATED to R.string.sort_created)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = then { onSort(by) },
+                    trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, null) },
+                )
+            }
+            return@DropdownMenu
+        }
+        Item(stringResource(R.string.sort_projects), Icons.AutoMirrored.Outlined.Sort, more = true) { sorting = true }
+        if (vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) {
+            Item(stringResource(R.string.add_project_ellipsis), Icons.Outlined.CreateNewFolder, onClick = then(to::addProject))
+        }
+        Item(stringResource(R.string.all_projects), Icons.Outlined.Folder, onClick = then { to.projects() })
+        // Here, on the host's own screen, and not only in the hosts list, where few look.
+        if (vm.may(Server.Permission.PERMISSION_HOST_SETTINGS)) {
+            HorizontalDivider()
+            Item(stringResource(R.string.host_settings), Icons.Outlined.Settings, onClick = then(to::hostSettings))
         }
     }
 }
 
-/** A project's heading over its threads: its picture, name and marks; tapped, it folds or opens (ProjectHeader). */
+/**
+ * A project's heading over its threads: its picture, name and marks, and who is in it on no thread of its; tapped, it
+ * folds or opens; its More button, or holding it, gives its menu (ProjectHeader, projectMenu).
+ */
 @Composable
-private fun ProjectHeader(inaba: Inaba, project: Host.Project, working: Boolean, open: Boolean, muted: Muted?, people: List<Server.Presence>, onToggle: () -> Unit) {
+private fun ProjectHeader(inaba: Inaba, workspace: HostWorkspace, project: Host.Project, working: Boolean, open: Boolean, to: HostRoutes, onToggle: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val muted = workspace.snoozes.project(project.id)
+    val workingLabel = stringResource(R.string.working)
     ListItem(
         onClick = onToggle,
+        onLongClick = { menu = true },
+        onLongClickLabel = stringResource(R.string.more),
         leadingContent = { ProjectIcon(project, 40.dp) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PeopleStack(inaba, people)
-                if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                // Those in the project and on no thread of it: a thread's own row has the others.
+                PeopleStack(inaba, workspace.people.filter { it.projectId == project.id && it.threadId.isEmpty() })
+                if (working) CircularProgressIndicator(Modifier.size(16.dp).semantics { contentDescription = workingLabel }, strokeWidth = 2.dp)
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
+                    ProjectMenu(
+                        workspace, project, menu, { menu = false }, onNewThread = { to.newThread(project.id) },
+                        onThreads = { to.projects(project.id) }, onSettings = { to.projectSettings(project.id) },
+                    )
+                }
                 Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
             }
         },
@@ -298,7 +349,7 @@ private fun ProjectHeader(inaba: Inaba, project: Host.Project, working: Boolean,
 
 /** A project's picture, or its initial on its own colour, as the web UI and iOS draw it (ProjectIcon). */
 @Composable
-private fun ProjectIcon(project: Host.Project, size: Dp) {
+internal fun ProjectIcon(project: Host.Project, size: Dp) {
     val shape = RoundedCornerShape(size / 4)
     val picture = remember(project.icon) { picture(project.icon) }
     if (picture != null) {
@@ -311,7 +362,7 @@ private fun ProjectIcon(project: Host.Project, size: Dp) {
 }
 
 @Composable
-private fun Pin() {
+internal fun Pin() {
     Icon(Icons.Filled.PushPin, stringResource(R.string.pinned), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -320,12 +371,15 @@ private fun Pin() {
  * moved, then what it is doing in words and its agent (ThreadRow). Swiped or held, what can be done to it (ThreadActions).
  */
 @Composable
-private fun ThreadRow(inaba: Inaba, workspace: HostWorkspace, thread: Host.Thread, onThread: (Host.Thread) -> Unit) {
+internal fun ThreadRow(
+    inaba: Inaba, workspace: HostWorkspace, thread: Host.Thread, onThread: (Host.Thread) -> Unit,
+    onNewThread: ((String) -> Unit)? = null, onProjectSettings: ((Host.Project) -> Unit)? = null,
+) {
     val unread = thread.isUnread(workspace.marks)
     val muted = workspace.snoozes.thread(thread.id)
     val agent = workspace.agentName(thread.provider)
     val unreadLabel = stringResource(R.string.unread)
-    ThreadActions(workspace, thread, onOpen = onThread) { onMenu ->
+    ThreadActions(workspace, thread, onOpen = onThread, onNewThread = onNewThread, onProjectSettings = onProjectSettings) { onMenu ->
         ListItem(
             onClick = { onThread(thread) },
             onLongClick = onMenu,

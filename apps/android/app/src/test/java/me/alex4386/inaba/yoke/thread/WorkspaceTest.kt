@@ -38,6 +38,21 @@ class WorkspaceTest {
     }
 
     @Test
+    fun allProjectsAreByNameWithThePutAwayAndFiltered() {
+        assertEquals(listOf("pin", "a", "b", "gone"), allProjects(projects, " ").map { it.id })
+        assertEquals(listOf("gone"), allProjects(projects, "GO").map { it.id })
+        val folder = projects + Host.Project.newBuilder().setId("z").setName("z").setCwd("/srv/Gopher").build()
+        assertEquals(listOf("gone", "z"), allProjects(folder, "go").map { it.id })
+    }
+
+    @Test
+    fun aProjectsThreadsAreAllOfThemPinnedFirstThenTheLatest() {
+        assertEquals(listOf("t2", "t4", "t3", "t1"), projectThreads(threads, "b", "").map { it.id })
+        val titled = threads + thread("t8", "b", 5).toBuilder().setTitle("Fix the Build").build()
+        assertEquals(listOf("t8"), projectThreads(titled, "b", "build ").map { it.id })
+    }
+
+    @Test
     fun aMachineIsNamedAsAPersonWould() {
         assertEquals("macOS · Apple silicon", platformName("darwin", "arm64"))
         assertEquals("Linux · x86-64", platformName("linux", "amd64"))

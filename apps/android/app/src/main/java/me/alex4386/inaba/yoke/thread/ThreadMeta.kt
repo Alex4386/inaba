@@ -88,6 +88,24 @@ fun sortProjects(projects: List<Host.Project>, threads: List<Host.Thread>, by: P
     }
 }
 
+/**
+ * Every project of a host, put away or not, by name with the pinned first; with a filter, those whose name or folder
+ * says it (ProjectsView.swift's projects).
+ */
+fun allProjects(projects: List<Host.Project>, filter: String): List<Host.Project> {
+    val q = filter.trim()
+    return sortProjects(projects, emptyList(), ProjectSort.NAME).filter { q.isEmpty() || it.name.contains(q, true) || it.cwd.contains(q, true) }
+}
+
+/**
+ * One project's threads, archived ones too, pinned first then the latest; with a filter, those whose title says it
+ * (ProjectThreadsView's threads).
+ */
+fun projectThreads(threads: List<Host.Thread>, projectId: String, filter: String): List<Host.Thread> {
+    val q = filter.trim()
+    return pinnedFirst(newest(threads.filter { it.projectId == projectId && (q.isEmpty() || it.title.contains(q, true)) }))
+}
+
 /** A host's list: each project that is not put away with its threads, then the threads in no project it has. */
 data class Workspace(val projects: List<Pair<Host.Project, List<Host.Thread>>>, val other: List<Host.Thread>) {
     companion object {

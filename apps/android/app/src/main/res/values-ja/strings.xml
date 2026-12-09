@@ -21,7 +21,27 @@
     <string name="no_threads">スレッドなし</string>
     <string name="other_threads">その他のスレッド</string>
     <string name="no_threads_yet">まだスレッドがありません</string>
-    <string name="sort_by">並べ替え</string>
+    <string name="sort_projects">プロジェクトを並べ替え</string>
+    <string name="add_project">プロジェクトを追加</string>
+    <string name="add_project_ellipsis">プロジェクトを追加…</string>
+    <string name="all_projects">すべてのプロジェクト</string>
+    <string name="all_threads">すべてのスレッド</string>
+    <string name="host_settings">ホスト設定</string>
+    <string name="projects">プロジェクト</string>
+    <string name="filter_projects">プロジェクトを絞り込む</string>
+    <string name="filter_threads">スレッドを絞り込む</string>
+    <string name="no_projects">プロジェクトがありません</string>
+    <string name="no_threads_title">スレッドがありません</string>
+    <string name="no_results">“%1$s”の検索結果はありません</string>
+    <string name="clear">消去</string>
+    <string name="archive_project">プロジェクトをアーカイブ</string>
+    <string name="unarchive_project">プロジェクトのアーカイブを解除</string>
+    <string name="remove">削除</string>
+    <string name="remove_project">プロジェクトを削除</string>
+    <string name="remove_project_ellipsis">プロジェクトを削除…</string>
+    <string name="remove_title">%1$sを削除しますか？</string>
+    <string name="remove_message">フォルダとファイルには触れません。その中で実行中のスレッドは実行を続け、「その他のスレッド」に移動します。</string>
+    <string name="not_built_yet">この機能はまだAndroidアプリにありません。サーバーのWebサイトでご利用ください。</string>
     <string name="sort_recent">新しい順</string>
     <string name="sort_name">名前</string>
     <string name="sort_created">追加日</string>
@@ -167,6 +187,9 @@
     <string name="worked_for">%1$s作業しました</string>
     <plurals name="state_background">
         <item quantity="other">バックグラウンドタスク%d件を実行中…</item>
+    </plurals>
+    <plurals name="threads_count">
+        <item quantity="other">%d件のスレッド</item>
     </plurals>
     <plurals name="steps">
         <item quantity="other">%dステップ</item>

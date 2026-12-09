@@ -22,7 +22,27 @@
     <string name="no_threads">No threads</string>
     <string name="other_threads">Other Threads</string>
     <string name="no_threads_yet">No threads yet</string>
-    <string name="sort_by">Sort By</string>
+    <string name="sort_projects">Sort Projects</string>
+    <string name="add_project">Add Project</string>
+    <string name="add_project_ellipsis">Add Project…</string>
+    <string name="all_projects">All Projects</string>
+    <string name="all_threads">All Threads</string>
+    <string name="host_settings">Host Settings</string>
+    <string name="projects">Projects</string>
+    <string name="filter_projects">Filter Projects</string>
+    <string name="filter_threads">Filter Threads</string>
+    <string name="no_projects">No Projects</string>
+    <string name="no_threads_title">No Threads</string>
+    <string name="no_results">No Results for “%1$s”</string>
+    <string name="clear">Clear</string>
+    <string name="archive_project">Archive Project</string>
+    <string name="unarchive_project">Unarchive Project</string>
+    <string name="remove">Remove</string>
+    <string name="remove_project">Remove Project</string>
+    <string name="remove_project_ellipsis">Remove Project…</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_message">The folder and its files are not touched. Threads running in it keep running and move to Other Threads.</string>
+    <string name="not_built_yet">This isn’t in the Android app yet. Use the server’s website for it.</string>
     <string name="sort_recent">Most Recent</string>
     <string name="sort_name">Name</string>
     <string name="sort_created">Date Added</string>
@@ -169,6 +189,10 @@
     <plurals name="state_background">
         <item quantity="one">%d background task running…</item>
         <item quantity="other">%d background tasks running…</item>
+    </plurals>
+    <plurals name="threads_count">
+        <item quantity="one">%d thread</item>
+        <item quantity="other">%d threads</item>
     </plurals>
     <plurals name="steps">
         <item quantity="one">%d step</item>

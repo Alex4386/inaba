@@ -105,6 +105,7 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     // What the list's dialogs are about.
     var renaming by mutableStateOf<Host.Thread?>(null)
     var ending by mutableStateOf<Host.Thread?>(null)
+    var removing by mutableStateOf<Host.Project?>(null)
     var forking by mutableStateOf(false)
         private set
 
@@ -116,6 +117,12 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
     private val keptUnread = mutableSetOf<String>()
 
     fun project(id: String) = projects?.find { it.id == id }
+
+    /** A thread can be started: there is a project, not archived, to start it in. */
+    val canStart: Boolean get() = projects?.any { !it.archived } == true
+
+    /** Whether the account may do this on the host; not until the host is read. */
+    fun may(p: Server.Permission) = host?.may(p) == true
     fun agentName(provider: String) = providers.find { it.id == provider }?.displayName?.ifEmpty { null } ?: provider
 
     // Reading
@@ -231,6 +238,34 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         if (t.activitySeq <= 0) return
         keptUnread += t.id
         marks = m + (t.id to t.activitySeq - 1)
+    }
+
+    // Projects
+
+    fun setPinned(p: Host.Project, on: Boolean) = act {
+        repatch(p.id) { setPinned(on) }
+        update(p) { setPinned(on) }
+    }
+
+    fun setArchived(p: Host.Project, on: Boolean) = act {
+        repatch(p.id) { setArchived(on) }
+        update(p) { setArchived(on) }
+    }
+
+    /** Takes the project off the host; its folder stays, and its threads go on under Other Threads. */
+    fun remove(p: Host.Project) = act {
+        reads++
+        projects = projects?.filterNot { it.id == p.id }
+        inaba.projects(hostId).deleteProject(Host.DeleteProjectRequest.newBuilder().setProjectId(p.id).build()).getOrThrow()
+    }
+
+    private suspend fun update(p: Host.Project, change: Host.UpdateProjectRequest.Builder.() -> Unit) {
+        inaba.projects(hostId).updateProject(Host.UpdateProjectRequest.newBuilder().setProjectId(p.id).apply(change).build()).getOrThrow()
+    }
+
+    private fun repatch(id: String, change: Host.Project.Builder.() -> Unit) {
+        reads++
+        projects = projects?.map { if (it.id != id) it else it.toBuilder().apply(change).build() }
     }
 
     // Snoozes

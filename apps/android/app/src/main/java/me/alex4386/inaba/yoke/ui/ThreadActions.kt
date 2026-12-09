@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Archive
@@ -81,11 +82,12 @@ import me.alex4386.inaba.yoke.thread.isUnread
 import me.alex4386.inaba.yoke.thread.isWorking
 
 // What can be done to a thread from a list, the same wherever it is listed: swiping, and its long-press menu.
-// Inaba Yoke's Workspace/Actions.swift (ThreadActions, ThreadMenu, SnoozeMenu, ThreadDialogs, WorkspaceDialogs).
+// And a project's menu. Inaba Yoke's Workspace/Actions.swift (ThreadActions, ThreadMenu, SnoozeMenu, ProjectMenu,
+// ThreadDialogs, WorkspaceDialogs).
 
 private enum class Swiped { Closed, Leading, Trailing }
 
-private class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
+internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
 private enum class MenuPage { Main, Mute, Project, Copy }
@@ -145,7 +147,7 @@ internal fun ThreadActions(
  * who do not swipe.
  */
 @Composable
-private fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction>, content: @Composable () -> Unit) {
+internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction>, content: @Composable () -> Unit) {
     val width = with(LocalDensity.current) { 72.dp.toPx() }
     val state = remember { AnchoredDraggableState(Swiped.Closed) }
     val anchors = remember(leading.size, trailing.size, width) {
@@ -244,24 +246,16 @@ private fun ThreadMenu(
             HorizontalDivider()
             Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, danger = true, onClick = then { workspace.ending = thread })
         }
-        MenuPage.Mute -> {
-            Back(stringResource(R.string.mute), onPage)
-            for ((preset, label) in listOf(
-                SnoozePreset.HOUR to R.string.mute_hour, SnoozePreset.TOMORROW to R.string.mute_tomorrow,
-                SnoozePreset.WEEK to R.string.mute_week, SnoozePreset.FOREVER to R.string.mute_forever,
-            )) {
-                Item(stringResource(label), null, onClick = then { workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, preset) })
-            }
-        }
+        MenuPage.Mute -> MutePage({ onPage(MenuPage.Main) }) { then { workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, it) }() }
         MenuPage.Project -> {
-            Back(stringResource(R.string.project), onPage)
+            Back(stringResource(R.string.project)) { onPage(MenuPage.Main) }
             if (onNewThread != null) Item(stringResource(R.string.new_thread), Icons.Outlined.AddComment, onClick = then { onNewThread(thread.projectId) })
             if (onProjectSettings != null && project != null) {
                 Item(stringResource(R.string.project_settings_ellipsis), Icons.Outlined.Settings, onClick = then { onProjectSettings(project) })
             }
         }
         MenuPage.Copy -> {
-            Back(stringResource(R.string.copy), onPage)
+            Back(stringResource(R.string.copy)) { onPage(MenuPage.Main) }
             Item(stringResource(R.string.thread_id), null, onClick = then { copy(thread.id) })
             Item(stringResource(R.string.folder_path), null, onClick = then { copy(thread.cwd) })
             if (thread.nativeSessionId.isNotEmpty()) Item(stringResource(R.string.session_id), null, onClick = then { copy(thread.nativeSessionId) })
@@ -270,7 +264,7 @@ private fun ThreadMenu(
 }
 
 @Composable
-private fun Item(label: String, icon: ImageVector?, enabled: Boolean = true, danger: Boolean = false, more: Boolean = false, onClick: () -> Unit) {
+internal fun Item(label: String, icon: ImageVector?, enabled: Boolean = true, danger: Boolean = false, more: Boolean = false, onClick: () -> Unit) {
     val red = danger && enabled
     DropdownMenuItem(
         text = { Text(label, color = if (red) MaterialTheme.colorScheme.error else Color.Unspecified) },
@@ -283,13 +277,72 @@ private fun Item(label: String, icon: ImageVector?, enabled: Boolean = true, dan
 
 /** A submenu's first row: what it is, and the way back to the menu. */
 @Composable
-private fun Back(label: String, onPage: (MenuPage) -> Unit) {
+internal fun Back(label: String, onBack: () -> Unit) {
     DropdownMenuItem(
         text = { Text(label, style = MaterialTheme.typography.titleSmall) },
-        onClick = { onPage(MenuPage.Main) },
+        onClick = onBack,
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) },
     )
     HorizontalDivider()
+}
+
+/** The Mute submenu: how long to stay quiet, for a thread or a project (SnoozeMenu). */
+@Composable
+private fun MutePage(onBack: () -> Unit, onPick: (SnoozePreset) -> Unit) {
+    Back(stringResource(R.string.mute), onBack)
+    for ((preset, label) in listOf(
+        SnoozePreset.HOUR to R.string.mute_hour, SnoozePreset.TOMORROW to R.string.mute_tomorrow,
+        SnoozePreset.WEEK to R.string.mute_week, SnoozePreset.FOREVER to R.string.mute_forever,
+    )) {
+        Item(stringResource(label), null) { onPick(preset) }
+    }
+}
+
+/**
+ * A project's menu, the same on its heading, in the list of all projects and over its own threads: starting a thread,
+ * its threads, muting it, and for those who may manage projects its settings, pinning, archiving and removing it,
+ * which asks first (ProjectMenu).
+ */
+@Composable
+internal fun ProjectMenu(
+    workspace: HostWorkspace,
+    project: Host.Project,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onNewThread: () -> Unit,
+    /** Lists all its threads; absent on that list. */
+    onThreads: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
+) {
+    // Opens at its first page each time.
+    var muting by remember(expanded) { mutableStateOf(false) }
+    val then = { action: () -> Unit -> { onDismiss(); action() } }
+    DropdownMenu(expanded, onDismiss) {
+        if (muting) {
+            MutePage({ muting = false }) { then { workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_PROJECT, project.id, it) }() }
+            return@DropdownMenu
+        }
+        Item(stringResource(R.string.new_thread), Icons.Outlined.AddComment, onClick = then(onNewThread))
+        if (onThreads != null) Item(stringResource(R.string.all_threads), Icons.AutoMirrored.Outlined.List, onClick = then(onThreads))
+        val own = workspace.snoozes.project(project.id)
+        if (own != null) {
+            Item(
+                own.until?.let { stringResource(R.string.unmute_until, wakeTime(it)) } ?: stringResource(R.string.unmute), Icons.Outlined.Notifications,
+                onClick = then { workspace.unsnooze(Server.SnoozeKind.SNOOZE_KIND_PROJECT, project.id) },
+            )
+        } else {
+            Item(stringResource(R.string.mute), Icons.Outlined.NotificationsOff, more = true) { muting = true }
+        }
+        if (!workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) return@DropdownMenu
+        if (onSettings != null) Item(stringResource(R.string.project_settings_ellipsis), Icons.Outlined.Settings, onClick = then(onSettings))
+        Item(stringResource(if (project.pinned) R.string.unpin else R.string.pin_to_top), Icons.Outlined.PushPin, onClick = then { workspace.setPinned(project, !project.pinned) })
+        Item(
+            stringResource(if (project.archived) R.string.unarchive_project else R.string.archive_project), if (project.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+            onClick = then { workspace.setArchived(project, !project.archived) },
+        )
+        HorizontalDivider()
+        Item(stringResource(R.string.remove_project_ellipsis), Icons.Outlined.Delete, danger = true, onClick = then { workspace.removing = project })
+    }
 }
 
 /** A struck bell after a muted name, saying until when to the screen reader (MutedMark). */
@@ -344,11 +397,25 @@ internal fun EndThreadDialog(thread: Host.Thread, onDismiss: () -> Unit, onEnd: 
     )
 }
 
-/** Renaming and ending threads, and what went wrong, asked over the host's list (WorkspaceDialogs). */
+/** Renaming and ending threads, removing projects, and what went wrong, asked over a host's lists (WorkspaceDialogs). */
 @Composable
 internal fun WorkspaceDialogs(workspace: HostWorkspace) {
     workspace.renaming?.let { t -> RenameThreadDialog(t, { workspace.renaming = null }) { workspace.rename(t, it) } }
     workspace.ending?.let { t -> EndThreadDialog(t, { workspace.ending = null }) { workspace.end(t) } }
+    workspace.removing?.let { p ->
+        AlertDialog(
+            onDismissRequest = { workspace.removing = null },
+            title = { Text(stringResource(R.string.remove_title, p.name)) },
+            text = { Text(stringResource(R.string.remove_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    workspace.removing = null
+                    workspace.remove(p)
+                }) { Text(stringResource(R.string.remove_project), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { workspace.removing = null }) { Text(stringResource(R.string.keep_it)) } },
+        )
+    }
     workspace.problem?.let {
         AlertDialog(
             onDismissRequest = { workspace.problem = null },

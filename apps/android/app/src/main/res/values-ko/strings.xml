@@ -21,7 +21,27 @@
     <string name="no_threads">스레드 없음</string>
     <string name="other_threads">기타 스레드</string>
     <string name="no_threads_yet">아직 스레드가 없습니다</string>
-    <string name="sort_by">정렬 기준</string>
+    <string name="sort_projects">프로젝트 정렬</string>
+    <string name="add_project">프로젝트 추가</string>
+    <string name="add_project_ellipsis">프로젝트 추가…</string>
+    <string name="all_projects">모든 프로젝트</string>
+    <string name="all_threads">모든 스레드</string>
+    <string name="host_settings">호스트 설정</string>
+    <string name="projects">프로젝트</string>
+    <string name="filter_projects">프로젝트 필터</string>
+    <string name="filter_threads">스레드 필터</string>
+    <string name="no_projects">프로젝트 없음</string>
+    <string name="no_threads_title">스레드 없음</string>
+    <string name="no_results">“%1$s”에 대한 결과 없음</string>
+    <string name="clear">지우기</string>
+    <string name="archive_project">프로젝트 보관</string>
+    <string name="unarchive_project">프로젝트 보관 해제</string>
+    <string name="remove">삭제</string>
+    <string name="remove_project">프로젝트 제거</string>
+    <string name="remove_project_ellipsis">프로젝트 삭제…</string>
+    <string name="remove_title">%1$s을(를) 삭제할까요?</string>
+    <string name="remove_message">폴더와 파일은 건드리지 않습니다. 그 안에서 실행 중인 스레드는 계속 실행되며 기타 스레드로 이동합니다.</string>
+    <string name="not_built_yet">아직 Android 앱에 없는 기능입니다. 서버 웹사이트에서 사용하세요.</string>
     <string name="sort_recent">최근 순</string>
     <string name="sort_name">이름</string>
     <string name="sort_created">추가한 날짜</string>
@@ -167,6 +187,9 @@
     <string name="worked_for">%1$s 동안 작업함</string>
     <plurals name="state_background">
         <item quantity="other">백그라운드 작업 %d개 실행 중…</item>
+    </plurals>
+    <plurals name="threads_count">
+        <item quantity="other">스레드 %d개</item>
     </plurals>
     <plurals name="steps">
         <item quantity="other">%d단계</item>
