@@ -110,6 +110,18 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `setLayout`(request: Inaba_V1_SetLayoutRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
 
+    /// Writes the thread's conversation out for another agent to take up, as when it is sent to another host or
+    /// another thread: the person's messages and the agent's answers, its tool calls by their titles, attachments
+    /// by their names. The sender gives it to the thread it is sent to as a message with the record attached
+    /// (StartTurn), then notes it here (NoteSent). What a rewind took back is left out.
+    @available(iOS 13, *)
+    func `getTranscript`(request: Inaba_V1_GetTranscriptRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_GetTranscriptResponse>
+
+    /// Notes in the thread that its conversation was sent to another thread, on this host or another: the
+    /// thread stays as it is, and says where it went.
+    @available(iOS 13, *)
+    func `noteSent`(request: Inaba_V1_NoteSentRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
+
     @available(iOS 13, *)
     func `forkThread`(request: Inaba_V1_ForkThreadRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Thread>
 
@@ -267,6 +279,16 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `getTranscript`(request: Inaba_V1_GetTranscriptRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_GetTranscriptResponse> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/GetTranscript", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `noteSent`(request: Inaba_V1_NoteSentRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/NoteSent", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `forkThread`(request: Inaba_V1_ForkThreadRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Thread> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/ForkThread", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -325,6 +347,8 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let rewind = Connect.MethodSpec(name: "Rewind", service: "inaba.v1.ThreadService", type: .unary)
             public static let catchUp = Connect.MethodSpec(name: "CatchUp", service: "inaba.v1.ThreadService", type: .unary)
             public static let setLayout = Connect.MethodSpec(name: "SetLayout", service: "inaba.v1.ThreadService", type: .unary)
+            public static let getTranscript = Connect.MethodSpec(name: "GetTranscript", service: "inaba.v1.ThreadService", type: .unary)
+            public static let noteSent = Connect.MethodSpec(name: "NoteSent", service: "inaba.v1.ThreadService", type: .unary)
             public static let forkThread = Connect.MethodSpec(name: "ForkThread", service: "inaba.v1.ThreadService", type: .unary)
             public static let listEvents = Connect.MethodSpec(name: "ListEvents", service: "inaba.v1.ThreadService", type: .unary)
             public static let getAttachment = Connect.MethodSpec(name: "GetAttachment", service: "inaba.v1.ThreadService", type: .unary)

@@ -31,6 +31,7 @@ var seated = map[string]bool{
 	inabav1connect.ThreadServiceRawProcedure:                true,
 	inabav1connect.ThreadServiceRewindProcedure:             true,
 	inabav1connect.ThreadServiceCatchUpProcedure:            true,
+	inabav1connect.ThreadServiceNoteSentProcedure:           true,
 	inabav1connect.ThreadServiceSetLayoutProcedure:          true,
 	inabav1connect.TerminalServiceWriteProcedure:            true,
 	inabav1connect.TerminalServiceResizeProcedure:           true,

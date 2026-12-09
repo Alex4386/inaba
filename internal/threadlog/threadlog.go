@@ -283,7 +283,7 @@ func (l *Log) fold(e *inabav1.Event) {
 		}
 	case *inabav1.Event_Notice:
 		n := p.Notice
-		l.add(&item{Kind: &inabav1.ThreadLogItem_Notice{Notice: &inabav1.Notice{Severity: n.Severity, Title: n.Title, Description: n.Description}}})
+		l.add(&item{Kind: &inabav1.ThreadLogItem_Notice{Notice: &inabav1.Notice{Severity: n.Severity, Title: n.Title, Description: n.Description, SentTo: n.SentTo}}})
 	case *inabav1.Event_Compaction:
 		// Its end takes the place of its start.
 		c := p.Compaction

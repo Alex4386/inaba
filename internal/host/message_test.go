@@ -11,12 +11,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/testdir"
@@ -755,5 +757,62 @@ func TestCatchUp(t *testing.T) {
 	cfg := <-p.opened
 	if !cfg.Replay || cfg.NativeSessionID == "" || len(cfg.Held) != 1 {
 		t.Fatalf("opened %+v; want the session taken up holding 1", cfg)
+	}
+}
+
+// A conversation is written out for the thread it is sent to, its tool calls by their titles, and the thread
+// it was sent from says where it went.
+func TestAThreadIsSentElsewhere(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir(), Title: "orig"})
+	if _, err := h.GetTranscript(ctx, &inabav1.GetTranscriptRequest{ThreadId: th.Id}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("a thread with nothing said: %v", err)
+	}
+	tr, _ := h.thread(th.Id)
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: "run the tests"}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "thinking", Kind: inabav1.TextDelta_KIND_THOUGHT}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "a", Title: "Bash: go\n test"}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "a", Title: "Bash: go test", Status: "completed"}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "They pass."}}})
+	got, err := h.GetTranscript(ctx, &inabav1.GetTranscriptRequest{ThreadId: th.Id})
+	if err != nil || got.Truncated || !strings.Contains(got.Note, SentFile) {
+		t.Fatalf("the transcript: %v, %v", got, err)
+	}
+	if want := "<user>\nrun the tests\n</user>\n<assistant>\n\n[tool: Bash: go test]\nThey pass.\n</assistant>\n"; !strings.HasPrefix(got.Transcript, "# orig\n") || !strings.HasSuffix(got.Transcript, want) {
+		t.Fatalf("the transcript reads %q", got.Transcript)
+	}
+	// A long one keeps its newest turns.
+	if kept, cut := newest(strings.Repeat("<user>\nold\n</user>\n", 100)+"<user>\nnewest\n</user>\n", 200); !cut || !strings.HasSuffix(kept, "<user>\nnewest\n</user>\n") || len(kept) > 264 {
+		t.Fatalf("cut to %q", kept)
+	}
+
+	if _, err := h.NoteSent(ctx, &inabav1.NoteSentRequest{ThreadId: th.Id}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("sent to nowhere: %v", err)
+	}
+	to := &inabav1.SentTo{HostId: "h2", HostName: "laptop", ThreadId: "t9", ThreadTitle: "next"}
+	if _, err := h.NoteSent(ctx, &inabav1.NoteSentRequest{ThreadId: th.Id, To: to}); err != nil {
+		t.Fatal(err)
+	}
+	before := tr.snapshot()
+	if _, err := h.NoteSent(ctx, &inabav1.NoteSentRequest{ThreadId: th.Id, To: to}); err != nil {
+		t.Fatal(err)
+	}
+	evs, _ := h.ListEvents(ctx, &inabav1.ListEventsRequest{ThreadId: th.Id})
+	last := evs.Events[len(evs.Events)-1].GetNotice()
+	if last == nil || last.Title != "Sent to next on laptop" || !proto.Equal(last.SentTo, to) {
+		t.Fatalf("the note: %v", last)
+	}
+	// Nothing moved in the thread: it is no more unread, nor newer, for the note.
+	if after := tr.snapshot(); after.ActivitySeq != before.ActivitySeq || !proto.Equal(after.UpdatedAt, before.UpdatedAt) {
+		t.Fatalf("the note counted as activity: %v, was %v", after, before)
+	}
+	// It is the driver's to note, and a cut in the middle of a character still goes over the wire.
+	if !seated[inabav1connect.ThreadServiceNoteSentProcedure] {
+		t.Fatal("anyone may note a thread sent")
+	}
+	if kept, _ := newest(strings.Repeat("가", 100), 10); !utf8.ValidString(kept) {
+		t.Fatalf("cut to %q", kept)
 	}
 }

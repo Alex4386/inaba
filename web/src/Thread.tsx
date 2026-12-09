@@ -49,7 +49,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { bytes } from "@/components/metrics";
 import { useDefaultLayout } from "react-resizable-panels";
 import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
 import { useMarkSeen } from "@/lib/seen";
@@ -110,6 +110,7 @@ import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
+import type { SentTo } from "@/gen/inaba/v1/host_pb";
 import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
@@ -818,6 +819,7 @@ export function ThreadView({
                   onChanged={refresh}
                   onOpen={onOpen}
                   onRename={() => threadDialogs.rename(thread)}
+                  onSend={() => threadDialogs.send(thread)}
                   onEnd={() => threadDialogs.end(thread)}
                   onSettings={() => setSettingsAt("general")}
                   top={
@@ -2422,6 +2424,22 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
   );
 }
 
+/** Where the thread's conversation was sent, in the reader's words, with the way there. */
+function SentNote({ to }: { to: SentTo }) {
+  const { t } = useI18n();
+  // The thread's name goes where the language puts it.
+  const [before, after = ""] = t(to.hostName ? "send.notedOn" : "send.noted", { thread: "\u0000", host: to.hostName }).split("\u0000");
+  return (
+    <span className="font-medium">
+      {before}
+      <Link href={`/hosts/${to.hostId}/threads/${to.threadId}`} className="underline underline-offset-2">
+        {to.threadTitle || t("thread.new")}
+      </Link>
+      {after}
+    </span>
+  );
+}
+
 function Row({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cn("text-muted-foreground flex min-h-6 items-start gap-2 text-sm leading-6", className)}>
@@ -2616,7 +2634,7 @@ const ItemView = memo(function ItemView({
           icon={item.severity === "error" ? <CircleAlertIcon /> : item.severity === "warning" ? <TriangleAlertIcon /> : <InfoIcon />}
           className={item.severity === "error" ? "text-destructive" : item.severity === "warning" ? "text-warning" : undefined}
         >
-          <span className="font-medium">{item.title}</span> {item.description && <span className="wrap-anywhere">{item.description}</span>}
+          {item.sentTo ? <SentNote to={item.sentTo} /> : <span className="font-medium">{item.title}</span>} {item.description && <span className="wrap-anywhere">{item.description}</span>}
         </Row>
       );
     case "compaction": {

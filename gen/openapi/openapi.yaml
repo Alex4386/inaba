@@ -5460,6 +5460,45 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/sent:
+        post:
+            tags:
+                - ThreadService
+            description: |-
+                Notes in the thread that its conversation was sent to another thread, on this host or another: the
+                 thread stays as it is, and says where it went.
+            operationId: ThreadService_NoteSent
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/NoteSentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Thread'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/shell/close:
         post:
             tags:
@@ -5677,6 +5716,41 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/GetWorkflowAgentResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/transcript:
+        get:
+            tags:
+                - ThreadService
+            description: |-
+                Writes the thread's conversation out for another agent to take up, as when it is sent to another host or
+                 another thread: the person's messages and the agent's answers, its tool calls by their titles, attachments
+                 by their names. The sender gives it to the thread it is sent to as a message with the record attached
+                 (StartTurn), then notes it here (NoteSent). What a rewind took back is left out.
+            operationId: ThreadService_GetTranscript
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetTranscriptResponse'
                 default:
                     description: Default error response
                     content:
@@ -7571,6 +7645,20 @@ components:
                         This server's Ed25519 public key, base64url, when relay_enabled: the app gives it to its relay
                          with its device token, and the relay then takes notifications for that device only when this
                          server signs them.
+        GetTranscriptResponse:
+            type: object
+            properties:
+                transcript:
+                    type: string
+                    description: The conversation, as Markdown, to attach as a file.
+                note:
+                    type: string
+                    description: |-
+                        What to tell the agent that is sent it, before anything the person adds: that the record is attached,
+                         and how to take it.
+                truncated:
+                    type: boolean
+                    description: 'The conversation was too long to send whole: its earliest turns are left out.'
         GetWorkflowAgentResponse:
             type: object
             properties:
@@ -8507,6 +8595,13 @@ components:
                     type: boolean
                     description: Start new threads in a worktree of their own rather than the project's folder.
             description: The choices a new thread in a project starts with; each can still be changed there.
+        NoteSentRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                to:
+                    $ref: '#/components/schemas/SentTo'
         Notice:
             type: object
             properties:
@@ -8522,6 +8617,12 @@ components:
                     description: |-
                         The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
                          agent.notified: title is the agent's own (may be empty) and description what it said.
+                sent_to:
+                    allOf:
+                        - $ref: '#/components/schemas/SentTo'
+                    description: |-
+                        The thread's conversation was sent to another thread (NoteSent), which this names for a client to say in
+                         its own words and to link to; title says it in English for one that does not know this field.
             description: Something the agent wants the person to notice, such as a limit coming up.
         NotificationChannel:
             type: object
@@ -9350,6 +9451,18 @@ components:
         SendDesktopInputResponse:
             type: object
             properties: {}
+        SentTo:
+            type: object
+            properties:
+                host_id:
+                    type: string
+                host_name:
+                    type: string
+                thread_id:
+                    type: string
+                thread_title:
+                    type: string
+            description: Where a thread's conversation was sent.
         ServerHousekeeping:
             type: object
             properties:

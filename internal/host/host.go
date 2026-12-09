@@ -335,6 +335,10 @@ func (t *thread) emit(e *inabav1.Event) {
 // opening the thread or the agent starting up produces. A new event type counts as bookkeeping
 // until it is listed here.
 func activity(e *inabav1.Event) bool {
+	// Where a thread's conversation was sent is said in it, but nothing moved in it: it stays as read and as old as it was.
+	if e.GetNotice().GetSentTo() != nil {
+		return false
+	}
 	switch e.Payload.(type) {
 	case *inabav1.Event_UserMessage, *inabav1.Event_TextDelta, *inabav1.Event_ToolCall, *inabav1.Event_Plan,
 		*inabav1.Event_PermissionRequest, *inabav1.Event_PermissionResolved, *inabav1.Event_FormRequest, *inabav1.Event_Notice, *inabav1.Event_Compaction,

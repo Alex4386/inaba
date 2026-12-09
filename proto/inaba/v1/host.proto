@@ -358,6 +358,9 @@ message Notice {
   // The agent sent it to its people with inaba's notify_user tool, so it is pushed to them as
   // agent.notified: title is the agent's own (may be empty) and description what it said.
   bool notified = 4;
+  // The thread's conversation was sent to another thread (NoteSent), which this names for a client to say in
+  // its own words and to link to; title says it in English for one that does not know this field.
+  SentTo sent_to = 5;
 }
 
 // What the person might say next, offered after a turn; empty withdraws the last ones.
@@ -668,6 +671,21 @@ service ThreadService {
       body: "*"
     };
   }
+  // Writes the thread's conversation out for another agent to take up, as when it is sent to another host or
+  // another thread: the person's messages and the agent's answers, its tool calls by their titles, attachments
+  // by their names. The sender gives it to the thread it is sent to as a message with the record attached
+  // (StartTurn), then notes it here (NoteSent). What a rewind took back is left out.
+  rpc GetTranscript(GetTranscriptRequest) returns (GetTranscriptResponse) {
+    option (google.api.http) = {get: "/v1/threads/{thread_id}/transcript"};
+  }
+  // Notes in the thread that its conversation was sent to another thread, on this host or another: the
+  // thread stays as it is, and says where it went.
+  rpc NoteSent(NoteSentRequest) returns (Thread) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/sent"
+      body: "*"
+    };
+  }
   rpc ForkThread(ForkThreadRequest) returns (Thread) {
     option (google.api.http) = {
       post: "/v1/threads/{thread_id}/fork"
@@ -847,6 +865,31 @@ message SetLayoutRequest {
   string thread_id = 1;
   // At most 16 KiB, written and read by the web UI.
   string layout = 2;
+}
+
+message GetTranscriptRequest {
+  string thread_id = 1;
+}
+message GetTranscriptResponse {
+  // The conversation, as Markdown, to attach as a file.
+  string transcript = 1;
+  // What to tell the agent that is sent it, before anything the person adds: that the record is attached,
+  // and how to take it.
+  string note = 2;
+  // The conversation was too long to send whole: its earliest turns are left out.
+  bool truncated = 3;
+}
+
+// Where a thread's conversation was sent.
+message SentTo {
+  string host_id = 1;
+  string host_name = 2;
+  string thread_id = 3;
+  string thread_title = 4;
+}
+message NoteSentRequest {
+  string thread_id = 1;
+  SentTo to = 2;
 }
 
 message ForkThreadRequest {

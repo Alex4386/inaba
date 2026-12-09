@@ -1,7 +1,7 @@
 // A thread's conversation as the host folds it (ThreadService.SubscribeLog): the deltas it streams,
 // applied to the copy on screen, and its items in the shape the thread view draws.
 import { timestampMs, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { type Attachment, type FormField, type FormPair, type Plan_Entry, type PermissionRequest_Option, type ThreadLogBlock, type ThreadLogDelta, type ThreadLogItem, ThreadLogItem_Note_Kind, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
+import { type Attachment, type FormField, type FormPair, type Plan_Entry, type PermissionRequest_Option, type SentTo, type ThreadLogBlock, type ThreadLogDelta, type ThreadLogItem, ThreadLogItem_Note_Kind, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
 import type { MessageKey } from "@/lib/i18n";
 
 export type Item =
@@ -12,7 +12,8 @@ export type Item =
   // approved plan, written as markdown. id is empty for an agent that keeps one plan.
   | { type: "plan"; id: string; entries: Plan_Entry[]; markdown?: string }
   // Something the agent wants noticed, such as a limit coming up.
-  | { type: "notice"; severity: string; title: string; description: string }
+  // sentTo is where the thread's conversation was sent, for a notice that says so.
+  | { type: "notice"; severity: string; title: string; description: string; sentTo?: SentTo }
   // The agent compacting its context, by itself or on /compact; status is in_progress, completed, failed or cancelled.
   | { type: "compaction"; id: string; status: string; summary: string; error: string }
   // A line of the UI's own, kept as a message key so it follows the language setting.
@@ -60,7 +61,7 @@ export function itemOf({ kind: k }: ThreadLogItem): Item {
     case "plan":
       return { type: "plan", id: k.value.id, entries: k.value.entries, markdown: k.value.markdown };
     case "notice":
-      return { type: "notice", severity: k.value.severity, title: k.value.title, description: k.value.description };
+      return { type: "notice", severity: k.value.severity, title: k.value.title, description: k.value.description, sentTo: k.value.sentTo };
     case "compaction":
       return { type: "compaction", id: k.value.id, status: k.value.status, summary: k.value.summary, error: k.value.error };
     case "note": {

@@ -302,6 +302,7 @@ export function ProjectTree({
       onLabel={(label, on) => relabel(th.id, label, on)}
       onOpen={onSelect}
       onRename={() => threadDialogs.rename(th)}
+      onSend={() => threadDialogs.send(th)}
       onEnd={() => threadDialogs.end(th)}
       onSettings={() => {
         setOpenMobile(false);

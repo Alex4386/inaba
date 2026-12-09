@@ -290,6 +290,7 @@ export function ProjectThreadsPage({
                             onChanged={reload}
                             onOpen={onOpen}
                             onRename={() => threadDialogs.rename(th)}
+                            onSend={() => threadDialogs.send(th)}
                             onEnd={() => threadDialogs.end(th)}
                             onSettings={() => onThreadSettings(th.id)}
                           />

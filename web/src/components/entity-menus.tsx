@@ -12,14 +12,17 @@ import {
   PinIcon,
   PinOffIcon,
   PlusIcon,
+  SendIcon,
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useLocation } from "wouter";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
 import { ConfirmDialog, RenameDialog } from "@/components/dialogs";
 import { threadName, threadWorking } from "@/components/project-tree";
+import { SendThreadDialog } from "@/components/send-thread-dialog";
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -107,7 +110,7 @@ function SnoozeItems({
   );
 }
 
-/** Renaming and ending threads, asked in dialogs: one pair for every thread a place lists. */
+/** Renaming, sending and ending threads, asked in dialogs: one set for every thread a place lists. */
 export function useThreadDialogs({
   link,
   onChanged,
@@ -118,8 +121,10 @@ export function useThreadDialogs({
   onEnded?: (thread: Thread) => void;
 }) {
   const { t } = useI18n();
+  const [, navigate] = useLocation();
   const [renaming, setRenaming] = useState<Thread>();
   const [ending, setEnding] = useState<Thread>();
+  const [sending, setSending] = useState<Thread>();
   const dialogs = (
     <>
       <RenameDialog
@@ -151,9 +156,17 @@ export function useThreadDialogs({
           );
         }}
       />
+      {sending && (
+        <SendThreadDialog
+          link={link}
+          thread={sending}
+          onClose={() => (setSending(undefined), void onChanged())}
+          onOpen={(hostId, threadId) => navigate(`/hosts/${hostId}/threads/${threadId}`)}
+        />
+      )}
     </>
   );
-  return { rename: setRenaming, end: setEnding, dialogs };
+  return { rename: setRenaming, end: setEnding, send: setSending, dialogs };
 }
 
 // One fork at a time, wherever it was asked from.
@@ -168,6 +181,7 @@ export function ThreadMenuItems({
   onOpen,
   onRename,
   onEnd,
+  onSend,
   onSettings,
   onNewThread,
   onProjectSettings,
@@ -186,6 +200,8 @@ export function ThreadMenuItems({
   onOpen: (threadId: string) => void;
   onRename: () => void;
   onEnd: () => void;
+  /** Sends its conversation to another thread, here or on another host. */
+  onSend: () => void;
   onSettings: () => void;
   /** Starts another thread in its project, where that is offered. */
   onNewThread?: () => void;
@@ -276,6 +292,12 @@ export function ThreadMenuItems({
         <GitForkIcon />
         {t("thread.fork")}
       </DropdownMenuItem>
+      {thread.mode === ThreadMode.STRUCTURED && (
+        <DropdownMenuItem disabled={thread.activitySeq === 0n} onClick={onSend}>
+          <SendIcon />
+          {t("send.action")}
+        </DropdownMenuItem>
+      )}
       {thread.mode === ThreadMode.STRUCTURED && thread.nativeSessionId && (
         <DropdownMenuItem disabled={locked || threadWorking(thread)} onClick={catchUp}>
           <HistoryIcon />

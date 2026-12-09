@@ -93,6 +93,11 @@ const (
 	ThreadServiceCatchUpProcedure = "/inaba.v1.ThreadService/CatchUp"
 	// ThreadServiceSetLayoutProcedure is the procedure name of the ThreadService's SetLayout RPC.
 	ThreadServiceSetLayoutProcedure = "/inaba.v1.ThreadService/SetLayout"
+	// ThreadServiceGetTranscriptProcedure is the procedure name of the ThreadService's GetTranscript
+	// RPC.
+	ThreadServiceGetTranscriptProcedure = "/inaba.v1.ThreadService/GetTranscript"
+	// ThreadServiceNoteSentProcedure is the procedure name of the ThreadService's NoteSent RPC.
+	ThreadServiceNoteSentProcedure = "/inaba.v1.ThreadService/NoteSent"
 	// ThreadServiceForkThreadProcedure is the procedure name of the ThreadService's ForkThread RPC.
 	ThreadServiceForkThreadProcedure = "/inaba.v1.ThreadService/ForkThread"
 	// ThreadServiceListEventsProcedure is the procedure name of the ThreadService's ListEvents RPC.
@@ -369,6 +374,20 @@ var (
 			Procedure:  ThreadServiceSetLayoutProcedure,
 		}
 	})
+	threadServiceGetTranscriptSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("GetTranscript"),
+			Procedure:  ThreadServiceGetTranscriptProcedure,
+		}
+	})
+	threadServiceNoteSentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("NoteSent"),
+			Procedure:  ThreadServiceNoteSentProcedure,
+		}
+	})
 	threadServiceForkThreadSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -477,6 +496,14 @@ type ThreadServiceClient interface {
 	// worktree, from the commit the original is on; uncommitted changes stay behind.
 	// Saves the thread's screen layout for everyone in it and tells them.
 	SetLayout(context.Context, *v1.SetLayoutRequest) (*v1.Thread, error)
+	// Writes the thread's conversation out for another agent to take up, as when it is sent to another host or
+	// another thread: the person's messages and the agent's answers, its tool calls by their titles, attachments
+	// by their names. The sender gives it to the thread it is sent to as a message with the record attached
+	// (StartTurn), then notes it here (NoteSent). What a rewind took back is left out.
+	GetTranscript(context.Context, *v1.GetTranscriptRequest) (*v1.GetTranscriptResponse, error)
+	// Notes in the thread that its conversation was sent to another thread, on this host or another: the
+	// thread stays as it is, and says where it went.
+	NoteSent(context.Context, *v1.NoteSentRequest) (*v1.Thread, error)
 	ForkThread(context.Context, *v1.ForkThreadRequest) (*v1.Thread, error)
 	ListEvents(context.Context, *v1.ListEventsRequest) (*v1.ListEventsResponse, error)
 	// A file attached to one of the thread's messages, by the message's event and the
@@ -626,6 +653,14 @@ type ThreadServiceHandler interface {
 	// worktree, from the commit the original is on; uncommitted changes stay behind.
 	// Saves the thread's screen layout for everyone in it and tells them.
 	SetLayout(context.Context, *v1.SetLayoutRequest) (*v1.Thread, error)
+	// Writes the thread's conversation out for another agent to take up, as when it is sent to another host or
+	// another thread: the person's messages and the agent's answers, its tool calls by their titles, attachments
+	// by their names. The sender gives it to the thread it is sent to as a message with the record attached
+	// (StartTurn), then notes it here (NoteSent). What a rewind took back is left out.
+	GetTranscript(context.Context, *v1.GetTranscriptRequest) (*v1.GetTranscriptResponse, error)
+	// Notes in the thread that its conversation was sent to another thread, on this host or another: the
+	// thread stays as it is, and says where it went.
+	NoteSent(context.Context, *v1.NoteSentRequest) (*v1.Thread, error)
 	ForkThread(context.Context, *v1.ForkThreadRequest) (*v1.Thread, error)
 	ListEvents(context.Context, *v1.ListEventsRequest) (*v1.ListEventsResponse, error)
 	// A file attached to one of the thread's messages, by the message's event and the
@@ -678,6 +713,8 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceRewindSpec(), Handler: adapter.rewind},
 		connect.Method{Spec: threadServiceCatchUpSpec(), Handler: adapter.catchUp},
 		connect.Method{Spec: threadServiceSetLayoutSpec(), Handler: adapter.setLayout},
+		connect.Method{Spec: threadServiceGetTranscriptSpec(), Handler: adapter.getTranscript},
+		connect.Method{Spec: threadServiceNoteSentSpec(), Handler: adapter.noteSent},
 		connect.Method{Spec: threadServiceForkThreadSpec(), Handler: adapter.forkThread},
 		connect.Method{Spec: threadServiceListEventsSpec(), Handler: adapter.listEvents},
 		connect.Method{Spec: threadServiceGetAttachmentSpec(), Handler: adapter.getAttachment},
@@ -824,6 +861,14 @@ func (UnimplementedThreadServiceHandler) CatchUp(context.Context, *v1.CatchUpReq
 
 func (UnimplementedThreadServiceHandler) SetLayout(context.Context, *v1.SetLayoutRequest) (*v1.Thread, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SetLayout is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) GetTranscript(context.Context, *v1.GetTranscriptRequest) (*v1.GetTranscriptResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.GetTranscript is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) NoteSent(context.Context, *v1.NoteSentRequest) (*v1.Thread, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.NoteSent is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) ForkThread(context.Context, *v1.ForkThreadRequest) (*v1.Thread, error) {
@@ -1029,6 +1074,22 @@ func (c *threadServiceClient) CatchUp(ctx context.Context, req *v1.CatchUpReques
 func (c *threadServiceClient) SetLayout(ctx context.Context, req *v1.SetLayoutRequest) (*v1.Thread, error) {
 	var res v1.Thread
 	if err := c.client.CallUnary(ctx, threadServiceSetLayoutSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) GetTranscript(ctx context.Context, req *v1.GetTranscriptRequest) (*v1.GetTranscriptResponse, error) {
+	var res v1.GetTranscriptResponse
+	if err := c.client.CallUnary(ctx, threadServiceGetTranscriptSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) NoteSent(ctx context.Context, req *v1.NoteSentRequest) (*v1.Thread, error) {
+	var res v1.Thread
+	if err := c.client.CallUnary(ctx, threadServiceNoteSentSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1350,6 +1411,30 @@ func (h threadServiceHandler) setLayout(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.SetLayout(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) getTranscript(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetTranscriptRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetTranscript(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) noteSent(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.NoteSentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.NoteSent(ctx, &req)
 	if err != nil {
 		return err
 	}
