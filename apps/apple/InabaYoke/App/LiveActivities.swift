@@ -27,9 +27,7 @@ enum LiveActivities {
     static func start(host: Inaba_V1_Host, threadID: String, title: String, seq: UInt64) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        for a in Activity<ThreadActivity>.activities where a.attributes.hostID == host.id && a.attributes.threadID == threadID {
-            Task { await a.end(nil, dismissalPolicy: .immediate) }
-        }
+        clear(of(hostID: host.id, threadID: threadID))
         let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
@@ -44,11 +42,12 @@ enum LiveActivities {
     static func carry(host: Inaba_V1_Host, thread: Inaba_V1_Thread, title: String, since: Date?) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         let phase = thread.turnPhase
+        let had = of(hostID: host.id, threadID: thread.id)
         guard phase == .working || phase == .waiting || phase == .needsYou, ActivityAuthorizationInfo().areActivitiesEnabled,
-              !Activity<ThreadActivity>.activities.contains(where: {
-                  $0.attributes.hostID == host.id && $0.attributes.threadID == thread.id && ($0.activityState == .active || $0.activityState == .stale)
-              })
+              !had.contains(where: { $0.activityState == .active || $0.activityState == .stale })
         else { return }
+        // One whose turn ended is still on the Lock Screen: it goes as this one comes, so the thread has one.
+        clear(had)
         let state = thread.turnState(at: (since ?? Date()).timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
@@ -114,6 +113,16 @@ enum LiveActivities {
     }
 
     #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+    /// A thread's activities, the ended ones the Lock Screen still shows too.
+    private static func of(hostID: String, threadID: String) -> [Activity<ThreadActivity>] {
+        Activity<ThreadActivity>.activities.filter { $0.attributes.hostID == hostID && $0.attributes.threadID == threadID }
+    }
+
+    /// Takes activities off the screen at once, for the one that takes their place.
+    private static func clear(_ activities: [Activity<ThreadActivity>]) {
+        for a in activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+    }
+
     /// Each token the activity is given, to the server; the watch ends with the activity.
     private static func follow(_ a: Activity<ThreadActivity>) {
         guard followed.insert(a.id).inserted else { return }
