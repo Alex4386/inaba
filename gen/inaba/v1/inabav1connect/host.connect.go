@@ -108,6 +108,8 @@ const (
 	ThreadServiceWatchWorkflowAgentProcedure = "/inaba.v1.ThreadService/WatchWorkflowAgent"
 	// ThreadServiceSubscribeProcedure is the procedure name of the ThreadService's Subscribe RPC.
 	ThreadServiceSubscribeProcedure = "/inaba.v1.ThreadService/Subscribe"
+	// ThreadServiceSubscribeLogProcedure is the procedure name of the ThreadService's SubscribeLog RPC.
+	ThreadServiceSubscribeLogProcedure = "/inaba.v1.ThreadService/SubscribeLog"
 	// ProjectServiceCreateProjectProcedure is the procedure name of the ProjectService's CreateProject
 	// RPC.
 	ProjectServiceCreateProjectProcedure = "/inaba.v1.ProjectService/CreateProject"
@@ -410,6 +412,13 @@ var (
 			Procedure:  ThreadServiceSubscribeProcedure,
 		}
 	})
+	threadServiceSubscribeLogSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("SubscribeLog"),
+			Procedure:  ThreadServiceSubscribeLogProcedure,
+		}
+	})
 )
 
 // ThreadServiceClient is a client for the inaba.v1.ThreadService service.
@@ -485,6 +494,12 @@ type ThreadServiceClient interface {
 	// call's or permission request's raw, and the data of an attached image or of one a tool
 	// gave back (its size is set instead; GetAttachment has it).
 	Subscribe(context.Context, *v1.SubscribeRequest) (ThreadServiceSubscribeClientStream, error)
+	// The thread's conversation as it is shown, folded on the host from its events (internal/threadlog),
+	// so every client draws the same thing. The first message is the whole log; each one after carries
+	// only what changed since the one before, as new events arrive. See SubscribeLogResponse for how to
+	// apply them. To read further back, open a new subscription with before_seq: its first message is
+	// again the whole log, from further back, and it replaces the old subscription.
+	SubscribeLog(context.Context, *v1.SubscribeLogRequest) (ThreadServiceSubscribeLogClientStream, error)
 }
 
 // NewThreadServiceClient constructs a client for the inaba.v1.ThreadService service. Multiple
@@ -531,6 +546,27 @@ func (s ThreadServiceSubscribeClientStream) Receive() (*v1.Event, error) {
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s ThreadServiceSubscribeClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// ThreadServiceSubscribeLogClientStream is the client stream for the ThreadService's SubscribeLog
+// RPC.
+type ThreadServiceSubscribeLogClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s ThreadServiceSubscribeLogClientStream) Receive() (*v1.SubscribeLogResponse, error) {
+	var res v1.SubscribeLogResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s ThreadServiceSubscribeLogClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -607,6 +643,12 @@ type ThreadServiceHandler interface {
 	// call's or permission request's raw, and the data of an attached image or of one a tool
 	// gave back (its size is set instead; GetAttachment has it).
 	Subscribe(context.Context, *v1.SubscribeRequest, ThreadServiceSubscribeServerStream) error
+	// The thread's conversation as it is shown, folded on the host from its events (internal/threadlog),
+	// so every client draws the same thing. The first message is the whole log; each one after carries
+	// only what changed since the one before, as new events arrive. See SubscribeLogResponse for how to
+	// apply them. To read further back, open a new subscription with before_seq: its first message is
+	// again the whole log, from further back, and it replaces the old subscription.
+	SubscribeLog(context.Context, *v1.SubscribeLogRequest, ThreadServiceSubscribeLogServerStream) error
 }
 
 // RegisterThreadServiceHandler registers svc as the inaba.v1.ThreadService implementation on
@@ -642,6 +684,7 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceGetWorkflowAgentSpec(), Handler: adapter.getWorkflowAgent},
 		connect.Method{Spec: threadServiceWatchWorkflowAgentSpec(), Handler: adapter.watchWorkflowAgent},
 		connect.Method{Spec: threadServiceSubscribeSpec(), Handler: adapter.subscribe},
+		connect.Method{Spec: threadServiceSubscribeLogSpec(), Handler: adapter.subscribeLog},
 	)
 }
 
@@ -673,6 +716,22 @@ func (s ThreadServiceSubscribeServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s ThreadServiceSubscribeServerStream) Send(res *v1.Event) error {
+	return s.stream.Send(res)
+}
+
+// ThreadServiceSubscribeLogServerStream is the server stream for the ThreadService's SubscribeLog
+// RPC.
+type ThreadServiceSubscribeLogServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s ThreadServiceSubscribeLogServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s ThreadServiceSubscribeLogServerStream) Send(res *v1.SubscribeLogResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -789,6 +848,10 @@ func (UnimplementedThreadServiceHandler) WatchWorkflowAgent(context.Context, *v1
 
 func (UnimplementedThreadServiceHandler) Subscribe(context.Context, *v1.SubscribeRequest, ThreadServiceSubscribeServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.Subscribe is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) SubscribeLog(context.Context, *v1.SubscribeLogRequest, ThreadServiceSubscribeLogServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.SubscribeLog is not implemented")
 }
 
 type threadServiceClient struct {
@@ -1017,6 +1080,14 @@ func (c *threadServiceClient) Subscribe(ctx context.Context, req *v1.SubscribeRe
 		return ThreadServiceSubscribeClientStream{}, err
 	}
 	return ThreadServiceSubscribeClientStream{stream: stream}, nil
+}
+
+func (c *threadServiceClient) SubscribeLog(ctx context.Context, req *v1.SubscribeLogRequest) (ThreadServiceSubscribeLogClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, threadServiceSubscribeLogSpec(), req)
+	if err != nil {
+		return ThreadServiceSubscribeLogClientStream{}, err
+	}
+	return ThreadServiceSubscribeLogClientStream{stream: stream}, nil
 }
 
 type threadServiceHandler struct{ svc ThreadServiceHandler }
@@ -1347,6 +1418,14 @@ func (h threadServiceHandler) subscribe(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	return h.svc.Subscribe(ctx, &req, ThreadServiceSubscribeServerStream{stream: stream})
+}
+
+func (h threadServiceHandler) subscribeLog(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SubscribeLogRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.SubscribeLog(ctx, &req, ThreadServiceSubscribeLogServerStream{stream: stream})
 }
 
 var (

@@ -2340,6 +2340,837 @@ public struct Inaba_V1_GetAttachmentRequest: Sendable {
   public init() {}
 }
 
+public struct Inaba_V1_SubscribeLogRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
+  /// Start this many events from the end, back to where that turn began, as Subscribe's tail does;
+  /// 0 is the whole thread.
+  public var tail: UInt32 = 0
+
+  /// Set, count the tail back from this event instead of the end, for a viewer reading further back:
+  /// the log then begins tail events before it, and still runs on to the newest. The client passes
+  /// the first_seq of the log it has, and swaps to the new subscription once its first message is in.
+  public var beforeSeq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// One message of SubscribeLog. Applying one, in order:
+///   1. Resize the items to log.item_count (dropping those past it, or adding empty places).
+///   2. Put each of log.items at its index. Every index at or past the old count is among them.
+///   3. The same for blocks, with log.block_count and log.blocks.
+///   4. Take last_seq, first_seq, partial, suggestions and side_fork_seq as they are: they are always
+///      the whole state, never a change.
+///   5. Take thread when it is set; unset, the thread did not change but for its last_seq,
+///      activity_seq, updated_at and activity, which alone do not send it again.
+/// The first message has every item and block, and the thread.
+public struct Inaba_V1_SubscribeLogResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var log: Inaba_V1_ThreadLogDelta {
+    get {return _log ?? Inaba_V1_ThreadLogDelta()}
+    set {_log = newValue}
+  }
+  /// Returns true if `log` has been explicitly set.
+  public var hasLog: Bool {return self._log != nil}
+  /// Clears the value of `log`. Subsequent reads from it will return its default value.
+  public mutating func clearLog() {self._log = nil}
+
+  public var thread: Inaba_V1_Thread {
+    get {return _thread ?? Inaba_V1_Thread()}
+    set {_thread = newValue}
+  }
+  /// Returns true if `thread` has been explicitly set.
+  public var hasThread: Bool {return self._thread != nil}
+  /// Clears the value of `thread`. Subsequent reads from it will return its default value.
+  public mutating func clearThread() {self._thread = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _log: Inaba_V1_ThreadLogDelta? = nil
+  fileprivate var _thread: Inaba_V1_Thread? = nil
+}
+
+/// What changed in a thread's log since the last one sent: the items and blocks whose index holds
+/// something else now, with the new counts.
+public struct Inaba_V1_ThreadLogDelta: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var itemCount: UInt32 = 0
+
+  public var items: [Inaba_V1_ThreadLogEntry] = []
+
+  public var blockCount: UInt32 = 0
+
+  public var blocks: [Inaba_V1_ThreadLogBlockAt] = []
+
+  /// The newest event folded in.
+  public var lastSeq: UInt64 = 0
+
+  /// The log begins after the thread's first event, as a long one opens at its last turns.
+  public var partial: Bool = false
+
+  /// What the agent offers the person to say next, until they say something; unset, nothing.
+  public var suggestions: Inaba_V1_ThreadLogSuggestions {
+    get {return _suggestions ?? Inaba_V1_ThreadLogSuggestions()}
+    set {_suggestions = newValue}
+  }
+  /// Returns true if `suggestions` has been explicitly set.
+  public var hasSuggestions: Bool {return self._suggestions != nil}
+  /// Clears the value of `suggestions`. Subsequent reads from it will return its default value.
+  public mutating func clearSuggestions() {self._suggestions = nil}
+
+  /// Where a side chat (/side) forks: the message that began the last turn to end; 0 until one has.
+  public var sideForkSeq: UInt64 = 0
+
+  /// The first event read in, for SubscribeLogRequest.before_seq; 0 when there is none.
+  public var firstSeq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _suggestions: Inaba_V1_ThreadLogSuggestions? = nil
+}
+
+public struct Inaba_V1_ThreadLogSuggestions: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var texts: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ThreadLogEntry: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var index: UInt32 = 0
+
+  public var item: Inaba_V1_ThreadLogItem {
+    get {return _item ?? Inaba_V1_ThreadLogItem()}
+    set {_item = newValue}
+  }
+  /// Returns true if `item` has been explicitly set.
+  public var hasItem: Bool {return self._item != nil}
+  /// Clears the value of `item`. Subsequent reads from it will return its default value.
+  public mutating func clearItem() {self._item = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _item: Inaba_V1_ThreadLogItem? = nil
+}
+
+public struct Inaba_V1_ThreadLogBlockAt: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var index: UInt32 = 0
+
+  public var block: Inaba_V1_ThreadLogBlock {
+    get {return _block ?? Inaba_V1_ThreadLogBlock()}
+    set {_block = newValue}
+  }
+  /// Returns true if `block` has been explicitly set.
+  public var hasBlock: Bool {return self._block != nil}
+  /// Clears the value of `block`. Subsequent reads from it will return its default value.
+  public mutating func clearBlock() {self._block = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _block: Inaba_V1_ThreadLogBlock? = nil
+}
+
+/// The log laid out for reading: a turn's steps (thinking, tool calls, what the agent said along the
+/// way) folded into one work block, and the turn's answer, questions, errors and notes on their own.
+/// Blocks point at items by their index, so an item that changes (a message as it streams) leaves the
+/// blocks as they are.
+public struct Inaba_V1_ThreadLogBlock: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Stays with the block as older turns are read in above, for a list's identity and what was left
+  /// open in it.
+  public var key: String = String()
+
+  public var kind: Inaba_V1_ThreadLogBlock.OneOf_Kind? = nil
+
+  /// An item on its own, by index.
+  public var item: UInt32 {
+    get {
+      if case .item(let v)? = kind {return v}
+      return 0
+    }
+    set {kind = .item(newValue)}
+  }
+
+  public var work: Inaba_V1_ThreadLogBlock.Work {
+    get {
+      if case .work(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogBlock.Work()
+    }
+    set {kind = .work(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public enum OneOf_Kind: Equatable, Sendable {
+    /// An item on its own, by index.
+    case item(UInt32)
+    case work(Inaba_V1_ThreadLogBlock.Work)
+
+  }
+
+  public struct Work: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    /// The turn item's index.
+    public var turn: UInt32 = 0
+
+    /// The folded items' indexes, in order.
+    public var items: [UInt32] = []
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+  }
+
+  public init() {}
+}
+
+/// One entry of a thread's log. Times are unset when the event had none: show them as now.
+public struct Inaba_V1_ThreadLogItem: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var kind: Inaba_V1_ThreadLogItem.OneOf_Kind? = nil
+
+  public var user: Inaba_V1_ThreadLogItem.User {
+    get {
+      if case .user(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.User()
+    }
+    set {kind = .user(newValue)}
+  }
+
+  public var assistant: Inaba_V1_ThreadLogItem.Text {
+    get {
+      if case .assistant(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Text()
+    }
+    set {kind = .assistant(newValue)}
+  }
+
+  public var thought: Inaba_V1_ThreadLogItem.Text {
+    get {
+      if case .thought(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Text()
+    }
+    set {kind = .thought(newValue)}
+  }
+
+  public var error: Inaba_V1_ThreadLogItem.Text {
+    get {
+      if case .error(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Text()
+    }
+    set {kind = .error(newValue)}
+  }
+
+  public var plan: Inaba_V1_ThreadLogItem.PlanItem {
+    get {
+      if case .plan(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.PlanItem()
+    }
+    set {kind = .plan(newValue)}
+  }
+
+  /// Only severity, title and description are set.
+  public var notice: Inaba_V1_Notice {
+    get {
+      if case .notice(let v)? = kind {return v}
+      return Inaba_V1_Notice()
+    }
+    set {kind = .notice(newValue)}
+  }
+
+  public var compaction: Inaba_V1_Compaction {
+    get {
+      if case .compaction(let v)? = kind {return v}
+      return Inaba_V1_Compaction()
+    }
+    set {kind = .compaction(newValue)}
+  }
+
+  public var note: Inaba_V1_ThreadLogItem.Note {
+    get {
+      if case .note(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Note()
+    }
+    set {kind = .note(newValue)}
+  }
+
+  public var restarted: Inaba_V1_ThreadLogItem.Restarted {
+    get {
+      if case .restarted(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Restarted()
+    }
+    set {kind = .restarted(newValue)}
+  }
+
+  public var tool: Inaba_V1_ThreadLogItem.Tool {
+    get {
+      if case .tool(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Tool()
+    }
+    set {kind = .tool(newValue)}
+  }
+
+  public var permission: Inaba_V1_ThreadLogItem.Permission {
+    get {
+      if case .permission(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Permission()
+    }
+    set {kind = .permission(newValue)}
+  }
+
+  public var form: Inaba_V1_ThreadLogItem.Form {
+    get {
+      if case .form(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Form()
+    }
+    set {kind = .form(newValue)}
+  }
+
+  public var raw: Inaba_V1_ThreadLogItem.Raw {
+    get {
+      if case .raw(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Raw()
+    }
+    set {kind = .raw(newValue)}
+  }
+
+  /// What a turn changed in the folder.
+  public var changes: Inaba_V1_TurnChanges {
+    get {
+      if case .changes(let v)? = kind {return v}
+      return Inaba_V1_TurnChanges()
+    }
+    set {kind = .changes(newValue)}
+  }
+
+  public var turn: Inaba_V1_ThreadLogItem.Turn {
+    get {
+      if case .turn(let v)? = kind {return v}
+      return Inaba_V1_ThreadLogItem.Turn()
+    }
+    set {kind = .turn(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public enum OneOf_Kind: Equatable, Sendable {
+    case user(Inaba_V1_ThreadLogItem.User)
+    case assistant(Inaba_V1_ThreadLogItem.Text)
+    case thought(Inaba_V1_ThreadLogItem.Text)
+    case error(Inaba_V1_ThreadLogItem.Text)
+    case plan(Inaba_V1_ThreadLogItem.PlanItem)
+    /// Only severity, title and description are set.
+    case notice(Inaba_V1_Notice)
+    case compaction(Inaba_V1_Compaction)
+    case note(Inaba_V1_ThreadLogItem.Note)
+    case restarted(Inaba_V1_ThreadLogItem.Restarted)
+    case tool(Inaba_V1_ThreadLogItem.Tool)
+    case permission(Inaba_V1_ThreadLogItem.Permission)
+    case form(Inaba_V1_ThreadLogItem.Form)
+    case raw(Inaba_V1_ThreadLogItem.Raw)
+    /// What a turn changed in the folder.
+    case changes(Inaba_V1_TurnChanges)
+    case turn(Inaba_V1_ThreadLogItem.Turn)
+
+  }
+
+  public struct User: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var text: String = String()
+
+    public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_at = newValue}
+    }
+    /// Returns true if `at` has been explicitly set.
+    public var hasAt: Bool {return self._at != nil}
+    /// Clears the value of `at`. Subsequent reads from it will return its default value.
+    public mutating func clearAt() {self._at = nil}
+
+    public var seq: UInt64 = 0
+
+    /// Without their bytes: GetAttachment has them, by seq and place.
+    public var attachments: [Inaba_V1_Attachment] = []
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  }
+
+  /// The agent's text, its thinking, or an error. seq, the event that began it, only on the agent's text.
+  public struct Text: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var text: String = String()
+
+    public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_at = newValue}
+    }
+    /// Returns true if `at` has been explicitly set.
+    public var hasAt: Bool {return self._at != nil}
+    /// Clears the value of `at`. Subsequent reads from it will return its default value.
+    public mutating func clearAt() {self._at = nil}
+
+    public var seq: UInt64 = 0
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  }
+
+  /// A line of the UI's own; its wording is each app's, from kind and the strings beside it.
+  public struct Note: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var kind: Inaba_V1_ThreadLogItem.Note.Kind = .unspecified
+
+    public var from: String = String()
+
+    public var to: String = String()
+
+    public var reason: String = String()
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public enum Kind: SwiftProtobuf.Enum, Swift.CaseIterable {
+      public typealias RawValue = Int
+      case unspecified // = 0
+      case rewound // = 1
+
+      /// Taken back in the agent's session elsewhere: it goes on in that session rather than a new one.
+      case rewoundElsewhere // = 2
+
+      /// from and to.
+      case providerChanged // = 3
+
+      /// A turn that ended other than as it should, with reason.
+      case turnEnded // = 4
+      case toTerminal // = 5
+      case fromTerminal // = 6
+      case UNRECOGNIZED(Int)
+
+      public init() {
+        self = .unspecified
+      }
+
+      public init?(rawValue: Int) {
+        switch rawValue {
+        case 0: self = .unspecified
+        case 1: self = .rewound
+        case 2: self = .rewoundElsewhere
+        case 3: self = .providerChanged
+        case 4: self = .turnEnded
+        case 5: self = .toTerminal
+        case 6: self = .fromTerminal
+        default: self = .UNRECOGNIZED(rawValue)
+        }
+      }
+
+      public var rawValue: Int {
+        switch self {
+        case .unspecified: return 0
+        case .rewound: return 1
+        case .rewoundElsewhere: return 2
+        case .providerChanged: return 3
+        case .turnEnded: return 4
+        case .toTerminal: return 5
+        case .fromTerminal: return 6
+        case .UNRECOGNIZED(let i): return i
+        }
+      }
+
+      // The compiler won't synthesize support with the UNRECOGNIZED case.
+      public static let allCases: [Inaba_V1_ThreadLogItem.Note.Kind] = [
+        .unspecified,
+        .rewound,
+        .rewoundElsewhere,
+        .providerChanged,
+        .turnEnded,
+        .toTerminal,
+        .fromTerminal,
+      ]
+
+    }
+
+    public init() {}
+  }
+
+  /// One of the agent's plans for the turn, as it last stood. id is empty for an agent that keeps one plan.
+  public struct PlanItem: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var id: String = String()
+
+    public var entries: [Inaba_V1_Plan.Entry] = []
+
+    public var markdown: String {
+      get {return _markdown ?? String()}
+      set {_markdown = newValue}
+    }
+    /// Returns true if `markdown` has been explicitly set.
+    public var hasMarkdown: Bool {return self._markdown != nil}
+    /// Clears the value of `markdown`. Subsequent reads from it will return its default value.
+    public mutating func clearMarkdown() {self._markdown = nil}
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _markdown: String? = nil
+  }
+
+  /// inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
+  public struct Restarted: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_at = newValue}
+    }
+    /// Returns true if `at` has been explicitly set.
+    public var hasAt: Bool {return self._at != nil}
+    /// Clears the value of `at`. Subsequent reads from it will return its default value.
+    public mutating func clearAt() {self._at = nil}
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  }
+
+  /// agents are those of a background workflow the call started. images are those the tool gave
+  /// back, without their bytes, and images_seq the event that carried them, which GetAttachment reads.
+  public struct Tool: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var id: String = String()
+
+    public var title: String = String()
+
+    public var kind: String = String()
+
+    public var status: String = String()
+
+    public var input: String = String()
+
+    public var output: String = String()
+
+    public var agents: [Inaba_V1_WorkflowAgent] = []
+
+    public var images: [Inaba_V1_Attachment] = []
+
+    public var imagesSeq: UInt64 = 0
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+  }
+
+  public struct Permission: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var requestID: String = String()
+
+    public var title: String = String()
+
+    public var options: [Inaba_V1_PermissionRequest.Option] = []
+
+    /// The option picked, or cancelled; unset while it waits.
+    public var answer: String {
+      get {return _answer ?? String()}
+      set {_answer = newValue}
+    }
+    /// Returns true if `answer` has been explicitly set.
+    public var hasAnswer: Bool {return self._answer != nil}
+    /// Clears the value of `answer`. Subsequent reads from it will return its default value.
+    public mutating func clearAnswer() {self._answer = nil}
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _answer: String? = nil
+  }
+
+  /// A form the agent asks the person to fill in.
+  public struct Form: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var requestID: String = String()
+
+    public var message: String = String()
+
+    public var schema: SwiftProtobuf.Google_Protobuf_Struct {
+      get {return _schema ?? SwiftProtobuf.Google_Protobuf_Struct()}
+      set {_schema = newValue}
+    }
+    /// Returns true if `schema` has been explicitly set.
+    public var hasSchema: Bool {return self._schema != nil}
+    /// Clears the value of `schema`. Subsequent reads from it will return its default value.
+    public mutating func clearSchema() {self._schema = nil}
+
+    /// Set for a URL form; empty when it is not an http(s) page, which is not opened.
+    public var url: String {
+      get {return _url ?? String()}
+      set {_url = newValue}
+    }
+    /// Returns true if `url` has been explicitly set.
+    public var hasURL: Bool {return self._url != nil}
+    /// Clears the value of `url`. Subsequent reads from it will return its default value.
+    public mutating func clearURL() {self._url = nil}
+
+    /// accept, decline or cancelled; unset while it waits.
+    public var answer: String {
+      get {return _answer ?? String()}
+      set {_answer = newValue}
+    }
+    /// Returns true if `answer` has been explicitly set.
+    public var hasAnswer: Bool {return self._answer != nil}
+    /// Clears the value of `answer`. Subsequent reads from it will return its default value.
+    public mutating func clearAnswer() {self._answer = nil}
+
+    /// What it was answered with.
+    public var content: SwiftProtobuf.Google_Protobuf_Struct {
+      get {return _content ?? SwiftProtobuf.Google_Protobuf_Struct()}
+      set {_content = newValue}
+    }
+    /// Returns true if `content` has been explicitly set.
+    public var hasContent: Bool {return self._content != nil}
+    /// Clears the value of `content`. Subsequent reads from it will return its default value.
+    public mutating func clearContent() {self._content = nil}
+
+    /// The tool call it stands in for.
+    public var toolID: String {
+      get {return _toolID ?? String()}
+      set {_toolID = newValue}
+    }
+    /// Returns true if `toolID` has been explicitly set.
+    public var hasToolID: Bool {return self._toolID != nil}
+    /// Clears the value of `toolID`. Subsequent reads from it will return its default value.
+    public mutating func clearToolID() {self._toolID = nil}
+
+    /// The schema's fields, in the order they are shown.
+    public var fields: [Inaba_V1_FormField] = []
+
+    /// Each question answered, with its answer, once content is in.
+    public var pairs: [Inaba_V1_FormPair] = []
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _schema: SwiftProtobuf.Google_Protobuf_Struct? = nil
+    fileprivate var _url: String? = nil
+    fileprivate var _answer: String? = nil
+    fileprivate var _content: SwiftProtobuf.Google_Protobuf_Struct? = nil
+    fileprivate var _toolID: String? = nil
+  }
+
+  /// An event of the provider's own, its params as indented JSON.
+  public struct Raw: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var method: String = String()
+
+    public var json: String = String()
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+  }
+
+  /// Where a turn began and, once over, when it ended. An own turn is work the agent did after its
+  /// turn had ended, such as reporting a background task. seq is the event that began it.
+  public struct Turn: Sendable {
+    // SwiftProtobuf.Message conformance is added in an extension below. See the
+    // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+    // methods supported on all messages.
+
+    public var seq: UInt64 = 0
+
+    public var startedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _startedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_startedAt = newValue}
+    }
+    /// Returns true if `startedAt` has been explicitly set.
+    public var hasStartedAt: Bool {return self._startedAt != nil}
+    /// Clears the value of `startedAt`. Subsequent reads from it will return its default value.
+    public mutating func clearStartedAt() {self._startedAt = nil}
+
+    /// Unset while it runs.
+    public var endedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+      get {return _endedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+      set {_endedAt = newValue}
+    }
+    /// Returns true if `endedAt` has been explicitly set.
+    public var hasEndedAt: Bool {return self._endedAt != nil}
+    /// Clears the value of `endedAt`. Subsequent reads from it will return its default value.
+    public mutating func clearEndedAt() {self._endedAt = nil}
+
+    public var own: Bool = false
+
+    public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+    public init() {}
+
+    fileprivate var _startedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    fileprivate var _endedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  }
+
+  public init() {}
+}
+
+/// A field of a form, from its JSON schema's flat properties.
+public struct Inaba_V1_FormField: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var key: String = String()
+
+  /// string, number, integer, boolean or array.
+  public var type: String = String()
+
+  public var title: String {
+    get {return _title ?? String()}
+    set {_title = newValue}
+  }
+  /// Returns true if `title` has been explicitly set.
+  public var hasTitle: Bool {return self._title != nil}
+  /// Clears the value of `title`. Subsequent reads from it will return its default value.
+  public mutating func clearTitle() {self._title = nil}
+
+  public var description_p: String {
+    get {return _description_p ?? String()}
+    set {_description_p = newValue}
+  }
+  /// Returns true if `description_p` has been explicitly set.
+  public var hasDescription_p: Bool {return self._description_p != nil}
+  /// Clears the value of `description_p`. Subsequent reads from it will return its default value.
+  public mutating func clearDescription_p() {self._description_p = nil}
+
+  /// What may be picked, when has_choices: a oneOf/anyOf of titled consts, or an enum.
+  public var choices: [Inaba_V1_FormChoice] = []
+
+  public var hasChoices_p: Bool = false
+
+  /// An array: several may be picked.
+  public var multiple: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _title: String? = nil
+  fileprivate var _description_p: String? = nil
+}
+
+public struct Inaba_V1_FormChoice: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var value: String = String()
+
+  public var title: String = String()
+
+  public var description_p: String {
+    get {return _description_p ?? String()}
+    set {_description_p = newValue}
+  }
+  /// Returns true if `description_p` has been explicitly set.
+  public var hasDescription_p: Bool {return self._description_p != nil}
+  /// Clears the value of `description_p`. Subsequent reads from it will return its default value.
+  public mutating func clearDescription_p() {self._description_p = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _description_p: String? = nil
+}
+
+public struct Inaba_V1_FormPair: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var question: String = String()
+
+  public var answer: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public struct Inaba_V1_SubscribeRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -8088,6 +8919,1297 @@ extension Inaba_V1_GetAttachmentRequest: SwiftProtobuf.Message, SwiftProtobuf._M
     if lhs.threadID != rhs.threadID {return false}
     if lhs.seq != rhs.seq {return false}
     if lhs.index != rhs.index {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SubscribeLogRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SubscribeLogRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}tail\0\u{3}before_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.tail) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.beforeSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    if self.tail != 0 {
+      try visitor.visitSingularUInt32Field(value: self.tail, fieldNumber: 2)
+    }
+    if self.beforeSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.beforeSeq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SubscribeLogRequest, rhs: Inaba_V1_SubscribeLogRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.tail != rhs.tail {return false}
+    if lhs.beforeSeq != rhs.beforeSeq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SubscribeLogResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SubscribeLogResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}log\0\u{1}thread\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._log) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._thread) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._log {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._thread {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SubscribeLogResponse, rhs: Inaba_V1_SubscribeLogResponse) -> Bool {
+    if lhs._log != rhs._log {return false}
+    if lhs._thread != rhs._thread {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogDelta: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogDelta"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}item_count\0\u{1}items\0\u{3}block_count\0\u{1}blocks\0\u{3}last_seq\0\u{1}partial\0\u{1}suggestions\0\u{3}side_fork_seq\0\u{3}first_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.itemCount) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.items) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.blockCount) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.blocks) }()
+      case 5: try { try decoder.decodeSingularUInt64Field(value: &self.lastSeq) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.partial) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._suggestions) }()
+      case 8: try { try decoder.decodeSingularUInt64Field(value: &self.sideForkSeq) }()
+      case 9: try { try decoder.decodeSingularUInt64Field(value: &self.firstSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.itemCount != 0 {
+      try visitor.visitSingularUInt32Field(value: self.itemCount, fieldNumber: 1)
+    }
+    if !self.items.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.items, fieldNumber: 2)
+    }
+    if self.blockCount != 0 {
+      try visitor.visitSingularUInt32Field(value: self.blockCount, fieldNumber: 3)
+    }
+    if !self.blocks.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.blocks, fieldNumber: 4)
+    }
+    if self.lastSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.lastSeq, fieldNumber: 5)
+    }
+    if self.partial != false {
+      try visitor.visitSingularBoolField(value: self.partial, fieldNumber: 6)
+    }
+    try { if let v = self._suggestions {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    if self.sideForkSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.sideForkSeq, fieldNumber: 8)
+    }
+    if self.firstSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.firstSeq, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogDelta, rhs: Inaba_V1_ThreadLogDelta) -> Bool {
+    if lhs.itemCount != rhs.itemCount {return false}
+    if lhs.items != rhs.items {return false}
+    if lhs.blockCount != rhs.blockCount {return false}
+    if lhs.blocks != rhs.blocks {return false}
+    if lhs.lastSeq != rhs.lastSeq {return false}
+    if lhs.partial != rhs.partial {return false}
+    if lhs._suggestions != rhs._suggestions {return false}
+    if lhs.sideForkSeq != rhs.sideForkSeq {return false}
+    if lhs.firstSeq != rhs.firstSeq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogSuggestions: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogSuggestions"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}texts\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedStringField(value: &self.texts) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.texts.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.texts, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogSuggestions, rhs: Inaba_V1_ThreadLogSuggestions) -> Bool {
+    if lhs.texts != rhs.texts {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogEntry"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}index\0\u{1}item\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.index) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._item) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.index != 0 {
+      try visitor.visitSingularUInt32Field(value: self.index, fieldNumber: 1)
+    }
+    try { if let v = self._item {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogEntry, rhs: Inaba_V1_ThreadLogEntry) -> Bool {
+    if lhs.index != rhs.index {return false}
+    if lhs._item != rhs._item {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogBlockAt: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogBlockAt"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}index\0\u{1}block\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.index) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._block) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.index != 0 {
+      try visitor.visitSingularUInt32Field(value: self.index, fieldNumber: 1)
+    }
+    try { if let v = self._block {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogBlockAt, rhs: Inaba_V1_ThreadLogBlockAt) -> Bool {
+    if lhs.index != rhs.index {return false}
+    if lhs._block != rhs._block {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogBlock: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogBlock"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}key\0\u{1}item\0\u{1}work\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.key) }()
+      case 2: try {
+        var v: UInt32?
+        try decoder.decodeSingularUInt32Field(value: &v)
+        if let v = v {
+          if self.kind != nil {try decoder.handleConflictingOneOf()}
+          self.kind = .item(v)
+        }
+      }()
+      case 3: try {
+        var v: Inaba_V1_ThreadLogBlock.Work?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .work(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .work(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.key.isEmpty {
+      try visitor.visitSingularStringField(value: self.key, fieldNumber: 1)
+    }
+    switch self.kind {
+    case .item?: try {
+      guard case .item(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularUInt32Field(value: v, fieldNumber: 2)
+    }()
+    case .work?: try {
+      guard case .work(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogBlock, rhs: Inaba_V1_ThreadLogBlock) -> Bool {
+    if lhs.key != rhs.key {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogBlock.Work: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogBlock.protoMessageName + ".Work"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}turn\0\u{1}items\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.turn) }()
+      case 2: try { try decoder.decodeRepeatedUInt32Field(value: &self.items) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.turn != 0 {
+      try visitor.visitSingularUInt32Field(value: self.turn, fieldNumber: 1)
+    }
+    if !self.items.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.items, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogBlock.Work, rhs: Inaba_V1_ThreadLogBlock.Work) -> Bool {
+    if lhs.turn != rhs.turn {return false}
+    if lhs.items != rhs.items {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ThreadLogItem"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}user\0\u{1}assistant\0\u{1}thought\0\u{1}error\0\u{1}plan\0\u{1}notice\0\u{1}compaction\0\u{1}note\0\u{1}restarted\0\u{1}tool\0\u{1}permission\0\u{1}form\0\u{1}raw\0\u{1}changes\0\u{1}turn\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Inaba_V1_ThreadLogItem.User?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .user(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .user(v)
+        }
+      }()
+      case 2: try {
+        var v: Inaba_V1_ThreadLogItem.Text?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .assistant(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .assistant(v)
+        }
+      }()
+      case 3: try {
+        var v: Inaba_V1_ThreadLogItem.Text?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .thought(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .thought(v)
+        }
+      }()
+      case 4: try {
+        var v: Inaba_V1_ThreadLogItem.Text?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .error(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .error(v)
+        }
+      }()
+      case 5: try {
+        var v: Inaba_V1_ThreadLogItem.PlanItem?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .plan(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .plan(v)
+        }
+      }()
+      case 6: try {
+        var v: Inaba_V1_Notice?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .notice(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .notice(v)
+        }
+      }()
+      case 7: try {
+        var v: Inaba_V1_Compaction?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .compaction(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .compaction(v)
+        }
+      }()
+      case 8: try {
+        var v: Inaba_V1_ThreadLogItem.Note?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .note(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .note(v)
+        }
+      }()
+      case 9: try {
+        var v: Inaba_V1_ThreadLogItem.Restarted?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .restarted(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .restarted(v)
+        }
+      }()
+      case 10: try {
+        var v: Inaba_V1_ThreadLogItem.Tool?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .tool(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .tool(v)
+        }
+      }()
+      case 11: try {
+        var v: Inaba_V1_ThreadLogItem.Permission?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .permission(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .permission(v)
+        }
+      }()
+      case 12: try {
+        var v: Inaba_V1_ThreadLogItem.Form?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .form(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .form(v)
+        }
+      }()
+      case 13: try {
+        var v: Inaba_V1_ThreadLogItem.Raw?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .raw(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .raw(v)
+        }
+      }()
+      case 14: try {
+        var v: Inaba_V1_TurnChanges?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .changes(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .changes(v)
+        }
+      }()
+      case 15: try {
+        var v: Inaba_V1_ThreadLogItem.Turn?
+        var hadOneofValue = false
+        if let current = self.kind {
+          hadOneofValue = true
+          if case .turn(let m) = current {v = m}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.kind = .turn(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    switch self.kind {
+    case .user?: try {
+      guard case .user(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    }()
+    case .assistant?: try {
+      guard case .assistant(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case .thought?: try {
+      guard case .thought(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    }()
+    case .error?: try {
+      guard case .error(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    }()
+    case .plan?: try {
+      guard case .plan(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    }()
+    case .notice?: try {
+      guard case .notice(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    }()
+    case .compaction?: try {
+      guard case .compaction(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    }()
+    case .note?: try {
+      guard case .note(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    }()
+    case .restarted?: try {
+      guard case .restarted(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    }()
+    case .tool?: try {
+      guard case .tool(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    }()
+    case .permission?: try {
+      guard case .permission(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+    }()
+    case .form?: try {
+      guard case .form(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+    }()
+    case .raw?: try {
+      guard case .raw(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+    }()
+    case .changes?: try {
+      guard case .changes(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
+    }()
+    case .turn?: try {
+      guard case .turn(let v)? = self.kind else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem, rhs: Inaba_V1_ThreadLogItem) -> Bool {
+    if lhs.kind != rhs.kind {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.User: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".User"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}at\0\u{1}seq\0\u{1}attachments\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.attachments) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 1)
+    }
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 3)
+    }
+    if !self.attachments.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.attachments, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.User, rhs: Inaba_V1_ThreadLogItem.User) -> Bool {
+    if lhs.text != rhs.text {return false}
+    if lhs._at != rhs._at {return false}
+    if lhs.seq != rhs.seq {return false}
+    if lhs.attachments != rhs.attachments {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Text: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Text"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}at\0\u{1}seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 1)
+    }
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Text, rhs: Inaba_V1_ThreadLogItem.Text) -> Bool {
+    if lhs.text != rhs.text {return false}
+    if lhs._at != rhs._at {return false}
+    if lhs.seq != rhs.seq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Note: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Note"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}from\0\u{1}to\0\u{1}reason\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.from) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.to) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.reason) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 1)
+    }
+    if !self.from.isEmpty {
+      try visitor.visitSingularStringField(value: self.from, fieldNumber: 2)
+    }
+    if !self.to.isEmpty {
+      try visitor.visitSingularStringField(value: self.to, fieldNumber: 3)
+    }
+    if !self.reason.isEmpty {
+      try visitor.visitSingularStringField(value: self.reason, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Note, rhs: Inaba_V1_ThreadLogItem.Note) -> Bool {
+    if lhs.kind != rhs.kind {return false}
+    if lhs.from != rhs.from {return false}
+    if lhs.to != rhs.to {return false}
+    if lhs.reason != rhs.reason {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Note.Kind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNSPECIFIED\0\u{1}KIND_REWOUND\0\u{1}KIND_REWOUND_ELSEWHERE\0\u{1}KIND_PROVIDER_CHANGED\0\u{1}KIND_TURN_ENDED\0\u{1}KIND_TO_TERMINAL\0\u{1}KIND_FROM_TERMINAL\0")
+}
+
+extension Inaba_V1_ThreadLogItem.PlanItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".PlanItem"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}entries\0\u{1}markdown\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.entries) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._markdown) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.entries.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.entries, fieldNumber: 2)
+    }
+    try { if let v = self._markdown {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.PlanItem, rhs: Inaba_V1_ThreadLogItem.PlanItem) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.entries != rhs.entries {return false}
+    if lhs._markdown != rhs._markdown {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Restarted: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Restarted"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Restarted, rhs: Inaba_V1_ThreadLogItem.Restarted) -> Bool {
+    if lhs._at != rhs._at {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Tool: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Tool"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}title\0\u{1}kind\0\u{1}status\0\u{1}input\0\u{1}output\0\u{1}agents\0\u{1}images\0\u{3}images_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.kind) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.status) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.input) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.output) }()
+      case 7: try { try decoder.decodeRepeatedMessageField(value: &self.agents) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.images) }()
+      case 9: try { try decoder.decodeSingularUInt64Field(value: &self.imagesSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 2)
+    }
+    if !self.kind.isEmpty {
+      try visitor.visitSingularStringField(value: self.kind, fieldNumber: 3)
+    }
+    if !self.status.isEmpty {
+      try visitor.visitSingularStringField(value: self.status, fieldNumber: 4)
+    }
+    if !self.input.isEmpty {
+      try visitor.visitSingularStringField(value: self.input, fieldNumber: 5)
+    }
+    if !self.output.isEmpty {
+      try visitor.visitSingularStringField(value: self.output, fieldNumber: 6)
+    }
+    if !self.agents.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.agents, fieldNumber: 7)
+    }
+    if !self.images.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.images, fieldNumber: 8)
+    }
+    if self.imagesSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.imagesSeq, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Tool, rhs: Inaba_V1_ThreadLogItem.Tool) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.status != rhs.status {return false}
+    if lhs.input != rhs.input {return false}
+    if lhs.output != rhs.output {return false}
+    if lhs.agents != rhs.agents {return false}
+    if lhs.images != rhs.images {return false}
+    if lhs.imagesSeq != rhs.imagesSeq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Permission: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Permission"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{1}title\0\u{1}options\0\u{1}answer\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.options) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self._answer) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 1)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 2)
+    }
+    if !self.options.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.options, fieldNumber: 3)
+    }
+    try { if let v = self._answer {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 4)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Permission, rhs: Inaba_V1_ThreadLogItem.Permission) -> Bool {
+    if lhs.requestID != rhs.requestID {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.options != rhs.options {return false}
+    if lhs._answer != rhs._answer {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Form: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Form"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}request_id\0\u{1}message\0\u{1}schema\0\u{1}url\0\u{1}answer\0\u{1}content\0\u{3}tool_id\0\u{1}fields\0\u{1}pairs\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.requestID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.message) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._schema) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self._url) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self._answer) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._content) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self._toolID) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.fields) }()
+      case 9: try { try decoder.decodeRepeatedMessageField(value: &self.pairs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.requestID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requestID, fieldNumber: 1)
+    }
+    if !self.message.isEmpty {
+      try visitor.visitSingularStringField(value: self.message, fieldNumber: 2)
+    }
+    try { if let v = self._schema {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._url {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._answer {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 5)
+    } }()
+    try { if let v = self._content {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    try { if let v = self._toolID {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 7)
+    } }()
+    if !self.fields.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.fields, fieldNumber: 8)
+    }
+    if !self.pairs.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.pairs, fieldNumber: 9)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Form, rhs: Inaba_V1_ThreadLogItem.Form) -> Bool {
+    if lhs.requestID != rhs.requestID {return false}
+    if lhs.message != rhs.message {return false}
+    if lhs._schema != rhs._schema {return false}
+    if lhs._url != rhs._url {return false}
+    if lhs._answer != rhs._answer {return false}
+    if lhs._content != rhs._content {return false}
+    if lhs._toolID != rhs._toolID {return false}
+    if lhs.fields != rhs.fields {return false}
+    if lhs.pairs != rhs.pairs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Raw: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Raw"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}method\0\u{1}json\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.method) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.json) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.method.isEmpty {
+      try visitor.visitSingularStringField(value: self.method, fieldNumber: 1)
+    }
+    if !self.json.isEmpty {
+      try visitor.visitSingularStringField(value: self.json, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Raw, rhs: Inaba_V1_ThreadLogItem.Raw) -> Bool {
+    if lhs.method != rhs.method {return false}
+    if lhs.json != rhs.json {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ThreadLogItem.Turn: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = Inaba_V1_ThreadLogItem.protoMessageName + ".Turn"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}started_at\0\u{3}ended_at\0\u{1}own\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._startedAt) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._endedAt) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.own) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 1)
+    }
+    try { if let v = self._startedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._endedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if self.own != false {
+      try visitor.visitSingularBoolField(value: self.own, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ThreadLogItem.Turn, rhs: Inaba_V1_ThreadLogItem.Turn) -> Bool {
+    if lhs.seq != rhs.seq {return false}
+    if lhs._startedAt != rhs._startedAt {return false}
+    if lhs._endedAt != rhs._endedAt {return false}
+    if lhs.own != rhs.own {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_FormField: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FormField"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}key\0\u{1}type\0\u{1}title\0\u{1}description\0\u{1}choices\0\u{3}has_choices\0\u{1}multiple\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.key) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.type) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._title) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self._description_p) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.choices) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.hasChoices_p) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.multiple) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.key.isEmpty {
+      try visitor.visitSingularStringField(value: self.key, fieldNumber: 1)
+    }
+    if !self.type.isEmpty {
+      try visitor.visitSingularStringField(value: self.type, fieldNumber: 2)
+    }
+    try { if let v = self._title {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    try { if let v = self._description_p {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 4)
+    } }()
+    if !self.choices.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.choices, fieldNumber: 5)
+    }
+    if self.hasChoices_p != false {
+      try visitor.visitSingularBoolField(value: self.hasChoices_p, fieldNumber: 6)
+    }
+    if self.multiple != false {
+      try visitor.visitSingularBoolField(value: self.multiple, fieldNumber: 7)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_FormField, rhs: Inaba_V1_FormField) -> Bool {
+    if lhs.key != rhs.key {return false}
+    if lhs.type != rhs.type {return false}
+    if lhs._title != rhs._title {return false}
+    if lhs._description_p != rhs._description_p {return false}
+    if lhs.choices != rhs.choices {return false}
+    if lhs.hasChoices_p != rhs.hasChoices_p {return false}
+    if lhs.multiple != rhs.multiple {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_FormChoice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FormChoice"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}value\0\u{1}title\0\u{1}description\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.value) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self._description_p) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.value.isEmpty {
+      try visitor.visitSingularStringField(value: self.value, fieldNumber: 1)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 2)
+    }
+    try { if let v = self._description_p {
+      try visitor.visitSingularStringField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_FormChoice, rhs: Inaba_V1_FormChoice) -> Bool {
+    if lhs.value != rhs.value {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs._description_p != rhs._description_p {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_FormPair: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".FormPair"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}question\0\u{1}answer\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.question) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.answer) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.question.isEmpty {
+      try visitor.visitSingularStringField(value: self.question, fieldNumber: 1)
+    }
+    if !self.answer.isEmpty {
+      try visitor.visitSingularStringField(value: self.answer, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_FormPair, rhs: Inaba_V1_FormPair) -> Bool {
+    if lhs.question != rhs.question {return false}
+    if lhs.answer != rhs.answer {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

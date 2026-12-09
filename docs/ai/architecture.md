@@ -13,6 +13,8 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   when it can and the server's relay otherwise), which the extension's build leaves out. The rules
   every side applies alike, which that subset exports, are in `internal/rules`, free of the network,
   the store and the host. `internal/datachan` is a data channel as a `net.Conn`, for both ends.
+  A thread's conversation as the clients show it is folded from its events once, on the host
+  (`internal/threadlog`), and streamed to them as what changed by `ThreadService.SubscribeLog`.
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no

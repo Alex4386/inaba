@@ -328,6 +328,18 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	if text != "echo hi" {
 		t.Fatalf("relayed text = %q", text)
 	}
+	// The conversation as the host folds it comes through the relay too.
+	logStream, err := threads.SubscribeLog(ctx, &inabav1.SubscribeLogRequest{ThreadId: th.Id, Tail: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := logStream.Receive(); err != nil {
+		t.Fatal(err)
+	} else if items := res.Log.Items; res.Thread.GetId() != th.Id || len(items) == 0 || items[0].Item.GetUser().GetText() != "hi" ||
+		items[len(items)-1].Item.GetAssistant().GetText() != "echo hi" {
+		t.Fatalf("relayed log: %v", res)
+	}
+	logStream.Close()
 	leakedMu.Lock()
 	seen := leaked
 	leakedMu.Unlock()

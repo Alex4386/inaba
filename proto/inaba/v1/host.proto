@@ -697,6 +697,12 @@ service ThreadService {
   // call's or permission request's raw, and the data of an attached image or of one a tool
   // gave back (its size is set instead; GetAttachment has it).
   rpc Subscribe(SubscribeRequest) returns (stream Event);
+  // The thread's conversation as it is shown, folded on the host from its events (internal/threadlog),
+  // so every client draws the same thing. The first message is the whole log; each one after carries
+  // only what changed since the one before, as new events arrive. See SubscribeLogResponse for how to
+  // apply them. To read further back, open a new subscription with before_seq: its first message is
+  // again the whole log, from further back, and it replaces the old subscription.
+  rpc SubscribeLog(SubscribeLogRequest) returns (stream SubscribeLogResponse);
 }
 
 message ListProvidersRequest {}
@@ -957,6 +963,222 @@ message GetAttachmentRequest {
   uint64 seq = 2;
   // Which of its attachments, or of the tool call's images, from 0.
   uint32 index = 3;
+}
+
+message SubscribeLogRequest {
+  string thread_id = 1;
+  // Start this many events from the end, back to where that turn began, as Subscribe's tail does;
+  // 0 is the whole thread.
+  uint32 tail = 2;
+  // Set, count the tail back from this event instead of the end, for a viewer reading further back:
+  // the log then begins tail events before it, and still runs on to the newest. The client passes
+  // the first_seq of the log it has, and swaps to the new subscription once its first message is in.
+  uint64 before_seq = 3;
+}
+
+// One message of SubscribeLog. Applying one, in order:
+//   1. Resize the items to log.item_count (dropping those past it, or adding empty places).
+//   2. Put each of log.items at its index. Every index at or past the old count is among them.
+//   3. The same for blocks, with log.block_count and log.blocks.
+//   4. Take last_seq, first_seq, partial, suggestions and side_fork_seq as they are: they are always
+//      the whole state, never a change.
+//   5. Take thread when it is set; unset, the thread did not change but for its last_seq,
+//      activity_seq, updated_at and activity, which alone do not send it again.
+// The first message has every item and block, and the thread.
+message SubscribeLogResponse {
+  ThreadLogDelta log = 1;
+  Thread thread = 2;
+}
+
+// What changed in a thread's log since the last one sent: the items and blocks whose index holds
+// something else now, with the new counts.
+message ThreadLogDelta {
+  uint32 item_count = 1;
+  repeated ThreadLogEntry items = 2;
+  uint32 block_count = 3;
+  repeated ThreadLogBlockAt blocks = 4;
+  // The newest event folded in.
+  uint64 last_seq = 5;
+  // The log begins after the thread's first event, as a long one opens at its last turns.
+  bool partial = 6;
+  // What the agent offers the person to say next, until they say something; unset, nothing.
+  ThreadLogSuggestions suggestions = 7;
+  // Where a side chat (/side) forks: the message that began the last turn to end; 0 until one has.
+  uint64 side_fork_seq = 8;
+  // The first event read in, for SubscribeLogRequest.before_seq; 0 when there is none.
+  uint64 first_seq = 9;
+}
+message ThreadLogSuggestions {
+  repeated string texts = 1;
+}
+message ThreadLogEntry {
+  uint32 index = 1;
+  ThreadLogItem item = 2;
+}
+message ThreadLogBlockAt {
+  uint32 index = 1;
+  ThreadLogBlock block = 2;
+}
+
+// The log laid out for reading: a turn's steps (thinking, tool calls, what the agent said along the
+// way) folded into one work block, and the turn's answer, questions, errors and notes on their own.
+// Blocks point at items by their index, so an item that changes (a message as it streams) leaves the
+// blocks as they are.
+message ThreadLogBlock {
+  message Work {
+    // The turn item's index.
+    uint32 turn = 1;
+    // The folded items' indexes, in order.
+    repeated uint32 items = 2;
+  }
+  // Stays with the block as older turns are read in above, for a list's identity and what was left
+  // open in it.
+  string key = 1;
+  oneof kind {
+    // An item on its own, by index.
+    uint32 item = 2;
+    Work work = 3;
+  }
+}
+
+// One entry of a thread's log. Times are unset when the event had none: show them as now.
+message ThreadLogItem {
+  message User {
+    string text = 1;
+    google.protobuf.Timestamp at = 2;
+    uint64 seq = 3;
+    // Without their bytes: GetAttachment has them, by seq and place.
+    repeated Attachment attachments = 4;
+  }
+  // The agent's text, its thinking, or an error. seq, the event that began it, only on the agent's text.
+  message Text {
+    string text = 1;
+    google.protobuf.Timestamp at = 2;
+    uint64 seq = 3;
+  }
+  // A line of the UI's own; its wording is each app's, from kind and the strings beside it.
+  message Note {
+    enum Kind {
+      KIND_UNSPECIFIED = 0;
+      KIND_REWOUND = 1;
+      // Taken back in the agent's session elsewhere: it goes on in that session rather than a new one.
+      KIND_REWOUND_ELSEWHERE = 2;
+      // from and to.
+      KIND_PROVIDER_CHANGED = 3;
+      // A turn that ended other than as it should, with reason.
+      KIND_TURN_ENDED = 4;
+      KIND_TO_TERMINAL = 5;
+      KIND_FROM_TERMINAL = 6;
+    }
+    Kind kind = 1;
+    string from = 2;
+    string to = 3;
+    string reason = 4;
+  }
+  // One of the agent's plans for the turn, as it last stood. id is empty for an agent that keeps one plan.
+  message PlanItem {
+    string id = 1;
+    repeated Plan.Entry entries = 2;
+    optional string markdown = 3;
+  }
+  // inaba's own message carrying on a turn the host's restart cut short, in place of a person's.
+  message Restarted {
+    google.protobuf.Timestamp at = 1;
+  }
+  // agents are those of a background workflow the call started. images are those the tool gave
+  // back, without their bytes, and images_seq the event that carried them, which GetAttachment reads.
+  message Tool {
+    string id = 1;
+    string title = 2;
+    string kind = 3;
+    string status = 4;
+    string input = 5;
+    string output = 6;
+    repeated WorkflowAgent agents = 7;
+    repeated Attachment images = 8;
+    uint64 images_seq = 9;
+  }
+  message Permission {
+    string request_id = 1;
+    string title = 2;
+    repeated PermissionRequest.Option options = 3;
+    // The option picked, or cancelled; unset while it waits.
+    optional string answer = 4;
+  }
+  // A form the agent asks the person to fill in.
+  message Form {
+    string request_id = 1;
+    string message = 2;
+    google.protobuf.Struct schema = 3;
+    // Set for a URL form; empty when it is not an http(s) page, which is not opened.
+    optional string url = 4;
+    // accept, decline or cancelled; unset while it waits.
+    optional string answer = 5;
+    // What it was answered with.
+    google.protobuf.Struct content = 6;
+    // The tool call it stands in for.
+    optional string tool_id = 7;
+    // The schema's fields, in the order they are shown.
+    repeated FormField fields = 8;
+    // Each question answered, with its answer, once content is in.
+    repeated FormPair pairs = 9;
+  }
+  // An event of the provider's own, its params as indented JSON.
+  message Raw {
+    string method = 1;
+    string json = 2;
+  }
+  // Where a turn began and, once over, when it ended. An own turn is work the agent did after its
+  // turn had ended, such as reporting a background task. seq is the event that began it.
+  message Turn {
+    uint64 seq = 1;
+    google.protobuf.Timestamp started_at = 2;
+    // Unset while it runs.
+    google.protobuf.Timestamp ended_at = 3;
+    bool own = 4;
+  }
+  oneof kind {
+    User user = 1;
+    Text assistant = 2;
+    Text thought = 3;
+    Text error = 4;
+    PlanItem plan = 5;
+    // Only severity, title and description are set.
+    Notice notice = 6;
+    Compaction compaction = 7;
+    Note note = 8;
+    Restarted restarted = 9;
+    Tool tool = 10;
+    Permission permission = 11;
+    Form form = 12;
+    Raw raw = 13;
+    // What a turn changed in the folder.
+    TurnChanges changes = 14;
+    Turn turn = 15;
+  }
+}
+
+// A field of a form, from its JSON schema's flat properties.
+message FormField {
+  string key = 1;
+  // string, number, integer, boolean or array.
+  string type = 2;
+  optional string title = 3;
+  optional string description = 4;
+  // What may be picked, when has_choices: a oneOf/anyOf of titled consts, or an enum.
+  repeated FormChoice choices = 5;
+  bool has_choices = 6;
+  // An array: several may be picked.
+  bool multiple = 7;
+}
+message FormChoice {
+  string value = 1;
+  string title = 2;
+  optional string description = 3;
+}
+message FormPair {
+  string question = 1;
+  string answer = 2;
 }
 
 message SubscribeRequest {

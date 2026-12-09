@@ -138,6 +138,14 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     /// gave back (its size is set instead; GetAttachment has it).
     @available(iOS 13, *)
     func `subscribe`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_SubscribeRequest, Inaba_V1_Event>
+
+    /// The thread's conversation as it is shown, folded on the host from its events (internal/threadlog),
+    /// so every client draws the same thing. The first message is the whole log; each one after carries
+    /// only what changed since the one before, as new events arrive. See SubscribeLogResponse for how to
+    /// apply them. To read further back, open a new subscription with before_seq: its first message is
+    /// again the whole log, from further back, and it replaces the old subscription.
+    @available(iOS 13, *)
+    func `subscribeLog`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_SubscribeLogRequest, Inaba_V1_SubscribeLogResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_ThreadServiceClientInterface`.
@@ -288,6 +296,11 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
         return self.client.serverOnlyStream(path: "/inaba.v1.ThreadService/Subscribe", headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `subscribeLog`(headers: Connect.Headers = [:]) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_SubscribeLogRequest, Inaba_V1_SubscribeLogResponse> {
+        return self.client.serverOnlyStream(path: "/inaba.v1.ThreadService/SubscribeLog", headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listProviders = Connect.MethodSpec(name: "ListProviders", service: "inaba.v1.ThreadService", type: .unary)
@@ -318,6 +331,7 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let getWorkflowAgent = Connect.MethodSpec(name: "GetWorkflowAgent", service: "inaba.v1.ThreadService", type: .unary)
             public static let watchWorkflowAgent = Connect.MethodSpec(name: "WatchWorkflowAgent", service: "inaba.v1.ThreadService", type: .serverStream)
             public static let subscribe = Connect.MethodSpec(name: "Subscribe", service: "inaba.v1.ThreadService", type: .serverStream)
+            public static let subscribeLog = Connect.MethodSpec(name: "SubscribeLog", service: "inaba.v1.ThreadService", type: .serverStream)
         }
     }
 }

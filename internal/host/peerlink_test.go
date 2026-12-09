@@ -93,6 +93,14 @@ func TestPeerlinkGoesDirectOnceConnected(t *testing.T) {
 		}
 	}
 	stream.Close()
+	logStream, err := threads.SubscribeLog(ctx, &inabav1.SubscribeLogRequest{ThreadId: th.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := logStream.Receive(); err != nil || res.Log.GetItems()[0].GetItem().GetUser().GetText() != "hi" {
+		t.Fatalf("the log over the direct connection: %v %v", res, err)
+	}
+	logStream.Close()
 	if got := relayed.Load(); got != before {
 		t.Fatalf("calls went through the relay with the direct connection up: %d more", got-before)
 	}

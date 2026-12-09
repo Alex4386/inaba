@@ -27,6 +27,7 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/threadlog"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -260,7 +261,7 @@ func (t *thread) emit(e *inabav1.Event) {
 		t.meta.Layout = p.LayoutChanged.Layout
 	case *inabav1.Event_ThreadTitle:
 		// Someone's own name for the thread stays; the agent's replaces only the first message's.
-		title := titleFrom(p.ThreadTitle.Title)
+		title := threadlog.TitleFrom(p.ThreadTitle.Title)
 		if t.meta.Named || title == "" || title == t.meta.Title {
 			return
 		}
@@ -280,7 +281,7 @@ func (t *thread) emit(e *inabav1.Event) {
 	switch p := e.Payload.(type) {
 	case *inabav1.Event_UserMessage:
 		if t.meta.Title == "" {
-			t.meta.Title = titleFrom(p.UserMessage.Text)
+			t.meta.Title = threadlog.TitleFrom(p.UserMessage.Text)
 		}
 	case *inabav1.Event_ToolCall:
 		if p.ToolCall.Title != "" {
@@ -341,16 +342,6 @@ func activity(e *inabav1.Event) bool {
 		return true
 	}
 	return false
-}
-
-// titleFrom names a thread after the message that started it: its first line, cut short.
-// shortcut: no summarizing; have the agent or a small model write titles if these read poorly.
-func titleFrom(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	if r := []rune(line); len(r) > 80 {
-		return string(r[:79]) + "…"
-	}
-	return line
 }
 
 type agentCount struct{ running, total uint32 }
@@ -823,7 +814,7 @@ func (h *Host) UpdateThread(ctx context.Context, req *inabav1.UpdateThreadReques
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a thread needs a title")
 		}
 		t.mu.Lock()
-		t.meta.Title = titleFrom(title)
+		t.meta.Title = threadlog.TitleFrom(title)
 		t.meta.Named = true
 		t.save.meta(t.meta)
 		t.mu.Unlock()
@@ -1696,6 +1687,64 @@ func (h *Host) Subscribe(ctx context.Context, req *inabav1.SubscribeRequest, str
 		case <-changed:
 		case <-ctx.Done():
 			return nil
+		}
+	}
+}
+
+// logBatch is the least time between two of SubscribeLog's folds: a streaming answer then goes out a
+// few times a second rather than once a word, each time whole.
+const logBatch = 250 * time.Millisecond
+
+func (h *Host) SubscribeLog(ctx context.Context, req *inabav1.SubscribeLogRequest, stream inabav1connect.ThreadServiceSubscribeLogServerStream) error {
+	t, err := h.thread(req.ThreadId)
+	if err != nil {
+		return err
+	}
+	var seq uint64
+	if req.Tail > 0 {
+		seq = t.turnStart(req.BeforeSeq, int(req.Tail))
+	}
+	log := threadlog.New()
+	var sent *inabav1.ThreadLogDelta
+	var thread *inabav1.Thread
+	for {
+		evs, changed := t.after(seq, 0)
+		batch := make([]*inabav1.Event, len(evs))
+		for i, e := range evs {
+			batch[i] = light(e)
+		}
+		if len(evs) > 0 {
+			seq = evs[len(evs)-1].Seq
+		}
+		res := &inabav1.SubscribeLogResponse{Log: log.Apply(batch)}
+		// The seqs and time move with every event, which the log already says, and activity with every
+		// tool call, which the log shows as it is; they alone do not send the whole thread again.
+		now := t.snapshot()
+		masked := proto.Clone(now).(*inabav1.Thread)
+		masked.LastSeq, masked.ActivitySeq, masked.UpdatedAt, masked.Activity = 0, 0, nil, ""
+		if thread == nil || !proto.Equal(masked, thread) {
+			res.Thread, thread = now, masked
+		}
+		if res.Thread != nil || threadlog.Changed(res.Log, sent) {
+			if err := stream.Send(res); err != nil {
+				return err
+			}
+			sent = res.Log
+		}
+		last := time.Now()
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return nil
+		}
+		// Throttled on the leading edge: a wake after a quiet spell folds at once, so a sent message
+		// shows as soon as the host has it; only a wake within logBatch of the last fold waits.
+		if d := logBatch - time.Since(last); d > 0 {
+			select {
+			case <-time.After(d):
+			case <-ctx.Done():
+				return nil
+			}
 		}
 	}
 }
