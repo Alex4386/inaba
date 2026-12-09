@@ -7,9 +7,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.notify.LiveUpdates
 import me.alex4386.inaba.yoke.notify.Notifier
 import me.alex4386.inaba.yoke.notify.Push
+import java.io.File
 
 class YokeApp : Application() {
     lateinit var store: Store
@@ -33,6 +35,12 @@ class YokeApp : Application() {
         val token = store.token
         if (server != null && token != null) inaba.value = Inaba(server, token)
         Push.apply(this)
+        // What was lent to other apps (a file opened or shared, a photo taken) is done with by the next day; the system
+        // clears a cache only when it runs short.
+        scope.launch(Dispatchers.IO) {
+            val old = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+            File(cacheDir, "shared").listFiles()?.forEach { if (it.lastModified() < old) it.deleteRecursively() }
+        }
     }
 
     fun signedIn(server: String, token: String, tokenId: String) {

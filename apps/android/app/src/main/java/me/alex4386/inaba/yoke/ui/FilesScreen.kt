@@ -61,6 +61,8 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.filled.Folder as FolderFilled
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -92,6 +94,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -116,6 +119,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -185,6 +189,9 @@ private fun iconOf(name: String): ImageVector = mimeOf(name).let {
         else -> Icons.AutoMirrored.Outlined.InsertDriveFile
     }
 }
+
+/** The largest picture fetched to be shown here; a larger one is for another app, as what is no picture is. */
+private const val SHOWN_IMAGE_MAX = 32L shl 20
 
 /** Where a file of the folder is kept here while another app is lent it. */
 private fun lent(context: Context, path: String) = File(context.cacheDir, "shared/${path.substringAfterLast('/')}")
@@ -400,13 +407,23 @@ private fun FolderScreen(files: ThreadFiles, path: String, readOnly: Boolean, on
     }
 }
 
-/** How lines are matched: its symbol is tinted while any is on, as a filter that is on (FilesView's Search Options). */
+/**
+ * How lines are matched: its symbol is tinted while any is on, as a filter that is on (FilesView's Search Options), and
+ * dotted and said to be which, for whoever does not see the tint.
+ */
 @Composable
 private fun SearchOptions(files: ThreadFiles) {
     var open by remember { mutableStateOf(false) }
+    val on = listOfNotNull(
+        stringResource(R.string.match_case).takeIf { files.caseSensitive },
+        stringResource(R.string.match_whole_word).takeIf { files.wholeWord },
+        stringResource(R.string.use_regex).takeIf { files.regex },
+    ).joinToString(", ")
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.FilterList, stringResource(R.string.search_options), tint = if (files.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { if (on.isNotEmpty()) stateDescription = on }) {
+            BadgedBox(badge = { if (files.filtered) Badge() }) {
+                Icon(Icons.Outlined.FilterList, stringResource(R.string.search_options), tint = if (files.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            }
         }
         DropdownMenu(open, { open = false }) {
             Checked(stringResource(R.string.match_case), files.caseSensitive) { files.caseSensitive = !files.caseSensitive }
@@ -584,18 +601,19 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     val copy = rememberCopy()
     var file by remember { mutableStateOf<Files.ReadFileResponse?>(null) }
     var error by remember { mutableStateOf("") }
-    // The text as last read or saved, and the version it is at.
-    var text by remember { mutableStateOf<String?>(null) }
-    var version by remember { mutableStateOf("") }
-    // What the editor holds while editing.
-    var draft by remember { mutableStateOf<String?>(null) }
+    // The text as last read or saved, the version it is at, and what the editor holds while editing: with the thread's
+    // screen, so a rotation in the middle of an edit comes back to it.
+    val edit = remember(page) { files.edit(page) }
+    var text by edit::text
+    var version by edit::version
+    var draft by edit::draft
     var saving by remember { mutableStateOf(false) }
-    var stale by remember { mutableStateOf(false) }
+    var stale by edit::stale
     // A search result is a line of the source.
     var source by remember { mutableStateOf(page.line != null) }
-    var discarding by remember { mutableStateOf(false) }
-    var reloading by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf<String?>(null) }
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    var reloading by rememberSaveable { mutableStateOf(false) }
+    var saveError by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
@@ -603,6 +621,9 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     var findIndex by remember { mutableIntStateOf(0) }
     var findTotal by remember { mutableIntStateOf(0) }
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Whether all of what is not text is here yet (in `shared`), and whether it is on its way.
+    var whole by remember { mutableStateOf(false) }
+    var fetching by remember { mutableStateOf(false) }
     val preview = remember(path) { FileText.preview(path) }
     // Whether the text shows as code, rather than a preview, a picture or nothing.
     val code = text != null && (preview == null || source || draft != null)
@@ -610,28 +631,49 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     // This file's bytes, for another app: what is not text as soon as it is read, text when it is shared.
     val shared = remember(path) { lent(context, path) }
 
-    suspend fun load() = attempt({ error = it }) {
+    // Read while an edit is held (the screen made again by a rotation), what was typed stays, over the text and version it
+    // was typed over, so a save still tells a file that changed since; `discard` is Reload, which gives it up.
+    suspend fun load(discard: Boolean = false) = attempt({ error = it }) {
         val f = files.read(path)
         val mime = f.mimeType
         val isText = mime.startsWith("text/") || listOf("json", "xml", "javascript", "yaml", "toml").any { it in mime }
         var picture: ImageBitmap? = null
+        var here = false
         if (!isText) {
-            // ReadFile stops at 1 MiB, where a picture or a document would show broken: the rest comes by the raw route.
-            if (f.truncated) files.download(path, shared) else withContext(Dispatchers.IO) {
+            // ReadFile stops at 1 MiB, where a picture would show broken: the rest of one comes by the raw route. Anything
+            // else that large, a video or an archive of gigabytes, is not fetched to be looked at: Open and Share ask for it.
+            val shows = mime.startsWith("image/") && f.size <= SHOWN_IMAGE_MAX
+            if (!f.truncated) withContext(Dispatchers.IO) {
                 shared.parentFile?.mkdirs()
                 shared.writeBytes(f.data.toByteArray())
-            }
-            if (mime.startsWith("image/")) picture = withContext(Dispatchers.Default) { decodeImage(shared.readBytes(), 2048)?.asImageBitmap() }
+            } else if (shows) files.download(path, shared)
+            here = !f.truncated || shows
+            if (shows) picture = withContext(Dispatchers.Default) { decodeImage(shared.readBytes(), 2048)?.asImageBitmap() }
         }
-        text = if (isText) f.data.toStringUtf8() else null
         image = picture
+        whole = here
         file = f
-        version = f.version
         error = ""
-        stale = false
-        draft = null
+        if (discard || draft == null) {
+            text = if (isText) f.data.toStringUtf8() else null
+            version = f.version
+            stale = false
+            draft = null
+        }
     }
     LaunchedEffect(path) { load() }
+
+    // What is not text, all of it here, fetched now when opening the file left it on the host.
+    suspend fun fetch() {
+        if (whole) return
+        fetching = true
+        try {
+            files.download(path, shared)
+            whole = true
+        } finally {
+            fetching = false
+        }
+    }
 
     fun save() {
         val saved = draft ?: return
@@ -657,8 +699,9 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         val shown = text
         coroutines.launch {
             attempt({ problem = it }) {
-                if (shown != null && f.truncated) files.download(path, shared)
-                else if (shown != null) withContext(Dispatchers.IO) {
+                if (shown == null) fetch()
+                else if (f.truncated) files.download(path, shared)
+                else withContext(Dispatchers.IO) {
                     shared.parentFile?.mkdirs()
                     shared.writeText(shown)
                 }
@@ -729,7 +772,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
             }
             if (stale) {
                 FileBanner(stringResource(R.string.file_stale), Orange.copy(alpha = 0.25f)) {
-                    TextButton(onClick = { if (dirty) reloading = true else coroutines.launch { load() } }) { Text(stringResource(R.string.reload)) }
+                    TextButton(onClick = { if (dirty) reloading = true else coroutines.launch { load(discard = true) } }) { Text(stringResource(R.string.reload)) }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -750,10 +793,18 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                     picture != null -> ZoomableImage(picture, name, Modifier.fillMaxSize().clipToBounds())
                     // Android has no Quick Look: what is neither text nor a picture goes to an app that reads it, or to the share sheet when none does.
                     else -> Unavailable(iconOf(name), name, Formatter.formatShortFileSize(context, f.size)) {
-                        Button(onClick = {
+                        Button(enabled = !fetching, onClick = {
                             val mime = mimeOf(name, f.mimeType)
-                            runCatching { hand(context, shared, mime, view = true) }.onFailure { runCatching { hand(context, shared, mime, view = false) } }
-                        }) { Text(stringResource(R.string.open)) }
+                            coroutines.launch {
+                                attempt({ problem = it }) {
+                                    fetch()
+                                    runCatching { hand(context, shared, mime, view = true) }.onFailure { runCatching { hand(context, shared, mime, view = false) } }
+                                }
+                            }
+                        }) {
+                            // A large one takes a while to come; leaving the screen stops it.
+                            if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.open))
+                        }
                     }
                 }
             }
@@ -763,7 +814,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         LosingDialog(R.string.stop_editing_title, R.string.discard_changes, { discarding = false }) { draft = null }
     }
     if (reloading) {
-        LosingDialog(R.string.reload_title, R.string.reload, { reloading = false }) { coroutines.launch { load() } }
+        LosingDialog(R.string.reload_title, R.string.reload, { reloading = false }) { coroutines.launch { load(discard = true) } }
     }
     saveError?.let { Said(stringResource(R.string.cant_save), it) { saveError = null } }
     problem?.let { Said(stringResource(R.string.something_went_wrong), it) { problem = null } }

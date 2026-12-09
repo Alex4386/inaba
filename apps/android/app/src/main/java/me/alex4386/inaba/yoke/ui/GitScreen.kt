@@ -1,6 +1,8 @@
 package me.alex4386.inaba.yoke.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +59,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +103,9 @@ private fun GitRepo.Notice.said(): String = if (text != 0) stringResource(text, 
 
 /**
  * What a git action did, at the foot for a few seconds: 15 with something to do about it (Undo, or View for a pull
- * request), 4 without, as the iPhone's banner (GitNoticeBanner). TalkBack reads a snackbar out as it comes.
+ * request), 4 without, as the iPhone's banner (GitNoticeBanner). TalkBack reads a snackbar out as it comes. It goes
+ * with the screen that showed it, as the iPhone's does with its view: the repo outlives the screen here, and an Undo
+ * met again later would put back files that have moved on since. A rotation keeps it, for what is left of its time.
  */
 @Composable
 internal fun GitNotices(repo: GitRepo, snackbar: SnackbarHostState) {
@@ -112,9 +118,11 @@ internal fun GitNotices(repo: GitRepo, snackbar: SnackbarHostState) {
         notice.url.isNotEmpty() -> stringResource(R.string.view)
         else -> null
     }
+    val activity = LocalActivity.current
+    DisposableEffect(repo) { onDispose { if (activity?.isChangingConfigurations != true) repo.notice = null } }
     LaunchedEffect(notice) {
         if (notice == null || text == null) return@LaunchedEffect
-        val result = withTimeoutOrNull(if (action == null) 4_000L else 15_000L) {
+        val result = withTimeoutOrNull(notice.at + notice.span - SystemClock.elapsedRealtime()) {
             snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Indefinite)
         }
         if (repo.notice === notice) repo.notice = null
@@ -141,10 +149,10 @@ internal fun BranchTitle(repo: GitRepo, readOnly: Boolean) {
         return
     }
     var open by remember { mutableStateOf(false) }
-    var naming by remember { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.clickable(enabled = repo.busy == null, role = Role.DropdownList) { open = true },
+            Modifier.heightIn(min = 48.dp).clickable(enabled = repo.busy == null, role = Role.DropdownList) { open = true },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -203,8 +211,9 @@ internal fun NewBranchDialog(repo: GitRepo, onDismiss: () -> Unit) {
 internal fun GitActionsMenu(repo: GitRepo) {
     val status = repo.status ?: return
     var open by remember { mutableStateOf(false) }
-    var openingPR by remember { mutableStateOf(false) }
-    var naming by remember { mutableStateOf(false) }
+    // Saved, as what is typed in them is: a rotation comes back to the sheet and its text.
+    var openingPR by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
     val git = stringResource(R.string.git)
     Box {
         // The menu waits while an action runs, and says so.
@@ -238,15 +247,23 @@ internal fun GitActionsMenu(repo: GitRepo) {
 private fun GitSheet(title: String, repo: GitRepo, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     // Opened whole: the keyboard is up under it from the start.
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { repo.busy == null })
+    // Why this sheet's action did not go through, until it is tried again: the notice it came as is gone in seconds, and
+    // one that was up before the sheet opened is not its own.
+    val before = remember { repo.notice }
+    var failure by rememberSaveable { mutableStateOf("") }
+    val notice = repo.notice
+    val busy = repo.busy != null
+    LaunchedEffect(busy) { if (busy) failure = "" }
+    LaunchedEffect(notice) { if (notice != null && notice !== before && notice.text == 0) failure = notice.message }
     ModalBottomSheet(onDismissRequest = { if (repo.busy == null) onDismiss() }, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Text(title, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge)
             content()
             // The host's own words are a failure's; what went well closes the sheet.
-            repo.notice?.takeIf { it.text == 0 }?.let {
+            if (failure.isNotEmpty()) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                    Text(it.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text(failure, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -372,9 +389,9 @@ internal fun GitScreen(app: YokeApp, vm: Conversation, covered: Boolean, onChang
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GitForm(repo: GitRepo, status: Host.GitStatus, readOnly: Boolean, onChanges: () -> Unit) {
-    var naming by remember { mutableStateOf(false) }
-    var committing by remember { mutableStateOf(false) }
-    var openingPR by remember { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    var committing by rememberSaveable { mutableStateOf(false) }
+    var openingPR by rememberSaveable { mutableStateOf(false) }
     val busy = repo.busy
     // The branch and the remote are the driver's, one action at a time.
     val free = !readOnly && busy == null

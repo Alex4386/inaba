@@ -93,6 +93,23 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     /** Long lines wrap in the viewer rather than scroll sideways; one's own taste, for as long as the thread is open. */
     var wrap by mutableStateOf(false)
 
+    /**
+     * A file on screen as far as editing it goes: its text as last read or saved and the version that is at, what the
+     * editor holds while editing, and whether a save was refused as the file changed meanwhile. Kept here, not with the
+     * screen: Android makes the screen again on a rotation, and what was typed must not go with it.
+     */
+    class Edit {
+        var text by mutableStateOf<String?>(null)
+        var version by mutableStateOf("")
+        var draft by mutableStateOf<String?>(null)
+        var stale by mutableStateOf(false)
+    }
+
+    private val edits = HashMap<Page, Edit>()
+
+    /** The page's edit, for as long as the page is gone into. */
+    fun edit(page: Page): Edit = edits.getOrPut(page) { Edit() }
+
     fun open(path: String, line: Int? = null) {
         recents = FileText.opened(recents, path)
         stack.add(Page(path, file = true, line = line))
@@ -105,7 +122,7 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     /** Back a step; false at the thread's folder, where there is none to take. */
     fun back(): Boolean {
         if (stack.size <= 1) return false
-        stack.removeAt(stack.size - 1)
+        edits.remove(stack.removeAt(stack.size - 1))
         return true
     }
 

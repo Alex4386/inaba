@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
@@ -81,7 +82,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -245,7 +248,12 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
     }
     // What the status says changed, so a status read again with the same files reads the diff no more.
     val signature = remember(status) { status?.let { s -> listOf(s.branch) + s.filesList.map { "${it.path} ${it.state} ${it.additions} ${it.deletions}" } } }
-    LaunchedEffect(shownScope, ignoreWhitespace, refreshes, signature) { loadDiff() }
+    // A pull to refresh reads here too, so showing something else meanwhile stops it rather than be overwritten by it.
+    // Not in a finally: a read cut short by the next is still being waited for.
+    LaunchedEffect(shownScope, ignoreWhitespace, refreshes, signature) {
+        loadDiff()
+        refreshing = false
+    }
 
     val all = diff?.first.orEmpty()
     val files = remember(all, hideTests) { if (hideTests) all.filterNot { Diff.isTest(it.path) } else all }
@@ -261,7 +269,8 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
 
     val snackbar = remember { SnackbarHostState() }
     GitNotices(repo, snackbar)
-    var committing by remember { mutableStateOf(false) }
+    // Saved, as the message typed in it is: a rotation comes back to the sheet.
+    var committing by rememberSaveable { mutableStateOf(false) }
 
     // The composer under this screen lets go of the keyboard.
     val focus = LocalFocusManager.current
@@ -326,15 +335,8 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
                     PullToRefreshBox(
                         isRefreshing = refreshing,
                         onRefresh = {
-                            coroutines.launch {
-                                refreshing = true
-                                try {
-                                    repo.load()
-                                    loadDiff()
-                                } finally {
-                                    refreshing = false
-                                }
-                            }
+                            refreshing = true
+                            refreshes++
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -545,6 +547,7 @@ private fun DiffFileHeader(file: DiffFile, folded: Boolean, toggle: () -> Unit) 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier
+                .heightIn(min = 48.dp)
                 .combinedClickable(onLongClick = { menu = true }, onClick = toggle)
                 .semantics {
                     heading()
@@ -596,14 +599,23 @@ private sealed interface BodyRow {
     class Line(val line: DiffLine, val digits: Int) : BodyRow
     class Sides(val old: DiffLine?, val new: DiffLine?, val digits: Int) : BodyRow
 
-    /** The file's hunks whole, scrolling sideways together. */
-    class Block(val file: DiffFile, val digits: Int) : BodyRow
+    /** Some of a file's unwrapped lines, under their hunk's header when they are its first, scrolling sideways with the rest. */
+    class Lines(val header: String?, val lines: List<DiffLine>, val digits: Int, val sideways: Sideways) : BodyRow
     data object End : BodyRow
 }
 
 /**
- * A file's rows (DiffBody). Wrapped or side by side, a row a line; unwrapped, the lines scroll sideways together, so
- * all of them are one row, laid out for the widest.
+ * What a file's unwrapped rows share, so that they scroll sideways as one though each is drawn only as it is scrolled
+ * to: where they are scrolled to, and the widest of them met so far, which the rest are made as wide as.
+ */
+private class Sideways {
+    val scroll = ScrollState(0)
+    var widest by mutableIntStateOf(0)
+}
+
+/**
+ * A file's rows (DiffBody). Wrapped or side by side, a row a line; unwrapped, a row some lines as one text, the rows
+ * scrolling sideways together.
  */
 private fun body(file: DiffFile, wrap: Boolean, split: Boolean): List<BodyRow> = buildList {
     // The widest line number's digits, so the numbers stand in columns.
@@ -619,7 +631,14 @@ private fun body(file: DiffFile, wrap: Boolean, split: Boolean): List<BodyRow> =
             add(BodyRow.HunkHeader(hunk.header, true))
             hunk.lines.mapTo(this) { BodyRow.Line(it, digits) }
         }
-        else -> add(BodyRow.Block(file, digits))
+        else -> {
+            val sideways = Sideways()
+            for (hunk in file.hunks) {
+                hunk.lines.chunked(BLOCK_LINES).ifEmpty { listOf(emptyList()) }.forEachIndexed { i, lines ->
+                    add(BodyRow.Lines(hunk.header.takeIf { i == 0 }, lines, digits, sideways))
+                }
+            }
+        }
     }
     add(BodyRow.End)
 }
@@ -637,13 +656,15 @@ private fun DiffRow(row: BodyRow, coloured: Coloured?, colors: DiffColors, width
                 VerticalDivider()
                 DiffLineRow(row.new, coloured, Side.New, row.digits, colors, Modifier.weight(1f).fillMaxHeight())
             }
-            is BodyRow.Block -> {
-                val hunks = remember(row.file) { row.file.hunks.map { it.header to it.lines.chunked(BLOCK_LINES) } }
-                Column(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = width).width(IntrinsicSize.Max)) {
-                    for ((header, chunks) in hunks) {
-                        HunkHeader(header, false, colors)
-                        for (lines in chunks) DiffLines(lines, coloured, row.digits, colors)
-                    }
+            is BodyRow.Lines -> {
+                val sideways = row.sideways
+                val widest = with(LocalDensity.current) { sideways.widest.toDp() }
+                Column(
+                    Modifier.horizontalScroll(sideways.scroll).widthIn(min = maxOf(width, widest)).width(IntrinsicSize.Max)
+                        .onSizeChanged { if (it.width > sideways.widest) sideways.widest = it.width },
+                ) {
+                    row.header?.let { HunkHeader(it, false, colors) }
+                    if (row.lines.isNotEmpty()) DiffLines(row.lines, coloured, row.digits, colors)
                 }
             }
             BodyRow.End -> HorizontalDivider()
@@ -728,7 +749,7 @@ private fun text(line: DiffLine, coloured: Coloured?): AnnotatedString = coloure
 
 /**
  * Lines that scroll sideways together, as one text: both line numbers, the sign, the line, each on a row tinted by
- * what the line did. One text and not a row a line, as all of a file's lines are laid out at once for the widest.
+ * what the line did. One text and not a row a line, as they are laid out together for the widest of them.
  */
 @Composable
 private fun DiffLines(lines: List<DiffLine>, coloured: Coloured?, digits: Int, colors: DiffColors) {

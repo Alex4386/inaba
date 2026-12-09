@@ -24,6 +24,7 @@ import inaba.v1.ThreadServiceClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -59,14 +60,29 @@ class Inaba(val server: String, token: String?) {
 
     /**
      * A file of a thread's folder as it is, written to a file here: the files module's raw route, which sends the whole
-     * of it where ReadFile stops at 1 MiB. The host's own words when it refuses.
+     * of it where ReadFile stops at 1 MiB. The host's own words when it refuses. Cancelled, it stops between two
+     * buffers and leaves no half of a file behind.
      */
     suspend fun download(hostId: String, threadId: String, path: String, to: File) = withContext(Dispatchers.IO) {
         val url = "$server/v1/hosts/$hostId/threads/$threadId/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             check(r.isSuccessful) { r.body.string().trim().ifEmpty { "HTTP ${r.code}" } }
             to.parentFile?.mkdirs()
-            to.outputStream().use { r.body.byteStream().copyTo(it) }
+            try {
+                to.outputStream().use { out ->
+                    val input = r.body.byteStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        ensureActive()
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                    }
+                }
+            } catch (e: Throwable) {
+                to.delete()
+                throw e
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.thread
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,9 +46,14 @@ class GitRepo(inaba: Inaba, private val conversation: Conversation) : ViewModel(
 
     /**
      * What just happened: said in yoke's words (text, with what it counts in args) or the host's (message), with
-     * something to do about it when there is: the snapshot that undoes it, or the pull request's address to view.
+     * something to do about it when there is: the snapshot that undoes it, or the pull request's address to view. It is
+     * news for `span` from when it was made (`at`, on the clock that runs since boot), longer with something to do; an
+     * action that ends with no screen open to say it is not said, nor its Undo offered, whenever one next opens.
      */
-    class Notice(val text: Int = 0, val args: List<Any> = emptyList(), val message: String = "", val undo: String = "", val url: String = "")
+    class Notice(val text: Int = 0, val args: List<Any> = emptyList(), val message: String = "", val undo: String = "", val url: String = "") {
+        val at = SystemClock.elapsedRealtime()
+        val span get() = if (undo.isEmpty() && url.isEmpty()) 4_000L else 15_000L
+    }
 
     /** A turn is under way, which a pull would move the files under. */
     val running: Boolean
