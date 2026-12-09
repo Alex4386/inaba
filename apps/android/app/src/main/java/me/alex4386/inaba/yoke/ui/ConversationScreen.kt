@@ -182,35 +182,8 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
             confirmButton = { TextButton(onClick = { vm.problem = null }) { Text(stringResource(R.string.ok)) } },
         )
     }
-    if (renaming && steady != null) {
-        var title by rememberSaveable { mutableStateOf(steady.title) }
-        AlertDialog(
-            onDismissRequest = { renaming = false },
-            title = { Text(stringResource(R.string.rename_thread)) },
-            text = { OutlinedTextField(title, { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {
-                TextButton(onClick = {
-                    renaming = false
-                    vm.update { setTitle(title.trim()) }
-                }) { Text(stringResource(R.string.rename)) }
-            },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-    if (ending && steady != null) {
-        AlertDialog(
-            onDismissRequest = { ending = false },
-            title = { Text(stringResource(R.string.end_title, steady.title.ifEmpty { steady.provider })) },
-            text = { Text(stringResource(R.string.end_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    ending = false
-                    vm.end(onBack)
-                }) { Text(stringResource(R.string.end_thread), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { ending = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
+    if (renaming && steady != null) RenameThreadDialog(steady, { renaming = false }) { vm.update { setTitle(it) } }
+    if (ending && steady != null) EndThreadDialog(steady, { ending = false }) { vm.end(onBack) }
 }
 
 /** One line on what the thread is doing now, or how it was left. */

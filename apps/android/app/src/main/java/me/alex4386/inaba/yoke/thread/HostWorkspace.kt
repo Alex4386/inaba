@@ -1,0 +1,267 @@
+package me.alex4386.inaba.yoke.thread
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.connectrpc.getOrThrow
+import com.google.protobuf.Timestamp
+import inaba.v1.Host
+import inaba.v1.Server
+import java.util.Calendar
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.Inaba
+
+// What the account keeps about a host's threads, as InabaKit's Workspace.swift has it (isUnread, SnoozePreset, Muted,
+// Snoozes): a change to one is a change to the other.
+
+/**
+ * Unread when the conversation moved past the mark; a thread never opened is unread once it has any. Without the marks
+ * (null, not read yet) nothing is unread, rather than everything.
+ */
+fun Host.Thread.isUnread(marks: Map<String, Long>?): Boolean = marks != null && activitySeq > (marks[id] ?: 0)
+
+/** How long a snooze lasts, as the web UI offers it. */
+enum class SnoozePreset {
+    HOUR, TOMORROW, WEEK, FOREVER;
+
+    /** When it wakes, in milliseconds, from now in local time; null for never. */
+    fun until(now: Calendar = Calendar.getInstance()): Long? {
+        val then = now.clone() as Calendar
+        when (this) {
+            HOUR -> then.add(Calendar.HOUR_OF_DAY, 1)
+            // The next calendar day at 09:00 on the wall clock, across DST too.
+            TOMORROW -> {
+                then.add(Calendar.DAY_OF_YEAR, 1)
+                then.set(Calendar.HOUR_OF_DAY, 9)
+                then.set(Calendar.MINUTE, 0)
+                then.set(Calendar.SECOND, 0)
+                then.set(Calendar.MILLISECOND, 0)
+            }
+            WEEK -> then.add(Calendar.DAY_OF_YEAR, 7)
+            FOREVER -> return null
+        }
+        return then.timeInMillis
+    }
+}
+
+/** A snooze in force: when it wakes, in milliseconds; null for never. */
+data class Muted(val until: Long?)
+
+/** The account's snoozes on a host: a snoozed thread or project stays quiet about finished turns. */
+class Snoozes(private val list: List<Server.Snooze> = emptyList()) {
+    fun find(kind: Server.SnoozeKind, id: String, now: Long = System.currentTimeMillis()): Muted? {
+        val wakes = { s: Server.Snooze -> s.until.seconds * 1000 + s.until.nanos / 1_000_000 }
+        val s = list.firstOrNull { it.kind == kind && it.targetId == id && !(it.hasUntil() && wakes(it) <= now) } ?: return null
+        return Muted(if (s.hasUntil()) wakes(s) else null)
+    }
+
+    fun thread(id: String) = find(Server.SnoozeKind.SNOOZE_KIND_THREAD, id)
+    fun project(id: String) = find(Server.SnoozeKind.SNOOZE_KIND_PROJECT, id)
+}
+
+/** Whether the account may do this on the host, as the server granted it (Host.may in InabaKit's Amount.swift). */
+fun Server.Host.may(p: Server.Permission): Boolean = p in grantsList
+
+/**
+ * One host's projects and threads, with what the account keeps about them (read marks, snoozes) and who else is there:
+ * Inaba Yoke's HostWorkspace.swift, for the host's list. Changes show at once; the next read puts back what the host has.
+ */
+class HostWorkspace(private val inaba: Inaba, val hostId: String, private val clientId: String) : ViewModel() {
+    private val api = inaba.threads(hostId)
+
+    /** The host as the server lists it, for its name and what the account may do on it; null until read. */
+    var host by mutableStateOf<Server.Host?>(null)
+        private set
+    var threads by mutableStateOf<List<Host.Thread>?>(null)
+        private set
+    var projects by mutableStateOf<List<Host.Project>?>(null)
+        private set
+    var providers by mutableStateOf<List<Host.Provider>>(emptyList())
+        private set
+
+    /** Seen up to which event, by thread; null until read. */
+    var marks by mutableStateOf<Map<String, Long>?>(null)
+        private set
+    var snoozes by mutableStateOf(Snoozes())
+        private set
+
+    /** Others on this host, from the list's heartbeat. */
+    var people by mutableStateOf<List<Server.Presence>>(emptyList())
+        private set
+
+    /** Why the last read failed; null when it did not. */
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    /** Why an action failed, said once in a dialog. */
+    var problem by mutableStateOf<String?>(null)
+
+    // What the list's dialogs are about.
+    var renaming by mutableStateOf<Host.Thread?>(null)
+    var ending by mutableStateOf<Host.Thread?>(null)
+    var forking by mutableStateOf(false)
+        private set
+
+    /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
+    private var reads = 0
+    private var me: Server.User? = null
+
+    /** Threads marked unread here: the server's marks only move forward, so reading them again must not undo these. */
+    private val keptUnread = mutableSetOf<String>()
+
+    fun project(id: String) = projects?.find { it.id == id }
+    fun agentName(provider: String) = providers.find { it.id == provider }?.displayName?.ifEmpty { null } ?: provider
+
+    // Reading
+
+    /** The threads and projects, unless a later read or a change began meanwhile: that one has what is newer. */
+    suspend fun refresh() {
+        val read = ++reads
+        try {
+            coroutineScope {
+                val t = async { api.listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }
+                val p = async { inaba.projects(hostId).listProjects(Host.ListProjectsRequest.getDefaultInstance()).getOrThrow().projectsList }
+                val (listed, folders) = t.await() to p.await()
+                if (read != reads) return@coroutineScope
+                threads = listed
+                projects = folders
+                error = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (read == reads) error = Conversation.describe(e)
+        }
+    }
+
+    /** The account's marks and snoozes, the host and its agents: read each time the list comes back. */
+    suspend fun refreshAccount(): Unit = coroutineScope {
+        launch {
+            val seen = runCatching { inaba.presence.listThreadSeen(Server.ListThreadSeenRequest.newBuilder().setHostId(hostId).build()).getOrThrow() }.getOrNull() ?: return@launch
+            val m = marks.orEmpty().toMutableMap()
+            // A mark made here while the list was on its way is kept when newer.
+            for (s in seen.threadsList) if (s.threadId !in keptUnread && s.seq > (m[s.threadId] ?: 0)) m[s.threadId] = s.seq
+            marks = m
+        }
+        launch {
+            runCatching { inaba.notifications.listSnoozes(Server.ListSnoozesRequest.newBuilder().setHostId(hostId).build()).getOrThrow() }
+                .onSuccess { snoozes = Snoozes(it.snoozesList) }
+        }
+        // The agents' names are for show: a host that lists none still lists its threads.
+        launch { runCatching { api.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.onSuccess { providers = it.providersList } }
+        launch {
+            runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow() }
+                .onSuccess { r -> r.hostsList.find { it.id == hostId }?.let { host = it } }
+        }
+    }
+
+    /** Says the list is on screen, on no thread, and takes who else is on the host from the answer. */
+    suspend fun beat() {
+        if (me == null) me = runCatching { inaba.auth.whoAmI(Server.WhoAmIRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
+        val req = Server.HeartbeatRequest.newBuilder().setClientId(clientId).setHostId(hostId).build()
+        val r = runCatching { inaba.presence.heartbeat(req).getOrThrow() }.getOrNull() ?: return
+        val present = r.presentList.filter { it.userId != me?.id }
+        if (present != people) people = present
+    }
+
+    // Threads
+
+    fun setPinned(t: Host.Thread, on: Boolean) = act {
+        relabel(t.id, "pinned", on)
+        update(t) { setPinned(on) }
+    }
+
+    fun setArchived(t: Host.Thread, on: Boolean) = act {
+        relabel(t.id, "archived", on)
+        update(t) { setArchived(on) }
+    }
+
+    fun rename(t: Host.Thread, title: String) = act { update(t) { setTitle(title) } }
+
+    private suspend fun update(t: Host.Thread, change: Host.UpdateThreadRequest.Builder.() -> Unit) {
+        api.updateThread(Host.UpdateThreadRequest.newBuilder().setThreadId(t.id).apply(change).build()).getOrThrow()
+    }
+
+    private fun relabel(id: String, label: String, on: Boolean) {
+        reads++
+        threads = threads?.map { t -> if (t.id != id) t else t.toBuilder().apply { if (on) putLabels(label, "true") else removeLabels(label) }.build() }
+    }
+
+    fun end(t: Host.Thread) = act {
+        reads++
+        threads = threads?.filterNot { it.id == t.id }
+        api.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(t.id).build()).getOrThrow()
+    }
+
+    /** A copy through the thread's latest event, as a new thread, handed to made; nothing while another fork is on its way. */
+    fun fork(t: Host.Thread, made: (Host.Thread) -> Unit) {
+        if (forking) return
+        forking = true
+        act {
+            try {
+                made(api.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(t.id).setSeq(t.lastSeq).build()).getOrThrow())
+            } finally {
+                forking = false
+            }
+        }
+    }
+
+    /** Brings in what was said in the thread's agent session elsewhere, as its CLI resumed in another terminal. */
+    fun catchUp(t: Host.Thread) = act { api.catchUp(Host.CatchUpRequest.newBuilder().setThreadId(t.id).build()).getOrThrow() }
+
+    fun markSeen(t: Host.Thread) {
+        keptUnread -= t.id
+        val (seq, m) = t.activitySeq to (marks ?: return)
+        if (seq <= 0 || (m[t.id] ?: 0) >= seq) return
+        marks = m + (t.id to seq)
+        viewModelScope.launch {
+            runCatching { inaba.presence.markThreadSeen(Server.MarkThreadSeenRequest.newBuilder().setHostId(hostId).setThreadId(t.id).setSeq(seq).build()) }
+        }
+    }
+
+    // shortcut: kept in this list only, as the web UI's and iOS's: the server's marks only move forward. Add a server reset when unread should last.
+    fun markUnread(t: Host.Thread) {
+        val m = marks ?: return
+        if (t.activitySeq <= 0) return
+        keptUnread += t.id
+        marks = m + (t.id to t.activitySeq - 1)
+    }
+
+    // Snoozes
+
+    fun snooze(kind: Server.SnoozeKind, id: String, preset: SnoozePreset) = act {
+        val s = Server.Snooze.newBuilder().setHostId(hostId).setKind(kind).setTargetId(id)
+        preset.until()?.let { s.setUntil(Timestamp.newBuilder().setSeconds(it / 1000)) }
+        try {
+            inaba.notifications.setSnooze(s.build()).getOrThrow()
+        } finally {
+            refreshAccount()
+        }
+    }
+
+    fun unsnooze(kind: Server.SnoozeKind, id: String) = act {
+        try {
+            inaba.notifications.clearSnooze(Server.ClearSnoozeRequest.newBuilder().setHostId(hostId).setKind(kind).setTargetId(id).build()).getOrThrow()
+        } finally {
+            refreshAccount()
+        }
+    }
+
+    /** Runs a change, says why it failed in the list's dialog, and reads the lists again either way. */
+    private fun act(body: suspend () -> Unit): Job = viewModelScope.launch {
+        try {
+            body()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = Conversation.describe(e)
+        }
+        refresh()
+    }
+}

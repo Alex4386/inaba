@@ -12,7 +12,10 @@ import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
 import inaba.v1.ThreadServiceClient
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * The server's API, as the web UI and yoke reach it: the server's services at its address, a host's at
@@ -36,6 +39,11 @@ class Inaba(val server: String, token: String?) {
     val hosts by lazy { HostServiceClient(root) }
     val notifications by lazy { NotificationServiceClient(root) }
     val presence by lazy { PresenceServiceClient(root) }
+
+    /** What the server serves at a path under its own address, such as a person's picture (/v1/avatars/{id}?v=…); null when it could not be had. */
+    suspend fun bytes(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        runCatching { http.newCall(Request.Builder().url(server + path).build()).execute().use { if (it.isSuccessful) it.body.bytes() else null } }.getOrNull()
+    }
 
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
     fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))

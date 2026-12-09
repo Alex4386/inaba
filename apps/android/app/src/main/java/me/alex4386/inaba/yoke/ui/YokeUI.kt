@@ -119,7 +119,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         }
         composable("threads/{host}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
-            WorkspaceScreen(signedIn, app.store, hostId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
+            WorkspaceScreen(signedIn, app.store, hostId, clientId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
         }
         composable("thread/{host}/{thread}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable

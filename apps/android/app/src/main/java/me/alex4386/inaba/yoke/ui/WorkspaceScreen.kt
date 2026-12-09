@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DesktopWindows
@@ -63,6 +64,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -70,28 +73,35 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
+import me.alex4386.inaba.yoke.thread.HostWorkspace
+import me.alex4386.inaba.yoke.thread.Muted
 import me.alex4386.inaba.yoke.thread.ProjectSort
 import me.alex4386.inaba.yoke.thread.ThreadState
 import me.alex4386.inaba.yoke.thread.Workspace
 import me.alex4386.inaba.yoke.thread.hasFailed
+import me.alex4386.inaba.yoke.thread.isArchived
 import me.alex4386.inaba.yoke.thread.isPinned
+import me.alex4386.inaba.yoke.thread.isUnread
 import me.alex4386.inaba.yoke.thread.isWorking
 import me.alex4386.inaba.yoke.thread.lastActive
 import me.alex4386.inaba.yoke.thread.platformName
 import me.alex4386.inaba.yoke.thread.stableHue
 import me.alex4386.inaba.yoke.thread.state
 
-/** How often a list on screen is read again, as yoke's on iOS and the web UI's sidebar are. */
-private const val READ_EVERY = 5_000L
+/** How often a host's list on screen is read again, as yoke's on iOS and the web UI's sidebar are. */
+private const val READ_EVERY = 3_000L
+
+/** How often the list says it is on screen, so others see who is on the host, as yoke's on iOS does. */
+private const val BEAT_EVERY = 10_000L
 
 /** The server's hosts, those online first (HostsList.swift). */
 @Composable
@@ -164,71 +174,71 @@ private fun picture(url: String): ImageBitmap? {
     }.getOrNull()
 }
 
-/** What a host's list is read into. */
-private data class Read(val name: String, val projects: List<Host.Project>, val threads: List<Host.Thread>, val providers: List<Host.Provider>)
-
 /**
  * A host's projects, each with its threads, then the threads outside any project: read again every few seconds while it
  * is on screen (ThreadsList.swift). A project is open while a thread of its works or asks, unless opened or folded by hand.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WorkspaceScreen(inaba: Inaba, store: Store, hostId: String, onBack: () -> Unit, onThread: (Host.Thread) -> Unit) {
-    var read by remember { mutableStateOf<Read?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
+internal fun WorkspaceScreen(inaba: Inaba, store: Store, hostId: String, clientId: String, onBack: () -> Unit, onThread: (Host.Thread) -> Unit) {
+    // Kept while a thread of the list is open over it, so the list is there on the way back, with its marks.
+    val vm = viewModel { HostWorkspace(inaba, hostId, clientId) }
     var refreshing by remember { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     var sort by remember { mutableStateOf(store.projectSort) }
     val toggled = remember { mutableStateMapOf<String, Boolean>() }
     val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(hostId, tries) {
+    LaunchedEffect(vm, tries) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                try {
-                    read = coroutineScope {
-                        val threads = inaba.threads(hostId)
-                        val name = async { read?.name ?: inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.find { it.id == hostId }?.name.orEmpty() }
-                        val projects = async { inaba.projects(hostId).listProjects(Host.ListProjectsRequest.getDefaultInstance()).getOrThrow().projectsList }
-                        val list = async { threads.listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }
-                        // The agents' names are for show: a host that lists none still lists its threads.
-                        val providers = async { read?.providers?.ifEmpty { null } ?: runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow().providersList }.getOrDefault(emptyList()) }
-                        Read(name.await(), projects.await(), list.await(), providers.await())
-                    }
-                    problem = null
-                } catch (e: Exception) {
-                    problem = e.message ?: e.toString()
+            // The account's marks and snoozes each time the list comes back: a thread read meanwhile is read here too.
+            launch { vm.refreshAccount() }
+            launch {
+                while (true) {
+                    vm.beat()
+                    delay(BEAT_EVERY)
                 }
+            }
+            while (true) {
+                vm.refresh()
                 refreshing = false
                 delay(READ_EVERY)
             }
         }
     }
+    val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
+    // Marked read as it opens, as on iOS: the conversation marks what comes while it is open.
+    val open = { t: Host.Thread ->
+        vm.markSeen(t)
+        onThread(t)
+    }
     Screen(
-        read?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
+        vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
         onBack = onBack,
         actions = { SortMenu(sort) { sort = it; store.projectSort = it } },
     ) { padding ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            val r = read
-            if (r == null && problem == null) {
+            if ((threads == null || projects == null) && problem == null) {
                 LoadingIndicator(Modifier.align(Alignment.Center))
                 return@PullToRefreshBox
             }
-            val workspace = remember(r, sort) { r?.let { Workspace.of(it.projects, it.threads, sort) } }
-            val agent = { t: Host.Thread -> r?.providers?.find { it.id == t.provider }?.displayName?.ifEmpty { null } ?: t.provider }
+            val workspace = remember(threads, projects, sort) { if (threads != null && projects != null) Workspace.of(projects, threads, sort) else null }
             LazyColumn(Modifier.fillMaxSize()) {
                 problem?.let { item { Text(it, Modifier.fillMaxWidth().padding(16.dp), color = MaterialTheme.colorScheme.error) } }
                 if (workspace == null) return@LazyColumn
                 if (workspace.projects.isEmpty() && workspace.other.isEmpty()) {
                     item { Text(stringResource(R.string.no_threads), Modifier.fillMaxWidth().padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
-                for ((project, threads) in workspace.projects) {
-                    val open = toggled[project.id] ?: threads.any { it.isWorking || it.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
+                for ((project, list) in workspace.projects) {
+                    val unfolded = toggled[project.id] ?: list.any { it.isWorking || it.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
                     item(key = "project:${project.id}") {
-                        ProjectHeader(project, working = threads.any { it.isWorking }, open = open) { toggled[project.id] = !open }
+                        ProjectHeader(
+                            inaba, project, working = list.any { it.isWorking }, open = unfolded, muted = vm.snoozes.project(project.id),
+                            // Those in the project and on no thread of it: a thread's own row has the others.
+                            people = vm.people.filter { it.projectId == project.id && it.threadId.isEmpty() },
+                        ) { toggled[project.id] = !unfolded }
                     }
-                    if (!open) continue
-                    if (threads.isEmpty()) {
+                    if (!unfolded) continue
+                    if (list.isEmpty()) {
                         item(key = "empty:${project.id}") {
                             Text(
                                 stringResource(R.string.no_threads_yet), Modifier.padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
@@ -236,15 +246,16 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, hostId: String, onBack:
                             )
                         }
                     }
-                    items(threads, key = { "thread:${it.id}" }) { ThreadRow(it, agent(it), onThread) }
+                    items(list, key = { "thread:${it.id}" }) { ThreadRow(inaba, vm, it, open) }
                 }
                 if (workspace.other.isNotEmpty()) {
                     item(key = "other") { Header(stringResource(R.string.other_threads)) }
-                    items(workspace.other, key = { "thread:${it.id}" }) { ThreadRow(it, agent(it), onThread) }
+                    items(workspace.other, key = { "thread:${it.id}" }) { ThreadRow(inaba, vm, it, open) }
                 }
             }
         }
     }
+    WorkspaceDialogs(vm)
 }
 
 /** How the projects are ordered, kept for every host (SortProjectsPicker). */
@@ -265,13 +276,14 @@ private fun SortMenu(sort: ProjectSort, onSort: (ProjectSort) -> Unit) {
 
 /** A project's heading over its threads: its picture, name and marks; tapped, it folds or opens (ProjectHeader). */
 @Composable
-private fun ProjectHeader(project: Host.Project, working: Boolean, open: Boolean, onToggle: () -> Unit) {
+private fun ProjectHeader(inaba: Inaba, project: Host.Project, working: Boolean, open: Boolean, muted: Muted?, people: List<Server.Presence>, onToggle: () -> Unit) {
     ListItem(
         onClick = onToggle,
         leadingContent = { ProjectIcon(project, 40.dp) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (working && !open) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                PeopleStack(inaba, people)
+                if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null)
             }
         },
@@ -279,6 +291,7 @@ private fun ProjectHeader(project: Host.Project, working: Boolean, open: Boolean
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(project.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             if (project.pinned) Pin()
+            if (muted != null) MutedMark(muted)
         }
     }
 }
@@ -302,39 +315,67 @@ private fun Pin() {
     Icon(Icons.Filled.PushPin, stringResource(R.string.pinned), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** One thread: what it is doing at a glance, its title, when it last moved, then what it is doing in words and its agent (ThreadRow). */
+/**
+ * One thread: whether it is unread, what it is doing at a glance, its title and marks, who else is on it and when it last
+ * moved, then what it is doing in words and its agent (ThreadRow). Swiped or held, what can be done to it (ThreadActions).
+ */
 @Composable
-private fun ThreadRow(thread: Host.Thread, agent: String, onThread: (Host.Thread) -> Unit) {
-    ListItem(
-        onClick = { onThread(thread) },
-        leadingContent = { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { ThreadGlyph(thread) } },
-        supportingContent = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val state = thread.state
+private fun ThreadRow(inaba: Inaba, workspace: HostWorkspace, thread: Host.Thread, onThread: (Host.Thread) -> Unit) {
+    val unread = thread.isUnread(workspace.marks)
+    val muted = workspace.snoozes.thread(thread.id)
+    val agent = workspace.agentName(thread.provider)
+    val unreadLabel = stringResource(R.string.unread)
+    ThreadActions(workspace, thread, onOpen = onThread) { onMenu ->
+        ListItem(
+            onClick = { onThread(thread) },
+            onLongClick = onMenu,
+            onLongClickLabel = stringResource(R.string.more),
+            leadingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Mail's unread dot, in the margin before the row's symbol.
+                    Box(
+                        Modifier.size(8.dp).background(if (unread) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape)
+                            .then(if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier),
+                    )
+                    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { ThreadGlyph(thread) }
+                }
+            },
+            supportingContent = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val state = thread.state
+                    Text(
+                        // The list's words for a question, as iOS's: the conversation's own say more.
+                        if (state == ThreadState.Asks) stringResource(R.string.needs_you) else stateText(thread),
+                        Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = when (state) {
+                            ThreadState.Asks -> MaterialTheme.colorScheme.primary
+                            ThreadState.Failed -> MaterialTheme.colorScheme.error
+                            else -> Color.Unspecified
+                        },
+                        fontWeight = if (state == ThreadState.Asks) FontWeight.Medium else null,
+                    )
+                    if (agent.isNotEmpty()) Text("· $agent", maxLines = 1)
+                }
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PeopleStack(inaba, workspace.people.filter { it.threadId == thread.id })
+                    Text(
+                        DateUtils.getRelativeTimeSpanString(thread.lastActive * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    // The list's words for a question, as iOS's: the conversation's own say more.
-                    if (state == ThreadState.Asks) stringResource(R.string.needs_you) else stateText(thread),
-                    Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = when (state) {
-                        ThreadState.Asks -> MaterialTheme.colorScheme.primary
-                        ThreadState.Failed -> MaterialTheme.colorScheme.error
-                        else -> Color.Unspecified
-                    },
-                    fontWeight = if (state == ThreadState.Asks) FontWeight.Medium else null,
+                    thread.title.ifEmpty { stringResource(R.string.new_thread) }, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (unread) FontWeight.SemiBold else null,
                 )
-                if (agent.isNotEmpty()) Text("· $agent", maxLines = 1)
+                if (thread.isPinned) Pin()
+                if (thread.isArchived) Icon(Icons.Outlined.Archive, stringResource(R.string.archived), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (muted != null) MutedMark(muted)
             }
-        },
-        trailingContent = {
-            Text(
-                DateUtils.getRelativeTimeSpanString(thread.lastActive * 1000, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString(),
-                style = MaterialTheme.typography.labelSmall,
-            )
-        },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(thread.title.ifEmpty { stringResource(R.string.new_thread) }, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (thread.isPinned) Pin()
         }
     }
 }
