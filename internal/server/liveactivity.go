@@ -27,10 +27,14 @@ const maxActivities = 10
 // push, not when it happens; the account's cap bounds what waits until then.
 type liveActivity struct {
 	user, device, handle string
-	// phase is the last one pushed to it, "" before any.
+	// phase is the last one pushed to it, "" before any, and agents the background agents' counts with it.
 	phase   string
+	agents  agentCounts
 	started time.Time
 }
+
+// agentCounts are a thread's background agents running and in all, as thread.state tells them.
+type agentCounts struct{ running, total uint32 }
 
 // activityKey is the thread an activity follows.
 type activityKey struct{ host, thread string }
@@ -39,6 +43,7 @@ type activityKey struct{ host, thread string }
 // can end before the app has its activity's token to give.
 type seenPhase struct {
 	phase    string
+	agents   agentCounts
 	at, seen time.Time
 }
 
@@ -96,7 +101,7 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 	a := &liveActivity{user: uid, device: d.ID, handle: req.Handle, started: time.Now()}
 	// A phase the thread came to before the activity was given goes to it now, its end above all.
 	if seen, ok := n.s.followActivity(key, a); ok {
-		n.s.pushActivities(req.HostId, key, seen.phase, seen.at, []*liveActivity{a})
+		n.s.pushActivities(req.HostId, key, seen.phase, seen.agents, seen.at, []*liveActivity{a})
 	}
 	return &inabav1.StartLiveActivityResponse{}, nil
 }
@@ -116,7 +121,7 @@ func (s *Server) followActivity(key activityKey, a *liveActivity) (seenPhase, bo
 	s.activities[key] = slices.DeleteFunc(s.activities[key], func(b *liveActivity) bool { return b.device == a.device })
 	seen, ok := s.seenPhases[key]
 	if ok && time.Since(seen.seen) < phaseMemory && seen.phase != rules.PhaseWorking {
-		a.phase = seen.phase
+		a.phase, a.agents = seen.phase, seen.agents
 		if seen.phase == rules.PhaseDone || seen.phase == rules.PhaseFailed {
 			if len(s.activities[key]) == 0 {
 				delete(s.activities, key)
@@ -171,6 +176,7 @@ func (s *Server) forgetActivity(key activityKey, a *liveActivity) {
 func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 	key := activityKey{hostID, al.ThreadId}
 	phase := ""
+	var agents agentCounts
 	switch {
 	case al.Event == rules.EventThreadDeleted:
 		// Nothing more is coming on it: its activities end as a finished turn's do.
@@ -179,6 +185,9 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		// A host is not trusted to say anything else.
 		if slices.Contains([]string{rules.PhaseWorking, rules.PhaseWaiting, rules.PhaseNeedsYou, rules.PhaseDone, rules.PhaseFailed}, al.Message) {
 			phase = al.Message
+		}
+		if al.AgentsRunning <= al.AgentsTotal {
+			agents = agentCounts{al.AgentsRunning, al.AgentsTotal}
 		}
 	case !phases:
 		phase = legacyPhases[al.Event]
@@ -191,11 +200,15 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		at = al.At.AsTime()
 	}
 	s.activitiesMu.Lock()
-	s.seePhase(key, seenPhase{phase, at, time.Now()})
+	// Counts that change in a phase leave the timer counting from when the phase began.
+	if seen, ok := s.seenPhases[key]; ok && seen.phase == phase && time.Since(seen.seen) < phaseMemory {
+		at = seen.at
+	}
+	s.seePhase(key, seenPhase{phase, agents, at, time.Now()})
 	var due []*liveActivity
 	for _, a := range s.activities[key] {
-		if a.phase != phase {
-			a.phase = phase
+		if a.phase != phase || a.agents != agents {
+			a.phase, a.agents = phase, agents
 			due = append(due, a)
 		}
 	}
@@ -204,7 +217,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		delete(s.activities, key)
 	}
 	s.activitiesMu.Unlock()
-	s.pushActivities(hostID, key, phase, at, due)
+	s.pushActivities(hostID, key, phase, agents, at, due)
 }
 
 // seePhase keeps a thread's last phase for an activity given after it; activitiesMu is held.
@@ -226,9 +239,10 @@ func (s *Server) seePhase(key activityKey, p seenPhase) {
 	s.seenPhases[key] = p
 }
 
-// pushActivities pushes phase, which began at at, to the activities due it, already moved to it.
-// One the push fails for is put back to take the thread's next phase, as is an ended one.
-func (s *Server) pushActivities(hostID string, key activityKey, phase string, at time.Time, due []*liveActivity) {
+// pushActivities pushes phase, which began at at, and the background agents' counts to the activities
+// due them, already moved to them. One the push fails for is put back to take the thread's next state,
+// as is an ended one.
+func (s *Server) pushActivities(hostID string, key activityKey, phase string, agents agentCounts, at time.Time, due []*liveActivity) {
 	if len(due) == 0 {
 		return
 	}
@@ -237,11 +251,14 @@ func (s *Server) pushActivities(hostID string, key activityKey, phase string, at
 		slog.Warn("could not tell who may follow the thread", "host", hostID, "error", err)
 		return
 	}
-	// What the activity shows, sealed to the device: nothing of the thread but its phase.
+	// What the activity shows, sealed to the device: nothing of the thread but its phase and how many
+	// background agents run, left out at none for an app that knows no counts.
 	state, _ := json.Marshal(struct {
-		Phase string `json:"phase"`
-		At    int64  `json:"at"`
-	}{phase, at.Unix()})
+		Phase         string `json:"phase"`
+		At            int64  `json:"at"`
+		AgentsRunning uint32 `json:"agentsRunning,omitempty"`
+		AgentsTotal   uint32 `json:"agentsTotal,omitempty"`
+	}{phase, at.Unix(), agents.running, agents.total})
 	end := phase == rules.PhaseDone || phase == rules.PhaseFailed
 	event := "update"
 	if end {

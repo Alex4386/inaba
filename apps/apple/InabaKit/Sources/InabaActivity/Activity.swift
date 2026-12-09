@@ -12,11 +12,24 @@ public struct TurnState: Codable, Equatable, Sendable {
     public var phase: Phase
     /// When this phase began, in seconds since 1970: the elapsed timer counts from it.
     public var at: Double
+    /// How many of the thread's background agents run, and its still-running workflows have in all (Thread's
+    /// background_agents and background_agents_total); nil at none, and from a server that sends no counts.
+    public var agentsRunning: Int?
+    public var agentsTotal: Int?
 
-    public init(phase: Phase, at: Double) { (self.phase, self.at) = (phase, at) }
+    public init(phase: Phase, at: Double, agentsRunning: Int = 0, agentsTotal: Int = 0) {
+        (self.phase, self.at) = (phase, at)
+        (self.agentsRunning, self.agentsTotal) = agentsRunning > 0 ? (agentsRunning, agentsTotal) : (nil, nil)
+    }
 
     /// done and failed end the activity; the rest keep it.
     public var ended: Bool { phase == .done || phase == .failed }
+
+    /// How far its background agents are, while some run: finished of all.
+    public var agents: (finished: Int, total: Int)? {
+        guard let running = agentsRunning, let total = agentsTotal, running > 0, running <= total else { return nil }
+        return (total - running, total)
+    }
 }
 
 /// Opens what the server sealed to this device (internal/pushseal), in CryptoKit alone: the Live Activity's widget
@@ -166,19 +179,23 @@ public struct ThreadActivity: ActivityAttributes {
         (self.hostID, self.threadID, self.title, self.hostName, self.started) = (hostID, threadID, title, hostName, started)
     }
 
-    /// Either sealed, as the server pushes it, or phase and at in plain, as the app sets it on the device.
+    /// Either sealed, as the server pushes it, or the state in plain, as the app sets it on the device.
     public struct ContentState: Codable, Hashable {
         public var sealed: String?
         public var phase: String?
         public var at: Double?
+        public var agentsRunning: Int?
+        public var agentsTotal: Int?
 
-        public init(_ state: TurnState) { (phase, at) = (state.phase.rawValue, state.at) }
+        public init(_ state: TurnState) {
+            (phase, at, agentsRunning, agentsTotal) = (state.phase.rawValue, state.at, state.agentsRunning, state.agentsTotal)
+        }
 
         /// The state in plain, opened with the key when sealed; nil when it cannot be.
         public func turn(key: () -> Curve25519.KeyAgreement.PrivateKey?) -> TurnState? {
             if let sealed { return key().flatMap { try? Sealed.open(TurnState.self, base64URL: sealed, with: $0) } }
             guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)), let at else { return nil }
-            return TurnState(phase: phase, at: at)
+            return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0)
         }
     }
 

@@ -192,7 +192,7 @@ func (h *Host) OpenData(path string) error {
 		running := meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE
 		// Background workflows and tasks ran inside the agent's session, which the restart ended.
 		background := inBackground(meta)
-		meta.BackgroundAgents, meta.WaitingFor = 0, nil
+		meta.BackgroundAgents, meta.BackgroundAgentsTotal, meta.WaitingFor = 0, 0, nil
 		resume := (running || background) && resumable(meta, t.events)
 		if resume {
 			// Its work goes on, first thing once ResumeTurns runs, with what was queued behind it.

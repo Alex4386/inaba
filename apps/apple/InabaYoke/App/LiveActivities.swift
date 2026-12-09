@@ -18,8 +18,8 @@ enum LiveActivities {
     /// Started this launch and not yet seen in their turn, with the thread's activitySeq before it: a list read
     /// before the turn began says done, and has no more than that.
     private static var fresh: [String: UInt64] = [:]
-    /// The phase last set here, so each read does not set it again.
-    private static var shown: [String: TurnState.Phase] = [:]
+    /// The state last set here, so each read does not set it again.
+    private static var shown: [String: TurnState] = [:]
     #endif
 
     /// A turn was sent from yoke: the thread's activity, in place of one it had. seq is the thread's activitySeq
@@ -34,7 +34,7 @@ enum LiveActivities {
         let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
         fresh[a.id] = seq
-        shown[a.id] = .working
+        shown[a.id] = state
         follow(a)
         #endif
     }
@@ -49,10 +49,10 @@ enum LiveActivities {
                   $0.attributes.hostID == host.id && $0.attributes.threadID == thread.id && ($0.activityState == .active || $0.activityState == .stale)
               })
         else { return }
-        let state = TurnState(phase: phase, at: (since ?? Date()).timeIntervalSince1970)
+        let state = thread.turnState(at: (since ?? Date()).timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
-        shown[a.id] = phase
+        shown[a.id] = state
         follow(a)
         #endif
     }
@@ -80,12 +80,17 @@ enum LiveActivities {
                 fresh[a.id] = nil
             }
             // Its content as it is, as a relaunch forgets shown: setting the same phase again would restart its timer.
-            if shown[a.id] == phase || a.content.state.turn(key: { PushKey.load(group: Pusher.group) })?.phase == phase {
-                shown[a.id] = phase
-                continue
+            var state = t.turnState(at: Date().timeIntervalSince1970)
+            if let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(key: { PushKey.load(group: Pusher.group) }),
+               current.phase == phase {
+                state.at = current.at
+                if current == state {
+                    shown[a.id] = state
+                    continue
+                }
             }
-            shown[a.id] = phase
-            let content = ActivityContent(state: ThreadActivity.ContentState(TurnState(phase: phase, at: Date().timeIntervalSince1970)), staleDate: nil)
+            shown[a.id] = state
+            let content = ActivityContent(state: ThreadActivity.ContentState(state), staleDate: nil)
             // Left on the Lock Screen a while, as the server's own end leaves it.
             Task {
                 if ended { await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) } else { await a.update(content) }
@@ -138,6 +143,11 @@ extension Inaba_V1_Thread {
         case .failed: .failed
         default: .done
         }
+    }
+
+    /// Its turn's state from its row, its background agents with it, the phase begun at at.
+    func turnState(at: Double) -> TurnState {
+        TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal))
     }
 }
 #endif

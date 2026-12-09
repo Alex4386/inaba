@@ -347,9 +347,12 @@ type Thread struct {
 	ResumeCommand []string `protobuf:"bytes,29,rep,name=resume_command,json=resumeCommand,proto3" json:"resume_command,omitempty"`
 	// What the background tasks its agent started (commands, subagents) are for, while they run, oldest
 	// first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
-	WaitingFor    []string `protobuf:"bytes,30,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	WaitingFor []string `protobuf:"bytes,30,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
+	// How many agents, running or finished, the background workflows counted in background_agents
+	// have in all; 0 once none runs. Clients show how far they are, as background_agents of this.
+	BackgroundAgentsTotal uint32 `protobuf:"varint,31,opt,name=background_agents_total,json=backgroundAgentsTotal,proto3" json:"background_agents_total,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Thread) Reset() {
@@ -583,6 +586,13 @@ func (x *Thread) GetWaitingFor() []string {
 		return x.WaitingFor
 	}
 	return nil
+}
+
+func (x *Thread) GetBackgroundAgentsTotal() uint32 {
+	if x != nil {
+		return x.BackgroundAgentsTotal
+	}
+	return 0
 }
 
 // A slash command the agent offers, run by sending "/name" and its input as a message.
@@ -10136,7 +10146,11 @@ type Alert struct {
 	// last, on one line and cut short, for turn.ended. May be empty.
 	Message string `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
 	// The title the agent gave what it said, for agent.notified; may be empty.
-	Title         string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
+	Title string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
+	// For thread.state, the thread's background_agents and background_agents_total: it is sent again
+	// when these change, its phase or not. An older server ignores them.
+	AgentsRunning uint32 `protobuf:"varint,11,opt,name=agents_running,json=agentsRunning,proto3" json:"agents_running,omitempty"`
+	AgentsTotal   uint32 `protobuf:"varint,12,opt,name=agents_total,json=agentsTotal,proto3" json:"agents_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10239,6 +10253,20 @@ func (x *Alert) GetTitle() string {
 		return x.Title
 	}
 	return ""
+}
+
+func (x *Alert) GetAgentsRunning() uint32 {
+	if x != nil {
+		return x.AgentsRunning
+	}
+	return 0
+}
+
+func (x *Alert) GetAgentsTotal() uint32 {
+	if x != nil {
+		return x.AgentsTotal
+	}
+	return 0
 }
 
 type SessionOption_Choice struct {
@@ -10964,7 +10992,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"structured\x121\n" +
 	"\aoptions\x18\x05 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\x12!\n" +
 	"\fdisplay_name\x18\x06 \x01(\tR\vdisplayName\x12\x12\n" +
-	"\x04icon\x18\a \x01(\tR\x04icon\"\xe5\b\n" +
+	"\x04icon\x18\a \x01(\tR\x04icon\"\x9d\t\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x10\n" +
@@ -10999,7 +11027,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\blanguage\x18\x1c \x01(\tR\blanguage\x12%\n" +
 	"\x0eresume_command\x18\x1d \x03(\tR\rresumeCommand\x12\x1f\n" +
 	"\vwaiting_for\x18\x1e \x03(\tR\n" +
-	"waitingFor\x1a9\n" +
+	"waitingFor\x126\n" +
+	"\x17background_agents_total\x18\x1f \x01(\rR\x15backgroundAgentsTotal\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x14\x10\x15\"S\n" +
@@ -11750,7 +11779,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x0fEndPeersRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\ttoken_ids\x18\x02 \x03(\tR\btokenIds\"\x12\n" +
-	"\x10EndPeersResponse\"\xb1\x02\n" +
+	"\x10EndPeersResponse\"\xfb\x02\n" +
 	"\x05Alert\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
@@ -11765,7 +11794,9 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
 	"\amessage\x18\t \x01(\tR\amessage\x12\x14\n" +
 	"\x05title\x18\n" +
-	" \x01(\tR\x05title*_\n" +
+	" \x01(\tR\x05title\x12%\n" +
+	"\x0eagents_running\x18\v \x01(\rR\ragentsRunning\x12!\n" +
+	"\fagents_total\x18\f \x01(\rR\vagentsTotal*_\n" +
 	"\n" +
 	"ThreadMode\x12\x1b\n" +
 	"\x17THREAD_MODE_UNSPECIFIED\x10\x00\x12\x1a\n" +

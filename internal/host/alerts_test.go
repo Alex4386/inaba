@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -14,6 +15,8 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/pkg/module"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // openAlerts opens a host's alert stream with req, aside, and waits until it listens: the call may not
@@ -181,5 +184,44 @@ func TestLastWords(t *testing.T) {
 	th.events = append(th.events[:7], text(8, strings.Repeat("a", maxLastWords+10), inabav1.TextDelta_KIND_MESSAGE))
 	if got := []rune(th.lastWords(8)); len(got) != maxLastWords || got[len(got)-1] != '…' {
 		t.Fatalf("cut to %d runes", len(got))
+	}
+}
+
+// A server that asks for phases hears each change of a thread's background agents too, in its phase or
+// not, and not the same counts again.
+func TestWatchAlertsAgents(t *testing.T) {
+	threads, ctx, opened, h := openAlerts(t, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+	th, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(th.Id)
+	workflow := func(done ...bool) {
+		var as []*inabav1.WorkflowAgent
+		for _, d := range done {
+			as = append(as, &inabav1.WorkflowAgent{Done: d})
+		}
+		tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Agents: as}}})
+	}
+	workflow(false, false, false, false)
+	workflow(true, false, false, false)
+	workflow(true, false, false, false)
+	workflow(true, true, true, true)
+	watch := <-opened
+	defer watch.Close()
+	var since *timestamppb.Timestamp
+	for _, want := range []string{"waiting 4/4", "waiting 3/4", "done 0/0"} {
+		al, err := watch.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("%s %d/%d", al.Message, al.AgentsRunning, al.AgentsTotal); al.Event != rules.EventThreadState || got != want {
+			t.Fatalf("alert = %v, want %q", al, want)
+		}
+		// Counts that change in a phase keep its start, for a server that keeps none.
+		if want == "waiting 3/4" && !proto.Equal(al.At, since) {
+			t.Fatalf("at %v, want the phase's start %v", al.At.AsTime(), since.AsTime())
+		}
+		since = al.At
 	}
 }

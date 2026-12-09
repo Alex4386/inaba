@@ -110,6 +110,9 @@ message Thread {
   // What the background tasks its agent started (commands, subagents) are for, while they run, oldest
   // first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
   repeated string waiting_for = 30;
+  // How many agents, running or finished, the background workflows counted in background_agents
+  // have in all; 0 once none runs. Clients show how far they are, as background_agents of this.
+  uint32 background_agents_total = 31;
 }
 
 // A slash command the agent offers, run by sending "/name" and its input as a message.
@@ -1826,4 +1829,8 @@ message Alert {
   string message = 9;
   // The title the agent gave what it said, for agent.notified; may be empty.
   string title = 10;
+  // For thread.state, the thread's background_agents and background_agents_total: it is sent again
+  // when these change, its phase or not. An older server ignores them.
+  uint32 agents_running = 11;
+  uint32 agents_total = 12;
 }

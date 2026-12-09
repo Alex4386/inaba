@@ -9825,6 +9825,12 @@ components:
                     description: |-
                         What the background tasks its agent started (commands, subagents) are for, while they run, oldest
                          first. The agent goes on when each ends, so the thread is still at work, as with background_agents.
+                background_agents_total:
+                    type: integer
+                    description: |-
+                        How many agents, running or finished, the background workflows counted in background_agents
+                         have in all; 0 once none runs. Clients show how far they are, as background_agents of this.
+                    format: uint32
         ThreadSeen:
             type: object
             properties:

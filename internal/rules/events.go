@@ -10,8 +10,9 @@ const (
 	EventAgentNotified = "agent.notified"
 	// EventThreadDeleted only tells the server to forget the thread's snoozes.
 	EventThreadDeleted = "thread.deleted"
-	// EventThreadState is a thread's phase changing, the alert's message being the phase (Phase…), for
-	// the server's Live Activities; sent only to a server that asks, and never to channels.
+	// EventThreadState is a thread's phase or its background agents' counts changing, the alert's message
+	// being the phase (Phase…) and its time when the phase began, for the server's Live Activities; sent
+	// only to a server that asks, and never to channels.
 	EventThreadState = "thread.state"
 )
 

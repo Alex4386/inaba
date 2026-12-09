@@ -20,6 +20,20 @@ final class ActivityTests: XCTestCase {
         XCTAssertThrowsError(try Sealed.open(TurnState.self, Data(), with: key))
     }
 
+    // A state with no counts, an older server's, still decodes; one with them says how far its agents are.
+    func testTheTurnCarriesItsBackgroundAgents() throws {
+        let old = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"working","at":1765000000}"#.utf8))
+        XCTAssertEqual(old, TurnState(phase: .working, at: 1_765_000_000))
+        XCTAssertNil(old.agents)
+        let new = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"waiting","at":1765000000,"agentsRunning":1,"agentsTotal":4}"#.utf8))
+        XCTAssertEqual(new, TurnState(phase: .waiting, at: 1_765_000_000, agentsRunning: 1, agentsTotal: 4))
+        XCTAssertEqual(new.agents?.finished, 3)
+        XCTAssertEqual(new.agents?.total, 4)
+        // None running is none at all, and counts that do not add up are not shown.
+        XCTAssertEqual(TurnState(phase: .working, at: 1, agentsRunning: 0, agentsTotal: 4), TurnState(phase: .working, at: 1))
+        XCTAssertNil(TurnState(phase: .working, at: 1, agentsRunning: 5, agentsTotal: 4).agents)
+    }
+
     // The watch's notification extension opens what the server sealed with CryptoKit, as the widget does: the
     // vector InabaPushTests opens with libinaba (internal/pushseal's TestTheAppOpensWhatGoSeals keeps it).
     func testTheWatchOpensTheNotificationTheServerSealed() throws {

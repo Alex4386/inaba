@@ -54,13 +54,18 @@ func TestLiveActivities(t *testing.T) {
 			sealed, _ := base64.RawURLEncoding.DecodeString(in.Sealed)
 			plain, err := pushseal.Open(key, sealed)
 			var st struct {
-				Phase string
-				At    int64
+				Phase                      string
+				At                         int64
+				AgentsRunning, AgentsTotal *uint32
 			}
 			if err != nil || json.Unmarshal(plain, &st) != nil {
 				t.Fatalf("not opened: %q, %v", plain, err)
 			}
-			out = append(out, fmt.Sprintf("%s %s %s %d %v", in.Handle, in.Activity, st.Phase, st.At, in.High))
+			line := fmt.Sprintf("%s %s %s %d %v", in.Handle, in.Activity, st.Phase, st.At, in.High)
+			if st.AgentsRunning != nil || st.AgentsTotal != nil {
+				line += fmt.Sprintf(" %d/%d", *st.AgentsRunning, *st.AgentsTotal)
+			}
+			out = append(out, line)
 		}
 		got = nil
 		return out
@@ -134,6 +139,38 @@ func TestLiveActivities(t *testing.T) {
 	want := []string{"act update working 1700000000 false", "act update waiting 1700000000 false", "act update needsYou 1700000000 true", "act end done 1700000000 true"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("pushed %v", got)
+	}
+
+	// Its background agents' counts are pushed as they change, timed from when the phase began (the
+	// working above); counts a host gets wrong are not.
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	agents := func(phase string, running, total uint32, sec int64) *inabav1.Alert {
+		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, AgentsRunning: running, AgentsTotal: total, At: timestamppb.New(time.Unix(sec, 0))}
+	}
+	s.liveAlert(h.ID, agents("working", 0, 0, 1700000100), true)
+	s.liveAlert(h.ID, agents("working", 3, 4, 1700000200), true)
+	s.liveAlert(h.ID, agents("working", 3, 4, 1700000300), true)
+	s.liveAlert(h.ID, agents("waiting", 1, 4, 1700000400), true)
+	s.liveAlert(h.ID, agents("waiting", 5, 4, 1700000500), true)
+	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
+	want = []string{"act update working 1700000000 false", "act update working 1700000000 false 3/4", "act update waiting 1700000400 false 1/4",
+		"act update waiting 1700000400 false", "act end done 1700000000 true"}
+	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("with agents: %v", got)
+	}
+
+	// A phase seen past phaseMemory is not a new turn's start, as when the host's stream dropped before done.
+	s.liveAlert(h.ID, agents("working", 0, 0, 1700000600), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	s.activitiesMu.Lock()
+	old := s.seenPhases[activityKey{h.ID, "t1"}]
+	old.seen = old.seen.Add(-phaseMemory)
+	s.seenPhases[activityKey{h.ID, "t1"}] = old
+	s.activitiesMu.Unlock()
+	s.liveAlert(h.ID, agents("working", 1, 1, 1700000700), true)
+	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
+	if got := take(); fmt.Sprint(got) != fmt.Sprint([]string{"act update working 1700000700 false 1/1", "act end done 1700000000 true"}) {
+		t.Fatalf("an old phase: %v", got)
 	}
 
 	// An activity given after its turn ended is ended at once; one given as a new turn works is not.

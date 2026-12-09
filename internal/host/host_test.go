@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"google.golang.org/protobuf/proto"
 	"io"
 	"net/http"
@@ -1267,21 +1268,26 @@ func TestBackgroundAgentsKeepAThreadWorking(t *testing.T) {
 		}
 		return &inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Agents: as}}}
 	}
-	count := func() uint32 {
+	count := func() string {
 		got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
-		return got.BackgroundAgents
+		return fmt.Sprintf("%d/%d", got.BackgroundAgents, got.BackgroundAgentsTotal)
 	}
 	tr.emit(agents("running", "running", "done"))
-	if n := count(); n != 2 {
-		t.Fatalf("running agents = %d, want 2", n)
+	if n := count(); n != "2/3" {
+		t.Fatalf("running agents = %s, want 2/3", n)
 	}
 	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "other", Title: "ls"}}})
-	if n := count(); n != 2 {
-		t.Fatalf("a plain tool call changed the count to %d", n)
+	if n := count(); n != "2/3" {
+		t.Fatalf("a plain tool call changed the count to %s", n)
+	}
+	// A second workflow adds to both; one that has ended leaves them, its finished agents too.
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf2", Agents: []*inabav1.WorkflowAgent{{Id: "a"}, {Id: "b", Done: true}}}}})
+	if n := count(); n != "3/5" {
+		t.Fatalf("with a second workflow, running agents = %s, want 3/5", n)
 	}
 	tr.emit(agents("done", "stopped", "done"))
-	if n := count(); n != 0 {
-		t.Fatalf("after the workflow ended, running agents = %d", n)
+	if n := count(); n != "1/2" {
+		t.Fatalf("after the first workflow ended, running agents = %s, want 1/2", n)
 	}
 }
 

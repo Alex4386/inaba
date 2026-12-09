@@ -38,11 +38,11 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			slog.Warn("the server fell behind on alerts; dropped one", "thread", al.ThreadId, "event", al.Event)
 		}
 	}
-	// The last phase sent of each thread, to a server that asks for phases; a deleted thread's stays
+	// The last state sent of each thread, to a server that asks for phases; a deleted thread's stays
 	// until the stream ends, a few bytes each.
-	var phases map[string]string
+	var states map[string]sentState
 	if slices.Contains(req.Events, rules.EventThreadState) {
-		phases = map[string]string{}
+		states = map[string]sentState{}
 	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
 		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified() ||
@@ -52,10 +52,16 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			return
 		}
 		// The phase goes before the alert of the same event, so a server that hears phases knows it
-		// does before it would read the alert as one.
-		if phase := phaseOf(te.Thread); phases != nil && phases[te.Thread.GetId()] != phase {
-			phases[te.Thread.GetId()] = phase
-			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: te.Thread.GetId(), Message: phase, At: cmp.Or(te.Event.GetTime(), timestamppb.Now())})
+		// does before it would read the alert as one. Its background agents' counts go with it.
+		th := te.Thread
+		// Counts that change in a phase keep its start, as a server that keeps none times from it.
+		prev := states[th.GetId()]
+		if st := (sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), prev.since}); states != nil && prev != st {
+			if st.phase != prev.phase {
+				st.since = cmp.Or(te.Event.GetTime(), timestamppb.Now())
+			}
+			states[th.GetId()] = st
+			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total, At: st.since})
 		}
 		// An older server would word an event it does not know as "Finished".
 		if al := h.alertFor(te); al != nil && (al.Event != rules.EventAgentNotified || slices.Contains(req.Events, al.Event)) {
@@ -81,6 +87,13 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			return nil
 		}
 	}
+}
+
+// sentState is what a thread.state alert tells of a thread.
+type sentState struct {
+	phase          string
+	running, total uint32
+	since          *timestamppb.Timestamp // when the phase began
 }
 
 // phaseOf is a thread's phase (rules.Phase…), as its people's clients show it: a background task
