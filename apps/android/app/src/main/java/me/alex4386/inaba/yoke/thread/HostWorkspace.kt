@@ -179,10 +179,23 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         if (error != null || host?.online == false) refreshHost()
     }
 
+    /** Whether the host was found among every host and not the account's own: an administrator looking at someone else's. */
+    private var others = false
+
     /** The host as the server lists it now; why not, when it could not be asked. */
     suspend fun refreshHost(): String? {
         try {
-            inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.find { it.id == hostId }?.let { host = it }
+            val own = inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.find { it.id == hostId }
+            // Not among the account's own: someone else's, which an administrator opened from Settings (Go to Workspace).
+            // It is among every host, which the server lists for administrators alone; anyone else is refused, and
+            // has no host here, as before.
+            val found = own ?: if (host == null || others) {
+                runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.newBuilder().setAll(true).build()).getOrThrow() }.getOrNull()?.hostsList?.find { it.id == hostId }
+            } else {
+                null
+            }
+            others = own == null && found != null
+            found?.let { host = it }
             return null
         } catch (e: CancellationException) {
             throw e

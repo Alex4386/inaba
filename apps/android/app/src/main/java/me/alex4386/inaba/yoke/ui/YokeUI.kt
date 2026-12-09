@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NoAccounts
@@ -243,6 +244,15 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("settings/devices") { DevicesScreen(app, signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/channels") { ChannelsScreen(signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/muted") { MutedScreen(signedIn, onBack = { nav.popBackStack() }) }
+        // The whole server's, for an administrator; the server refuses anyone else who finds the way here.
+        val admin = AdminRoutes(nav, openHost)
+        composable("settings/admin") { AdministrationScreen(admin) }
+        composable("settings/admin/overview") { AdminOverviewScreen(signedIn, admin) }
+        composable("settings/admin/accounts") { AccountsScreen(app, signedIn, admin) }
+        composable("settings/admin/accounts/{user}") { entry -> AccountDetailScreen(app, signedIn, entry.arguments?.getString("user").orEmpty(), admin) }
+        composable("settings/admin/hosts") { AdminHostsScreen(signedIn, admin) }
+        composable("settings/admin/hosts/{host}") { entry -> AdminHostScreen(app, signedIn, entry.arguments?.getString("host").orEmpty(), admin) }
+        composable("settings/admin/housekeeping") { HousekeepingScreen(signedIn, admin) }
     }
     BatteryPrompt(app)
 }
@@ -681,6 +691,12 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                         link(R.string.support, SUPPORT),
                     ),
                 )
+            }
+            // The server's own, at the foot and for administrators alone (SettingsView's Administration).
+            if (u?.admin == true) {
+                item {
+                    Box(Modifier.padding(top = 16.dp)) { EntryRow(stringResource(R.string.administration), Icons.Outlined.AdminPanelSettings, ListItemDefaults.segmentedShapes(0, 1)) { onOpen("admin") } }
+                }
             }
             item { Box(Modifier.padding(bottom = 24.dp)) }
         }

@@ -389,10 +389,10 @@ private fun IconChoice(symbol: ImageVector, label: String, chosen: Boolean, enab
     FilledTonalIconToggleButton(checked = chosen, onCheckedChange = { onPick() }, enabled = enabled) { Icon(symbol, label) }
 }
 
-private fun percent(share: Double?): String = share?.let { String.format(Locale.getDefault(), "%.0f%%", it * 100) } ?: "—"
+internal fun percent(share: Double?): String = share?.let { String.format(Locale.getDefault(), "%.0f%%", it * 100) } ?: "—"
 
 /** How long it has been up, in the phone's language: "3 days, 4 hr" as the system abbreviates it (Amount.uptime). */
-private fun uptime(seconds: Long): String {
+internal fun uptime(seconds: Long): String {
     val measures = uptimeParts(seconds).map { (n, unit) ->
         Measure(n, when (unit) {
             UptimeUnit.DAYS -> MeasureUnit.DAY

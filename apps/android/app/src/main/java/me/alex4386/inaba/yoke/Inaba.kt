@@ -10,6 +10,7 @@ import com.connectrpc.UnaryFunction
 import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
+import inaba.v1.AdminServiceClient
 import inaba.v1.AuthServiceClient
 import inaba.v1.AutomationServiceClient
 import inaba.v1.BrowserServiceClient
@@ -87,6 +88,9 @@ class Inaba(
     private val root by lazy { client(server) }
     val auth by lazy { AuthServiceClient(root) }
     val hosts by lazy { HostServiceClient(root) }
+
+    /** The whole server's accounts and upkeep, for an administrator; the server refuses anyone else. */
+    val admin by lazy { AdminServiceClient(root) }
     val notifications by lazy { NotificationServiceClient(root) }
     val presence by lazy { PresenceServiceClient(root) }
 

@@ -86,9 +86,7 @@ import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.browserName
 import me.alex4386.inaba.yoke.thread.capped
-
-/** What to call a person: the name they sign in with when they gave no other (shownName in Workspace.swift). */
-private val Server.User.shownName get() = displayName.ifEmpty { name }
+import me.alex4386.inaba.yoke.thread.shownName
 
 /** The account as others see it, leading to its page: picture, name, sign-in name, and whether it is an administrator (ProfileHeader). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

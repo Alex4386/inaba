@@ -2,6 +2,7 @@ package me.alex4386.inaba.yoke.ui
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,11 +70,10 @@ internal fun roleLabel(role: String): Int = when (role) {
     else -> R.string.no_access
 }
 
-/** What Sharing asks before it takes someone or a link away. */
-private sealed interface SharingAsk {
-    class Remove(val member: Server.HostMember) : SharingAsk
-    class Revoke(val invite: Server.PendingHostInvite) : SharingAsk
-    data object RevokeAll : SharingAsk
+/** What the invite links ask before one or all of them go. */
+private sealed interface InviteAsk {
+    class Revoke(val invite: Server.PendingHostInvite) : InviteAsk
+    data object RevokeAll : InviteAsk
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -79,11 +81,11 @@ private sealed interface SharingAsk {
 internal fun HostSharingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
     val scope = rememberCoroutineScope()
     var members by remember { mutableStateOf<List<Server.HostMember>?>(null) }
-    var invites by remember { mutableStateOf<List<Server.PendingHostInvite>?>(null) }
+    // Counted up to have the invite links read again, as the members are when the list is pulled.
+    var reads by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var asking by remember { mutableStateOf<SharingAsk?>(null) }
-    var creating by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Server.HostMember?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     /** Does one thing with the server, and says once why it could not. */
     suspend fun attempt(failed: (String) -> Unit = { problem = it }, body: suspend () -> Unit) {
@@ -99,14 +101,10 @@ internal fun HostSharingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
         members = inaba.hosts.listHostMembers(Server.ListHostMembersRequest.newBuilder().setHostId(vm.hostId).build()).getOrThrow().membersList
         error = null
     }
-    suspend fun loadInvites() = attempt {
-        invites = inaba.hosts.listHostInvites(Server.ListHostInvitesRequest.newBuilder().setHostId(vm.hostId).build()).getOrThrow().invitesList
-    }
     LaunchedEffect(vm) {
         // Opened from the hosts list, the workspace has not read its host yet: whether it is shared words what is said here.
         if (vm.host == null) launch { vm.refreshHost() }
-        launch { loadMembers() }
-        loadInvites()
+        loadMembers()
     }
     val host = vm.host
     Screen(stringResource(R.string.sharing), onBack = to::back) { padding ->
@@ -114,10 +112,8 @@ internal fun HostSharingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
             isRefreshing = refreshing,
             onRefresh = {
                 refreshing = true
-                scope.launch {
-                    launch { loadMembers() }
-                    loadInvites()
-                }.invokeOnCompletion { refreshing = false }
+                reads++
+                scope.launch { loadMembers() }.invokeOnCompletion { refreshing = false }
             },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
@@ -126,7 +122,7 @@ internal fun HostSharingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
                 items(members.orEmpty(), key = { "member:" + it.userId }) { m ->
                     ActedRow(
                         m.name, stringResource(roleLabel(m.role)),
-                        listOf(RowAction(R.string.remove, Icons.Outlined.PersonRemove, danger = true) { asking = SharingAsk.Remove(m) }),
+                        listOf(RowAction(R.string.remove, Icons.Outlined.PersonRemove, danger = true) { removing = m }),
                         leading = { Avatar(inaba, m.userId, m.avatarUrl, m.name, 40.dp) },
                     )
                 }
@@ -145,61 +141,83 @@ internal fun HostSharingScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
                 }
                 if (host != null) item { Footer(stringResource(if (host.shared) R.string.sharing_detail_shared else R.string.sharing_detail_personal)) }
                 item { Header(stringResource(R.string.invite_links)) }
-                items(invites.orEmpty(), key = { "invite:" + it.id }) { i ->
-                    val made = if (i.createdBy.isEmpty()) null else stringResource(R.string.made_by, i.createdBy)
-                    val expires = stringResource(R.string.expires, relativeTime(ThreadLog.ms(i.expiresAt)))
-                    ActedRow(
-                        listOf(stringResource(roleLabel(i.role)), i.note).filter { it.isNotEmpty() }.joinToString(" · "),
-                        listOfNotNull(made, expires).joinToString(" · "),
-                        // Worded apart from a token's Revoke: Korean cancels an invite but revokes a token.
-                        listOf(RowAction(R.string.invite_revoke, Icons.Outlined.Delete, danger = true) { asking = SharingAsk.Revoke(i) }),
-                    )
-                }
-                item { ActionRow(stringResource(R.string.invite_more), Icons.Filled.Add, ListItemDefaults.segmentedShapes(0, 1), enabled = host != null) { creating = true } }
-                invites?.let { list ->
-                    if (list.size > 1) {
-                        item {
-                            ActionRow(stringResource(R.string.revoke_all_count, list.size), Icons.Outlined.Delete, ListItemDefaults.segmentedShapes(0, 1), danger = true) { asking = SharingAsk.RevokeAll }
-                        }
-                    }
-                    if (list.isEmpty()) item { Footer(stringResource(R.string.no_pending_invites)) }
-                }
+                if (host != null) item { InvitesSection(inaba, host, reads) }
                 item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
-    if (creating && host != null) {
+    removing?.let { m ->
+        ConfirmDialog(stringResource(R.string.remove_member_confirm, m.name), stringResource(R.string.remove_member_detail), stringResource(R.string.remove), { removing = null }) {
+            scope.launch {
+                attempt {
+                    inaba.hosts.removeHostMember(Server.RemoveHostMemberRequest.newBuilder().setHostId(vm.hostId).setUserId(m.userId).build()).getOrThrow()
+                    members = members?.filter { it.userId != m.userId }
+                }
+            }
+        }
+    }
+    problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
+}
+
+/**
+ * A host's invite links still waiting, to make one more or take them back: under Sharing, and under the host as an
+ * administrator sees it (InvitesSection). reads is counted up to have them read again.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun InvitesSection(inaba: Inaba, host: Server.Host, reads: Int = 0) {
+    val scope = rememberCoroutineScope()
+    var invites by remember { mutableStateOf<List<Server.PendingHostInvite>?>(null) }
+    var asking by remember { mutableStateOf<InviteAsk?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    suspend fun load() = attempt({ problem = it }) {
+        invites = inaba.hosts.listHostInvites(Server.ListHostInvitesRequest.newBuilder().setHostId(host.id).build()).getOrThrow().invitesList
+    }
+    LaunchedEffect(host.id, reads) { load() }
+    Column {
+        for (i in invites.orEmpty()) {
+            key(i.id) {
+                val made = if (i.createdBy.isEmpty()) null else stringResource(R.string.made_by, i.createdBy)
+                val expires = stringResource(R.string.expires, relativeTime(ThreadLog.ms(i.expiresAt)))
+                ActedRow(
+                    listOf(stringResource(roleLabel(i.role)), i.note).filter { it.isNotEmpty() }.joinToString(" · "),
+                    listOfNotNull(made, expires).joinToString(" · "),
+                    // Worded apart from a token's Revoke: Korean cancels an invite but revokes a token.
+                    listOf(RowAction(R.string.invite_revoke, Icons.Outlined.Delete, danger = true) { asking = InviteAsk.Revoke(i) }),
+                )
+            }
+        }
+        ActionRow(stringResource(R.string.invite_more), Icons.Filled.Add, ListItemDefaults.segmentedShapes(0, 1)) { creating = true }
+        invites?.let { list ->
+            if (list.size > 1) {
+                ActionRow(stringResource(R.string.revoke_all_count, list.size), Icons.Outlined.Delete, ListItemDefaults.segmentedShapes(0, 1), danger = true) { asking = InviteAsk.RevokeAll }
+            }
+            if (list.isEmpty()) Footer(stringResource(R.string.no_pending_invites))
+        }
+    }
+    if (creating) {
         CreateInviteSheet(inaba, host) {
             creating = false
-            scope.launch { loadInvites() }
+            scope.launch { load() }
         }
     }
     val dismiss = { asking = null }
     when (val a = asking) {
-        is SharingAsk.Remove -> ConfirmDialog(
-            stringResource(R.string.remove_member_confirm, a.member.name), stringResource(R.string.remove_member_detail), stringResource(R.string.remove), dismiss,
-        ) {
-            scope.launch {
-                attempt {
-                    inaba.hosts.removeHostMember(Server.RemoveHostMemberRequest.newBuilder().setHostId(vm.hostId).setUserId(a.member.userId).build()).getOrThrow()
-                    members = members?.filter { it.userId != a.member.userId }
-                }
-            }
-        }
-        is SharingAsk.Revoke -> ConfirmDialog(
+        is InviteAsk.Revoke -> ConfirmDialog(
             stringResource(R.string.revoke_invite_confirm), stringResource(R.string.revoke_invite_detail), stringResource(R.string.invite_revoke), dismiss,
         ) {
             scope.launch {
-                attempt { inaba.hosts.revokeHostInvite(Server.RevokeHostInviteRequest.newBuilder().setHostId(vm.hostId).setId(a.invite.id).build()).getOrThrow() }
-                loadInvites()
+                attempt({ problem = it }) { inaba.hosts.revokeHostInvite(Server.RevokeHostInviteRequest.newBuilder().setHostId(host.id).setId(a.invite.id).build()).getOrThrow() }
+                load()
             }
         }
-        SharingAsk.RevokeAll -> ConfirmDialog(
+        InviteAsk.RevokeAll -> ConfirmDialog(
             stringResource(R.string.revoke_invites_confirm), stringResource(R.string.revoke_invites_detail), stringResource(R.string.revoke_all), dismiss,
         ) {
             scope.launch {
-                attempt { inaba.hosts.revokeHostInvites(Server.RevokeHostInvitesRequest.newBuilder().setHostId(vm.hostId).build()).getOrThrow() }
-                loadInvites()
+                attempt({ problem = it }) { inaba.hosts.revokeHostInvites(Server.RevokeHostInvitesRequest.newBuilder().setHostId(host.id).build()).getOrThrow() }
+                load()
             }
         }
         null -> {}
