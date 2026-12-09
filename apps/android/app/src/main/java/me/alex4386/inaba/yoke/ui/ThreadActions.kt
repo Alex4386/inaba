@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -26,11 +27,14 @@ import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.BackHand
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.Notifications
@@ -74,8 +78,10 @@ import androidx.compose.ui.unit.dp
 import inaba.v1.Host
 import inaba.v1.Server
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.Muted
 import me.alex4386.inaba.yoke.thread.SnoozePreset
@@ -93,7 +99,7 @@ private enum class Swiped { Closed, Leading, Trailing }
 internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
-private enum class MenuPage { Main, Mute, Project, Copy }
+internal enum class MenuPage { Main, Mute, Project, Copy, Give }
 
 /**
  * A thread's row with its actions: swiped from the start, Read or Unread and Pin; from the end, Archive and End (which
@@ -194,9 +200,13 @@ internal fun SwipeActions(leading: List<SwipeAction>, trailing: List<SwipeAction
     }
 }
 
-/** A thread's menu over a list: pinning, archiving, renaming, muting, marking read, forking, copying its ids and ending it (ThreadMenu). */
+/**
+ * A thread's menu, the same over the lists (a row held down) and the open thread (its More menu): pinning, archiving,
+ * renaming, muting, forking, copying its ids and ending it, through the host's workspace. What only the open thread has
+ * (its Info and settings, its driver seat) comes with conversation (ThreadMenu).
+ */
 @Composable
-private fun ThreadMenu(
+internal fun ThreadMenu(
     workspace: HostWorkspace,
     thread: Host.Thread,
     unread: Boolean,
@@ -206,51 +216,89 @@ private fun ThreadMenu(
     onOpen: (Host.Thread) -> Unit,
     onNewThread: ((String) -> Unit)?,
     onProjectSettings: ((Host.Project) -> Unit)?,
+    /** Ask for a new title, and whether to end it, in the asker's own dialogs. */
+    rename: () -> Unit = { workspace.renaming = thread },
+    end: () -> Unit = { workspace.ending = thread },
+    /** The open thread: read again after a change, and a row's menu leaves out what cannot be done now where its More menu dims it, so it can be found. */
+    conversation: Conversation? = null,
+    onInfo: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
     val copy = rememberCopy()
     val project = workspace.project(thread.projectId)
+    // Someone else drives the open thread: what changes its work is off; renaming, pinning and archiving are anyone's.
+    val watching = conversation?.watching == true
     // Does it and closes the menu.
     val then = { action: () -> Unit -> { onDismiss(); action() } }
+    // A change made through the workspace, after which the open thread is read again.
+    val change: (Job) -> Unit = { job -> onDismiss(); conversation?.after(job) }
     when (page) {
         MenuPage.Main -> {
-            Item(stringResource(if (thread.isPinned) R.string.unpin else R.string.pin_to_top), Icons.Outlined.PushPin, onClick = then { workspace.setPinned(thread, !thread.isPinned) })
-            Item(
-                stringResource(if (thread.isArchived) R.string.unarchive else R.string.archive), if (thread.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                onClick = then { workspace.setArchived(thread, !thread.isArchived) },
-            )
-            Item(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then { workspace.renaming = thread })
+            val pin = stringResource(if (thread.isPinned) R.string.unpin else R.string.pin_to_top)
+            val archive = stringResource(if (thread.isArchived) R.string.unarchive else R.string.archive)
+            val archiveIcon = if (thread.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive
+            if (conversation != null) {
+                // The commonest, as a row of icons over the rest, as Chrome's menu has and the iPhone's.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Control(pin, Icons.Outlined.PushPin) { change(workspace.setPinned(thread, !thread.isPinned)) }
+                    Control(archive, archiveIcon) { change(workspace.setArchived(thread, !thread.isArchived)) }
+                    Control(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, then(rename))
+                }
+                HorizontalDivider()
+                if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
+                conversation.seat?.let { seat ->
+                    // The driver hands it back for someone watching to take.
+                    if (seat.mine && seat.watched) {
+                        Item(stringResource(R.string.hand_back_control), Icons.Outlined.BackHand, onClick = then { conversation.handBack() })
+                    }
+                    // Or admin: a server older than takes_seats leaves it false, yet still lets administrators.
+                    if ((conversation.host?.takesSeats == true || conversation.me?.admin == true) && conversation.people.isNotEmpty()) {
+                        Item(stringResource(R.string.give_control_to), Icons.Outlined.Group, more = true) { onPage(MenuPage.Give) }
+                    }
+                }
+            } else {
+                Item(pin, Icons.Outlined.PushPin, onClick = then { workspace.setPinned(thread, !thread.isPinned) })
+                Item(archive, archiveIcon, onClick = then { workspace.setArchived(thread, !thread.isArchived) })
+                Item(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then(rename))
+            }
             HorizontalDivider()
             val own = workspace.snoozes.thread(thread.id)
             when {
                 own != null -> Item(
                     own.until?.let { stringResource(R.string.unmute_until, wakeTime(it)) } ?: stringResource(R.string.unmute), Icons.Outlined.Notifications,
-                    onClick = then { workspace.unsnooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id) },
+                    onClick = { change(workspace.unsnooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id)) },
                 )
                 // Dimmed rather than left out, as Android's menus do: it says why there is no Mute.
                 thread.projectId.isNotEmpty() && workspace.snoozes.project(thread.projectId) != null ->
                     Item(stringResource(R.string.muted_by_project), Icons.Outlined.NotificationsOff, enabled = false) {}
                 else -> Item(stringResource(R.string.mute), Icons.Outlined.NotificationsOff, more = true) { onPage(MenuPage.Mute) }
             }
-            if (unread) {
-                Item(stringResource(R.string.mark_read), Icons.Outlined.MarkEmailRead, onClick = then { workspace.markSeen(thread) })
-            } else if (thread.activitySeq > 0) {
-                Item(stringResource(R.string.mark_unread), Icons.Outlined.MarkEmailUnread, onClick = then { workspace.markUnread(thread) })
+            // The open thread is on screen: it reads as read, and marking it unread would not last.
+            when {
+                conversation != null -> {}
+                unread -> Item(stringResource(R.string.mark_read), Icons.Outlined.MarkEmailRead, onClick = then { workspace.markSeen(thread) })
+                thread.activitySeq > 0 -> Item(stringResource(R.string.mark_unread), Icons.Outlined.MarkEmailUnread, onClick = then { workspace.markUnread(thread) })
             }
             HorizontalDivider()
             if (project != null && (onNewThread != null || onProjectSettings != null)) {
                 Item(stringResource(R.string.project), Icons.Outlined.Folder, more = true) { onPage(MenuPage.Project) }
             }
-            if (!thread.isWorking && !workspace.forking) {
-                Item(stringResource(R.string.fork_thread), Icons.AutoMirrored.Outlined.CallSplit, onClick = then { workspace.fork(thread, onOpen) })
+            if (onSettings != null) Item(stringResource(R.string.thread_settings_ellipsis), Icons.Outlined.Settings, onClick = then(onSettings))
+            val busy = thread.isWorking || workspace.forking
+            if (conversation != null || !busy) {
+                Item(stringResource(R.string.fork_thread), Icons.AutoMirrored.Outlined.CallSplit, enabled = !busy, onClick = then {
+                    // The open thread is given without where it is in its events (Conversation.steady): the fork is of all of it.
+                    workspace.fork(conversation?.thread ?: thread, onOpen)
+                })
             }
-            if (thread.mode == Host.ThreadMode.THREAD_MODE_STRUCTURED && thread.nativeSessionId.isNotEmpty() && !thread.isWorking) {
-                Item(stringResource(R.string.bring_in), Icons.Outlined.History, onClick = then { workspace.catchUp(thread) })
+            if (thread.mode == Host.ThreadMode.THREAD_MODE_STRUCTURED && thread.nativeSessionId.isNotEmpty() && (conversation != null || !thread.isWorking)) {
+                Item(stringResource(R.string.bring_in), Icons.Outlined.History, enabled = !thread.isWorking && !watching) { change(workspace.catchUp(thread)) }
             }
             Item(stringResource(R.string.copy), Icons.Outlined.ContentCopy, more = true) { onPage(MenuPage.Copy) }
             HorizontalDivider()
-            Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, danger = true, onClick = then { workspace.ending = thread })
+            Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, enabled = !watching, danger = true, onClick = then(end))
         }
-        MenuPage.Mute -> MutePage({ onPage(MenuPage.Main) }) { then { workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, it) }() }
+        MenuPage.Mute -> MutePage({ onPage(MenuPage.Main) }) { change(workspace.snooze(Server.SnoozeKind.SNOOZE_KIND_THREAD, thread.id, it)) }
         MenuPage.Project -> {
             Back(stringResource(R.string.project)) { onPage(MenuPage.Main) }
             if (onNewThread != null) Item(stringResource(R.string.new_thread), Icons.Outlined.AddComment, onClick = then { onNewThread(thread.projectId) })
@@ -264,6 +312,26 @@ private fun ThreadMenu(
             Item(stringResource(R.string.folder_path), null, onClick = then { copy(thread.cwd) })
             if (thread.nativeSessionId.isNotEmpty()) Item(stringResource(R.string.session_id), null, onClick = then { copy(thread.nativeSessionId) })
         }
+        MenuPage.Give -> {
+            Back(stringResource(R.string.give_control_to)) { onPage(MenuPage.Main) }
+            val driver = conversation?.seat?.driver
+            // One row a person, however many tabs they have the thread in.
+            for (p in conversation?.people.orEmpty().distinctBy { it.userId }) {
+                Item(p.name, null, enabled = driver !in p.clientsList, onClick = then { conversation?.giveControl(p.getClients(0)) })
+            }
+        }
+    }
+}
+
+/** One of the menu's commonest actions, in the row of icons on top: its symbol over its word. */
+@Composable
+private fun Control(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null)
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 

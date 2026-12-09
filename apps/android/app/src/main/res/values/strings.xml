@@ -352,4 +352,25 @@
     <string name="reset">Reset</string>
     <string name="reset_detail">Its browser stops, and its cookies, logins and storage are deleted. The next browser to use it starts empty.</string>
     <string name="couldnt_load">Couldn’t Load</string>
+    <string name="thread_settings">Thread Settings</string>
+    <string name="thread_settings_ellipsis">Thread Settings…</string>
+    <string name="language">Language</string>
+    <string name="language_own">Whatever I write in</string>
+    <string name="general">General</string>
+    <string name="language_wait">Wait for the turn to end, or stop it</string>
+    <string name="language_detail">The language its agent talks to you in. Changed between turns; the agent picks it up on the next one.</string>
+    <string name="session">Session</string>
+    <string name="runs_in_terminal">Runs in its terminal.</string>
+    <string name="runs_in_chat">Runs in the chat.</string>
+    <string name="agent_session">Agent Session</string>
+    <string name="no_session">None yet: it starts with the first message.</string>
+    <string name="resume_at_terminal">Resume at a Terminal</string>
+    <string name="folder_worktree">Folder (a worktree of its own)</string>
+    <string name="folder_projects">Folder (the project’s)</string>
+    <string name="started">Started</string>
+    <string name="hand_back_control">Hand Back Control</string>
+    <string name="give_control_to">Give Control To</string>
+    <string name="detached">detached</string>
+    <string name="git">Git</string>
+    <string name="lines_changed">%1$d added, %2$d removed</string>
 </resources>

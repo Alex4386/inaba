@@ -343,4 +343,25 @@
     <string name="reset">リセット</string>
     <string name="reset_detail">ブラウザが停止し、Cookie、ログイン情報、ストレージが削除されます。次に使うブラウザは空の状態で起動します。</string>
     <string name="couldnt_load">読み込めませんでした</string>
+    <string name="thread_settings">スレッド設定</string>
+    <string name="thread_settings_ellipsis">スレッド設定…</string>
+    <string name="language">言語</string>
+    <string name="language_own">自分が書く言語に合わせる</string>
+    <string name="general">一般</string>
+    <string name="language_wait">ターンが終わるまで待つか、停止してください</string>
+    <string name="language_detail">エージェントが話す言語です。ターンの合間に変更すると、エージェントは次のターンから反映します。</string>
+    <string name="session">セッション</string>
+    <string name="runs_in_terminal">ターミナルで実行されます。</string>
+    <string name="runs_in_chat">チャットで実行されます。</string>
+    <string name="agent_session">エージェントのセッション</string>
+    <string name="no_session">まだありません。最初のメッセージで始まります。</string>
+    <string name="resume_at_terminal">ターミナルで再開</string>
+    <string name="folder_worktree">フォルダ（専用のワークツリー）</string>
+    <string name="folder_projects">フォルダ（プロジェクトのもの）</string>
+    <string name="started">開始</string>
+    <string name="hand_back_control">操作権を返す</string>
+    <string name="give_control_to">操作権を渡す相手</string>
+    <string name="detached">デタッチ</string>
+    <string name="git">Git</string>
+    <string name="lines_changed">%1$d行追加、%2$d行削除</string>
 </resources>

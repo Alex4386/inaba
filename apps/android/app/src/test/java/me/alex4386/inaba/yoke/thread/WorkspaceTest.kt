@@ -2,6 +2,7 @@ package me.alex4386.inaba.yoke.thread
 
 import com.google.protobuf.Timestamp
 import inaba.v1.Host
+import inaba.v1.Server
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -86,5 +87,21 @@ class WorkspaceTest {
         assertEquals("parser", snippet.substring(matchRange(snippet, 11, 17)!!))
         assertEquals(null, matchRange(snippet, 5, 5))
         assertEquals(null, matchRange(snippet, 11, 99))
+    }
+
+    @Test
+    fun aCommandsArgumentsAreQuotedAsAShellTakesThem() {
+        assertEquals("claude --resume 3f2a-9", listOf("claude", "--resume", "3f2a-9").joinToString(" ", transform = ::shellQuoted))
+        assertEquals("'my folder'", shellQuoted("my folder"))
+        assertEquals("'it'\\''s'", shellQuoted("it's"))
+        assertEquals("''", shellQuoted(""))
+    }
+
+    @Test
+    fun aSeatIsWatchedWhileOthersHaveTheThreadOpen() {
+        val alone = Server.HeartbeatResponse.newBuilder().setDriver("me").build()
+        assertEquals(false, Seat.of(alone, "me", "t", "u").watched)
+        val watched = alone.toBuilder().addClients("other").build()
+        assertEquals(Seat(mine = true, taken = true, byAnotherUser = false, driver = "me", watched = true), Seat.of(watched, "me", "t", "u"))
     }
 }

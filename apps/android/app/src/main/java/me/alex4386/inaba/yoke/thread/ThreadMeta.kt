@@ -40,7 +40,11 @@ val Host.Thread.state: ThreadState
     }
 
 /** A thread's driver seat as presence says it (InabaKit's Seat.swift). */
-data class Seat(val mine: Boolean, val taken: Boolean, val byAnotherUser: Boolean, val driver: String) {
+data class Seat(
+    val mine: Boolean, val taken: Boolean, val byAnotherUser: Boolean, val driver: String,
+    /** Others are on the thread to take it, were it handed back. */
+    val watched: Boolean = false,
+) {
     /** A free seat or one's own is anyone's, another user's only for those the server says take seats. */
     fun mayTake(takesSeats: Boolean) = !byAnotherUser || takesSeats
 
@@ -50,10 +54,14 @@ data class Seat(val mine: Boolean, val taken: Boolean, val byAnotherUser: Boolea
             // Another user's, unless the driver is one of this account's own clients, as heldByOther in the web's presence.tsx.
             val other = r.driver.isNotEmpty() && r.driver != client &&
                 (r.driver !in r.clientsList || people.any { it.threadId == thread && r.driver in it.clientsList })
-            return Seat(mine = r.driver == client, taken = r.driver.isNotEmpty(), byAnotherUser = other, driver = r.driver)
+            return Seat(mine = r.driver == client, taken = r.driver.isNotEmpty(), byAnotherUser = other, driver = r.driver, watched = r.clientsCount > 0)
         }
     }
 }
+
+/** An argument as a POSIX shell takes it, for a command to copy and paste (ThreadSettingsView.quoted in Inaba Yoke). */
+fun shellQuoted(arg: String): String =
+    if (arg.isEmpty() || arg.any { !(it.isLetterOrDigit() || it in "-_./=:@%+,") }) "'" + arg.replace("'", "'\\''") + "'" else arg
 
 // A host's list, as yoke's on iOS draws it. These are InabaKit's Workspace.swift (lastActive, newest, pinnedFirst,
 // sortProjects) and ThreadsList.swift's tree in Kotlin: a change to one is a change to the other.

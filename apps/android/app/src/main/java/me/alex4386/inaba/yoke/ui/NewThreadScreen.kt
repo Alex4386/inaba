@@ -339,13 +339,14 @@ internal fun Value(text: String, mark: ImageVector) {
 /** A row set to one of a few choices, picked from a menu on it (SwiftUI's Picker in a Form). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PickerRow(label: String, value: String, picks: List<Pick>, shapes: ListItemShapes, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+internal fun PickerRow(label: String, value: String, picks: List<Pick>, shapes: ListItemShapes, modifier: Modifier = Modifier, enabled: Boolean = true, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val shown = picks.find { it.value == value }
     Box(modifier) {
         SegmentedListItem(
             onClick = { open = true },
             shapes = shapes,
+            enabled = enabled,
             leadingContent = shown?.icon?.let { { Icon(it, null) } },
             trailingContent = { Value(shown?.name ?: value, Icons.Filled.UnfoldMore) },
         ) { Text(label) }

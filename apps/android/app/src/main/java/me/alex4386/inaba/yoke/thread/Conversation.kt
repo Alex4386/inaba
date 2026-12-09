@@ -79,6 +79,14 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     var problem by mutableStateOf<String?>(null)
     var seat by mutableStateOf<Seat?>(null)
         private set
+
+    /** Others on this thread now, to hand its seat to. */
+    var people by mutableStateOf<List<Server.Presence>>(emptyList())
+        private set
+
+    /** The folder's git state, read as the thread opens and whenever it comes to rest; null outside a host that says. */
+    var git by mutableStateOf<Host.GitStatus?>(null)
+        private set
     var host by mutableStateOf<Server.Host?>(null)
         private set
     var me by mutableStateOf<Server.User?>(null)
@@ -133,6 +141,8 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         launch { follow() }
         launch { heartbeats() }
         launch { host = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()?.find { it.id == hostId } }
+        // What changed in the folder is worth another look whenever the thread starts or comes to rest.
+        launch { snapshotFlow { steady?.status }.filterNotNull().collect { loadGit() } }
         launch { runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { providers = it.providersList } }
         launch {
             val id = snapshotFlow { thread?.projectId }.filterNotNull().first()
@@ -276,30 +286,41 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         app.released?.join()
         if (me == null) me = runCatching { inaba.auth.whoAmI(Server.WhoAmIRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
         while (true) {
-            beat(take = false)
+            beat()
             delay(10_000)
         }
     }
 
-    /** One heartbeat, asking for the seat when take; a free seat it is alone on, it takes, as a web tab does. */
-    private suspend fun beat(take: Boolean, from: String = ""): Boolean {
-        // An answer to a beat sent before the latest take is older than that one's, and would undo it.
-        if (take) asks++
+    /** One heartbeat, asking of the seat what ask says (to take it, hand it back, or give it); a free seat it is alone on, it takes, as a web tab does. */
+    private suspend fun beat(ask: (Server.HeartbeatRequest.Builder.() -> Unit)? = null): Boolean {
+        // An answer to a beat sent before the latest ask is older than that one's, and would undo it.
+        if (ask != null) asks++
         val asked = asks
-        val req = Server.HeartbeatRequest.newBuilder().setClientId(clientId).setHostId(hostId).setThreadId(threadId).setTake(take).setFrom(from).build()
+        val req = Server.HeartbeatRequest.newBuilder().setClientId(clientId).setHostId(hostId).setThreadId(threadId).apply { ask?.invoke(this) }.build()
         var r = runCatching { inaba.presence.heartbeat(req).getOrThrow() }.getOrNull() ?: return false
-        if (!take && r.driver.isEmpty() && r.clientsCount == 0 && me?.stealth != true) {
+        if (ask == null && r.driver.isEmpty() && r.clientsCount == 0 && me?.stealth != true) {
             runCatching { inaba.presence.heartbeat(req.toBuilder().setTake(true).build()).getOrThrow() }.getOrNull()?.let { r = it }
         }
-        if (asked == asks) seat = Seat.of(r, clientId, threadId, me?.id)
+        if (asked == asks) {
+            seat = Seat.of(r, clientId, threadId, me?.id)
+            // Set only when it differs: the More menu reads it, and would be drawn again at each beat.
+            val here = r.presentList.filter { it.userId != me?.id && it.threadId == threadId && it.clientsCount > 0 }
+            if (here != people) people = here
+        }
         return true
     }
 
     /** Takes the seat from whoever holds it, where that is allowed; says so when it could not. */
     fun takeControl(): Job = viewModelScope.launch {
-        beat(take = true, from = seat?.driver ?: "")
+        beat { setTake(true).setFrom(seat?.driver ?: "") }
         if (seat?.mine != true) problem = app.getString(R.string.take_failed)
     }
+
+    /** The driver gives the seat up, for someone watching to take. */
+    fun handBack(): Job = viewModelScope.launch { beat { setRelease(true) } }
+
+    /** Hands the seat to another client on the thread, where the server lets this account. */
+    fun giveControl(to: String): Job = viewModelScope.launch { beat { setGiveTo(to).setFrom(seat?.driver ?: "") } }
 
     override fun onCleared() {
         app.store.setDraft(threadId, draft)
@@ -382,6 +403,40 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         } catch (e: Exception) {
             problem = describe(e)
         }
+    }
+
+    /** The thread read again once a change made elsewhere (the host's workspace, as the lists make it) is done. */
+    fun after(change: Job) {
+        viewModelScope.launch {
+            change.join()
+            refresh()
+        }
+    }
+
+    /** The thread as GetThread alone says it, with how to resume its session at a terminal; null when it could not be read. */
+    suspend fun read(): Host.Thread? = runCatching { threads.getThread(Host.GetThreadRequest.newBuilder().setThreadId(threadId).build()).getOrThrow() }.getOrNull()
+
+    // Git
+
+    suspend fun loadGit() {
+        val status = runCatching { inaba.git(hostId).getStatus(Host.GetGitStatusRequest.newBuilder().setThreadId(threadId).build()).getOrThrow() }.getOrNull()
+        if (status != git) git = status
+    }
+
+    /** The folder's local branches, to switch between; none when they could not be read. */
+    suspend fun branches(): List<String> =
+        runCatching { inaba.git(hostId).listBranches(Host.ListBranchesRequest.newBuilder().setThreadId(threadId).build()).getOrThrow().branchesList }.getOrDefault(emptyList())
+
+    /** Switches the folder to another branch, saying why when git would not. */
+    suspend fun checkout(branch: String) {
+        try {
+            inaba.git(hostId).checkout(Host.GitCheckoutRequest.newBuilder().setThreadId(threadId).setBranch(branch).build()).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = describe(e)
+        }
+        loadGit()
     }
 
     fun providerName(id: String) = providers.find { it.id == id }?.displayName?.ifEmpty { null } ?: id

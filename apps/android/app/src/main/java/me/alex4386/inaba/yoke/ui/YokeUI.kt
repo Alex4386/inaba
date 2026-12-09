@@ -131,7 +131,10 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             arguments = listOfNotNull(optional?.let { navArgument(it) { type = NavType.StringType; nullable = true } }),
         ) { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
-            val owner = remember(entry) { runCatching { nav.getBackStackEntry("threads/{host}") }.getOrDefault(entry) }
+            // The host's own screen under this one; not another host's, as under a thread opened from a notification.
+            val owner = remember(entry) {
+                runCatching { nav.getBackStackEntry("threads/{host}") }.getOrNull()?.takeIf { it.arguments?.getString("host") == hostId } ?: entry
+            }
             screen(hostId, viewModel(owner) { HostWorkspace(signedIn, hostId, clientId) }, remember(hostId) { HostRoutes(nav, hostId) }, entry)
         }
         host("threads/{host}") { _, vm, to, _ -> WorkspaceScreen(signedIn, app.store, vm, to) }
@@ -143,10 +146,9 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("addproject/{host}") { _, vm, to, _ -> AddProjectScreen(signedIn, vm, to) }
         // TODO(android-parity): not built; a line of docs/ai/android-parity.md.
         host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
-        composable("thread/{host}/{thread}") { entry ->
-            val hostId = entry.arguments?.getString("host") ?: return@composable
-            val threadId = entry.arguments?.getString("thread") ?: return@composable
-            ConversationScreen(app, hostId, threadId, clientId, onBack = { nav.popBackStack() })
+        host("thread/{host}/{thread}") { hostId, vm, to, entry ->
+            val threadId = entry.arguments?.getString("thread") ?: return@host
+            ConversationScreen(app, vm, to, hostId, threadId, clientId)
         }
         composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
     }

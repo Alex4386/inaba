@@ -343,4 +343,25 @@
     <string name="reset">초기화</string>
     <string name="reset_detail">브라우저가 중지되고 쿠키, 로그인 정보, 저장 데이터가 삭제됩니다. 다음에 사용하는 브라우저는 빈 상태로 시작합니다.</string>
     <string name="couldnt_load">불러올 수 없음</string>
+    <string name="thread_settings">스레드 설정</string>
+    <string name="thread_settings_ellipsis">스레드 설정…</string>
+    <string name="language">언어</string>
+    <string name="language_own">내가 쓰는 언어</string>
+    <string name="general">일반</string>
+    <string name="language_wait">턴이 끝날 때까지 기다리거나 중지하세요</string>
+    <string name="language_detail">에이전트가 나에게 말하는 언어입니다. 턴 사이에 바꾸면 에이전트가 다음 턴부터 반영합니다.</string>
+    <string name="session">세션</string>
+    <string name="runs_in_terminal">터미널에서 실행됩니다.</string>
+    <string name="runs_in_chat">채팅에서 실행됩니다.</string>
+    <string name="agent_session">에이전트 세션</string>
+    <string name="no_session">아직 없음: 첫 메시지와 함께 시작됩니다.</string>
+    <string name="resume_at_terminal">터미널에서 재개</string>
+    <string name="folder_worktree">폴더(전용 워크트리)</string>
+    <string name="folder_projects">폴더(프로젝트 폴더)</string>
+    <string name="started">시작됨</string>
+    <string name="hand_back_control">제어권 돌려주기</string>
+    <string name="give_control_to">제어권 넘기기</string>
+    <string name="detached">분리됨</string>
+    <string name="git">Git</string>
+    <string name="lines_changed">%1$d줄 추가, %2$d줄 삭제</string>
 </resources>

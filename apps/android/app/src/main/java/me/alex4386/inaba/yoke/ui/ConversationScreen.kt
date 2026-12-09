@@ -99,14 +99,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import inaba.v1.Host
+import inaba.v1.Server
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.ThreadState
 import me.alex4386.inaba.yoke.thread.hasFailed
-import me.alex4386.inaba.yoke.thread.isArchived
-import me.alex4386.inaba.yoke.thread.isPinned
 import me.alex4386.inaba.yoke.thread.isWorking
 import me.alex4386.inaba.yoke.thread.state
 
@@ -120,8 +120,22 @@ internal const val MAX_CHARS = 200_000
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId: String, onBack: () -> Unit) {
+internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes, hostId: String, threadId: String, clientId: String) {
     val vm = viewModel { Conversation(app, hostId, threadId, clientId) }
+    val onBack = to::back
+    // What the menu reads of the host: its projects, the account's snoozes and what it may do. Read here when the thread
+    // was opened with no list under it, as from a notification; the snoozes each time, as they change elsewhere.
+    LaunchedEffect(workspace) {
+        if (workspace.projects == null) workspace.refresh()
+        workspace.refreshAccount()
+    }
+    // A change made through the workspace that failed is said over the open thread.
+    LaunchedEffect(workspace.problem) {
+        workspace.problem?.let {
+            vm.problem = it
+            workspace.problem = null
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The stream stops in the background and takes up again after the last event on return.
     LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
@@ -139,6 +153,8 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
     val thread = vm.thread
     var renaming by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    var settings by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -161,7 +177,9 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                actions = { if (steady != null) ThreadMenu(steady, vm, onRename = { renaming = true }, onEnd = { ending = true }) },
+                actions = {
+                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onSettings = { settings = true })
+                },
             )
         },
         bottomBar = { if (steady != null) Composer(vm, steady) },
@@ -184,6 +202,8 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
     }
     if (renaming && steady != null) RenameThreadDialog(steady, { renaming = false }) { vm.update { setTitle(it) } }
     if (ending && steady != null) EndThreadDialog(steady, { ending = false }) { vm.end(onBack) }
+    if (info && steady != null) ThreadInfoSheet(vm, steady) { info = false }
+    if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
 }
 
 /** One line on what the thread is doing now, or how it was left. */
@@ -199,33 +219,26 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
     ThreadState.NotStarted -> stringResource(R.string.state_not_started)
 }
 
+/**
+ * The open thread's More menu: the lists' own menu for a thread, with what the open thread adds (ConversationScreen.swift's
+ * moreMenu). Given the thread without what each event moves, so a running turn does not draw it again and close its submenu.
+ */
 @Composable
-private fun ThreadMenu(steady: Host.Thread, vm: Conversation, onRename: () -> Unit, onEnd: () -> Unit) {
+private fun MoreMenu(
+    workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes,
+    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onSettings: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
+    // Opens at its first page each time.
+    var page by remember(open) { mutableStateOf(MenuPage.Main) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.rename_ellipsis)) }, onClick = {
-                open = false
-                onRename()
-            })
-            val pinned = steady.isPinned
-            DropdownMenuItem(text = { Text(stringResource(if (pinned) R.string.unpin else R.string.pin)) }, onClick = {
-                open = false
-                vm.update { setPinned(!pinned) }
-            })
-            val archived = steady.isArchived
-            DropdownMenuItem(text = { Text(stringResource(if (archived) R.string.unarchive else R.string.archive)) }, onClick = {
-                open = false
-                vm.update { setArchived(!archived) }
-            })
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.end_thread_ellipsis), color = if (vm.watching) Color.Unspecified else MaterialTheme.colorScheme.error) },
-                enabled = !vm.watching,
-                onClick = {
-                    open = false
-                    onEnd()
-                },
+            ThreadMenu(
+                workspace, steady, unread = false, page = page, onPage = { page = it }, onDismiss = { open = false },
+                onOpen = to::thread, onNewThread = { to.newThread(it) },
+                onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
+                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onSettings = onSettings,
             )
         }
     }
