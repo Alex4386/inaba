@@ -4,6 +4,24 @@ plugins {
     alias(libs.plugins.protobuf)
 }
 
+val yokeVersion = providers.gradleProperty("yoke.versionName").getOrElse("0.0.0-dev.1")
+
+/**
+ * A version's code, which must rise with every release, prereleases before their release:
+ * ((major * 100 + minor) * 100 + patch) * 1000 + stage * 100 + n, the stage dev 0, alpha 1, beta 2, rc 3, the
+ * release 9 (n 0). 0.0.1-alpha.37 is 1137, 0.0.1 1900, 0.0.2-alpha.1 2101. Minor, patch and n up to 99.
+ */
+fun versionCodeOf(version: String): Int {
+    val m = Regex("""(\d+)\.(\d+)\.(\d+)(?:-(dev|alpha|beta|rc)\.(\d+))?""").matchEntire(version)
+        ?: error("version $version is not major.minor.patch, with -alpha.N, -beta.N or -rc.N")
+    val (major, minor, patch) = (1..3).map { m.groupValues[it].toInt() }
+    val n = m.groupValues[5].toIntOrNull() ?: 0
+    require(minor < 100 && patch < 100 && n < 100) { "version $version has a part past 99" }
+    val stage = when (m.groupValues[4]) { "dev" -> 0; "alpha" -> 1; "beta" -> 2; "rc" -> 3; else -> 9 }
+    return ((major * 100 + minor) * 100 + patch) * 1000 + stage * 100 + n
+}
+check(versionCodeOf("0.0.1-alpha.37") == 1137 && versionCodeOf("0.0.1") == 1900 && versionCodeOf("0.0.2-alpha.1") == 2101)
+
 android {
     namespace = "me.alex4386.inaba.yoke"
     ndkVersion = "30.0.16248370"
@@ -16,8 +34,9 @@ android {
         // 24, as far down as AndroidX goes.
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1-alpha.1"
+        // The release's tag, which the release workflow passes as yoke.versionName (0.0.1-alpha.37); 0.0.0-dev.1 here.
+        versionName = yokeVersion
+        versionCode = versionCodeOf(yokeVersion)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

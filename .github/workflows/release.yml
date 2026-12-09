@@ -51,6 +51,51 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
           gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $pre
 
+  # yoke for Android, for every tag: the fdroid flavour (no Google), signed with the app's key (YOKE_ANDROID_KEYSTORE,
+  # YOKE_ANDROID_KEYSTORE_PASS) and attached to the release as inaba-yoke-<tag>.apk. Alex4386/fdroid-repo takes it
+  # from there within the hour, for https://fdroid.alex4386.me. Without the key (a fork) it is skipped. The key is for
+  # good: an APK signed with another cannot update the installed app.
+  android:
+    name: Android
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KEYSTORE: ${{ secrets.YOKE_ANDROID_KEYSTORE }}
+      KEYSTORE_PASS: ${{ secrets.YOKE_ANDROID_KEYSTORE_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: SDK, NDK
+        run: |
+          ndk=$(sed -n 's/.*ndkVersion = "\(.*\)"/\1/p' apps/android/app/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;$ndk" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > apps/android/local.properties
+      - name: build, sign and attach
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::notice::no YOKE_ANDROID_KEYSTORE: not building yoke for Android"; exit 0; fi
+          cd apps/android
+          ./gradlew --no-daemon :app:assembleFdroidRelease -Pyoke.versionName="${GITHUB_REF_NAME#v}"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/yoke.jks"
+          apk="$RUNNER_TEMP/inaba-yoke-$GITHUB_REF_NAME.apk"
+          "$tools/zipalign" -f -P 16 4 app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/yoke.jks" --ks-key-alias yoke --ks-pass env:KEYSTORE_PASS --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          rm "$RUNNER_TEMP/yoke.jks"
+          "$tools/apksigner" verify --print-certs "$apk" | grep SHA-256
+          gh release upload "$GITHUB_REF_NAME" "$apk"
+
   # yoke to TestFlight, for every tag: a pre-release to try, a release to submit for review from (by hand).
   # Signed with an Apple Distribution certificate and an App Store profile kept as secrets, so the App Store
   # Connect key (NOTARY_*) only uploads, which the Developer role may. Without the certificate (a fork) it is

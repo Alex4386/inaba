@@ -45,6 +45,13 @@ Gradle builds libinaba's yoke subset (`cmd/libinaba`) with Go for each ABI, as `
 
 The API comes from the repository's own protos at build time. `app/src/main/proto/inaba` links to `../../proto/inaba`, and Gradle gets protoc and the Connect plugin from Maven Central. Nothing generated is checked in.
 
+## Releases
+
+- **Where it ships:** each `v*` tag's release gets `inaba-yoke-<tag>.apk` attached: the `fdroid` flavour, signed with the app's key (`YOKE_ANDROID_KEYSTORE`, `.github/workflows/release.yml`).
+- **The F-Droid repository:** [Alex4386/fdroid-repo](https://github.com/Alex4386/fdroid-repo) publishes the newest ones at <https://fdroid.alex4386.me> within the hour.
+- **The version comes from the tag:** `versionName` is the tag without its `v` (`-Pyoke.versionName`), and `versionCode` is reckoned from it so that it always rises (see `versionCodeOf` in `app/build.gradle.kts`). A local build is `0.0.0-dev.1`.
+- **The key is for good:** an APK signed with another one cannot update the installed app. A Play build, later, is signed by Google's key instead, so Play cannot replace the F-Droid one.
+
 ## F-Droid
 
 - The store listing is in `fastlane/metadata/android`.
