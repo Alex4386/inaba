@@ -34,8 +34,7 @@ object ComposerInput {
     fun bytes(held: List<Host.Attachment>): Long = held.sumOf { it.data.size() + it.size }
 
     /** inaba's own slash commands, handled by the thread view instead of the agent. */
-    // shortcut: the Swift's "side" is not among them, as Android has no side chat yet; it joins with that.
-    val builtins = listOf("clear", "model", "compact")
+    val builtins = listOf("side", "clear", "model", "compact")
 
     /** Commands that need no text after them run as soon as they are picked. */
     val runsAtOnce = setOf("clear", "model", "compact")

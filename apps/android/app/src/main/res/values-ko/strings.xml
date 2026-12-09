@@ -408,4 +408,33 @@
     <string name="resets">%1$s에 초기화</string>
     <string name="switch_agent_wait">턴이 끝날 때까지 기다리거나 중지하세요</string>
     <string name="switch_agent_detail">새 에이전트는 다음 메시지와 함께 지금까지의 대화를 받습니다.</string>
+    <string name="select_text">텍스트 선택</string>
+    <string name="quote">인용</string>
+    <string name="fork_from_here">여기서 분기</string>
+    <string name="fork_title">%1$s (분기)</string>
+    <string name="rewind_to_here">여기로 되감기</string>
+    <string name="rewind_title">이 메시지 이전으로 되감을까요?</string>
+    <string name="rewind_conversation">대화 되감기</string>
+    <string name="rewind_restore">되감고 파일 복원</string>
+    <string name="rewind_message_worktree">이 메시지와 그 이후의 모든 내용이 취소되고, 메시지는 편집할 수 있도록 입력란으로 돌아갑니다. 이 스레드의 파일도 그 이전 상태로 되돌릴 수 있습니다.</string>
+    <string name="rewind_message">이 메시지와 그 이후의 모든 내용이 취소되고, 메시지는 편집할 수 있도록 입력란으로 돌아갑니다. 파일은 변경되지 않습니다.</string>
+    <string name="you_said">나: %1$s</string>
+    <string name="find_in_conversation">대화에서 찾기</string>
+    <string name="previous_match">이전 일치 항목</string>
+    <string name="next_match">다음 일치 항목</string>
+    <string name="match_of">%1$d / %2$d번째 일치 항목</string>
+    <string name="side_needs_turn">사이드 채팅은 첫 턴이 끝난 뒤에 시작할 수 있습니다.</string>
+    <string name="side_title">사이드: %1$s</string>
+    <string name="command_side">대화를 사이드 채팅으로 분기</string>
+    <string name="open_as_thread">스레드로 열기</string>
+    <string name="other">기타</string>
+    <string name="agent_stopped">중지됨</string>
+    <string name="agent_running">실행 중</string>
+    <string name="agent_done">완료</string>
+    <string name="in_progress">진행 중</string>
+    <string name="shows_less">간략히 표시합니다</string>
+    <string name="shows_all">전체를 표시합니다</string>
+    <plurals name="agents_running_count">
+        <item quantity="other">에이전트 %d개 실행 중</item>
+    </plurals>
 </resources>

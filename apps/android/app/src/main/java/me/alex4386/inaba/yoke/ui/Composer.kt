@@ -174,6 +174,10 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         val attachments = vm.attachments
         val offered = offered(vm.log.suggestions, busy, text)?.takeIf { !vm.watching && attachments.isEmpty() }
         var tooLong by remember { mutableStateOf(false) }
+        // Said to TalkBack as the text passes the limit, as the count turning red is not heard.
+        val view = androidx.compose.ui.platform.LocalView.current
+        val tooLongSaid = stringResource(R.string.too_long, MAX_CHARS)
+        androidx.compose.runtime.LaunchedEffect(over) { if (over) view.announceForAccessibility(tooLongSaid) }
         val focus = remember { FocusRequester() }
         // The token closed with Escape, until what is typed changes.
         var dismissed by remember(text) { mutableStateOf(false) }
@@ -191,7 +195,7 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         }
         val suggestions = when (trigger) {
             is Trigger.Command -> ComposerInput.commands(trigger.query, steady.commandsList).let { (ours, theirs) ->
-                ours.map { Suggestion("/$it", stringResource(if (it == "clear") R.string.command_clear else if (it == "model") R.string.command_model else R.string.command_compact), "/$it ", builtin = it) } +
+                ours.map { Suggestion("/$it", stringResource(if (it == "side") R.string.command_side else if (it == "clear") R.string.command_clear else if (it == "model") R.string.command_model else R.string.command_compact), "/$it ", builtin = it) } +
                     theirs.map { Suggestion("/${it.name}", if (it.hint.isEmpty()) it.description else "${it.description} · ${it.hint}", "/${it.name} ") }
             }
             is Trigger.File -> files.map { Suggestion(it, "", "@$it ", file = true) }

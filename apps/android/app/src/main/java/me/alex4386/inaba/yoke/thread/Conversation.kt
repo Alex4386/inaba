@@ -122,6 +122,36 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
             }
         }
 
+    /** Appends a passage as a markdown blockquote, for the reply to follow. */
+    fun quote(passage: String) {
+        draft = ThreadText.quoted(draft, passage)
+    }
+
+    /** A side chat (/side): a fork followed beside this thread, until it is closed. */
+    var side by mutableStateOf<Host.Thread?>(null)
+
+    // Find in the conversation: the text looked for, and which match is current.
+
+    var findQuery by mutableStateOf("")
+        private set
+    var findIndex by mutableIntStateOf(0)
+        private set
+
+    /** The blocks holding what is looked for, with how many times each. */
+    val findHits by derivedStateOf { ThreadText.hits(findQuery, log) }
+
+    /** The block holding the current match, to scroll to and open. */
+    val findTarget get() = ThreadText.target(findHits, findIndex)
+
+    fun find(query: String) {
+        findQuery = query
+        findIndex = 0
+    }
+
+    fun findStep(by: Int) {
+        findIndex = ThreadText.step(findHits, findIndex, by)
+    }
+
     /** The files going with the next message. */
     var attachments by mutableStateOf<List<Host.Attachment>>(emptyList())
 
@@ -270,7 +300,8 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
      */
     fun loadOlder() {
         val from = log.firstSeq
-        if (loadingOlder || !loaded || from <= 1) return
+        // None while finding: matches are counted from the top, so what comes in above would move the current one.
+        if (loadingOlder || !loaded || from <= 1 || findQuery.isNotEmpty()) return
         loadingOlder = true
         request = request.toBuilder().setBeforeSeq(from).setTail(1000).build()
         val s = stream
@@ -426,6 +457,28 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                     starting = false
                 }
             }
+            "side" -> {
+                val t = thread ?: return@launch
+                val typed = "/side $arg"
+                // Forked through the last turn that ended, so a side chat works while the agent is still on the current one.
+                val seq = log.sideForkSeq
+                if (seq == 0L) {
+                    problem = app.getString(R.string.side_needs_turn)
+                    if (arg.isNotEmpty()) restore(typed, emptyList())
+                    return@launch
+                }
+                val title = app.getString(R.string.side_title, if (arg.isEmpty()) t.title.ifEmpty { t.provider } else arg.take(40))
+                try {
+                    val made = threads.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(threadId).setSeq(seq).setTitle(title).build()).getOrThrow()
+                    ask(made.id, arg)
+                    side = made
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    problem = describe(e)
+                    if (arg.isNotEmpty()) restore(typed, emptyList())
+                }
+            }
             "compact" -> {
                 // shortcut: only agents with their own /compact compact.
                 if (thread?.commandsList.orEmpty().none { it.name == "compact" }) {
@@ -436,6 +489,47 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                 val ok = this@Conversation.run { threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).build()).getOrThrow() }
                 if (!ok && arg.isNotEmpty()) restore(text, emptyList())
             }
+        }
+    }
+
+    /** Takes back a message and everything after it; with restoreFiles, the folder's files too (a worktree's only). */
+    fun rewind(seq: Long, restoreFiles: Boolean): Job = viewModelScope.launch {
+        try {
+            val res = threads.rewind(Host.RewindRequest.newBuilder().setThreadId(threadId).setSeq(seq).setRestoreFiles(restoreFiles).build()).getOrThrow()
+            // The message taken back returns to the composer for editing.
+            draft = res.message.text
+            attachments = res.message.attachmentsList.filter { !it.data.isEmpty }
+            if (restoreFiles) loadGit()
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = describe(e)
+        }
+    }
+
+    /** A new thread carrying this one's conversation through the turn holding seq, then opened. */
+    fun fork(seq: Long, title: String, open: (String) -> Unit): Job = viewModelScope.launch {
+        try {
+            open(threads.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(threadId).setSeq(seq).setTitle(title).build()).getOrThrow().id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = describe(e)
+        }
+    }
+
+    /**
+     * One workflow agent's own conversation, sent again whenever it grows until the agent is done; why it stopped
+     * following is thrown.
+     */
+    suspend fun watchAgent(toolCallId: String, agentId: String, steps: (List<Host.WorkflowStep>) -> Unit) {
+        val s = threads.watchWorkflowAgent(emptyMap())
+        try {
+            s.sendAndClose(Host.GetWorkflowAgentRequest.newBuilder().setThreadId(threadId).setToolCallId(toolCallId).setAgentId(agentId).build())
+            for (r in s.responseChannel()) steps(r.stepsList)
+        } finally {
+            s.receiveClose()
         }
     }
 

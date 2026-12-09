@@ -29,10 +29,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Difference
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -101,6 +115,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalContentColor
+import android.content.Intent
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.TextView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import me.alex4386.inaba.yoke.thread.ThreadText
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -127,7 +162,7 @@ import java.util.Locale
 fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: Boolean = false) {
     when (item.kindCase) {
         Host.ThreadLogItem.KindCase.USER -> UserBubble(item.user, vm)
-        Host.ThreadLogItem.KindCase.ASSISTANT -> if (inWorkLog) Markdown(item.assistant.text) else Answer(item.assistant)
+        Host.ThreadLogItem.KindCase.ASSISTANT -> if (inWorkLog) Markdown(item.assistant.text) else Answer(item.assistant, vm)
         Host.ThreadLogItem.KindCase.THOUGHT -> ThoughtRow(item.thought.text, key)
         Host.ThreadLogItem.KindCase.ERROR -> StepRow(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error) {
             Text(
@@ -140,19 +175,22 @@ fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: 
             )
         }
         Host.ThreadLogItem.KindCase.NOTE -> Centered(noteText(item.note, vm))
-        Host.ThreadLogItem.KindCase.RESTARTED -> Centered(stringResource(R.string.restarted))
+        Host.ThreadLogItem.KindCase.RESTARTED -> Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.RestartAlt, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.restarted), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+        }
         Host.ThreadLogItem.KindCase.NOTICE -> {
             val notice = item.notice
             val tint = when (notice.severity) {
                 "error" -> MaterialTheme.colorScheme.error
-                "warning" -> MaterialTheme.colorScheme.tertiary
+                "warning" -> Orange
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             StepRow(if (notice.severity == "error") Icons.Outlined.ErrorOutline else if (notice.severity == "warning") Icons.Outlined.WarningAmber else Icons.Outlined.Info, tint) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(notice.title) }
-                        if (notice.description.isNotEmpty()) append(" " + notice.description)
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(plain(notice.title)) }
+                        if (notice.description.isNotEmpty()) append(plain(" " + notice.description))
                     },
                 )
             }
@@ -160,21 +198,41 @@ fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: 
         Host.ThreadLogItem.KindCase.COMPACTION -> CompactionRow(item.compaction, key)
         Host.ThreadLogItem.KindCase.TOOL -> ToolRow(item.tool, vm, key)
         Host.ThreadLogItem.KindCase.PERMISSION -> PermissionCard(item.permission, vm)
-        Host.ThreadLogItem.KindCase.FORM -> FormCard(item.form, vm, key)
-        Host.ThreadLogItem.KindCase.CHANGES -> StepRow(Icons.Outlined.Edit) {
+        Host.ThreadLogItem.KindCase.FORM -> FormCard(item.form, vm)
+        // shortcut: said, not opened: the turn's diff comes with the Git screens (docs/ai/android-parity.md), and its chevron with it.
+        Host.ThreadLogItem.KindCase.CHANGES -> StepRow(Icons.Outlined.Difference) {
             val c = item.changes
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.changed_files, c.files))
-                Text("+${c.additions}", color = Color(0xFF2E7D32))
+                Text("+${c.additions}", color = Green)
                 Text("−${c.deletions}", color = MaterialTheme.colorScheme.error)
             }
         }
         Host.ThreadLogItem.KindCase.PLAN -> PlanCard(item.plan)
         Host.ThreadLogItem.KindCase.RAW -> Expandable(key, item.raw.json.isNotEmpty(), header = { Text(item.raw.method, fontFamily = FontFamily.Monospace) }) {
-            CodeText(item.raw.json)
+            CodeBox { Selectable { Text(item.raw.json) } }
         }
         Host.ThreadLogItem.KindCase.TURN, Host.ThreadLogItem.KindCase.KIND_NOT_SET, null -> {}
     }
+}
+
+// The colours the iPhone app gives what is done, under way, and worth a look (Rows.swift's .green, .blue, .orange).
+private val Green = Color(0xFF2E9E4F)
+private val Blue = Color(0xFF2F7DE1)
+private val Orange = Color(0xFFE67E00)
+
+/** Opens another thread from inside the conversation: a fork made from an answer. */
+internal val LocalOpenThread = compositionLocalOf<(String) -> Unit> { {} }
+
+/**
+ * Whether text here is selected by a long press. Not inside an answer, whose long press is its menu: Select Text there
+ * gives the whole answer to select from.
+ */
+private val LocalSelectable = compositionLocalOf { true }
+
+@Composable
+private fun Selectable(content: @Composable () -> Unit) {
+    if (LocalSelectable.current) SelectionContainer(content = content) else content()
 }
 
 @Composable
@@ -209,20 +267,20 @@ private fun StepRow(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.o
     }
 }
 
-/** A row that opens to more, keeping whether it is open with its key. */
+/** A row that opens to more, keeping whether it is open with its key; its header is told, to show more of itself. */
 @Composable
-private fun Expandable(key: String, more: Boolean, header: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun Expandable(key: String, more: Boolean, header: @Composable (open: Boolean) -> Unit, content: @Composable () -> Unit) {
     var open by rememberSaveable(key) { mutableStateOf(false) }
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
-            Modifier.fillMaxWidth().then(if (more) Modifier.clickable { open = !open } else Modifier),
+            Modifier.fillMaxWidth().then(if (more) Modifier.clickable(onClickLabel = stringResource(if (open) R.string.shows_less else R.string.shows_all)) { open = !open } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
                     androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyMedium,
-                ) { header() }
+                ) { header(open) }
             }
             if (more) Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -231,9 +289,6 @@ private fun Expandable(key: String, more: Boolean, header: @Composable () -> Uni
 }
 
 /** Monospaced text in a box that scrolls both ways, as a tool's input and output. */
-@Composable
-private fun CodeText(text: String) = CodeBox { Text(text) }
-
 @Composable
 private fun CodeBox(content: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -248,55 +303,192 @@ private fun CodeBox(content: @Composable () -> Unit) {
 @Composable
 private fun timeText(at: Long): String = DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
 
-/** Long-press: when it was said, and Copy. */
+/** A long-press menu's first line: when it was said. */
+@Composable
+private fun SaidAt(at: Long) = DropdownMenuItem(text = { Text(timeText(at)) }, onClick = {}, enabled = false)
+
+@Composable
+private fun MenuAction(label: Int, icon: ImageVector, destructive: Boolean = false, onClick: () -> Unit) {
+    val tint = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified
+    DropdownMenuItem(
+        text = { Text(stringResource(label), color = tint) },
+        leadingIcon = { Icon(icon, null, tint = if (destructive) tint else LocalContentColor.current) },
+        onClick = onClick,
+    )
+}
+
+/**
+ * A person's message: right-aligned, with what it attached above it. Long-pressed anywhere, attachments too: when it
+ * was said, Copy, and between turns Rewind to Here, which asks first (UserBubble).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WithMenu(text: String, at: Long, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun UserBubble(user: Host.ThreadLogItem.User, vm: Conversation) {
     val copy = rememberCopy()
     var menu by remember { mutableStateOf(false) }
-    Box(modifier.combinedClickable(onClick = {}, onLongClick = { menu = true })) {
-        content()
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(timeText(at)) }, onClick = {}, enabled = false)
-            DropdownMenuItem(text = { Text(stringResource(R.string.copy)) }, onClick = {
-                copy(text)
-                menu = false
-            })
+    var rewinding by remember { mutableStateOf(false) }
+    val said = stringResource(R.string.you_said, user.text)
+    val time = DateUtils.formatDateTime(LocalContext.current, ThreadLog.ms(user.at), DateUtils.FORMAT_SHOW_TIME)
+    Box(Modifier.fillMaxWidth().padding(start = 40.dp), contentAlignment = Alignment.CenterEnd) {
+        Box {
+            Column(
+                Modifier.clip(RoundedCornerShape(18.dp)).combinedClickable(onClick = {}, onLongClick = { menu = true }),
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (user.attachmentsCount > 0) AttachmentStrip(user.attachmentsList, user.seq, onLongClick = { menu = true }) { vm.attachment(user.seq, it) }
+                if (user.text.isNotEmpty()) {
+                    Bubble(plain(user.text), Modifier.semantics {
+                        contentDescription = said
+                        stateDescription = time
+                    })
+                }
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                SaidAt(ThreadLog.ms(user.at))
+                MenuAction(R.string.copy, Icons.Outlined.ContentCopy) {
+                    copy(user.text)
+                    menu = false
+                }
+                // Only between turns: a running turn cannot be taken back.
+                if (!vm.busy && !vm.watching) {
+                    MenuAction(R.string.rewind_to_here, Icons.AutoMirrored.Outlined.Undo, destructive = true) {
+                        rewinding = true
+                        menu = false
+                    }
+                }
+            }
         }
+    }
+    if (rewinding) {
+        val worktree = vm.steady?.worktree == true
+        val rewind = { files: Boolean ->
+            rewinding = false
+            vm.rewind(user.seq, files)
+        }
+        AlertDialog(
+            onDismissRequest = { rewinding = false },
+            title = { Text(stringResource(R.string.rewind_title)) },
+            text = { Text(stringResource(if (worktree) R.string.rewind_message_worktree else R.string.rewind_message)) },
+            confirmButton = {
+                TextButton(onClick = { rewind(false) }) { Text(stringResource(R.string.rewind_conversation), color = MaterialTheme.colorScheme.error) }
+                if (worktree) TextButton(onClick = { rewind(true) }) { Text(stringResource(R.string.rewind_restore), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { rewinding = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 
-/** A person's message: right-aligned, with what it attached above it. */
 @Composable
-private fun UserBubble(user: Host.ThreadLogItem.User, vm: Conversation) {
-    Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (user.attachmentsCount > 0) AttachmentStrip(user.attachmentsList, user.seq) { vm.attachment(user.seq, it) }
-        if (user.text.isNotEmpty()) {
-            WithMenu(user.text, ThreadLog.ms(user.at)) { Bubble(user.text) }
-        }
-    }
-}
-
-@Composable
-private fun Bubble(text: String) {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(18.dp)) {
+private fun Bubble(text: androidx.compose.ui.text.AnnotatedString, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(18.dp), modifier = modifier) {
         Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
 }
 
-/** The agent's answer to a turn. */
+/**
+ * The agent's answer to a turn, with what can be done with it, long-pressed: Copy, Select Text, Quote, Share and Fork
+ * from Here (AnswerView; Share is Android's own, where the iPhone has it in the text's selection).
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Answer(a: Host.ThreadLogItem.Text) {
-    WithMenu(a.text, ThreadLog.ms(a.at), Modifier.fillMaxWidth()) { Markdown(a.text) }
+private fun Answer(a: Host.ThreadLogItem.Text, vm: Conversation) {
+    val copy = rememberCopy()
+    val context = LocalContext.current
+    val open = LocalOpenThread.current
+    var menu by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    val forkTitle = stringResource(R.string.fork_title, vm.steady?.let { it.title.ifEmpty { it.provider } }.orEmpty())
+    Box(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true })) {
+        CompositionLocalProvider(LocalSelectable provides false) { Markdown(a.text) }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            SaidAt(ThreadLog.ms(a.at))
+            MenuAction(R.string.copy, Icons.Outlined.ContentCopy) {
+                copy(a.text)
+                menu = false
+            }
+            MenuAction(R.string.select_text, Icons.Outlined.SelectAll) {
+                selecting = true
+                menu = false
+            }
+            MenuAction(R.string.quote, Icons.Outlined.FormatQuote) {
+                vm.quote(a.text)
+                menu = false
+            }
+            MenuAction(R.string.share, Icons.Outlined.Share) {
+                menu = false
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.text), null)) }
+            }
+            MenuAction(R.string.fork_from_here, Icons.AutoMirrored.Outlined.CallSplit) {
+                menu = false
+                vm.fork(a.seq, forkTitle, open)
+            }
+        }
+    }
+    if (selecting) {
+        SelectTextSheet(a.text, onQuote = {
+            vm.quote(it)
+            selecting = false
+        }) { selecting = false }
+    }
 }
 
-/** The agent's reasoning, four lines until tapped. */
+/**
+ * An answer's text to select from, whose selection menu offers Quote, which puts the selection in the composer
+ * (SelectTextSheet). The platform's own text view, as Compose's selection does not say what is selected.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectTextSheet(text: String, onQuote: (String) -> Unit, onDismiss: () -> Unit) {
+    val quote = stringResource(R.string.quote)
+    val color = MaterialTheme.colorScheme.onSurface.toArgb()
+    val size = MaterialTheme.typography.bodyLarge.fontSize.value
+    val quoting by androidx.compose.runtime.rememberUpdatedState(onQuote)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(stringResource(R.string.select_text), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+            factory = { context ->
+                TextView(context).apply {
+                    setTextIsSelectable(true)
+                    textSize = size
+                    setTextColor(color)
+                    customSelectionActionModeCallback = object : ActionMode.Callback {
+                        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                            menu.add(Menu.NONE, QUOTE, 0, quote).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                            return true
+                        }
+
+                        override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+
+                        override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                            if (item.itemId != QUOTE) return false
+                            val (from, to) = minOf(selectionStart, selectionEnd) to maxOf(selectionStart, selectionEnd)
+                            if (from in 0 until to) quoting(this@apply.text.substring(from, to))
+                            mode.finish()
+                            return true
+                        }
+
+                        override fun onDestroyActionMode(mode: ActionMode) {}
+                    }
+                }
+            },
+            update = { if (it.text.toString() != text) it.text = text },
+        )
+    }
+}
+
+private const val QUOTE = 1
+
+/** The agent's reasoning, four lines until tapped; opened when what is being found is in it. */
 @Composable
 private fun ThoughtRow(text: String, key: String) {
     var open by rememberSaveable(key) { mutableStateOf(false) }
-    Box(Modifier.clickable { open = !open }) {
+    val find = LocalFind.current
+    // So a match past the fourth line is not counted unseen.
+    LaunchedEffect(find, text) { if (ThreadText.matches(find.trim(), text).isNotEmpty()) open = true }
+    Box(Modifier.clickable(onClickLabel = stringResource(if (open) R.string.shows_less else R.string.shows_all)) { open = !open }) {
         StepRow(Icons.Outlined.Psychology) {
-            Text(text, maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+            Text(plain(text), maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -333,20 +525,20 @@ private fun toolIcon(kind: String): ImageVector = when (kind) {
     else -> Icons.Outlined.Build
 }
 
-/** A tool call: one line, opened to what it was given and what it gave back. */
+/** A tool call: one line, opened to all of its title, what it was given and what it gave back, to read and select. */
 @Composable
-private fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
+internal fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
     val failed = t.status == "failed"
     val more = t.output.isNotEmpty() || t.imagesCount > 0 || (t.input.isNotEmpty() && t.input != t.title)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Expandable(
             key, more,
-            header = {
+            header = { open ->
                 StepRow(toolIcon(t.kind), if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            t.title.ifEmpty { t.kind.ifEmpty { "tool" } }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                            fontFamily = if (t.kind == "execute") FontFamily.Monospace else null,
+                            plain(t.title.ifEmpty { t.kind.ifEmpty { "tool" } }), maxLines = if (open) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false), fontFamily = if (t.kind == "execute") FontFamily.Monospace else null,
                         )
                         // Only a failure is worth a word; the rest is the normal course of things.
                         if (failed) Text(stringResource(R.string.failed_lower), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
@@ -355,14 +547,22 @@ private fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
             },
         ) {
             val shown = t.input.isNotEmpty() && t.input != t.title
+            // Images alone, as a picture the agent read, open to the images without an empty box above them.
             if (shown || t.output.isNotEmpty() || t.imagesCount == 0) {
-                CodeBox {
-                    if (shown) {
-                        Text(if (t.kind == "execute") "$ ${t.input}" else t.input)
-                        HorizontalDivider(Modifier.padding(vertical = 8.dp).width(240.dp))
+                // Left to right whatever the language: it is code and output.
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                    CodeBox {
+                        Selectable {
+                            Column {
+                                if (shown) {
+                                    Text(plain(if (t.kind == "execute") "$ ${t.input}" else t.input))
+                                    HorizontalDivider(Modifier.padding(vertical = 8.dp).width(240.dp))
+                                }
+                                if (t.output.isNotEmpty()) Text(plain(t.output))
+                                else if (t.imagesCount == 0) Text(stringResource(R.string.no_output), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
-                    if (t.output.isNotEmpty()) Text(t.output)
-                    else if (t.imagesCount == 0) Text(stringResource(R.string.no_output), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (t.imagesCount > 0) {
@@ -371,15 +571,52 @@ private fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
                 }
             }
         }
-        if (t.agentsCount > 0) AgentsSummary(t.agentsList)
+        if (t.agentsCount > 0) WorkflowAgentsRow(t.id, t.agentsList, vm, key)
     }
 }
 
-/** A background workflow's agents in one line: how many, and how far along. */
+private val Host.WorkflowAgent.running get() = !done && !stopped
+
+/** How long an agent ran, or has run so far; null when the host did not say when it started. */
+private fun Host.WorkflowAgent.ran(now: Long): String? {
+    if (!hasStartedAt()) return null
+    val end = if (hasEndedAt()) ThreadLog.ms(endedAt) else if (running) now else return null
+    return duration(end - ThreadLog.ms(startedAt))
+}
+
+/** The time now, told again each second while something is timed by it. */
 @Composable
-private fun AgentsSummary(agents: List<Host.WorkflowAgent>) {
+private fun rememberNow(ticking: Boolean): Long {
+    val now by produceState(System.currentTimeMillis(), ticking) {
+        while (ticking) {
+            delay(1000)
+            value = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+/** How an agent stands: running, done, or stopped before it finished (red when it says why). */
+@Composable
+private fun AgentState(done: Boolean, stopped: Boolean, failed: Boolean = false) {
+    when {
+        done -> Icon(Icons.Outlined.Check, stringResource(R.string.agent_done), Modifier.size(14.dp), tint = Green)
+        stopped -> Icon(Icons.Outlined.StopCircle, stringResource(R.string.agent_stopped), Modifier.size(14.dp), tint = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        else -> {
+            val running = stringResource(R.string.agent_running)
+            CircularProgressIndicator(Modifier.size(12.dp).semantics { contentDescription = running }, strokeWidth = 1.5.dp)
+        }
+    }
+}
+
+/**
+ * The agents a background workflow spawned: one folded line saying how many and how far along, opened to a line per
+ * agent; each agent's own conversation opens in a sheet (WorkflowAgentsRow).
+ */
+@Composable
+private fun WorkflowAgentsRow(toolCallId: String, agents: List<Host.WorkflowAgent>, vm: Conversation, key: String) {
     val done = agents.count { it.done }
-    val running = agents.count { !it.done && !it.stopped }
+    val running = agents.count { it.running }
     val stopped = agents.size - done - running
     val what = if (agents.all { it.command }) pluralStringResource(R.plurals.background_commands, agents.size, agents.size)
     else pluralStringResource(R.plurals.agents, agents.size, agents.size)
@@ -388,16 +625,129 @@ private fun AgentsSummary(agents: List<Host.WorkflowAgent>) {
         stopped > 0 -> stringResource(R.string.agents_stopped, done, stopped)
         else -> stringResource(R.string.agents_all_done)
     }
+    var open by rememberSaveable("$key/agents") { mutableStateOf(false) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    val now = rememberNow(open && running > 0)
     OutlinedCard(shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(if (open) R.string.shows_less else R.string.shows_all)) { open = !open }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AgentState(done = running == 0 && stopped == 0, stopped = running == 0)
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(what) }
+                        append("  ")
+                        append(how)
+                    },
+                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f),
+                )
+                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) {
+                agents.forEach { a ->
+                    // A command has no conversation of its own to open.
+                    AgentLine(a, now, Modifier.clickable(enabled = !a.command) { shown = a.id }.padding(horizontal = 10.dp, vertical = 6.dp))
+                }
+                Spacer(Modifier.size(4.dp))
+            }
+        }
+    }
+    shown?.let { id -> agents.find { it.id == id } }?.let { AgentTranscript(toolCallId, it, vm) { shown = null } }
+}
+
+/** One agent: its state, label, phase, what it does now or why it stopped, and how long it has run (AgentLine). */
+@Composable
+internal fun AgentLine(agent: Host.WorkflowAgent, now: Long, modifier: Modifier = Modifier) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val error = MaterialTheme.colorScheme.error
+    val stoppedWord = stringResource(R.string.agent_stopped)
+    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AgentState(agent.done, agent.stopped, failed = agent.error.isNotEmpty())
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(what) }
-                append("  ")
-                append(how)
+                append(agent.label.ifEmpty { agent.id })
+                if (agent.phase.isNotEmpty()) withStyle(SpanStyle(color = quiet)) { append("  " + agent.phase) }
+                if (agent.running && agent.activity.isNotEmpty()) withStyle(SpanStyle(color = quiet, fontFamily = FontFamily.Monospace)) { append("  " + agent.activity) }
+                if (agent.stopped) withStyle(SpanStyle(color = if (agent.error.isEmpty()) quiet else error)) { append("  " + agent.error.ifEmpty { stoppedWord }) }
             },
-            style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(10.dp),
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
+        agent.ran(now)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = quiet) }
+        if (!agent.command) Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = quiet)
     }
+}
+
+/** One workflow agent's own conversation, read only, kept current while it runs (AgentTranscript). */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AgentTranscript(toolCallId: String, agent: Host.WorkflowAgent, vm: Conversation, onDismiss: () -> Unit) {
+    var steps by remember { mutableStateOf<List<Host.WorkflowStep>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // The host sends the conversation again whenever it grows, and ends the stream once the agent is done.
+    LaunchedEffect(agent.id) {
+        try {
+            vm.watchAgent(toolCallId, agent.id) {
+                steps = it
+                error = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Said even after steps came, so a transcript that stops following does not just freeze.
+            error = Conversation.describe(e)
+        }
+    }
+    val now = rememberNow(agent.running)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            Text(agent.label.ifEmpty { agent.id }, style = MaterialTheme.typography.titleLarge)
+            Text(
+                listOfNotNull(
+                    agent.phase.ifEmpty { null },
+                    stringResource(if (agent.done) R.string.agent_done else if (agent.stopped) R.string.agent_stopped else R.string.agent_running),
+                    agent.ran(now),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Why the agent stopped, as the web shows under its name.
+            if (agent.stopped && agent.error.isNotEmpty()) Text(agent.error, color = MaterialTheme.colorScheme.error)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (steps == null && error == null) LoadingIndicator(Modifier.align(Alignment.CenterHorizontally))
+            steps.orEmpty().forEachIndexed { i, s ->
+                when (s.kind) {
+                    "prompt" -> Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(s.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+                    }
+                    "tool" -> ToolRow(
+                        Host.ThreadLogItem.Tool.newBuilder().setId(i.toString()).setTitle(if (s.input.isEmpty()) s.tool else "${s.tool}: ${s.input}")
+                            .setStatus(if (s.failed) "failed" else "").setOutput(s.output).build(),
+                        vm, "agent/${agent.id}/$i",
+                    )
+                    else -> Markdown(s.text)
+                }
+            }
+        }
+    }
+}
+
+/** The workflow agents running now in the thread, each opening on its own conversation (RunningAgentsSection). */
+@Composable
+internal fun RunningAgents(vm: Conversation, header: @Composable (String) -> Unit) {
+    val running = vm.log.items.flatMap { item -> if (item.hasTool()) item.tool.agentsList.filter { it.running }.map { item.tool.id to it } else emptyList() }
+    if (running.isEmpty()) return
+    var shown by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val now = rememberNow(true)
+    header(pluralStringResource(R.plurals.agents_running_count, running.size, running.size))
+    Surface(color = MaterialTheme.colorScheme.surfaceBright, shape = RoundedCornerShape(16.dp)) {
+        Column {
+            running.forEach { (tool, a) -> AgentLine(a, now, Modifier.clickable(enabled = !a.command) { shown = tool to a.id }.padding(horizontal = 16.dp, vertical = 12.dp)) }
+        }
+    }
+    shown?.let { s -> running.find { it.first == s.first && it.second.id == s.second } }?.let { (tool, a) -> AgentTranscript(tool, a, vm) { shown = null } }
 }
 
 /** The agent asks leave to do something: one button per choice, allowing ones filled. */
@@ -467,7 +817,7 @@ private fun PermissionCard(p: Host.ThreadLogItem.Permission, vm: Conversation) {
 /** A form the agent asks the person to fill in; once answered, what was answered. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation, key: String) {
+private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf<String?>(null) }
@@ -495,14 +845,18 @@ private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation, key: String) 
             }
             val enabled = sending == null && !vm.watching
             when {
-                f.hasAnswer() -> FormAnswered(f, key)
+                f.hasAnswer() -> FormAnswered(f)
                 f.hasUrl() -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // The host leaves the URL empty when it is not a web page to open.
                     f.url.takeIf { it.isNotEmpty() }?.toUri()?.let { web ->
                         Button({
                             runCatching { CustomTabsIntent.Builder().build().launchUrl(context, web) }
                             send("accept", null)
-                        }, enabled = enabled) { Text(stringResource(R.string.open_host, web.host.orEmpty())) }
+                        }, enabled = enabled) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.open_host, web.host.orEmpty()))
+                        }
                     }
                     OutlinedButton({ send("decline", null) }, enabled = enabled) { Text(stringResource(R.string.skip)) }
                 }
@@ -518,7 +872,7 @@ private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation, key: String) 
 }
 
 @Composable
-private fun FormAnswered(f: Host.ThreadLogItem.Form, key: String) {
+private fun FormAnswered(f: Host.ThreadLogItem.Form) {
     val small: @Composable (Int) -> Unit = { Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     when {
         f.hasUrl() -> small(if (f.answer == "accept") R.string.opened else if (f.answer == "decline") R.string.skipped else R.string.cancelled_lower)
@@ -527,25 +881,13 @@ private fun FormAnswered(f: Host.ThreadLogItem.Form, key: String) {
             if (pairs.isEmpty()) {
                 Text(f.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Expandable(
-                    key, true,
-                    header = {
-                        Text(
-                            buildAnnotatedString {
-                                append(pairs.joinToString(" · ") { it.question })
-                                append("  ")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append(pairs.joinToString(" · ") { it.answer }) }
-                            },
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pairs.forEach { p ->
-                            Column {
-                                Text(p.question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(p.answer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
-                            }
+                // Each question, then its answer, set apart from the next.
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pairs.forEachIndexed { i, p ->
+                        if (i > 0) HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(p.question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(p.answer, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -555,12 +897,22 @@ private fun FormAnswered(f: Host.ThreadLogItem.Form, key: String) {
     }
 }
 
-/** The form itself, built from the agent's schema: picks, several picks, switches, text and numbers. */
+/** A question's own answer, typed where the question is: the field the agent names key_custom. */
+private const val CUSTOM = "_custom"
+
+/**
+ * The form itself, built from the agent's schema: picks, several picks, switches, text and numbers. Each question heads
+ * its own choices, its short name small above it, with its own answer typed under them as Other (FormSheet).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit: (com.google.protobuf.Struct) -> Unit) {
     val fields = f.fieldsList
+    val keys = fields.map { it.key }.toSet()
+    // A question's own answer is typed in that question's section, not asked as one more.
+    val asked = fields.filter { !(it.key.endsWith(CUSTOM) && it.key.dropLast(CUSTOM.length) in keys) }
     val answers = remember { mutableStateMapOf<String, FormSchema.Answer>() }
+    val text = { key: String -> (answers[key] as? FormSchema.Answer.Text)?.text.orEmpty() }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onDismiss) { Text(stringResource(R.string.cancel)) }
@@ -572,38 +924,52 @@ private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit:
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (f.message.isNotEmpty()) Text(f.message, style = MaterialTheme.typography.bodyLarge)
-            fields.forEach { field ->
+            asked.forEachIndexed { i, field ->
+                if (i > 0 || f.message.isNotEmpty()) HorizontalDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val choices = field.choicesList.takeIf { field.hasChoices }
                     val label = if (field.hasTitle()) field.title else field.key
                     val description = if (field.hasDescription()) field.description else null
-                    if (field.type != "boolean") Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    // The question above its choices, as it is read first: its short name small, the question itself as the heading.
+                    if (field.type != "boolean" || description != null) {
+                        if (description != null) Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(description ?: label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })
+                    }
                     when {
                         choices != null && field.multiple -> {
                             val picked = (answers[field.key] as? FormSchema.Answer.Picks)?.values.orEmpty()
                             choices.forEach { c ->
                                 val on = c.value in picked
-                                ChoiceRow(c, { answers[field.key] = FormSchema.Answer.Picks(if (on) picked - c.value else picked + c.value) }) { Checkbox(on, null) }
+                                ChoiceRow(c, on, Role.Checkbox, { answers[field.key] = FormSchema.Answer.Picks(if (on) picked - c.value else picked + c.value) }) { Checkbox(on, null) }
                             }
                         }
                         choices != null -> {
-                            val picked = (answers[field.key] as? FormSchema.Answer.Text)?.text
-                            choices.forEach { c -> ChoiceRow(c, { answers[field.key] = FormSchema.Answer.Text(c.value) }) { RadioButton(picked == c.value, null) } }
+                            val picked = text(field.key)
+                            choices.forEach { c -> ChoiceRow(c, picked == c.value, Role.RadioButton, { answers[field.key] = FormSchema.Answer.Text(c.value) }) { RadioButton(picked == c.value, null) } }
                         }
-                        field.type == "boolean" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Switch((answers[field.key] as? FormSchema.Answer.Flag)?.on == true, { answers[field.key] = FormSchema.Answer.Flag(it) })
+                        field.type == "boolean" -> {
+                            val on = (answers[field.key] as? FormSchema.Answer.Flag)?.on == true
+                            Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { answers[field.key] = FormSchema.Answer.Flag(it) }, verticalAlignment = Alignment.CenterVertically) {
+                                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Switch(on, null)
+                            }
                         }
                         else -> OutlinedTextField(
-                            value = (answers[field.key] as? FormSchema.Answer.Text)?.text.orEmpty(),
+                            value = text(field.key),
                             onValueChange = { answers[field.key] = FormSchema.Answer.Text(it) },
-                            placeholder = description?.let { { Text(it) } },
+                            placeholder = { Text(label) },
                             keyboardOptions = KeyboardOptions(keyboardType = if (field.numeric) KeyboardType.Decimal else KeyboardType.Text),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    if (choices != null && description != null) {
-                        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The app's own word, in the person's language: the agent's prompt for it is English whatever they speak.
+                    if (choices != null) {
+                        fields.find { it.key == field.key + CUSTOM }?.let { custom ->
+                            OutlinedTextField(
+                                value = text(custom.key), onValueChange = { answers[custom.key] = FormSchema.Answer.Text(it) },
+                                placeholder = { Text(stringResource(R.string.other)) }, modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -613,37 +979,36 @@ private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit:
 }
 
 @Composable
-private fun ChoiceRow(c: Host.FormChoice, onClick: () -> Unit, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ChoiceRow(c: Host.FormChoice, picked: Boolean, role: Role, onClick: () -> Unit, control: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(picked, role = role, onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         control()
         Column(Modifier.padding(start = 8.dp)) {
             Text(c.title, style = MaterialTheme.typography.bodyLarge)
-            if (c.hasDescription()) c.description.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Not when it only says the title again.
+            if (c.hasDescription() && c.description != c.title) Text(c.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** The agent's plan: its steps, each done, under way or waiting; or the plan the person approved. */
+/** The agent's plan: its steps, each done (green), under way (blue) or waiting; or the plan the person approved. */
 @Composable
 private fun PlanCard(p: Host.ThreadLogItem.PlanItem) {
     val copy = rememberCopy()
     var menu by remember { mutableStateOf(false) }
     OutlinedCard(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val label = if (p.hasMarkdown()) stringResource(R.string.approved_plan)
-                else stringResource(R.string.plan) + "  ${p.entriesList.count { it.status == "completed" }}/${p.entriesCount}"
-                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(Icons.Outlined.Checklist, null, Modifier.size(18.dp), tint = quiet)
+                Text(stringResource(if (p.hasMarkdown()) R.string.approved_plan else R.string.plan), style = MaterialTheme.typography.labelLarge, color = quiet, modifier = Modifier.weight(1f))
+                if (!p.hasMarkdown()) Text("${p.entriesList.count { it.status == "completed" }}/${p.entriesCount}", style = MaterialTheme.typography.labelLarge, color = quiet)
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.copy_plan)) }, onClick = {
-                            val md = if (p.hasMarkdown()) p.markdown else p.entriesList.joinToString("\n") {
-                                "- [${if (it.status == "completed") "x" else " "}] ${it.content}${if (it.status == "in_progress") " (in progress)" else ""}"
-                            }
-                            copy(md)
+                        MenuAction(R.string.copy_plan, Icons.Outlined.ContentCopy) {
+                            copy(if (p.hasMarkdown()) p.markdown else ThreadText.planMarkdown(p.entriesList))
                             menu = false
-                        })
+                        }
                     }
                 }
             }
@@ -652,15 +1017,17 @@ private fun PlanCard(p: Host.ThreadLogItem.PlanItem) {
                     Markdown(p.markdown)
                 } else {
                     p.entriesList.forEach { e ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val done = e.status == "completed"
+                        val done = e.status == "completed"
+                        val active = e.status == "in_progress"
+                        val state = stringResource(if (done) R.string.state_done else if (active) R.string.in_progress else R.string.state_not_started)
+                        Row(Modifier.semantics(mergeDescendants = true) { stateDescription = state }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(
-                                if (done) Icons.Outlined.CheckCircle else if (e.status == "in_progress") Icons.Outlined.Pending else Icons.Outlined.Circle, null,
+                                if (done) Icons.Filled.CheckCircle else if (active) Icons.Outlined.Pending else Icons.Outlined.Circle, null,
                                 Modifier.size(18.dp).padding(top = 1.dp),
-                                tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (done) Green else if (active) Blue else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                e.content, style = MaterialTheme.typography.bodyMedium,
+                                plain(e.content), style = MaterialTheme.typography.bodyMedium,
                                 textDecoration = if (done) TextDecoration.LineThrough else null,
                                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             )
@@ -690,6 +1057,9 @@ fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLo
     val open = toggled ?: running
     val background = if (running) 0 else work.sumOf { it.tool.agentsList.count { a -> !a.done && !a.stopped } }
     val context = LocalContext.current
+    // Opened when what is being found is in it.
+    val target = vm.findTarget
+    LaunchedEffect(target) { if (target == key) toggled = true }
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { toggled = !open }.padding(vertical = 4.dp),
@@ -702,7 +1072,7 @@ fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLo
                 if (work.isNotEmpty()) add(pluralStringResource(R.plurals.steps, work.size, work.size))
                 if (background > 0) add(pluralStringResource(R.plurals.still_running, background, background))
             }
-            if (running) LoadingIndicator(Modifier.size(20.dp))
+            if (running) LoadingIndicator(Modifier.size(20.dp)) else if (background > 0) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
             Text(
                 parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
@@ -723,7 +1093,7 @@ fun SendingBubble(s: Conversation.Sending) {
     Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.alpha(0.6f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (s.attachments.any { !it.data.isEmpty }) AttachmentStrip(s.attachments, s) { s.attachments[it] }
-            if (s.text.isNotEmpty()) Bubble(s.text)
+            if (s.text.isNotEmpty()) Bubble(androidx.compose.ui.text.AnnotatedString(s.text))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
@@ -741,18 +1111,18 @@ fun SendingBubble(s: Conversation.Sending) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, load: suspend (Int) -> Host.Attachment) {
+private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, onLongClick: (() -> Unit)? = null, load: suspend (Int) -> Host.Attachment) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         attachments.forEachIndexed { i, a ->
-            if (a.mimeType.startsWith("image/") && a.path.isEmpty()) SentImage(a, of to i) { load(i) } else FileChip(a)
+            if (a.mimeType.startsWith("image/") && a.path.isEmpty()) SentImage(a, of to i, onLongClick) { load(i) } else FileChip(a)
         }
     }
 }
 
 /** An image sent with a message or given back by a tool, fetched when the stream left its bytes out; tapped, it opens at full size (SentImage). */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun SentImage(a: Host.Attachment, key: Any, load: suspend () -> Host.Attachment) {
+private fun SentImage(a: Host.Attachment, key: Any, onLongClick: (() -> Unit)? = null, load: suspend () -> Host.Attachment) {
     val px = with(LocalDensity.current) { 140.dp.roundToPx() }
     val name = a.name.ifEmpty { stringResource(R.string.image) }
     var viewing by remember { mutableStateOf(false) }
@@ -770,7 +1140,8 @@ private fun SentImage(a: Host.Attachment, key: Any, load: suspend () -> Host.Att
                 got == null -> LoadingIndicator()
                 got.isSuccess -> Image(
                     got.getOrThrow().second, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(140.dp).clickable(onClickLabel = stringResource(R.string.open_host, name), role = Role.Image) { viewing = true },
+                    // A long press is the message's, whose menu covers what it attached.
+                    modifier = Modifier.size(140.dp).combinedClickable(onClickLabel = stringResource(R.string.open_host, name), role = Role.Image, onLongClick = onLongClick) { viewing = true },
                 )
                 // As iOS: the name, marked, the reason left to the retry the next showing makes.
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {

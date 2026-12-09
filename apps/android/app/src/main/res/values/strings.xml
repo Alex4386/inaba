@@ -417,4 +417,34 @@
     <string name="resets">resets %1$s</string>
     <string name="switch_agent_wait">Wait for the turn to end, or stop it</string>
     <string name="switch_agent_detail">The new agent gets the conversation so far with your next message.</string>
+    <string name="select_text">Select Text</string>
+    <string name="quote">Quote</string>
+    <string name="fork_from_here">Fork from Here</string>
+    <string name="fork_title">%1$s (fork)</string>
+    <string name="rewind_to_here">Rewind to Here</string>
+    <string name="rewind_title">Rewind to before this message?</string>
+    <string name="rewind_conversation">Rewind Conversation</string>
+    <string name="rewind_restore">Rewind and Restore Files</string>
+    <string name="rewind_message_worktree">This message and everything after it are taken back, and the message returns to the box for editing. You can also put this thread\'s files back as they were before it.</string>
+    <string name="rewind_message">This message and everything after it are taken back, and the message returns to the box for editing. Files are not changed.</string>
+    <string name="you_said">You: %1$s</string>
+    <string name="find_in_conversation">Find in Conversation</string>
+    <string name="previous_match">Previous Match</string>
+    <string name="next_match">Next Match</string>
+    <string name="match_of">Match %1$d of %2$d</string>
+    <string name="side_needs_turn">A side chat starts once the first turn has ended.</string>
+    <string name="side_title">Side: %1$s</string>
+    <string name="command_side">Fork the conversation into a side chat</string>
+    <string name="open_as_thread">Open as Thread</string>
+    <string name="other">Other</string>
+    <string name="agent_stopped">stopped</string>
+    <string name="agent_running">running</string>
+    <string name="agent_done">done</string>
+    <string name="in_progress">In progress</string>
+    <string name="shows_less">Shows less</string>
+    <string name="shows_all">Shows all of it</string>
+    <plurals name="agents_running_count">
+        <item quantity="one">%d agent running</item>
+        <item quantity="other">%d agents running</item>
+    </plurals>
 </resources>

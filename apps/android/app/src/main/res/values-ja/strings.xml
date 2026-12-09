@@ -408,4 +408,33 @@
     <string name="resets">%1$sにリセット</string>
     <string name="switch_agent_wait">ターンが終わるまで待つか、停止してください</string>
     <string name="switch_agent_detail">新しいエージェントは次のメッセージとともにここまでの会話を受け取ります。</string>
+    <string name="select_text">テキストを選択</string>
+    <string name="quote">引用</string>
+    <string name="fork_from_here">ここからフォーク</string>
+    <string name="fork_title">%1$s（フォーク）</string>
+    <string name="rewind_to_here">ここまで巻き戻す</string>
+    <string name="rewind_title">このメッセージの前まで巻き戻しますか？</string>
+    <string name="rewind_conversation">会話を巻き戻す</string>
+    <string name="rewind_restore">巻き戻してファイルを復元</string>
+    <string name="rewind_message_worktree">このメッセージ以降の会話は取り消され、メッセージは編集できるよう入力欄に戻ります。このスレッドのファイルもその時点の状態に戻せます。</string>
+    <string name="rewind_message">このメッセージ以降の会話は取り消され、メッセージは編集できるよう入力欄に戻ります。ファイルは変更されません。</string>
+    <string name="you_said">自分：%1$s</string>
+    <string name="find_in_conversation">会話内を検索</string>
+    <string name="previous_match">前の一致</string>
+    <string name="next_match">次の一致</string>
+    <string name="match_of">一致 %1$d / %2$d</string>
+    <string name="side_needs_turn">サイドチャットは最初のターンが終わってから始められます。</string>
+    <string name="side_title">サイド：%1$s</string>
+    <string name="command_side">会話をサイドチャットに分岐</string>
+    <string name="open_as_thread">スレッドとして開く</string>
+    <string name="other">その他</string>
+    <string name="agent_stopped">停止</string>
+    <string name="agent_running">実行中</string>
+    <string name="agent_done">完了</string>
+    <string name="in_progress">進行中</string>
+    <string name="shows_less">表示を減らします</string>
+    <string name="shows_all">すべて表示します</string>
+    <plurals name="agents_running_count">
+        <item quantity="other">%d個のエージェントが実行中</item>
+    </plurals>
 </resources>

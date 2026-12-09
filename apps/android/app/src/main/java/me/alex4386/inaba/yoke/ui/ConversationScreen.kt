@@ -24,7 +24,32 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Search
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -131,9 +156,28 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var ending by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
+    var finding by rememberSaveable { mutableStateOf(false) }
+    val closeFind = {
+        finding = false
+        vm.find("")
+    }
+    BackHandler(finding, closeFind)
+    // Said to TalkBack, which otherwise has to keep looking to notice (Conversation.take in Conversation.swift).
+    val view = LocalView.current
+    val (asks, done) = stringResource(R.string.state_asks) to stringResource(R.string.state_done)
+    LaunchedEffect(vm) {
+        var last: Host.ThreadStatus? = null
+        snapshotFlow { vm.steady?.status }.collect { now ->
+            if (last != null && now != null && now != last) {
+                if (now == Host.ThreadStatus.THREAD_STATUS_WAITING) view.announceForAccessibility(asks)
+                else if (last == Host.ThreadStatus.THREAD_STATUS_RUNNING && now == Host.ThreadStatus.THREAD_STATUS_IDLE) view.announceForAccessibility(done)
+            }
+            if (now != null) last = now
+        }
+    }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (finding) FindBar(vm, closeFind) else TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (thread?.isWorking == true) {
@@ -154,18 +198,31 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
+                    // Nothing to find in a terminal, which is not the transcript.
+                    if (steady != null && steady.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
+                        IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
+                    }
                     if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onSettings = { settings = true })
                 },
             )
         },
-        bottomBar = { if (steady != null) Composer(vm, steady, app.store, to::thread) },
+        // Not while finding: the keyboard is the search field's, and the matches want the room.
+        bottomBar = { if (steady != null && !finding) Composer(vm, steady, app.store, to::thread) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
             vm.loadError?.takeIf { vm.failures > 1 }?.let { error ->
                 Banner(Icons.Outlined.WarningAmber, error) { TextButton(onClick = vm::retry) { Text(stringResource(R.string.try_again)) } }
             }
-            Transcript(vm, Modifier.weight(1f))
+            CompositionLocalProvider(LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread) {
+                Transcript(vm, Modifier.weight(1f))
+            }
+        }
+    }
+    vm.side?.let { fork ->
+        SideChat(app, hostId, fork, clientId, vm) {
+            vm.side = null
+            to.thread(it)
         }
     }
     vm.problem?.let {
@@ -181,6 +238,96 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     if (info && steady != null) ThreadInfoSheet(vm, steady) { info = false }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
+}
+
+/**
+ * Find in Conversation, in the top bar's place: the text looked for, which match of how many, and the way to the one
+ * before and after (ConversationScreen.swift's FindField and its toolbar group).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FindBar(vm: Conversation, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val total = vm.findHits.sumOf { it.second }
+    val at = if (total == 0) 0 else minOf(vm.findIndex, total - 1) + 1
+    TopAppBar(
+        title = {
+            TextField(
+                value = vm.findQuery, onValueChange = vm::find, singleLine = true,
+                placeholder = { Text(stringResource(R.string.find_in_conversation), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { vm.findStep(1) }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        subtitle = {},
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+        actions = {
+            val said = stringResource(R.string.match_of, at, total)
+            Text("$at/$total", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = said })
+            IconButton(onClick = { vm.findStep(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.previous_match)) }
+            IconButton(onClick = { vm.findStep(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.next_match)) }
+        },
+    )
+}
+
+/**
+ * A side chat (/side): a fork followed beside the thread it came from, in a sheet over it, with its own seat held
+ * under a client id of its own as the web's side pane does, and Open as Thread to go on with it in full
+ * (ConversationScreen.swift's Panel.side).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SideChat(app: YokeApp, hostId: String, fork: Host.Thread, clientId: String, main: Conversation, onOpen: (String) -> Unit) {
+    // A store of its own, so the fork's stream stops and its seat is let go when the sheet closes, not when the screen under it does.
+    val owner = remember(fork.id) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    ModalBottomSheet(onDismissRequest = { main.side = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val vm = viewModel(owner, key = fork.id) { Conversation(app, hostId, fork.id, "$clientId.side") }
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
+        LifecycleResumeEffect(vm) {
+            vm.active = true
+            onPauseOrDispose { vm.active = false }
+        }
+        // A /side typed in it opens in its place, as on the web, not as a sheet over the sheet.
+        LaunchedEffect(vm.side) {
+            vm.side?.let {
+                vm.side = null
+                main.side = it
+            }
+        }
+        val steady = vm.steady
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text((steady ?: fork).title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onOpen(fork.id) }) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.open_as_thread))
+            }
+        }
+        vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
+        CompositionLocalProvider(LocalOpenThread provides onOpen) { Transcript(vm, Modifier.weight(1f)) }
+        if (steady != null) Composer(vm, steady, app.store, onOpen)
+        vm.problem?.let {
+            AlertDialog(
+                onDismissRequest = { vm.problem = null },
+                title = { Text(stringResource(R.string.something_went_wrong)) },
+                text = { Text(it) },
+                confirmButton = { TextButton(onClick = { vm.problem = null }) { Text(stringResource(R.string.ok)) } },
+            )
+        }
+    }
 }
 
 /** One line on what the thread is doing now, or how it was left. */
@@ -295,6 +442,15 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     }
     val log = vm.log
     val blocks = log.blocks
+    // The block holding the match that is current comes into view; its work log or thought opens itself.
+    val target = vm.findTarget
+    LaunchedEffect(target) {
+        val at = blocks.indexOfFirst { it.key == target }
+        if (target != null && at >= 0) {
+            stick = false
+            list.animateScrollToItem(vm.sending.size + blocks.size - 1 - at)
+        }
+    }
     Box(modifier.fillMaxWidth()) {
         if (blocks.isEmpty() && vm.sending.isEmpty()) {
             Empty(vm)
@@ -371,11 +527,12 @@ private fun Empty(vm: Conversation) {
         val name = vm.host?.name ?: vm.hostId
         when {
             vm.outdated -> {
-                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.Download, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.update_host, name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             }
             !vm.loaded && error != null -> {
-                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Asleep when it is offline; a warning only when it should have answered.
+                Icon(if (vm.host?.online == false) Icons.Outlined.Bedtime else Icons.Outlined.WarningAmber, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(if (vm.host?.online == false) R.string.host_offline else R.string.cant_reach, name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Button(onClick = vm::retry) { Text(stringResource(R.string.try_again)) }
@@ -387,6 +544,7 @@ private fun Empty(vm: Conversation) {
                 Text(stringResource(R.string.loading_conversation), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
+                Icon(Icons.Outlined.Forum, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.no_messages), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.no_messages_detail), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

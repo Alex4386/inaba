@@ -129,6 +129,7 @@ internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onDismiss: (
             { shapes -> ValueRow(stringResource(R.string.agent), shapes) { Plain(vm.providerName(thread.provider)) } },
             { shapes -> CopyRow(stringResource(R.string.folder), thread.cwd, shapes) },
         ))
+        RunningAgents(vm) { Header(it) }
         if (git == null || !git.repository) return@RowsSheet
         Header(stringResource(R.string.git))
         val detached = stringResource(R.string.detached)
