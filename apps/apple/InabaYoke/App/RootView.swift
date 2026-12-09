@@ -31,11 +31,14 @@ struct RootView: View {
     @State private var backgrounded = false
     /// What was picked when the window was last open has been set aside, on iPhone.
     @State private var launched = false
+    /// The column in front where they are stacked, as on iPhone: picking a row moves it, and a link's thread asks for
+    /// the thread's, as its row is not in the list to be picked while the list has not been read.
+    @State private var front = NavigationSplitViewColumn.sidebar
 
     private var thread: Inaba_V1_Thread? { workspace?.threads?.first { $0.id == threadID } }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(preferredCompactColumn: $front) {
             HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
                 #if !targetEnvironment(macCatalyst)
                 // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
@@ -90,10 +93,9 @@ struct RootView: View {
             userKey = key
         }
         .onChange(of: hostID, initial: true) { old, new in
-            // Another host: its own threads, none picked yet unless a link asked for one.
-            if old != new {
-                if let pendingThread { threadID = pendingThread } else if !old.isEmpty { threadID = "" }
-            }
+            // Another host: its own threads, none picked yet unless a link asked for one. A link's thread is picked
+            // even with no change seen: a notification that launched yoke picks its host before this first runs.
+            if let pendingThread { threadID = pendingThread } else if old != new, !old.isEmpty { threadID = "" }
             pendingThread = nil
             workspace = new.isEmpty ? nil : session.inaba.map { HostWorkspace(inaba: $0, hostID: new) }
         }
@@ -136,6 +138,16 @@ struct RootView: View {
                   let r = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value() else { return }
             if let found = r.hosts.first(where: { $0.id == hostID }) { host = found } else { hostID = "" }
         }
+        // The picked thread's host, read here as well as by its list of threads: a notification's thread opens past
+        // that list on iPhone, which is then never on screen to read them, and the thread would stay unknown.
+        .task(id: "\(workspace?.hostID ?? "") \(threadID) \(reload)") {
+            guard let workspace, !threadID.isEmpty else { return }
+            // Until they have been read once: a first read as yoke launches may fail.
+            while workspace.threads == nil, !Task.isCancelled {
+                await workspace.refresh()
+                if workspace.threads == nil { try? await Task.sleep(for: .seconds(2)) }
+            }
+        }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         // A window closed lets its seat go at once, as a web tab closing does.
         .onDisappear { if let workspace { Task { await workspace.leave() } } }
@@ -168,6 +180,7 @@ struct RootView: View {
             pendingThread = thread
             hostID = host
         }
+        if thread != nil { front = .detail }
         reload += 1
         // Once the host's own threads list is up to take it.
         Task { @MainActor in

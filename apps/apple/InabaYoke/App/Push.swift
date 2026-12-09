@@ -257,8 +257,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             return await Pusher.shared.reply(written.userText, to: target)
         }
         await MainActor.run {
-            let scene = response.targetScene ?? UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive }
-            (scene?.delegate as? SceneDelegate)?.opened = target
+            // The one in front is not active yet while the tap is still bringing yoke up: then any window, and with none
+            // connected yet, as when the tap launched yoke, the first to connect.
+            let scenes = UIApplication.shared.connectedScenes
+            let scene = response.targetScene ?? scenes.first { $0.activationState == .foregroundActive } ?? scenes.first { $0.delegate is SceneDelegate }
+            if let window = scene?.delegate as? SceneDelegate { window.opened = target } else { SceneDelegate.pending = target }
         }
     }
 }
@@ -267,6 +270,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 /// in that window's environment, as it is an ObservableObject.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published var opened: ThreadLink?
+    /// A notification tapped before any window was there to take it.
+    @MainActor static var pending: ThreadLink?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        // The notification that launched yoke comes with its window; a reply written into one opens nothing.
+        let launching = connectionOptions.notificationResponse.flatMap { r in
+            r.actionIdentifier == UNNotificationDefaultActionIdentifier ? (r.notification.request.content.userInfo["url"] as? String).flatMap(ThreadLink.init) : nil
+        }
+        if let link = launching ?? Self.pending { opened = link }
+        Self.pending = nil
+    }
 }
 
 /// A thread a notification is about, from its web UI address: …/hosts/{host}/threads/{thread}.
