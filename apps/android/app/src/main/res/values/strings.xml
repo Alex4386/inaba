@@ -20,6 +20,14 @@
     <string name="offline">Offline</string>
     <string name="threads">Threads</string>
     <string name="no_threads">No threads</string>
+    <string name="other_threads">Other Threads</string>
+    <string name="no_threads_yet">No threads yet</string>
+    <string name="sort_by">Sort By</string>
+    <string name="sort_recent">Most Recent</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_created">Date Added</string>
+    <string name="shared_by">Shared by %1$s</string>
+    <string name="pinned">Pinned</string>
     <string name="new_thread">New Thread</string>
     <string name="working">Working…</string>
     <string name="needs_you">Needs you</string>

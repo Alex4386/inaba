@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -121,7 +119,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         }
         composable("threads/{host}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
-            ThreadsScreen(signedIn, hostId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
+            WorkspaceScreen(signedIn, app.store, hostId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
         }
         composable("thread/{host}/{thread}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
@@ -245,7 +243,7 @@ private fun DeviceSignInScreen(device: DeviceSignIn, server: String) {
 /** Loads with load() on first show, and again when pulled. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, empty: String, row: @Composable (T) -> Unit) {
+internal fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, empty: String, row: @Composable (T) -> Unit) {
     var items by remember { mutableStateOf<List<T>?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -278,7 +276,7 @@ private fun <T> Loaded(load: suspend () -> List<T>, padding: PaddingValues, empt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Screen(
+internal fun Screen(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable () -> Unit = {},
@@ -305,47 +303,6 @@ private fun Screen(
         },
         content = content,
     )
-}
-
-@Composable
-private fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings: () -> Unit) {
-    Screen(
-        stringResource(R.string.hosts),
-        actions = { IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) } },
-    ) { padding ->
-        Loaded(
-            load = { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList },
-            padding = padding,
-            empty = stringResource(R.string.no_hosts),
-        ) { host ->
-            ListItem(
-                onClick = { onHost(host) },
-                supportingContent = { Text(stringResource(if (host.online) R.string.online else R.string.offline)) },
-                leadingContent = { Icon(Icons.Outlined.Computer, null) },
-            ) { Text(host.name) }
-        }
-    }
-}
-
-@Composable
-private fun ThreadsScreen(inaba: Inaba, hostId: String, onBack: () -> Unit, onThread: (Host.Thread) -> Unit) {
-    Screen(stringResource(R.string.threads), onBack = onBack) { padding ->
-        Loaded(
-            load = { inaba.threads(hostId).listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList.sortedByDescending { it.updatedAt.seconds } },
-            padding = padding,
-            empty = stringResource(R.string.no_threads),
-        ) { thread ->
-            val status = when {
-                thread.status == Host.ThreadStatus.THREAD_STATUS_WAITING || thread.waitingForCount > 0 -> stringResource(R.string.needs_you)
-                thread.status == Host.ThreadStatus.THREAD_STATUS_RUNNING -> thread.activity.ifEmpty { stringResource(R.string.working) }
-                else -> DateUtils.getRelativeTimeSpanString(thread.updatedAt.seconds * 1000).toString()
-            }
-            ListItem(
-                onClick = { onThread(thread) },
-                supportingContent = { Text(status, maxLines = 1) },
-            ) { Text(thread.title.ifEmpty { stringResource(R.string.new_thread) }, maxLines = 2) }
-        }
-    }
 }
 
 @Composable
@@ -445,7 +402,7 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Header(text: String) {
+internal fun Header(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,

@@ -215,7 +215,7 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
 
 /** One line on what the thread is doing now, or how it was left. */
 @Composable
-private fun stateText(t: Host.Thread): String = when (val s = t.state) {
+internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
     ThreadState.Asks -> stringResource(R.string.state_asks)
     is ThreadState.Working -> s.what.ifEmpty { stringResource(R.string.working) }
     is ThreadState.Waiting -> if (s.more > 0) stringResource(R.string.state_waiting_more, s.what, s.more) else stringResource(R.string.state_waiting, s.what)

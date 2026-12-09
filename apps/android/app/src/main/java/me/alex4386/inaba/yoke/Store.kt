@@ -9,6 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import me.alex4386.inaba.yoke.thread.ProjectSort
 
 /** How notifications reach this device. */
 enum class PushMode {
@@ -51,6 +52,11 @@ class Store(context: Context) {
     var pendingServer: String?
         get() = prefs.getString("pendingServer", null)
         set(v) = prefs.edit().putString("pendingServer", v).apply()
+
+    /** How every host's projects are ordered, as iOS keeps it (projectSort). */
+    var projectSort: ProjectSort
+        get() = runCatching { ProjectSort.valueOf(prefs.getString("projectSort", null)!!) }.getOrDefault(ProjectSort.RECENT)
+        set(v) = prefs.edit().putString("projectSort", v.name).apply()
 
     var pushMode: PushMode
         get() = runCatching { PushMode.valueOf(prefs.getString("pushMode", null)!!) }.getOrDefault(PushMode.OFF)

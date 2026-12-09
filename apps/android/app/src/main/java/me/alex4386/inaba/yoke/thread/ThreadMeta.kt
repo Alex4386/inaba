@@ -54,3 +54,66 @@ data class Seat(val mine: Boolean, val taken: Boolean, val byAnotherUser: Boolea
         }
     }
 }
+
+// A host's list, as yoke's on iOS draws it. These are InabaKit's Workspace.swift (lastActive, newest, pinnedFirst,
+// sortProjects) and ThreadsList.swift's tree in Kotlin: a change to one is a change to the other.
+
+/** When the conversation last moved, or when the thread was made, in seconds. */
+val Host.Thread.lastActive: Long get() = if (hasUpdatedAt()) updatedAt.seconds else createdAt.seconds
+
+/** Threads last active first, by id where that was the same moment. */
+fun newest(threads: List<Host.Thread>): List<Host.Thread> =
+    threads.sortedWith(compareByDescending<Host.Thread> { it.lastActive }.thenByDescending { it.id })
+
+/** Pinned threads first, each part keeping its order. */
+fun pinnedFirst(threads: List<Host.Thread>): List<Host.Thread> = threads.filter { it.isPinned } + threads.filterNot { it.isPinned }
+
+enum class ProjectSort { RECENT, NAME, CREATED }
+
+/**
+ * Projects pinned first, then by the order chosen: recent puts the one whose threads were last active first, a project
+ * with none by when it was added.
+ */
+fun sortProjects(projects: List<Host.Project>, threads: List<Host.Thread>, by: ProjectSort): List<Host.Project> {
+    val last = if (by == ProjectSort.RECENT) threads.groupBy { it.projectId }.mapValues { (_, l) -> l.maxOf { it.lastActive } } else emptyMap()
+    val names = java.text.Collator.getInstance()
+    val key = { p: Host.Project -> if (by == ProjectSort.RECENT) last[p.id] ?: p.createdAt.seconds else p.createdAt.seconds }
+    return projects.sortedWith { a, b ->
+        when {
+            a.pinned != b.pinned -> if (a.pinned) -1 else 1
+            by == ProjectSort.NAME -> names.compare(a.name, b.name)
+            key(a) != key(b) -> key(b).compareTo(key(a))
+            else -> names.compare(a.name, b.name)
+        }
+    }
+}
+
+/** A host's list: each project that is not put away with its threads, then the threads in no project it has. */
+data class Workspace(val projects: List<Pair<Host.Project, List<Host.Thread>>>, val other: List<Host.Thread>) {
+    companion object {
+        fun of(projects: List<Host.Project>, threads: List<Host.Thread>, by: ProjectSort): Workspace {
+            val shown = newest(threads).filterNot { it.isArchived }
+            val known = projects.map { it.id }.toSet()
+            return Workspace(
+                sortProjects(projects.filterNot { it.archived }, threads, by).map { p -> p to pinnedFirst(shown.filter { it.projectId == p.id }) },
+                shown.filter { it.projectId !in known },
+            )
+        }
+    }
+}
+
+/** What a person calls the machine, not what Go does: "macOS · Apple silicon", not "darwin · arm64" (HostsList.swift's platform). */
+fun platformName(os: String, arch: String): String {
+    val name = mapOf("darwin" to "macOS", "linux" to "Linux", "windows" to "Windows", "freebsd" to "FreeBSD")[os] ?: os
+    val chip = when {
+        os == "darwin" && arch == "arm64" -> "Apple silicon"
+        os == "darwin" && arch == "amd64" -> "Intel"
+        arch == "amd64" -> "x86-64"
+        arch == "arm64" -> "ARM64"
+        else -> arch
+    }
+    return listOf(name, chip).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+/** The hue, of 360, made from an id: the same on every launch and as the web UI and iOS pick it (Color.stable). */
+fun stableHue(id: String): Int = id.codePoints().toArray().fold(0) { h, c -> (h * 31 + c) % 360 }
