@@ -3,67 +3,6 @@ package me.alex4386.inaba.yoke.thread
 import inaba.v1.Host
 import inaba.v1.Server
 
-/** A thread kept current from its own event stream: InabaKit's ThreadMeta.swift (web/src/lib/thread-meta.ts). */
-object ThreadMeta {
-    /** The host's titleFrom: a title is its first line, cut short at 80 code points. */
-    fun titleFrom(text: String): String {
-        val line = text.trim().substringBefore('\n')
-        val n = line.codePointCount(0, line.length)
-        return if (n > 80) line.substring(0, line.offsetByCodePoints(0, 79)) + "…" else line
-    }
-
-    /** What an event changes on its thread, as the host's own bookkeeping does; false when it changes nothing kept here. */
-    fun change(t: Host.Thread.Builder, e: Host.Event): Boolean {
-        when (e.payloadCase) {
-            Host.Event.PayloadCase.OPTIONS_CHANGED -> t.clearOptions().addAllOptions(e.optionsChanged.optionsList)
-            Host.Event.PayloadCase.COMMANDS_CHANGED -> t.clearCommands().addAllCommands(e.commandsChanged.commandsList)
-            Host.Event.PayloadCase.USAGE_CHANGED -> t.setUsage(e.usageChanged.usage)
-            Host.Event.PayloadCase.LAYOUT_CHANGED -> t.setLayout(e.layoutChanged.layout)
-            Host.Event.PayloadCase.MODE_CHANGED -> t.setMode(e.modeChanged.mode)
-            Host.Event.PayloadCase.PROVIDER_CHANGED -> t.setProvider(e.providerChanged.provider)
-            Host.Event.PayloadCase.THREAD_TITLE -> {
-                // Someone's own name for the thread stays.
-                val title = titleFrom(e.threadTitle.title)
-                if (t.named || title.isEmpty()) return false
-                t.setTitle(title)
-            }
-            Host.Event.PayloadCase.TURN_STARTED -> t.setStatus(Host.ThreadStatus.THREAD_STATUS_RUNNING).setActivity("").setLastTurnFailed(false)
-            Host.Event.PayloadCase.TURN_ENDED ->
-                t.setStatus(Host.ThreadStatus.THREAD_STATUS_IDLE).setActivity("").setLastTurnFailed(e.turnEnded.error.isNotEmpty())
-            Host.Event.PayloadCase.PERMISSION_REQUEST, Host.Event.PayloadCase.FORM_REQUEST -> t.setStatus(Host.ThreadStatus.THREAD_STATUS_WAITING)
-            Host.Event.PayloadCase.PERMISSION_RESOLVED -> {
-                if (t.status != Host.ThreadStatus.THREAD_STATUS_WAITING) return false
-                t.setStatus(Host.ThreadStatus.THREAD_STATUS_RUNNING)
-            }
-            Host.Event.PayloadCase.TOOL_CALL -> {
-                if (e.toolCall.title.isEmpty()) return false
-                t.setActivity(e.toolCall.title)
-            }
-            else -> return false
-        }
-        return true
-    }
-
-    /** The thread with the events after its lastSeq applied. */
-    fun withEvents(thread: Host.Thread, events: List<Host.Event>): Host.Thread {
-        val next = thread.toBuilder()
-        for (e in events) {
-            if (e.seq > next.lastSeq && change(next, e)) next.lastSeq = e.seq
-        }
-        return next.build()
-    }
-
-    /** Whether the thread has to be read again for what events change but do not carry: the queue, background tasks, a rewind. */
-    fun needsRead(events: List<Host.Event>): Boolean = events.any {
-        when (it.payloadCase) {
-            Host.Event.PayloadCase.USER_MESSAGE, Host.Event.PayloadCase.TURN_ENDED, Host.Event.PayloadCase.REWOUND,
-            Host.Event.PayloadCase.PROVIDER_CHANGED, Host.Event.PayloadCase.QUEUE_CHANGED -> true
-            Host.Event.PayloadCase.TOOL_CALL -> it.toolCall.agentsCount > 0 || it.toolCall.hasBackground()
-            else -> false
-        }
-    }
-}
-
 /** What a thread is doing now, or how it was left (InabaKit's Workspace.swift). */
 sealed interface ThreadState {
     data object Asks : ThreadState

@@ -76,6 +76,7 @@
     <string name="take_over">Take Over</string>
     <string name="take_failed">Couldn’t take control; someone else has it.</string>
     <string name="older_failed">Earlier messages could not be read.</string>
+    <string name="update_host">Update inaba on %1$s to see the conversation.</string>
     <string name="jump_to_latest">Jump to Latest</string>
     <string name="cant_reach">Can’t Reach %1$s</string>
     <string name="host_offline">%1$s Is Offline</string>

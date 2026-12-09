@@ -75,6 +75,7 @@
     <string name="take_over">操作権を引き継ぐ</string>
     <string name="take_failed">操作権を取れませんでした。他の人が操作しています。</string>
     <string name="older_failed">以前のメッセージを読み込めませんでした。</string>
+    <string name="update_host">会話を表示するには、%1$sのinabaをアップデートしてください。</string>
     <string name="jump_to_latest">最新へ移動</string>
     <string name="cant_reach">%1$sに接続できません</string>
     <string name="host_offline">%1$sはオフラインです</string>

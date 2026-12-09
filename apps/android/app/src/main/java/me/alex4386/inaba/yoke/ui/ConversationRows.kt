@@ -120,71 +120,73 @@ import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.FormSchema
+import me.alex4386.inaba.yoke.thread.numeric
 import me.alex4386.inaba.yoke.thread.ThreadLog
-import me.alex4386.inaba.yoke.thread.ThreadLog.Item
 import java.util.Locale
 
 /** One item of the conversation as it stands on its own (Inaba Yoke's Rows.swift). */
 @Composable
-fun ItemRow(item: Item, vm: Conversation, key: String, inWorkLog: Boolean = false) {
-    when (item) {
-        is Item.User -> UserBubble(item, vm)
-        is Item.Assistant -> if (inWorkLog) Markdown(item.text) else Answer(item)
-        is Item.Thought -> ThoughtRow(item.text, key)
-        is Item.Error -> StepRow(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error) {
+fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: Boolean = false) {
+    when (item.kindCase) {
+        Host.ThreadLogItem.KindCase.USER -> UserBubble(item.user, vm)
+        Host.ThreadLogItem.KindCase.ASSISTANT -> if (inWorkLog) Markdown(item.assistant.text) else Answer(item.assistant)
+        Host.ThreadLogItem.KindCase.THOUGHT -> ThoughtRow(item.thought.text, key)
+        Host.ThreadLogItem.KindCase.ERROR -> StepRow(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(stringResource(R.string.turn_failed)) }
                     append(" ")
-                    append(item.text)
+                    append(item.error.text)
                 },
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        is Item.Note -> Centered(noteText(item.note, vm))
-        is Item.Restarted -> Centered(stringResource(R.string.restarted))
-        is Item.Notice -> {
-            val tint = when (item.severity) {
+        Host.ThreadLogItem.KindCase.NOTE -> Centered(noteText(item.note, vm))
+        Host.ThreadLogItem.KindCase.RESTARTED -> Centered(stringResource(R.string.restarted))
+        Host.ThreadLogItem.KindCase.NOTICE -> {
+            val notice = item.notice
+            val tint = when (notice.severity) {
                 "error" -> MaterialTheme.colorScheme.error
                 "warning" -> MaterialTheme.colorScheme.tertiary
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
-            StepRow(if (item.severity == "error") Icons.Outlined.ErrorOutline else if (item.severity == "warning") Icons.Outlined.WarningAmber else Icons.Outlined.Info, tint) {
+            StepRow(if (notice.severity == "error") Icons.Outlined.ErrorOutline else if (notice.severity == "warning") Icons.Outlined.WarningAmber else Icons.Outlined.Info, tint) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(item.title) }
-                        if (item.description.isNotEmpty()) append(" " + item.description)
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(notice.title) }
+                        if (notice.description.isNotEmpty()) append(" " + notice.description)
                     },
                 )
             }
         }
-        is Item.Compaction -> CompactionRow(item, key)
-        is Item.Tool -> ToolRow(item, vm, key)
-        is Item.Permission -> PermissionCard(item, vm)
-        is Item.Form -> FormCard(item, vm, key)
-        is Item.Changes -> StepRow(Icons.Outlined.Edit) {
+        Host.ThreadLogItem.KindCase.COMPACTION -> CompactionRow(item.compaction, key)
+        Host.ThreadLogItem.KindCase.TOOL -> ToolRow(item.tool, vm, key)
+        Host.ThreadLogItem.KindCase.PERMISSION -> PermissionCard(item.permission, vm)
+        Host.ThreadLogItem.KindCase.FORM -> FormCard(item.form, vm, key)
+        Host.ThreadLogItem.KindCase.CHANGES -> StepRow(Icons.Outlined.Edit) {
+            val c = item.changes
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.changed_files, item.files))
-                Text("+${item.additions}", color = Color(0xFF2E7D32))
-                Text("−${item.deletions}", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.changed_files, c.files))
+                Text("+${c.additions}", color = Color(0xFF2E7D32))
+                Text("−${c.deletions}", color = MaterialTheme.colorScheme.error)
             }
         }
-        is Item.Plan -> PlanCard(item)
-        is Item.Raw -> Expandable(key, item.json.isNotEmpty(), header = { Text(item.method, fontFamily = FontFamily.Monospace) }) {
-            CodeText(item.json)
+        Host.ThreadLogItem.KindCase.PLAN -> PlanCard(item.plan)
+        Host.ThreadLogItem.KindCase.RAW -> Expandable(key, item.raw.json.isNotEmpty(), header = { Text(item.raw.method, fontFamily = FontFamily.Monospace) }) {
+            CodeText(item.raw.json)
         }
-        is Item.Turn -> {}
+        Host.ThreadLogItem.KindCase.TURN, Host.ThreadLogItem.KindCase.KIND_NOT_SET, null -> {}
     }
 }
 
 @Composable
-private fun noteText(note: ThreadLog.NoteKind, vm: Conversation): String = when (note) {
-    ThreadLog.NoteKind.Rewound -> stringResource(R.string.note_rewound)
-    ThreadLog.NoteKind.RewoundElsewhere -> stringResource(R.string.note_rewound_elsewhere)
-    is ThreadLog.NoteKind.ProviderChanged -> stringResource(R.string.note_provider_changed, vm.providerName(note.from), vm.providerName(note.to))
-    is ThreadLog.NoteKind.TurnEnded -> stringResource(R.string.note_turn_ended, note.reason)
-    ThreadLog.NoteKind.ToTerminal -> stringResource(R.string.note_to_terminal)
-    ThreadLog.NoteKind.FromTerminal -> stringResource(R.string.note_from_terminal)
+private fun noteText(note: Host.ThreadLogItem.Note, vm: Conversation): String = when (note.kind) {
+    Host.ThreadLogItem.Note.Kind.KIND_REWOUND_ELSEWHERE -> stringResource(R.string.note_rewound_elsewhere)
+    Host.ThreadLogItem.Note.Kind.KIND_PROVIDER_CHANGED -> stringResource(R.string.note_provider_changed, vm.providerName(note.from), vm.providerName(note.to))
+    Host.ThreadLogItem.Note.Kind.KIND_TURN_ENDED -> stringResource(R.string.note_turn_ended, note.reason)
+    Host.ThreadLogItem.Note.Kind.KIND_TO_TERMINAL -> stringResource(R.string.note_to_terminal)
+    Host.ThreadLogItem.Note.Kind.KIND_FROM_TERMINAL -> stringResource(R.string.note_from_terminal)
+    else -> stringResource(R.string.note_rewound)
 }
 
 @Composable
@@ -268,11 +270,11 @@ private fun WithMenu(text: String, at: Long, modifier: Modifier = Modifier, cont
 
 /** A person's message: right-aligned, with what it attached above it. */
 @Composable
-private fun UserBubble(user: Item.User, vm: Conversation) {
+private fun UserBubble(user: Host.ThreadLogItem.User, vm: Conversation) {
     Column(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (user.attachments.isNotEmpty()) AttachmentStrip(user.attachments, user.seq, vm)
+        if (user.attachmentsCount > 0) AttachmentStrip(user.attachmentsList, user.seq, vm)
         if (user.text.isNotEmpty()) {
-            WithMenu(user.text, user.at) { Bubble(user.text) }
+            WithMenu(user.text, ThreadLog.ms(user.at)) { Bubble(user.text) }
         }
     }
 }
@@ -286,8 +288,8 @@ private fun Bubble(text: String) {
 
 /** The agent's answer to a turn. */
 @Composable
-private fun Answer(a: Item.Assistant) {
-    WithMenu(a.text, a.at, Modifier.fillMaxWidth()) { Markdown(a.text) }
+private fun Answer(a: Host.ThreadLogItem.Text) {
+    WithMenu(a.text, ThreadLog.ms(a.at), Modifier.fillMaxWidth()) { Markdown(a.text) }
 }
 
 /** The agent's reasoning, four lines until tapped. */
@@ -304,7 +306,7 @@ private fun ThoughtRow(text: String, key: String) {
 /** The agent compacting its context: under way, or how it went, with the summary it left to unfold. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CompactionRow(c: Item.Compaction, key: String) {
+private fun CompactionRow(c: Host.Compaction, key: String) {
     val label = when {
         c.status == "in_progress" -> stringResource(R.string.compacting)
         c.status == "completed" -> stringResource(R.string.compacted)
@@ -335,9 +337,9 @@ private fun toolIcon(kind: String): ImageVector = when (kind) {
 
 /** A tool call: one line, opened to what it was given and what it gave back. */
 @Composable
-private fun ToolRow(t: Item.Tool, vm: Conversation, key: String) {
+private fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
     val failed = t.status == "failed"
-    val more = t.output.isNotEmpty() || t.images.isNotEmpty() || (t.input.isNotEmpty() && t.input != t.title)
+    val more = t.output.isNotEmpty() || t.imagesCount > 0 || (t.input.isNotEmpty() && t.input != t.title)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Expandable(
             key, more,
@@ -355,23 +357,23 @@ private fun ToolRow(t: Item.Tool, vm: Conversation, key: String) {
             },
         ) {
             val shown = t.input.isNotEmpty() && t.input != t.title
-            if (shown || t.output.isNotEmpty() || t.images.isEmpty()) {
+            if (shown || t.output.isNotEmpty() || t.imagesCount == 0) {
                 CodeBox {
                     if (shown) {
                         Text(if (t.kind == "execute") "$ ${t.input}" else t.input)
                         HorizontalDivider(Modifier.padding(vertical = 8.dp).width(240.dp))
                     }
                     if (t.output.isNotEmpty()) Text(t.output)
-                    else if (t.images.isEmpty()) Text(stringResource(R.string.no_output), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else if (t.imagesCount == 0) Text(stringResource(R.string.no_output), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (t.images.isNotEmpty()) {
+            if (t.imagesCount > 0) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    t.images.forEachIndexed { i, a -> SentImage(a, t.imagesSeq, i, vm) }
+                    t.imagesList.forEachIndexed { i, a -> SentImage(a, t.imagesSeq, i, vm) }
                 }
             }
         }
-        if (t.agents.isNotEmpty()) AgentsSummary(t.agents)
+        if (t.agentsCount > 0) AgentsSummary(t.agentsList)
     }
 }
 
@@ -403,7 +405,7 @@ private fun AgentsSummary(agents: List<Host.WorkflowAgent>) {
 /** The agent asks leave to do something: one button per choice, allowing ones filled. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun PermissionCard(p: Item.Permission, vm: Conversation) {
+private fun PermissionCard(p: Host.ThreadLogItem.Permission, vm: Conversation) {
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf(false) }
@@ -417,7 +419,7 @@ private fun PermissionCard(p: Item.Permission, vm: Conversation) {
             }
         }
     }
-    val open = p.answer == null
+    val open = !p.hasAnswer()
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(containerColor = if (open) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
@@ -429,11 +431,11 @@ private fun PermissionCard(p: Item.Permission, vm: Conversation) {
             }
             when {
                 !open -> Text(
-                    p.options.find { it.id == p.answer }?.name ?: stringResource(R.string.cancelled_lower),
+                    p.optionsList.find { it.id == p.answer }?.name ?: stringResource(R.string.cancelled_lower),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                p.options.size <= 2 -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    p.options.forEach { o ->
+                p.optionsCount <= 2 -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    p.optionsList.forEach { o ->
                         val enabled = chosen == null && !vm.watching
                         val label: @Composable () -> Unit = {
                             if (chosen == o.id) {
@@ -453,7 +455,7 @@ private fun PermissionCard(p: Item.Permission, vm: Conversation) {
     if (choosing) {
         ModalBottomSheet(onDismissRequest = { choosing = false }) {
             Text(stringResource(R.string.agent_asks_to, p.title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            p.options.forEach { o ->
+            p.optionsList.forEach { o ->
                 ListItem(onClick = {
                     choosing = false
                     answer(o.id)
@@ -467,7 +469,7 @@ private fun PermissionCard(p: Item.Permission, vm: Conversation) {
 /** A form the agent asks the person to fill in; once answered, what was answered. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FormCard(f: Item.Form, vm: Conversation, key: String) {
+private fun FormCard(f: Host.ThreadLogItem.Form, vm: Conversation, key: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf<String?>(null) }
@@ -481,13 +483,13 @@ private fun FormCard(f: Item.Form, vm: Conversation, key: String) {
             }
         }
     }
-    val open = f.answer == null
+    val open = !f.hasAnswer()
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(containerColor = if (open) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!(f.answer == "accept" && f.url == null)) {
+            if (!(f.answer == "accept" && !f.hasUrl())) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(18.dp))
                     Text(f.message, style = MaterialTheme.typography.bodyMedium)
@@ -495,13 +497,14 @@ private fun FormCard(f: Item.Form, vm: Conversation, key: String) {
             }
             val enabled = sending == null && !vm.watching
             when {
-                f.answer != null -> FormAnswered(f, key)
-                f.url != null -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FormSchema.webUrl(f.url)?.let { web ->
+                f.hasAnswer() -> FormAnswered(f, key)
+                f.hasUrl() -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The host leaves the URL empty when it is not a web page to open.
+                    f.url.takeIf { it.isNotEmpty() }?.toUri()?.let { web ->
                         Button({
-                            runCatching { CustomTabsIntent.Builder().build().launchUrl(context, web.toString().toUri()) }
+                            runCatching { CustomTabsIntent.Builder().build().launchUrl(context, web) }
                             send("accept", null)
-                        }, enabled = enabled) { Text(stringResource(R.string.open_host, web.host)) }
+                        }, enabled = enabled) { Text(stringResource(R.string.open_host, web.host.orEmpty())) }
                     }
                     OutlinedButton({ send("decline", null) }, enabled = enabled) { Text(stringResource(R.string.skip)) }
                 }
@@ -517,12 +520,12 @@ private fun FormCard(f: Item.Form, vm: Conversation, key: String) {
 }
 
 @Composable
-private fun FormAnswered(f: Item.Form, key: String) {
+private fun FormAnswered(f: Host.ThreadLogItem.Form, key: String) {
     val small: @Composable (Int) -> Unit = { Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     when {
-        f.url != null -> small(if (f.answer == "accept") R.string.opened else if (f.answer == "decline") R.string.skipped else R.string.cancelled_lower)
+        f.hasUrl() -> small(if (f.answer == "accept") R.string.opened else if (f.answer == "decline") R.string.skipped else R.string.cancelled_lower)
         f.answer == "accept" -> {
-            val pairs = FormSchema.pairs(f.message, FormSchema.fields(f.schema), f.content)
+            val pairs = f.pairsList
             if (pairs.isEmpty()) {
                 Text(f.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -531,19 +534,19 @@ private fun FormAnswered(f: Item.Form, key: String) {
                     header = {
                         Text(
                             buildAnnotatedString {
-                                append(pairs.joinToString(" · ") { it.first })
+                                append(pairs.joinToString(" · ") { it.question })
                                 append("  ")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append(pairs.joinToString(" · ") { it.second }) }
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append(pairs.joinToString(" · ") { it.answer }) }
                             },
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pairs.forEach { (q, a) ->
+                        pairs.forEach { p ->
                             Column {
-                                Text(q, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(a, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                                Text(p.question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(p.answer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                             }
                         }
                     }
@@ -557,8 +560,8 @@ private fun FormAnswered(f: Item.Form, key: String) {
 /** The form itself, built from the agent's schema: picks, several picks, switches, text and numbers. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormSheet(f: Item.Form, onDismiss: () -> Unit, submit: (com.google.protobuf.Struct) -> Unit) {
-    val fields = remember(f.schema) { FormSchema.fields(f.schema) }
+private fun FormSheet(f: Host.ThreadLogItem.Form, onDismiss: () -> Unit, submit: (com.google.protobuf.Struct) -> Unit) {
+    val fields = f.fieldsList
     val answers = remember { mutableStateMapOf<String, FormSchema.Answer>() }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -573,8 +576,10 @@ private fun FormSheet(f: Item.Form, onDismiss: () -> Unit, submit: (com.google.p
             if (f.message.isNotEmpty()) Text(f.message, style = MaterialTheme.typography.bodyLarge)
             fields.forEach { field ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val choices = field.choices
-                    if (field.type != "boolean") Text(field.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    val choices = field.choicesList.takeIf { field.hasChoices }
+                    val label = if (field.hasTitle()) field.title else field.key
+                    val description = if (field.hasDescription()) field.description else null
+                    if (field.type != "boolean") Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     when {
                         choices != null && field.multiple -> {
                             val picked = (answers[field.key] as? FormSchema.Answer.Picks)?.values.orEmpty()
@@ -588,19 +593,19 @@ private fun FormSheet(f: Item.Form, onDismiss: () -> Unit, submit: (com.google.p
                             choices.forEach { c -> ChoiceRow(c, { answers[field.key] = FormSchema.Answer.Text(c.value) }) { RadioButton(picked == c.value, null) } }
                         }
                         field.type == "boolean" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(field.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             Switch((answers[field.key] as? FormSchema.Answer.Flag)?.on == true, { answers[field.key] = FormSchema.Answer.Flag(it) })
                         }
                         else -> OutlinedTextField(
                             value = (answers[field.key] as? FormSchema.Answer.Text)?.text.orEmpty(),
                             onValueChange = { answers[field.key] = FormSchema.Answer.Text(it) },
-                            placeholder = field.description?.let { { Text(it) } },
+                            placeholder = description?.let { { Text(it) } },
                             keyboardOptions = KeyboardOptions(keyboardType = if (field.numeric) KeyboardType.Decimal else KeyboardType.Text),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    if (choices != null && field.description != null) {
-                        Text(field.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (choices != null && description != null) {
+                        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -610,32 +615,32 @@ private fun FormSheet(f: Item.Form, onDismiss: () -> Unit, submit: (com.google.p
 }
 
 @Composable
-private fun ChoiceRow(c: FormSchema.Choice, onClick: () -> Unit, control: @Composable () -> Unit) {
+private fun ChoiceRow(c: Host.FormChoice, onClick: () -> Unit, control: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         control()
         Column(Modifier.padding(start = 8.dp)) {
             Text(c.title, style = MaterialTheme.typography.bodyLarge)
-            c.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (c.hasDescription()) c.description.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 /** The agent's plan: its steps, each done, under way or waiting; or the plan the person approved. */
 @Composable
-private fun PlanCard(p: Item.Plan) {
+private fun PlanCard(p: Host.ThreadLogItem.PlanItem) {
     val copy = rememberCopy()
     var menu by remember { mutableStateOf(false) }
     OutlinedCard(shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, bottom = 12.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val label = if (p.markdown != null) stringResource(R.string.approved_plan)
-                else stringResource(R.string.plan) + "  ${p.entries.count { it.status == "completed" }}/${p.entries.size}"
+                val label = if (p.hasMarkdown()) stringResource(R.string.approved_plan)
+                else stringResource(R.string.plan) + "  ${p.entriesList.count { it.status == "completed" }}/${p.entriesCount}"
                 Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.copy_plan)) }, onClick = {
-                            val md = p.markdown ?: p.entries.joinToString("\n") {
+                            val md = if (p.hasMarkdown()) p.markdown else p.entriesList.joinToString("\n") {
                                 "- [${if (it.status == "completed") "x" else " "}] ${it.content}${if (it.status == "in_progress") " (in progress)" else ""}"
                             }
                             copy(md)
@@ -645,10 +650,10 @@ private fun PlanCard(p: Item.Plan) {
                 }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (p.markdown != null) {
+                if (p.hasMarkdown()) {
                     Markdown(p.markdown)
                 } else {
-                    p.entries.forEach { e ->
+                    p.entriesList.forEach { e ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val done = e.status == "completed"
                             Icon(
@@ -680,13 +685,12 @@ private fun duration(ms: Long): String {
 /** A turn's steps folded into one line: open while the agent works, folded once it has answered. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun WorkLog(key: String, turn: Item.Turn, work: List<Item>, vm: Conversation) {
-    val running = turn.endedAt == null && !vm.replaying
-    if (!running && turn.endedAt == null && work.isEmpty()) return
+fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLogItem>, vm: Conversation) {
+    val running = !turn.hasEndedAt()
     // Open while running unless toggled; the toggle resets when running changes.
     var toggled by rememberSaveable(key, running) { mutableStateOf<Boolean?>(null) }
     val open = toggled ?: running
-    val background = if (running) 0 else work.sumOf { (it as? Item.Tool)?.agents?.count { a -> !a.done && !a.stopped } ?: 0 }
+    val background = if (running) 0 else work.sumOf { it.tool.agentsList.count { a -> !a.done && !a.stopped } }
     val context = LocalContext.current
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -696,7 +700,7 @@ fun WorkLog(key: String, turn: Item.Turn, work: List<Item>, vm: Conversation) {
         ) {
             val parts = buildList {
                 if (running) add(stringResource(R.string.working))
-                else turn.endedAt?.let { add(stringResource(R.string.worked_for, duration(it - turn.startedAt))) }
+                else add(stringResource(R.string.worked_for, duration(ThreadLog.ms(turn.endedAt) - ThreadLog.ms(turn.startedAt))))
                 if (work.isNotEmpty()) add(pluralStringResource(R.plurals.steps, work.size, work.size))
                 if (background > 0) add(pluralStringResource(R.plurals.still_running, background, background))
             }
@@ -705,7 +709,7 @@ fun WorkLog(key: String, turn: Item.Turn, work: List<Item>, vm: Conversation) {
                 parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            Text(DateUtils.formatDateTime(context, turn.startedAt, DateUtils.FORMAT_SHOW_TIME), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(DateUtils.formatDateTime(context, ThreadLog.ms(turn.startedAt), DateUtils.FORMAT_SHOW_TIME), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) {

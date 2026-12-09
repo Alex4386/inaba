@@ -162,4 +162,4 @@ What's left, mostly not code:
 In `apps/android` (see its README and `conventions.android.md`): Kotlin compiled from `proto/inaba` at
 build time, Connect-Kotlin for the calls, the token sealed by the Android Keystore, Custom Tabs for
 sign-in, and FCM through the push relay (play) or its own connection (fdroid) for notifications. A
-thread opens natively, its events folded by `thread/ThreadLog.kt`, a port of InabaKit's ThreadLog.swift.
+thread opens natively, drawing the log the host folds (`internal/threadlog`) and streams over `SubscribeLog`.

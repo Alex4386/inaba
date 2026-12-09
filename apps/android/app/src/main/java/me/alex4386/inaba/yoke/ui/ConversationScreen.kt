@@ -103,7 +103,6 @@ import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.Conversation
-import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.ThreadState
 import me.alex4386.inaba.yoke.thread.hasFailed
 import me.alex4386.inaba.yoke.thread.isArchived
@@ -320,7 +319,7 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     // Older turns as the top nears; a reversed list keeps its place as they come in above.
     LaunchedEffect(list) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index to list.layoutInfo.totalItemsCount }.collect { (last, total) ->
-            if (last != null && last >= total - 3 && vm.moreAbove && !vm.replaying && vm.olderError == null) vm.loadOlder()
+            if (last != null && last >= total - 3 && vm.moreAbove && vm.olderError == null) vm.loadOlder()
         }
     }
     val dismissKeyboard = remember {
@@ -331,7 +330,8 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
             }
         }
     }
-    val blocks = vm.blocks
+    val log = vm.log
+    val blocks = log.blocks
     Box(modifier.fillMaxWidth()) {
         if (blocks.isEmpty() && vm.sending.isEmpty()) {
             Empty(vm)
@@ -348,11 +348,12 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
                 itemsIndexed(vm.sending.reversed(), key = { i, _ -> "sending-${vm.sending.size - 1 - i}" }) { _, s ->
                     Box(Modifier.widthIn(max = 780.dp)) { SendingBubble(s) }
                 }
-                items(blocks.asReversed(), key = { it.first }) { (key, block) ->
+                items(blocks.asReversed(), key = { it.key }) { block ->
                     Box(Modifier.widthIn(max = 780.dp).fillMaxWidth()) {
-                        when (block) {
-                            is ThreadLog.Block.Work -> WorkLog(key, block.turn, block.work, vm)
-                            is ThreadLog.Block.Single -> ItemRow(block.item, vm, key)
+                        if (block.hasWork()) {
+                            WorkLog(block.key, log.items[block.work.turn].turn, block.work.itemsList.map { log.items[it] }, vm)
+                        } else {
+                            ItemRow(log.items[block.item], vm, block.key)
                         }
                     }
                 }
@@ -403,23 +404,24 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
 @Composable
 private fun Empty(vm: Conversation) {
     Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        val thread = vm.thread
         val error = vm.streamError
         val name = vm.host?.name ?: vm.hostId
         when {
-            vm.log.lastSeq == 0L && error != null -> {
+            vm.outdated -> {
+                Icon(Icons.Outlined.WarningAmber, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.update_host, name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            }
+            !vm.loaded && error != null -> {
                 Icon(Icons.Outlined.WarningAmber, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(if (vm.host?.online == false) R.string.host_offline else R.string.cant_reach, name), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Button(onClick = vm::retry) { Text(stringResource(R.string.try_again)) }
             }
-            thread == null -> LoadingIndicator()
-            vm.log.lastSeq < thread.lastSeq || vm.moreAbove -> {
+            !vm.loaded || vm.moreAbove -> {
+                // The last turns held nothing to show: what is above them is.
+                LaunchedEffect(vm.log.firstSeq) { vm.loadOlder() }
                 LoadingIndicator()
                 Text(stringResource(R.string.loading_conversation), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val first = vm.first ?: 0
-                // The replay starts at the last turns, not at 1.
-                if (vm.opened > first && vm.received >= first) Text("${(vm.received - first) * 100 / (vm.opened - first)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> {
                 Text(stringResource(R.string.no_messages), style = MaterialTheme.typography.titleLarge)
@@ -442,7 +444,7 @@ private fun Composer(vm: Conversation, steady: Host.Thread) {
         if (steady.queueCount > 0) Queue(vm, steady)
         val busy = vm.busy
         val text = vm.draft
-        val suggestion = vm.log.suggestions?.firstOrNull()?.takeIf { !busy && text.isEmpty() }
+        val suggestion = vm.log.suggestions.firstOrNull()?.takeIf { !busy && text.isEmpty() }
         var tooLong by remember { mutableStateOf(false) }
         val send = { interrupt: Boolean ->
             val message = text.ifEmpty { suggestion.orEmpty() }

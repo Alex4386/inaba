@@ -3,13 +3,15 @@ package me.alex4386.inaba.yoke.thread
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.connectrpc.Code
+import com.connectrpc.ConnectException
+import com.connectrpc.ServerOnlyStreamInterface
 import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
@@ -27,18 +29,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.LiveUpdates
-import kotlin.math.min
-import kotlin.math.pow
 
 /**
- * One open thread: the thread as the host last said, kept current by its event stream, the conversation folded from
- * those events (ThreadLog), and what the person does to it. As Inaba Yoke's Conversation.swift and the web's useThread.
+ * One open thread: the thread and its conversation as the host folds them and streams them (SubscribeLog), and what the
+ * person does to it. As Inaba Yoke's Conversation.swift and the web's useThread.
  */
 class Conversation(private val app: YokeApp, val hostId: String, val threadId: String, private val clientId: String) : ViewModel() {
     private val inaba = app.inaba.value!!
     private val threads = inaba.threads(hostId)
 
-    /** The thread as read and kept current by its events; null until the host is first read. */
+    /** The thread as the host last said; null until it first has. */
     var thread by mutableStateOf<Host.Thread?>(null)
         private set
 
@@ -51,19 +51,13 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     }
     var log by mutableStateOf(ThreadLog())
         private set
-    var blocks by mutableStateOf<List<Pair<String, ThreadLog.Block>>>(emptyList())
+
+    /** The stream's first message is in: until then there is nothing to draw. */
+    var loaded by mutableStateOf(false)
         private set
 
-    /** The first event read: a thread opens at its last turns, and 1 means nothing is left above. */
-    var first by mutableStateOf<Long?>(null)
-        private set
-
-    /** How far the log went when the thread was opened: the replay up to there is drawn a few times a second. */
-    var opened by mutableLongStateOf(0L)
-        private set
-
-    /** How much of that replay has arrived, for the loading screen. */
-    var received by mutableLongStateOf(0L)
+    /** The host's inaba is older than SubscribeLog, so it cannot send the conversation. */
+    var outdated by mutableStateOf(false)
         private set
     var streamError by mutableStateOf<String?>(null)
         private set
@@ -118,21 +112,14 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     class Sending(val text: String)
 
     val busy get() = steady?.let { it.status != Host.ThreadStatus.THREAD_STATUS_IDLE } ?: false
-    val replaying get() = log.lastSeq < opened
-    val moreAbove get() = (first ?: 1) > 1
+    val moreAbove get() = log.firstSeq > 1
 
     /** Watching another driver: the composer and answers are held. Before presence answers, the seat is taken as one's own. */
     val watching get() = seat?.mine == false
 
-    private var lastSeq = 0L
-    private var folded = mutableListOf<Host.Event>()
-    private var buffer = mutableListOf<Host.Event>()
-    private var flushJob: Job? = null
-    private var readSeq = 0L
-    private var since = mutableListOf<Host.Event>()
-    private var readSoon: Job? = null
-    private var reading = 0
-    private var fresh = false
+    /** Where the log starts: the last turns, then further back as the reader asks; a reconnect asks the same again. */
+    private var request = Host.SubscribeLogRequest.newBuilder().setThreadId(threadId).setTail(300).build()
+    private var stream: ServerOnlyStreamInterface<Host.SubscribeLogRequest, Host.SubscribeLogResponse>? = null
     private var asks = 0
     private var draftJob: Job? = null
     private var seenJob: Job? = null
@@ -142,9 +129,6 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     /** Everything the thread follows while it is on screen; ends when the screen stops. */
     suspend fun run() = coroutineScope {
-        // Read first, so the replay that follows is known as one and drawn in batches.
-        refresh()
-        launch { readUntilFresh() }
         launch { follow() }
         launch { heartbeats() }
         launch { host = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()?.find { it.id == hostId } }
@@ -161,7 +145,6 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     // The thread
 
     suspend fun refresh() {
-        reading++
         try {
             take(threads.getThread(Host.GetThreadRequest.newBuilder().setThreadId(threadId).build()).getOrThrow())
         } catch (e: CancellationException) {
@@ -169,16 +152,6 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         } catch (e: Exception) {
             loadError = describe(e)
             failures++
-        } finally {
-            reading--
-        }
-    }
-
-    /** Reads the thread again until it is read, the wait growing. */
-    private suspend fun readUntilFresh() {
-        while (!fresh) {
-            delay((min(1.5 * 2.0.pow(maxOf(failures, 1) - 1), 30.0) * 1000).toLong())
-            if (!fresh) refresh()
         }
     }
 
@@ -190,55 +163,73 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         viewModelScope.launch { refresh() }
     }
 
-    /** The thread as read, with the events applied since put back: a read may have left before they happened. */
+    /** The thread as read after a change; one read before the log's newest event is older than what the stream said. */
     private fun take(got: Host.Thread) {
-        if (got.lastSeq < readSeq) return
-        readSeq = got.lastSeq
-        since = since.filterTo(mutableListOf()) { it.seq > got.lastSeq }
-        val now = ThreadMeta.withEvents(got, since)
-        thread = now
-        LiveUpdates.sync(app, hostId, now)
-        fresh = true
+        if (got.lastSeq < log.lastSeq) return
+        show(got)
         loadError = null
         failures = 0
-        if (now.lastSeq > opened && lastSeq < now.lastSeq) opened = now.lastSeq
     }
 
-    /** What events say about the thread; the rest is read once, a second after. */
-    private fun onEvents(events: List<Host.Event>) {
-        val news = events.filter { it.seq > (thread?.lastSeq ?: 0) && it.seq > readSeq }
-        if (news.isEmpty()) return
-        since += news
-        thread?.let { thread = ThreadMeta.withEvents(it, news) }
-        if (!ThreadMeta.needsRead(news) || readSoon != null) return
-        readSoon = viewModelScope.launch {
-            do delay(1000) while (reading > 0)
-            readSoon = null
-            refresh()
-        }
+    private fun show(t: Host.Thread) {
+        thread = t
+        LiveUpdates.sync(app, hostId, t)
     }
 
     // The stream
 
-    /** Follows the event log, resuming after the last event seen whenever the stream breaks. */
+    /** Follows the folded log, opening it again whenever the stream breaks, or at once when the reader asks for more. */
     private suspend fun follow() {
         var wait = 1000L
         while (true) {
-            val stream = threads.subscribe(emptyMap())
+            var req = request
+            val s = threads.subscribeLog(emptyMap())
+            stream = s
             try {
-                stream.sendAndClose(Host.SubscribeRequest.newBuilder().setThreadId(threadId).setAfterSeq(lastSeq).setTail(300).build())
-                for (e in stream.responseChannel()) {
-                    receive(e)
+                s.sendAndClose(req)
+                // Each first message is the whole log, so one from a new stream lays over what the old one left.
+                for (r in s.responseChannel()) {
+                    // loadOlder asked for another span meanwhile: what this stream says is no longer wanted.
+                    if (req !== request) break
+                    if (r.hasThread()) show(r.thread)
+                    val first = !loaded || loadingOlder || outdated
+                    log = log.applying(r.log)
+                    if (first) {
+                        // A reconnect starts where this log does, so what the reader has stays, however much was added below.
+                        req = Host.SubscribeLogRequest.newBuilder().setThreadId(threadId).apply {
+                            if (log.firstSeq > 1) setBeforeSeq(log.firstSeq + 1).setTail(1)
+                        }.build()
+                        request = req
+                    }
+                    loaded = true
+                    outdated = false
+                    loadingOlder = false
+                    olderError = null
                     wait = 1000
                     streamError = null
+                    markSeenSoon()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                streamError = describe(e)
+                if (req === request) {
+                    if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) {
+                        // The thread is still read, for its title and composer, and the stream tried again, for a host updated meanwhile.
+                        outdated = true
+                        refresh()
+                    } else {
+                        streamError = describe(e)
+                        if (loadingOlder) olderError = streamError
+                    }
+                    loadingOlder = false
+                }
             } finally {
-                stream.receiveClose()
-                if (buffer.isNotEmpty()) flush()
+                s.receiveClose()
+            }
+            if (req !== request) {
+                // loadOlder's poke is answered by opening its span now; left queued, it would skip the next backoff.
+                poke.tryReceive()
+                continue
             }
             // Longer while the host is away, as while it restarts.
             withTimeoutOrNull(wait) { poke.receive() }
@@ -246,66 +237,18 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         }
     }
 
-    private fun receive(e: Host.Event) {
-        if (first == null) first = e.seq
-        lastSeq = e.seq
-        buffer += e
-        when {
-            // Drawn as it comes over a slow link, a few times a second, so the conversation is there before all of it is.
-            e.seq < opened -> {
-                received = e.seq
-                schedule(250)
-            }
-            e.seq == opened -> flush()
-            else -> schedule(30)
-        }
-    }
-
-    private fun schedule(ms: Long) {
-        if (flushJob != null) return
-        flushJob = viewModelScope.launch {
-            delay(ms)
-            flush()
-        }
-    }
-
-    private fun flush() {
-        flushJob?.cancel()
-        flushJob = null
-        val events = buffer
-        if (events.isEmpty()) return
-        buffer = mutableListOf()
-        folded += events
-        show(log.applying(events))
-        onEvents(events)
-    }
-
-    private fun show(next: ThreadLog) {
-        log = next
-        blocks = ThreadLog.keyed(ThreadLog.blocks(next.items))
-        markSeenSoon()
-    }
-
-    /** Older turns, read in when the reader nears the top. One read at a time. */
+    /**
+     * Older turns, read in when the reader nears the top: a new stream from further back, whose first message takes the
+     * place of the log, as SubscribeLog has no way to ask an open stream for more. One read at a time.
+     */
     fun loadOlder() {
-        val from = first ?: return
-        if (loadingOlder || from <= 1 || lastSeq < opened) return
+        val from = log.firstSeq
+        if (loadingOlder || !loaded || from <= 1) return
         loadingOlder = true
-        viewModelScope.launch {
-            try {
-                val got = threads.listEvents(Host.ListEventsRequest.newBuilder().setThreadId(threadId).setBeforeSeq(from).setLimit(1000).build()).getOrThrow().eventsList
-                folded = (got + folded).toMutableList()
-                first = got.firstOrNull()?.seq ?: 1
-                if (got.isNotEmpty()) show(ThreadLog().applying(folded))
-                olderError = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                olderError = describe(e)
-            } finally {
-                loadingOlder = false
-            }
-        }
+        request = request.toBuilder().setBeforeSeq(from).setTail(1000).build()
+        val s = stream
+        viewModelScope.launch { s?.receiveClose() }
+        poke.trySend(Unit)
     }
 
     fun retryOlder() {
@@ -405,7 +348,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** The app leaves the screen while the agent is at it: it goes on as a Live Update, timed from when its turn began. */
     fun carry() {
         val t = steady ?: return
-        val since = log.items.filterIsInstance<ThreadLog.Item.Turn>().lastOrNull { it.endedAt == null }?.startedAt
+        val since = log.items.lastOrNull { it.hasTurn() && !it.turn.hasEndedAt() }?.let { ThreadLog.ms(it.turn.startedAt) }
         LiveUpdates.carry(app, thread ?: t, hostId, t.title.ifEmpty { t.provider }, since)
     }
 

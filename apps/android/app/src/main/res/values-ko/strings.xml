@@ -75,6 +75,7 @@
     <string name="take_over">제어권 가져오기</string>
     <string name="take_failed">제어권을 가져오지 못했습니다. 다른 사람이 제어 중입니다.</string>
     <string name="older_failed">이전 메시지를 불러오지 못했습니다.</string>
+    <string name="update_host">대화를 보려면 %1$s의 inaba를 업데이트하세요.</string>
     <string name="jump_to_latest">최신으로 이동</string>
     <string name="cant_reach">%1$s에 연결할 수 없음</string>
     <string name="host_offline">%1$s 오프라인</string>
