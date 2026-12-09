@@ -586,4 +586,23 @@
     <string name="key_down">下矢印</string>
     <string name="key_up">上矢印</string>
     <string name="key_right">右矢印</string>
+    <string name="untitled">名称未設定</string>
+    <string name="new_browser">新規ブラウザ</string>
+    <string name="address">アドレス</string>
+    <string name="forward">進む</string>
+    <string name="view_as_desktop">デスクトップ表示</string>
+    <string name="show_keyboard">キーボードを表示</string>
+    <string name="open_developer_tools">デベロッパツールを開く</string>
+    <string name="give_control_back">操作権を返す</string>
+    <string name="page_menu">ページメニュー</string>
+    <string name="tabs">タブ</string>
+    <string name="new_tab">新規タブ</string>
+    <string name="close_tab">タブを閉じる</string>
+    <string name="agent_uses_browser">エージェントが使用中です</string>
+    <string name="page_asks">このページからのメッセージ</string>
+    <string name="stay_on_page">ページに留まる</string>
+    <string name="leave_page">ページを離れる</string>
+    <string name="page_asks_passkey">ページがパスキーを求めていますが、このブラウザでは表示できません。キャンセルするとページが先に進みます。</string>
+    <string name="page_picture">ページ（クリックや入力ができます）</string>
+    <string name="typing_into_page">ページに入力中</string>
 </resources>

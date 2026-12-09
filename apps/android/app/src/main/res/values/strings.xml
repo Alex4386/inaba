@@ -599,4 +599,23 @@
     <string name="key_esc" translatable="false">Esc</string>
     <string name="key_tab" translatable="false">Tab</string>
     <string name="key_ctrl" translatable="false">Ctrl</string>
+    <string name="untitled">Untitled</string>
+    <string name="new_browser">New Browser</string>
+    <string name="address">Address</string>
+    <string name="forward">Forward</string>
+    <string name="view_as_desktop">View as Desktop</string>
+    <string name="show_keyboard">Show Keyboard</string>
+    <string name="open_developer_tools">Open Developer Tools</string>
+    <string name="give_control_back">Give Control Back</string>
+    <string name="page_menu">Page Menu</string>
+    <string name="tabs">Tabs</string>
+    <string name="new_tab">New Tab</string>
+    <string name="close_tab">Close Tab</string>
+    <string name="agent_uses_browser">The agent is using this browser</string>
+    <string name="page_asks">The Page Asks</string>
+    <string name="stay_on_page">Stay on Page</string>
+    <string name="leave_page">Leave Page</string>
+    <string name="page_asks_passkey">The page asks for a passkey, which this browser can’t show. Cancel it to let the page go on.</string>
+    <string name="page_picture">The page, to click and type into</string>
+    <string name="typing_into_page">Typing into the page</string>
 </resources>

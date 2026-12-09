@@ -115,6 +115,11 @@ class Store(context: Context) {
         get() = TerminalTheme.entries.find { it.key == prefs.getString("terminalTheme", null) } ?: TerminalTheme.GLOBAL
         set(v) = prefs.edit().putString("terminalTheme", v.key).apply()
 
+    /** The thread's browser is given the window of a desktop, for pages that will not fit the phone, under the name iOS keeps it by (browserDesktop). */
+    var browserDesktop: Boolean
+        get() = prefs.getBoolean("browserDesktop", false)
+        set(v) = prefs.edit().putBoolean("browserDesktop", v).apply()
+
     /** What was typed into a thread's composer and not sent yet. */
     fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""
 

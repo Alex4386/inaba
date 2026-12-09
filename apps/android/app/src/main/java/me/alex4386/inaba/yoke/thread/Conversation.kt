@@ -175,6 +175,20 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     var shellModule by mutableStateOf(false)
         private set
 
+    /** The host runs the browser module: a browser of the thread's own, beside the conversation. */
+    var browserModule by mutableStateOf(false)
+        private set
+
+    /**
+     * Counts the times the agent was just seen using its browser (a browser tool, or an MCP sign-in, which opens there),
+     * for the screen to show it.
+     */
+    var agentBrowsed by mutableIntStateOf(0)
+        private set
+
+    /** The thread's browser on the host, as its panel shows it and the menu lists its tabs. */
+    val browser by lazy { BrowserSession(inaba.browser(hostId), threadId, viewModelScope) { problem = it } }
+
     /**
      * The terminals beside the conversation opened from this app, by shell id ("" the thread's first), oldest first: the
      * host keeps no list of them, so the web's and these are each their own.
@@ -253,6 +267,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                 ?.let { r ->
                     filesModule = r.modulesList.any { it.name == "files" && it.enabled }
                     shellModule = r.modulesList.any { it.name == "shell" && it.enabled }
+                    browserModule = r.modulesList.any { it.name == "browser" && it.enabled }
                 }
         }
         launch { runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { providers = it.providersList } }
@@ -321,6 +336,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                     log = log.applying(r.log)
                     // The terminal was started again, here or from another client: the one shown has ended. As the web does.
                     if (!first && r.log.itemsList.any { it.index >= had && it.item.note.kind == Host.ThreadLogItem.Note.Kind.KIND_TO_TERMINAL }) attachTerminal()
+                    if (!first && browserModule) agentBrowsed += r.log.itemsList.count { it.index >= had && it.item.hasTool() && BrowserRules.isBrowserTool(it.item.tool.title) }
                     if (first) {
                         // A reconnect starts where this log does, so what the reader has stays, however much was added below.
                         req = Host.SubscribeLogRequest.newBuilder().setThreadId(threadId).apply {

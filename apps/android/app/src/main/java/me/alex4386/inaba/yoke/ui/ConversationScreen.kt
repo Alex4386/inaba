@@ -166,12 +166,23 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var git by rememberSaveable { mutableStateOf(false) }
     // The Files panel, over the conversation as they are.
     var files by rememberSaveable { mutableStateOf(false) }
+    // The thread's browser, over the conversation as they are.
+    var browser by rememberSaveable { mutableStateOf(false) }
+    // It opened by itself this visit, as the agent began to use it: once, so one closed on purpose stays closed.
+    var browserShown by rememberSaveable { mutableStateOf(false) }
     val inTerminal = steady?.mode == Host.ThreadMode.THREAD_MODE_TERMINAL
     // Until presence says who drives, the terminal watches, so it does not size one someone else drives.
     val drives = vm.seat?.mine == true
     // A watcher takes a clean end as the exit without asking the host, as asking sizes the terminal; taking over, it
     // attaches again, which asks, rather than offer to restart a process that may run.
     LaunchedEffect(drives) { if (drives && vm.terminalExited) vm.attachTerminal() }
+    // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents).
+    LaunchedEffect(vm.agentBrowsed) {
+        if (vm.agentBrowsed > 0 && drives && !browserShown && !browser) {
+            browserShown = true
+            browser = true
+        }
+    }
     val closeFind = {
         finding = false
         vm.find("")
@@ -192,7 +203,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     }
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
-        modifier = if (changes != null || git || files || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (changes != null || git || files || browser || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
             if (finding) FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind) else TopAppBar(
                 title = {
@@ -223,7 +234,9 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                     if (steady != null && !inTerminal) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
                     }
-                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onFiles = if (vm.filesModule) ({ files = true }) else null, onSettings = { settings = true })
+                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onFiles = if (vm.filesModule) ({ files = true }) else null,
+                        onBrowser = if (vm.browserModule) ({ tab -> vm.browser.want(tab); browser = true }) else null, onSettings = { settings = true },
+                    )
                 },
             )
         },
@@ -273,6 +286,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
     if (files) FilesScreen(app, vm) { files = false }
+    if (browser) BrowserScreen(app, vm) { browser = false }
     vm.shownShell?.let { shell -> key(shell) { ShellScreen(app.store, vm, shell) { vm.shownShell = null } } }
     if (vm.confirmingTerminal) {
         AlertDialog(
@@ -408,7 +422,7 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
 @Composable
 private fun MoreMenu(
     workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes,
-    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onFiles: (() -> Unit)?, onSettings: () -> Unit,
+    onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onFiles: (() -> Unit)?, onBrowser: ((String) -> Unit)?, onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // Opens at its first page each time.
@@ -420,14 +434,14 @@ private fun MoreMenu(
                 workspace, steady, unread = false, page = page, onPage = { page = it }, onDismiss = { open = false },
                 onOpen = to::thread, onNewThread = { to.newThread(it) },
                 onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
-                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onFiles = onFiles, onSettings = onSettings,
+                rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onFiles = onFiles, onBrowser = onBrowser, onSettings = onSettings,
             )
         }
     }
 }
 
 @Composable
-private fun Banner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, action: @Composable () -> Unit) {
+internal fun Banner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, action: @Composable () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, null, Modifier.size(18.dp))
@@ -439,7 +453,7 @@ private fun Banner(icon: androidx.compose.ui.graphics.vector.ImageVector, text: 
 
 /** Who drives the thread instead, and the way in when there is one. */
 @Composable
-private fun WatchingBanner(vm: Conversation, seat: me.alex4386.inaba.yoke.thread.Seat) {
+internal fun WatchingBanner(vm: Conversation, seat: me.alex4386.inaba.yoke.thread.Seat) {
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
     val text = stringResource(if (!seat.taken) R.string.watching_free else if (seat.byAnotherUser) R.string.watching_other_user else R.string.watching_other_tab)

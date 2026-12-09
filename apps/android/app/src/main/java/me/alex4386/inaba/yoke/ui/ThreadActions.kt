@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
@@ -67,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,6 +86,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.thread.BrowserRules
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.Muted
@@ -102,7 +105,7 @@ private enum class Swiped { Closed, Leading, Trailing }
 internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
-internal enum class MenuPage { Main, Mute, Project, Copy, Give, Terminal }
+internal enum class MenuPage { Main, Mute, Project, Copy, Give, Terminal, Browser }
 
 /**
  * A thread's row with its actions: swiped from the start, Read or Unread and Pin; from the end, Archive and End (which
@@ -228,6 +231,8 @@ internal fun ThreadMenu(
     onGit: (() -> Unit)? = null,
     /** Given only while the host's files module is on. */
     onFiles: (() -> Unit)? = null,
+    /** Opens the thread's browser at a tab, or at a new one for "new". Given only while the host's browser module is on. */
+    onBrowser: ((String) -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
 ) {
     val copy = rememberCopy()
@@ -248,7 +253,7 @@ internal fun ThreadMenu(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Control(pin, Icons.Outlined.PushPin) { change(workspace.setPinned(thread, !thread.isPinned)) }
                     Control(archive, archiveIcon) { change(workspace.setArchived(thread, !thread.isArchived)) }
-                    Control(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, then(rename))
+                    Control(stringResource(R.string.rename_ellipsis), Icons.Outlined.Edit, onClick = then(rename))
                 }
                 HorizontalDivider()
                 if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
@@ -256,6 +261,7 @@ internal fun ThreadMenu(
                 if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
                 if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = then(onFiles))
                 if (conversation.shellModule) Item(stringResource(R.string.terminal), Icons.Outlined.Terminal, more = true) { onPage(MenuPage.Terminal) }
+                if (onBrowser != null) Item(stringResource(R.string.browser), Icons.Outlined.Language, more = true) { onPage(MenuPage.Browser) }
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {
@@ -339,6 +345,15 @@ internal fun ThreadMenu(
             HorizontalDivider()
             Item(stringResource(R.string.new_terminal), Icons.Outlined.Add, onClick = then { conversation?.newShell() })
         }
+        MenuPage.Browser -> {
+            Back(stringResource(R.string.browser)) { onPage(MenuPage.Main) }
+            // Its tabs as its panel last read them, those the agent opened too.
+            conversation?.browser?.pages?.forEach { page ->
+                Item(BrowserRules.title(page) ?: stringResource(R.string.untitled), null, onClick = then { onBrowser?.invoke(page.id) })
+            }
+            HorizontalDivider()
+            Item(stringResource(R.string.new_browser), Icons.Outlined.Add, onClick = then { onBrowser?.invoke("new") })
+        }
         MenuPage.Give -> {
             Back(stringResource(R.string.give_control_to)) { onPage(MenuPage.Main) }
             val driver = conversation?.seat?.driver
@@ -352,9 +367,9 @@ internal fun ThreadMenu(
 
 /** One of the menu's commonest actions, in the row of icons on top: its symbol over its word. */
 @Composable
-private fun Control(label: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun Control(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp),
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp).alpha(if (enabled) 1f else 0.38f),
         verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null)
