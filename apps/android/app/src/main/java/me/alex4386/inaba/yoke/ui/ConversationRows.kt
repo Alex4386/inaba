@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -198,13 +199,22 @@ fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: 
         Host.ThreadLogItem.KindCase.TOOL -> ToolRow(item.tool, vm, key)
         Host.ThreadLogItem.KindCase.PERMISSION -> PermissionCard(item.permission, vm)
         Host.ThreadLogItem.KindCase.FORM -> FormCard(item.form, vm)
-        // shortcut: said, not opened: the turn's diff comes with the Git screens (docs/ai/android-parity.md), and its chevron with it.
-        Host.ThreadLogItem.KindCase.CHANGES -> StepRow(Icons.Outlined.Difference) {
+        // What a turn changed in the folder; opens that turn's diff (ChangesRow), where there is a screen to open it on.
+        Host.ThreadLogItem.KindCase.CHANGES -> {
             val c = item.changes
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.changed_files, c.files))
-                Text("+${c.additions}", color = Green)
-                Text("−${c.deletions}", color = MaterialTheme.colorScheme.error)
+            val open = LocalOpenChanges.current
+            val hint = stringResource(R.string.shows_turn_changes)
+            Box(if (open != null) Modifier.fillMaxWidth().clickable(onClickLabel = hint) { open(c.before, c.after) } else Modifier) {
+                StepRow(Icons.Outlined.Difference) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.changed_files, c.files))
+                        GitLineCounts(c.additions, c.deletions, androidx.compose.material3.LocalTextStyle.current)
+                        if (open != null) {
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
+                        }
+                    }
+                }
             }
         }
         Host.ThreadLogItem.KindCase.PLAN -> PlanCard(item.plan)

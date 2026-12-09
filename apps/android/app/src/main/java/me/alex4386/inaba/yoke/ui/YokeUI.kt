@@ -148,7 +148,8 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("hostsettings/{host}") { _, _, to, _ -> NotBuiltScreen(stringResource(R.string.host_settings), to::back) }
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->
             val threadId = entry.arguments?.getString("thread") ?: return@host
-            ConversationScreen(app, vm, to, hostId, threadId, clientId)
+            // A box, so the thread's changes lie over its conversation.
+            Box { ConversationScreen(app, vm, to, hostId, threadId, clientId) }
         }
         composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
     }

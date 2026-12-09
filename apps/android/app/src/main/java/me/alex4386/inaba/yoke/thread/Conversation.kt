@@ -691,6 +691,11 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         if (status != git) git = status
     }
 
+    /** A status the git screens just read or an action answered with, so the header shows it without reading again. */
+    fun gitRead(status: Host.GitStatus) {
+        if (status != git) git = status
+    }
+
     /** The folder's local branches, to switch between; none when they could not be read. */
     suspend fun branches(): List<String> =
         runCatching { inaba.git(hostId).listBranches(Host.ListBranchesRequest.newBuilder().setThreadId(threadId).build()).getOrThrow().branchesList }.getOrDefault(emptyList())

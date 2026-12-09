@@ -104,6 +104,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("notificationsAsked", false)
         set(v) = prefs.edit().putBoolean("notificationsAsked", v).apply()
 
+    /** How diffs are laid out (split, wrap, hideTests, ignoreWhitespace): one's own taste, kept on this device, under the names iOS keeps them by (diff.wrap). */
+    fun diffOption(name: String): Boolean = prefs.getBoolean("diff.$name", false)
+
+    fun setDiffOption(name: String, on: Boolean) = prefs.edit().putBoolean("diff.$name", on).apply()
+
     /** What was typed into a thread's composer and not sent yet. */
     fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""
 

@@ -35,12 +35,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -107,7 +104,7 @@ private fun CopyRow(title: String, value: String, shapes: ListItemShapes) {
  * by its driver, and how much is changed (ThreadInfoView).
  */
 @Composable
-internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onDismiss: () -> Unit) {
+internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onChanges: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val git = vm.git
     var branches by remember { mutableStateOf(emptyList<String>()) }
@@ -160,18 +157,13 @@ internal fun ThreadInfoSheet(vm: Conversation, thread: Host.Thread, onDismiss: (
                     }
                 }
             },
-            // shortcut: said, not opened: the changes themselves come with the Git screens (docs/ai/android-parity.md).
+            // Opens what is not committed, changed or not, as the iPhone's row does.
             { shapes ->
                 val label = if (git.filesCount == 0) stringResource(R.string.no_changes) else pluralStringResource(R.plurals.changed_files_count, git.filesCount, git.filesCount)
-                ValueRow(label, shapes) {
-                    if (git.filesCount > 0) {
-                        val said = stringResource(R.string.lines_changed, git.additions, git.deletions)
-                        Row(Modifier.clearAndSetSemantics { contentDescription = said }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("+${git.additions}", color = Color(0xFF2E7D32))
-                            Text("−${git.deletions}", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
+                SegmentedListItem(
+                    onClick = onChanges, shapes = shapes,
+                    trailingContent = { if (git.filesCount > 0) GitLineCounts(git.additions, git.deletions, MaterialTheme.typography.bodyLarge) },
+                ) { Text(label) }
             },
         ))
     }

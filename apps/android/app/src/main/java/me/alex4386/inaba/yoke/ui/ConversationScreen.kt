@@ -88,6 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -156,6 +157,8 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var info by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
+    // The changes shown over the conversation: a turn's before and after snapshots, or two empty ones for what is not committed.
+    var changes by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val closeFind = {
         finding = false
         vm.find("")
@@ -175,6 +178,8 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
         }
     }
     Scaffold(
+        // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
+        modifier = if (changes != null) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
             if (finding) FindBar(vm, closeFind) else TopAppBar(
                 title = {
@@ -197,6 +202,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
+                    GitStatusBadge(vm.git) { changes = "" to "" }
                     // Nothing to find in a terminal, which is not the transcript.
                     if (steady != null && steady.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
@@ -213,7 +219,10 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
             vm.loadError?.takeIf { vm.failures > 1 }?.let { error ->
                 Banner(Icons.Outlined.WarningAmber, error) { TextButton(onClick = vm::retry) { Text(stringResource(R.string.try_again)) } }
             }
-            CompositionLocalProvider(LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread) {
+            CompositionLocalProvider(
+                LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread,
+                LocalOpenChanges provides { from, to -> changes = from to to },
+            ) {
                 Transcript(vm, Modifier.weight(1f))
             }
         }
@@ -234,7 +243,8 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     }
     if (renaming && steady != null) RenameThreadDialog(steady, { renaming = false }) { vm.update { setTitle(it) } }
     if (ending && steady != null) EndThreadDialog(steady, { ending = false }) { vm.end(onBack) }
-    if (info && steady != null) ThreadInfoSheet(vm, steady) { info = false }
+    if (info && steady != null) ThreadInfoSheet(vm, steady, onChanges = { info = false; changes = "" to "" }) { info = false }
+    changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
 }
