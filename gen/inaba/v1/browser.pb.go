@@ -420,10 +420,12 @@ func (x *DeleteBrowserProfileRequest) GetProfile() string {
 }
 
 type BrowserPage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Url   string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Title string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// It is the developer tools of another page, which a person may use while the agent has the browser.
+	Devtools      bool `protobuf:"varint,4,opt,name=devtools,proto3" json:"devtools,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -479,11 +481,18 @@ func (x *BrowserPage) GetTitle() string {
 	return ""
 }
 
+func (x *BrowserPage) GetDevtools() bool {
+	if x != nil {
+		return x.Devtools
+	}
+	return false
+}
+
 type BrowserState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Oldest first.
 	Pages []*BrowserPage `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
-	// The page a Navigate with new_page opened.
+	// The page a Navigate with new_page, or its devtools, opened.
 	Opened        string         `protobuf:"bytes,2,opt,name=opened,proto3" json:"opened,omitempty"`
 	Control       BrowserControl `protobuf:"varint,3,opt,name=control,proto3,enum=inaba.v1.BrowserControl" json:"control,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1519,7 +1528,8 @@ type NavigateRequest struct {
 	PageId string `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
 	// An address to go to.
 	Url string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	// back, forward, reload or close, instead of an address. close shuts the page.
+	// back, forward, reload, close or devtools, instead of an address. close shuts the page.
+	// devtools opens Chrome's developer tools for the page in a new page, which opened names.
 	Action string `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
 	// Open url in a new page.
 	NewPage       bool `protobuf:"varint,5,opt,name=new_page,json=newPage,proto3" json:"new_page,omitempty"`
@@ -1617,11 +1627,12 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x1bDeleteBrowserProfileRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x18\n" +
-	"\aprofile\x18\x02 \x01(\tR\aprofile\"E\n" +
+	"\aprofile\x18\x02 \x01(\tR\aprofile\"a\n" +
 	"\vBrowserPage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\"\x87\x01\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bdevtools\x18\x04 \x01(\bR\bdevtools\"\x87\x01\n" +
 	"\fBrowserState\x12+\n" +
 	"\x05pages\x18\x01 \x03(\v2\x15.inaba.v1.BrowserPageR\x05pages\x12\x16\n" +
 	"\x06opened\x18\x02 \x01(\tR\x06opened\x122\n" +

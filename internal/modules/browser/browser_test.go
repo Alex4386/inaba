@@ -780,6 +780,68 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 		t.Fatalf("going back to the blank page: %v", err)
 	}
 	in := s.running(th.Id)
+	// A page's developer tools open in a page of their own, Chrome's own, which find the page they are for.
+	inspected, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, Url: "data:text/html,<title>inspected</title>", NewPage: true})
+	if err != nil || inspected.Opened == "" {
+		t.Fatalf("a page to inspect: %v, %v", inspected, err)
+	}
+	tools, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, PageId: inspected.Opened, Action: "devtools"})
+	if err != nil || tools.Opened == "" || tools.Opened == inspected.Opened || len(tools.Pages) != 3 {
+		t.Fatalf("opening the developer tools: %v, %v", tools, err)
+	}
+	for _, p := range tools.Pages {
+		if p.Devtools != (p.Id == tools.Opened) {
+			t.Fatalf("the pages that are developer tools: %v", tools.Pages)
+		}
+	}
+	// Its title names the page once it has: its address, a data: one here.
+	const found = "DevTools - data:text/html,<title>inspected</title>"
+	title := ""
+	for ; title != found && ctx.Err() == nil; time.Sleep(50 * time.Millisecond) {
+		all, err := pageTargets(in.browser)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range all {
+			if string(p.TargetID) == tools.Opened {
+				title = p.Title
+			}
+		}
+	}
+	if title != found {
+		t.Fatalf("the developer tools never found their page: %q", title)
+	}
+	// In a window of their own, they leave the page in front of its own: it runs on, and has a picture, beside them.
+	page, err := pageFrom(in.browser, proto.TargetTargetID(inspected.Opened))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown, err := page.Eval(`() => document.visibilityState`); err != nil || shown.Value.Str() != "visible" {
+		t.Fatalf("the inspected page beside its developer tools: %v, %v", shown, err)
+	}
+	// They are a person's to use while the agent has the browser, where its pages are not.
+	in.agentActs(ctx, th.Id)
+	moved := &inabav1.BrowserInputRequest_Mouse{Mouse: &inabav1.MouseInput{Type: "moved", X: 1, Y: 1}}
+	if _, err := client.Input(as("alice", ""), &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: tools.Opened, Event: moved}); err != nil {
+		t.Fatalf("using the developer tools while the agent works: %v", err)
+	}
+	if _, err := client.Input(as("alice", ""), &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: inspected.Opened, Event: moved}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("using the agent's page while it works: %v", err)
+	}
+	in.agentDone(th.Id)
+	if _, err := client.Navigate(as("bob", ""), &inabav1.NavigateRequest{ThreadId: th.Id, PageId: inspected.Opened, Action: "devtools"}); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("someone else opening the driven thread's developer tools: %v", err)
+	}
+	// They close with their page, having nothing left to show.
+	if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, PageId: inspected.Opened, Action: "close"}); err != nil {
+		t.Fatal(err)
+	}
+	for left, _ := pageTargets(in.browser); len(left) != 1 && ctx.Err() == nil; left, _ = pageTargets(in.browser) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if left, err := pageTargets(in.browser); err != nil || len(left) != 1 {
+		t.Fatalf("the pages left once the inspected one closed: %v, %v", left, err)
+	}
 	// A page opened behind the one shown, as a sign-in popup is, still has a picture once watched.
 	behind, err := proto.TargetCreateTarget{URL: "about:blank", Background: true}.Call(in.browser)
 	if err != nil {

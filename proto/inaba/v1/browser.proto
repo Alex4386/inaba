@@ -138,12 +138,14 @@ message BrowserPage {
   string id = 1;
   string url = 2;
   string title = 3;
+  // It is the developer tools of another page, which a person may use while the agent has the browser.
+  bool devtools = 4;
 }
 
 message BrowserState {
   // Oldest first.
   repeated BrowserPage pages = 1;
-  // The page a Navigate with new_page opened.
+  // The page a Navigate with new_page, or its devtools, opened.
   string opened = 2;
   BrowserControl control = 3;
 }
@@ -288,7 +290,8 @@ message NavigateRequest {
   string page_id = 2;
   // An address to go to.
   string url = 3;
-  // back, forward, reload or close, instead of an address. close shuts the page.
+  // back, forward, reload, close or devtools, instead of an address. close shuts the page.
+  // devtools opens Chrome's developer tools for the page in a new page, which opened names.
   string action = 4;
   // Open url in a new page.
   bool new_page = 5;

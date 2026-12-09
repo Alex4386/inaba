@@ -223,6 +223,9 @@ public struct Inaba_V1_BrowserPage: Sendable {
 
   public var title: String = String()
 
+  /// It is the developer tools of another page, which a person may use while the agent has the browser.
+  public var devtools: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -236,7 +239,7 @@ public struct Inaba_V1_BrowserState: Sendable {
   /// Oldest first.
   public var pages: [Inaba_V1_BrowserPage] = []
 
-  /// The page a Navigate with new_page opened.
+  /// The page a Navigate with new_page, or its devtools, opened.
   public var opened: String = String()
 
   public var control: Inaba_V1_BrowserControl = .unspecified
@@ -599,7 +602,8 @@ public struct Inaba_V1_NavigateRequest: Sendable {
   /// An address to go to.
   public var url: String = String()
 
-  /// back, forward, reload or close, instead of an address. close shuts the page.
+  /// back, forward, reload, close or devtools, instead of an address. close shuts the page.
+  /// devtools opens Chrome's developer tools for the page in a new page, which opened names.
   public var action: String = String()
 
   /// Open url in a new page.
@@ -802,7 +806,7 @@ extension Inaba_V1_DeleteBrowserProfileRequest: SwiftProtobuf.Message, SwiftProt
 
 extension Inaba_V1_BrowserPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BrowserPage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}url\0\u{1}title\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}url\0\u{1}title\0\u{1}devtools\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -813,6 +817,7 @@ extension Inaba_V1_BrowserPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.url) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.devtools) }()
       default: break
       }
     }
@@ -828,6 +833,9 @@ extension Inaba_V1_BrowserPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if !self.title.isEmpty {
       try visitor.visitSingularStringField(value: self.title, fieldNumber: 3)
     }
+    if self.devtools != false {
+      try visitor.visitSingularBoolField(value: self.devtools, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -835,6 +843,7 @@ extension Inaba_V1_BrowserPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.id != rhs.id {return false}
     if lhs.url != rhs.url {return false}
     if lhs.title != rhs.title {return false}
+    if lhs.devtools != rhs.devtools {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

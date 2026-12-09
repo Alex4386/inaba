@@ -581,6 +581,7 @@ export const zhHant: Record<MessageKey, string> = {
   "browser.keyboard": "在頁面中輸入",
   "browser.more": "更多",
   "browser.desktopView": "以桌面版檢視（1280×800）",
+  "browser.devtools": "開啟開發人員工具",
   "stream.dropped": "連線似乎已中斷，正在自動重試。",
   "stream.reconnect": "重新連線",
   "browser.dialogTitle": "此網頁顯示",

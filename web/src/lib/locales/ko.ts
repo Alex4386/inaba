@@ -585,6 +585,7 @@ export const ko: Record<MessageKey, string> = {
   "browser.keyboard": "페이지에 입력",
   "browser.more": "더 보기",
   "browser.desktopView": "데스크톱으로 보기 (1280×800)",
+  "browser.devtools": "개발자 도구 열기",
   "stream.dropped": "연결이 끊긴 것 같습니다. 자동으로 계속 다시 시도합니다.",
   "stream.reconnect": "다시 연결",
   "browser.dialogTitle": "이 사이트의 메시지",

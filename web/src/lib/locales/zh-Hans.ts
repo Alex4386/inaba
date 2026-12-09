@@ -581,6 +581,7 @@ export const zhHans: Record<MessageKey, string> = {
   "browser.keyboard": "在页面中输入",
   "browser.more": "更多",
   "browser.desktopView": "以桌面版查看（1280×800）",
+  "browser.devtools": "打开开发者工具",
   "stream.dropped": "连接似乎已断开，正在自动重试。",
   "stream.reconnect": "重新连接",
   "browser.dialogTitle": "此网页显示",

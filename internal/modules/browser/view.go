@@ -117,7 +117,7 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 		}
 	}(changed)
 	// The window stays as the agent has it while it works: a new size would change the page under it.
-	if watching == nil && req.WindowWidth > 0 && req.WindowHeight > 0 && control != inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
+	if watching == nil && req.WindowWidth > 0 && req.WindowHeight > 0 && (control != inabav1.BrowserControl_BROWSER_CONTROL_AGENT || in.toolsOf(pageID) != "") {
 		// A viewport the agent set would keep the page its size whatever the window, and throw off the measuring below.
 		in.unemulate(pageID)
 		if err := resize(p, int(req.WindowWidth), int(req.WindowHeight)); err != nil {
@@ -150,7 +150,7 @@ func (s *service) AnswerDialog(ctx context.Context, req *inabav1.AnswerDialogReq
 		return nil, err
 	}
 	in.touch(0)
-	if err := in.personMay(); err != nil {
+	if err := in.personMay(string(p.TargetID)); err != nil {
 		return nil, err
 	}
 	if d := in.dialogOf(string(p.TargetID)); d != nil && d.Type == passkeyDialog {
@@ -259,7 +259,7 @@ func (s *service) Input(ctx context.Context, req *inabav1.BrowserInputRequest) (
 		return nil, err
 	}
 	in.touch(0)
-	if err := in.personMay(); err != nil {
+	if err := in.personMay(string(p.TargetID)); err != nil {
 		return nil, err
 	}
 	switch e := req.Event.(type) {
@@ -335,9 +335,29 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	// Chrome's own developer tools for the page, as it serves them where it listens for DevTools: in a page of
+	// their own, open to a person while the agent works too, and a window of their own, as in the page's they
+	// would take the front from it, which stops it and its picture, and their size would be its size.
+	if req.Action == "devtools" {
+		t, err := proto.TargetCreateTarget{URL: devtoolsURL(in.debug, string(p.TargetID)), NewWindow: true}.Call(in.browser.Timeout(cdpTimeout()))
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, "could not open the developer tools: "+err.Error())
+		}
+		in.mu.Lock()
+		if in.tools == nil {
+			in.tools = map[string]string{}
+		}
+		in.tools[string(t.TargetID)] = string(p.TargetID)
+		in.mu.Unlock()
+		st, err := state(in)
+		if st != nil {
+			st.Opened = string(t.TargetID)
+		}
+		return st, err
+	}
 	// Closing a page is closing its tab, which is the person's to do; going somewhere in it is not, while the agent works there.
 	if req.Action != "close" {
-		if err := in.personMay(); err != nil {
+		if err := in.personMay(string(p.TargetID)); err != nil {
 			return nil, err
 		}
 	}
@@ -356,7 +376,7 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	case req.Url != "":
 		err = p.Navigate(req.Url)
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, "give an address, or back, forward or reload")
+		return nil, connect.NewError(connect.CodeInvalidArgument, "give an address, or back, forward, reload, close or devtools")
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, "the page did not go: "+err.Error())
@@ -364,6 +384,12 @@ func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*
 	// Answer with the page where it went; a page that never finishes loading is not waited for long.
 	_ = p.Timeout(loadWait).WaitLoad()
 	return state(in)
+}
+
+// devtoolsURL is where the browser listening at debug serves its developer tools for one of its pages: the
+// whole of them, without the picture of the page beside them that inspector.html adds and a page behind another has none of.
+func devtoolsURL(debug, pageID string) string {
+	return "http://" + debug + "/devtools/devtools_app.html?ws=" + debug + "/devtools/page/" + pageID
 }
 
 // step goes back or forward in the page's history through Chrome's own, not the page's history.back(), which

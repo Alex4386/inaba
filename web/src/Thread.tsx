@@ -539,6 +539,10 @@ export function ThreadView({
               setPageOf(({ [tab]: _, ...rest }) => rest);
             }}
             onPages={(ids) => showIn("browser", ids)}
+            onOpened={(id) => {
+              const opened = allTabs(now.current.docks).find((other) => now.current.pageOf[other] === id);
+              if (opened) setDocks((all) => placeTab(all, dockOf(all, opened) ?? dockOf(all, tab) ?? DOCKS[0], opened));
+            }}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
             driving={driving}
           />

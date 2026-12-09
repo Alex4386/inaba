@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/go-rod/rod/lib/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
@@ -97,12 +98,39 @@ func (in *instance) view(delta int) {
 	})
 }
 
-// personMay refuses what a person does to the browser while the agent is using it.
-func (in *instance) personMay() error {
-	if in.controlNow() == inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
+// personMay refuses what a person does to a page while the agent is using the browser. A page's
+// developer tools stay the person's: looking into what the agent does there takes nothing from it.
+func (in *instance) personMay(pageID string) error {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if in.control == inabav1.BrowserControl_BROWSER_CONTROL_AGENT && in.tools[pageID] == "" {
 		return connect.NewError(connect.CodeFailedPrecondition, "the agent is using the browser; take control to use it")
 	}
 	return nil
+}
+
+// toolsOf is the page that pageID is the developer tools of, if it is one's.
+func (in *instance) toolsOf(pageID string) string {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return in.tools[pageID]
+}
+
+// pageGone forgets a closed page, and closes the developer tools opened for it, which have nothing left to show.
+func (in *instance) pageGone(pageID string) {
+	in.mu.Lock()
+	delete(in.tools, pageID)
+	var orphans []string
+	for tools, of := range in.tools {
+		if of == pageID {
+			orphans = append(orphans, tools)
+			delete(in.tools, tools)
+		}
+	}
+	in.mu.Unlock()
+	for _, tools := range orphans {
+		_, _ = proto.TargetCloseTarget{TargetID: proto.TargetTargetID(tools)}.Call(in.browser.Timeout(cdpTimeout()))
+	}
 }
 
 // turnEnded gives back the browser the thread's agent had.

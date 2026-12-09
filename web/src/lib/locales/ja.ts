@@ -581,6 +581,7 @@ export const ja: Record<MessageKey, string> = {
   "browser.keyboard": "ページに入力中",
   "browser.more": "その他",
   "browser.desktopView": "デスクトップ表示（1280×800）",
+  "browser.devtools": "デベロッパツールを開く",
   "stream.dropped": "接続が切れたようです。自動で再試行を続けています。",
   "stream.reconnect": "再接続",
   "browser.dialogTitle": "このページからのメッセージ",

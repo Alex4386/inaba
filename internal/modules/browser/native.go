@@ -58,6 +58,9 @@ func (in *instance) follow() {
 		if e.TargetInfo.Type == proto.TargetTargetInfoTypePage {
 			go in.native(e.TargetInfo.TargetID)
 		}
+	}, func(e *proto.TargetTargetDestroyed) {
+		// Apart: closing its developer tools asks the browser, whose events are read here.
+		go in.pageGone(string(e.TargetID))
 	})()
 	// Each page apart, after the start: one that never answers holds up neither the others nor the start.
 	if pages, err := pageTargets(b); err == nil {

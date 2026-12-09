@@ -6578,6 +6578,9 @@ components:
                     type: string
                 title:
                     type: string
+                devtools:
+                    type: boolean
+                    description: It is the developer tools of another page, which a person may use while the agent has the browser.
         BrowserProfile:
             type: object
             properties:
@@ -6634,7 +6637,7 @@ components:
                     description: Oldest first.
                 opened:
                     type: string
-                    description: The page a Navigate with new_page opened.
+                    description: The page a Navigate with new_page, or its devtools, opened.
                 control:
                     type: integer
                     format: enum
@@ -8463,7 +8466,9 @@ components:
                     description: An address to go to.
                 action:
                     type: string
-                    description: back, forward, reload or close, instead of an address. close shuts the page.
+                    description: |-
+                        back, forward, reload, close or devtools, instead of an address. close shuts the page.
+                         devtools opens Chrome's developer tools for the page in a new page, which opened names.
                 new_page:
                     type: boolean
                     description: Open url in a new page.

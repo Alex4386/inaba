@@ -583,6 +583,7 @@ export const en = {
   "browser.keyboard": "Typing into the page",
   "browser.more": "More",
   "browser.desktopView": "View as desktop (1280×800)",
+  "browser.devtools": "Open developer tools",
   "stream.dropped": "The connection seems to have dropped. It keeps trying by itself.",
   "stream.reconnect": "Reconnect",
   "browser.dialogTitle": "The page asks",

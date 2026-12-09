@@ -18,7 +18,7 @@ func TestControlChangesHands(t *testing.T) {
 	if err := in.agentActs(ctx, "t1"); err != nil || in.controlNow() != inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
 		t.Fatalf("the agent's command: %v, %v", err, in.controlNow())
 	}
-	if in.personMay() == nil {
+	if in.personMay("p1") == nil {
 		t.Fatal("a person may act while the agent works")
 	}
 	// Another thread's turn ending is not this agent's.

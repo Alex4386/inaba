@@ -1,9 +1,9 @@
-import { ArrowLeftIcon, ArrowRightIcon, BotIcon, HandIcon, MonitorIcon, MoreHorizontalIcon, MousePointer2Icon, RotateCwIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, BotIcon, CodeXmlIcon, HandIcon, MonitorIcon, MoreHorizontalIcon, MousePointer2Icon, RotateCwIcon } from "lucide-react";
 import { type MouseEvent, type TouchEvent, type WheelEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { type AgentCursor, BrowserControl, type BrowserPage, type PageDialog } from "@/gen/inaba/v1/browser_pb";
@@ -42,6 +42,7 @@ export function BrowserPanel({
   onBind,
   onGone,
   onPages,
+  onOpened,
   onTitle,
   driving = true,
 }: {
@@ -57,6 +58,8 @@ export function BrowserPanel({
   onGone: () => void;
   /** The pages there are, so any the agent opened get tabs of their own. */
   onPages: (pageIds: string[]) => void;
+  /** A page the person opened from this one, for its tab to come to the front. */
+  onOpened: (pageId: string) => void;
   /** What the page shown is called now, for the tab: its title, else its address. */
   onTitle?: (title: string | undefined) => void;
   /** This browser holds the thread's driver seat: its size is the window's, and its hands are on the page. Others watch. */
@@ -81,6 +84,8 @@ export function BrowserPanel({
   // Who has the browser. While the agent does, this panel only watches: it sends no clicks, keys or window size.
   const [control, setControl] = useState(BrowserControl.UNSPECIFIED);
   const agentHas = control === BrowserControl.AGENT;
+  // The agent's pages are out of a person's hands while it has the browser; a page's developer tools stay theirs.
+  const locked = agentHas && !shownPage?.devtools;
   // Where the agent last put the mouse, in the page's CSS pixels, shown over the picture while it works.
   const [agentCursor, setAgentCursor] = useState<AgentCursor>();
   // The page's own dialog, which the headless browser cannot show: answered here instead.
@@ -106,8 +111,8 @@ export function BrowserPanel({
   const translate = useRef(translator());
 
   // The latest of what the dock says, read when the browser answers rather than when the call was made.
-  const ties = useRef({ bound, taken, onBind, onGone, onPages, driving });
-  ties.current = { bound, taken, onBind, onGone, onPages, driving };
+  const ties = useRef({ bound, taken, onBind, onGone, onPages, onOpened, driving });
+  ties.current = { bound, taken, onBind, onGone, onPages, onOpened, driving };
   // A tab with no page takes one no tab shows, or opens one, once.
   const claiming = useRef(false);
   const refresh = useCallback(
@@ -196,7 +201,7 @@ export function BrowserPanel({
         try {
           const stream = link.browser.watchPage(
             // A watcher leaves the window at the driver's size, and everyone leaves it at the agent's while it works.
-            { threadId, pageId, windowWidth: driving && !agentHas ? size.width : 0, windowHeight: driving && !agentHas ? size.height : 0, maxWidth: Math.round(area.width * devicePixelRatio) },
+            { threadId, pageId, windowWidth: driving && !locked ? size.width : 0, windowHeight: driving && !locked ? size.height : 0, maxWidth: Math.round(area.width * devicePixelRatio) },
             { signal: guard.signal },
           );
           for await (const frame of stream) {
@@ -232,7 +237,7 @@ export function BrowserPanel({
       if (shown) URL.revokeObjectURL(shown);
       setDropped(false);
     };
-  }, [link, threadId, pageId, refresh, fit, area, driving, agentHas, attempt, setDropped, pageShown]);
+  }, [link, threadId, pageId, refresh, fit, area, driving, locked, attempt, setDropped, pageShown]);
 
   // Inputs are separate calls; chained, they reach the page in the order they were made.
   const line = useRef<(event: PageInput) => Promise<unknown>>(undefined);
@@ -252,7 +257,7 @@ export function BrowserPanel({
   // The line outlives renders; it posts to the page shown now.
   const ids = useRef({ link, threadId, pageId });
   ids.current = { link, threadId, pageId };
-  const send = (event: PageInput) => (driving && !agentHas ? line.current!(event) : Promise.resolve());
+  const send = (event: PageInput) => (driving && !locked ? line.current!(event) : Promise.resolve());
   /** Passes what the catcher heard to the page, and says whether a key went. */
   const heard = (e: Heard) => {
     const out = translate.current(e);
@@ -290,7 +295,7 @@ export function BrowserPanel({
   const onTouchStart = (e: TouchEvent<HTMLImageElement>) => {
     clearTimeout(touch.current?.timer);
     touch.current = undefined;
-    if (!driving || agentHas || e.touches.length !== 1) return;
+    if (!driving || locked || e.touches.length !== 1) return;
     const t = e.touches[0];
     const held: Finger = { x: t.clientX, y: t.clientY, mode: "pending", timer: setTimeout(() => {
       if (touch.current?.mode !== "pending") return;
@@ -363,6 +368,10 @@ export function BrowserPanel({
       }, showError)
       .finally(() => setNavigating(false));
   };
+  // Chrome's own developer tools for this page, in a page of their own: the dock gives it a tab, as it does one
+  // the agent opened, and this one, asked for, is brought to the front.
+  const openDevTools = () =>
+    void link.browser.navigate({ threadId, pageId, action: "devtools" }).then((st) => refresh().then(() => ties.current.onOpened(st.opened)), showError);
   const submit = () => {
     // A bare address is https, except on this machine or a local network, where dev servers speak plain http.
     const local = /^(localhost|\[[0-9a-f:]+\]|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(address);
@@ -384,7 +393,7 @@ export function BrowserPanel({
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
         {/* A watcher sees the controls but cannot use them until they take over. */}
-        <fieldset disabled={!driving || agentHas} className="contents">
+        <fieldset disabled={!driving || locked} className="contents">
         <Button size="icon-sm" variant="ghost" aria-label={t("browser.back")} title={t("browser.back")} disabled={history.back === false} onClick={() => void go({ action: "back" })}>
           <ArrowLeftIcon />
         </Button>
@@ -411,19 +420,24 @@ export function BrowserPanel({
             onChange={(e) => setAddress(e.target.value)}
           />
         </form>
-        {/* How the page is shown, out of the way of the address: more ways go here as they come. */}
+        </fieldset>
+        {/* How the page is shown, out of the way of the address: more ways go here as they come. Past the
+            fieldset: a page's developer tools are opened while the agent has the browser too. */}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("browser.more")} title={t("browser.more")} />}>
+          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" disabled={!driving} aria-label={t("browser.more")} title={t("browser.more")} />}>
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuCheckboxItem checked={!fit} onCheckedChange={toggleFit}>
+            <DropdownMenuCheckboxItem checked={!fit} disabled={locked} onCheckedChange={toggleFit}>
               <MonitorIcon />
               {t("browser.desktopView")}
             </DropdownMenuCheckboxItem>
+            <DropdownMenuItem disabled={!pageId} onClick={openDevTools}>
+              <CodeXmlIcon />
+              {t("browser.devtools")}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        </fieldset>
       </header>
       {/* Who has the browser, and the way to take it from the agent or give it back. */}
       {control !== BrowserControl.UNSPECIFIED && (
@@ -450,8 +464,8 @@ export function BrowserPanel({
             alt={t("browser.screen")}
             draggable={false}
             className="block max-h-full max-w-full cursor-default touch-none object-contain select-none [-webkit-touch-callout:none]"
-            title={agentHas ? t("browser.agentUsing") : driving ? undefined : t("drive.spectating")}
-            onMouseDown={(e) => driving && !agentHas && onPress(e)}
+            title={locked ? t("browser.agentUsing") : driving ? undefined : t("drive.spectating")}
+            onMouseDown={(e) => driving && !locked && onPress(e)}
             onMouseMove={onMove}
             onTouchStart={onTouchStart}
             onTouchMove={onTouchMove}
@@ -480,7 +494,7 @@ export function BrowserPanel({
           <PageDialogCard
             key={`${dialog.type}:${dialog.message}`}
             dialog={dialog}
-            disabled={agentHas}
+            disabled={locked}
             answer={(accept, promptText) => link.browser.answerDialog({ threadId, pageId, accept, promptText }).then(() => setDialog(undefined), showError)}
           />
         )}

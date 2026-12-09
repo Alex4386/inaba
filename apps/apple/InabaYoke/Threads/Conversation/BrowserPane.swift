@@ -240,13 +240,16 @@ struct BrowserPane: View {
         .padding(.bottom, 8)
     }
 
-    /// What is done to the page: its desktop view, the keyboard, and who has it.
+    /// What is done to the page: its desktop view, the keyboard, its developer tools, and who has it.
     private var pageMenu: some View {
         Menu {
             Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
             // For typing into a field the page focused by itself, or after the keyboard was put away.
             Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
                 .disabled(!session.acts)
+            // Chrome's own, for the page shown, in a tab of their own: opened while the agent has the browser too.
+            Button("Open Developer Tools", systemImage: "hammer") { session.go(action: "devtools") }
+                .disabled(!driving || session.pageID.isEmpty)
             if driving {
                 // Who has the browser shows as the toolbar going quiet while the agent uses it; this takes it back.
                 Button(session.agentHas ? "Take Control" : "Give Control Back", systemImage: session.agentHas ? "hand.raised" : "sparkles") {
@@ -315,8 +318,9 @@ final class BrowserSession {
     var driving = false
 
     var agentHas: Bool { control == .agent }
-    /// Clicks, keys, navigation and the window's size go to the page: while the agent has it, it would refuse them.
-    var acts: Bool { driving && !agentHas }
+    /// Clicks, keys, navigation and the window's size go to the page: while the agent has it, it would refuse them,
+    /// but for a page's developer tools, which stay the person's.
+    var acts: Bool { driving && (!agentHas || pages.first { $0.id == pageID }?.devtools == true) }
 
     init(browser: Inaba_V1_BrowserServiceClient, threadID: String, report: @escaping (String) -> Void) {
         (self.browser, self.threadID, self.report) = (browser, threadID, report)
@@ -419,7 +423,8 @@ final class BrowserSession {
 
     // MARK: What the person does
 
-    /// Goes to an address, or back, forward, reload or close; or opens a new page, which is then shown.
+    /// Goes to an address, or back, forward, reload or close; or opens a new page, or the page's developer tools,
+    /// which is then shown.
     func go(url: String = "", action: String = "", newPage: Bool = false, page: String? = nil) {
         navigating = true
         var req = Inaba_V1_NavigateRequest()
@@ -429,7 +434,7 @@ final class BrowserSession {
             do {
                 let state = try await browser.navigate(request: req).value()
                 pages = state.pages
-                if newPage { select(state.opened.isEmpty ? state.pages.last?.id ?? "" : state.opened) }
+                if newPage || action == "devtools" { select(state.opened.isEmpty ? state.pages.last?.id ?? "" : state.opened) }
                 if !pages.contains(where: { $0.id == pageID }) { select(pages.last?.id ?? "") }
             } catch {
                 report(Problem.describe(error))

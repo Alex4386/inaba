@@ -88,6 +88,8 @@ type instance struct {
 	cursors map[string]*inabav1.AgentCursor
 	// The dialog each page shows and waits on, by page id.
 	dialogs map[string]*inabav1.PageDialog
+	// tools are the pages that are another's developer tools, by id, with the page each is for.
+	tools map[string]string
 	// followed are the pages whose native prompts are caught.
 	followed map[proto.TargetTargetID]bool
 	// unwatched gives back a taken browser once no one has watched it for a while; restarted by each who leaves.
@@ -514,7 +516,8 @@ func state(in *instance) (*inabav1.BrowserState, error) {
 	res := &inabav1.BrowserState{Control: in.controlNow()}
 	// Chrome lists the newest first.
 	for i := len(pages) - 1; i >= 0; i-- {
-		res.Pages = append(res.Pages, &inabav1.BrowserPage{Id: string(pages[i].TargetID), Url: pages[i].URL, Title: pages[i].Title})
+		id := string(pages[i].TargetID)
+		res.Pages = append(res.Pages, &inabav1.BrowserPage{Id: id, Url: pages[i].URL, Title: pages[i].Title, Devtools: in.toolsOf(id) != ""})
 	}
 	return res, nil
 }
