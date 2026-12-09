@@ -318,7 +318,8 @@ private fun Failure(error: String) {
 private fun BusyButton(text: String, busy: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = enabled && !busy, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(text)
+            // Named by what it stands in for, so the button still says what is under way.
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = text }, strokeWidth = 2.dp) else Text(text)
         }
     }
 }

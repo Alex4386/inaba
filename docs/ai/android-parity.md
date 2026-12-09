@@ -33,7 +33,9 @@ Missed by the first reader:
 - The rest of app Settings (`ui/YokeUI.kt` SettingsScreen, `ui/NotificationScreens.kt`, `thread/Account.kt`) is in: Devices, Channels, Muted, Language, About. Where it differs from the iPhone on purpose, or falls short:
   - How this device gets notifications stays Android's three ways in Settings itself, not a switch on Devices. The FCM way is disabled with the server's reason when the server does not send to the apps.
   - A phone on "From the server" is no device of the server's, so Devices has no row for it and says so.
-  - A new webhook's signing secret shows in a dialog once the sheet has closed, up until Done.
+  - A new webhook's signing secret, and a new API token's, shows in a dialog that a tap beside it does not close but back does, as back closes any dialog on Android; the iPhone's sheet can only be left with Done.
+  - This device removed in Devices stays on FCM in Settings and registers again when the app is next brought to the front; the iPhone's switch goes off.
+  - The events a channel can hear (`thread/Account.kt` ChannelEvents) are a copy of `internal/rules/events.go`, held to it by `AccountTest`, until libinaba's JNI has `inaba_channel_events` (`cmd/libinaba/jni.go`, `Libinaba.kt`).
   - The app's own language row shows from Android 13, where the system has a page for it (`res/xml/locales_config.xml`); below, the app follows the phone's.
   - Third-Party Notices opens the repository's THIRD_PARTY_NOTICES.txt as the iPhone does. That file does not list the Android app's own libraries (Compose, connect-kotlin, OkHttp, protobuf-javalite, Firebase in play): they need adding to it, or a notices page in the app.
   - A muted row with no name shows its id in the list's own type, not monospaced.

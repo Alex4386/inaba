@@ -46,4 +46,24 @@ class AccountTest {
         assertEquals(ChannelEvents.all.toSet(), ChannelEvents.chosen(emptyList()))
         assertEquals(setOf("turn.failed"), ChannelEvents.chosen(listOf("turn.failed")))
     }
+
+    @Test
+    fun aChannelNamingEventsThisBuildDoesNotKnowKeepsThem() {
+        // Every event known here but not one added since: saved untouched, it does not become every event.
+        assertEquals(ChannelEvents.all, ChannelEvents.wire(ChannelEvents.chosen(ChannelEvents.all), ChannelEvents.all))
+        val had = listOf("turn.ended", "one.added.later")
+        assertEquals(had, ChannelEvents.wire(ChannelEvents.chosen(had), had))
+        assertEquals(listOf("turn.ended", "turn.failed", "one.added.later"), ChannelEvents.wire(ChannelEvents.chosen(had) + "turn.failed", had))
+        assertEquals(listOf("one.added.later"), ChannelEvents.wire(setOf("one.added.later"), had))
+        assertEquals(emptyList<String>(), ChannelEvents.wire(ChannelEvents.all.toSet() + "one.added.later", had))
+    }
+
+    @Test
+    fun theChannelEventsAreTheServers() {
+        // The list is libinaba's (rules.ChannelEvents), written again in Kotlin: read from the Go to hold the copy to it.
+        val go = java.io.File("../../../internal/rules/events.go").readText()
+        val named = Regex("""(\w+)\s*=\s*"([^"]+)"""").findAll(go).associate { it.groupValues[1] to it.groupValues[2] }
+        val listed = Regex("""ChannelEvents = \[]string\{([^}]*)}""").find(go)!!.groupValues[1].split(',').map { named.getValue(it.trim()) }
+        assertEquals(listed, ChannelEvents.all)
+    }
 }

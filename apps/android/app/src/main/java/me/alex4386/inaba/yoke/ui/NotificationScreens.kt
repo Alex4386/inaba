@@ -52,11 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
@@ -142,7 +145,7 @@ internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
             attempt({ problem = it }) {
                 inaba.notifications.deleteDevice(Server.DeleteDeviceRequest.newBuilder().setId(d.id).build()).getOrThrow()
                 devices = devices?.filter { it.id != d.id }
-                // Its own: forgotten here too, and registered again when the app next starts (Pusher.removed).
+                // Its own: forgotten here too, and registered again when the app is next opened (Pusher.removed; MainActivity.onStart).
                 if (d.id == own) {
                     app.store.relayDevice = null
                     own = null
@@ -265,7 +268,9 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
     var channels by remember { mutableStateOf<List<Server.NotificationChannel>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Server.NotificationChannel?>(null) }
+    // By id, kept with what is typed in its sheet when the activity is made again.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id -> channels?.find { it.id == id } }
     var removing by remember { mutableStateOf<Server.NotificationChannel?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -347,12 +352,13 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
                 listOfNotNull(events, if (c.automationsOnly) stringResource(R.string.automations_only) else null, delivery).joinToString("\n"),
                 listOf(
                     RowAction(R.string.send_test, Icons.AutoMirrored.Outlined.Send, swipe = true) { test(c, name) },
-                    RowAction(R.string.edit, Icons.Outlined.Edit) { editing = c },
+                    RowAction(R.string.edit, Icons.Outlined.Edit) { editingId = c.id },
                     RowAction(R.string.delete, Icons.Outlined.Delete, danger = true) { removing = c },
                 ),
                 busy = busy == c.id,
                 leading = { Icon(ChannelKind.of(c).icon, null) },
-                trailing = { Switch(c.enabled, { toggle(c, it) }) },
+                // Its own stop for TalkBack, so named by its channel.
+                trailing = { Switch(c.enabled, { toggle(c, it) }, Modifier.semantics { contentDescription = name }) },
                 failure = if (failed && last != null) stringResource(R.string.channel_failed, ago(ThreadLog.ms(last.time)), last.error) else null,
             )
         }
@@ -363,20 +369,21 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
             inaba, editing,
             onDismiss = {
                 adding = false
-                editing = null
+                editingId = null
             },
             onSaved = {
                 adding = false
-                editing = null
+                editingId = null
                 secret = it
                 scope.launch { load() }
             },
         )
     }
     if (secret.isNotEmpty()) {
-        // Not dismissed by a tap beside it: it stays up until Done.
+        // Not dismissed by a tap beside it; back closes it, as it does any dialog.
         AlertDialog(
-            onDismissRequest = {},
+            onDismissRequest = { secret = "" },
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.signing_secret)) },
             text = { SecretShown(stringResource(R.string.signing_secret), secret, stringResource(R.string.signing_secret_detail)) },
             confirmButton = { TextButton(onClick = { secret = "" }) { Text(stringResource(R.string.done)) } },
@@ -402,17 +409,18 @@ internal fun ChannelsScreen(inaba: Inaba, onBack: () -> Unit) {
 @Composable
 private fun ChannelSheet(inaba: Inaba, existing: Server.NotificationChannel?, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    var kind by remember { mutableStateOf(existing?.let(ChannelKind::of) ?: ChannelKind.WEBHOOK) }
-    val fields = remember { mutableStateMapOf<String, String>() }
-    var label by remember { mutableStateOf(existing?.label.orEmpty()) }
-    var events by remember { mutableStateOf(ChannelEvents.chosen(existing?.eventsList.orEmpty())) }
-    var automationsOnly by remember { mutableStateOf(existing?.automationsOnly ?: false) }
+    // What is typed is kept when the activity is made again: turned, or back from the app a token was copied in.
+    var kind by rememberSaveable { mutableStateOf(existing?.let(ChannelKind::of) ?: ChannelKind.WEBHOOK) }
+    var fields by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
+    var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
+    var events by rememberSaveable { mutableStateOf(ChannelEvents.chosen(existing?.eventsList.orEmpty())) }
+    var automationsOnly by rememberSaveable { mutableStateOf(existing?.automationsOnly ?: false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val ready = !busy && events.isNotEmpty() && (existing != null || kind.fields.all { it.optional || fields[it.key].orEmpty().isNotBlank() })
     val save = {
         scope.launch {
-            val req = Server.NotificationChannel.newBuilder().setLabel(label.trim()).addAllEvents(ChannelEvents.wire(events)).setAutomationsOnly(automationsOnly)
+            val req = Server.NotificationChannel.newBuilder().setLabel(label.trim()).addAllEvents(ChannelEvents.wire(events, existing?.eventsList.orEmpty())).setAutomationsOnly(automationsOnly)
             busy = true
             attempt({ error = it }) {
                 if (existing != null) {
@@ -433,13 +441,13 @@ private fun ChannelSheet(inaba: Inaba, existing: Server.NotificationChannel?, on
             val kinds = ChannelKind.entries.map { Pick(it.name, it.title(), it.icon) }
             PickerRow(stringResource(R.string.kind), kind.name, kinds, one, Modifier.padding(top = 16.dp)) {
                 kind = ChannelKind.valueOf(it)
-                fields.clear()
+                fields = emptyMap()
             }
             Footer(stringResource(kind.help))
             Header(stringResource(R.string.where_it_delivers))
             for (f in kind.fields) {
                 OutlinedTextField(
-                    fields[f.key].orEmpty(), { fields[f.key] = it }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
+                    fields[f.key].orEmpty(), { fields = fields + (f.key to it) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true,
                     label = { Text(stringResource(f.label)) },
                     placeholder = if (f.placeholder.isEmpty()) null else ({ Text(f.placeholder) }),
                     visualTransformation = if (f.secure) PasswordVisualTransformation() else VisualTransformation.None,
@@ -475,7 +483,8 @@ private fun ChannelSheet(inaba: Inaba, existing: Server.NotificationChannel?, on
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             Button(onClick = save, enabled = ready) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(if (existing == null) R.string.add else R.string.save))
+                val doing = stringResource(if (existing == null) R.string.add else R.string.save)
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = doing }, strokeWidth = 2.dp) else Text(doing)
             }
         }
     }

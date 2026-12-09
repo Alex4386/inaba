@@ -40,14 +40,22 @@ fun agentLanguageTag(choice: String, appLanguage: String): String = when (choice
 /**
  * The events a notification channel can hear, as the server names them. Mirrors ChannelEvents in InabaKit's
  * Account.swift, which reads the list from libinaba (rules.ChannelEvents in internal/rules/events.go); libinaba's JNI
- * has no routine for it, so the four names are written again here: a change there is a change here.
+ * has no routine for it, so the four names are written again here: a change there is a change here, which AccountTest
+ * holds it to. A list behind the server's still saves a channel as it was (wire's had).
  */
 object ChannelEvents {
     /** In the order they are offered. */
     val all = listOf("turn.ended", "turn.failed", "input.needed", "agent.notified")
 
-    /** What is sent for the events chosen: all of them is none named, which also takes events added later. */
-    fun wire(chosen: Set<String>): List<String> = if (chosen.containsAll(all)) emptyList() else all.filter { it in chosen }
+    /**
+     * What is sent for the events chosen: all of them is none named, which also takes events added later. had is what
+     * the channel named before: left as chosen it is sent as it was, and an event of it this build does not know stays.
+     */
+    fun wire(chosen: Set<String>, had: List<String> = emptyList()): List<String> = when {
+        chosen == chosen(had) -> had
+        chosen.containsAll(all) -> emptyList()
+        else -> all.filter { it in chosen } + had.filter { it !in all && it in chosen }
+    }
 
     /** The events a channel hears, as chosen: none named is all. */
     fun chosen(wire: List<String>): Set<String> = if (wire.isEmpty()) all.toSet() else wire.toSet()

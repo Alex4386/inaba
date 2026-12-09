@@ -72,6 +72,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.connectrpc.getOrThrow
 import inaba.v1.Server
 import kotlin.coroutines.cancellation.CancellationException
@@ -424,7 +425,7 @@ internal fun TokensScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
 
-/** Naming a new token, then its secret, shown this once: it stays up until Done (NewTokenView). */
+/** Naming a new token, then its secret, shown this once: a tap beside it does not close that, though back does, as it does any dialog (NewTokenView). */
 @Composable
 private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -451,7 +452,8 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
         }
     }
     AlertDialog(
-        onDismissRequest = { if (secret.isEmpty()) onDone() },
+        onDismissRequest = onDone,
+        properties = DialogProperties(dismissOnClickOutside = secret.isEmpty()),
         title = { Text(stringResource(R.string.new_token)) },
         text = {
             if (secret.isEmpty()) {

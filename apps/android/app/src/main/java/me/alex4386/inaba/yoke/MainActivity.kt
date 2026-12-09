@@ -8,6 +8,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.notify.Push
+import me.alex4386.inaba.yoke.thread.Link
 import me.alex4386.inaba.yoke.thread.link
 import me.alex4386.inaba.yoke.ui.YokeTheme
 import me.alex4386.inaba.yoke.ui.YokeUI
@@ -18,7 +20,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * An address opened in the app that leads somewhere in it, a notification's thread among them: YokeUI takes it
-     * once signed in, so one that comes while signed out waits here for the sign-in, over the activity being made again.
+     * once signed in, so a code or an invite that comes while signed out waits here for the sign-in, over the activity
+     * being made again.
      */
     val opened = MutableStateFlow<String?>(null)
 
@@ -32,6 +35,20 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("opened", opened.value)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val app = application as YokeApp
+        // This device taken off in Devices gets its notifications back when the app is opened again, as it was told.
+        if (away && app.store.pushMode == PushMode.RELAY && app.store.relayDevice == null) Push.apply(app)
+        away = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Turned, the activity is only made again: the app was not left.
+        if (!isChangingConfigurations) away = true
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -53,7 +70,20 @@ class MainActivity : ComponentActivity() {
             }
             // A web UI address in yoke's scheme: me.alex4386.inaba://hosts/{host}/threads/{thread} from a notification,
             // …://ui/device?code=… and …://ui/invite/{token} as well.
-            else -> uri.toString().takeIf { link(it) != null }?.let { opened.value = it }
+            else -> uri.toString().takeIf {
+                when (link(it)) {
+                    null -> false
+                    // A place in a host names no server: signed out, as a notification left from the last sign-in is
+                    // tapped, it is not kept for whichever server is signed in to next.
+                    is Link.Place -> app.inaba.value != null
+                    else -> true
+                }
+            }?.let { opened.value = it }
         }
+    }
+
+    private companion object {
+        /** Whether the app was left since it was last in front; outlives the activity, which the system may make again meanwhile. */
+        var away = false
     }
 }
