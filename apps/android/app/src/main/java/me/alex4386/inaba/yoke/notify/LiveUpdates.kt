@@ -161,7 +161,9 @@ object LiveUpdates {
             state = state.copy(at = e.getLong(AT))
             if (state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL)) return
         }
-        post(context, hostId, thread.id, title(shown), state, e.getLong(SEQ))
+        // Brought back from its end by a turn after it: the server forgot it as it pushed the end, so it is asked again.
+        val back = !state.ended && e.getString(PHASE).let { it == TurnState.DONE || it == TurnState.FAILED }
+        if (post(context, hostId, thread.id, title(shown), state, e.getLong(SEQ)) && back) follow(context.applicationContext as YokeApp, hostId, thread.id)
     }
 
     private fun title(n: android.app.Notification) = n.extras.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty()
