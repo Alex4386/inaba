@@ -55,6 +55,17 @@ class AutomationsTest {
     }
 
     @Test
+    fun aDailyTimeIsWrittenInTheHostsDigitsWhateverThePhones() {
+        val was = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("fa"))
+        try {
+            assertEquals("09:05", edited(trigger = AutomationTrigger.Daily).schedule.daily.at)
+        } finally {
+            java.util.Locale.setDefault(was)
+        }
+    }
+
+    @Test
     fun theScheduleIsWrittenAsItsChoice() {
         assertFalse(edited().hasSchedule())
         assertEquals(45, edited(trigger = AutomationTrigger.Every).schedule.everyMinutes)

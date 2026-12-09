@@ -119,11 +119,14 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
     var error by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var editing by rememberSaveable(stateSaver = protoSaver { Mcp.McpServer.parseFrom(it) }) { mutableStateOf<Mcp.McpServer?>(null) }
+    // Which server is open in the editor, by id ("" for a new one), not the server: its headers and environment hold
+    // tokens, which saved state would hand to the system to keep.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<Mcp.McpServer?>(null) }
     var adding by remember { mutableStateOf(false) }
     val blank = remember { Mcp.McpServer.newBuilder().setEnabled(true).build() }
+    val editing = editingId?.let { id -> if (id.isEmpty()) blank else servers?.find { it.id == id } }
 
     suspend fun load() {
         attempt({ error = it }) {
@@ -181,7 +184,7 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
             importing = false
             scope.launch { load() }
         } else {
-            editing = null
+            editingId = null
         }
     }
     val edited = editing
@@ -191,7 +194,7 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
             scope.launch { load() }
         }
         edited != null -> McpServerEditor(
-            inaba, hostId, edited, projects, onBack = { editing = null }, save = { save(it) }, signIn = { signIn(it) },
+            inaba, hostId, edited, projects, onBack = { editingId = null }, save = { save(it) }, signIn = { signIn(it) },
             signOut = {
                 attempt({ problem = it }) { api.signOutMcpServer(Mcp.SignOutMcpServerRequest.newBuilder().setId(edited.id).build()).getOrThrow() }
                 load()
@@ -206,7 +209,7 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                     DropdownMenu(adding, { adding = false }) {
                         Item(stringResource(R.string.new_mcp_server), Icons.Filled.Add) {
                             adding = false
-                            editing = blank
+                            editingId = ""
                         }
                         Item(stringResource(R.string.import_from_agents), Icons.Outlined.FileDownload) {
                             adding = false
@@ -247,7 +250,7 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                         item {
                             Unavailable(Icons.Outlined.Dns, stringResource(R.string.no_mcp_servers)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Button(onClick = { editing = blank }) { Text(stringResource(R.string.add_mcp_server)) }
+                                    Button(onClick = { editingId = "" }) { Text(stringResource(R.string.add_mcp_server)) }
                                     OutlinedButton(onClick = { importing = true }) { Text(stringResource(R.string.import_from_agents)) }
                                 }
                             }
@@ -258,7 +261,7 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                             { shapes ->
                                 // Shortcuts only: signing in, and deleting, are in the server's own page.
                                 SwitchedRow(
-                                    m.name, m.enabled, shapes, onEdit = { editing = m }, onDelete = { deleting = m },
+                                    m.name, m.enabled, shapes, onEdit = { editingId = m.id }, onDelete = { deleting = m },
                                     onTurn = { on ->
                                         servers = servers?.map { if (it.id == m.id) it.toBuilder().setEnabled(on).build() else it }
                                         scope.launch { if (!attempt({ problem = it }) { save(m.toBuilder().setEnabled(on).build()) }) load() }
@@ -305,11 +308,12 @@ private fun McpServerEditor(
     var enabled by rememberSaveable { mutableStateOf(server.enabled) }
     var command by rememberSaveable { mutableStateOf(server.command) }
     var args by rememberSaveable { mutableStateOf(server.argsList.joinToString("\n")) }
-    var env by rememberSaveable { mutableStateOf(pairLines(server.envMap, "=")) }
+    // Tokens are typed in these three: kept while the screen is, and not in saved state, which the system keeps on disk.
+    var env by remember { mutableStateOf(pairLines(server.envMap, "=")) }
     var url by rememberSaveable { mutableStateOf(server.url) }
-    var headers by rememberSaveable { mutableStateOf(pairLines(server.headersMap, ": ")) }
+    var headers by remember { mutableStateOf(pairLines(server.headersMap, ": ")) }
     var clientId by rememberSaveable { mutableStateOf(server.oauthClientId) }
-    var clientSecret by rememberSaveable { mutableStateOf("") }
+    var clientSecret by remember { mutableStateOf("") }
     var localSignIn by rememberSaveable { mutableStateOf(server.localSignIn) }
     var scoped by rememberSaveable { mutableStateOf(server.projectIdsList.toSet()) }
     var busy by remember { mutableStateOf(false) }

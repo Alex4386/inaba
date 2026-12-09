@@ -1,5 +1,11 @@
 package me.alex4386.inaba.yoke.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import android.icu.text.CompactDecimalFormat
 import android.icu.text.RelativeDateTimeFormatter
 import android.text.format.DateUtils
@@ -243,7 +249,24 @@ private fun DayChart(
     Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (picked != null) Text(picked, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Canvas(
-            Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = label }
+            Modifier.fillMaxWidth().height(180.dp)
+                // For TalkBack and Switch Access, which cannot drag over it: a day at a time, as a slider is moved, each
+                // read with its total; activating it picks the newest day, or lets go.
+                .semantics {
+                    contentDescription = label
+                    stateDescription = picked ?: "$first – $last"
+                    if (bars.size > 1) {
+                        progressBarRangeInfo = ProgressBarRangeInfo(maxOf(pickedAt, 0).toFloat(), 0f..bars.lastIndex.toFloat(), bars.size - 2)
+                        setProgress { to ->
+                            onPick(to.roundToInt().coerceIn(0, bars.lastIndex))
+                            true
+                        }
+                    }
+                    onClick {
+                        onPick(if (pickedAt < 0 && bars.isNotEmpty()) bars.lastIndex else null)
+                        true
+                    }
+                }
                 // Touching the day already picked lets go of it.
                 .pointerInput(bars, pickedAt) { detectTapGestures { at -> onPick(barAt(at.x, size.width.toFloat(), bars.size).takeIf { it != pickedAt }) } }
                 .pointerInput(bars) { detectHorizontalDragGestures { change, _ -> onPick(barAt(change.position.x, size.width.toFloat(), bars.size)) } },

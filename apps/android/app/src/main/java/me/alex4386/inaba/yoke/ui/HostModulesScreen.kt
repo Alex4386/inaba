@@ -418,9 +418,11 @@ internal fun HostInstructionsScreen(inaba: Inaba, vm: HostWorkspace, to: HostRou
     // Changes the list as it is now, not as a row was drawn, shows it at once and saves it whole: two switches flipped
     // quickly both count. Throws so an editor stays open on a failure.
     val store: suspend ((List<Instruction>) -> List<Instruction>) -> Unit = { change ->
+        // An editor brought back (the phone turned) is up before the list is read: saving from nothing would delete the rest.
+        val had = loaded ?: api.getInstructions(GetInstructionsRequest.getDefaultInstance()).getOrThrow()
         val save = ++saves[0]
-        val next = change(loaded?.hostList.orEmpty())
-        loaded = loaded?.toBuilder()?.clearHost()?.addAllHost(next)?.build()
+        val next = change(had.hostList)
+        loaded = had.toBuilder().clearHost().addAllHost(next).build()
         try {
             val answer = order.withLock { api.saveHostInstructions(SaveHostInstructionsRequest.newBuilder().addAllHost(next).build()).getOrThrow() }
             // A later save has what is newer on screen already; its answer has this one in it.

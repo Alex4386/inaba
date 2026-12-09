@@ -1,5 +1,7 @@
 package me.alex4386.inaba.yoke.ui
 
+import kotlinx.coroutines.CancellationException
+import me.alex4386.inaba.yoke.Problem
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -834,7 +836,11 @@ internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
             kept = null
             return
         }
-        if (!attempt(failed) { kept = inaba.housekeeping(id).getHousekeeping(Host.GetHousekeepingRequest.getDefaultInstance()).getOrThrow() }) kept = null
+        val read = runCatching { inaba.housekeeping(id).getHousekeeping(Host.GetHousekeepingRequest.getDefaultInstance()).getOrThrow() }
+        // Another host picked since: this answer is not about the one shown.
+        if (id != hostId) return
+        kept = read.getOrNull()
+        read.exceptionOrNull()?.let { if (it is CancellationException) throw it else failed(Problem.describe(it)) }
     }
     val load: suspend () -> Unit = {
         attempt(failed) { server = inaba.admin.getServerHousekeeping(Server.GetServerHousekeepingRequest.getDefaultInstance()).getOrThrow() }
@@ -859,10 +865,12 @@ internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
         }
     }
     val cleanHost = { id: String, change: Host.CleanUpRequest.Builder.() -> Unit ->
+        // The host it was asked of, should another be picked before it runs or answers.
+        val asked = hostId
         run(id) {
             attempt(failed) {
-                val r = inaba.housekeeping(hostId).cleanUp(Host.CleanUpRequest.newBuilder().apply(change).build()).getOrThrow()
-                kept = r.housekeeping
+                val r = inaba.housekeeping(asked).cleanUp(Host.CleanUpRequest.newBuilder().apply(change).build()).getOrThrow()
+                if (asked == hostId) kept = r.housekeeping
                 if (r.keptCount > 0) notice = r.keptList.joinToString("\n")
             }
         }
@@ -903,7 +911,7 @@ internal fun HousekeepingScreen(inaba: Inaba, to: AdminRoutes) {
         val k = kept
         item {
             Group(buildList<SheetRow> {
-                add { PickerRow(stringResource(R.string.host), hostId, hosts.map { h -> Pick(h.id, h.name) }, it, enabled = hosts.isNotEmpty()) { picked -> hostId = picked } }
+                add { PickerRow(stringResource(R.string.host), hostId, hosts.map { h -> Pick(h.id, h.name) }, it, enabled = hosts.isNotEmpty() && busy.isEmpty()) { picked -> hostId = picked } }
                 if (k != null) {
                     add { ValueRow(stringResource(R.string.database), it) { Plain(bytes(k.databaseBytes)) } }
                     add { action(R.string.compact_database, "host-compact", it, false, true) { cleanHost("host-compact") { setCompactDatabase(true) } } }

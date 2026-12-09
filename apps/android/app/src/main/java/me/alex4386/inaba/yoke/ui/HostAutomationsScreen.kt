@@ -1,5 +1,8 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ToggleButton
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -40,11 +43,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
@@ -576,12 +576,12 @@ private fun AutomationEditor(
                             add { shapes ->
                                 SegmentedListItem(shapes = shapes) {
                                     val names = weekdays()
-                                    MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                    // Toggle buttons, a picked day in the primary colour, wrapping onto a second line on a
+                                    // narrow phone: seven segmented buttons in one line were each too small to hit, with
+                                    // no room for the tick that says which are on.
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         for (i in 0..6) {
-                                            // No tick: seven of them leave no room for one beside the day.
-                                            SegmentedButton(i in days, { days = if (it) days + i else days - i }, SegmentedButtonDefaults.itemShape(i, 7), icon = {}) {
-                                                Text(names[i], maxLines = 1, style = MaterialTheme.typography.labelSmall)
-                                            }
+                                            ToggleButton(i in days, { days = if (it) days + i else days - i }, Modifier.heightIn(min = 48.dp)) { Text(names[i], maxLines = 1) }
                                         }
                                     }
                                 }

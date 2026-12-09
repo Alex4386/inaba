@@ -179,11 +179,15 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
         if (error != null || host?.online == false) refreshHost()
     }
 
+    /** Changes made to the host from its settings, counted. */
+    private var hostEdits = 0
+
     /** Whether the host was found among every host and not the account's own: an administrator looking at someone else's. */
     private var others = false
 
     /** The host as the server lists it now; why not, when it could not be asked. */
     suspend fun refreshHost(): String? {
+        val edit = hostEdits
         try {
             val own = inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList.find { it.id == hostId }
             // Not among the account's own: someone else's, which an administrator opened from Settings (Go to Workspace).
@@ -195,7 +199,8 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
                 null
             }
             others = own == null && found != null
-            found?.let { host = it }
+            // An answer older than a change made in its settings would put the change back.
+            if (edit == hostEdits) found?.let { host = it }
             return null
         } catch (e: CancellationException) {
             throw e
@@ -206,6 +211,7 @@ class HostWorkspace(private val inaba: Inaba, val hostId: String, private val cl
 
     /** The host as its settings just changed it. The answer is the host as anyone sees it; the account's own place on it stays (HostAboutView.update). */
     fun hostChanged(updated: Server.Host) {
+        hostEdits++
         host = host?.toBuilder()?.setName(updated.name)?.setIcon(updated.icon)?.setImage(updated.image)?.setOwnerTakesSeats(updated.ownerTakesSeats)?.build()
     }
 

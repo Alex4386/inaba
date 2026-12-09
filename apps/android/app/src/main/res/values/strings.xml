@@ -1173,4 +1173,5 @@
     <string name="things_kept">Some Things Were Kept</string>
     <string name="search">Search</string>
     <string name="off">Off</string>
+    <string name="host_gone">This host is no longer on the server.</string>
 </resources>

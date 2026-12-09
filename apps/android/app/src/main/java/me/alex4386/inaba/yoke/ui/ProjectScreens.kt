@@ -648,9 +648,11 @@ private fun InstructionsPage(inaba: Inaba, hostId: String, projectId: String, on
     // Changes what the project has as it is now, not as the row was drawn, shows it at once and saves its whole: two
     // switches flipped quickly both count, as on the tools page. Throws so an editor stays open on a failure.
     val store: suspend (ProjectInstructions.Builder.() -> Unit) -> Unit = { change ->
+        // An editor brought back (the phone turned) is up before the list is read: saving from nothing would delete the rest.
+        val had = loaded ?: api.getInstructions(GetInstructionsRequest.getDefaultInstance()).getOrThrow()
         val save = ++saves[0]
-        val next = (loaded?.projectsMap?.get(projectId) ?: ProjectInstructions.getDefaultInstance()).toBuilder().apply(change).build()
-        loaded = loaded?.toBuilder()?.putProjects(projectId, next)?.build()
+        val next = (had.projectsMap[projectId] ?: ProjectInstructions.getDefaultInstance()).toBuilder().apply(change).build()
+        loaded = had.toBuilder().putProjects(projectId, next).build()
         try {
             val answer = order.withLock {
                 api.saveProjectInstructions(SaveProjectInstructionsRequest.newBuilder().setProjectId(projectId).setInstructions(next).build()).getOrThrow()

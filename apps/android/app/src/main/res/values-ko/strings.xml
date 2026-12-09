@@ -1158,4 +1158,5 @@
     <string name="things_kept">일부 항목은 유지됨</string>
     <string name="search">검색</string>
     <string name="off">끔</string>
+    <string name="host_gone">이 호스트는 더 이상 서버에 없습니다.</string>
 </resources>

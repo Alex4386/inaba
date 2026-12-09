@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import me.alex4386.inaba.yoke.YokeApp
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
@@ -497,9 +498,10 @@ private enum class UpdateAsk { GH, UPGRADE, RESTART }
 
 /**
  * Updating the host's inaba from a channel, checked first, how often the host checks by itself, and restarting it
- * (HostUpdateSection). What it starts runs on in the host's scope: an update is not dropped by leaving the page.
+ * (HostUpdateSection). What it starts runs on in the app's scope, and it is kept with it (updates): an update is not
+ * dropped, nor how it went left unsaid, by turning the phone or leaving the page.
  */
-private class HostUpdate(private val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope, current: String) {
+private class HostUpdate(val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope, current: String) {
     /** The channel to check and update from: the one the running build came from, when it is one of these. */
     var channel by mutableStateOf(if (current in CHANNELS.map { it.first }) current else "release")
         private set
@@ -583,9 +585,16 @@ private class HostUpdate(private val inaba: Inaba, private val hostId: String, p
     }
 }
 
+/** Each host's Software Update, by its id, for as long as the app runs. Read and written on the main thread alone. */
+private val updates = HashMap<String, HostUpdate>()
+
 @Composable
 private fun rememberHostUpdate(inaba: Inaba, vm: HostWorkspace, current: String): HostUpdate {
-    val update = remember(vm) { HostUpdate(inaba, vm.hostId, vm.viewModelScope, current) }
+    val app = LocalContext.current.applicationContext as YokeApp
+    // Under another sign-in the host is another's: begun again.
+    val update = remember(inaba, vm.hostId) {
+        updates[vm.hostId]?.takeIf { it.inaba === inaba } ?: HostUpdate(inaba, vm.hostId, app.scope, current).also { updates[vm.hostId] = it }
+    }
     LaunchedEffect(update) { update.load() }
     return update
 }

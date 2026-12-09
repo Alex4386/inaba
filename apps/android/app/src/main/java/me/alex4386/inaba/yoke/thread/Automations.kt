@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.thread
 
+import java.util.Locale
 import com.google.protobuf.Timestamp
 import inaba.v1.AutomationOuterClass.Automation
 import inaba.v1.AutomationOuterClass.Daily
@@ -65,7 +66,7 @@ fun editedAutomation(
         AutomationTrigger.Hand -> b.clearSchedule()
         AutomationTrigger.Every -> b.setSchedule(Schedule.newBuilder().setEveryMinutes(every))
         AutomationTrigger.Daily -> b.setSchedule(
-            Schedule.newBuilder().setDaily(Daily.newBuilder().setAt("%02d:%02d".format(hour, minute)).addAllWeekdays(days.sorted())),
+            Schedule.newBuilder().setDaily(Daily.newBuilder().setAt("%02d:%02d".format(Locale.ROOT, hour, minute)).addAllWeekdays(days.sorted())),
         )
         AutomationTrigger.Once -> b.setSchedule(
             Schedule.newBuilder().setOnceAt(Timestamp.newBuilder().setSeconds(Math.floorDiv(onceMs, 1000L)).setNanos((Math.floorMod(onceMs, 1000L) * 1_000_000).toInt())),

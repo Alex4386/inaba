@@ -139,11 +139,18 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
     var removing by remember { mutableStateOf<Server.HostMember?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val failed = { why: String -> problem = why }
+    val gone = stringResource(R.string.host_gone)
+    // Changes made to the host here, counted.
+    val edits = remember { intArrayOf(0) }
     val loadHost: suspend () -> Unit = {
+        val edit = edits[0]
         attempt({ error = it }) {
             // The server has no call for one host: it is found among them all, as the list that led here read it.
-            inaba.hosts.listHosts(EVERY_HOST).getOrThrow().hostsList.find { it.id == hostId }?.let { host = it }
-            error = null
+            val found = inaba.hosts.listHosts(EVERY_HOST).getOrThrow().hostsList.find { it.id == hostId }
+            // An answer older than a change made here would put the switch back.
+            if (found != null && edit == edits[0]) host = found
+            // Removed since the list that led here was read: said, where the page would wait for it forever.
+            error = if (found == null) gone else null
         }
     }
     val loadMembers: suspend () -> Unit = {
@@ -241,6 +248,7 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
                                 attempt(failed) {
                                     val changed = inaba.hosts.updateHost(Server.UpdateHostRequest.newBuilder().setId(hostId).setRestricted(on).build()).getOrThrow()
                                     // The answer is the host as anyone sees it; the rest of it stays as an administrator read it.
+                                    edits[0]++
                                     host = host?.toBuilder()?.setRestricted(changed.restricted)?.build()
                                 }
                             }
