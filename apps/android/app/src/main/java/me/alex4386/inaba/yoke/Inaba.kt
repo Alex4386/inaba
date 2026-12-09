@@ -1,7 +1,12 @@
 package me.alex4386.inaba.yoke
 
 import android.os.Build
+import com.connectrpc.Code
+import com.connectrpc.Interceptor
 import com.connectrpc.ProtocolClientConfig
+import com.connectrpc.StreamFunction
+import com.connectrpc.StreamResult
+import com.connectrpc.UnaryFunction
 import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
@@ -34,7 +39,11 @@ import okhttp3.Request
  * The server's API, as the web UI and yoke reach it: the server's services at its address, a host's at
  * /hosts/{id}. Signed in by an API token sent as a Bearer token.
  */
-class Inaba(val server: String, token: String?) {
+class Inaba(
+    val server: String, token: String?,
+    /** Told each time the server refuses the token, from any call, unary or streamed: the token may be gone (Inaba.onUnauthenticated in Inaba.swift). */
+    onUnauthenticated: (() -> Unit)? = null,
+) {
     private val http = OkHttpClient.Builder()
         .apply { if (token != null) addInterceptor { it.proceed(it.request().newBuilder().header("Authorization", "Bearer $token").build()) } }
         .build()
@@ -44,7 +53,26 @@ class Inaba(val server: String, token: String?) {
 
     private fun client(base: String) = ProtocolClient(
         ConnectOkHttpClient(http, streams),
-        ProtocolClientConfig(host = base, serializationStrategy = GoogleJavaLiteProtobufStrategy()),
+        ProtocolClientConfig(host = base, serializationStrategy = GoogleJavaLiteProtobufStrategy(), interceptors = refused),
+    )
+
+    private val refused: List<(ProtocolClientConfig) -> Interceptor> = listOfNotNull(
+        onUnauthenticated?.let { tell ->
+            {
+                object : Interceptor {
+                    override fun unaryFunction() = UnaryFunction(responseFunction = { r ->
+                        // 401 is how Connect carries it over HTTP, should the answer reach here before it is read into an error.
+                        if (r.cause?.code == Code.UNAUTHENTICATED || r.status == 401) tell()
+                        r
+                    })
+
+                    override fun streamFunction() = StreamFunction(streamResultFunction = { r ->
+                        if ((r as? StreamResult.Complete)?.cause?.code == Code.UNAUTHENTICATED) tell()
+                        r
+                    })
+                }
+            }
+        },
     )
 
     private val root by lazy { client(server) }

@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import java.io.IOException
+import java.net.UnknownServiceException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 
@@ -18,6 +19,7 @@ object Problem {
         OFFLINE(R.string.problem_offline),
         UNTRUSTED(R.string.problem_untrusted),
         UNREACHABLE(R.string.problem_unreachable),
+        NEEDS_HTTPS(R.string.problem_needs_https),
         SIGNED_OUT(R.string.problem_signed_out),
     }
 
@@ -29,6 +31,8 @@ object Problem {
         // The network's failure under a Connect error, as urlError in the Swift finds URLSession's.
         val under = generateSequence((e as? ConnectException)?.exception ?: e) { it.cause }.take(8).firstOrNull { it is IOException }
         if (under is SSLHandshakeException || under is SSLPeerUnverifiedException) return Kind.UNTRUSTED
+        // The app's network security policy has no plain http, on any network; OkHttp refuses it before connecting.
+        if (under is UnknownServiceException) return Kind.NEEDS_HTTPS
         if (under != null) return if (online) Kind.UNREACHABLE else Kind.OFFLINE
         return when ((e as? ConnectException)?.code) {
             Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED -> Kind.UNREACHABLE

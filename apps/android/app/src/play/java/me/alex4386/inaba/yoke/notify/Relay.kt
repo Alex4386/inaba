@@ -84,9 +84,9 @@ object Relay {
     }
 
     /** Off the server, so it sends this device nothing more. */
-    suspend fun leave(app: YokeApp) {
+    suspend fun leave(app: YokeApp, inaba: Inaba? = app.inaba.value) {
         val id = app.store.relayDevice ?: return
-        app.inaba.value?.notifications?.deleteDevice(Server.DeleteDeviceRequest.newBuilder().setId(id).build())
+        inaba?.notifications?.deleteDevice(Server.DeleteDeviceRequest.newBuilder().setId(id).build())
         app.store.relayDevice = null
     }
 }

@@ -147,7 +147,7 @@ private fun LazyListScope.gap() = item { Spacer(Modifier.height(16.dp)) }
 /** A row that does something when tapped: opens a page (more), or acts at once. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ActionRow(label: String, icon: ImageVector?, shapes: ListItemShapes, danger: Boolean = false, more: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ActionRow(label: String, icon: ImageVector?, shapes: ListItemShapes, danger: Boolean = false, more: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val color = if (danger && enabled) MaterialTheme.colorScheme.error else Color.Unspecified
     SegmentedListItem(
         onClick = onClick,
@@ -161,7 +161,7 @@ private fun ActionRow(label: String, icon: ImageVector?, shapes: ListItemShapes,
 /** In place of what could not be read yet: that it is on its way, or why it did not come and a way to ask again (loading in Shared.swift). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BoxScope.Unread(error: String?, retry: () -> Unit) {
+internal fun BoxScope.Unread(error: String?, retry: () -> Unit) {
     if (error == null) {
         LoadingIndicator(Modifier.align(Alignment.Center))
     } else {
@@ -170,7 +170,7 @@ private fun BoxScope.Unread(error: String?, retry: () -> Unit) {
 }
 
 @Composable
-private fun ProblemDialog(title: String, text: String, onDismiss: () -> Unit) {
+internal fun ProblemDialog(title: String, text: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -312,7 +312,7 @@ private const val MAX_ICON = 256 shl 10
  * A picked picture, made a square PNG of side pixels, filled from its middle, as the data: URL the host keeps
  * (Picture.dataURL in HostSettingsSupport.swift); null when it is no picture.
  */
-private fun pictureDataURL(context: Context, uri: Uri, side: Int = 128): String? = runCatching {
+internal fun pictureDataURL(context: Context, uri: Uri, side: Int = 128): String? = runCatching {
     val picked = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
             // Drawn onto a canvas, which takes no hardware bitmap; and a photo is not held whole to make an icon of it.

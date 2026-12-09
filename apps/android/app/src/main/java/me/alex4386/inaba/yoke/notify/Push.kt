@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.YokeApp
 
@@ -36,10 +37,10 @@ object Push {
         apply(app)
     }
 
-    /** Signing out: off the server, and the connection closed. */
-    suspend fun leave(app: YokeApp) {
-        Relay.leave(app)
+    /** Signing out: the connection closed, and off the server through the sign-in that ended, as far as it still works. */
+    suspend fun leave(app: YokeApp, inaba: Inaba?) {
         WatchService.stop(app)
+        Relay.leave(app, inaba)
     }
 
     /** Whether the system may close the app's connection in the background to save battery. */

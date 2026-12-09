@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Laptop
 import androidx.compose.material.icons.outlined.LaptopMac
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
@@ -169,7 +170,7 @@ internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings
         stringResource(R.string.hosts),
         actions = {
             IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, stringResource(R.string.add_host)) }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.AccountCircle, stringResource(R.string.settings)) }
         },
     ) { padding ->
         PullToRefreshBox(

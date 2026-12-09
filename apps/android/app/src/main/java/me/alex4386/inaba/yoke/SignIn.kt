@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.webkit.WebViewCompat
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
+import com.connectrpc.ResponseMessage
 import com.connectrpc.getOrThrow
 import inaba.v1.Server
 import java.security.MessageDigest
@@ -34,6 +35,25 @@ object SignIn {
         app.store.pendingServer = server
         val challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("$server/ui/?app=$challenge"))
+    }
+
+    /**
+     * Why the app cannot sign in to the server yet, before its sign-in page opens; null when it can (Session.whyNot).
+     * Neither GetConfig nor its version says whether the server signs apps in, so it is asked: one from before
+     * ExchangeAppCode answers unimplemented, a newer one turns the empty code down (Inaba.signsInApps).
+     */
+    suspend fun whyNot(app: YokeApp, server: String): String? {
+        val auth = Inaba(server, null).auth
+        val config = try {
+            auth.getConfig(Server.GetConfigRequest.getDefaultInstance()).getOrThrow()
+        } catch (e: ConnectException) {
+            // Plain http is the one failure with a way out of its own; the rest is a server not there to answer.
+            return app.getString(if (Problem.kind(e, online = true) == Problem.Kind.NEEDS_HTTPS) R.string.problem_needs_https else R.string.sign_in_cant_reach)
+        }
+        val asked = auth.exchangeAppCode(Server.ExchangeAppCodeRequest.getDefaultInstance())
+        if ((asked as? ResponseMessage.Failure)?.cause?.code == Code.UNIMPLEMENTED) return app.getString(R.string.sign_in_server_too_old)
+        if (config.needsOnboarding) return app.getString(R.string.sign_in_no_account)
+        return null
     }
 
     /** The browser's last address, signed in; throws what went wrong. */
@@ -94,7 +114,7 @@ class DeviceSignIn(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                state.value = State.Failed(e.message ?: e.toString())
+                state.value = State.Failed(Problem.describe(e))
                 return@launch
             }
             store.deviceLogin = server to code.toByteArray()
@@ -119,12 +139,16 @@ class DeviceSignIn(application: Application) : AndroidViewModel(application) {
                     val got = auth.pollAppLogin(Server.PollHostLoginRequest.newBuilder().setDeviceCode(code.deviceCode).build()).getOrThrow()
                     if (got.secret.isNotEmpty()) {
                         store.deviceLogin = null
-                        this@DeviceSignIn.server.value = null
                         getApplication<YokeApp>().signedIn(server, got.secret, got.token.id)
+                        this@DeviceSignIn.server.value = null
                         return@launch
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: IllegalStateException) {
+                    // The token came and could not be kept: said, not asked for again with a code now spent.
+                    state.value = State.Failed(e.message ?: e.toString())
+                    return@launch
                 } catch (e: Exception) {
                     when ((e as? ConnectException)?.code) {
                         Code.PERMISSION_DENIED -> { store.deviceLogin = null; state.value = State.Denied; return@launch }

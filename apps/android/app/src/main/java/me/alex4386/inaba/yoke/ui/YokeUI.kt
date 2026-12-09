@@ -31,6 +31,29 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.NoAccounts
+import androidx.compose.material.icons.outlined.Password
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.Image
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.net.toUri
+import me.alex4386.inaba.yoke.thread.serverName
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
@@ -114,6 +137,8 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         SignInScreen(app, activity)
         return
     }
+    // Who it is, asked again each time the app comes to the front: a name, a picture, or a sign-in that ended meanwhile.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { app.scope.launch { app.refreshUser() } }
     val nav = rememberNavController()
     // One per window, as iOS keeps one per scene: the driver seat is this window's.
     val clientId = rememberSaveable { UUID.randomUUID().toString() }
@@ -194,14 +219,25 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("hostterminal/{host}/{terminal}") { _, vm, to, entry ->
             HostTerminalScreen(app.store, vm.terminals, entry.arguments?.getString("terminal") ?: return@host, to::back)
         }
-        composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
+        composable("settings") { SettingsScreen(app, signedIn, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("settings/$it") }) }
+        composable("settings/profile") { ProfileScreen(app, signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/sessions") { SessionsScreen(signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/tokens") { TokensScreen(app, signedIn, onBack = { nav.popBackStack() }) }
     }
     BatteryPrompt(app)
 }
 
+private const val SET_UP = "https://github.com/Alex4386/inaba#try-it"
+private const val PRIVACY = "https://github.com/Alex4386/inaba/blob/main/docs/YOKE-PRIVACY.md"
+
+/**
+ * The sign-in: the server, then its own sign-in page in the browser, which offers whatever the server does and hands
+ * the app back a code; or, on Android alone, a code to approve on another device (SignInView.swift).
+ */
 @Composable
 private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val device: DeviceSignIn = viewModel()
     val deviceServer by device.server.collectAsState()
     deviceServer?.let {
@@ -210,52 +246,101 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     }
     var typed by rememberSaveable { mutableStateOf(app.store.pendingServer ?: "") }
     var problem by remember { mutableStateOf<String?>(null) }
+    // Which of the two ways is checking the server, or null.
+    var busy by remember { mutableStateOf<Boolean?>(null) }
     val finishing by activity.signInProblem.collectAsState()
+    val reason by app.signedOutReason.collectAsState()
     val tooOld = remember { webViewTooOld(context) }
+    // The launcher's icon as the home screen draws it: adaptive, so not a resource a painter reads.
+    val icon = remember { runCatching { context.packageManager.getApplicationIcon(context.packageName).toBitmap(192, 192).asImageBitmap() }.getOrNull() }
     val badServer = stringResource(R.string.sign_in_bad_server)
-    val go = { inBrowser: Boolean ->
+    val browse = { url: String -> runCatching { CustomTabsIntent.Builder().build().launchUrl(context, url.toUri()) }; Unit }
+    val go = go@{ inBrowser: Boolean ->
+        if (typed.isBlank() || busy != null) return@go
+        activity.signInProblem.value = null
         val server = runCatching { Libinaba.serverURL(typed) }.getOrNull()
         if (server == null) {
             problem = badServer
-        } else {
-            problem = null
-            if (inBrowser) SignIn.begin(context, app, server) else device.start(server)
+            return@go
         }
-    }
-    Scaffold { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
-            Text(stringResource(if (tooOld) R.string.sign_in_browser_too_old else R.string.sign_in_explain), style = MaterialTheme.typography.bodyLarge)
-            OutlinedTextField(
-                value = typed,
-                onValueChange = { typed = it },
-                label = { Text(stringResource(R.string.server)) },
-                placeholder = { Text("inaba.example.com") },
-                singleLine = true,
-                isError = problem != null,
-                supportingText = (problem ?: finishing)?.let { { Text(it) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onGo = { go(!tooOld) }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (tooOld) {
-                Button(onClick = { go(false) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.sign_in_other_device))
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { go(true) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.sign_in))
-                    }
-                    OutlinedButton(onClick = { go(false) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.sign_in_other_device))
-                    }
-                }
+        problem = null
+        busy = inBrowser
+        scope.launch {
+            try {
+                val why = SignIn.whyNot(app, server)
+                if (why != null) problem = why else if (inBrowser) SignIn.begin(context, app, server) else device.start(server)
+            } finally {
+                busy = null
             }
         }
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (typed.isEmpty()) runCatching { focus.requestFocus() } }
+    val error = problem ?: finishing
+    // Felt as well as read, as the iPhone's error feedback.
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(error) { if (error != null) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
+    Scaffold { padding ->
+        // Centred, and scrolling when the keyboard leaves it no room.
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            ) {
+                // What yoke is, for someone who has just installed it: it needs a server, and where to get one.
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    icon?.let { Image(it, null, Modifier.size(80.dp)) }
+                    Text(stringResource(R.string.sign_in_connects), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                    TextButton(onClick = { browse(SET_UP) }) { Text(stringResource(R.string.sign_in_set_up), textAlign = TextAlign.Center) }
+                }
+                reason?.let { Notice(Icons.Outlined.NoAccounts, it, MaterialTheme.colorScheme.onSurface) }
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    label = { Text(stringResource(R.string.server)) },
+                    placeholder = { Text("inaba.example.com") },
+                    singleLine = true,
+                    isError = problem != null,
+                    supportingText = { Text(stringResource(R.string.sign_in_address_detail)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                    keyboardActions = KeyboardActions(onGo = { go(!tooOld) }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+                Text(
+                    stringResource(if (tooOld) R.string.sign_in_browser_too_old else R.string.sign_in_token_detail),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                error?.let { Notice(Icons.Filled.Warning, it, MaterialTheme.colorScheme.error) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val signingIn = stringResource(R.string.signing_in)
+                    val wait = @Composable { CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = signingIn }, strokeWidth = 2.dp) }
+                    if (!tooOld) {
+                        Button(onClick = { go(true) }, enabled = typed.isNotBlank() && busy == null, modifier = Modifier.fillMaxWidth()) {
+                            if (busy == true) wait() else Text(stringResource(R.string.sign_in))
+                        }
+                    }
+                    val other = @Composable { if (busy == false) wait() else Text(stringResource(R.string.sign_in_other_device)) }
+                    if (tooOld) {
+                        Button(onClick = { go(false) }, enabled = typed.isNotBlank() && busy == null, modifier = Modifier.fillMaxWidth()) { other() }
+                    } else {
+                        OutlinedButton(onClick = { go(false) }, enabled = typed.isNotBlank() && busy == null, modifier = Modifier.fillMaxWidth()) { other() }
+                    }
+                }
+                TextButton(onClick = { browse(PRIVACY) }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.privacy_policy)) }
+            }
+        }
+    }
+}
+
+/** A line of the sign-in that came by itself, why the app signed out or what went wrong: with its mark, and said aloud as it appears. */
+@Composable
+private fun Notice(icon: ImageVector, text: String, color: Color) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color)
+        Text(text, color = color, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -342,8 +427,10 @@ internal fun Screen(
 }
 
 @Composable
-private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
+private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
+    val user by app.user.collectAsState()
+    LaunchedEffect(Unit) { app.refreshUser() }
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(app.store.pushMode) }
     val problem by Push.problem.collectAsState()
@@ -392,6 +479,33 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
+            // The account first, as the system's Settings opens on its own. Before the server has said who it is, the
+            // server and the way out alone.
+            val u = user
+            if (u != null) item { ProfileRow(inaba, u, ListItemDefaults.segmentedShapes(0, 2)) { onOpen("profile") } }
+            item {
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(if (u != null) 1 else 0, 2),
+                    supportingContent = { Text(serverName(inaba.server)) },
+                ) { Text(stringResource(R.string.server)) }
+            }
+            if (u == null) {
+                item { SignOutRow(app, ListItemDefaults.segmentedShapes(1, 2)) }
+            } else {
+                item { Header(stringResource(R.string.security)) }
+                item {
+                    // How the account signs in is changed on the server's website, not here: the arrow says it leaves the app.
+                    SegmentedListItem(
+                        onClick = { runCatching { CustomTabsIntent.Builder().build().launchUrl(context, "${inaba.server}/ui/".toUri()) } },
+                        shapes = ListItemDefaults.segmentedShapes(0, 3),
+                        leadingContent = { Icon(Icons.Outlined.Password, null) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                    ) { Text(stringResource(R.string.password_and_sign_in)) }
+                }
+                item { EntryRow(stringResource(R.string.signed_in_browsers), Icons.Outlined.Devices, ListItemDefaults.segmentedShapes(1, 3)) { onOpen("sessions") } }
+                item { EntryRow(stringResource(R.string.api_tokens), Icons.Outlined.Key, ListItemDefaults.segmentedShapes(2, 3)) { onOpen("tokens") } }
+                item { Footer(stringResource(if (u.oidc) R.string.security_oidc_detail else R.string.security_password_detail)) }
+            }
             item { Header(stringResource(R.string.notifications)) }
             itemsIndexed(modes) { i, (m, title, detail) ->
                 SegmentedListItem(
@@ -434,19 +548,6 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
                     leadingContent = { Icon(Icons.Outlined.Terminal, null) },
                     supportingContent = { Text(stringResource(themes.first { it.first == terminalTheme }.second)) },
                 ) { Text(stringResource(R.string.terminal_theme)) }
-            }
-            item { Header(stringResource(R.string.account)) }
-            item {
-                SegmentedListItem(
-                    shapes = ListItemDefaults.segmentedShapes(0, 2),
-                    supportingContent = { Text(app.store.server ?: "") },
-                ) { Text(stringResource(R.string.server)) }
-            }
-            item {
-                SegmentedListItem(
-                    onClick = { scope.launch { app.signOut() } },
-                    shapes = ListItemDefaults.segmentedShapes(1, 2),
-                ) { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) }
             }
         }
     }

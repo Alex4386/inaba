@@ -18,6 +18,8 @@ class ProblemTest {
         // A certificate is not trusted with or without a network.
         assertEquals(Problem.Kind.UNTRUSTED, Problem.kind(ConnectException(Code.UNAVAILABLE, exception = SSLHandshakeException("bad")), online = false))
         assertEquals(Problem.Kind.UNREACHABLE, Problem.kind(ConnectException(Code.DEADLINE_EXCEEDED), online = true))
+        // Plain http, which the app's network policy refuses.
+        assertEquals(Problem.Kind.NEEDS_HTTPS, Problem.kind(ConnectException(Code.UNAVAILABLE, exception = java.net.UnknownServiceException("CLEARTEXT communication to x not permitted")), online = true))
         assertEquals(Problem.Kind.SIGNED_OUT, Problem.kind(ConnectException(Code.UNAUTHENTICATED, message = "invalid token"), online = true))
     }
 

@@ -2,8 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Inaba Yoke</string>
     <string name="sign_in">Sign In</string>
-    <string name="sign_in_explain">Sign in to your inaba server. Its sign-in page opens in the browser.</string>
-    <string name="sign_in_bad_server">Enter the server’s address, such as inaba.example.com.</string>
+    <string name="sign_in_bad_server">That is not a server address. It is the one inaba opens at in the browser.</string>
     <string name="sign_in_no_code">The sign-in didn’t finish. Try again.</string>
     <string name="sign_in_other_device">Sign In on Another Device</string>
     <string name="sign_in_browser_too_old">This phone’s browser is too old for the server’s sign-in page, so you sign in on another device.</string>
@@ -122,7 +121,6 @@
     <string name="battery_prompt">This phone may close Yoke in the background to save battery, and then notifications stop. Let Yoke run in the background.</string>
     <string name="allow">Allow</string>
     <string name="not_now">Not Now</string>
-    <string name="account">Account</string>
     <string name="sign_out">Sign Out</string>
     <string name="channel_attention">Needs you</string>
     <string name="channel_updates">Updates</string>
@@ -674,4 +672,49 @@
     <string name="page_asks_passkey">The page asks for a passkey, which this browser can’t show. Cancel it to let the page go on.</string>
     <string name="page_picture">The page, to click and type into</string>
     <string name="typing_into_page">Typing into the page</string>
+    <string name="sign_in_connects">Inaba Yoke connects to an inaba server you run yourself.</string>
+    <string name="sign_in_set_up">Don’t have a server? Set one up</string>
+    <string name="sign_in_address_detail">The address inaba opens at in the browser.</string>
+    <string name="sign_in_token_detail">Your server’s sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="signing_in">Signing In</string>
+    <string name="sign_in_cant_reach">Can’t reach that server.</string>
+    <string name="sign_in_server_too_old">This server is too old for Inaba Yoke. Update it first.</string>
+    <string name="sign_in_no_account">This server has no account yet. Open the setup link in its log to create the first one.</string>
+    <string name="sign_in_not_kept">The sign-in could not be saved on this device. Try again.</string>
+    <string name="sign_in_ended">Your sign-in to %1$s ended. Sign in again.</string>
+    <string name="problem_needs_https">This server needs HTTPS.</string>
+    <string name="admin">Admin</string>
+    <string name="profile">Profile</string>
+    <string name="security">Security</string>
+    <string name="password_and_sign_in">Password and Sign-In</string>
+    <string name="signed_in_browsers">Signed-In Browsers</string>
+    <string name="api_tokens">API Tokens</string>
+    <string name="security_oidc_detail">This account signs in through your identity provider, which keeps its password and second step.</string>
+    <string name="security_password_detail">Change the password, two-step sign-in and passkeys on the server’s website, under Settings &gt; Profile.</string>
+    <string name="change_photo">Change Photo</string>
+    <string name="remove_photo">Remove Photo</string>
+    <string name="photo_detail">Shown to everyone signed in to this server, beside where you are working.</string>
+    <string name="photo_unreadable">That photo could not be read.</string>
+    <string name="display_name">Display Name</string>
+    <string name="display_name_detail">What others see; your sign-in name when empty.</string>
+    <string name="stealth_mode">Stealth Mode</string>
+    <string name="stealth_mode_detail">Others don’t see you in threads, projects or the sidebar, and you never take control of a thread by yourself. For administrators.</string>
+    <string name="sign_out_detail">Signing out revokes this device’s API token.</string>
+    <string name="signed_in_at">Signed in %1$s</string>
+    <string name="browsers_detail">Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.</string>
+    <string name="no_browsers">No Browsers</string>
+    <string name="no_browsers_detail">This account is not signed in to the web UI anywhere.</string>
+    <string name="this_device">This Device</string>
+    <string name="created_at">Created %1$s</string>
+    <string name="revoke">Revoke</string>
+    <string name="copy_name">Copy Name</string>
+    <string name="tokens_detail">Scripts send a token as an Authorization: Bearer header to act as you.</string>
+    <string name="no_api_tokens">No API Tokens</string>
+    <string name="new_token">New Token</string>
+    <string name="revoke_token">Revoke Token</string>
+    <string name="revoke_own_token_detail">Inaba Yoke signs in with this token. Revoking it signs this device out.</string>
+    <string name="revoke_token_detail">Scripts using it will be refused.</string>
+    <string name="secret">Secret</string>
+    <string name="secret_detail">Copy it now; it is not shown again.</string>
 </resources>

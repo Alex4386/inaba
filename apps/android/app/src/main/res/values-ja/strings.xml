@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sign_in">サインイン</string>
-    <string name="sign_in_explain">inabaサーバにサインインします。サーバのサインインページがブラウザで開きます。</string>
-    <string name="sign_in_bad_server">inaba.example.comのようにサーバのアドレスを入力してください。</string>
+    <string name="sign_in_bad_server">サーバのアドレスではありません。ブラウザでinabaを開くアドレスです。</string>
     <string name="sign_in_no_code">サインインを完了できませんでした。もう一度お試しください。</string>
     <string name="sign_in_other_device">別のデバイスでサインイン</string>
     <string name="sign_in_browser_too_old">このスマートフォンのブラウザはサーバのサインインページを開くには古すぎるため、別のデバイスでサインインします。</string>
@@ -121,7 +120,6 @@
     <string name="battery_prompt">バッテリーを節約するため、スマートフォンがバックグラウンドでYokeを終了することがあり、通知が届かなくなります。Yokeのバックグラウンド実行を許可してください。</string>
     <string name="allow">許可</string>
     <string name="not_now">今はしない</string>
-    <string name="account">アカウント</string>
     <string name="sign_out">サインアウト</string>
     <string name="channel_attention">確認が必要</string>
     <string name="channel_updates">アップデート</string>
@@ -661,4 +659,49 @@
     <string name="page_asks_passkey">ページがパスキーを求めていますが、このブラウザでは表示できません。キャンセルするとページが先に進みます。</string>
     <string name="page_picture">ページ（クリックや入力ができます）</string>
     <string name="typing_into_page">ページに入力中</string>
+    <string name="sign_in_connects">Inaba Yoke は、自分で運用する inaba サーバに接続します。</string>
+    <string name="sign_in_set_up">サーバをお持ちでない場合は、こちらからセットアップ</string>
+    <string name="sign_in_address_detail">ブラウザでinabaを開くアドレスです。</string>
+    <string name="sign_in_token_detail">サーバのサインインページが開きます。Inaba Yokeはパスワードではなく、このデバイス用のAPIトークンを保持します。トークンはWeb UIの「APIトークン」に表示され、そこで取り消せます。</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
+    <string name="signing_in">サインイン中</string>
+    <string name="sign_in_cant_reach">そのサーバに接続できません。</string>
+    <string name="sign_in_server_too_old">このサーバは古いため Inaba Yoke では使えません。先にサーバをアップデートしてください。</string>
+    <string name="sign_in_no_account">このサーバにはまだアカウントがありません。サーバのログにあるセットアップリンクを開いて、最初のアカウントを作成してください。</string>
+    <string name="sign_in_not_kept">サインイン情報をこのデバイスに保存できませんでした。もう一度お試しください。</string>
+    <string name="sign_in_ended">%1$s からサインアウトされました。もう一度サインインしてください。</string>
+    <string name="problem_needs_https">このサーバにはHTTPSが必要です。</string>
+    <string name="admin">管理者</string>
+    <string name="profile">プロフィール</string>
+    <string name="security">セキュリティ</string>
+    <string name="password_and_sign_in">パスワードとサインイン</string>
+    <string name="signed_in_browsers">サインイン中のブラウザ</string>
+    <string name="api_tokens">APIトークン</string>
+    <string name="security_oidc_detail">このアカウントはIDプロバイダ経由でサインインします。パスワードと2段階認証はそちらで管理されます。</string>
+    <string name="security_password_detail">パスワード、2段階認証、パスキーはサーバのWebサイトの「設定」&gt;「プロフィール」で変更します。</string>
+    <string name="change_photo">写真を変更</string>
+    <string name="remove_photo">写真を削除</string>
+    <string name="photo_detail">このサーバにサインインしている全員に、あなたが作業している場所の横に表示されます。</string>
+    <string name="photo_unreadable">その写真を読み込めませんでした。</string>
+    <string name="display_name">表示名</string>
+    <string name="display_name_detail">ほかの人に表示される名前です。空欄にするとサインイン名になります。</string>
+    <string name="stealth_mode">ステルスモード</string>
+    <string name="stealth_mode_detail">スレッド、プロジェクト、サイドバーでほかの人からあなたが見えなくなり、スレッドの操作権を自分から取ることもありません。管理者向けです。</string>
+    <string name="sign_out_detail">サインアウトすると、このデバイスのAPIトークンは取り消されます。</string>
+    <string name="signed_in_at">%1$sにサインイン</string>
+    <string name="browsers_detail">Inaba YokeはAPIトークンでサインインするため、ここではなく「APIトークン」に表示されます。</string>
+    <string name="no_browsers">ブラウザがありません</string>
+    <string name="no_browsers_detail">このアカウントはどこでもWeb UIにサインインしていません。</string>
+    <string name="this_device">このデバイス</string>
+    <string name="created_at">%1$sに作成</string>
+    <string name="revoke">取り消す</string>
+    <string name="copy_name">名前をコピー</string>
+    <string name="tokens_detail">スクリプトはトークンをAuthorization: Bearerヘッダで送ることで、あなたとして操作します。</string>
+    <string name="no_api_tokens">APIトークンがありません</string>
+    <string name="new_token">新規トークン</string>
+    <string name="revoke_token">トークンを取り消す</string>
+    <string name="revoke_own_token_detail">Inaba Yokeはこのトークンでサインインしています。取り消すとこのデバイスはサインアウトします。</string>
+    <string name="revoke_token_detail">このトークンを使うスクリプトは拒否されます。</string>
+    <string name="secret">シークレット</string>
+    <string name="secret_detail">再表示されないので、今コピーしてください。</string>
 </resources>

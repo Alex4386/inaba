@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -85,10 +86,10 @@ internal fun ManualSetupScreen(server: String, onBack: () -> Unit, onCode: () ->
 /** A screen of grouped rows under headers, laid out as Settings is. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Setup(title: String, onBack: () -> Unit, rows: LazyListScope.() -> Unit) {
+internal fun Setup(title: String, onBack: () -> Unit, rows: LazyListScope.() -> Unit) {
     Screen(title, onBack = onBack, background = MaterialTheme.colorScheme.surfaceContainer) { padding ->
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
+            Modifier.padding(padding).fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             content = rows,
@@ -99,7 +100,7 @@ private fun Setup(title: String, onBack: () -> Unit, rows: LazyListScope.() -> U
 /** A row that leads somewhere: another screen, or a page in the browser. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EntryRow(title: String, icon: ImageVector, shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1), onClick: () -> Unit) {
+internal fun EntryRow(title: String, icon: ImageVector, shapes: ListItemShapes = ListItemDefaults.segmentedShapes(0, 1), onClick: () -> Unit) {
     SegmentedListItem(onClick = onClick, shapes = shapes, leadingContent = { Icon(icon, null) }) { Text(title) }
 }
 

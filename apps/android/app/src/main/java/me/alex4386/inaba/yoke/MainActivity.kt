@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 try {
                     SignIn.finish(app, uri)
                 } catch (e: Exception) {
-                    signInProblem.value = e.message ?: e.toString()
+                    signInProblem.value = Problem.describe(e)
                 }
             }
             // A web UI address in yoke's scheme: me.alex4386.inaba://hosts/{host}/threads/{thread} from a notification,
