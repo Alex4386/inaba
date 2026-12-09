@@ -17,7 +17,9 @@ import (
 
 // A machine signs in as a host with the device authorization grant (RFC 8628): it
 // asks for a code without an account, a signed-in user approves the code in the
-// browser, and the machine's polling then picks up a refresh token.
+// browser, and the machine's polling then picks up a refresh token. An app whose own
+// browser cannot run the web UI signs in the same way (StartAppLogin), and picks up an
+// API token; its codes share the hosts' pages and limits.
 
 const (
 	loginTTL      = 10 * time.Minute
@@ -37,10 +39,16 @@ type hostLogin struct {
 	expires                             time.Time
 	lastPoll                            time.Time
 	denied                              bool
-	// Set once approved, until the host picks them up.
+	// An app's sign-in rather than a host's.
+	app bool
+	// Set once approved, until the host or the app picks them up: the host, or the app's token.
 	host   *store.Host
+	token  *store.Token
 	secret string
 }
+
+// approved says whether the login waits only for its machine to pick it up.
+func (l *hostLogin) approved() bool { return l.host != nil || l.token != nil }
 
 func newUserCode() string {
 	b := make([]byte, 8)
@@ -76,11 +84,19 @@ func (s *Server) pruneLogins(now time.Time) {
 }
 
 func (s *Server) StartHostLogin(ctx context.Context, req *inabav1.StartHostLoginRequest) (*inabav1.StartHostLoginResponse, error) {
+	return s.startLogin(ctx, req.Name, false)
+}
+
+func (s *Server) StartAppLogin(ctx context.Context, req *inabav1.StartAppLoginRequest) (*inabav1.StartHostLoginResponse, error) {
+	return s.startLogin(ctx, req.Name, true)
+}
+
+func (s *Server) startLogin(ctx context.Context, name string, app bool) (*inabav1.StartHostLoginResponse, error) {
 	// Anyone may start one, so each client's share of the waiting ones is paced.
 	if err := s.allowClient(ctx); err != nil {
 		return nil, err
 	}
-	name := strings.TrimSpace(req.Name)
+	name = strings.TrimSpace(name)
 	if rpc.LongName(name) {
 		name = string([]rune(name)[:rpc.MaxName])
 	}
@@ -89,7 +105,7 @@ func (s *Server) StartHostLogin(ctx context.Context, req *inabav1.StartHostLogin
 		address = ip.String()
 	}
 	now := time.Now()
-	l := &hostLogin{userCode: newUserCode(), deviceCode: "inaba_login_" + store.RandomPassword() + store.RandomPassword(), name: name, address: address, expires: now.Add(loginTTL)}
+	l := &hostLogin{userCode: newUserCode(), deviceCode: "inaba_login_" + store.RandomPassword() + store.RandomPassword(), name: name, address: address, expires: now.Add(loginTTL), app: app}
 	s.mu.Lock()
 	if s.logins == nil {
 		s.logins = map[string]*hostLogin{}
@@ -113,49 +129,58 @@ func (s *Server) StartHostLogin(ctx context.Context, req *inabav1.StartHostLogin
 }
 
 func (s *Server) PollHostLogin(_ context.Context, req *inabav1.PollHostLoginRequest) (*inabav1.PollHostLoginResponse, error) {
-	res, host, err := s.pollLogin(req.DeviceCode)
-	if host != nil {
-		// hostMessage takes mu, so the host is described once it is let go.
-		res.Host = s.hostMessage(host)
+	l, err := s.pollLogin(req.DeviceCode, false)
+	if err != nil || l == nil {
+		return &inabav1.PollHostLoginResponse{Pending: true}, err
 	}
-	return res, err
+	// hostMessage takes mu, so the host is described once it is let go.
+	return &inabav1.PollHostLoginResponse{RefreshToken: l.secret, Host: s.hostMessage(l.host)}, nil
 }
 
-func (s *Server) pollLogin(deviceCode string) (*inabav1.PollHostLoginResponse, *store.Host, error) {
+func (s *Server) PollAppLogin(_ context.Context, req *inabav1.PollHostLoginRequest) (*inabav1.PollAppLoginResponse, error) {
+	l, err := s.pollLogin(req.DeviceCode, true)
+	if err != nil || l == nil {
+		return &inabav1.PollAppLoginResponse{Pending: true}, err
+	}
+	return &inabav1.PollAppLoginResponse{Token: tokenMessage(l.token), Secret: l.secret}, nil
+}
+
+// pollLogin is the login with deviceCode once approved, handed over once; nil while it waits.
+func (s *Server) pollLogin(deviceCode string, app bool) (*hostLogin, error) {
 	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pruneLogins(now)
 	var l *hostLogin
 	for _, x := range s.logins {
-		if x.deviceCode == deviceCode && deviceCode != "" {
+		if x.deviceCode == deviceCode && deviceCode != "" && x.app == app {
 			l = x
 		}
 	}
 	switch {
 	case l == nil:
-		return nil, nil, connect.NewError(connect.CodeNotFound, "this sign-in expired or was never started; run inaba login again")
+		return nil, connect.NewError(connect.CodeNotFound, "this sign-in expired or was never started; start it again")
 	case l.denied:
 		delete(s.logins, l.userCode)
-		return nil, nil, connect.NewError(connect.CodePermissionDenied, "the sign-in was denied")
-	case l.host == nil:
+		return nil, connect.NewError(connect.CodePermissionDenied, "the sign-in was denied")
+	case !l.approved():
 		// Polling faster than asked earns no answer sooner.
 		if now.Sub(l.lastPoll) < loginInterval/2 {
-			return nil, nil, connect.NewError(connect.CodeResourceExhausted, "slow down")
+			return nil, connect.NewError(connect.CodeResourceExhausted, "slow down")
 		}
 		l.lastPoll = now
-		return &inabav1.PollHostLoginResponse{Pending: true}, nil, nil
+		return nil, nil
 	}
-	// The refresh token is handed over once.
+	// The secret is handed over once.
 	delete(s.logins, l.userCode)
-	return &inabav1.PollHostLoginResponse{RefreshToken: l.secret}, l.host, nil
+	return l, nil
 }
 
 // pendingLogin finds a login still waiting for a user. The caller holds mu.
 func (s *Server) pendingLogin(code string) (*hostLogin, error) {
 	s.pruneLogins(time.Now())
 	l := s.logins[normalizeCode(code)]
-	if l == nil || l.denied || l.host != nil {
+	if l == nil || l.denied || l.approved() {
 		return nil, connect.NewError(connect.CodeNotFound, "no sign-in is waiting with that code; it may have expired")
 	}
 	return l, nil
@@ -171,7 +196,7 @@ func (s *Server) GetHostLogin(ctx context.Context, req *inabav1.GetHostLoginRequ
 	if err != nil {
 		return nil, err
 	}
-	return &inabav1.HostLogin{UserCode: l.userCode, Name: l.name, Address: l.address, ExpiresAt: timestamppb.New(l.expires)}, nil
+	return &inabav1.HostLogin{UserCode: l.userCode, Name: l.name, Address: l.address, ExpiresAt: timestamppb.New(l.expires), App: l.app}, nil
 }
 
 func (s *Server) ApproveHostLogin(ctx context.Context, req *inabav1.ApproveHostLoginRequest) (*inabav1.Host, error) {
@@ -191,6 +216,10 @@ func (s *Server) ApproveHostLogin(ctx context.Context, req *inabav1.ApproveHostL
 		s.mu.Unlock()
 		return nil, err
 	}
+	if l.app {
+		s.mu.Unlock()
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this code is an app's sign-in, not a host's")
+	}
 	raw := req.Name
 	if strings.TrimSpace(raw) == "" {
 		raw = l.name
@@ -208,6 +237,33 @@ func (s *Server) ApproveHostLogin(ctx context.Context, req *inabav1.ApproveHostL
 	l.host, l.secret = h, secret
 	s.mu.Unlock()
 	return s.hostMessage(h), nil
+}
+
+func (s *Server) ApproveAppLogin(ctx context.Context, req *inabav1.ApproveAppLoginRequest) (*inabav1.ApproveAppLoginResponse, error) {
+	user := userID(ctx)
+	if user == "" {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to approve an app")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, err := s.pendingLogin(req.UserCode)
+	if err != nil {
+		return nil, err
+	}
+	if !l.app {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this code is a host's sign-in, not an app's")
+	}
+	name := l.name
+	if name == "" {
+		name = "app"
+	}
+	// As ExchangeAppCode's: as long as a web sign-in lasts.
+	t, secret, err := s.store.NewToken(store.KindAPI, user, name, sessionTTL)
+	if err != nil {
+		return nil, internal("could not save the token", err)
+	}
+	l.token, l.secret = t, secret
+	return &inabav1.ApproveAppLoginResponse{}, nil
 }
 
 func (s *Server) DenyHostLogin(ctx context.Context, req *inabav1.DenyHostLoginRequest) (*inabav1.DenyHostLoginResponse, error) {

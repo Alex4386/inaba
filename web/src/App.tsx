@@ -95,6 +95,7 @@ export function App() {
     return (
       <DeviceApproval
         code={deviceCode}
+        user={user.name}
         canShare={user.admin || user.permissions.includes(Permission.MANAGE_HOSTS)}
         onDone={(host) => {
           sessionStorage.removeItem(DEVICE_CODE_KEY);

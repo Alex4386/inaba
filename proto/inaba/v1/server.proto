@@ -44,6 +44,31 @@ service AuthService {
       body: "*"
     };
   }
+  // An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
+  // signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
+  // at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+  // Needs no sign-in.
+  rpc StartAppLogin(StartAppLoginRequest) returns (StartHostLoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/app-logins"
+      body: "*"
+    };
+  }
+  // Asked by the app every interval until the sign-in is approved, denied, or expires.
+  rpc PollAppLogin(PollHostLoginRequest) returns (PollAppLoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/app-logins/poll"
+      body: "*"
+    };
+  }
+  // Signs the app that shows this code in as the caller. GetHostLogin shows what it is, and
+  // DenyHostLogin turns it down, as for a host.
+  rpc ApproveAppLogin(ApproveAppLoginRequest) returns (ApproveAppLoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/app-logins/{user_code}/approve"
+      body: "*"
+    };
+  }
   // Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
   // app's challenge, and the app's address to send the browser to with it.
   rpc CreateAppCode(CreateAppCodeRequest) returns (CreateAppCodeResponse) {
@@ -306,6 +331,22 @@ message ExchangeAppCodeRequest {
   string name = 3;
 }
 
+message StartAppLoginRequest {
+  // What the app calls the device, such as "Yoke on Pixel 9"; the token is named after it.
+  string name = 1;
+}
+message PollAppLoginResponse {
+  // Still waiting for the person. A denied or expired sign-in is an error instead.
+  bool pending = 1;
+  // The app's API token, once approved: handed over once. Send as "Authorization: Bearer <secret>".
+  Token token = 2;
+  string secret = 3;
+}
+message ApproveAppLoginRequest {
+  string user_code = 1;
+}
+message ApproveAppLoginResponse {}
+
 message CreateAppCodeRequest {
   // The app's PKCE challenge: the base64url SHA-256 of its verifier.
   string challenge = 1;
@@ -483,6 +524,8 @@ message HostLogin {
   // Where the request came from, as the server saw it.
   string address = 3;
   google.protobuf.Timestamp expires_at = 4;
+  // An app's sign-in (StartAppLogin), approved with ApproveAppLogin, rather than a machine's as a host.
+  bool app = 5;
 }
 message ApproveHostLoginRequest {
   string user_code = 1;

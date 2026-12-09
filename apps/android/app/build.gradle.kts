@@ -137,6 +137,7 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.core.ktx)
     implementation(libs.browser)
+    implementation(libs.webkit)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.connect.okhttp)

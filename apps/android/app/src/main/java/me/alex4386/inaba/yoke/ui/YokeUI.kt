@@ -4,15 +4,23 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,6 +43,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -59,9 +68,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -69,6 +81,7 @@ import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
 import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.DeviceSignIn
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.MainActivity
@@ -78,6 +91,7 @@ import me.alex4386.inaba.yoke.SignIn
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.Push
 import me.alex4386.inaba.yoke.notify.Relay
+import me.alex4386.inaba.yoke.webViewTooOld
 
 @Composable
 fun YokeUI(app: YokeApp, activity: MainActivity) {
@@ -104,17 +118,24 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
 @Composable
 private fun SignInScreen(app: YokeApp, activity: MainActivity) {
     val context = LocalContext.current
+    val device: DeviceSignIn = viewModel()
+    val deviceServer by device.server.collectAsState()
+    deviceServer?.let {
+        DeviceSignInScreen(device, it)
+        return
+    }
     var typed by rememberSaveable { mutableStateOf(app.store.pendingServer ?: "") }
     var problem by remember { mutableStateOf<String?>(null) }
     val finishing by activity.signInProblem.collectAsState()
+    val tooOld = remember { webViewTooOld(context) }
     val badServer = stringResource(R.string.sign_in_bad_server)
-    val go = {
+    val go = { inBrowser: Boolean ->
         val server = runCatching { Libinaba.serverURL(typed) }.getOrNull()
         if (server == null) {
             problem = badServer
         } else {
             problem = null
-            SignIn.begin(context, app, server)
+            if (inBrowser) SignIn.begin(context, app, server) else device.start(server)
         }
     }
     Scaffold { padding ->
@@ -123,7 +144,7 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
-            Text(stringResource(R.string.sign_in_explain), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(if (tooOld) R.string.sign_in_browser_too_old else R.string.sign_in_explain), style = MaterialTheme.typography.bodyLarge)
             OutlinedTextField(
                 value = typed,
                 onValueChange = { typed = it },
@@ -133,12 +154,72 @@ private fun SignInScreen(app: YokeApp, activity: MainActivity) {
                 isError = problem != null,
                 supportingText = (problem ?: finishing)?.let { { Text(it) } },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onGo = { go() }),
+                keyboardActions = KeyboardActions(onGo = { go(!tooOld) }),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(onClick = go, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.sign_in))
+            if (tooOld) {
+                Button(onClick = { go(false) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.sign_in_other_device))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { go(true) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.sign_in))
+                    }
+                    OutlinedButton(onClick = { go(false) }, enabled = typed.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.sign_in_other_device))
+                    }
+                }
             }
+        }
+    }
+}
+
+/** A sign-in on another device: the address and the code to enter there, while the app waits for it to be approved. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun DeviceSignInScreen(device: DeviceSignIn, server: String) {
+    val state by device.state.collectAsState()
+    BackHandler { device.cancel() }
+    Scaffold { padding ->
+        // Centred as the sign-in screen is, and scrolling when the code and the address do not fit.
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            Text(stringResource(R.string.sign_in_other_device), style = MaterialTheme.typography.headlineMedium)
+            when (val s = state) {
+                DeviceSignIn.State.Starting -> LoadingIndicator(Modifier.align(Alignment.CenterHorizontally))
+                is DeviceSignIn.State.Waiting -> {
+                    Text(stringResource(R.string.device_sign_in_explain), style = MaterialTheme.typography.bodyLarge)
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(s.code.verificationUri, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                s.code.userCode,
+                                style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Monospace),
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LoadingIndicator(Modifier.size(32.dp))
+                        Text(stringResource(R.string.device_sign_in_waiting), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                DeviceSignIn.State.Denied -> Text(stringResource(R.string.device_sign_in_denied), style = MaterialTheme.typography.bodyLarge)
+                DeviceSignIn.State.Expired -> Text(stringResource(R.string.device_sign_in_expired), style = MaterialTheme.typography.bodyLarge)
+                is DeviceSignIn.State.Failed -> Text(s.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state is DeviceSignIn.State.Denied || state is DeviceSignIn.State.Expired || state is DeviceSignIn.State.Failed) {
+                    Button(onClick = { device.start(server) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.try_again)) }
+                }
+                OutlinedButton(onClick = { device.cancel() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+            }
+        }
         }
     }
 }

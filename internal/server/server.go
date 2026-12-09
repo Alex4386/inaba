@@ -342,7 +342,7 @@ func frameHeaders(sources []string) (map[string]string, error) {
 var public = withREST(
 	inabav1connect.AuthServiceGetConfigProcedure, inabav1connect.AuthServiceLoginProcedure, inabav1connect.AuthServiceOnboardProcedure,
 	// An app finishing single sign-on holds a code and its verifier, not yet a token.
-	inabav1connect.AuthServiceExchangeAppCodeProcedure,
+	inabav1connect.AuthServiceExchangeAppCodeProcedure, inabav1connect.AuthServiceStartAppLoginProcedure, inabav1connect.AuthServicePollAppLoginProcedure,
 	// A machine signing in as a host has no account; it holds a device code or a refresh token.
 	inabav1connect.HostServiceStartHostLoginProcedure, inabav1connect.HostServicePollHostLoginProcedure, inabav1connect.HostServiceRefreshHostTokenProcedure,
 	// Signing in with a passkey starts without an account.

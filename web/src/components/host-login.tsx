@@ -1,6 +1,6 @@
-import { CheckIcon, ChevronDownIcon, ExternalLinkIcon, LaptopIcon, ShieldAlertIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ExternalLinkIcon, LaptopIcon, ShieldAlertIcon, SmartphoneIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { hosts as hostsApi } from "@/api";
+import { auth, hosts as hostsApi } from "@/api";
 import { Secret } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
@@ -18,8 +18,9 @@ import { cn, repository } from "@/lib/utils";
 /** Where a code waits while its user signs in, which may leave the page for an identity provider. */
 export const DEVICE_CODE_KEY = "inaba.deviceCode";
 
-/** The page `inaba login` links to, /ui/device?code=...: a signed-in user checks the machine's code and approves it as a host. */
-export function DeviceApproval({ code: initial, canShare, onDone }: { code: string; canShare: boolean; onDone: (host?: Host) => void }) {
+/** The page `inaba login` links to, /ui/device?code=...: a signed-in user checks the machine's code and approves it as a host,
+ * or, for an app signing in on another device (login.app), signs that app in as themselves. */
+export function DeviceApproval({ code: initial, user, canShare, onDone }: { code: string; user: string; canShare: boolean; onDone: (host?: Host) => void }) {
   const { t } = useI18n();
   const [code, setCode] = useState(initial);
   const [login, setLogin] = useState<HostLogin>();
@@ -27,7 +28,7 @@ export function DeviceApproval({ code: initial, canShare, onDone }: { code: stri
   const [shared, setShared] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ host?: Host }>();
+  const [result, setResult] = useState<{ approved: boolean; host?: Host }>();
 
   const look = (c: string) => {
     setError("");
@@ -48,7 +49,11 @@ export function DeviceApproval({ code: initial, canShare, onDone }: { code: stri
     if (!login) return;
     setBusy(true);
     setError("");
-    (approve ? hostsApi.approveHostLogin({ userCode: login.userCode, name, shared }).then((host) => setResult({ host })) : hostsApi.denyHostLogin({ userCode: login.userCode }).then(() => setResult({})))
+    (!approve
+      ? hostsApi.denyHostLogin({ userCode: login.userCode }).then(() => setResult({ approved: false }))
+      : login.app
+        ? auth.approveAppLogin({ userCode: login.userCode }).then(() => setResult({ approved: true }))
+        : hostsApi.approveHostLogin({ userCode: login.userCode, name, shared }).then((host) => setResult({ approved: true, host })))
       .catch((e) => setError(errorText(e)))
       .finally(() => setBusy(false));
   };
@@ -65,11 +70,13 @@ export function DeviceApproval({ code: initial, canShare, onDone }: { code: stri
         <div className="bg-card grid gap-5 rounded-xl border p-6 shadow-xs">
           {result ? (
             <div className="grid justify-items-center gap-3 py-2 text-center">
-              <div className={cn("flex size-12 items-center justify-center rounded-full", result.host ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")}>
-                {result.host ? <CheckIcon className="size-6" /> : <ShieldAlertIcon className="size-6" />}
+              <div className={cn("flex size-12 items-center justify-center rounded-full", result.approved ? "bg-success/10 text-success" : "bg-muted text-muted-foreground")}>
+                {result.approved ? <CheckIcon className="size-6" /> : <ShieldAlertIcon className="size-6" />}
               </div>
-              <h1 className="font-medium">{result.host ? t("device.approved", { name: result.host.name }) : t("device.denied")}</h1>
-              <p className="text-muted-foreground text-sm">{t(result.host ? "device.approvedHelp" : "device.deniedHelp")}</p>
+              <h1 className="font-medium">{result.host ? t("device.approved", { name: result.host.name }) : result.approved ? t("device.appApproved") : t("device.denied")}</h1>
+              <p className="text-muted-foreground text-sm">
+                {t(login?.app ? (result.approved ? "device.appApprovedHelp" : "device.appDeniedHelp") : result.approved ? "device.approvedHelp" : "device.deniedHelp")}
+              </p>
               <Button className="mt-2" onClick={() => onDone(result.host)}>
                 {t("device.open")}
               </Button>
@@ -119,22 +126,24 @@ export function DeviceApproval({ code: initial, canShare, onDone }: { code: stri
               }}
             >
               <div className="grid gap-1">
-                <h1 className="font-medium">{t("device.confirmTitle")}</h1>
-                <p className="text-muted-foreground text-sm">{t("device.confirmHelp")}</p>
+                <h1 className="font-medium">{t(login.app ? "device.appConfirmTitle" : "device.confirmTitle")}</h1>
+                <p className="text-muted-foreground text-sm">{login.app ? t("device.appConfirmHelp", { name: user }) : t("device.confirmHelp")}</p>
               </div>
               <div className="bg-muted/50 flex items-center gap-3 rounded-lg border p-3">
-                <LaptopIcon className="text-muted-foreground size-5 shrink-0" />
+                {login.app ? <SmartphoneIcon className="text-muted-foreground size-5 shrink-0" /> : <LaptopIcon className="text-muted-foreground size-5 shrink-0" />}
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="truncate text-sm font-medium">{login.name || t("device.unnamed")}</span>
+                  <span className="truncate text-sm font-medium">{login.name || t(login.app ? "device.appUnnamed" : "device.unnamed")}</span>
                   {login.address && <span className="text-muted-foreground truncate text-xs">{t("device.from", { address: login.address })}</span>}
                 </div>
                 <code className="bg-background rounded-md border px-2 py-1 font-mono text-sm tracking-widest">{login.userCode}</code>
               </div>
-              <Field>
-                <FieldLabel htmlFor="host-name">{t("device.name")}</FieldLabel>
-                <Input id="host-name" value={name} onChange={(e) => setName(e.target.value)} required />
-              </Field>
-              {canShare && (
+              {!login.app && (
+                <Field>
+                  <FieldLabel htmlFor="host-name">{t("device.name")}</FieldLabel>
+                  <Input id="host-name" value={name} onChange={(e) => setName(e.target.value)} required />
+                </Field>
+              )}
+              {!login.app && canShare && (
                 <Field>
                   <FieldLabel>{t("device.who")}</FieldLabel>
                   <div className="grid grid-cols-2 gap-2">

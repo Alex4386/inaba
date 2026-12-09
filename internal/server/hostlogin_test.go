@@ -95,3 +95,77 @@ func TestHostLoginDeviceFlow(t *testing.T) {
 		t.Fatalf("poll after denial: %d", code)
 	}
 }
+
+// An app whose browser cannot run the web UI signs in on another device: it shows a code, a
+// signed-in person approves it there, and the app picks up an API token in that person's name.
+func TestAppLoginDeviceFlow(t *testing.T) {
+	s, err := New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db"), PublicURL: "https://inaba.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := s.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	c := &http.Client{}
+	bob, _ := s.store.AddLocalUser("bob", "pw", false, nil)
+	_, bobToken, _ := s.store.NewToken(store.KindAPI, bob.ID, "t", 0)
+
+	code, started := postJSON(t, c, srv.URL+"/v1/app-logins", "", map[string]string{"name": "Yoke on Pixel"})
+	if code != 200 || started["verificationUriComplete"] != "https://inaba.example/ui/device?code="+started["userCode"].(string) {
+		t.Fatalf("start: %d %v", code, started)
+	}
+	device, user := started["deviceCode"].(string), started["userCode"].(string)
+	poll := func(path string) (int, map[string]any) {
+		s.mu.Lock()
+		for _, l := range s.logins {
+			l.lastPoll = time.Time{}
+		}
+		s.mu.Unlock()
+		return postJSON(t, c, srv.URL+path, "", map[string]string{"deviceCode": device})
+	}
+	if code, res := poll("/v1/app-logins/poll"); code != 200 || res["pending"] != true {
+		t.Fatalf("poll before approval: %d %v", code, res)
+	}
+	// A host's poll does not pick up an app's sign-in.
+	if code, _ := poll("/v1/host-logins/poll"); code != http.StatusNotFound {
+		t.Fatalf("a host polls an app's code: %d", code)
+	}
+	// The approval page tells it apart, and a host's approval turns it down.
+	if code, res := getJSON(t, srv.URL+"/v1/host-logins/"+user, bobToken); code != 200 || res["app"] != true || res["name"] != "Yoke on Pixel" {
+		t.Fatalf("get: %d %v", code, res)
+	}
+	if code, _ := postJSON(t, c, srv.URL+"/v1/host-logins/"+user+"/approve", bobToken, map[string]any{}); code != http.StatusPreconditionFailed && code != http.StatusBadRequest {
+		t.Fatalf("approved as a host: %d", code)
+	}
+	if code, _ := postJSON(t, c, srv.URL+"/v1/app-logins/"+user+"/approve", "", map[string]any{}); code != http.StatusUnauthorized {
+		t.Fatalf("approve without an account: %d", code)
+	}
+	if code, _ := postJSON(t, c, srv.URL+"/v1/app-logins/"+user+"/approve", bobToken, map[string]any{}); code != 200 {
+		t.Fatalf("approve: %d", code)
+	}
+	code, done := poll("/v1/app-logins/poll")
+	secret, _ := done["secret"].(string)
+	if code != 200 || secret == "" || done["pending"] == true {
+		t.Fatalf("poll after approval: %d %v", code, done)
+	}
+	if code, _ := poll("/v1/app-logins/poll"); code != http.StatusNotFound {
+		t.Fatalf("the token is handed over twice: %d", code)
+	}
+	// It signs the app in as bob.
+	if code, me := getJSON(t, srv.URL+"/v1/auth/me", secret); code != 200 || me["name"] != "bob" {
+		t.Fatalf("whoami: %d %v", code, me)
+	}
+
+	// A denied one tells the app so.
+	_, started = postJSON(t, c, srv.URL+"/v1/app-logins", "", map[string]string{"name": "other"})
+	device = started["deviceCode"].(string)
+	if code, _ := postJSON(t, c, srv.URL+"/v1/host-logins/"+started["userCode"].(string)+"/deny", bobToken, map[string]any{}); code != 200 {
+		t.Fatalf("deny: %d", code)
+	}
+	if code, _ := poll("/v1/app-logins/poll"); code != http.StatusForbidden {
+		t.Fatalf("poll after denial: %d", code)
+	}
+}

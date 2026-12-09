@@ -5,6 +5,14 @@
     <string name="sign_in_explain">Sign in to your inaba server. Its sign-in page opens in the browser.</string>
     <string name="sign_in_bad_server">Enter the server’s address, such as inaba.example.com.</string>
     <string name="sign_in_no_code">The sign-in didn’t finish. Try again.</string>
+    <string name="sign_in_other_device">Sign In on Another Device</string>
+    <string name="sign_in_browser_too_old">This phone’s browser is too old for the server’s sign-in page, so you sign in on another device.</string>
+    <string name="device_sign_in_explain">On another device, go to this address, sign in, and enter the code.</string>
+    <string name="device_sign_in_waiting">Waiting for approval…</string>
+    <string name="device_sign_in_denied">The sign-in was denied.</string>
+    <string name="device_sign_in_expired">The code expired.</string>
+    <string name="try_again">Try Again</string>
+    <string name="cancel">Cancel</string>
     <string name="server">Server</string>
     <string name="hosts">Hosts</string>
     <string name="no_hosts">No hosts yet. Add one on the server’s website.</string>

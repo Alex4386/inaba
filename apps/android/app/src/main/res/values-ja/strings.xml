@@ -4,6 +4,14 @@
     <string name="sign_in_explain">inabaサーバにサインインします。サーバのサインインページがブラウザで開きます。</string>
     <string name="sign_in_bad_server">inaba.example.comのようにサーバのアドレスを入力してください。</string>
     <string name="sign_in_no_code">サインインを完了できませんでした。もう一度お試しください。</string>
+    <string name="sign_in_other_device">別のデバイスでサインイン</string>
+    <string name="sign_in_browser_too_old">このスマートフォンのブラウザはサーバのサインインページを開くには古すぎるため、別のデバイスでサインインします。</string>
+    <string name="device_sign_in_explain">別のデバイスでこのアドレスを開いてサインインし、コードを入力してください。</string>
+    <string name="device_sign_in_waiting">承認を待っています…</string>
+    <string name="device_sign_in_denied">サインインが拒否されました。</string>
+    <string name="device_sign_in_expired">コードの有効期限が切れました。</string>
+    <string name="try_again">再試行</string>
+    <string name="cancel">キャンセル</string>
     <string name="server">サーバ</string>
     <string name="hosts">ホスト</string>
     <string name="no_hosts">ホストはまだありません。サーバのWebサイトで追加してください。</string>

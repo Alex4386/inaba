@@ -66,6 +66,18 @@ class Store(context: Context) {
         get() = prefs.getString("pushKey", null)?.let { runCatching { open(it) }.getOrNull() }
         set(v) = prefs.edit().putString("pushKey", v?.let(::seal)).apply()
 
+    /**
+     * The sign-in on another device under way: its server, and the code StartAppLogin gave (serialized, sealed, as the
+     * device code fetches a token), so it is picked up again when Android ended the app while the person approved it.
+     */
+    var deviceLogin: Pair<String, ByteArray>?
+        get() {
+            val server = prefs.getString("deviceLoginServer", null) ?: return null
+            val code = prefs.getString("deviceLogin", null)?.let { runCatching { open(it) }.getOrNull() } ?: return null
+            return server to code
+        }
+        set(v) = prefs.edit().putString("deviceLoginServer", v?.first).putString("deviceLogin", v?.second?.let(::seal)).apply()
+
     /** The battery prompt was answered Not Now: shown again only from Settings. */
     var batteryAsked: Boolean
         get() = prefs.getBoolean("batteryAsked", false)

@@ -32,6 +32,93 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/app-logins:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
+                 signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
+                 at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+                 Needs no sign-in.
+            operationId: AuthService_StartAppLogin
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StartAppLoginRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StartHostLoginResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/app-logins/poll:
+        post:
+            tags:
+                - AuthService
+            description: Asked by the app every interval until the sign-in is approved, denied, or expires.
+            operationId: AuthService_PollAppLogin
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PollHostLoginRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PollAppLoginResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/app-logins/{user_code}/approve:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                Signs the app that shows this code in as the caller. GetHostLogin shows what it is, and
+                 DenyHostLogin turns it down, as for a host.
+            operationId: AuthService_ApproveAppLogin
+            parameters:
+                - name: user_code
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ApproveAppLoginRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ApproveAppLoginResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/auth/app-code:
         post:
             tags:
@@ -6314,6 +6401,14 @@ components:
                 prompt_text:
                     type: string
                     description: A prompt's answer.
+        ApproveAppLoginRequest:
+            type: object
+            properties:
+                user_code:
+                    type: string
+        ApproveAppLoginResponse:
+            type: object
+            properties: {}
         ApproveHostLoginRequest:
             type: object
             properties:
@@ -7812,6 +7907,9 @@ components:
                 expires_at:
                     type: string
                     format: date-time
+                app:
+                    type: boolean
+                    description: An app's sign-in (StartAppLogin), approved with ApproveAppLogin, rather than a machine's as a host.
         HostMember:
             type: object
             properties:
@@ -8620,6 +8718,18 @@ components:
                 status:
                     type: string
                     description: pending, in_progress or completed.
+        PollAppLoginResponse:
+            type: object
+            properties:
+                pending:
+                    type: boolean
+                    description: Still waiting for the person. A denied or expired sign-in is an error instead.
+                token:
+                    allOf:
+                        - $ref: '#/components/schemas/Token'
+                    description: 'The app''s API token, once approved: handed over once. Send as "Authorization: Bearer <secret>".'
+                secret:
+                    type: string
         PollHostLoginRequest:
             type: object
             properties:
@@ -9412,6 +9522,12 @@ components:
                     type: string
                     description: When it wakes; unset for never.
                     format: date-time
+        StartAppLoginRequest:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: What the app calls the device, such as "Yoke on Pixel 9"; the token is named after it.
         StartHostLoginRequest:
             type: object
             properties:

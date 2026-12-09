@@ -46,6 +46,13 @@ const (
 	// AuthServiceExchangeAppCodeProcedure is the procedure name of the AuthService's ExchangeAppCode
 	// RPC.
 	AuthServiceExchangeAppCodeProcedure = "/inaba.v1.AuthService/ExchangeAppCode"
+	// AuthServiceStartAppLoginProcedure is the procedure name of the AuthService's StartAppLogin RPC.
+	AuthServiceStartAppLoginProcedure = "/inaba.v1.AuthService/StartAppLogin"
+	// AuthServicePollAppLoginProcedure is the procedure name of the AuthService's PollAppLogin RPC.
+	AuthServicePollAppLoginProcedure = "/inaba.v1.AuthService/PollAppLogin"
+	// AuthServiceApproveAppLoginProcedure is the procedure name of the AuthService's ApproveAppLogin
+	// RPC.
+	AuthServiceApproveAppLoginProcedure = "/inaba.v1.AuthService/ApproveAppLogin"
 	// AuthServiceCreateAppCodeProcedure is the procedure name of the AuthService's CreateAppCode RPC.
 	AuthServiceCreateAppCodeProcedure = "/inaba.v1.AuthService/CreateAppCode"
 	// AuthServiceCreateTokenProcedure is the procedure name of the AuthService's CreateToken RPC.
@@ -261,6 +268,27 @@ var (
 			Procedure:  AuthServiceExchangeAppCodeProcedure,
 		}
 	})
+	authServiceStartAppLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("StartAppLogin"),
+			Procedure:  AuthServiceStartAppLoginProcedure,
+		}
+	})
+	authServicePollAppLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("PollAppLogin"),
+			Procedure:  AuthServicePollAppLoginProcedure,
+		}
+	})
+	authServiceApproveAppLoginSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("ApproveAppLogin"),
+			Procedure:  AuthServiceApproveAppLoginProcedure,
+		}
+	})
 	authServiceCreateAppCodeSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -399,6 +427,16 @@ type AuthServiceClient interface {
 	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
 	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
+	// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
+	// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
+	// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+	// Needs no sign-in.
+	StartAppLogin(context.Context, *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error)
+	// Asked by the app every interval until the sign-in is approved, denied, or expires.
+	PollAppLogin(context.Context, *v1.PollHostLoginRequest) (*v1.PollAppLoginResponse, error)
+	// Signs the app that shows this code in as the caller. GetHostLogin shows what it is, and
+	// DenyHostLogin turns it down, as for a host.
+	ApproveAppLogin(context.Context, *v1.ApproveAppLoginRequest) (*v1.ApproveAppLoginResponse, error)
 	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
 	// app's challenge, and the app's address to send the browser to with it.
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
@@ -450,6 +488,16 @@ type AuthServiceHandler interface {
 	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
 	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
+	// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
+	// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
+	// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+	// Needs no sign-in.
+	StartAppLogin(context.Context, *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error)
+	// Asked by the app every interval until the sign-in is approved, denied, or expires.
+	PollAppLogin(context.Context, *v1.PollHostLoginRequest) (*v1.PollAppLoginResponse, error)
+	// Signs the app that shows this code in as the caller. GetHostLogin shows what it is, and
+	// DenyHostLogin turns it down, as for a host.
+	ApproveAppLogin(context.Context, *v1.ApproveAppLoginRequest) (*v1.ApproveAppLoginResponse, error)
 	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
 	// app's challenge, and the app's address to send the browser to with it.
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
@@ -488,6 +536,9 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceLogoutSpec(), Handler: adapter.logout},
 		connect.Method{Spec: authServiceWhoAmISpec(), Handler: adapter.whoAmI},
 		connect.Method{Spec: authServiceExchangeAppCodeSpec(), Handler: adapter.exchangeAppCode},
+		connect.Method{Spec: authServiceStartAppLoginSpec(), Handler: adapter.startAppLogin},
+		connect.Method{Spec: authServicePollAppLoginSpec(), Handler: adapter.pollAppLogin},
+		connect.Method{Spec: authServiceApproveAppLoginSpec(), Handler: adapter.approveAppLogin},
 		connect.Method{Spec: authServiceCreateAppCodeSpec(), Handler: adapter.createAppCode},
 		connect.Method{Spec: authServiceCreateTokenSpec(), Handler: adapter.createToken},
 		connect.Method{Spec: authServiceListTokensSpec(), Handler: adapter.listTokens},
@@ -533,6 +584,18 @@ func (UnimplementedAuthServiceHandler) WhoAmI(context.Context, *v1.WhoAmIRequest
 
 func (UnimplementedAuthServiceHandler) ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.ExchangeAppCode is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) StartAppLogin(context.Context, *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.StartAppLogin is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) PollAppLogin(context.Context, *v1.PollHostLoginRequest) (*v1.PollAppLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.PollAppLogin is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) ApproveAppLogin(context.Context, *v1.ApproveAppLoginRequest) (*v1.ApproveAppLoginResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.ApproveAppLogin is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error) {
@@ -650,6 +713,30 @@ func (c *authServiceClient) WhoAmI(ctx context.Context, req *v1.WhoAmIRequest) (
 func (c *authServiceClient) ExchangeAppCode(ctx context.Context, req *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error) {
 	var res v1.CreateTokenResponse
 	if err := c.client.CallUnary(ctx, authServiceExchangeAppCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) StartAppLogin(ctx context.Context, req *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error) {
+	var res v1.StartHostLoginResponse
+	if err := c.client.CallUnary(ctx, authServiceStartAppLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) PollAppLogin(ctx context.Context, req *v1.PollHostLoginRequest) (*v1.PollAppLoginResponse, error) {
+	var res v1.PollAppLoginResponse
+	if err := c.client.CallUnary(ctx, authServicePollAppLoginSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ApproveAppLogin(ctx context.Context, req *v1.ApproveAppLoginRequest) (*v1.ApproveAppLoginResponse, error) {
+	var res v1.ApproveAppLoginResponse
+	if err := c.client.CallUnary(ctx, authServiceApproveAppLoginSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -859,6 +946,42 @@ func (h authServiceHandler) exchangeAppCode(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.ExchangeAppCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) startAppLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StartAppLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartAppLogin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) pollAppLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PollHostLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PollAppLogin(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) approveAppLogin(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ApproveAppLoginRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ApproveAppLogin(ctx, &req)
 	if err != nil {
 		return err
 	}

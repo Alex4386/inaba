@@ -1,6 +1,6 @@
 # The Android app
 
-Inaba Yoke for Android (`me.alex4386.inaba.yoke`), in Kotlin and Jetpack Compose. For now it signs in, lists hosts and their threads, and gets notifications. A thread opens in the web UI, in a Custom Tab.
+Inaba Yoke for Android (`me.alex4386.inaba.yoke`), in Kotlin and Jetpack Compose. For now it signs in (through the server’s own page in the browser, or on another device with a code, as `inaba login` does, where the phone’s WebView is older than the web UI needs), lists hosts and their threads, and gets notifications. A thread opens in the web UI, in a Custom Tab.
 
 ## Builds
 

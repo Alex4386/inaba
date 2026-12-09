@@ -39,6 +39,22 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `exchangeAppCode`(request: Inaba_V1_ExchangeAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
 
+    /// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
+    /// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
+    /// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+    /// Needs no sign-in.
+    @available(iOS 13, *)
+    func `startAppLogin`(request: Inaba_V1_StartAppLoginRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartHostLoginResponse>
+
+    /// Asked by the app every interval until the sign-in is approved, denied, or expires.
+    @available(iOS 13, *)
+    func `pollAppLogin`(request: Inaba_V1_PollHostLoginRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_PollAppLoginResponse>
+
+    /// Signs the app that shows this code in as the caller. GetHostLogin shows what it is, and
+    /// DenyHostLogin turns it down, as for a host.
+    @available(iOS 13, *)
+    func `approveAppLogin`(request: Inaba_V1_ApproveAppLoginRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ApproveAppLoginResponse>
+
     /// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
     /// app's challenge, and the app's address to send the browser to with it.
     @available(iOS 13, *)
@@ -139,6 +155,21 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
     }
 
     @available(iOS 13, *)
+    public func `startAppLogin`(request: Inaba_V1_StartAppLoginRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_StartHostLoginResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/StartAppLogin", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `pollAppLogin`(request: Inaba_V1_PollHostLoginRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_PollAppLoginResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/PollAppLogin", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `approveAppLogin`(request: Inaba_V1_ApproveAppLoginRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ApproveAppLoginResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/ApproveAppLogin", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `createAppCode`(request: Inaba_V1_CreateAppCodeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateAppCodeResponse> {
         return await self.client.unary(path: "/inaba.v1.AuthService/CreateAppCode", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -231,6 +262,9 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
             public static let logout = Connect.MethodSpec(name: "Logout", service: "inaba.v1.AuthService", type: .unary)
             public static let whoAmI = Connect.MethodSpec(name: "WhoAmI", service: "inaba.v1.AuthService", type: .unary)
             public static let exchangeAppCode = Connect.MethodSpec(name: "ExchangeAppCode", service: "inaba.v1.AuthService", type: .unary)
+            public static let startAppLogin = Connect.MethodSpec(name: "StartAppLogin", service: "inaba.v1.AuthService", type: .unary)
+            public static let pollAppLogin = Connect.MethodSpec(name: "PollAppLogin", service: "inaba.v1.AuthService", type: .unary)
+            public static let approveAppLogin = Connect.MethodSpec(name: "ApproveAppLogin", service: "inaba.v1.AuthService", type: .unary)
             public static let createAppCode = Connect.MethodSpec(name: "CreateAppCode", service: "inaba.v1.AuthService", type: .unary)
             public static let createToken = Connect.MethodSpec(name: "CreateToken", service: "inaba.v1.AuthService", type: .unary)
             public static let listTokens = Connect.MethodSpec(name: "ListTokens", service: "inaba.v1.AuthService", type: .unary)
