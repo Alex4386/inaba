@@ -8,6 +8,8 @@ import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AuthServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.NotificationServiceClient
+import inaba.v1.PresenceServiceClient
+import inaba.v1.ProjectServiceClient
 import inaba.v1.ThreadServiceClient
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -33,11 +35,10 @@ class Inaba(val server: String, token: String?) {
     val auth by lazy { AuthServiceClient(root) }
     val hosts by lazy { HostServiceClient(root) }
     val notifications by lazy { NotificationServiceClient(root) }
+    val presence by lazy { PresenceServiceClient(root) }
 
     fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
-
-    /** The web UI's page for a thread. */
-    fun threadPage(hostId: String, threadId: String) = "$server/ui/hosts/$hostId/threads/$threadId"
+    fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
         /** What the server lists this device as. */

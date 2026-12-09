@@ -159,6 +159,7 @@ What's left, mostly not code:
 
 ## Android
 
-Not yet. When it happens, it follows the rules above: Kotlin generated from `proto/inaba` with its
-own `buf.gen` template, Connect-Kotlin for the calls, the token in the Android Keystore, Custom Tabs
-for single sign-on, and FCM through the push relay (or fetching from its own server) for notifications.
+In `apps/android` (see its README and `conventions.android.md`): Kotlin compiled from `proto/inaba` at
+build time, Connect-Kotlin for the calls, the token sealed by the Android Keystore, Custom Tabs for
+sign-in, and FCM through the push relay (play) or its own connection (fdroid) for notifications. A
+thread opens natively, its events folded by `thread/ThreadLog.kt`, a port of InabaKit's ThreadLog.swift.

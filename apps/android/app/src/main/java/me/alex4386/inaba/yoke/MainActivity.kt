@@ -1,12 +1,10 @@
 package me.alex4386.inaba.yoke
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -16,6 +14,9 @@ import me.alex4386.inaba.yoke.ui.YokeUI
 class MainActivity : ComponentActivity() {
     /** What went wrong finishing a sign-in, for the sign-in screen to say. */
     val signInProblem = MutableStateFlow<String?>(null)
+
+    /** A thread to open, as host and thread ids, from a notification: YokeUI takes it. */
+    val openThread = MutableStateFlow<Pair<String, String>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -42,16 +43,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // me.alex4386.inaba://hosts/{host}/threads/{thread}, from a notification.
-            "hosts" -> uri.pathSegments.takeIf { it.size == 3 && it[1] == "threads" }?.let { openThread(it[0], it[2]) }
+            "hosts" -> uri.pathSegments.takeIf { it.size == 3 && it[1] == "threads" }?.let { openThread.value = it[0] to it[2] }
         }
-    }
-
-    /**
-     * A thread, in the web UI for now.
-     * shortcut: the conversation is the web UI's in a Custom Tab; draw it here once the Android app has its own.
-     */
-    fun openThread(hostId: String, threadId: String) {
-        val inaba = (application as YokeApp).inaba.value ?: return
-        CustomTabsIntent.Builder().build().launchUrl(this, Uri.parse(inaba.threadPage(hostId, threadId)))
     }
 }

@@ -83,6 +83,13 @@ class Store(context: Context) {
         get() = prefs.getBoolean("batteryAsked", false)
         set(v) = prefs.edit().putBoolean("batteryAsked", v).apply()
 
+    /** What was typed into a thread's composer and not sent yet. */
+    fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""
+
+    fun setDraft(threadId: String, text: String) {
+        prefs.edit().apply { if (text.isEmpty()) remove("draft.$threadId") else putString("draft.$threadId", text) }.apply()
+    }
+
     fun signOut() {
         prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").apply()
     }

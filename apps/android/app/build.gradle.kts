@@ -143,6 +143,8 @@ dependencies {
     implementation(libs.connect.okhttp)
     implementation(libs.connect.javalite)
     implementation(libs.protobuf.javalite)
+    // Apache-2.0, drawn in Compose with no WebView: free, for F-Droid.
+    implementation(libs.markdown.m3)
     "playImplementation"(libs.firebase.messaging)
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.runner)

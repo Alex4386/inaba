@@ -4,6 +4,7 @@ import android.app.Application
 import inaba.v1.Server
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import me.alex4386.inaba.yoke.notify.Notifier
@@ -18,6 +19,9 @@ class YokeApp : Application() {
 
     /** Work that outlives a screen, such as registering for notifications. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** The last closed thread screen's seat release, which the next one's first heartbeat waits for. */
+    var released: Job? = null
 
     override fun onCreate() {
         super.onCreate()

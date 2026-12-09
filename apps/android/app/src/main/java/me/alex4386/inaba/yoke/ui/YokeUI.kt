@@ -2,6 +2,7 @@ package me.alex4386.inaba.yoke.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
@@ -92,6 +93,7 @@ import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.Push
 import me.alex4386.inaba.yoke.notify.Relay
 import me.alex4386.inaba.yoke.webViewTooOld
+import java.util.UUID
 
 @Composable
 fun YokeUI(app: YokeApp, activity: MainActivity) {
@@ -102,13 +104,28 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         return
     }
     val nav = rememberNavController()
+    // One per window, as iOS keeps one per scene: the driver seat is this window's.
+    val clientId = rememberSaveable { UUID.randomUUID().toString() }
+    // A thread from a notification.
+    val opening by activity.openThread.collectAsState()
+    LaunchedEffect(opening) {
+        opening?.let { (host, thread) ->
+            activity.openThread.value = null
+            nav.navigate("thread/${Uri.encode(host)}/${Uri.encode(thread)}")
+        }
+    }
     NavHost(nav, startDestination = "hosts") {
         composable("hosts") {
             HostsScreen(signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") })
         }
         composable("threads/{host}") { entry ->
             val hostId = entry.arguments?.getString("host") ?: return@composable
-            ThreadsScreen(signedIn, hostId, onBack = { nav.popBackStack() }, onThread = { activity.openThread(hostId, it.id) })
+            ThreadsScreen(signedIn, hostId, onBack = { nav.popBackStack() }, onThread = { nav.navigate("thread/$hostId/${it.id}") })
+        }
+        composable("thread/{host}/{thread}") { entry ->
+            val hostId = entry.arguments?.getString("host") ?: return@composable
+            val threadId = entry.arguments?.getString("thread") ?: return@composable
+            ConversationScreen(app, hostId, threadId, clientId, onBack = { nav.popBackStack() })
         }
         composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
     }
