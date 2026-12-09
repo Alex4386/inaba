@@ -66,7 +66,7 @@ struct FormCard: View {
         if form.url != nil {
             Text(answer == "accept" ? "opened" : answer == "decline" ? "skipped" : "cancelled").font(.caption).foregroundStyle(.secondary)
         } else if answer == "accept" {
-            let pairs = FormSchema.pairs(message: form.message, fields: FormSchema.fields(form.schema), content: form.content)
+            let pairs = form.pairs
             if pairs.isEmpty {
                 Text(verbatim: form.message).font(.subheadline).foregroundStyle(.secondary)
             } else {
@@ -111,7 +111,7 @@ struct FormSheet: View {
     @State private var answers: [String: FormSchema.Answer] = [:]
 
     var body: some View {
-        let fields = FormSchema.fields(form.schema)
+        let fields = form.fields
         NavigationStack {
             Form {
                 if !form.message.isEmpty { Section { Text(verbatim: form.message) } }

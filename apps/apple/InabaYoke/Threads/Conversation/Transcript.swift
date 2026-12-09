@@ -45,11 +45,11 @@ struct Transcript: View {
                         // Once each time the reader comes to rest at the top, as they are put back below what was
                         // read in; again as more is read while all of it is in view, so a short screen fills up;
                         // and once Find, which holds it back, is closed.
-                        .task(id: "\(top && !scrolling) \(height <= seen ? conversation.first ?? 0 : 0) \(conversation.replaying) \(conversation.findQuery.isEmpty) \(conversation.olderTries)") {
+                        .task(id: "\(top && !scrolling) \(height <= seen ? conversation.log.firstSeq : 0) \(conversation.findQuery.isEmpty) \(conversation.olderTries)") {
                             guard top, !scrolling else { return }
-                            let (anchor, from) = (position.viewID(type: String.self) ?? conversation.blocks.first?.key, conversation.first)
+                            let (anchor, from) = (position.viewID(type: String.self) ?? conversation.blocks.first?.key, conversation.log.firstSeq)
                             await conversation.loadOlder()
-                            if let anchor, conversation.first != from { position.scrollTo(id: anchor, anchor: .top) }
+                            if let anchor, conversation.log.firstSeq != from { position.scrollTo(id: anchor, anchor: .top) }
                         }
                 }
                 ForEach(conversation.blocks, id: \.key) { b in
@@ -130,7 +130,10 @@ struct Transcript: View {
 
     @ViewBuilder private var empty: some View {
         let c = conversation
-        if c.log.lastSeq == 0, let error = c.streamError {
+        if c.outdated {
+            ContentUnavailableView("Update inaba on this host to see the conversation.", systemImage: "arrow.down.circle")
+                .padding(.top, 60)
+        } else if !c.loaded, let error = c.streamError {
             ContentUnavailableView {
                 Label(c.host.online ? "Can't Reach \(c.host.name)" : "\(c.host.name) Is Offline", systemImage: c.host.online ? "exclamationmark.triangle" : "moon.zzz")
             } description: {
@@ -139,15 +142,10 @@ struct Transcript: View {
                 Button("Try Again") { c.retry() }
             }
             .padding(.top, 60)
-        } else if c.log.lastSeq < c.thread.lastSeq || c.moreAbove {
+        } else if !c.loaded || c.moreAbove {
             VStack(spacing: 8) {
                 ProgressView()
                 Text("Loading the conversation…")
-                let from = c.first ?? 1
-                if c.received > 0, c.thread.lastSeq >= from {
-                    Text((Double(c.received - min(c.received, from)) / Double(c.thread.lastSeq - from + 1)).formatted(.percent.precision(.fractionLength(0))))
-                        .font(.caption.monospacedDigit())
-                }
             }
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)

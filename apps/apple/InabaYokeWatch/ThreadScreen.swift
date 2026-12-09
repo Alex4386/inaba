@@ -26,31 +26,33 @@ struct ThreadScreen: View {
     @State private var streamError: String?
     /// The end of the thread is on screen, so it is kept there as the turn goes on; scrolled up, it stays put.
     @State private var atEnd = true
-    /// How far the log went when the thread was opened: until the replay reaches it, a spinner, so the conversation
-    /// shows whole at its end rather than filling in from the top.
-    @State private var opened: UInt64
+    /// The log's first message, the whole of it, is in: until then a spinner.
+    @State private var loaded = false
+    /// The host's inaba is too old to send the conversation (it has no SubscribeLog).
+    @State private var outdated = false
     /// This watch on the thread, as presence tells clients apart; one for the app's life, as a web tab keeps one.
     private static let client = "watch-" + UUID().uuidString
 
-    /// How many events the stream begins with: the last turns, back to where the turn they are in began.
+    /// How many events the log begins with: the last turns, back to where the turn they are in began.
     private static let tail: UInt32 = 60
 
     init(inaba: Inaba, item: WatchThread) {
         (self.inaba, self.item) = (inaba, item)
         _thread = State(initialValue: item.thread)
-        _opened = State(initialValue: item.thread.lastSeq)
     }
 
     private var threads: Inaba_V1_ThreadServiceClient { inaba.host(item.host.id).threads }
     /// This watch drives: replying and acting need the seat, as on the iPhone; without it, the thread is watched.
     private var driving: Bool { seat?.mine == true }
-    private var loading: Bool { log.lastSeq < opened && streamError == nil }
+    private var loading: Bool { !loaded && streamError == nil }
 
     var body: some View {
         // A conversation as Messages shows one: what was sent on the right in blue, the agent's answers
         // on the left in gray, newest at the bottom, with replying under it.
         Group {
-            if loading {
+            if outdated {
+                Text("Update inaba on this host to see the conversation.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            } else if loading {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 conversation
@@ -356,7 +358,7 @@ struct ThreadScreen: View {
 
     /// The last of what the thread view shows: a turn's steps as one line, its answer, and questions in full.
     private var shown: [ThreadLog.Block] {
-        var blocks = ThreadLog.blocks(log.items)
+        var blocks = log.blocks.map(\.block)
         // What was read can begin inside a turn, one long with commands alone, before its start: its steps are loose
         // there, which showed nothing at all. They are its line too, working while nothing follows and the thread is.
         let loose = blocks.prefix { if case .item(let i) = $0 { ThreadLog.isWork(i) } else { false } }
@@ -436,27 +438,31 @@ struct ThreadScreen: View {
 
     // MARK: The stream
 
-    /// Follows the thread's events while on screen, resuming after the last one seen whenever the stream breaks.
+    /// Follows the thread's log while on screen, the host folding it (SubscribeLog), opening it again over the same
+    /// stretch whenever the stream breaks. The thread comes with it, whenever it changes.
     private func follow() async {
-        if let t = try? await threads.getThread(request: .with { $0.threadID = item.thread.id }).value() { (thread, opened) = (t, t.lastSeq) }
         var wait = 1.0
         while !Task.isCancelled {
-            let stream = threads.subscribe()
+            let stream = threads.subscribeLog()
+            var first = true
             do {
-                try stream.send(.with { ($0.threadID, $0.afterSeq, $0.tail) = (thread.id, log.lastSeq, Self.tail) })
+                try stream.send(log.subscription(thread.id, tail: Self.tail))
                 for await result in stream.results() {
                     switch result {
-                    case .message(let event):
-                        (wait, streamError) = (1, nil)
-                        log.apply([event])
-                        // The events the opening read already counted come again at the start: only newer ones are read for.
-                        let fresh = event.seq > thread.lastSeq
-                        thread = ThreadMeta.withEvents(thread, [event])
-                        // What events change but do not carry, as whether a turn is still on.
-                        if fresh, ThreadMeta.needsRead([event]), let t = try? await threads.getThread(request: .with { $0.threadID = thread.id }).value() {
-                            thread = t
-                        }
+                    case .message(let res):
+                        (wait, streamError, first) = (1, nil, false)
+                        log.apply(res.log)
+                        if res.hasThread { thread = res.thread }
+                        loaded = true
                     case .complete(let code, let error, _):
+                        // Not a failure to try again: the host has to be updated first. Through the server, which
+                        // the watch always goes by, an older host's refusal comes as .unknown, which the host is asked about.
+                        var tooOld = code == .unimplemented
+                        if code == .unknown, first { tooOld = await inaba.host(item.host.id).lacksSubscribeLog() }
+                        if tooOld {
+                            outdated = true
+                            return
+                        }
                         if code != .ok { streamError = error?.localizedDescription ?? String(localized: "The connection to the host was lost.") }
                     case .headers:
                         break
@@ -618,7 +624,7 @@ private struct FormView: View {
 
     @ViewBuilder private func answered(_ a: String) -> some View {
         if a == "accept" {
-            let pairs = FormSchema.pairs(message: form.message, fields: FormSchema.fields(form.schema), content: form.content)
+            let pairs = form.pairs
             if pairs.isEmpty {
                 Text("Answered").font(.footnote).foregroundStyle(.secondary)
             } else {
@@ -636,7 +642,7 @@ private struct FormView: View {
 
     /// The form's one field, when it is a single choice: answered with a tap, no sheet.
     private var oneChoice: FormSchema.Field? {
-        let fields = FormSchema.fields(form.schema)
+        let fields = form.fields
         guard fields.count == 1, let f = fields.first, !f.multiple, f.choices?.isEmpty == false else { return nil }
         return f
     }
@@ -651,7 +657,7 @@ private struct FormSheet: View {
     @State private var answers: [String: FormSchema.Answer] = [:]
 
     var body: some View {
-        let fields = FormSchema.fields(form.schema)
+        let fields = form.fields
         NavigationStack {
             List {
                 if !form.message.isEmpty { Section { Text(verbatim: form.message).font(.footnote) } }

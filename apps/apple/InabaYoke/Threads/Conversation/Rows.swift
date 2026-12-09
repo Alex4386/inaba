@@ -41,7 +41,7 @@ struct ItemRow: View {
                 Text(verbatim: method).font(.caption.monospaced())
             }
             .foregroundStyle(.secondary)
-        case .turn:
+        case .turn, .unknown:
             EmptyView()
         }
     }
@@ -442,8 +442,7 @@ struct WorkLog: View {
     let work: [ThreadLog.Item]
     @State private var open: Bool?
 
-    /// A turn without its end while the replay still comes is history not read yet, not work going on.
-    private var running: Bool { turn.endedAt == nil && !conversation.replaying }
+    private var running: Bool { turn.endedAt == nil }
     /// What the turn left running in the background once it answered: commands and workflow agents.
     private var background: Int {
         running ? 0 : work.reduce(0) { n, it in if case .tool(let t) = it { n + t.agents.filter { !$0.done && !$0.stopped }.count } else { n } }

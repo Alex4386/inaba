@@ -2,8 +2,8 @@ import Foundation
 import InabaAPI
 import SwiftUI
 
-/// One open thread: the thread as the host last said, kept current by its event stream, the conversation
-/// folded from those events (ThreadLog), and what the person does to it. As web/src/Thread.tsx's Chat and useThread.
+/// One open thread: the thread as the host last said, kept current by its log's stream, the conversation the host
+/// folds from its events (ThreadLog), and what the person does to it. As web/src/Thread.tsx's Chat and useThread.
 @MainActor @Observable
 final class Conversation {
     let host: Inaba_V1_Host
@@ -25,12 +25,10 @@ final class Conversation {
     private(set) var fresh = false
     private(set) var log = ThreadLog()
     private(set) var blocks: [(key: String, block: ThreadLog.Block)] = []
-    /// The first event read: a thread opens at its last turns, and 1 means nothing is left above.
-    private(set) var first: UInt64?
-    /// How far the log went when the thread was opened: the replay up to there is drawn a few times a second.
-    private(set) var opened: UInt64
-    /// How much of that replay has arrived, for the loading screen.
-    private(set) var received: UInt64 = 0
+    /// The log's first message, the whole of it, is in.
+    private(set) var loaded = false
+    /// The host's inaba is too old to send the conversation (it has no SubscribeLog), so it is not followed.
+    private(set) var outdated = false
     /// Why the stream is not following the thread, while it tries again.
     private(set) var streamError: String?
     /// Why the thread could not be read, and how many reads in a row failed.
@@ -96,22 +94,20 @@ final class Conversation {
         let attachments: [Inaba_V1_Attachment]
     }
 
-    private var lastSeq: UInt64 = 0
-    private var folded: [Inaba_V1_Event] = []
-    private var buffer: [Inaba_V1_Event] = []
-    private var flushTask: Task<Void, Never>?
     private var readSeq: UInt64 = 0
-    private var since: [Inaba_V1_Event] = []
-    private var readSoon: Task<Void, Never>?
     private var reading = 0
-    private var readingOlder = false
+    /// The event older turns are being read in before, and its read's waiter: follow opens the log from further back.
+    private var older: UInt64?
+    private var olderRead: CheckedContinuation<Void, Never>?
+    /// Ends the log's stream now following, for follow to open it again.
+    private var cancelStream: () -> Void = {}
     private var starting = false
     private var draftTask: Task<Void, Never>?
     private var seenTask: Task<Void, Never>?
     private var attachmentCache: [String: Inaba_V1_Attachment] = [:]
 
     init(host: Inaba_V1_Host, thread: Inaba_V1_Thread, workspace: HostWorkspace) {
-        (self.host, self.thread, self.inaba, self.workspace, self.opened) = (host, thread, workspace.inaba, workspace, thread.lastSeq)
+        (self.host, self.thread, self.inaba, self.workspace) = (host, thread, workspace.inaba, workspace)
         (id, steady) = (thread.id, Self.steady(thread))
         text = UserDefaults.standard.string(forKey: Self.draftKey(thread.id)) ?? ""
     }
@@ -134,8 +130,7 @@ final class Conversation {
     var report: (String) -> Void { { [weak self] in self?.problem = $0 } }
     var provider: Inaba_V1_Provider? { providers.first { $0.id == steady.provider } }
     var name: String { steady.title.isEmpty ? steady.provider : steady.title }
-    var replaying: Bool { log.lastSeq < opened }
-    var moreAbove: Bool { (first ?? 1) > 1 }
+    var moreAbove: Bool { log.firstSeq > 1 }
     /// An agent can move between its chat and its own terminal; a plain terminal cannot.
     var canSwitchMode: Bool { canSwitchMode(steady.provider) }
     /// The same of a provider given, for what must not read the thread itself: the More menu, which reading it was
@@ -208,36 +203,17 @@ final class Conversation {
         Task { await refresh() }
     }
 
-    /// The thread as read, with the events applied since put back: a read may have left before they happened.
+    /// The thread as read, from the host or its log's stream; one read before what is held already is left.
     func take(_ got: Inaba_V1_Thread) {
         guard got.lastSeq >= readSeq else { return }
         readSeq = got.lastSeq
-        since = since.filter { $0.seq > got.lastSeq }
-        thread = ThreadMeta.withEvents(got, since)
-        // Its Live Activity moves with it while it is open, as the list that moves it otherwise is not read then. Only
-        // as read: events alone do not carry the tasks waited on, and would end it while the agent still waits.
+        let status = thread.status
+        thread = got
+        if log.lastSeq > thread.lastSeq { thread.lastSeq = log.lastSeq }
+        // Its Live Activity moves with it while it is open, as the list that moves it otherwise is not read then.
         LiveActivities.update(hostID: host.id, threads: [got])
         (fresh, loadError, failures) = (true, nil, 0)
-        if thread.lastSeq > opened, lastSeq < thread.lastSeq { opened = thread.lastSeq }
-    }
-
-    /// What events say about the thread; the rest is read once, a second after.
-    private func onEvents(_ events: [Inaba_V1_Event]) {
-        let news = events.filter { $0.seq > thread.lastSeq && $0.seq > readSeq }
-        guard !news.isEmpty else { return }
-        since.append(contentsOf: news)
-        let status = thread.status
-        thread = ThreadMeta.withEvents(thread, news)
-        // The terminal was started again, here or from another client: the one shown has ended. As the web does.
-        if news.contains(where: { $0.modeChanged.mode == .terminal }) {
-            attachTerminal()
-        }
         if thread.mode != .terminal { terminalExited = false }
-        // Only a call made just now, not one replayed as the thread opens.
-        if browserModule, news.contains(where: { e in
-            guard case .toolCall(let c) = e.payload else { return false }
-            return Self.isBrowserTool(c.title) && ThreadLog.time(e) > .now - 30
-        }) { agentBrowsed += 1 }
         // What changed in the folder is worth another look whenever the thread comes to rest.
         if thread.status != status { Task { await loadGit() } }
         // Said to VoiceOver, which otherwise has to keep looking to notice.
@@ -246,32 +222,45 @@ final class Conversation {
         } else if status == .running, thread.status == .idle {
             AccessibilityNotification.Announcement(String(localized: "Done")).post()
         }
-        guard ThreadMeta.needsRead(news), readSoon == nil else { return }
-        readSoon = Task {
-            repeat { try? await Task.sleep(for: .seconds(1)) } while reading > 0
-            readSoon = nil
-            await refresh()
-        }
     }
 
     // MARK: The stream
 
-    /// Follows the event log, resuming after the last event seen whenever the stream breaks.
+    /// The last turns a thread opens at, as events back from its end.
+    private static let tail: UInt32 = 300
+    /// How many events further back each read of older turns goes.
+    private static let olderTail: UInt32 = 1000
+
+    /// Follows the thread's log, opening it again whenever the stream breaks, and from further back when older turns
+    /// are asked for. Each subscription's first message is the whole log, which takes the place of the one held.
     private func follow() async {
         var wait = 1.0
         while !Task.isCancelled {
-            let stream = service.subscribe()
-            var req = Inaba_V1_SubscribeRequest()
-            (req.threadID, req.afterSeq, req.tail) = (id, lastSeq, 300)
+            let stream = service.subscribeLog()
+            var req = log.subscription(id, tail: Self.tail)
+            if let older { (req.beforeSeq, req.tail) = (older, Self.olderTail) }
+            var whole = true
+            var swapping = false
+            cancelStream = { swapping = true; stream.cancel() }
             do {
                 try stream.send(req)
                 for await result in stream.results() {
                     switch result {
-                    case .message(let event):
-                        receive(event)
+                    case .message(let res):
+                        receive(res, whole: whole)
+                        whole = false
                         (wait, streamError) = (1, nil)
                     case .complete(let code, let error, _):
-                        if code != .ok { streamError = error.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
+                        // Through the server, an older host's refusal comes as .unknown, which the host is asked about.
+                        var tooOld = code == .unimplemented
+                        if code == .unknown, whole { tooOld = await inaba.host(host.id).lacksSubscribeLog() }
+                        if tooOld {
+                            // Not a failure to try again: the host has to be updated first.
+                            outdated = true
+                            readOlder(failed: nil)
+                            return
+                        }
+                        if code != .ok, !swapping { streamError = error.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
                     case .headers:
                         break
                     }
@@ -280,53 +269,37 @@ final class Conversation {
                 streamError = Problem.describe(error)
             }
             stream.cancel()
-            if !buffer.isEmpty { flush() }
+            cancelStream = {}
+            if swapping { continue }
+            if older != nil { readOlder(failed: streamError ?? String(localized: "The connection to the host was lost.")) }
             // Longer while the host is away, as while it restarts.
             try? await Task.sleep(for: .seconds(wait))
             wait = min(wait * 2, 30)
         }
+        readOlder(failed: nil)
     }
 
-    private func receive(_ event: Inaba_V1_Event) {
-        if first == nil { first = event.seq }
-        lastSeq = event.seq
-        buffer.append(event)
-        if event.seq < opened {
-            received = event.seq
-            // Drawn as it comes over a slow link, a few times a second, so the conversation is there before all of it is.
-            schedule(after: .milliseconds(250))
-        } else if event.seq == opened {
-            flush()
-        } else {
-            schedule(after: .milliseconds(30))
-        }
-    }
-
-    private func schedule(after delay: Duration) {
-        guard flushTask == nil else { return }
-        flushTask = Task {
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            flush()
-        }
-    }
-
-    private func flush() {
-        flushTask?.cancel()
-        flushTask = nil
-        let events = buffer
-        buffer = []
-        guard !events.isEmpty else { return }
-        folded.append(contentsOf: events)
-        setLog(log.applying(events))
-        onEvents(events)
-    }
-
-    private func setLog(_ next: ThreadLog) {
-        log = next
-        blocks = ThreadLog.keyed(ThreadLog.blocks(next.items))
+    private func receive(_ res: Inaba_V1_SubscribeLogResponse, whole: Bool) {
+        let added = log.apply(res.log)
+        // Nothing is new in the first load or the swap to older turns; a log opened again after a break is the same
+        // stretch, so what lies past where it ended came meanwhile.
+        let anyNew = !(whole && (added == 0 || older != nil))
+        if older != nil, whole { readOlder(failed: nil) }
+        if res.hasThread { take(res.thread) }
+        if log.lastSeq > thread.lastSeq { thread.lastSeq = log.lastSeq }
+        blocks = log.blocks
+        loaded = true
         if !findQuery.isEmpty { findAgain() }
         markSeenSoon()
+        guard anyNew else { return }
+        for item in log.items[added...] {
+            switch item {
+            // The terminal was started again, here or from another client: the one shown has ended. As the web does.
+            case .note(.toTerminal): attachTerminal()
+            case .tool(let t) where browserModule && Self.isBrowserTool(t.title): agentBrowsed += 1
+            default: break
+            }
+        }
     }
 
     /// Why older turns could not be read, said at the top of the conversation with Try Again, not over the screen:
@@ -335,23 +308,25 @@ final class Conversation {
     private(set) var olderTries = 0
     func retryOlder() { (olderError, olderTries) = (nil, olderTries + 1) }
 
-    /// Older turns, read in when the reader nears the top. One read at a time.
+    /// Older turns, read in when the reader nears the top: the log is opened again from further back, and the one
+    /// held stays until that is in. One read at a time.
     /// None while finding: matches are counted from the top, so what comes in above would move the current one.
     func loadOlder() async {
-        guard !readingOlder, findQuery.isEmpty, let from = first, from > 1, lastSeq >= opened else { return }
-        readingOlder = true
-        var req = Inaba_V1_ListEventsRequest()
-        (req.threadID, req.beforeSeq, req.limit) = (id, from, 1000)
-        do {
-            let events = try await service.listEvents(request: req).value().events
-            folded = events + folded
-            first = events.first?.seq ?? 1
-            if !events.isEmpty { setLog(ThreadLog().applying(folded)) }
-            olderError = nil
-        } catch {
-            olderError = Problem.describe(error)
+        guard older == nil, findQuery.isEmpty, loaded, moreAbove else { return }
+        older = log.firstSeq
+        await withCheckedContinuation { c in
+            olderRead = c
+            cancelStream()
         }
-        readingOlder = false
+    }
+
+    /// Ends a read of older turns, once the log from further back is in or it failed.
+    private func readOlder(failed: String?) {
+        guard older != nil else { return }
+        older = nil
+        olderError = failed
+        olderRead?.resume()
+        olderRead = nil
     }
 
     /// Opening the thread marks it read; newer events mark it as they arrive, a moment after they settle.

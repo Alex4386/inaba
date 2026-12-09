@@ -1,14 +1,23 @@
 import Foundation
 import InabaProto
 
-/// How a thread's events become what the thread view shows: web/src/lib/thread-log.ts, kept in step with it.
+/// What the thread view shows of a thread: its events folded into a conversation on the host (internal/threadlog),
+/// streamed by ThreadService.SubscribeLog and kept here by applying each message.
 public struct ThreadLog: Equatable, Sendable {
     public var items: [Item] = []
+    /// The blocks as the host sent them, pointing at items by index.
+    private var layout: [Inaba_V1_ThreadLogBlock] = []
+    /// The newest event folded in, and the first read in: a thread opens at its last turns, and 1 means nothing is
+    /// left above. 0 while there is none.
     public var lastSeq: UInt64 = 0
+    public var firstSeq: UInt64 = 0
     /// The log begins after the thread's first event, as a long one opens at its last turns.
     public var partial = false
     /// What the agent offers the person to say next, until they say something.
     public var suggestions: [String]?
+    /// Where a side chat (/side) forks: the message that began the last turn to end, so a side chat works while the
+    /// agent is still on the current one; nil until a turn has ended.
+    public var sideForkSeq: UInt64?
 
     public init() {}
 
@@ -18,21 +27,6 @@ public struct ThreadLog: Equatable, Sendable {
             guard case .changes(let c) = $0 else { return nil }
             return .with { ($0.before, $0.after, $0.files, $0.additions, $0.deletions) = (c.before, c.after, c.files, c.additions, c.deletions) }
         }
-    }
-
-    /// Where a side chat (/side) forks: the message that began the last turn to end, so a side chat works
-    /// while the agent is still on the current one; nil until a turn has ended. As web/src/Thread.tsx's command.
-    public var sideForkSeq: UInt64? {
-        var seq: UInt64?
-        var asked: UInt64?
-        for item in items {
-            switch item {
-            case .user(let u): asked = u.seq
-            case .turn(let t) where t.endedAt != nil: seq = asked
-            default: break
-            }
-        }
-        return seq
     }
 
     public enum Item: Equatable, Sendable {
@@ -57,6 +51,8 @@ public struct ThreadLog: Equatable, Sendable {
         /// What a turn changed in the folder, as the two snapshots around it.
         case changes(Changes)
         case turn(Turn)
+        /// A kind of item this app does not know, from a newer host: drawn as nothing, so the others keep their places.
+        case unknown
     }
 
     public struct User: Equatable, Sendable {
@@ -117,15 +113,16 @@ public struct ThreadLog: Equatable, Sendable {
         public var answer: String?
     }
 
-    /// A form the agent asks the person to fill in; answer is accept, decline or cancelled.
+    /// A form the agent asks the person to fill in; answer is accept, decline or cancelled. url is set for one that
+    /// opens a page, empty when that is not a web page, which is not opened. pairs are each question answered, with
+    /// its answer.
     public struct Form: Equatable, Sendable {
         public var requestID: String
         public var message: String
-        public var schema: Google_Protobuf_Struct
         public var url: String?
         public var answer: String?
-        public var content: Google_Protobuf_Struct?
-        public var toolID: String?
+        public var fields: [FormSchema.Field]
+        public var pairs: [Inaba_V1_FormPair]
     }
 
     public struct Changes: Equatable, Sendable {
@@ -149,215 +146,80 @@ public struct ThreadLog: Equatable, Sendable {
         }
     }
 
-    public static func time(_ event: Inaba_V1_Event) -> Date {
-        event.hasTime ? event.time.date : Date()
+    /// Applies one of SubscribeLog's messages, in the order host.proto's SubscribeLogResponse gives, and returns where
+    /// the items it added begin: those at or past it are new.
+    @discardableResult
+    public mutating func apply(_ d: Inaba_V1_ThreadLogDelta) -> Int {
+        let old = items.count
+        // Entries come in order, and every index past the old count is among them, so the new ones are appended.
+        items.removeSubrange(min(Int(d.itemCount), items.count)...)
+        for e in d.items {
+            let i = Int(e.index), item = Item(e.item)
+            if i < items.count { items[i] = item } else { items.append(item) }
+        }
+        layout.removeSubrange(min(Int(d.blockCount), layout.count)...)
+        for b in d.blocks {
+            let i = Int(b.index)
+            if i < layout.count { layout[i] = b.block } else { layout.append(b.block) }
+        }
+        (lastSeq, firstSeq, partial) = (d.lastSeq, d.firstSeq, d.partial)
+        suggestions = d.hasSuggestions ? d.suggestions.texts : nil
+        sideForkSeq = d.sideForkSeq == 0 ? nil : d.sideForkSeq
+        // No further than the end: a rewind or a removed plan shortens the log.
+        return min(old, items.count)
     }
 
-    /// Folds events that arrived together. Events at or before lastSeq were already applied.
-    public func applying(_ events: [Inaba_V1_Event]) -> ThreadLog {
-        guard events.contains(where: { $0.seq > lastSeq }) else { return self }
-        var f = Fold(log: self)
-        f.locate()
-        for e in events { f.fold(e) }
-        return f.log
+    /// The request that follows this log again once its stream broke: the same stretch, from its first event (one
+    /// event back from just past it lands there, as that is where a turn or message began), the whole thread when it
+    /// is all in, or its last turns, tail events back, before anything is.
+    public func subscription(_ threadID: String, tail: UInt32) -> Inaba_V1_SubscribeLogRequest {
+        var req = Inaba_V1_SubscribeLogRequest()
+        req.threadID = threadID
+        if lastSeq == 0 {
+            req.tail = tail
+        } else if firstSeq > 1 {
+            (req.beforeSeq, req.tail) = (firstSeq + 1, 1)
+        }
+        return req
     }
-
-    public mutating func apply(_ events: [Inaba_V1_Event]) { self = applying(events) }
 }
 
-/// A log being folded: tools has where each tool call, or the form standing in for it, is, and turn
-/// where the last turn is, so a long thread folds without scans.
-private struct Fold {
-    var log: ThreadLog
-    var tools: [String: Int] = [:]
-    var turn = -1
+private func date(_ has: Bool, _ t: Google_Protobuf_Timestamp) -> Date { has ? t.date : Date() }
 
-    mutating func locate() {
-        tools.removeAll()
-        turn = -1
-        for (i, it) in log.items.enumerated() {
-            switch it {
-            case .tool(let t): tools[t.id] = i
-            case .form(let f): if let id = f.toolID { tools[id] = i }
-            case .turn: turn = i
-            default: break
+extension ThreadLog.Item {
+    /// An item as the host sent it; times it did not have are now, as the host leaves them unset.
+    init(_ p: Inaba_V1_ThreadLogItem) {
+        switch p.kind {
+        case .user(let u): self = .user(.init(text: u.text, at: date(u.hasAt, u.at), seq: u.seq, attachments: u.attachments))
+        case .assistant(let t): self = .assistant(text: t.text, at: date(t.hasAt, t.at), seq: t.seq)
+        case .thought(let t): self = .thought(text: t.text, at: date(t.hasAt, t.at))
+        case .error(let t): self = .error(text: t.text, at: date(t.hasAt, t.at))
+        case .plan(let x): self = .plan(.init(id: x.id, entries: x.entries, markdown: x.hasMarkdown ? x.markdown : nil))
+        case .notice(let n): self = .notice(severity: n.severity, title: n.title, description: n.description_p)
+        case .compaction(let c): self = .compaction(.init(id: c.id, status: c.status, summary: c.summary, error: c.error))
+        case .note(let n):
+            switch n.kind {
+            case .rewound: self = .note(.rewound)
+            case .rewoundElsewhere: self = .note(.rewoundElsewhere)
+            case .providerChanged: self = .note(.providerChanged(from: n.from, to: n.to))
+            case .turnEnded: self = .note(.turnEnded(reason: n.reason))
+            case .toTerminal: self = .note(.toTerminal)
+            case .fromTerminal: self = .note(.fromTerminal)
+            default: self = .unknown
             }
+        case .restarted(let r): self = .restarted(at: date(r.hasAt, r.at))
+        case .tool(let t):
+            self = .tool(.init(id: t.id, title: t.title, kind: t.kind, status: t.status, input: t.input, output: t.output, agents: t.agents,
+                               images: t.images, imagesSeq: t.imagesSeq))
+        case .permission(let x): self = .permission(.init(requestID: x.requestID, title: x.title, options: x.options, answer: x.hasAnswer ? x.answer : nil))
+        case .form(let f):
+            self = .form(.init(requestID: f.requestID, message: f.message, url: f.hasURL ? f.url : nil, answer: f.hasAnswer ? f.answer : nil,
+                               fields: f.fields.map(FormSchema.Field.init), pairs: f.pairs))
+        case .raw(let r): self = .raw(method: r.method, json: r.json)
+        case .changes(let c): self = .changes(.init(before: c.before, after: c.after, files: c.files, additions: c.additions, deletions: c.deletions))
+        case .turn(let t): self = .turn(.init(seq: t.seq, startedAt: date(t.hasStartedAt, t.startedAt), endedAt: t.hasEndedAt ? t.endedAt.date : nil, own: t.own))
+        case nil: self = .unknown
         }
-    }
-
-    /// Gives work the agent does after its turn ended a turn of its own, so it does not fold the ended
-    /// turn's answer away among its steps.
-    /// shortcut: the own turn shows as done while the agent still works, as nothing says when it stops.
-    mutating func continueTurn(at: Date, seq: UInt64) {
-        guard turn >= 0, case .turn(var t) = log.items[turn], t.endedAt != nil else { return }
-        if t.own {
-            t.endedAt = at
-            log.items[turn] = .turn(t)
-        } else {
-            log.items.append(.turn(.init(seq: seq, startedAt: at, endedAt: at, own: true)))
-            turn = log.items.count - 1
-        }
-    }
-
-    mutating func fold(_ event: Inaba_V1_Event) {
-        guard event.seq > log.lastSeq else { return }
-        if log.lastSeq == 0 { log.partial = event.seq > 1 }
-        log.lastSeq = event.seq
-        let at = ThreadLog.time(event)
-        let partial = log.partial
-        switch event.payload {
-        case .userMessage(let m):
-            log.suggestions = nil
-            log.items.append(m.resume ? .restarted(at: at) : .user(.init(text: m.text, at: at, seq: event.seq, attachments: m.attachments)))
-        case .rewound(let r):
-            // Everything from the message rewound to onward is no longer part of the conversation.
-            if let i = log.items.firstIndex(where: { if case .user(let u) = $0 { u.seq == r.toSeq } else { false } }) {
-                log.items.removeSubrange(i...)
-            } else if partial {
-                // A message not read in yet is above all that is, so none of it stands.
-                log.items.removeAll()
-            }
-            // One note for rewinds in a row, and none when no conversation is left above it.
-            while log.items.last == .note(.rewound) || log.items.last == .note(.rewoundElsewhere) { log.items.removeLast() }
-            if log.items.contains(where: { if case .user = $0 { true } else { false } }) { log.items.append(.note(r.elsewhere ? .rewoundElsewhere : .rewound)) }
-            log.suggestions = nil
-            locate()
-        case .providerChanged(let p):
-            log.items.append(.note(.providerChanged(from: p.from, to: p.provider)))
-        case .textDelta(let d):
-            continueTurn(at: at, seq: event.seq)
-            let thought = d.kind == .thought
-            // Consecutive chunks of the same kind are one message.
-            switch log.items.last {
-            case .thought(let text, let was) where thought:
-                log.items[log.items.count - 1] = .thought(text: text + d.text, at: was)
-            case .assistant(let text, let was, let seq) where !thought:
-                log.items[log.items.count - 1] = .assistant(text: text + d.text, at: was, seq: seq)
-            default:
-                log.items.append(thought ? .thought(text: d.text, at: at) : .assistant(text: d.text, at: at, seq: event.seq))
-            }
-        case .toolCall(let c):
-            let index = tools[c.id]
-            let found = index.map { log.items[$0] }
-            // A tool that asks through a form, such as AskUserQuestion, shows as the form alone.
-            if case .form = found { break }
-            var old: ThreadLog.Tool?
-            if case .tool(let t) = found { old = t }
-            // A late update to a tool whose call is above where the log begins: it shows once that is read in.
-            if partial && c.title.isEmpty && old == nil { break }
-            // Late updates to a tool from an ended turn stay with it; only a new tool continues.
-            if old == nil { continueTurn(at: at, seq: event.seq) }
-            // Updates carry only what changed.
-            let next = ThreadLog.Tool(
-                id: c.id,
-                title: c.title.isEmpty ? old?.title ?? "" : c.title,
-                kind: c.kind.isEmpty ? old?.kind ?? "" : c.kind,
-                status: c.status.isEmpty ? old?.status ?? "" : c.status,
-                input: c.input.isEmpty ? old?.input ?? "" : c.input,
-                output: c.output.isEmpty ? old?.output ?? "" : c.output,
-                agents: c.agents.isEmpty ? old?.agents ?? [] : c.agents,
-                images: c.images.isEmpty ? old?.images ?? [] : c.images,
-                imagesSeq: c.images.isEmpty ? old?.imagesSeq ?? 0 : event.seq)
-            if old != nil, let index {
-                log.items[index] = .tool(next)
-            } else {
-                log.items.append(.tool(next))
-                tools[c.id] = log.items.count - 1
-            }
-        case .permissionRequest(let p):
-            log.items.append(.permission(.init(requestID: p.requestID, title: p.title, options: p.options)))
-        case .formRequest(let p):
-            let toolID = p.toolCallID.isEmpty ? nil : p.toolCallID
-            let form = ThreadLog.Item.form(.init(requestID: p.requestID, message: p.message, schema: p.schema, url: p.url.isEmpty ? nil : p.url, toolID: toolID))
-            // In place of the tool that asks, so the question is shown once, where it was asked.
-            if let toolID, let i = tools[toolID], case .tool = log.items[i] {
-                log.items[i] = form
-            } else {
-                log.items.append(form)
-                if let toolID { tools[toolID] = log.items.count - 1 }
-            }
-        case .permissionResolved(let r):
-            let answer = r.optionID.isEmpty ? "cancelled" : r.optionID
-            guard let i = log.items.firstIndex(where: {
-                switch $0 {
-                case .permission(let p): p.requestID == r.requestID
-                case .form(let f): f.requestID == r.requestID
-                default: false
-                }
-            }) else { break }
-            if case .permission(var p) = log.items[i] {
-                p.answer = answer
-                log.items[i] = .permission(p)
-            } else if case .form(var f) = log.items[i] {
-                f.answer = answer
-                f.content = r.hasContent ? r.content : nil
-                log.items[i] = .form(f)
-            }
-        case .turnStarted:
-            log.items.append(.turn(.init(seq: event.seq, startedAt: at)))
-            turn = log.items.count - 1
-        case .turnEnded(let e):
-            if turn >= 0, case .turn(var t) = log.items[turn] {
-                t.endedAt = at
-                log.items[turn] = .turn(t)
-                // A compaction the agent never said the end of, as when it died, is over with the turn.
-                for j in (turn + 1)..<log.items.count {
-                    if case .compaction(var c) = log.items[j], c.status == "in_progress" {
-                        c.status = "cancelled"
-                        log.items[j] = .compaction(c)
-                    }
-                }
-            }
-            if !e.error.isEmpty {
-                log.items.append(.error(text: e.error, at: at))
-            } else if !e.stopReason.isEmpty, e.stopReason != "end_turn", e.stopReason != "host_restarted" {
-                // Cut short by the host's restart and going on: the next turn says so.
-                log.items.append(.note(.turnEnded(reason: e.stopReason)))
-            }
-        case .plan(let p):
-            // A plan is sent whole each time it changes; the turn shows each of its plans once, as it stands.
-            let asked = log.items.lastIndex(where: { if case .user = $0 { true } else { false } }) ?? -1
-            let i = log.items.lastIndex(where: { if case .plan(let x) = $0 { x.id == p.id } else { false } }) ?? -1
-            let plan = ThreadLog.Item.plan(.init(id: p.id, entries: p.entries, markdown: p.markdown.isEmpty ? nil : p.markdown))
-            if p.removed {
-                if i > asked {
-                    log.items.remove(at: i)
-                    locate()
-                }
-            } else if i > asked {
-                log.items[i] = plan
-            } else {
-                log.items.append(plan)
-            }
-        case .notice(let n):
-            log.items.append(.notice(severity: n.severity, title: n.title, description: n.description_p))
-        case .compaction(let c):
-            // Its end takes the place of its start.
-            let next = ThreadLog.Item.compaction(.init(id: c.id, status: c.status, summary: c.summary, error: c.error))
-            if let i = log.items.lastIndex(where: { if case .compaction(let x) = $0 { x.id == c.id } else { false } }) {
-                log.items[i] = next
-            } else {
-                log.items.append(next)
-            }
-        case .promptSuggestions(let s):
-            log.suggestions = s.suggestions.isEmpty ? nil : s.suggestions
-        case .turnChanges(let c):
-            log.items.append(.changes(.init(before: c.before, after: c.after, files: c.files, additions: c.additions, deletions: c.deletions)))
-        case .modeChanged(let m):
-            log.items.append(.note(m.mode == .terminal ? .toTerminal : .fromTerminal))
-        case .raw(let r):
-            log.items.append(.raw(method: r.method, json: r.hasParams ? Self.pretty(r.params) : ""))
-        default:
-            break
-        }
-    }
-
-    static func pretty(_ value: Google_Protobuf_Value) -> String {
-        guard let json = try? value.jsonUTF8Data(),
-              let object = try? JSONSerialization.jsonObject(with: json, options: .fragmentsAllowed),
-              let out = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .fragmentsAllowed, .withoutEscapingSlashes])
-        else { return "" }
-        return String(decoding: out, as: UTF8.self)
     }
 }
 
@@ -370,7 +232,8 @@ extension ThreadLog {
         case work(turn: Turn, work: [Item])
     }
 
-    /// A workflow's agents stay in view, as they go on after the turn that started them.
+    /// A workflow's agents stay in view, as they go on after the turn that started them. As internal/threadlog's IsWork,
+    /// for the watch to fold the steps a log read partway into a turn begins with.
     public static func isWork(_ item: Item) -> Bool {
         switch item {
         case .thought, .raw: true
@@ -379,66 +242,19 @@ extension ThreadLog {
         }
     }
 
-    /// Lays a transcript out for reading. Within each turn, the steps the agent took (thinking, tool calls,
-    /// and what it said along the way) become one foldable block, and the turn's last message stands on its
-    /// own as the answer. Questions to the user, errors and notes always stay in view.
-    public static func blocks(_ items: [Item]) -> [Block] {
-        var out: [Block] = []
-        var i = 0
-        while i < items.count {
-            guard case .turn(let turn) = items[i] else {
-                out.append(.item(items[i]))
-                i += 1
-                continue
+    /// The items laid out for reading, as the host laid them out: a turn's steps folded into one block, its answer,
+    /// questions, errors and notes on their own. Each with a key that stays with it as older turns are read in above,
+    /// so one does not take over another's state (a step log left open).
+    public var blocks: [(key: String, block: Block)] {
+        let at = { (i: UInt32) -> Item? in items.indices.contains(Int(i)) ? items[Int(i)] : nil }
+        return layout.compactMap { b in
+            switch b.kind {
+            case .item(let i): return at(i).map { (b.key, .item($0)) }
+            case .work(let w):
+                guard case .turn(let turn)? = at(w.turn) else { return nil }
+                return (b.key, .work(turn: turn, work: w.items.compactMap(at)))
+            case nil: return nil
             }
-            var end = i + 1
-            while end < items.count {
-                if case .turn = items[end] { break }
-                if case .user = items[end] { break }
-                end += 1
-            }
-            let rest = Array(items[(i + 1)..<end])
-            let isAssistant = { (it: Item) -> Bool in if case .assistant = it { true } else { false } }
-            let answer = turn.endedAt == nil ? -1 : rest.lastIndex(where: isAssistant) ?? -1
-            var folded = Set<Int>()
-            for (j, it) in rest.enumerated() where j != answer && (isWork(it) || isAssistant(it)) { folded.insert(j) }
-            if folded.contains(where: { isWork(rest[$0]) }) || turn.endedAt == nil {
-                out.append(.work(turn: turn, work: folded.sorted().map { rest[$0] }))
-            } else {
-                folded.removeAll()
-            }
-            // What is not folded stays in its original order.
-            for (j, it) in rest.enumerated() where j == answer || !folded.contains(j) { out.append(.item(it)) }
-            i = end
-        }
-        return out
-    }
-
-    /// Keys for the blocks that stay with them as older turns are read in above, so one does not take
-    /// over another's state (a step log left open). One without a mark of its own is keyed after the last
-    /// block before it that has one.
-    public static func keyed(_ list: [Block]) -> [(key: String, block: Block)] {
-        var mark = "top"
-        var n = 0
-        var used = Set<String>()
-        return list.map { b in
-            let own: String? = switch b {
-            case .work(let turn, _): "s\(turn.seq)"
-            case .item(.user(let u)): "s\(u.seq)"
-            case .item(.assistant(_, _, let seq)): "s\(seq)"
-            case .item(.tool(let t)): "t\(t.id)"
-            case .item(.permission(let p)): "p\(p.requestID)"
-            case .item(.form(let f)): "p\(f.requestID)"
-            default: nil
-            }
-            // A provider reusing an id is no reason to break the list.
-            if let own, !used.contains(own) {
-                used.insert(own)
-                (mark, n) = (own, 0)
-                return (own, b)
-            }
-            n += 1
-            return ("\(mark)+\(n)", b)
         }
     }
 }

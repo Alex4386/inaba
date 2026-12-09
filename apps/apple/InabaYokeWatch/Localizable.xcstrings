@@ -2502,6 +2502,34 @@
         }
       }
     },
+    "Update inaba on this host to see the conversation.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話を表示するには、このホストの inaba をアップデートしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화를 보려면 이 호스트의 inaba를 업데이트하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要查看对话，请更新此主机上的 inaba。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若要檢視對話，請更新此主機上的 inaba。"
+          }
+        }
+      }
+    },
     "Uptime": {
       "localizations": {
         "ja": {

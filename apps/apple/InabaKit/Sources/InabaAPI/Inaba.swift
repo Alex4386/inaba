@@ -238,6 +238,16 @@ public struct InabaHost: Sendable {
     public var usage: Inaba_V1_UsageServiceClient { .init(client: client) }
     public var alerts: Inaba_V1_AlertServiceClient { .init(client: client) }
     public var housekeeping: Inaba_V1_HousekeepingServiceClient { .init(client: client) }
+
+    /// Whether the host is older than SubscribeLog, asked once its stream failed before any message: an older host
+    /// refuses the stream with HTTP 505, which comes out as .unknown as a host away does, while it refuses the same
+    /// name called unary as unimplemented. One that has it refuses that call otherwise (415).
+    public func lacksSubscribeLog() async -> Bool {
+        let res: ResponseMessage<Inaba_V1_SubscribeLogResponse> = await client.unary(
+            path: "/inaba.v1.ThreadService/SubscribeLog", idempotencyLevel: .unknown, request: Inaba_V1_SubscribeLogRequest(), headers: [:])
+        // The error's code, from the body: res.code goes by the HTTP status, and a 404 (no such host) is unimplemented there.
+        return res.error?.code == .unimplemented
+    }
 }
 
 /// The API token on every call, unary or streamed, and a word to onUnauthenticated when the server refuses it.
