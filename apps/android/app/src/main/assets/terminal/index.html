@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- A terminal's screen: xterm.js, as the web UI's Terminal.tsx sets it up, driven by ui/TerminalPane.kt through the
+     functions below and the Yoke object it adds. xterm/ is copied in at build time (the xterm task in build.gradle.kts). -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="xterm/xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  /* No padding of its own: the fit addon measures this box. */
+  #terminal { position: absolute; top: 4px; right: 4px; bottom: 4px; left: 4px; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="terminal"></div>
+<script src="xterm/xterm.js"></script>
+<script src="xterm/addon-fit.js"></script>
+<script src="xterm/addon-web-links.js"></script>
+<script>
+  const el = document.getElementById("terminal");
+  // Until the app says who drives, it watches: nothing typed or sized goes out.
+  let watching = true;
+  // Laid out and measured once: before that there is no size to give.
+  let started = false;
+  const term = new Terminal({ fontFamily: "monospace", fontSize: 13, cursorBlink: false, disableStdin: true });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  // A tap opens a link: a phone has no Ctrl to hold, as the web UI asks for.
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((event, uri) => Yoke.link(uri)));
+  term.open(el);
+  term.onData((data) => Yoke.data(data));
+  term.onBinary((data) => Yoke.binary(data));
+  // Only the driver's size goes to the process; a watcher's screen is resized to the driver's, which is not its own.
+  term.onResize((size) => started && !watching && Yoke.size(size.cols, size.rows));
+  // What the program copies (OSC 52: "c;" and base64), as a terminal app would; a program asking to read the clipboard is not answered.
+  term.parser.registerOscHandler(52, (data) => {
+    const text = data.slice(data.indexOf(";") + 1);
+    if (text !== "?") Yoke.copy(text);
+    return true;
+  });
+
+  /** Fits the screen to its box; with force, says the size even when fitting left it unchanged. */
+  function refit(force) {
+    const before = term.cols + "x" + term.rows;
+    fit.fit();
+    if (force && before === term.cols + "x" + term.rows) Yoke.size(term.cols, term.rows);
+  }
+  new ResizeObserver(() => {
+    if (started) return void (watching || refit(false));
+    // A box not laid out has no size to fit: the program starts at the width it is seen at.
+    if (!fit.proposeDimensions()) return;
+    fit.fit();
+    started = true;
+    Yoke.size(term.cols, term.rows);
+  }).observe(el);
+
+  /** Someone else drives: nothing is typed, and the screen, drawn at the driver's size, scrolls. Taking over gives the process this screen's size. */
+  function setWatching(now) {
+    watching = now;
+    term.options.disableStdin = now;
+    term.options.cursorBlink = !now;
+    el.style.overflow = now ? "auto" : "hidden";
+    if (now) return term.blur();
+    refit(true);
+    term.focus();
+  }
+
+  function paint(theme) {
+    term.options.theme = theme;
+    document.body.style.background = theme.background;
+  }
+
+  /** Output from the host, as base64. */
+  function write(data) {
+    const s = atob(data);
+    const bytes = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+    term.write(bytes);
+  }
+
+  /** A key of the row over the keyboard; a cursor key is sent as the program asked for them (DECCKM). */
+  function key(sequence, cursor) {
+    term.input((cursor ? (term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[") : "") + sequence);
+  }
+</script>
+</body>
+</html>

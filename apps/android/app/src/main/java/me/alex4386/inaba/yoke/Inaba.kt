@@ -10,13 +10,16 @@ import inaba.v1.BrowserServiceClient
 import inaba.v1.FileServiceClient
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
+import inaba.v1.HostTerminalServiceClient
 import inaba.v1.InstructionServiceClient
 import inaba.v1.McpServiceClient
 import inaba.v1.ModuleServiceClient
 import inaba.v1.NotificationServiceClient
 import inaba.v1.PresenceServiceClient
 import inaba.v1.ProjectServiceClient
+import inaba.v1.ShellServiceClient
 import inaba.v1.SystemServiceClient
+import inaba.v1.TerminalServiceClient
 import inaba.v1.ThreadServiceClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -76,6 +79,9 @@ class Inaba(val server: String, token: String?) {
     fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
     fun files(hostId: String) = FileServiceClient(client("$server/hosts/$hostId"))
     fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
+    fun terminals(hostId: String) = TerminalServiceClient(client("$server/hosts/$hostId"))
+    fun shells(hostId: String) = ShellServiceClient(client("$server/hosts/$hostId"))
+    fun hostTerminals(hostId: String) = HostTerminalServiceClient(client("$server/hosts/$hostId"))
 
     companion object {
         /** What the server lists this device as. */

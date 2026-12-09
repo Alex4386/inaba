@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.BackHand
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -99,7 +102,7 @@ private enum class Swiped { Closed, Leading, Trailing }
 internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
-internal enum class MenuPage { Main, Mute, Project, Copy, Give }
+internal enum class MenuPage { Main, Mute, Project, Copy, Give, Terminal }
 
 /**
  * A thread's row with its actions: swiped from the start, Read or Unread and Pin; from the end, Archive and End (which
@@ -252,6 +255,7 @@ internal fun ThreadMenu(
                 // Only in a repository, as the header's badge.
                 if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
                 if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = then(onFiles))
+                if (conversation.shellModule) Item(stringResource(R.string.terminal), Icons.Outlined.Terminal, more = true) { onPage(MenuPage.Terminal) }
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {
@@ -300,6 +304,15 @@ internal fun ThreadMenu(
             if (thread.mode == Host.ThreadMode.THREAD_MODE_STRUCTURED && thread.nativeSessionId.isNotEmpty() && (conversation != null || !thread.isWorking)) {
                 Item(stringResource(R.string.bring_in), Icons.Outlined.History, enabled = !thread.isWorking && !watching) { change(workspace.catchUp(thread)) }
             }
+            if (conversation != null && conversation.canSwitchMode(thread.provider)) {
+                val can = thread.status == Host.ThreadStatus.THREAD_STATUS_IDLE && !conversation.switching && !watching
+                if (thread.mode == Host.ThreadMode.THREAD_MODE_TERMINAL) {
+                    Item(stringResource(R.string.back_to_chat), Icons.Outlined.Forum, enabled = can, onClick = then { conversation.setMode(Host.ThreadMode.THREAD_MODE_STRUCTURED) })
+                } else {
+                    // Asks first: the agent restarts in its terminal.
+                    Item(stringResource(R.string.open_in_terminal), Icons.Outlined.Terminal, enabled = can, onClick = then { conversation.confirmingTerminal = true })
+                }
+            }
             Item(stringResource(R.string.copy), Icons.Outlined.ContentCopy, more = true) { onPage(MenuPage.Copy) }
             HorizontalDivider()
             Item(stringResource(R.string.end_thread_ellipsis), Icons.Outlined.Delete, enabled = !watching, danger = true, onClick = then(end))
@@ -317,6 +330,14 @@ internal fun ThreadMenu(
             Item(stringResource(R.string.thread_id), null, onClick = then { copy(thread.id) })
             Item(stringResource(R.string.folder_path), null, onClick = then { copy(thread.cwd) })
             if (thread.nativeSessionId.isNotEmpty()) Item(stringResource(R.string.session_id), null, onClick = then { copy(thread.nativeSessionId) })
+        }
+        MenuPage.Terminal -> {
+            Back(stringResource(R.string.terminal)) { onPage(MenuPage.Main) }
+            conversation?.shellIds?.forEachIndexed { i, id ->
+                Item(stringResource(R.string.terminal_n, i + 1), null, onClick = then { conversation.shownShell = id })
+            }
+            HorizontalDivider()
+            Item(stringResource(R.string.new_terminal), Icons.Outlined.Add, onClick = then { conversation?.newShell() })
         }
         MenuPage.Give -> {
             Back(stringResource(R.string.give_control_to)) { onPage(MenuPage.Main) }

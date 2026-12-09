@@ -10,6 +10,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import me.alex4386.inaba.yoke.thread.ProjectSort
+import me.alex4386.inaba.yoke.thread.TerminalTheme
 
 /** How notifications reach this device. */
 enum class PushMode {
@@ -108,6 +109,11 @@ class Store(context: Context) {
     fun diffOption(name: String): Boolean = prefs.getBoolean("diff.$name", false)
 
     fun setDiffOption(name: String, on: Boolean) = prefs.edit().putBoolean("diff.$name", on).apply()
+
+    /** The terminals' colors, under the name and values iOS keeps them by (terminalTheme). */
+    var terminalTheme: TerminalTheme
+        get() = TerminalTheme.entries.find { it.key == prefs.getString("terminalTheme", null) } ?: TerminalTheme.GLOBAL
+        set(v) = prefs.edit().putString("terminalTheme", v.key).apply()
 
     /** What was typed into a thread's composer and not sent yet. */
     fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""

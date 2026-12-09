@@ -567,4 +567,36 @@
     <string name="find">Find</string>
     <string name="no_rows">No Rows</string>
     <string name="showing_first_rows">Showing the first %1$d of %2$d rows.</string>
+    <string name="terminal">Terminal</string>
+    <string name="terminal_n">Terminal %1$d</string>
+    <string name="new_terminal">New Terminal</string>
+    <string name="terminals">Terminals</string>
+    <string name="exited">Exited</string>
+    <string name="use_shell_title">Use the Shell’s Title</string>
+    <string name="close_terminal">Close Terminal</string>
+    <string name="rename_terminal">Rename Terminal</string>
+    <string name="close_terminal_title">Close this terminal?</string>
+    <string name="terminal_ends_shell">Its shell and anything still running in it are ended.</string>
+    <string name="restart">Restart</string>
+    <string name="end_terminal">End Terminal</string>
+    <string name="end_terminal_title">End this terminal?</string>
+    <string name="open_in_terminal_title">Open this thread in the terminal?</string>
+    <string name="open_in_terminal">Open in Terminal</string>
+    <string name="open_in_terminal_detail">The agent restarts on the same conversation. Anything only its current process holds, such as MCP servers started during this session, is lost. Chat controls stay off until you switch back.</string>
+    <string name="process_exited">The process exited.</string>
+    <string name="input_not_sent">Input not sent.</string>
+    <string name="appearance">Appearance</string>
+    <string name="terminal_theme">Terminal Theme</string>
+    <string name="theme_follow_global">Follow Global</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="hide_keyboard">Hide Keyboard</string>
+    <string name="key_left">Left Arrow</string>
+    <string name="key_down">Down Arrow</string>
+    <string name="key_up">Up Arrow</string>
+    <string name="key_right">Right Arrow</string>
+    <string name="key_esc" translatable="false">Esc</string>
+    <string name="key_tab" translatable="false">Tab</string>
+    <string name="key_ctrl" translatable="false">Ctrl</string>
 </resources>

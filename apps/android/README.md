@@ -35,6 +35,7 @@ You need:
 - JDK 21.
 - The Android SDK (platform 37.2) and NDK (the `ndkVersion` in `app/build.gradle.kts`). Put the SDK's path in `local.properties` as `sdk.dir`.
 - Go, at the version `go.mod` asks for, on `PATH` (or give it as the Gradle property `yoke.go`).
+- The web UI's dependencies installed (`pnpm install` in `web`): the terminals are drawn by its xterm.js, which Gradle copies into the app.
 
 Gradle builds libinaba's yoke subset (`cmd/libinaba`) with Go for each ABI, as `libinaba.so`. The app reaches it over JNI (`cmd/libinaba/jni.go`, `Libinaba.kt`).
 
@@ -56,4 +57,4 @@ The API comes from the repository's own protos at build time. `app/src/main/prot
 
 - The store listing is in `fastlane/metadata/android`.
 - F-Droid builds the `fdroid` flavor from source, in the `apps/android/app` subdirectory.
-- Its recipe needs the NDK (`ndk:`) and Go, at `go.mod`'s version.
+- Its recipe needs the NDK (`ndk:`), Go at `go.mod`'s version, and `pnpm install` in `web` before the build (for xterm.js).

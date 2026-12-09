@@ -3,6 +3,7 @@ package me.alex4386.inaba.yoke.thread
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,8 @@ import com.connectrpc.getOrThrow
 import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
+import inaba.v1.Shell
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -168,6 +171,57 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     var filesModule by mutableStateOf(false)
         private set
 
+    /** The host runs the shell module: a terminal in the thread's folder, beside the conversation. */
+    var shellModule by mutableStateOf(false)
+        private set
+
+    /**
+     * The terminals beside the conversation opened from this app, by shell id ("" the thread's first), oldest first: the
+     * host keeps no list of them, so the web's and these are each their own.
+     */
+    val shellIds = mutableStateListOf("")
+
+    /** The terminal shown over the conversation, by its shell id. */
+    var shownShell by mutableStateOf<String?>(null)
+
+    /** Moving between the chat and the agent's terminal; the terminal shown is started again with each run. */
+    var switching by mutableStateOf(false)
+        private set
+    var terminalRun by mutableIntStateOf(0)
+        private set
+
+    /** The terminal's process has exited, so it may be started again. */
+    var terminalExited by mutableStateOf(false)
+
+    /** Asking before the thread moves to its terminal, which restarts the agent. */
+    var confirmingTerminal by mutableStateOf(false)
+
+    /** Shows the terminal anew, attached again: one shown has ended, and the new one says whether the process exited. */
+    fun attachTerminal() {
+        terminalExited = false
+        terminalRun++
+    }
+
+    /** An agent can move between its chat and its own terminal; a plain terminal cannot. */
+    fun canSwitchMode(providerId: String) = providers.find { it.id == providerId }?.let { it.structured && it.terminal } ?: false
+
+    /** A new terminal beside the conversation, shown at once. */
+    fun newShell() {
+        val id = UUID.randomUUID().toString()
+        shellIds += id
+        shownShell = id
+    }
+
+    /** Ends a shell and what runs in it; it leaves the menu, but for the thread's first, which a new one takes the place of. */
+    fun endShell(id: String) {
+        if (id.isNotEmpty()) shellIds -= id
+        viewModelScope.launch { runCatching { inaba.shells(hostId).closeShell(Shell.CloseShellRequest.newBuilder().setThreadId(threadId).setShellId(id).build()) } }
+    }
+
+    /** How the thread's own terminal, and a shell beside it, reach their processes. */
+    val terminalIO by lazy { TerminalIO.thread(inaba, hostId, threadId) }
+    fun shellIO(id: String) = TerminalIO.shell(inaba, hostId, threadId, id)
+
     /** A message on its way; compared by identity, as the same text may be sent twice. */
     class Sending(val text: String, val attachments: List<Host.Attachment>)
 
@@ -196,7 +250,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         launch { snapshotFlow { steady?.status }.filterNotNull().collect { loadGit() } }
         launch {
             runCatching { inaba.modules(hostId).listModules(Host.ListModulesRequest.getDefaultInstance()).getOrThrow() }.getOrNull()
-                ?.let { r -> filesModule = r.modulesList.any { it.name == "files" && it.enabled } }
+                ?.let { r ->
+                    filesModule = r.modulesList.any { it.name == "files" && it.enabled }
+                    shellModule = r.modulesList.any { it.name == "shell" && it.enabled }
+                }
         }
         launch { runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { providers = it.providersList } }
         launch {
@@ -239,6 +296,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     private fun show(t: Host.Thread) {
         thread = t
+        if (t.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) terminalExited = false
         LiveUpdates.sync(app, hostId, t)
     }
 
@@ -259,7 +317,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                     if (req !== request) break
                     if (r.hasThread()) show(r.thread)
                     val first = !loaded || loadingOlder || outdated
+                    val had = log.items.size
                     log = log.applying(r.log)
+                    // The terminal was started again, here or from another client: the one shown has ended. As the web does.
+                    if (!first && r.log.itemsList.any { it.index >= had && it.item.note.kind == Host.ThreadLogItem.Note.Kind.KIND_TO_TERMINAL }) attachTerminal()
                     if (first) {
                         // A reconnect starts where this log does, so what the reader has stays, however much was added below.
                         req = Host.SubscribeLogRequest.newBuilder().setThreadId(threadId).apply {
@@ -653,8 +714,20 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     fun resumeQueue() = act { take(threads.resumeQueue(Host.ResumeQueueRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()) }
 
-    fun backToChat() = act {
-        take(threads.setMode(Host.SetModeRequest.newBuilder().setThreadId(threadId).setMode(Host.ThreadMode.THREAD_MODE_STRUCTURED).build()).getOrThrow())
+    /** Moves the thread to its terminal, or back to the chat; to the terminal again starts an exited one over. */
+    fun setMode(mode: Host.ThreadMode) {
+        if (switching) return
+        switching = true
+        viewModelScope.launch {
+            try {
+                this@Conversation.run {
+                    take(threads.setMode(Host.SetModeRequest.newBuilder().setThreadId(threadId).setMode(mode).build()).getOrThrow())
+                    attachTerminal()
+                }
+            } finally {
+                switching = false
+            }
+        }
     }
 
     fun update(change: Host.UpdateThreadRequest.Builder.() -> Unit) = act {

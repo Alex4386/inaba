@@ -162,11 +162,6 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
             },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (steady.mode == Host.ThreadMode.THREAD_MODE_TERMINAL) {
-            // shortcut: the terminal itself is not drawn here yet; the conversation stays readable, and chat is one tap away.
-            Button(onClick = { vm.backToChat() }, enabled = !vm.watching, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back_to_chat)) }
-            return@Column
-        }
         if (steady.queueCount > 0) Queue(vm, steady)
         val busy = vm.busy
         val text = vm.draft

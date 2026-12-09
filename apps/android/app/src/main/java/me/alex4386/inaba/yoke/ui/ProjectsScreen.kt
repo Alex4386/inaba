@@ -97,6 +97,9 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
         newThread(p.id)
     }
     fun hostSettings() = nav.navigate("hostsettings/$hostId")
+
+    /** One of the host's own terminals, full screen. */
+    fun terminal(id: String) = nav.navigate("hostterminal/$hostId/${Uri.encode(id)}")
 }
 
 /**

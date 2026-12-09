@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardActions
@@ -72,6 +74,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -163,6 +166,12 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var git by rememberSaveable { mutableStateOf(false) }
     // The Files panel, over the conversation as they are.
     var files by rememberSaveable { mutableStateOf(false) }
+    val inTerminal = steady?.mode == Host.ThreadMode.THREAD_MODE_TERMINAL
+    // Until presence says who drives, the terminal watches, so it does not size one someone else drives.
+    val drives = vm.seat?.mine == true
+    // A watcher takes a clean end as the exit without asking the host, as asking sizes the terminal; taking over, it
+    // attaches again, which asks, rather than offer to restart a process that may run.
+    LaunchedEffect(drives) { if (drives && vm.terminalExited) vm.attachTerminal() }
     val closeFind = {
         finding = false
         vm.find("")
@@ -183,7 +192,7 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     }
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
-        modifier = if (changes != null || git || files) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (changes != null || git || files || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
         topBar = {
             if (finding) FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind) else TopAppBar(
                 title = {
@@ -206,9 +215,12 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
+                    if (inTerminal && vm.terminalExited && !vm.switching) {
+                        IconButton(enabled = !vm.watching, onClick = { vm.setMode(Host.ThreadMode.THREAD_MODE_TERMINAL) }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.restart)) }
+                    }
                     GitStatusBadge(vm.git) { changes = "" to "" }
                     // Nothing to find in a terminal, which is not the transcript.
-                    if (steady != null && steady.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
+                    if (steady != null && !inTerminal) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
                     }
                     if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onFiles = if (vm.filesModule) ({ files = true }) else null, onSettings = { settings = true })
@@ -216,18 +228,28 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
             )
         },
         // Not while finding: the keyboard is the search field's, and the matches want the room.
-        bottomBar = { if (steady != null && !finding) Composer(vm, steady, app.store, to::thread) },
+        // Nor in a terminal, which takes the keys itself.
+        bottomBar = { if (steady != null && !finding && !inTerminal) Composer(vm, steady, app.store, to::thread) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
             vm.loadError?.takeIf { vm.failures > 1 }?.let { error ->
                 Banner(Icons.Outlined.WarningAmber, error) { TextButton(onClick = vm::retry) { Text(stringResource(R.string.try_again)) } }
             }
-            CompositionLocalProvider(
-                LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread,
-                LocalOpenChanges provides { from, to -> changes = from to to },
-            ) {
-                Transcript(vm, Modifier.weight(1f))
+            if (inTerminal && vm.switching) {
+                // Its end, as the host closes it for the switch, is no exit to report.
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            } else if (inTerminal) {
+                key(vm.terminalRun) {
+                    TerminalPane(vm.terminalIO, app.store, watching = !drives, Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(padding)) { vm.terminalExited = true }
+                }
+            } else {
+                CompositionLocalProvider(
+                    LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread,
+                    LocalOpenChanges provides { from, to -> changes = from to to },
+                ) {
+                    Transcript(vm, Modifier.weight(1f))
+                }
             }
         }
     }
@@ -251,6 +273,21 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
     if (files) FilesScreen(app, vm) { files = false }
+    vm.shownShell?.let { shell -> key(shell) { ShellScreen(app.store, vm, shell) { vm.shownShell = null } } }
+    if (vm.confirmingTerminal) {
+        AlertDialog(
+            onDismissRequest = { vm.confirmingTerminal = false },
+            title = { Text(stringResource(R.string.open_in_terminal_title)) },
+            text = { Text(stringResource(R.string.open_in_terminal_detail)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.confirmingTerminal = false
+                    vm.setMode(Host.ThreadMode.THREAD_MODE_TERMINAL)
+                }) { Text(stringResource(R.string.open_in_terminal)) }
+            },
+            dismissButton = { TextButton(onClick = { vm.confirmingTerminal = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
 }

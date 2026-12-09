@@ -87,6 +87,9 @@ fun Server.Host.may(p: Server.Permission): Boolean = p in grantsList
 class HostWorkspace(private val inaba: Inaba, val hostId: String, private val clientId: String) : ViewModel() {
     private val api = inaba.threads(hostId)
 
+    /** The host's own terminals, for its list and a terminal's screen. */
+    val terminals = HostTerminals(inaba, hostId, viewModelScope)
+
     /** The host as the server lists it, for its name and what the account may do on it; null until read. */
     var host by mutableStateOf<Server.Host?>(null)
         private set

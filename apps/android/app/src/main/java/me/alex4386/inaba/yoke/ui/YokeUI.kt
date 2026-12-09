@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,6 +78,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import me.alex4386.inaba.yoke.thread.HostWorkspace
+import me.alex4386.inaba.yoke.thread.TerminalTheme
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
@@ -150,6 +154,9 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             val threadId = entry.arguments?.getString("thread") ?: return@host
             // A box, so the thread's changes lie over its conversation.
             Box { ConversationScreen(app, vm, to, hostId, threadId, clientId) }
+        }
+        host("hostterminal/{host}/{terminal}") { _, vm, to, entry ->
+            HostTerminalScreen(app.store, vm.terminals, entry.arguments?.getString("terminal") ?: return@host, to::back)
         }
         composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
     }
@@ -347,6 +354,12 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
     val problem by Push.problem.collectAsState()
     var restricted by remember { mutableStateOf(Push.batteryRestricted(context)) }
     var promotionOff by remember { mutableStateOf(LiveUpdates.promotionOff(context)) }
+    var terminalTheme by remember { mutableStateOf(app.store.terminalTheme) }
+    var pickingTheme by remember { mutableStateOf(false) }
+    val themes = listOf(
+        TerminalTheme.GLOBAL to R.string.theme_follow_global, TerminalTheme.SYSTEM to R.string.theme_system,
+        TerminalTheme.LIGHT to R.string.theme_light, TerminalTheme.DARK to R.string.theme_dark,
+    )
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         restricted = Push.batteryRestricted(context)
         promotionOff = LiveUpdates.promotionOff(context)
@@ -418,6 +431,15 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
             if (mode == PushMode.RELAY && problem != null) {
                 item { Text(problem!!, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.error) }
             }
+            item { Header(stringResource(R.string.appearance)) }
+            item {
+                SegmentedListItem(
+                    onClick = { pickingTheme = true },
+                    shapes = ListItemDefaults.segmentedShapes(0, 1),
+                    leadingContent = { Icon(Icons.Outlined.Terminal, null) },
+                    supportingContent = { Text(stringResource(themes.first { it.first == terminalTheme }.second)) },
+                ) { Text(stringResource(R.string.terminal_theme)) }
+            }
             item { Header(stringResource(R.string.account)) }
             item {
                 SegmentedListItem(
@@ -433,6 +455,36 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
             }
         }
     }
+    if (pickingTheme) {
+        ChoiceDialog(stringResource(R.string.terminal_theme), themes, terminalTheme, { pickingTheme = false }) {
+            terminalTheme = it
+            app.store.terminalTheme = it
+            pickingTheme = false
+        }
+    }
+}
+
+/** One of a few choices, as the system's Settings asks: a dialog of them, the one in force marked. */
+@Composable
+private fun <T> ChoiceDialog(title: String, choices: List<Pair<T, Int>>, chosen: T, onDismiss: () -> Unit, onPick: (T) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                for ((value, label) in choices) {
+                    Row(
+                        Modifier.fillMaxWidth().selectable(value == chosen, role = Role.RadioButton) { onPick(value) }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        RadioButton(selected = value == chosen, onClick = null)
+                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

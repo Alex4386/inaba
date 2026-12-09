@@ -96,6 +96,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.connectrpc.getOrThrow
 import inaba.v1.Host
 import inaba.v1.Server
+import inaba.v1.Terminal
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
@@ -224,6 +225,11 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         vm.search(q)?.let { hits = it }
     }
     var dismissed by remember { mutableStateOf(store.welcomeDismissed) }
+    // The host's own terminals, read with the lists; the one being renamed or closed.
+    val terminals = vm.terminals
+    LiveHostTerminals(terminals)
+    var renamingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
+    var closingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     val host = vm.host
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current
@@ -323,6 +329,12 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                     item(key = "other") { Header(stringResource(R.string.other_threads)) }
                     items(workspace.other, key = { "thread:${it.id}" }) { row(it, null) }
                 }
+                if (terminals.list.isNotEmpty()) {
+                    item(key = "terminals") { Header(stringResource(R.string.terminals)) }
+                    items(terminals.list, key = { "terminal:${it.id}" }) { t ->
+                        HostTerminalRow(terminals, t, onOpen = { to.terminal(t.id) }, onRename = { renamingTerminal = t }, onClose = { closingTerminal = t })
+                    }
+                }
             }
             // The last list stays: a host that dropped says it is coming back, another failed read says why.
             if (host?.online == false) {
@@ -335,6 +347,7 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     }
     WorkspaceDialogs(vm)
     UpdateDialogs(vm)
+    HostTerminalDialogs(terminals, renamingTerminal, { renamingTerminal = it }, closingTerminal, { closingTerminal = it })
 }
 
 /**
@@ -375,6 +388,7 @@ internal fun LiveBox(vm: HostWorkspace, modifier: Modifier = Modifier, content: 
 private fun HostMenu(vm: HostWorkspace, sort: ProjectSort, onSort: (ProjectSort) -> Unit, to: HostRoutes) {
     var open by remember { mutableStateOf(false) }
     var sorting by remember(open) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val then = { action: () -> Unit -> { open = false; action() } }
     IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -394,6 +408,10 @@ private fun HostMenu(vm: HostWorkspace, sort: ProjectSort, onSort: (ProjectSort)
             Item(stringResource(R.string.add_project_ellipsis), Icons.Outlined.CreateNewFolder, onClick = then(to::addProject))
         }
         Item(stringResource(R.string.all_projects), Icons.Outlined.Folder, onClick = then { to.projects() })
+        // Opened in the host's home folder, and shown straight away.
+        if (!vm.terminals.off) {
+            Item(stringResource(R.string.new_terminal), Icons.Outlined.Terminal, onClick = then { scope.launch { vm.terminals.open()?.let { to.terminal(it.id) } } })
+        }
         // Here, on the host's own screen, and not only in the hosts list, where few look.
         if (vm.may(Server.Permission.PERMISSION_HOST_SETTINGS)) {
             HorizontalDivider()
