@@ -80,7 +80,7 @@ import { WhereCard } from "@/components/where-card";
 import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
-import { FilesPanel } from "@/components/files-panel";
+import { FilesPanel, rawUrl } from "@/components/files-panel";
 import { BrowserPanel } from "@/modules/browser/BrowserPanel";
 import { DesktopPanel } from "@/modules/desktop/DesktopPanel";
 import { DevicesPanel } from "@/modules/devices/DevicesPanel";
@@ -89,7 +89,7 @@ import { ChatMap, type Exchange } from "@/components/chat-map";
 import { QueueList } from "@/components/queue-list";
 import { ConfirmDialog } from "@/components/dialogs";
 import { Logo } from "@/components/logo";
-import { Markdown } from "@/components/markdown";
+import { type AnswerLinks, AnswerLinksContext, Markdown } from "@/components/markdown";
 import { Badge } from "@/components/reui/badge";
 import { ProjectIcon, threadFailed, threadName, threadState, threadWorking } from "@/components/project-tree";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,7 @@ import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
+import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
 
@@ -272,6 +273,26 @@ export function ThreadView({
     setDocks(next);
     setPageOf((b) => ({ ...b, ...ties }));
   }, []);
+  // An address from the conversation opens in a page of the thread's browser on the host, in a tab of its own
+  // beside the browser tabs already open.
+  const openOnHost = (url: string) => {
+    link.browser
+      .navigate({ threadId, url, newPage: true })
+      .then((state) => {
+        const { docks: all, pageOf: bound } = now.current;
+        if (!state.opened) return;
+        // A browser panel reading the pages may have given it a tab already, behind the one in front.
+        const had = allTabs(all).find((other) => bound[other] === state.opened);
+        const tab = had ?? newTabId("browser", allTabs(all));
+        const dock = (had ? dockOf(all, had) : undefined) ?? DOCKS.find((d) => all[d].tabs.some((other) => surfaceOf(other) === "browser")) ?? DOCKS[0];
+        const next = placeTab(all, dock, tab);
+        now.current = { docks: next, pageOf: { ...bound, [tab]: state.opened } };
+        reveal(dock);
+        setPageOf((b) => ({ ...b, [tab]: state.opened }));
+        setDocks(next);
+      })
+      .catch(showError);
+  };
   // Asked once for all of them when any has unsaved changes, as closing others or those to the right does.
   const closeTabs = (list: TabId[]) => guard(list, () => {
     for (const tab of list) {
@@ -507,6 +528,18 @@ export function ThreadView({
       <Spinner className="text-muted-foreground m-auto" />
     );
   const terminal = thread.mode === ThreadMode.TERMINAL;
+  // What the agent's answers point at on the host: its pictures through the files module, its links in this
+  // browser or, for the one driving, the thread's own on the host. Made each render: it is read on a click.
+  // A side chat's files are read as its own thread's; what it opens on the host goes to this thread's browser, the one shown.
+  const answerLinksOf = (id: string): AnswerLinks => ({
+    cwd: thread.cwd,
+    ...(modules.has("files") && {
+      picture: (path) => rawUrl(link, id, path, true),
+      file: (path) => (inFolder(path, thread.cwd) ? rawUrl(link, id, path) : undefined),
+    }),
+    ...(modules.has("browser") && driving && { onHost: openOnHost }),
+  });
+  const answerLinks = answerLinksOf(threadId);
   const offered: Record<Surface, boolean> = { changes: Boolean(git?.repository), files: modules.has("files"), browser: modules.has("browser"), devices: modules.has("devices"), desktop: modules.has("desktop"), shell: modules.has("shell") };
   const pane = (tab: TabId) => {
     switch (surfaceOf(tab)) {
@@ -643,7 +676,11 @@ export function ThreadView({
       openSurface("right", "devices");
     }
   };
-  const sideChat = side && <SideChat key={side.id} link={link} threadId={side.id} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id) => setSide({ id })} onClose={() => setSide(undefined)} />;
+  const sideChat = side && (
+    <AnswerLinksContext value={answerLinksOf(side.id)}>
+      <SideChat key={side.id} link={link} threadId={side.id} providers={providers} mentions={modules.has("files")} stealth={stealth} onOpen={onOpen} onSide={(id) => setSide({ id })} onClose={() => setSide(undefined)} />
+    </AnswerLinksContext>
+  );
   const main = (
       <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {/* While a tab is dragged, each closed dock offers a place on the conversation to drop it. */}
@@ -862,7 +899,9 @@ export function ThreadView({
           // A wrapper that is always there, so opening the side chat never remounts the conversation.
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
-              <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+              <AnswerLinksContext value={answerLinks}>
+                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+              </AnswerLinksContext>
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
           </div>

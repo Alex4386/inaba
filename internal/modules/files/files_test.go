@@ -410,6 +410,22 @@ func TestRawFiles(t *testing.T) {
 			t.Errorf("%q was sent", path)
 		}
 	}
+	// A full path, as an agent writes one in its answer: a file of the folder as any other, and from outside it
+	// a picture to show alone, never to save, nor anything else.
+	os.WriteFile(filepath.Join(outside, "shot.png"), png, 0o644)
+	// A file that only starts as a picture does is not one.
+	os.WriteFile(filepath.Join(outside, "BMW.txt"), []byte("BMW contract"), 0o644)
+	if w := get("path=" + url.QueryEscape(filepath.Join(dir, "page.html"))); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment") {
+		t.Fatalf("a file of the folder by its full path: %d, %v", w.Code, w.Header())
+	}
+	if w := get("inline=1&path=" + url.QueryEscape(filepath.Join(outside, "shot.png"))); w.Code != 200 || w.Body.Len() != len(png) || !strings.HasPrefix(w.Header().Get("Content-Disposition"), "inline") {
+		t.Fatalf("a picture outside the folder shown: %d, %v", w.Code, w.Header())
+	}
+	for _, query := range []string{"path=" + url.QueryEscape(filepath.Join(outside, "shot.png")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "secret")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "BMW.txt")), "inline=1&path=" + url.QueryEscape(filepath.Join(outside, "missing.png")), "inline=1&path=" + url.QueryEscape(outside)} {
+		if w := get(query); w.Code == 200 {
+			t.Errorf("%q was sent", query)
+		}
+	}
 }
 
 // A thread in / still reads its own files: the folder test is not a prefix test.

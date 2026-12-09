@@ -22,6 +22,11 @@ service that runs strangers' code. Everything below follows from that.
 - Someone who may add projects can browse every folder the host's user can read, to pick one.
 - Files attached to a message are put inside the thread's folder, so the agent reads them without
   a prompt.
+- The files module keeps to the thread's folder, but for a picture to show: anyone who sees a thread can
+  fetch a raster image (told by its name and its first bytes) by its full path from wherever the host's
+  user reads, as an agent's answer shows its screenshots and scratch files from the temporary folder.
+  Nothing else outside the folder is sent, nothing is saved or changed there, and a share on another
+  machine is never looked at.
 - The Android app trusts the certificate authorities the person installed on the phone, beside the system's, and
   carries Let's Encrypt's roots for Android 7.0, which lacks them. Self-hosted servers often use a CA of their own; a
   person who installed one meant to trust it. Nothing is pinned.

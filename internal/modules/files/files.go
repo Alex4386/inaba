@@ -148,12 +148,13 @@ func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*in
 	return &inabav1.ReadFileResponse{Data: data, MimeType: http.DetectContentType(data), Size: uint64(info.Size()), Truncated: info.Size() > maxReadBytes, Version: version(data)}, nil
 }
 
-// serveRaw sends a file of the thread's folder as it is, ?path= relative to the folder.
+// serveRaw sends a file of the thread's folder as it is, ?path= relative to the folder or in full.
 // It is saved as a download, but for a picture asked for with ?inline=1, which a page may
-// show. Nothing it sends runs on inaba's origin: no sniffing, and a sandbox for the rest.
+// show; a picture so asked for may be anywhere the host's user reads, as in an agent's answer. Nothing it sends runs on inaba's origin: no sniffing, and a sandbox for the rest.
 func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	rel := r.URL.Query().Get("path")
-	path, err := s.inside(r.PathValue("thread_id"), rel)
+	inline := r.URL.Query().Get("inline") == "1"
+	path, outside, err := s.shown(r.PathValue("thread_id"), rel)
 	if err != nil {
 		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
@@ -171,8 +172,14 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the host cannot read that file", http.StatusForbidden)
 		return
 	}
+	// From outside the thread's folder only a picture goes, to be shown: what the agent's answer points at. One by
+	// its name as well as its first bytes, which for some kinds are two letters any file may start with.
+	if outside && !(inline && rasterImage(kind) && rasterName.MatchString(path)) {
+		http.Error(w, rel+" is outside the thread's folder, and not a picture to show", http.StatusForbidden)
+		return
+	}
 	disposition := "attachment"
-	if r.URL.Query().Get("inline") == "1" && rasterImage(kind) {
+	if inline && rasterImage(kind) {
 		disposition = "inline"
 	}
 	w.Header().Set("Content-Type", kind)
@@ -180,6 +187,30 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
 	http.ServeContent(w, r, "", info.ModTime(), f)
+}
+
+// shown resolves a path for serveRaw: one relative to the thread's folder, as inside does, or a full path, as an
+// agent writes one in its answer. A full path may lead outside the folder, which outside says: the agent's
+// scratch files, its screenshots in the temporary folder.
+func (s *service) shown(threadID, path string) (real string, outside bool, err error) {
+	if !filepath.IsAbs(path) {
+		real, err = s.inside(threadID, path)
+		return real, false, err
+	}
+	// Never a share on another machine (\\server\share on Windows): looking at one signs in to it, as the host's user.
+	if v := filepath.VolumeName(path); len(v) >= 2 && os.IsPathSeparator(v[0]) && os.IsPathSeparator(v[1]) {
+		return "", false, connect.NewError(connect.CodeInvalidArgument, path+" is not a file of this host")
+	}
+	root, err := s.folder(threadID)
+	if err != nil {
+		return "", false, err
+	}
+	if real, err = filepath.EvalSymlinks(path); err != nil {
+		return "", false, connect.NewError(connect.CodeNotFound, path+" does not exist")
+	}
+	realRoot, _ := filepath.EvalSymlinks(root)
+	r, err := filepath.Rel(realRoot, real)
+	return real, err != nil || (r != "." && !filepath.IsLocal(r)), nil
 }
 
 // openFile opens a regular file to read; anything else, a FIFO above all, could block the open forever.
@@ -202,6 +233,9 @@ func openFile(path, rel string) (*os.File, os.FileInfo, error) {
 	}
 	return f, info, nil
 }
+
+// rasterName matches the names of the pictures rasterImage tells by their bytes.
+var rasterName = regexp.MustCompile(`(?i)\.(png|jpe?g|gif|webp|bmp|ico|avif)$`)
 
 // rasterImage is whether a detected type is a picture a browser shows without running anything; SVG is not one.
 func rasterImage(kind string) bool {

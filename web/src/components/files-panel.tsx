@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 const TREE_KEY = "inaba.files.tree";
 
 /** A file of the thread's folder whole, through the server: saved as a download, or a picture shown with inline. */
-const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) =>
+export const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) =>
   link.relayed(`/v1/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`);
 // Pictures the host's raw route shows inline, by name; it still checks the bytes before it does.
 const RASTER = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
