@@ -10,7 +10,6 @@ struct FormCard: View {
     let form: ThreadLog.Form
     @State private var filling = false
     @State private var sending: String?
-    @State private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -70,23 +69,16 @@ struct FormCard: View {
             if pairs.isEmpty {
                 Text(verbatim: form.message).font(.subheadline).foregroundStyle(.secondary)
             } else {
-                DisclosureGroup(isExpanded: $expanded) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(pairs.enumerated()), id: \.offset) { _, p in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: p.question).foregroundStyle(.secondary)
-                                Text(verbatim: p.answer).padding(.leading, 12)
-                            }
+                // Each question, then its answer, set apart from the next.
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(pairs.enumerated()), id: \.offset) { i, p in
+                        if i > 0 { Divider() }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: p.question).font(.subheadline).foregroundStyle(.secondary)
+                            Text(verbatim: p.answer)
                         }
                     }
-                    .font(.subheadline)
-                } label: {
-                    Text(verbatim: pairs.map(\.question).joined(separator: " · ")).foregroundStyle(.secondary)
-                        + Text(verbatim: "  ")
-                        + Text(verbatim: pairs.map(\.answer).joined(separator: " · "))
                 }
-                .lineLimit(expanded ? nil : 1)
-                .font(.subheadline)
             }
         } else {
             Text(answer == "decline" ? "skipped" : "cancelled").font(.caption).foregroundStyle(.secondary)
@@ -112,10 +104,13 @@ struct FormSheet: View {
 
     var body: some View {
         let fields = form.fields
+        let keys = Set(fields.map(\.key))
+        // A question's own answer (key_custom, "Other") is typed in that question's section, not asked as one more.
+        let asked = fields.filter { !($0.key.hasSuffix(Self.custom) && keys.contains(String($0.key.dropLast(Self.custom.count)))) }
         NavigationStack {
             Form {
                 if !form.message.isEmpty { Section { Text(verbatim: form.message) } }
-                ForEach(fields) { f in field(f) }
+                ForEach(asked) { f in field(f, custom: fields.first { $0.key == f.key + Self.custom }) }
             }
             .navigationTitle("Questions")
             .navigationBarTitleDisplayMode(.inline)
@@ -132,7 +127,27 @@ struct FormSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    @ViewBuilder private func field(_ f: FormSchema.Field) -> some View {
+    private static let custom = "_custom"
+
+    /// The question above its choices, as it is read first: its short name small, the question itself as the heading.
+    private func question(_ f: FormSchema.Field) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if f.description != nil { Text(verbatim: f.label).font(.caption).foregroundStyle(.secondary) }
+            // Color.primary: a header's own style would make .primary its secondary grey.
+            Text(verbatim: f.description ?? f.label).font(.headline).foregroundStyle(Color.primary)
+        }
+        .textCase(nil)
+        .padding(.bottom, 4)
+    }
+
+    @ViewBuilder private func other(_ custom: FormSchema.Field?) -> some View {
+        if let custom {
+            // The app's own word, in the person's language: the agent's prompt for it is English whatever they speak.
+            TextField("Other", text: Binding(get: { text(custom.key) }, set: { answers[custom.key] = .text($0) }), axis: .vertical)
+        }
+    }
+
+    @ViewBuilder private func field(_ f: FormSchema.Field, custom: FormSchema.Field?) -> some View {
         if let choices = f.choices, f.multiple {
             Section {
                 ForEach(choices, id: \.value) { c in
@@ -149,10 +164,9 @@ struct FormSheet: View {
                     .foregroundStyle(.primary)
                     .accessibilityAddTraits(picked.contains(c.value) ? .isSelected : [])
                 }
+                other(custom)
             } header: {
-                Text(verbatim: f.label)
-            } footer: {
-                if let d = f.description { Text(verbatim: d) }
+                question(f)
             }
         } else if let choices = f.choices {
             Section {
@@ -163,23 +177,26 @@ struct FormSheet: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+                other(custom)
             } header: {
-                Text(verbatim: f.label)
-            } footer: {
-                if let d = f.description { Text(verbatim: d) }
+                question(f)
             }
         } else if f.type == "boolean" {
-            Toggle(isOn: Binding(get: { if case .flag(let b) = answers[f.key] { b } else { false } }, set: { answers[f.key] = .flag($0) })) {
-                Text(verbatim: f.label)
+            Section {
+                Toggle(isOn: Binding(get: { if case .flag(let b) = answers[f.key] { b } else { false } }, set: { answers[f.key] = .flag($0) })) {
+                    Text(verbatim: f.label)
+                }
+            } header: {
+                if f.description != nil { question(f) }
             }
         } else {
             Section {
-                TextField(text: Binding(get: { text(f.key) }, set: { answers[f.key] = .text($0) }), prompt: f.description.map { Text(verbatim: $0) }, axis: .vertical) {
+                TextField(text: Binding(get: { text(f.key) }, set: { answers[f.key] = .text($0) }), axis: .vertical) {
                     Text(verbatim: f.label)
                 }
                 .keyboardType(f.numeric ? .decimalPad : .default)
             } header: {
-                Text(verbatim: f.label)
+                question(f)
             }
         }
     }
@@ -187,7 +204,7 @@ struct FormSheet: View {
     private func choice(_ c: FormSchema.Choice) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: c.title)
-            if let d = c.description { Text(verbatim: d).font(.caption).foregroundStyle(.secondary) }
+            if let d = c.description, d != c.title { Text(verbatim: d).font(.caption).foregroundStyle(.secondary) }
         }
     }
 
