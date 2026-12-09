@@ -150,4 +150,10 @@
         <item quantity="one">%d background command</item>
         <item quantity="other">%d background commands</item>
     </plurals>
+    <!-- A running turn's Live Update -->
+    <string name="channel_live">Running threads</string>
+    <string name="live_waiting">Waiting…</string>
+    <string name="live_agents">Running background agents (%1$d/%2$d)</string>
+    <string name="live_updates_title">Allow live updates</string>
+    <string name="live_updates_detail">Show running threads in the status bar and on the lock screen.</string>
 </resources>

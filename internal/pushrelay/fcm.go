@@ -19,10 +19,14 @@ import (
 var fcmEndpoint = "https://fcm.googleapis.com/v1/projects/%s/messages:send"
 
 // newFCM delivers to the Android app through Firebase Cloud Messaging, as the service account in
-// credentials. It sends a data message only, the sealed notification: the app opens and shows it.
+// credentials. It sends a data message only, the sealed notification: the app opens and shows it;
+// a Live Activity's state comes the same way, with "a" its event.
 //
-// Every message goes at high priority: each one ends as a notification the app shows, which is what
-// FCM asks high priority for, and a normal one waits out Doze, a finished turn told hours late. None
+// A notification goes at high priority: each one ends as a notification the app shows, which is what
+// FCM asks high priority for, and a normal one waits out Doze, a finished turn told hours late. A Live
+// Activity's state goes at high priority only when the server asks it to (it needs the person, or the
+// turn ended), as the app shows nothing for one unpinned and FCM lowers an app whose high-priority
+// messages show nothing; the rest wait out Doze as APNs's priority 5 does. None
 // has a collapse key: FCM keeps four at most for a device, and more lose messages kept while it is
 // offline; the app folds repeats itself, by the tag inside the sealed message, which Google then
 // does not see either.
@@ -36,8 +40,17 @@ func newFCM(ctx context.Context, credentials []byte) (deliver, error) {
 
 func fcmDeliver(endpoint string, client *http.Client) deliver {
 	return func(ctx context.Context, d device, in push.RelayRequest) (bool, error) {
-		android := map[string]any{"priority": "HIGH", "ttl": "3600s"}
-		body, _ := json.Marshal(map[string]any{"message": map[string]any{"token": d.Token, "data": map[string]string{"s": in.Sealed}, "android": android}})
+		priority := "HIGH"
+		if in.Activity != "" && !in.High {
+			priority = "NORMAL"
+		}
+		android := map[string]any{"priority": priority, "ttl": "3600s"}
+		data := map[string]string{"s": in.Sealed}
+		// A followed turn's state ("update" or "end"), which the app shows as its Live Update rather than a notification.
+		if in.Activity != "" {
+			data["a"] = in.Activity
+		}
+		body, _ := json.Marshal(map[string]any{"message": map[string]any{"token": d.Token, "data": data, "android": android}})
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 		if err != nil {
 			return false, err

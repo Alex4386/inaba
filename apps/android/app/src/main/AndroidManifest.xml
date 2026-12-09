@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Asked only for that connection, on phones that would otherwise close it in the background. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- A running turn's Live Update, in the status bar and on the lock screen (Android 16). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <application
         android:name=".YokeApp"
@@ -42,6 +44,10 @@
             android:name=".notify.WatchService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
+
+        <receiver
+            android:name=".notify.LiveUpdates$LiveUpdateReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".notify.BootReceiver"

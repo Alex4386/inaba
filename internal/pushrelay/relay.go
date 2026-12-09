@@ -209,8 +209,9 @@ func (r *relay) send(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "this relay no longer pushes to "+d.Platform, http.StatusGone)
 		return
 	}
-	if in.Activity != "" && (d.Platform != "apns" || d.App != "" || (in.Activity != "update" && in.Activity != "end")) {
-		http.Error(w, "a Live Activity is an APNs update or end, to the phone's app", http.StatusBadRequest)
+	// On FCM it is a data message the Android app shows as a Live Update.
+	if in.Activity != "" && (d.App != "" || (in.Activity != "update" && in.Activity != "end")) {
+		http.Error(w, "a Live Activity is an update or end, to the phone's app", http.StatusBadRequest)
 		return
 	}
 	// Counted by device, not handle: many handles for one device share one budget.

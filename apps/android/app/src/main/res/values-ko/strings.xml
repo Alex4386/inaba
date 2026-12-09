@@ -144,4 +144,9 @@
     <plurals name="background_commands">
         <item quantity="other">백그라운드 명령 %d개</item>
     </plurals>
+    <string name="channel_live">실행 중인 스레드</string>
+    <string name="live_waiting">대기 중…</string>
+    <string name="live_agents">백그라운드 에이전트 실행 중 (%1$d/%2$d)</string>
+    <string name="live_updates_title">실시간 업데이트 허용</string>
+    <string name="live_updates_detail">실행 중인 스레드를 상태 표시줄과 잠금 화면에 표시합니다.</string>
 </resources>

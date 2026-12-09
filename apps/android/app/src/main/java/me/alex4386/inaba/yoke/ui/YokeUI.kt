@@ -90,6 +90,7 @@ import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.SignIn
 import me.alex4386.inaba.yoke.YokeApp
+import me.alex4386.inaba.yoke.notify.LiveUpdates
 import me.alex4386.inaba.yoke.notify.Push
 import me.alex4386.inaba.yoke.notify.Relay
 import me.alex4386.inaba.yoke.webViewTooOld
@@ -354,7 +355,11 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
     var mode by remember { mutableStateOf(app.store.pushMode) }
     val problem by Push.problem.collectAsState()
     var restricted by remember { mutableStateOf(Push.batteryRestricted(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { restricted = Push.batteryRestricted(context) }
+    var promotionOff by remember { mutableStateOf(LiveUpdates.promotionOff(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        restricted = Push.batteryRestricted(context)
+        promotionOff = LiveUpdates.promotionOff(context)
+    }
     // The connection kept in the background: the system's own prompt to let it run, after notifications are allowed.
     val askBattery = {
         if (app.store.pushMode == PushMode.DIRECT && Push.batteryRestricted(context)) {
@@ -406,6 +411,17 @@ private fun SettingsScreen(app: YokeApp, onBack: () -> Unit) {
                         supportingContent = { Text(stringResource(R.string.battery_detail)) },
                         modifier = Modifier.padding(top = 8.dp),
                     ) { Text(stringResource(R.string.battery_title)) }
+                }
+            }
+            // Running turns follow by the notifications chosen; the system keeps them out of the status bar until allowed.
+            if (mode != PushMode.OFF && promotionOff) {
+                item {
+                    SegmentedListItem(
+                        onClick = { LiveUpdates.promotionSettings(context) },
+                        shapes = ListItemDefaults.segmentedShapes(0, 1),
+                        supportingContent = { Text(stringResource(R.string.live_updates_detail)) },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) { Text(stringResource(R.string.live_updates_title)) }
                 }
             }
             if (mode == PushMode.RELAY && problem != null) {

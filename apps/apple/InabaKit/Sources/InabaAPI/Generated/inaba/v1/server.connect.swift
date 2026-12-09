@@ -710,9 +710,12 @@ public protocol Inaba_V1_NotificationServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `listDevices`(request: Inaba_V1_ListDevicesRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListDevicesResponse>
 
-    /// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
-    /// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
-    /// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+    /// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there
+    /// (an Android Live Update): the server pushes the turn's state to it, sealed to the device's key as
+    /// its notifications are, until the turn ends. Kept in memory only: after the server restarts the app
+    /// gives it again. On an Android device in FCM mode it goes to the device's own registration, its host
+    /// and thread sealed in with it; with no
+    /// device, to the caller's open WatchNotifications calls, as Notification.live.
     @available(iOS 13, *)
     func `startLiveActivity`(request: Inaba_V1_StartLiveActivityRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartLiveActivityResponse>
 

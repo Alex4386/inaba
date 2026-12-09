@@ -80,7 +80,13 @@ class WatchService : LifecycleService() {
             val inaba = app.inaba.value
             if (inaba == null || app.store.pushMode != me.alex4386.inaba.yoke.PushMode.DIRECT) break
             try {
-                watch(inaba) { backoff = 1.seconds }
+                // The server forgets what it follows when it restarts: each new connection asks again.
+                var opened = false
+                watch(inaba) {
+                    if (!opened) LiveUpdates.resume(app)
+                    opened = true
+                    backoff = 1.seconds
+                }
             } catch (e: ConnectException) {
                 // A sign-in that has ended will not start again by trying.
                 if (e.code == Code.UNAUTHENTICATED) break
@@ -103,6 +109,10 @@ class WatchService : LifecycleService() {
                 // The server sends an empty one every 30 seconds.
                 val m = withTimeout(BEAT_MISSED) { messages.receive() }
                 connected()
+                if (m.hasLive()) {
+                    LiveUpdates.update(this, m.hostId, m.threadId, TurnState.of(m.live))
+                    continue
+                }
                 if (m.title.isEmpty() && m.body.isEmpty()) continue
                 Notifier.show(this, m.title, m.body, m.tag, m.high, if (m.threadId.isEmpty()) null else m.hostId to m.threadId)
             }

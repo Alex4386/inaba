@@ -12,8 +12,12 @@ import org.json.JSONObject
 class FcmService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val sealed = message.data["s"] ?: return
-        // internal/push.Message, sealed: title, body, url, tag, high.
+        // internal/push.Message, sealed: title, body, url, tag, high; or with "a", a followed turn's state, with its host and thread.
         val m = runCatching { JSONObject(String(PushKey.open((application as YokeApp).store, Base64.decode(sealed, Base64.URL_SAFE or Base64.NO_PADDING)))) }.getOrNull() ?: return
+        if (message.data["a"] != null) {
+            LiveUpdates.update(this, m.optString("host"), m.optString("thread"), TurnState.of(m))
+            return
+        }
         val url = m.optString("url")
         Notifier.show(this, m.optString("title"), m.optString("body"), m.optString("tag", url), m.optBoolean("high"), Notifier.threadOf(url))
     }

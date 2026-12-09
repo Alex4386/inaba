@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
+import me.alex4386.inaba.yoke.notify.LiveUpdates
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -196,6 +197,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         since = since.filterTo(mutableListOf()) { it.seq > got.lastSeq }
         val now = ThreadMeta.withEvents(got, since)
         thread = now
+        LiveUpdates.sync(app, hostId, now)
         fresh = true
         loadError = null
         failures = 0
@@ -381,9 +383,12 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     fun send(text: String, interrupt: Boolean) {
         val s = Sending(text)
         sending = sending + s
+        val before = thread?.activitySeq ?: 0
         viewModelScope.launch {
             try {
                 threads.startTurn(Host.StartTurnRequest.newBuilder().setThreadId(threadId).setText(text).setInterrupt(interrupt).build()).getOrThrow()
+                // The turn goes on in the status bar and on the lock screen once the app is left, as on iOS.
+                steady?.let { LiveUpdates.start(app, hostId, threadId, it.title.ifEmpty { it.provider }, before) }
                 // Kept until the read, so the message does not vanish before the host's copy is drawn.
                 refresh()
                 sending = sending - s
@@ -395,6 +400,13 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                 draft = if (draft.isEmpty()) text else text + "\n\n" + draft
             }
         }
+    }
+
+    /** The app leaves the screen while the agent is at it: it goes on as a Live Update, timed from when its turn began. */
+    fun carry() {
+        val t = steady ?: return
+        val since = log.items.filterIsInstance<ThreadLog.Item.Turn>().lastOrNull { it.endedAt == null }?.startedAt
+        LiveUpdates.carry(app, thread ?: t, hostId, t.title.ifEmpty { t.provider }, since)
     }
 
     fun respond(requestId: String, optionId: String, content: com.google.protobuf.Struct? = null) = act {

@@ -232,6 +232,22 @@ func TestFCMGetsADataMessageOnly(t *testing.T) {
 	if p := got["message"]["android"].(map[string]any)["priority"]; p != "HIGH" {
 		t.Fatalf("not high: %v", p)
 	}
+	// A Live Activity's state is the same data message, its event in "a", for the app's Live Update; a notification has none.
+	if data := got["message"]["data"].(map[string]any); data["a"] != nil {
+		t.Fatalf("a notification with an event: %v", data)
+	}
+	// High only when asked: the app shows nothing for one unpinned, and FCM lowers an app whose high ones show nothing.
+	for _, c := range []struct {
+		event, high, priority string
+	}{{"update", "false", "NORMAL"}, {"update", "true", "HIGH"}, {"end", "true", "HIGH"}} {
+		if code := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"c2VhbGVk","activity":"`+c.event+`","high":`+c.high+`}`); code != 200 {
+			t.Fatalf("%s: %d", c.event, code)
+		}
+		m := got["message"]
+		if data := m["data"].(map[string]any); data["a"] != c.event || data["s"] != "c2VhbGVk" || len(data) != 2 || m["notification"] != nil || m["android"].(map[string]any)["priority"] != c.priority {
+			t.Fatalf("%v: sent %v", c, m)
+		}
+	}
 	for _, reply := range []string{
 		`{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}`,
 		`{"error":{"status":"PERMISSION_DENIED","details":[{"errorCode":"SENDER_ID_MISMATCH"}]}}`,
@@ -248,7 +264,7 @@ func TestFCMGetsADataMessageOnly(t *testing.T) {
 	}
 }
 
-// A Live Activity push goes to the activity's topic with only the sealed state in it; FCM has none.
+// A Live Activity push goes to the activity's topic with only the sealed state in it.
 func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
 	apns := &fakeAPNs{}
 	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": func(context.Context, device, push.RelayRequest) (bool, error) { return false, nil }})
@@ -285,12 +301,12 @@ func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
 			t.Fatalf("%s: the widget opened %q, %v", c.event, plain, err)
 		}
 	}
-	// Anything else, or to an FCM device, is refused.
+	// Anything else is refused, to an FCM device too.
 	if got := signedSend(t, relay.URL, priv, `{"handle":"`+handle+`","sealed":"x","activity":"start"}`); got != http.StatusBadRequest {
 		t.Fatalf("start: %d", got)
 	}
 	fcm := register(t, relay.URL, "fcm", strings.Repeat("f", 152), pub)
-	if got := signedSend(t, relay.URL, priv, `{"handle":"`+fcm+`","sealed":"x","activity":"update"}`); got != http.StatusBadRequest {
+	if got := signedSend(t, relay.URL, priv, `{"handle":"`+fcm+`","sealed":"x","activity":"start"}`); got != http.StatusBadRequest {
 		t.Fatalf("fcm: %d", got)
 	}
 }

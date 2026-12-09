@@ -2676,9 +2676,12 @@ type NotificationServiceClient interface {
 	// An account has at most 20.
 	RegisterDevice(context.Context, *v1.RegisterDeviceRequest) (*v1.PushDevice, error)
 	ListDevices(context.Context, *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error)
-	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
-	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
-	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there
+	// (an Android Live Update): the server pushes the turn's state to it, sealed to the device's key as
+	// its notifications are, until the turn ends. Kept in memory only: after the server restarts the app
+	// gives it again. On an Android device in FCM mode it goes to the device's own registration, its host
+	// and thread sealed in with it; with no
+	// device, to the caller's open WatchNotifications calls, as Notification.live.
 	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
 	// Streams the caller's notifications as the server sends them to its devices, for an app that
 	// keeps a connection to the server in place of a push service (Android without FCM). Only what
@@ -2748,9 +2751,12 @@ type NotificationServiceHandler interface {
 	// An account has at most 20.
 	RegisterDevice(context.Context, *v1.RegisterDeviceRequest) (*v1.PushDevice, error)
 	ListDevices(context.Context, *v1.ListDevicesRequest) (*v1.ListDevicesResponse, error)
-	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
-	// the server pushes the turn's state to it, sealed to the device's key as its notifications are,
-	// until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+	// Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there
+	// (an Android Live Update): the server pushes the turn's state to it, sealed to the device's key as
+	// its notifications are, until the turn ends. Kept in memory only: after the server restarts the app
+	// gives it again. On an Android device in FCM mode it goes to the device's own registration, its host
+	// and thread sealed in with it; with no
+	// device, to the caller's open WatchNotifications calls, as Notification.live.
 	StartLiveActivity(context.Context, *v1.StartLiveActivityRequest) (*v1.StartLiveActivityResponse, error)
 	// Streams the caller's notifications as the server sends them to its devices, for an app that
 	// keeps a connection to the server in place of a push service (Android without FCM). Only what

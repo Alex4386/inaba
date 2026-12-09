@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import me.alex4386.inaba.yoke.notify.LiveUpdates
 import me.alex4386.inaba.yoke.notify.Notifier
 import me.alex4386.inaba.yoke.notify.Push
 
@@ -43,6 +44,7 @@ class YokeApp : Application() {
 
     suspend fun signOut() {
         Push.leave(this)
+        LiveUpdates.cancelAll(this)
         inaba.value?.auth?.logout(Server.LogoutRequest.getDefaultInstance())
         store.signOut()
         inaba.value = null

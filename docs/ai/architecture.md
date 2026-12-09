@@ -45,12 +45,16 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   - `fdroid` gets notifications over its own connection to the server, `WatchNotifications` (`internal/server/watchnotify.go`), kept by a foreground service.
   - `play` can also get them through FCM and the push relay, sealed to the device's key.
   - Its business routines are libinaba's yoke subset over JNI (`cmd/libinaba/jni.go`), built by Gradle with Go and the NDK as `libinaba.so` for each ABI.
-- **Live Activities** (yoke, iPhone and iPad), `internal/server/liveactivity.go`:
+- **Live Activities** (yoke, iPhone and iPad; Live Updates on Android), `internal/server/liveactivity.go`:
   - yoke starts one when someone sends a turn from it, and gives the server its push token.
   - The server keeps them in memory only; yoke gives them again after a restart.
   - The host tells the server each thread's phase and its background agents' counts (running, in all), as
     `thread.state` alerts the server asks for, whenever either changes.
   - The server pushes only that phase and those counts, sealed to the device, through the same relay.
   - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once.
+  - The Android app's Live Update (a promoted ongoing notification, `notify/LiveUpdates.kt`) follows a turn the same way:
+    in FCM mode by the device's own registration (the relay sends it as a data message with `"a"` the event, the host and
+    thread sealed inside), in direct
+    mode with no device, the state sent plain on the account's `WatchNotifications` calls as `Notification.live`.
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
   `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).

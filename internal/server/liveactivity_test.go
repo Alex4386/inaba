@@ -57,6 +57,7 @@ func TestLiveActivities(t *testing.T) {
 				Phase                      string
 				At                         int64
 				AgentsRunning, AgentsTotal *uint32
+				Host, Thread               string
 			}
 			if err != nil || json.Unmarshal(plain, &st) != nil {
 				t.Fatalf("not opened: %q, %v", plain, err)
@@ -64,6 +65,9 @@ func TestLiveActivities(t *testing.T) {
 			line := fmt.Sprintf("%s %s %s %d %v", in.Handle, in.Activity, st.Phase, st.At, in.High)
 			if st.AgentsRunning != nil || st.AgentsTotal != nil {
 				line += fmt.Sprintf(" %d/%d", *st.AgentsRunning, *st.AgentsTotal)
+			}
+			if st.Thread != "" {
+				line += " " + st.Host + "/" + st.Thread
 			}
 			out = append(out, line)
 		}
@@ -190,6 +194,23 @@ func TestLiveActivities(t *testing.T) {
 		t.Fatalf("an older host's: %v", got)
 	}
 
+	// An Android device in FCM mode follows by its own registration, which the relay is given at each push,
+	// told which thread inside the sealed state, as all its pushes come to that one registration.
+	fcm := &store.PushDevice{UserID: ann.ID, Platform: "fcm", Endpoint: "registration", Relay: relay.URL, P256dh: phone.P256dh}
+	if err := s.store.RegisterDevice(fcm); err != nil {
+		t.Fatal(err)
+	}
+	s.liveAlert(h.ID, state("working"), true)
+	if err := start(as(ann), fcm.ID, h.ID, "t1", ""); err != nil {
+		t.Fatal(err)
+	}
+	s.liveAlert(h.ID, state("waiting"), true)
+	s.liveAlert(h.ID, state("done"), true)
+	want = []string{"registration update waiting 1700000000 false " + h.ID + "/t1", "registration end done 1700000000 true " + h.ID + "/t1"}
+	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("fcm: %v", got)
+	}
+
 	// A handle the relay no longer takes, a deleted thread (ended), and a removed device are forgotten.
 	s.liveAlert(h.ID, state("working"), true)
 	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
@@ -221,5 +242,52 @@ func TestLiveActivities(t *testing.T) {
 	}
 	if _, first := s.activities[activityKey{h.ID, "t0"}]; len(s.activities) != maxActivities || first {
 		t.Fatalf("kept %d, the first among them: %v", len(s.activities), first)
+	}
+}
+
+// With no device, a turn is followed on the account's WatchNotifications calls, relay or none: each
+// state as Notification.live alone, which an app that knows it not skips for having no title.
+func TestLiveActivityOnWatchers(t *testing.T) {
+	s, err := New(context.Background(), Config{DataPath: filepath.Join(testdir.New(t), "s.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := notifications{s: s}
+	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
+	bob, _ := s.store.AddLocalUser("bob", "pw", false, nil)
+	h, _, _ := s.store.AddHost("ann's", ann.ID)
+	ch := make(chan *inabav1.Notification, 16)
+	s.watchers = map[string]map[chan *inabav1.Notification]struct{}{ann.ID: {ch: {}}}
+	start := func(ctx context.Context, thread string) error {
+		_, err := n.StartLiveActivity(ctx, &inabav1.StartLiveActivityRequest{HostId: h.ID, ThreadId: thread})
+		return err
+	}
+	if err := start(as(bob), "t1"); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("bob: %v", err)
+	}
+	// Twice is followed once.
+	for range 2 {
+		if err := start(as(ann), "t1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Unix(1700000000, 0)
+	for _, c := range []struct {
+		phase          string
+		running, total uint32
+	}{{"working", 0, 0}, {"working", 2, 3}, {"done", 0, 0}, {"working", 0, 0}} {
+		s.liveAlert(h.ID, &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: c.phase, AgentsRunning: c.running, AgentsTotal: c.total, At: timestamppb.New(at)}, true)
+	}
+	var got []string
+	for len(ch) > 0 {
+		m := <-ch
+		if m.Title != "" || m.Body != "" || m.HostId != h.ID || m.ThreadId != "t1" || m.Live == nil {
+			t.Fatalf("told %+v", m)
+		}
+		got = append(got, fmt.Sprintf("%s %d %d/%d", m.Live.Phase, m.Live.At.AsTime().Unix(), m.Live.AgentsRunning, m.Live.AgentsTotal))
+	}
+	// Ended, it is forgotten: the next turn's working is not told.
+	if want := []string{"working 1700000000 0/0", "working 1700000000 2/3", "done 1700000000 0/0"}; fmt.Sprint(got) != fmt.Sprint(want) || len(s.activities) != 0 {
+		t.Fatalf("told %v, kept %v", got, s.activities)
 	}
 }

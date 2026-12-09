@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -91,6 +92,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -126,6 +129,12 @@ fun ConversationScreen(app: YokeApp, hostId: String, threadId: String, clientId:
     LifecycleResumeEffect(vm) {
         vm.active = true
         onPauseOrDispose { vm.active = false }
+    }
+    val activity = LocalActivity.current
+    // Leaving for Home while the agent works; not a rotation, which stops the activity to start it again, nor going back
+    // to the list, which stops this screen while the activity goes on.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true && (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != true) vm.carry()
     }
     val steady = vm.steady
     val thread = vm.thread

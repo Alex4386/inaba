@@ -78,3 +78,16 @@ func (s *Server) tellWatchers(uid, hostID string, al *inabav1.Alert, m push.Mess
 		}
 	}
 }
+
+// tellWatchersLive tells the account's open WatchNotifications calls a followed turn's state
+// (StartLiveActivity with no device). One that is not keeping up loses it, as a notification.
+func (s *Server) tellWatchersLive(uid, hostID, threadID string, live *inabav1.LiveState) {
+	s.watchersMu.Lock()
+	defer s.watchersMu.Unlock()
+	for ch := range s.watchers[uid] {
+		select {
+		case ch <- &inabav1.Notification{HostId: hostID, ThreadId: threadID, Live: live}:
+		default:
+		}
+	}
+}

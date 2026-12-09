@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
@@ -21,12 +22,16 @@ import (
 // maxActivities is how many Live Activities one account's devices follow at once; past it the oldest goes.
 const maxActivities = 10
 
-// liveActivity is a Live Activity an app device follows a thread's turn with (StartLiveActivity).
+// liveActivity is a Live Activity an app device follows a thread's turn with (StartLiveActivity): on
+// an iPhone, by its handle; on an Android device in FCM mode, by the device's own registration; with
+// no device, on the account's WatchNotifications calls.
 // Kept in memory only: a server restart loses them, and the app gives them again.
 // shortcut: a device removed, or an account taken off the host, is noticed at the activity's next
 // push, not when it happens; the account's cap bounds what waits until then.
 type liveActivity struct {
 	user, device, handle string
+	// watch is the one with no device, which the account's WatchNotifications calls are told.
+	watch bool
 	// phase is the last one pushed to it, "" before any, and agents the background agents' counts with it.
 	phase   string
 	agents  agentCounts
@@ -67,9 +72,6 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := n.s.senders["apns"].(push.ActivitySender); !ok {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "this server sends the apps no notifications: push.relay.enable is off")
-	}
 	// Everyone who can see a host sees its threads.
 	if _, err := n.s.reachable(ctx, req.HostId); err != nil {
 		return nil, err
@@ -85,20 +87,30 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 	if req.ThreadId == "" || len(req.ThreadId) > maxTargetID {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a thread id is 1 to 64 characters")
 	}
-	if !relayHandle(req.Handle) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "the handle is not a push relay handle")
-	}
-	d, err := n.s.store.Device(uid, req.DeviceId)
-	if errors.Is(err, store.ErrNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, "no device "+req.DeviceId)
-	} else if err != nil {
-		return nil, internal("could not read the device", err)
-	}
-	if d.Platform != "apns" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "Live Activities are on iPhone and iPad")
+	a := &liveActivity{user: uid, watch: req.DeviceId == "", started: time.Now()}
+	if !a.watch {
+		if _, ok := n.s.senders["apns"].(push.ActivitySender); !ok {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "this server sends the apps no notifications: push.relay.enable is off")
+		}
+		d, err := n.s.store.Device(uid, req.DeviceId)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, "no device "+req.DeviceId)
+		} else if err != nil {
+			return nil, internal("could not read the device", err)
+		}
+		switch {
+		case d.Platform == "apns" && !relayHandle(req.Handle):
+			return nil, connect.NewError(connect.CodeInvalidArgument, "the handle is not a push relay handle")
+		case d.Platform != "apns" && d.Platform != "fcm":
+			return nil, connect.NewError(connect.CodeInvalidArgument, "Live Activities are on the apps' devices")
+		}
+		// An FCM device's handle is read at each push, as registering again changes it.
+		a.device = d.ID
+		if d.Platform == "apns" {
+			a.handle = req.Handle
+		}
 	}
 	key := activityKey{req.HostId, req.ThreadId}
-	a := &liveActivity{user: uid, device: d.ID, handle: req.Handle, started: time.Now()}
 	// A phase the thread came to before the activity was given goes to it now, its end above all.
 	if seen, ok := n.s.followActivity(key, a); ok {
 		n.s.pushActivities(req.HostId, key, seen.phase, seen.agents, seen.at, []*liveActivity{a})
@@ -106,7 +118,7 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 	return &inabav1.StartLiveActivityResponse{}, nil
 }
 
-// followActivity keeps a, in place of one the same device had on the thread, dropping the account's
+// followActivity keeps a, in place of one the same device (or the account's calls) had on the thread, dropping the account's
 // oldest past maxActivities. It returns the thread's phase of the last minute when that is past the
 // working the app started the activity with, which a has then taken; a has not been kept if it ended.
 // shortcut: an activity given before the host tells its new turn's working takes the turn before's
@@ -118,7 +130,7 @@ func (s *Server) followActivity(key activityKey, a *liveActivity) (seenPhase, bo
 	if s.activities == nil {
 		s.activities = map[activityKey][]*liveActivity{}
 	}
-	s.activities[key] = slices.DeleteFunc(s.activities[key], func(b *liveActivity) bool { return b.device == a.device })
+	s.activities[key] = slices.DeleteFunc(s.activities[key], a.same)
 	seen, ok := s.seenPhases[key]
 	if ok && time.Since(seen.seen) < phaseMemory && seen.phase != rules.PhaseWorking {
 		a.phase, a.agents = seen.phase, seen.agents
@@ -153,6 +165,11 @@ func (s *Server) followActivity(key activityKey, a *liveActivity) (seenPhase, bo
 	}
 	s.activities[key] = append(s.activities[key], a)
 	return seen, ok
+}
+
+// same says whether b goes where a does: the same device, or the same account's calls.
+func (a *liveActivity) same(b *liveActivity) bool {
+	return b.user == a.user && b.device == a.device
 }
 
 // dropActivity forgets a; activitiesMu is held.
@@ -252,22 +269,42 @@ func (s *Server) pushActivities(hostID string, key activityKey, phase string, ag
 		return
 	}
 	// What the activity shows, sealed to the device: nothing of the thread but its phase and how many
-	// background agents run, left out at none for an app that knows no counts.
-	state, _ := json.Marshal(struct {
+	// background agents run, left out at none for an app that knows no counts. An FCM device is also
+	// told which thread, as its pushes all come to the app's one registration, not to the activity.
+	type turnState struct {
 		Phase         string `json:"phase"`
 		At            int64  `json:"at"`
 		AgentsRunning uint32 `json:"agentsRunning,omitempty"`
 		AgentsTotal   uint32 `json:"agentsTotal,omitempty"`
-	}{phase, at.Unix(), agents.running, agents.total})
+		Host          string `json:"host,omitempty"`
+		Thread        string `json:"thread,omitempty"`
+	}
+	state, _ := json.Marshal(turnState{phase, at.Unix(), agents.running, agents.total, "", ""})
+	fcmState, _ := json.Marshal(turnState{phase, at.Unix(), agents.running, agents.total, hostID, key.thread})
 	end := phase == rules.PhaseDone || phase == rules.PhaseFailed
 	event := "update"
 	if end {
 		event = "end"
 	}
-	sender, _ := s.senders["apns"].(push.ActivitySender)
 	var wg sync.WaitGroup
 	for _, a := range due {
+		if a.watch {
+			if slices.Contains(users, a.user) {
+				s.tellWatchersLive(a.user, hostID, key.thread, &inabav1.LiveState{Phase: phase, At: timestamppb.New(at), AgentsRunning: agents.running, AgentsTotal: agents.total})
+			} else {
+				s.forgetActivity(key, a)
+			}
+			continue
+		}
 		d, err := s.store.Device(a.user, a.device)
+		var sender push.ActivitySender
+		handle, plain := a.handle, state
+		if err == nil {
+			sender, _ = s.senders[d.Platform].(push.ActivitySender)
+			if d.Platform == "fcm" {
+				handle, plain = d.Endpoint, fcmState
+			}
+		}
 		if sender == nil || err != nil || !slices.Contains(users, a.user) {
 			// The device is gone, or its account no longer sees the host.
 			s.forgetActivity(key, a)
@@ -278,11 +315,12 @@ func (s *Server) pushActivities(hostID string, key activityKey, phase string, ag
 			defer func() { <-s.pushSlots }()
 			ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
 			defer cancel()
-			err := sender.SendActivity(ctx, *d, a.handle, event, state, phase != rules.PhaseWorking && phase != rules.PhaseWaiting)
+			err := sender.SendActivity(ctx, *d, handle, event, plain, phase != rules.PhaseWorking && phase != rules.PhaseWaiting)
 			if err == nil {
 				return
 			}
-			// Gone is the activity's handle, which the relay no longer takes: the activity ended on the device.
+			// Gone is the activity's handle, which the relay no longer takes: the activity ended on the device
+			// (or, on FCM, the device is gone, which its next notification finds).
 			if errors.Is(err, push.ErrGone) {
 				s.forgetActivity(key, a)
 				return
@@ -293,7 +331,7 @@ func (s *Server) pushActivities(hostID string, key activityKey, phase string, ag
 			if a.phase == phase {
 				a.phase = ""
 			}
-			if end && !slices.ContainsFunc(s.activities[key], func(b *liveActivity) bool { return b.device == a.device }) {
+			if end && !slices.ContainsFunc(s.activities[key], a.same) {
 				if s.activities == nil {
 					s.activities = map[activityKey][]*liveActivity{}
 				}

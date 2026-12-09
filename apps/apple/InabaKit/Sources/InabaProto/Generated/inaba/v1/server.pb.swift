@@ -2242,9 +2242,53 @@ public struct Inaba_V1_Notification: Sendable {
   /// The alert it is about: "turn.ended", "turn.failed", "input.needed" or "agent.notified".
   public var event: String = String()
 
+  /// Set alone, with host_id and thread_id: the state of a turn the caller follows (StartLiveActivity
+  /// with no device), not a notification to show. An app that knows it not sees no title and skips it.
+  public var live: Inaba_V1_LiveState {
+    get {return _live ?? Inaba_V1_LiveState()}
+    set {_live = newValue}
+  }
+  /// Returns true if `live` has been explicitly set.
+  public var hasLive: Bool {return self._live != nil}
+  /// Clears the value of `live`. Subsequent reads from it will return its default value.
+  public mutating func clearLive() {self._live = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _live: Inaba_V1_LiveState? = nil
+}
+
+/// A followed turn's state, as the server pushes it sealed to an app device in its activity pushes.
+public struct Inaba_V1_LiveState: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// "working", "waiting", "needsYou", "done" or "failed"; done and failed end it.
+  public var phase: String = String()
+
+  /// When the phase began.
+  public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_at = newValue}
+  }
+  /// Returns true if `at` has been explicitly set.
+  public var hasAt: Bool {return self._at != nil}
+  /// Clears the value of `at`. Subsequent reads from it will return its default value.
+  public mutating func clearAt() {self._at = nil}
+
+  /// The thread's background agents running, and in all, while it has any.
+  public var agentsRunning: UInt32 = 0
+
+  public var agentsTotal: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public struct Inaba_V1_PushDevice: Sendable {
@@ -2294,13 +2338,15 @@ public struct Inaba_V1_StartLiveActivityRequest: Sendable {
   // methods supported on all messages.
 
   /// The caller's app device whose key the state is sealed to, and whose push relay the handle is from.
+  /// Empty: the state goes to the caller's open WatchNotifications calls instead (Android without FCM).
   public var deviceID: String = String()
 
   public var hostID: String = String()
 
   public var threadID: String = String()
 
-  /// The handle the device's push relay gave for the Live Activity's own push token.
+  /// The handle the device's push relay gave for the Live Activity's own push token (APNs); empty for
+  /// an FCM device, whose own registration the state goes to.
   public var handle: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -6728,7 +6774,7 @@ extension Inaba_V1_WatchNotificationsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Notification"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}title\0\u{1}body\0\u{1}url\0\u{1}tag\0\u{1}high\0\u{3}host_id\0\u{3}thread_id\0\u{1}event\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}title\0\u{1}body\0\u{1}url\0\u{1}tag\0\u{1}high\0\u{3}host_id\0\u{3}thread_id\0\u{1}event\0\u{1}live\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6744,12 +6790,17 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 6: try { try decoder.decodeSingularStringField(value: &self.hostID) }()
       case 7: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 8: try { try decoder.decodeSingularStringField(value: &self.event) }()
+      case 9: try { try decoder.decodeSingularMessageField(value: &self._live) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.title.isEmpty {
       try visitor.visitSingularStringField(value: self.title, fieldNumber: 1)
     }
@@ -6774,6 +6825,9 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if !self.event.isEmpty {
       try visitor.visitSingularStringField(value: self.event, fieldNumber: 8)
     }
+    try { if let v = self._live {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6786,6 +6840,56 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.hostID != rhs.hostID {return false}
     if lhs.threadID != rhs.threadID {return false}
     if lhs.event != rhs.event {return false}
+    if lhs._live != rhs._live {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LiveState"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{1}at\0\u{3}agents_running\0\u{3}agents_total\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.phase) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.agentsRunning) }()
+      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.agentsTotal) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.phase.isEmpty {
+      try visitor.visitSingularStringField(value: self.phase, fieldNumber: 1)
+    }
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if self.agentsRunning != 0 {
+      try visitor.visitSingularUInt32Field(value: self.agentsRunning, fieldNumber: 3)
+    }
+    if self.agentsTotal != 0 {
+      try visitor.visitSingularUInt32Field(value: self.agentsTotal, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_LiveState, rhs: Inaba_V1_LiveState) -> Bool {
+    if lhs.phase != rhs.phase {return false}
+    if lhs._at != rhs._at {return false}
+    if lhs.agentsRunning != rhs.agentsRunning {return false}
+    if lhs.agentsTotal != rhs.agentsTotal {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

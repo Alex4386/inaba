@@ -989,9 +989,12 @@ service NotificationService {
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option (google.api.http) = {get: "/v1/me/devices"};
   }
-  // Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there:
-  // the server pushes the turn's state to it, sealed to the device's key as its notifications are,
-  // until the turn ends. Kept in memory only: after the server restarts the app gives it again.
+  // Follows a thread's turn on one of the caller's app devices, a Live Activity the app started there
+  // (an Android Live Update): the server pushes the turn's state to it, sealed to the device's key as
+  // its notifications are, until the turn ends. Kept in memory only: after the server restarts the app
+  // gives it again. On an Android device in FCM mode it goes to the device's own registration, its host
+  // and thread sealed in with it; with no
+  // device, to the caller's open WatchNotifications calls, as Notification.live.
   rpc StartLiveActivity(StartLiveActivityRequest) returns (StartLiveActivityResponse) {
     option (google.api.http) = {
       post: "/v1/me/live-activities"
@@ -1122,6 +1125,20 @@ message Notification {
   string thread_id = 7;
   // The alert it is about: "turn.ended", "turn.failed", "input.needed" or "agent.notified".
   string event = 8;
+  // Set alone, with host_id and thread_id: the state of a turn the caller follows (StartLiveActivity
+  // with no device), not a notification to show. An app that knows it not sees no title and skips it.
+  LiveState live = 9;
+}
+
+// A followed turn's state, as the server pushes it sealed to an app device in its activity pushes.
+message LiveState {
+  // "working", "waiting", "needsYou", "done" or "failed"; done and failed end it.
+  string phase = 1;
+  // When the phase began.
+  google.protobuf.Timestamp at = 2;
+  // The thread's background agents running, and in all, while it has any.
+  uint32 agents_running = 3;
+  uint32 agents_total = 4;
 }
 
 message PushDevice {
@@ -1137,10 +1154,12 @@ message PushDevice {
 
 message StartLiveActivityRequest {
   // The caller's app device whose key the state is sealed to, and whose push relay the handle is from.
+  // Empty: the state goes to the caller's open WatchNotifications calls instead (Android without FCM).
   string device_id = 1;
   string host_id = 2;
   string thread_id = 3;
-  // The handle the device's push relay gave for the Live Activity's own push token.
+  // The handle the device's push relay gave for the Live Activity's own push token (APNs); empty for
+  // an FCM device, whose own registration the state goes to.
   string handle = 4;
 }
 

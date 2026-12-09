@@ -33,6 +33,7 @@ object Notifier {
                     .setName(context.getString(R.string.channel_connection))
                     .setDescription(context.getString(R.string.channel_connection_description))
                     .setShowBadge(false).build(),
+                LiveUpdates.channel(context),
             ),
         )
     }
@@ -44,14 +45,19 @@ object Notifier {
     fun threadOf(url: String?): Pair<String, String>? =
         url?.let { Regex("hosts/([^/?#]+)/threads/([^/?#]+)").find(it) }?.let { Uri.decode(it.groupValues[1]) to Uri.decode(it.groupValues[2]) }
 
-    /** tag folds repeats: one with the same tag takes the place of the last. */
-    fun show(context: Context, title: String, body: String, tag: String, high: Boolean, thread: Pair<String, String>?) {
-        val nm = NotificationManagerCompat.from(context)
-        if (!nm.areNotificationsEnabled()) return
+    /** Opens the app at the thread, or at its start with none; code tells notifications' apart. */
+    fun open(context: Context, thread: Pair<String, String>?, code: Int = thread.hashCode()): PendingIntent {
         val open = Intent(context, MainActivity::class.java).apply {
             data = thread?.let { threadUri(it.first, it.second) }
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        return PendingIntent.getActivity(context, code, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** tag folds repeats: one with the same tag takes the place of the last. */
+    fun show(context: Context, title: String, body: String, tag: String, high: Boolean, thread: Pair<String, String>?) {
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return
         val n = NotificationCompat.Builder(context, if (high) ATTENTION else UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -60,7 +66,7 @@ object Notifier {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setContentIntent(open(context, thread, tag.hashCode()))
             .build()
         try {
             nm.notify(tag, 0, n)

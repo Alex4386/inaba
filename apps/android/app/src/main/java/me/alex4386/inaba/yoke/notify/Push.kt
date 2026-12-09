@@ -18,8 +18,14 @@ object Push {
         val signedIn = app.inaba.value != null
         val mode = app.store.pushMode
         if (signedIn && mode == PushMode.DIRECT) WatchService.start(app) else WatchService.stop(app)
+        // With nothing to tell them their turn's state, they could not move again.
+        if (!signedIn || mode == PushMode.OFF) LiveUpdates.cancelAll(app)
         if (signedIn && mode == PushMode.RELAY && Relay.available) {
-            app.scope.launch { problem.value = Relay.register(app) }
+            app.scope.launch {
+                problem.value = Relay.register(app)
+                // The server forgets what it follows when it restarts: each registration asks again.
+                if (problem.value == null) LiveUpdates.resume(app)
+            }
         }
     }
 
