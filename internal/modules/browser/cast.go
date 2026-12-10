@@ -86,6 +86,9 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	// address alone missed a navigation away and back between two frames, as Chrome paints no page in between.
 	stale := true
 	var back, forward bool
+	// at is the address of the history's entry as last read: a frame at another address was painted after a
+	// navigation that read did not see yet (one that came before this viewer, or before Chrome counted it).
+	at := ""
 	wait := p.EachEvent(func(f *proto.PageScreencastFrame) bool {
 		c.painted.Add(1)
 		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id), Dialog: in.dialogOf(id), Cursor: in.shapeOf(id)}
@@ -95,9 +98,12 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 		if info, err := p.Info(); err == nil {
 			frame.Url, frame.Title = info.URL, info.Title
 		}
-		if stale {
+		if stale || frame.Url != at {
 			if h, err := (proto.PageGetNavigationHistory{}).Call(p); err == nil {
 				back, forward, stale = h.CurrentIndex > 0, h.CurrentIndex < len(h.Entries)-1, false
+				if h.CurrentIndex >= 0 && h.CurrentIndex < len(h.Entries) {
+					at = h.Entries[h.CurrentIndex].URL
+				}
 			}
 		}
 		frame.CanGoBack, frame.CanGoForward = gproto.Bool(back), gproto.Bool(forward)

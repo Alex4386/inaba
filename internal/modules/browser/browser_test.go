@@ -869,13 +869,15 @@ func TestADrivenThreadsBrowserIsWatched(t *testing.T) {
 	if _, err := client.Navigate(as("alice", ""), &inabav1.NavigateRequest{ThreadId: th.Id, Action: "back"}); err != nil {
 		t.Fatalf("going back: %v", err)
 	}
-	back, err := client.WatchPage(as("alice", ""), &inabav1.WatchPageRequest{ThreadId: th.Id, WindowWidth: 900, WindowHeight: 600})
+	watching, stopWatching := context.WithTimeout(as("alice", ""), 15*time.Second)
+	defer stopWatching()
+	back, err := client.WatchPage(watching, &inabav1.WatchPageRequest{ThreadId: th.Id, WindowWidth: 900, WindowHeight: 600})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The picture from before may come first.
+	// The picture from before may come first, and one painted as the history moves, before Chrome counts it.
 	f, err := picture(back.Receive)
-	for err == nil && f.Url != "data:text/html,one" {
+	for err == nil && (f.Url != "data:text/html,one" || !f.GetCanGoForward()) {
 		f, err = picture(back.Receive)
 	}
 	if err != nil || !f.GetCanGoForward() || !f.GetCanGoBack() {
