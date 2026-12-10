@@ -11,9 +11,11 @@ import { UserAvatar } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import type { BeginTotpResponse, ListAppsResponse, ListSessionsResponse, ListSignInAddressesResponse, LocationCredit, LoginSession, Passkey, SignedInApp, User } from "@/gen/inaba/v1/server_pb";
@@ -172,6 +174,8 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const { t } = useI18n();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // On unless turned off: a password changed because it got out should not leave its apps in.
+  const [signOutApps, setSignOutApps] = useState(true);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
@@ -179,7 +183,7 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
     if (form.get("new") !== form.get("again")) return setError(t("profile.passwordsDiffer"));
     setBusy(true);
     try {
-      await auth.changePassword({ currentPassword: String(form.get("current")), newPassword: String(form.get("new")) });
+      await auth.changePassword({ currentPassword: String(form.get("current")), newPassword: String(form.get("new")), signOutApps });
       toast.success(t("profile.passwordChanged"));
       onClose();
     } catch (err) {
@@ -208,6 +212,10 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
             <FieldLabel htmlFor="again">{t("profile.newPasswordAgain")}</FieldLabel>
             <Input id="again" name="again" type="password" autoComplete="new-password" minLength={minPassword} required />
           </Field>
+          <Label className="font-normal">
+            <Checkbox checked={signOutApps} onCheckedChange={(on) => setSignOutApps(on === true)} />
+            {t("profile.signOutApps")}
+          </Label>
           {error && <p className="text-destructive text-sm">{error}</p>}
           <DialogFooter>
             <Button type="submit" disabled={busy}>

@@ -281,9 +281,22 @@ public struct Inaba_V1_ChangePasswordRequest: Sendable {
   /// At least 8 characters. Every other browser sign-in of the account ends with the change.
   public var newPassword: String = String()
 
+  /// Whether the account's app sign-ins (Inaba Yoke) end with it too. Unset, they stay, as
+  /// they did before this was asked.
+  public var signOutApps: Bool {
+    get {return _signOutApps ?? false}
+    set {_signOutApps = newValue}
+  }
+  /// Returns true if `signOutApps` has been explicitly set.
+  public var hasSignOutApps: Bool {return self._signOutApps != nil}
+  /// Clears the value of `signOutApps`. Subsequent reads from it will return its default value.
+  public mutating func clearSignOutApps() {self._signOutApps = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _signOutApps: Bool? = nil
 }
 
 public struct Inaba_V1_ChangePasswordResponse: Sendable {
@@ -2296,7 +2309,7 @@ public struct Inaba_V1_SetPasswordRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// The account: its id, or the name of a password account.
+  /// The account: its id, or the name of a password account. Its browser and app sign-ins all end.
   public var user: String = String()
 
   public var password: String = String()
@@ -3411,7 +3424,7 @@ extension Inaba_V1_UpdateProfileRequest: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Inaba_V1_ChangePasswordRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ChangePasswordRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}current_password\0\u{3}new_password\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}current_password\0\u{3}new_password\0\u{3}sign_out_apps\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3421,24 +3434,33 @@ extension Inaba_V1_ChangePasswordRequest: SwiftProtobuf.Message, SwiftProtobuf._
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.currentPassword) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.newPassword) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self._signOutApps) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.currentPassword.isEmpty {
       try visitor.visitSingularStringField(value: self.currentPassword, fieldNumber: 1)
     }
     if !self.newPassword.isEmpty {
       try visitor.visitSingularStringField(value: self.newPassword, fieldNumber: 2)
     }
+    try { if let v = self._signOutApps {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 3)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ChangePasswordRequest, rhs: Inaba_V1_ChangePasswordRequest) -> Bool {
     if lhs.currentPassword != rhs.currentPassword {return false}
     if lhs.newPassword != rhs.newPassword {return false}
+    if lhs._signOutApps != rhs._signOutApps {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

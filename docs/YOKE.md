@@ -21,7 +21,7 @@ Type or paste your server's address (a whole page address from the web UI works 
 
 It all happens on your server's own sign-in page, in the sheet iOS shows for signing in, so it's the same as in the browser.
 
-Inaba Yoke never keeps your password. It makes an API token for the device instead, named like `Inaba Yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under Signed-in apps in your profile in the web UI, and signing it out there signs that device out. Signing out in Inaba Yoke revokes it too.
+Inaba Yoke never keeps your password. It makes an API token for the device instead, named like `Inaba Yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under Signed-in apps in your profile in the web UI, and signing it out there signs that device out. Signing out in Inaba Yoke revokes it too. Changing your password signs your apps out as well unless you clear **Sign out signed-in apps too**; a password an administrator sets for you always does.
 
 ## Privacy
 

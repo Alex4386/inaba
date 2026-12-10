@@ -6477,7 +6477,7 @@ paths:
             parameters:
                 - name: user
                   in: path
-                  description: 'The account: its id, or the name of a password account.'
+                  description: 'The account: its id, or the name of a password account. Its browser and app sign-ins all end.'
                   required: true
                   schema:
                     type: string
@@ -6936,6 +6936,11 @@ components:
                 new_password:
                     type: string
                     description: At least 8 characters. Every other browser sign-in of the account ends with the change.
+                sign_out_apps:
+                    type: boolean
+                    description: |-
+                        Whether the account's app sign-ins (Inaba Yoke) end with it too. Unset, they stay, as
+                         they did before this was asked.
         ChangePasswordResponse:
             type: object
             properties: {}
@@ -10074,7 +10079,7 @@ components:
             properties:
                 user:
                     type: string
-                    description: 'The account: its id, or the name of a password account.'
+                    description: 'The account: its id, or the name of a password account. Its browser and app sign-ins all end.'
                 password:
                     type: string
         SetPasswordResponse:

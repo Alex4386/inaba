@@ -252,6 +252,7 @@ export const zhHant: Record<MessageKey, string> = {
   "profile.newPasswordAgain": "再次輸入新密碼",
   "profile.passwordsDiffer": "兩次輸入的新密碼不一致。",
   "profile.passwordChanged": "密碼已變更",
+  "profile.signOutApps": "同時登出已登入的 App",
   "profile.totp": "兩步驟驗證",
   "profile.totpOnHelp": "登入時會要求輸入驗證器 App 的驗證碼。",
   "profile.totpOffHelp": "除了密碼，也要求輸入驗證器 App 的驗證碼。",

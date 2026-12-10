@@ -325,7 +325,10 @@ type ChangePasswordRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	CurrentPassword string                 `protobuf:"bytes,1,opt,name=current_password,json=currentPassword,proto3" json:"current_password,omitempty"`
 	// At least 8 characters. Every other browser sign-in of the account ends with the change.
-	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	NewPassword string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	// Whether the account's app sign-ins (Inaba Yoke) end with it too. Unset, they stay, as
+	// they did before this was asked.
+	SignOutApps   *bool `protobuf:"varint,3,opt,name=sign_out_apps,json=signOutApps,proto3,oneof" json:"sign_out_apps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -372,6 +375,13 @@ func (x *ChangePasswordRequest) GetNewPassword() string {
 		return x.NewPassword
 	}
 	return ""
+}
+
+func (x *ChangePasswordRequest) GetSignOutApps() bool {
+	if x != nil && x.SignOutApps != nil {
+		return *x.SignOutApps
+	}
+	return false
 }
 
 type ChangePasswordResponse struct {
@@ -5864,7 +5874,7 @@ func (x *CreateUserRequest) GetPermissions() []Permission {
 
 type SetPasswordRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The account: its id, or the name of a password account.
+	// The account: its id, or the name of a password account. Its browser and app sign-ins all end.
 	User          string `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -8994,10 +9004,12 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\a_avatarB\x0f\n" +
 	"\r_display_nameB\n" +
 	"\n" +
-	"\b_stealth\"e\n" +
+	"\b_stealth\"\xa0\x01\n" +
 	"\x15ChangePasswordRequest\x12)\n" +
 	"\x10current_password\x18\x01 \x01(\tR\x0fcurrentPassword\x12!\n" +
-	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
+	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\x12'\n" +
+	"\rsign_out_apps\x18\x03 \x01(\bH\x00R\vsignOutApps\x88\x01\x01B\x10\n" +
+	"\x0e_sign_out_apps\"\x18\n" +
 	"\x16ChangePasswordResponse\"\x12\n" +
 	"\x10BeginTotpRequest\"V\n" +
 	"\x11BeginTotpResponse\x12\x16\n" +
@@ -10130,6 +10142,7 @@ func file_inaba_v1_server_proto_init() {
 	}
 	file_inaba_v1_host_proto_init()
 	file_inaba_v1_server_proto_msgTypes[0].OneofWrappers = []any{}
+	file_inaba_v1_server_proto_msgTypes[1].OneofWrappers = []any{}
 	file_inaba_v1_server_proto_msgTypes[83].OneofWrappers = []any{}
 	file_inaba_v1_server_proto_msgTypes[143].OneofWrappers = []any{
 		(*NotificationChannel_Webhook)(nil),

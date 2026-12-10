@@ -252,6 +252,7 @@ export const ja: Record<MessageKey, string> = {
   "profile.newPasswordAgain": "新しいパスワード（確認）",
   "profile.passwordsDiffer": "2つの新しいパスワードが一致しません。",
   "profile.passwordChanged": "パスワードを変更しました",
+  "profile.signOutApps": "サインイン済みのアプリもサインアウト",
   "profile.totp": "2段階認証",
   "profile.totpOnHelp": "サインイン時に認証アプリのコードを求めます。",
   "profile.totpOffHelp": "パスワードに加えて、認証アプリのコードも求めます。",

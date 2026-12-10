@@ -252,6 +252,7 @@ export const zhHans: Record<MessageKey, string> = {
   "profile.newPasswordAgain": "确认新密码",
   "profile.passwordsDiffer": "两次输入的新密码不一致。",
   "profile.passwordChanged": "密码已更改",
+  "profile.signOutApps": "同时退出已登录的应用",
   "profile.totp": "两步验证",
   "profile.totpOnHelp": "登录时需要输入身份验证器应用中的验证码。",
   "profile.totpOffHelp": "除密码外，还要求输入身份验证器应用中的验证码。",

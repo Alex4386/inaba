@@ -67,7 +67,7 @@ func (s *Server) ChangePassword(ctx context.Context, req *inabav1.ChangePassword
 	if p.token != nil {
 		keep = p.token.ID
 	}
-	ended, err := s.store.ChangePassword(p.user.ID, req.NewPassword, keep)
+	ended, err := s.store.ChangePassword(p.user.ID, req.NewPassword, keep, req.GetSignOutApps())
 	if err != nil {
 		return nil, internal("could not save the password", err)
 	}

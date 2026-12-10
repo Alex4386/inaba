@@ -268,17 +268,24 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 	ends(t, signedIn, "signing out")
 	fh.told(t, "", signedOut.ID)
 
-	// A new password, set by the account or an administrator, ends its browser sign-ins, and leaves
-	// its app sign-ins.
+	// A new password, set by the account or an administrator, ends its browser sign-ins; its app
+	// sign-ins too when an administrator set it, or the account asked for that.
+	appsToo := true
 	for _, c := range []struct {
 		what   string
+		apps   bool
 		change func() error
 	}{
-		{"a new password", func() error {
+		{"a new password", false, func() error {
 			_, err := s.ChangePassword(as(u), &inabav1.ChangePasswordRequest{CurrentPassword: "pw", NewPassword: "new-password"})
 			return err
 		}},
-		{"a password an administrator set", func() error {
+		// as(u) carries the account as it was, the first password with it.
+		{"a new password that signs apps out", true, func() error {
+			_, err := s.ChangePassword(as(u), &inabav1.ChangePasswordRequest{CurrentPassword: "pw", NewPassword: "newest-password", SignOutApps: &appsToo})
+			return err
+		}},
+		{"a password an administrator set", true, func() error {
 			_, err := (admin{s}).SetPassword(trusted, &inabav1.SetPasswordRequest{User: "erin", Password: "newer-password"})
 			return err
 		}},
@@ -294,14 +301,19 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 			t.Fatalf("%s: %v", what, err)
 		}
 		ends(t, elsewhere, what)
-		fh.told(t, "", tok.ID)
-		goesOn(t, inApp, what)
-		if err := s.store.DeleteToken(app.ID, u.ID); err != nil {
-			t.Fatal(err)
+		if c.apps {
+			ends(t, inApp, what)
+			fh.told(t, "", tok.ID, app.ID)
+		} else {
+			fh.told(t, "", tok.ID)
+			goesOn(t, inApp, what)
+			if err := s.store.DeleteToken(app.ID, u.ID); err != nil {
+				t.Fatal(err)
+			}
+			s.endSignIns("", app.ID)
+			ends(t, inApp, "a revoked app")
+			fh.told(t, "", app.ID)
 		}
-		s.endSignIns("", app.ID)
-		ends(t, inApp, "a revoked app")
-		fh.told(t, "", app.ID)
 	}
 	goesOn(t, other, "a new password")
 

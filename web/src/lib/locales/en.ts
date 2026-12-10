@@ -252,6 +252,7 @@ export const en = {
   "profile.newPasswordAgain": "New password again",
   "profile.passwordsDiffer": "The two new passwords differ.",
   "profile.passwordChanged": "Password changed",
+  "profile.signOutApps": "Sign out signed-in apps too",
   "profile.totp": "Two-step sign-in",
   "profile.totpOnHelp": "Signing in asks for a code from your authenticator app.",
   "profile.totpOffHelp": "Ask for a code from an authenticator app as well as the password.",

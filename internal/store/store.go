@@ -383,7 +383,8 @@ func (s *Store) SetPassword(ref, password string) (ended []string, err error) {
 		if err := tx.Model(u).Update("password_hash", string(hash)).Error; err != nil {
 			return err
 		}
-		ended, err = deleteTokens(tx, "kind = ? AND owner = ?", KindSession, u.ID)
+		// Someone else set it: whoever had the old one keeps no way in, an app's included.
+		ended, err = deleteTokens(tx, "kind IN ? AND owner = ?", []string{KindSession, KindApp}, u.ID)
 		return err
 	})
 	return ended, err
@@ -793,8 +794,8 @@ func (s *Store) UpdateUser(id string, changes map[string]any) (*User, error) {
 }
 
 // ChangePassword sets a new password and ends every other browser sign-in of the
-// account, keeping the one given; it answers the sign-ins it ended.
-func (s *Store) ChangePassword(userID, password, keepTokenID string) (ended []string, err error) {
+// account, keeping the one given, and its app sign-ins when apps; it answers the sign-ins it ended.
+func (s *Store) ChangePassword(userID, password, keepTokenID string, apps bool) (ended []string, err error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
@@ -803,7 +804,11 @@ func (s *Store) ChangePassword(userID, password, keepTokenID string) (ended []st
 		if err := tx.Model(&User{}).Where("id = ?", userID).Update("password_hash", string(hash)).Error; err != nil {
 			return err
 		}
-		ended, err = deleteTokens(tx, "kind = ? AND owner = ? AND id <> ?", KindSession, userID, keepTokenID)
+		kinds := []string{KindSession}
+		if apps {
+			kinds = append(kinds, KindApp)
+		}
+		ended, err = deleteTokens(tx, "kind IN ? AND owner = ? AND id <> ?", kinds, userID, keepTokenID)
 		return err
 	})
 	return ended, err

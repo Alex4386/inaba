@@ -237,7 +237,7 @@ func TestDevicesGoWithTheirSignIn(t *testing.T) {
 
 	ended := sessions()
 	endedDevice := device(ended.ID)
-	if _, err := s.ChangePassword(ann.ID, "pw2", kept.ID); err != nil {
+	if _, err := s.ChangePassword(ann.ID, "pw2", kept.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Device(ann.ID, endedDevice); !errors.Is(err, ErrNotFound) {

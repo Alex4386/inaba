@@ -195,6 +195,9 @@ message ChangePasswordRequest {
   string current_password = 1;
   // At least 8 characters. Every other browser sign-in of the account ends with the change.
   string new_password = 2;
+  // Whether the account's app sign-ins (Inaba Yoke) end with it too. Unset, they stay, as
+  // they did before this was asked.
+  optional bool sign_out_apps = 3;
 }
 message ChangePasswordResponse {}
 
@@ -994,7 +997,7 @@ message CreateUserRequest {
 }
 
 message SetPasswordRequest {
-  // The account: its id, or the name of a password account.
+  // The account: its id, or the name of a password account. Its browser and app sign-ins all end.
   string user = 1;
   string password = 2;
 }

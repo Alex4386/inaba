@@ -254,6 +254,7 @@ export const ko: Record<MessageKey, string> = {
   "profile.newPasswordAgain": "새 비밀번호 확인",
   "profile.passwordsDiffer": "새 비밀번호가 일치하지 않습니다.",
   "profile.passwordChanged": "비밀번호를 변경했습니다",
+  "profile.signOutApps": "로그인된 앱도 로그아웃",
   "profile.totp": "2단계 인증",
   "profile.totpOnHelp": "로그인할 때 인증 앱의 코드를 묻습니다.",
   "profile.totpOffHelp": "비밀번호와 함께 인증 앱의 코드도 묻습니다.",
