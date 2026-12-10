@@ -241,8 +241,18 @@ func pointerAt(t *testing.T, d *wayland, id uint32, x, y float64) {
 		if err := d.Input(ctx, &inabav1.DesktopInput{DisplayId: id, Event: &inabav1.DesktopInput_Move{Move: &inabav1.DesktopMove{X: x, Y: y}}}); err != nil {
 			t.Fatal(err)
 		}
+		// Once two pictures in a row agree: on a loaded runner the compositor may still be drawing the move.
 		time.Sleep(200 * time.Millisecond)
-		return shot()
+		f := shot()
+		for range 10 {
+			time.Sleep(100 * time.Millisecond)
+			g := shot()
+			if slices.Equal(f.Data, g.Data) {
+				break
+			}
+			f = g
+		}
+		return f
 	}
 	a, b := moved(x, y), moved(x+300, y+300)
 	var n, sx, sy int
