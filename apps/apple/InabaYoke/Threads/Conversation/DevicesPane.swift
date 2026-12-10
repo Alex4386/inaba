@@ -353,7 +353,7 @@ final class DeviceStream {
 
     @ObservationIgnored private let host: InabaHost
     @ObservationIgnored let platform: DeviceHub.Platform
-    @ObservationIgnored private let videoPath, iosInputPath, emuPath: String
+    private let videoPath, iosInputPath, emuPath: String
     @ObservationIgnored private var stopped = false
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// The video connection now open; cancelling it ends that attempt.

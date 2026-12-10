@@ -46,7 +46,7 @@ struct GeoIpView: View {
                     switch source {
                     case .maxmind: Text("Downloaded with the MaxMind account in the server’s configuration file (geoip.maxmind), and checked for a new release each day.")
                     case .file: Text("An MMDB file’s absolute path on the server, kept up to date by something else, such as geoipupdate.")
-                    case .uploaded: status.hasUpload ? Text("The MMDB file uploaded in the web UI, under Administration › GeoIP.") : Text("No file is uploaded yet. Upload an MMDB file (GeoLite2 or GeoIP2 City or Country, DB-IP, IP2Location) in the web UI, under Administration › GeoIP.")
+                    case .uploaded: status.hasUpload_p ? Text("The MMDB file uploaded in the web UI, under Administration › GeoIP.") : Text("No file is uploaded yet. Upload an MMDB file (GeoLite2 or GeoIP2 City or Country, DB-IP, IP2Location) in the web UI, under Administration › GeoIP.")
                     default: Text("DB-IP’s free city database, downloaded by the server at once and then each month.")
                     }
                 }

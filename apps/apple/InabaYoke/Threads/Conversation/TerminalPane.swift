@@ -306,8 +306,8 @@ final class KeyboardTerminalView: SwiftTerm.TerminalView {
         (UIKeyCommand.inputUpArrow, .up), (UIKeyCommand.inputDownArrow, .down), (UIKeyCommand.inputLeftArrow, .left),
         (UIKeyCommand.inputRightArrow, .right), (UIKeyCommand.inputHome, .home), (UIKeyCommand.inputEnd, .end),
         (UIKeyCommand.inputPageUp, .pageUp), (UIKeyCommand.inputPageDown, .pageDown), (UIKeyCommand.inputDelete, .delete), ("\u{8}", .backspace),
-    ] + [UIKeyCommand.inputF1, UIKeyCommand.inputF2, UIKeyCommand.inputF3, UIKeyCommand.inputF4, UIKeyCommand.inputF5, UIKeyCommand.inputF6,
-         UIKeyCommand.inputF7, UIKeyCommand.inputF8, UIKeyCommand.inputF9, UIKeyCommand.inputF10, UIKeyCommand.inputF11, UIKeyCommand.inputF12]
+    ] + [UIKeyCommand.f1, UIKeyCommand.f2, UIKeyCommand.f3, UIKeyCommand.f4, UIKeyCommand.f5, UIKeyCommand.f6,
+         UIKeyCommand.f7, UIKeyCommand.f8, UIKeyCommand.f9, UIKeyCommand.f10, UIKeyCommand.f11, UIKeyCommand.f12]
         .enumerated().map { (input: $1, key: TerminalKeys.Key.f($0 + 1)) }
 
     private static let commands: [UIKeyCommand] = KeyboardTerminalView.inputs.flatMap { input, key in
