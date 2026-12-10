@@ -407,7 +407,9 @@ private fun Answer(a: Host.ThreadLogItem.Text, vm: Conversation) {
     var menu by remember { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
     val forkTitle = stringResource(R.string.fork_title, vm.steady?.let { it.title.ifEmpty { it.provider } }.orEmpty())
-    Box(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true })) {
+    // When it was said, to TalkBack, as on the person's own message (AnswerView's accessibilityValue).
+    val time = DateUtils.formatDateTime(context, ThreadLog.ms(a.at), DateUtils.FORMAT_SHOW_TIME)
+    Box(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true }).semantics { stateDescription = time }) {
         CompositionLocalProvider(LocalSelectable provides false) { Markdown(a.text) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             SaidAt(ThreadLog.ms(a.at))
@@ -1134,7 +1136,9 @@ private fun AttachmentStrip(attachments: List<Host.Attachment>, of: Any, onLongC
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun SentImage(a: Host.Attachment, key: Any, onLongClick: (() -> Unit)? = null, load: suspend () -> Host.Attachment) {
-    val px = with(LocalDensity.current) { 140.dp.roundToPx() }
+    // Grows with the system's text size, as iOS's @ScaledMetric side.
+    val side = 140.dp * LocalDensity.current.fontScale
+    val px = with(LocalDensity.current) { side.roundToPx() }
     val name = a.name.ifEmpty { stringResource(R.string.image) }
     var viewing by remember { mutableStateOf(false) }
     val image by produceState<Result<Pair<Host.Attachment, ImageBitmap>>?>(null, key) {
@@ -1145,14 +1149,14 @@ private fun SentImage(a: Host.Attachment, key: Any, onLongClick: (() -> Unit)? =
         }
     }
     val got = image
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(140.dp)) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(side)) {
         Box(contentAlignment = Alignment.Center) {
             when {
                 got == null -> LoadingIndicator()
                 got.isSuccess -> Image(
                     got.getOrThrow().second, null, contentScale = ContentScale.Crop,
                     // A long press is the message's, whose menu covers what it attached.
-                    modifier = Modifier.size(140.dp).combinedClickable(onClickLabel = stringResource(R.string.open_host, name), role = Role.Image, onLongClick = onLongClick) { viewing = true },
+                    modifier = Modifier.size(side).combinedClickable(onClickLabel = stringResource(R.string.open_host, name), role = Role.Image, onLongClick = onLongClick) { viewing = true },
                 )
                 // As iOS: the name, marked, the reason left to the retry the next showing makes.
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {

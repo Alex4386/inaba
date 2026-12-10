@@ -245,7 +245,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         host("thread/{host}/{thread}") { hostId, vm, to, entry ->
             val threadId = entry.arguments?.getString("thread") ?: return@host
             // A box, so the thread's changes lie over its conversation.
-            Box { ConversationScreen(app, vm, to, hostId, threadId, clientId) }
+            Box { ConversationScreen(app, vm, to, threadId, clientId) }
         }
         host("hostterminal/{host}/{terminal}") { _, vm, to, entry ->
             HostTerminalScreen(app.store, vm.terminals, entry.arguments?.getString("terminal") ?: return@host, to::back)

@@ -564,6 +564,7 @@
     <string name="side_title">サイド：%1$s</string>
     <string name="command_side">会話をサイドチャットに分岐</string>
     <string name="open_as_thread">スレッドとして開く</string>
+    <string name="close">閉じる</string>
     <string name="other">その他</string>
     <string name="agent_stopped">停止</string>
     <string name="agent_running">実行中</string>
@@ -625,6 +626,7 @@
     <string name="end_terminal_title">このターミナルを終了しますか？</string>
     <string name="open_in_terminal_title">このスレッドをターミナルで開きますか？</string>
     <string name="open_in_terminal">ターミナルで開く</string>
+    <string name="stay_in_chat">チャットのままにする</string>
     <string name="open_in_terminal_detail">エージェントは同じ会話で再起動します。このセッション中に起動したMCPサーバなど、現在のプロセスだけが持つ状態は失われます。チャットに戻るまでチャット機能は使えません。</string>
     <string name="process_exited">プロセスが終了しました。</string>
     <string name="input_not_sent">入力は送信されませんでした。</string>

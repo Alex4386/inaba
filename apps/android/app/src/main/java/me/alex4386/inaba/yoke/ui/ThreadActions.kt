@@ -347,7 +347,7 @@ internal fun ThreadMenu(
             if (conversation != null || !busy) {
                 Item(stringResource(R.string.fork_thread), Icons.AutoMirrored.Outlined.CallSplit, enabled = !busy, onClick = then {
                     // The open thread is given without where it is in its events (Conversation.steady): the fork is of all of it.
-                    workspace.fork(conversation?.thread ?: thread, onOpen)
+                    workspace.fork(conversation?.thread ?: thread, made = onOpen)
                 })
             }
             if (thread.mode == Host.ThreadMode.THREAD_MODE_STRUCTURED && thread.nativeSessionId.isNotEmpty() && (conversation != null || !thread.isWorking)) {

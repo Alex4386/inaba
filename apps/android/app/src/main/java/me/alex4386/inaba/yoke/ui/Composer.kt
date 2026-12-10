@@ -164,6 +164,8 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
     ) {
         if (steady.queueCount > 0) Queue(vm, steady)
         val busy = vm.busy
+        // Ctrl-. pressed in the box, for Stop to act on, as the iPhone's Command-. (YokeCommands' Stop).
+        var stops by remember { mutableIntStateOf(0) }
         val text = vm.draft
         val length = text.trim().length
         val over = length > MAX_CHARS
@@ -342,6 +344,10 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
                             vm.draft = first
                             true
                         }
+                        busy && e.isShortcut(Key.Period) -> {
+                            stops++
+                            true
+                        }
                         // Shift-Return is the field's own new line.
                         (e.key == Key.Enter || e.key == Key.NumPadEnter) && !e.isShiftPressed -> {
                             // Ctrl-Return stops the running turn and sends now instead of queueing.
@@ -352,7 +358,7 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
                     }
                 },
             )
-            if (busy) StopButton(vm, busy)
+            if (busy) StopButton(vm, busy, stops)
             SendButton(
                 enabled = !vm.watching && !over && attach.reading == 0 && (length > 0 || attachments.isNotEmpty() || offered != null),
                 over = over,
@@ -768,7 +774,7 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
  * first. Held while a request is on its way.
  */
 @Composable
-private fun StopButton(vm: Conversation, busy: Boolean) {
+private fun StopButton(vm: Conversation, busy: Boolean, keyed: Int) {
     val scope = rememberCoroutineScope()
     // Whether Stop was pressed for the turn still running.
     var stopping by remember(busy) { mutableStateOf(false) }
@@ -782,14 +788,23 @@ private fun StopButton(vm: Conversation, busy: Boolean) {
         }
         Unit
     }
+    val press = {
+        if (stopping) {
+            forcing = true
+        } else {
+            stop(false)
+        }
+    }
+    // Only presses made while it shows: one from an earlier turn is not taken for this one.
+    var handled by remember { mutableIntStateOf(keyed) }
+    LaunchedEffect(keyed) {
+        if (keyed != handled) {
+            handled = keyed
+            if (!vm.watching && !requesting) press()
+        }
+    }
     FilledTonalIconButton(
-        onClick = {
-            if (stopping) {
-                forcing = true
-            } else {
-                stop(false)
-            }
-        },
+        onClick = press,
         enabled = !vm.watching && !requesting,
         modifier = Modifier.size(56.dp),
     ) {

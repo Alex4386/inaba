@@ -3,11 +3,15 @@ package me.alex4386.inaba.yoke
 import android.content.Context
 import android.os.Build
 import com.connectrpc.Code
+import com.connectrpc.ConnectException
 import com.connectrpc.Interceptor
+import com.connectrpc.MethodSpec
 import com.connectrpc.ProtocolClientConfig
 import com.connectrpc.StreamFunction
 import com.connectrpc.StreamResult
+import com.connectrpc.StreamType
 import com.connectrpc.UnaryFunction
+import com.connectrpc.getOrThrow
 import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
@@ -18,6 +22,7 @@ import inaba.v1.BrowserServiceClient
 import inaba.v1.DesktopServiceClient
 import inaba.v1.DevicesServiceClient
 import inaba.v1.FileServiceClient
+import inaba.v1.Host
 import inaba.v1.GitServiceClient
 import inaba.v1.HostServiceClient
 import inaba.v1.HostTerminalServiceClient
@@ -164,6 +169,18 @@ class Inaba(
     fun terminals(hostId: String) = TerminalServiceClient(client("$server/hosts/$hostId"))
     fun shells(hostId: String) = ShellServiceClient(client("$server/hosts/$hostId"))
     fun hostTerminals(hostId: String) = HostTerminalServiceClient(client("$server/hosts/$hostId"))
+
+    /**
+     * Whether the host is older than SubscribeLog, asked once its stream failed before any message: through the server
+     * an older host's refusal of the stream comes out as UNKNOWN, as a host away does, while it refuses the same name
+     * called unary as unimplemented. One that has it refuses that call otherwise. As Inaba.lacksSubscribeLog in InabaKit.
+     */
+    suspend fun lacksSubscribeLog(hostId: String): Boolean {
+        val spec = MethodSpec("inaba.v1.ThreadService/SubscribeLog", Host.SubscribeLogRequest::class, Host.SubscribeLogResponse::class, StreamType.UNARY)
+        val failed = runCatching { client("$server/hosts/$hostId").unary(Host.SubscribeLogRequest.getDefaultInstance(), emptyMap(), spec).getOrThrow() }.exceptionOrNull()
+        // connect-kotlin takes the code from the error's body where there is one, as the Swift reads it there.
+        return (failed as? ConnectException)?.code == Code.UNIMPLEMENTED
+    }
 
     companion object {
         /**

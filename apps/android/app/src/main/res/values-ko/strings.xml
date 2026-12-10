@@ -564,6 +564,7 @@
     <string name="side_title">사이드: %1$s</string>
     <string name="command_side">대화를 사이드 채팅으로 분기</string>
     <string name="open_as_thread">스레드로 열기</string>
+    <string name="close">닫기</string>
     <string name="other">기타</string>
     <string name="agent_stopped">중지됨</string>
     <string name="agent_running">실행 중</string>
@@ -625,6 +626,7 @@
     <string name="end_terminal_title">이 터미널을 종료할까요?</string>
     <string name="open_in_terminal_title">이 스레드를 터미널에서 열까요?</string>
     <string name="open_in_terminal">터미널에서 열기</string>
+    <string name="stay_in_chat">채팅에 머물기</string>
     <string name="open_in_terminal_detail">에이전트가 같은 대화로 다시 시작됩니다. 이번 세션에서 시작한 MCP 서버처럼 현재 프로세스에만 있는 상태는 사라집니다. 채팅으로 돌아오기 전까지 채팅 기능은 쓸 수 없습니다.</string>
     <string name="process_exited">프로세스가 종료되었습니다.</string>
     <string name="input_not_sent">입력이 전송되지 않았습니다.</string>

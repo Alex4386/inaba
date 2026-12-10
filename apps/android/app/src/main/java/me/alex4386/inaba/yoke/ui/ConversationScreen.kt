@@ -1,6 +1,12 @@
 package me.alex4386.inaba.yoke.ui
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -120,15 +126,28 @@ import me.alex4386.inaba.yoke.thread.state
 internal const val WARN_CHARS = 50_000
 internal const val MAX_CHARS = 200_000
 
+/** What shows over the conversation, opened from anywhere in it (ConversationScreen.swift's Panel; the side chat is Conversation.side). */
+internal sealed interface Panel {
+    data class Changes(val from: String, val to: String) : Panel
+    data object Git : Panel
+    data object Files : Panel
+    data object Info : Panel
+    data class Browser(val tab: String) : Panel
+}
+
+/**
+ * The screen a side chat is shown over, as iOS's parent OpenPanel: its panels, and a /side typed in the side chat, open
+ * there in place of the side chat, as on the web; open shows another thread.
+ */
+internal class SideParent(val main: Conversation, val open: (String) -> Unit, val panel: (Panel) -> Unit)
+
 /**
  * One thread's conversation, as Google Messages lays a chat out: a list read from the bottom, the newest at the foot,
  * and a pill-shaped box to write in under it. Inaba Yoke's ConversationScreen.swift, Transcript.swift and Composer.swift.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes, hostId: String, threadId: String, clientId: String) {
-    val vm = viewModel { Conversation(app, hostId, threadId, clientId) }
-    val onBack = to::back
+internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes, threadId: String, clientId: String) {
+    val vm = viewModel { Conversation(app, workspace, threadId, clientId) }
     // What the menu reads of the host: its projects, the account's snoozes and what it may do. Read here when the thread
     // was opened with no list under it, as from a notification; the snoozes each time, as they change elsewhere.
     LaunchedEffect(workspace) {
@@ -152,17 +171,39 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
             shown?.let(workspace::noteSeen)
         }
     }
+    val activity = LocalActivity.current
+    // Leaving for Home while the agent works; not a rotation, which stops the activity to start it again, nor going back
+    // to the list, which stops this screen while the activity goes on.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true && (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != true) vm.carry()
+    }
+    ThreadScreen(app, workspace, to, vm, null)
+}
+
+/**
+ * A thread's screen: its top bar with Find and the More menu, the transcript or its terminal, the composer, and what
+ * opens from them. The open thread's, and a side chat's in its sheet, where parent is the screen under it.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes, vm: Conversation, parent: SideParent?) {
+    val onBack = to::back
+    val open: (String) -> Unit = parent?.open ?: to::thread
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The stream stops in the background and takes up again after the last event on return.
     LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
     LifecycleResumeEffect(vm) {
         vm.active = true
         onPauseOrDispose { vm.active = false }
     }
-    val activity = LocalActivity.current
-    // Leaving for Home while the agent works; not a rotation, which stops the activity to start it again, nor going back
-    // to the list, which stops this screen while the activity goes on.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true && (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != true) vm.carry()
+    // A /side typed in a side chat opens in its place, as on the web, not as a sheet over the sheet.
+    if (parent != null) {
+        LaunchedEffect(vm.side) {
+            vm.side?.let {
+                vm.side = null
+                parent.main.side = it
+            }
+        }
     }
     val steady = vm.steady
     val thread = vm.thread
@@ -181,15 +222,28 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     var browser by rememberSaveable { mutableStateOf(false) }
     // It opened by itself this visit, as the agent began to use it: once, so one closed on purpose stays closed.
     var browserShown by rememberSaveable { mutableStateOf(false) }
+    // A side chat's panels open in the screen under it, as iOS's do in its parent's panel.
+    val show: (Panel) -> Unit = parent?.panel ?: { p ->
+        when (p) {
+            is Panel.Changes -> changes = p.from to p.to
+            Panel.Git -> git = true
+            Panel.Files -> files = true
+            Panel.Info -> info = true
+            is Panel.Browser -> {
+                vm.browser.want(p.tab)
+                browser = true
+            }
+        }
+    }
     val inTerminal = steady?.mode == Host.ThreadMode.THREAD_MODE_TERMINAL
     // Until presence says who drives, the terminal watches, so it does not size one someone else drives.
     val drives = vm.seat?.mine == true
     // A watcher takes a clean end as the exit without asking the host, as asking sizes the terminal; taking over, it
     // attaches again, which asks, rather than offer to restart a process that may run.
     LaunchedEffect(drives) { if (drives && vm.terminalExited) vm.attachTerminal() }
-    // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents).
+    // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents); not a side chat's.
     LaunchedEffect(vm.agentBrowsed) {
-        if (vm.agentBrowsed > 0 && drives && !browserShown && !browser) {
+        if (parent == null && vm.agentBrowsed > 0 && drives && !browserShown && !browser) {
             browserShown = true
             browser = true
         }
@@ -212,11 +266,42 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
             if (now != null) last = now
         }
     }
+    // In a side chat's sheet the bars sit under no status bar.
+    val insets = if (parent != null) WindowInsets(0) else TopAppBarDefaults.windowInsets
+    // What stays in the top bar while finding too, as iOS keeps its toolbar beside the match count: the git changes and More.
+    val trailing: @Composable () -> Unit = {
+        // A side chat shares its thread's folder, whose badge is already in the main bar.
+        if (parent == null) GitStatusBadge(vm.git) { changes = if (changes == ("" to "")) null else "" to "" }
+        if (steady != null) MoreMenu(workspace, steady, vm, to, open, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { show(Panel.Info) }, onGit = { show(Panel.Git) },
+            onFiles = if (vm.filesModule) ({ show(Panel.Files) }) else null,
+            onBrowser = if (vm.browserModule) ({ tab -> show(Panel.Browser(tab)) }) else null, onSettings = { settings = true },
+        )
+    }
+    // A keyboard's Find in Conversation, Next and Previous Match, Ctrl where the iPhone has Command (YokeCommands); the
+    // open thread's only, as on iOS, and not in a terminal, whose Ctrl-F and Ctrl-G are its program's.
+    val keys = remember { FocusRequester() }
+    if (parent == null) LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
+    Box(
+        if (parent != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            when {
+                inTerminal -> return@onPreviewKeyEvent false
+                e.isShortcut(Key.F) -> finding = true
+                finding && e.isShortcut(Key.G) -> vm.findStep(1)
+                finding && e.isShortcut(Key.G, shift = true) -> vm.findStep(-1)
+                else -> return@onPreviewKeyEvent false
+            }
+            true
+        }.focusRequester(keys).focusTarget(),
+    ) {
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
         modifier = if (changes != null || git || files || browser || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
+        contentWindowInsets = if (parent != null) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (finding) FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind) else TopAppBar(
+            if (finding) {
+                FindBar(vm.findQuery, vm::find, stringResource(R.string.find_in_conversation), vm.findIndex, vm.findHits.sumOf { it.second }, vm::findStep, closeFind, insets, trailing)
+            } else TopAppBar(
+                windowInsets = insets,
                 colors = if (inTerminal && !vm.switching) terminalBarColors(app.store) else TopAppBarDefaults.topAppBarColors(),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -230,35 +315,43 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 },
                 subtitle = {
                     if (thread != null) {
+                        // The list's project until the conversation has read its own.
                         Text(
-                            listOfNotNull(vm.project?.name, stateText(thread)).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            listOfNotNull((vm.project ?: workspace.project(thread.projectId))?.name, stateText(thread)).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (thread.hasFailed) MaterialTheme.colorScheme.error else Color.Unspecified,
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                navigationIcon = {
+                    if (parent != null) {
+                        IconButton(onClick = { parent.main.side = null }) { Icon(Icons.Outlined.Close, stringResource(R.string.close)) }
+                    } else {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    }
+                },
                 actions = {
+                    if (parent != null) {
+                        IconButton(onClick = { open(vm.threadId) }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.open_as_thread)) }
+                    }
                     if (inTerminal && vm.terminalExited && !vm.switching) {
                         IconButton(enabled = !vm.watching, onClick = { vm.setMode(Host.ThreadMode.THREAD_MODE_TERMINAL) }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.restart)) }
                     }
-                    GitStatusBadge(vm.git) { changes = "" to "" }
                     // Nothing to find in a terminal, which is not the transcript.
                     if (steady != null && !inTerminal) {
                         IconButton(onClick = { finding = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.find_in_conversation)) }
                     }
-                    if (steady != null) MoreMenu(workspace, steady, vm, to, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { info = true }, onGit = { git = true }, onFiles = if (vm.filesModule) ({ files = true }) else null,
-                        onBrowser = if (vm.browserModule) ({ tab -> vm.browser.want(tab); browser = true }) else null, onSettings = { settings = true },
-                    )
+                    trailing()
                 },
             )
         },
         // Not while finding: the keyboard is the search field's, and the matches want the room.
         // Nor in a terminal, which takes the keys itself.
-        bottomBar = { if (steady != null && !finding && !inTerminal) Composer(vm, steady, app.store, to::thread) },
+        bottomBar = { if (steady != null && !finding && !inTerminal) Composer(vm, steady, app.store, open) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
-            vm.loadError?.takeIf { vm.failures > 1 }?.let { error ->
+            // The list's copy is shown, but the host keeps failing to say more.
+            vm.loadError?.takeIf { !vm.fresh && vm.failures > 1 }?.let { error ->
                 Banner(Icons.Outlined.WarningAmber, error) { TextButton(onClick = vm::retry) { Text(stringResource(R.string.try_again)) } }
             }
             if (inTerminal && vm.switching) {
@@ -268,18 +361,17 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                 TerminalPane(vm.terminals, Conversation.TERMINAL, { vm.terminalIO }, app.store, watching = !drives, Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(padding)) { vm.terminalExited = true }
             } else {
                 CompositionLocalProvider(
-                    LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides to::thread,
-                    LocalOpenChanges provides { from, to -> changes = from to to },
+                    LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides open,
+                    LocalOpenChanges provides { from, to -> show(Panel.Changes(from, to)) },
                 ) {
                     Transcript(vm, Modifier.weight(1f))
                 }
             }
         }
     }
-    vm.side?.let { fork ->
-        SideChat(app, hostId, fork, clientId, vm) {
-            vm.side = null
-            to.thread(it)
+    if (parent == null) {
+        vm.side?.let { fork ->
+            SideChat(app, workspace, to, fork, vm, SideParent(vm, open = { vm.side = null; to.thread(it) }) { vm.side = null; show(it) })
         }
     }
     vm.problem?.let {
@@ -291,7 +383,12 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
         )
     }
     if (renaming && steady != null) RenameThreadDialog(steady, { renaming = false }) { vm.update { setTitle(it) } }
-    if (ending && steady != null) EndThreadDialog(steady, { ending = false }) { vm.end(onBack) }
+    // Leaves the thread at once and ends it through the host's list, which drops it now and has it back, saying why,
+    // should ending fail (Conversation.end in Conversation.swift). A side chat's closes its sheet.
+    if (ending && steady != null) EndThreadDialog(steady, { ending = false }) {
+        if (parent != null) parent.main.side = null else onBack()
+        workspace.end(steady)
+    }
     if (info && steady != null) ThreadInfoSheet(vm, steady, onChanges = { info = false; changes = "" to "" }) { info = false }
     if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
@@ -309,11 +406,12 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
                     vm.setMode(Host.ThreadMode.THREAD_MODE_TERMINAL)
                 }) { Text(stringResource(R.string.open_in_terminal)) }
             },
-            dismissButton = { TextButton(onClick = { vm.confirmingTerminal = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { vm.confirmingTerminal = false }) { Text(stringResource(R.string.stay_in_chat)) } },
         )
     }
     if (settings && steady != null) ThreadSettingsSheet(vm, steady) { settings = false }
     if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
+    }
 }
 
 /**
@@ -322,9 +420,13 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun FindBar(query: String, onQuery: (String) -> Unit, placeholder: String, index: Int, total: Int, onStep: (Int) -> Unit, onClose: () -> Unit) {
+internal fun FindBar(
+    query: String, onQuery: (String) -> Unit, placeholder: String, index: Int, total: Int, onStep: (Int) -> Unit, onClose: () -> Unit,
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, more: @Composable () -> Unit = {},
+) {
     val at = if (total == 0) 0 else minOf(index, total - 1) + 1
     TopAppBar(
+        windowInsets = windowInsets,
         title = { BarField(query, onQuery, placeholder) { onStep(1) } },
         subtitle = {},
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
@@ -333,6 +435,7 @@ internal fun FindBar(query: String, onQuery: (String) -> Unit, placeholder: Stri
             Text("$at/$total", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { contentDescription = said })
             IconButton(onClick = { onStep(-1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.previous_match)) }
             IconButton(onClick = { onStep(1) }, enabled = total > 0) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.next_match)) }
+            more()
         },
     )
 }
@@ -357,13 +460,13 @@ internal fun BarField(query: String, onQuery: (String) -> Unit, placeholder: Str
 }
 
 /**
- * A side chat (/side): a fork followed beside the thread it came from, in a sheet over it, with its own seat held
- * under a client id of its own as the web's side pane does, and Open as Thread to go on with it in full
- * (ConversationScreen.swift's Panel.side).
+ * A side chat (/side): a fork followed beside the thread it came from, in a sheet over it, as a whole thread's screen
+ * (Find, the More menu, the composer), with its own seat held under a client id of its own as the web's side pane does,
+ * and Open as Thread to go on with it in full (ConversationScreen.swift's Panel.side, a ThreadView with a parent).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SideChat(app: YokeApp, hostId: String, fork: Host.Thread, clientId: String, main: Conversation, onOpen: (String) -> Unit) {
+private fun SideChat(app: YokeApp, workspace: HostWorkspace, to: HostRoutes, fork: Host.Thread, main: Conversation, parent: SideParent) {
     // A store of its own, so the fork's stream stops and its seat is let go when the sheet closes, not when the screen
     // under it does. Kept by the thread's view model, so a rotation keeps the fork's as it keeps the thread's.
     val owner = remember(fork.id) {
@@ -374,41 +477,9 @@ private fun SideChat(app: YokeApp, hostId: String, fork: Host.Thread, clientId: 
     val activity = LocalActivity.current
     DisposableEffect(fork.id) { onDispose { if (activity?.isChangingConfigurations != true) main.closeSideStore(fork.id) } }
     ModalBottomSheet(onDismissRequest = { main.side = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        val vm = viewModel(owner, key = fork.id) { Conversation(app, hostId, fork.id, "$clientId.side") }
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
-        LifecycleResumeEffect(vm) {
-            vm.active = true
-            onPauseOrDispose { vm.active = false }
-        }
-        // A /side typed in it opens in its place, as on the web, not as a sheet over the sheet.
-        LaunchedEffect(vm.side) {
-            vm.side?.let {
-                vm.side = null
-                main.side = it
-            }
-        }
-        val steady = vm.steady
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text((steady ?: fork).title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onOpen(fork.id) }) {
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.open_as_thread))
-            }
-        }
-        vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
-        CompositionLocalProvider(LocalOpenThread provides onOpen) { Transcript(vm, Modifier.weight(1f)) }
-        if (steady != null) Composer(vm, steady, app.store, onOpen)
-        if (vm.showingOptions && steady != null) OptionsSheet(vm, steady, app.store) { vm.showingOptions = false }
-        vm.problem?.let {
-            AlertDialog(
-                onDismissRequest = { vm.problem = null },
-                title = { Text(stringResource(R.string.something_went_wrong)) },
-                text = { Text(it) },
-                confirmButton = { TextButton(onClick = { vm.problem = null }) { Text(stringResource(R.string.ok)) } },
-            )
-        }
+        val clientId = main.clientId
+        val vm = viewModel(owner, key = fork.id) { Conversation(app, workspace, fork.id, "$clientId.side") }
+        ThreadScreen(app, workspace, to, vm, parent)
     }
 }
 
@@ -431,7 +502,7 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
  */
 @Composable
 private fun MoreMenu(
-    workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes,
+    workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes, open: (String) -> Unit,
     onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onFiles: (() -> Unit)?, onBrowser: ((String) -> Unit)?, onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -442,7 +513,7 @@ private fun MoreMenu(
         DropdownMenu(open, { open = false }) {
             ThreadMenu(
                 workspace, steady, unread = false, page = page, onPage = { page = it }, onDismiss = { open = false },
-                onOpen = to::thread, onNewThread = { to.newThread(it) },
+                onOpen = { open(it.id) }, onNewThread = { to.newThread(it) },
                 onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
                 rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onFiles = onFiles, onBrowser = onBrowser, onSettings = onSettings,
             )

@@ -573,6 +573,7 @@
     <string name="side_title">Side: %1$s</string>
     <string name="command_side">Fork the conversation into a side chat</string>
     <string name="open_as_thread">Open as Thread</string>
+    <string name="close">Close</string>
     <string name="other">Other</string>
     <string name="agent_stopped">stopped</string>
     <string name="agent_running">running</string>
@@ -635,6 +636,7 @@
     <string name="end_terminal_title">End this terminal?</string>
     <string name="open_in_terminal_title">Open this thread in the terminal?</string>
     <string name="open_in_terminal">Open in Terminal</string>
+    <string name="stay_in_chat">Stay in Chat</string>
     <string name="open_in_terminal_detail">The agent restarts on the same conversation. Anything only its current process holds, such as MCP servers started during this session, is lost. Chat controls stay off until you switch back.</string>
     <string name="process_exited">The process exited.</string>
     <string name="input_not_sent">Input not sent.</string>

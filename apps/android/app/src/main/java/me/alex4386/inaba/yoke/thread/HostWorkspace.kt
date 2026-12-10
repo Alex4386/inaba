@@ -285,17 +285,22 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
         api.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(t.id).build()).getOrThrow()
     }
 
-    /** A copy through the thread's latest event, as a new thread, handed to made; nothing while another fork is on its way. */
-    fun fork(t: Host.Thread, made: (Host.Thread) -> Unit) {
-        if (forking) return
+    /** A copy through the turn holding seq (the thread's latest event without), as a new thread, handed to made; nothing while another fork is on its way. */
+    fun fork(t: Host.Thread, seq: Long = t.lastSeq, title: String = "", made: (Host.Thread) -> Unit) {
+        viewModelScope.launch { forked(t, seq, title)?.let(made) }
+    }
+
+    /** The same, waited for: null when it failed, which problem says, or another fork is on its way (HostWorkspace.fork in HostWorkspace.swift). */
+    suspend fun forked(t: Host.Thread, seq: Long = t.lastSeq, title: String = ""): Host.Thread? {
+        if (forking) return null
         forking = true
-        act {
-            try {
-                made(api.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(t.id).setSeq(t.lastSeq).build()).getOrThrow())
-            } finally {
-                forking = false
-            }
+        var made: Host.Thread? = null
+        try {
+            act { made = api.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(t.id).setSeq(seq).setTitle(title).build()).getOrThrow() }.join()
+        } finally {
+            forking = false
         }
+        return made
     }
 
     /** Brings in what was said in the thread's agent session elsewhere, as its CLI resumed in another terminal. */

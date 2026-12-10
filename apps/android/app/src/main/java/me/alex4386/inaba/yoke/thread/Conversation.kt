@@ -41,12 +41,20 @@ import me.alex4386.inaba.yoke.notify.LiveUpdates
  * One open thread: the thread and its conversation as the host folds them and streams them (SubscribeLog), and what the
  * person does to it. As Inaba Yoke's Conversation.swift and the web's useThread.
  */
-class Conversation(private val app: YokeApp, val hostId: String, val threadId: String, private val clientId: String) : ViewModel() {
+class Conversation(private val app: YokeApp, private val workspace: HostWorkspace, val threadId: String, val clientId: String) : ViewModel() {
+    val hostId = workspace.hostId
     private val inaba = app.inaba.value!!
     private val threads = inaba.threads(hostId)
 
-    /** The thread as the host last said; null until it first has. */
-    var thread by mutableStateOf<Host.Thread?>(null)
+    /**
+     * The thread as the host last said, or the host's list's copy until it has, so the screen has its title, menu and
+     * composer at once, the host away too; null while neither has it.
+     */
+    var thread by mutableStateOf(workspace.threads?.find { it.id == threadId })
+        private set
+
+    /** The host has been read, not only the list's copy. */
+    var fresh by mutableStateOf(false)
         private set
 
     /**
@@ -260,6 +268,8 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
     /** Everything the thread follows while it is on screen; ends when the screen stops. */
     suspend fun run() = coroutineScope {
         launch { follow() }
+        // Opened before the host's list was read, as from a notification: its copy, once there is one.
+        if (thread == null) launch { snapshotFlow { workspace.threads }.filterNotNull().first().find { it.id == threadId }?.let { if (thread == null) thread = it } }
         launch { heartbeats() }
         launch { host = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()?.find { it.id == hostId } }
         // What changed in the folder is worth another look whenever the thread starts or comes to rest.
@@ -313,6 +323,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     private fun show(t: Host.Thread) {
         thread = t
+        fresh = true
         if (t.mode != Host.ThreadMode.THREAD_MODE_TERMINAL) {
             terminalExited = false
             terminals.close(TERMINAL)
@@ -329,6 +340,7 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
             var req = request
             val s = threads.subscribeLog(emptyMap())
             stream = s
+            var whole = true
             try {
                 s.sendAndClose(req)
                 // Each first message is the whole log, so one from a new stream lays over what the old one left.
@@ -356,12 +368,15 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                     wait = 1000
                     streamError = null
                     markSeenSoon()
+                    whole = false
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (req === request) {
-                    if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) {
+                    val code = (e as? ConnectException)?.code
+                    // Through the server, an older host's refusal comes as UNKNOWN, which the host is asked about.
+                    if (code == Code.UNIMPLEMENTED || (code == Code.UNKNOWN && whole && inaba.lacksSubscribeLog(hostId))) {
                         // The thread is still read, for its title and composer, and the stream tried again, for a host updated meanwhile.
                         outdated = true
                         refresh()
@@ -576,8 +591,13 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
                     return@launch
                 }
                 val title = app.getString(R.string.side_title, if (arg.isEmpty()) t.title.ifEmpty { t.provider } else arg.take(40))
+                // Through the host's workspace, as the list's Fork Thread: one fork at a time, and the list shows it.
+                val made = workspace.forked(t, seq, title)
+                if (made == null) {
+                    if (arg.isNotEmpty()) restore(typed, emptyList())
+                    return@launch
+                }
                 try {
-                    val made = threads.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(threadId).setSeq(seq).setTitle(title).build()).getOrThrow()
                     ask(made.id, arg)
                     side = made
                 } catch (e: CancellationException) {
@@ -616,15 +636,10 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
         }
     }
 
-    /** A new thread carrying this one's conversation through the turn holding seq, then opened. */
-    fun fork(seq: Long, title: String, open: (String) -> Unit): Job = viewModelScope.launch {
-        try {
-            open(threads.forkThread(Host.ForkThreadRequest.newBuilder().setThreadId(threadId).setSeq(seq).setTitle(title).build()).getOrThrow().id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = describe(e)
-        }
+    /** A new thread carrying this one's conversation through the turn holding seq, then opened; made through the host's workspace, as the list's. */
+    fun fork(seq: Long, title: String, open: (String) -> Unit) {
+        val t = thread ?: return
+        workspace.fork(t, seq, title) { open(it.id) }
     }
 
     /**
@@ -753,18 +768,6 @@ class Conversation(private val app: YokeApp, val hostId: String, val threadId: S
 
     fun update(change: Host.UpdateThreadRequest.Builder.() -> Unit) = act {
         take(threads.updateThread(Host.UpdateThreadRequest.newBuilder().setThreadId(threadId).apply(change).build()).getOrThrow())
-    }
-
-    /** Ends the thread: its process stops and it leaves the host. Calls done once it is gone. */
-    fun end(done: () -> Unit) = viewModelScope.launch {
-        try {
-            threads.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(threadId).build()).getOrThrow()
-            done()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = describe(e)
-        }
     }
 
     /** The thread read again once a change made elsewhere (the host's workspace, as the lists make it) is done. */
