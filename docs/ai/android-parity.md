@@ -29,7 +29,6 @@ Missed by the first reader:
   - This device removed in Devices stays on FCM in Settings and registers again when the app is next brought to the front; the iPhone's switch goes off.
   - The events a channel can hear (`thread/Account.kt` ChannelEvents) are a copy of `internal/rules/events.go`, held to it by `AccountTest`, until libinaba's JNI has `inaba_channel_events` (`cmd/libinaba/jni.go`, `Libinaba.kt`).
   - The app's own language row shows from Android 13, where the system has a page for it (`res/xml/locales_config.xml`); below, the app follows the phone's.
-  - Third-Party Notices opens the repository's THIRD_PARTY_NOTICES.txt as the iPhone does. That file does not list the Android app's own libraries (Compose, connect-kotlin, OkHttp, protobuf-javalite, Firebase in play): they need adding to it, or a notices page in the app.
 - Direction reversed, for the record: Android has things iOS does not in this area (Sign In on Another Device with a code, the Off / From the server / FCM choice, battery and live-update permission rows). They are not gaps but must survive any rewrite toward parity.
 
 ## A host's workspace
