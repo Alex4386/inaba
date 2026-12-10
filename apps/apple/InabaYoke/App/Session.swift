@@ -62,7 +62,7 @@ final class Session {
         return nil
     }
 
-    /// The name this device's API token is listed by in the web UI. iOS gives apps the model, not the
+    /// The name this device's sign-in is listed by under Signed-In Apps. iOS gives apps the model, not the
     /// name the person gave the device, so the day it was made tells two iPhones apart.
     static var device: String {
         // On a Mac, UIDevice says iPad: yoke runs there as the iPad app does.

@@ -18,8 +18,8 @@ import (
 // A machine signs in as a host with the device authorization grant (RFC 8628): it
 // asks for a code without an account, a signed-in user approves the code in the
 // browser, and the machine's polling then picks up a refresh token. An app whose own
-// browser cannot run the web UI signs in the same way (StartAppLogin), and picks up an
-// API token; its codes share the hosts' pages and limits.
+// browser cannot run the web UI signs in the same way (StartAppLogin), and picks up its
+// token (store.KindApp); its codes share the hosts' pages and limits.
 
 const (
 	loginTTL      = 10 * time.Minute
@@ -35,10 +35,11 @@ const (
 // shortcut: pending logins live in memory and a server restart drops them; the host
 // then starts over. Keep them in the store if logins have to survive restarts.
 type hostLogin struct {
-	userCode, deviceCode, name, address string
-	expires                             time.Time
-	lastPoll                            time.Time
-	denied                              bool
+	// address and agent are where the machine or app asked from, and its User-Agent.
+	userCode, deviceCode, name, address, agent string
+	expires                                    time.Time
+	lastPoll                                   time.Time
+	denied                                     bool
 	// An app's sign-in rather than a host's.
 	app bool
 	// Set once approved, until the host or the app picks them up: the host, or the app's token.
@@ -100,12 +101,9 @@ func (s *Server) startLogin(ctx context.Context, name string, app bool) (*inabav
 	if rpc.LongName(name) {
 		name = string([]rune(name)[:rpc.MaxName])
 	}
-	address := ""
-	if ip := callerIP(ctx); ip.IsValid() {
-		address = ip.String()
-	}
+	address := callerAddress(ctx)
 	now := time.Now()
-	l := &hostLogin{userCode: newUserCode(), deviceCode: "inaba_login_" + store.RandomPassword() + store.RandomPassword(), name: name, address: address, expires: now.Add(loginTTL), app: app}
+	l := &hostLogin{userCode: newUserCode(), deviceCode: "inaba_login_" + store.RandomPassword() + store.RandomPassword(), name: name, address: address, agent: callerAgent(ctx), expires: now.Add(loginTTL), app: app}
 	s.mu.Lock()
 	if s.logins == nil {
 		s.logins = map[string]*hostLogin{}
@@ -257,8 +255,8 @@ func (s *Server) ApproveAppLogin(ctx context.Context, req *inabav1.ApproveAppLog
 	if name == "" {
 		name = "app"
 	}
-	// As ExchangeAppCode's: as long as a web sign-in lasts.
-	t, secret, err := s.store.NewToken(store.KindAPI, user, name, sessionTTL)
+	// As ExchangeAppCode's: as long as a web sign-in lasts. Made where the app asked from, not where it was approved.
+	t, secret, err := s.store.NewSignIn(store.KindApp, user, name, l.address, l.agent, sessionTTL)
 	if err != nil {
 		return nil, internal("could not save the token", err)
 	}

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -25,6 +26,7 @@ import (
 	"github.com/Alex4386/inaba/internal/config"
 	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/ezmode"
+	"github.com/Alex4386/inaba/internal/geoip"
 	"github.com/Alex4386/inaba/internal/pushrelay"
 	"github.com/Alex4386/inaba/internal/server"
 	"github.com/Alex4386/inaba/internal/version"
@@ -106,6 +108,15 @@ type settings struct {
 			} `koanf:"serve"`
 		} `koanf:"relay"`
 	} `koanf:"push"`
+	GeoIP struct {
+		// MaxMind is the account GeoIP may download MaxMind's database with; license_key is a secret.
+		MaxMind struct {
+			AccountID  string `koanf:"account_id"`
+			LicenseKey string `koanf:"license_key"`
+			Edition    string `koanf:"edition"`
+			URL        string `koanf:"url"`
+		} `koanf:"maxmind"`
+	} `koanf:"geoip"`
 }
 
 // lists are the settings the environment gives as comma-separated lists.
@@ -149,6 +160,7 @@ var defaults = func() settings {
 	d.Push.Relay.Serve.Listen, d.Push.Relay.Serve.APNs.Topic = ":8081", "me.alex4386.inaba.yoke"
 	d.OIDC.Name = "SSO"
 	d.OIDC.EmailVerifiedRequired = true
+	d.GeoIP.MaxMind.Edition = "GeoLite2-City"
 	return d
 }()
 
@@ -161,10 +173,10 @@ func loadSettings(cmd *cobra.Command) error {
 	}
 	settingsRead, err = config.Load(defaults, config.Options{
 		Files:       files,
-		Secrets:     []string{"oidc.client_secret", "push.relay.serve.apns.key", "push.relay.serve.fcm.credentials"},
+		Secrets:     []string{"oidc.client_secret", "push.relay.serve.apns.key", "push.relay.serve.fcm.credentials", "geoip.maxmind.license_key"},
 		Lists:       lists,
 		Sections:    []string{"oidc"},
-		Credentials: map[string]string{"oidc_client_secret": "oidc.client_secret", "push_apns_key": "push.relay.serve.apns.key", "push_fcm_credentials": "push.relay.serve.fcm.credentials"},
+		Credentials: map[string]string{"oidc_client_secret": "oidc.client_secret", "push_apns_key": "push.relay.serve.apns.key", "push_fcm_credentials": "push.relay.serve.fcm.credentials", "geoip_maxmind_license_key": "geoip.maxmind.license_key"},
 		Overrides:   config.FlagOverrides(cmd.Flags(), flagKeys),
 	}, &cfg)
 	if err != nil {
@@ -193,6 +205,18 @@ func loadSettings(cmd *cobra.Command) error {
 			return errors.New("push.relay.serve.apns.key needs its key_id, team_id and topic too")
 		}
 	}
+	if m := cfg.GeoIP.MaxMind; m.AccountID != "" || m.LicenseKey != "" {
+		switch {
+		case m.AccountID == "" || m.LicenseKey == "":
+			return errors.New("geoip.maxmind needs both account_id and license_key")
+		case !maxmindEdition.MatchString(m.Edition):
+			return fmt.Errorf("geoip.maxmind.edition %q is not a MaxMind edition, such as GeoLite2-City", m.Edition)
+		}
+		// The licence key goes wherever url points, so only over HTTPS.
+		if u, err := url.Parse(m.URL); m.URL != "" && (err != nil || u.Scheme != "https" || u.Host == "") {
+			return fmt.Errorf("geoip.maxmind.url %q is not an https URL", m.URL)
+		}
+	}
 	if trustedProxies, err = parseProxies(cfg.TrustedProxies); err != nil {
 		return err
 	}
@@ -200,6 +224,10 @@ func loadSettings(cmd *cobra.Command) error {
 	socketFile = cmp.Or(cfg.Socket, config.SocketPath(dataPath))
 	return nil
 }
+
+// maxmindEdition is an edition ID as MaxMind names them (GeoLite2-City, GeoIP2-Country), which
+// goes into the download URL and a file name.
+var maxmindEdition = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
 
 // parseProxies reads trusted_proxies: CIDRs, or single addresses meaning just that one.
 func parseProxies(list []string) ([]netip.Prefix, error) {
@@ -324,6 +352,9 @@ func serveCommand() *cobra.Command {
 				slog.Warn("the built-in STUN server is on but not offered to anyone; set public_url, or ice_urls")
 			}
 			srvCfg.PushRelay, srvCfg.PushRelays = cfg.Push.Relay.Enable, cfg.Push.Relay.Allow
+			if m := cfg.GeoIP.MaxMind; m.AccountID != "" {
+				srvCfg.MaxMind = geoip.MaxMind{AccountID: m.AccountID, LicenseKey: m.LicenseKey, Edition: m.Edition, URL: m.URL}
+			}
 			if err := config.PrepareSocket(socketPath()); err != nil {
 				return err
 			}
@@ -368,6 +399,7 @@ func serveCommand() *cobra.Command {
 			// Stop on a signal by returning, so the socket above is removed.
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			go srv.KeepGeoIP(ctx)
 			go func() {
 				<-ctx.Done()
 				httpServer.Close()

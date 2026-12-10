@@ -18,10 +18,16 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 - **API**: everything comes from `proto/inaba`. Each platform generates its code with `make gen`
   (Swift lands in `apps/apple/InabaKit`). Calls are Connect in the binary format, as the web UI's:
   the server's own services at its address, a host's at `/hosts/{host_id}`.
-- **Credential**: one API token per device, sent as `Authorization: Bearer <secret>`, kept in the
-  platform's safe (iOS: the Keychain). Never the password. It's named like
-  `Inaba Yoke on iPhone, Dec 1, 2026` (`Session.device`), so it can be found and revoked under API tokens
-  in the web UI. If the server stops knowing it (`unauthenticated`), the app signs out.
+- **Credential**: one token per device, sent as `Authorization: Bearer <secret>`, kept in the
+  platform's safe (iOS: the Keychain). Never the password. It is an app's sign-in (`store.KindApp`):
+  it works as an API token does but expires as a browser's sign-in, and is listed apart from both
+  (`ListApps`, Signed-In Apps in the web UI's profile and in yoke's settings), with where and when it
+  was made and last used, the device it is on, and the addresses it was used from (`ListSignInAddresses`).
+- **User-Agent**: every call, sign-in's too, says what the app is on, as `InabaYoke/<version> (<model id>; <system>)`
+  on Apple's systems (`Inaba.userAgent`, `InabaKit/Sources/InabaAPI/UserAgent.swift`) and
+  `InabaYoke/<version> (<maker>; <model>; Android <n>; API <level>)` on Android (`userAgent` in `Inaba.kt`). The
+  server alone turns it into what the lists show (`internal/server/device.go`, Apple's model names in one table). It's named like `Inaba Yoke on iPhone, Dec 1, 2026` (`Session.device`), so
+  it can be found and signed out there. If the server stops knowing it (`unauthenticated`), the app signs out.
 - **Signing in**: always on the server's own sign-in page, the native app way (RFC 8252, with PKCE),
   so it offers whatever the server does (password and two-step, passkey, single sign-on) and the app
   draws no sign-in form of its own. Open `/ui/?app=<base64url SHA-256 of a verifier>` in the system's

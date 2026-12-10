@@ -75,6 +75,13 @@ const (
 	AuthServiceListSessionsProcedure = "/inaba.v1.AuthService/ListSessions"
 	// AuthServiceRevokeSessionProcedure is the procedure name of the AuthService's RevokeSession RPC.
 	AuthServiceRevokeSessionProcedure = "/inaba.v1.AuthService/RevokeSession"
+	// AuthServiceListAppsProcedure is the procedure name of the AuthService's ListApps RPC.
+	AuthServiceListAppsProcedure = "/inaba.v1.AuthService/ListApps"
+	// AuthServiceRevokeAppProcedure is the procedure name of the AuthService's RevokeApp RPC.
+	AuthServiceRevokeAppProcedure = "/inaba.v1.AuthService/RevokeApp"
+	// AuthServiceListSignInAddressesProcedure is the procedure name of the AuthService's
+	// ListSignInAddresses RPC.
+	AuthServiceListSignInAddressesProcedure = "/inaba.v1.AuthService/ListSignInAddresses"
 	// AuthServiceListPasskeysProcedure is the procedure name of the AuthService's ListPasskeys RPC.
 	AuthServiceListPasskeysProcedure = "/inaba.v1.AuthService/ListPasskeys"
 	// AuthServiceBeginPasskeyRegistrationProcedure is the procedure name of the AuthService's
@@ -170,6 +177,12 @@ const (
 	AdminServiceGetServerHousekeepingProcedure = "/inaba.v1.AdminService/GetServerHousekeeping"
 	// AdminServiceCleanUpServerProcedure is the procedure name of the AdminService's CleanUpServer RPC.
 	AdminServiceCleanUpServerProcedure = "/inaba.v1.AdminService/CleanUpServer"
+	// AdminServiceGetGeoIpProcedure is the procedure name of the AdminService's GetGeoIp RPC.
+	AdminServiceGetGeoIpProcedure = "/inaba.v1.AdminService/GetGeoIp"
+	// AdminServiceSetGeoIpProcedure is the procedure name of the AdminService's SetGeoIp RPC.
+	AdminServiceSetGeoIpProcedure = "/inaba.v1.AdminService/SetGeoIp"
+	// AdminServiceLookupGeoIpProcedure is the procedure name of the AdminService's LookupGeoIp RPC.
+	AdminServiceLookupGeoIpProcedure = "/inaba.v1.AdminService/LookupGeoIp"
 	// PresenceServiceHeartbeatProcedure is the procedure name of the PresenceService's Heartbeat RPC.
 	PresenceServiceHeartbeatProcedure = "/inaba.v1.PresenceService/Heartbeat"
 	// PresenceServiceMarkThreadSeenProcedure is the procedure name of the PresenceService's
@@ -366,6 +379,27 @@ var (
 			Procedure:  AuthServiceRevokeSessionProcedure,
 		}
 	})
+	authServiceListAppsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("ListApps"),
+			Procedure:  AuthServiceListAppsProcedure,
+		}
+	})
+	authServiceRevokeAppSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("RevokeApp"),
+			Procedure:  AuthServiceRevokeAppProcedure,
+		}
+	})
+	authServiceListSignInAddressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("ListSignInAddresses"),
+			Procedure:  AuthServiceListSignInAddressesProcedure,
+		}
+	})
 	authServiceListPasskeysSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -424,12 +458,13 @@ type AuthServiceClient interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
 	// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
 	// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
-	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
-	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make a
+	// token for the device, used as an API token is but listed by ListApps; a code is good once, for two
+	// minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
 	// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
 	// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
-	// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+	// at the verification address (ApproveAppLogin), and the app's polling picks up its token, as ExchangeAppCode's.
 	// Needs no sign-in.
 	StartAppLogin(context.Context, *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error)
 	// Asked by the app every interval until the sign-in is approved, denied, or expires.
@@ -442,6 +477,7 @@ type AuthServiceClient interface {
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
+	// The account's API tokens; apps' sign-ins are listed by ListApps.
 	ListTokens(context.Context, *v1.ListTokensRequest) (*v1.ListTokensResponse, error)
 	RevokeToken(context.Context, *v1.RevokeTokenRequest) (*v1.RevokeTokenResponse, error)
 	// Changes the signed-in account's own profile; a field left out stays as it is.
@@ -455,6 +491,13 @@ type AuthServiceClient interface {
 	// The account's sign-ins in browsers, to end any of them.
 	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 	RevokeSession(context.Context, *v1.RevokeSessionRequest) (*v1.RevokeSessionResponse, error)
+	// The account's sign-ins in apps (Inaba Yoke, and any app that signed in through the server's
+	// app sign-in), apart from its API tokens, to end any of them.
+	ListApps(context.Context, *v1.ListAppsRequest) (*v1.ListAppsResponse, error)
+	RevokeApp(context.Context, *v1.RevokeAppRequest) (*v1.RevokeAppResponse, error)
+	// The addresses one of the account's browser or app sign-ins has been used from, the latest
+	// first: the latest 50, each with when it was first and last seen.
+	ListSignInAddresses(context.Context, *v1.ListSignInAddressesRequest) (*v1.ListSignInAddressesResponse, error)
 	// Passkeys sign in without a password. Registering one is begin then finish.
 	ListPasskeys(context.Context, *v1.ListPasskeysRequest) (*v1.ListPasskeysResponse, error)
 	BeginPasskeyRegistration(context.Context, *v1.BeginPasskeyRequest) (*v1.BeginPasskeyResponse, error)
@@ -485,12 +528,13 @@ type AuthServiceHandler interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.User, error)
 	// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
 	// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
-	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
-	// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+	// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make a
+	// token for the device, used as an API token is but listed by ListApps; a code is good once, for two
+	// minutes. Needs no sign-in.
 	ExchangeAppCode(context.Context, *v1.ExchangeAppCodeRequest) (*v1.CreateTokenResponse, error)
 	// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
 	// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
-	// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+	// at the verification address (ApproveAppLogin), and the app's polling picks up its token, as ExchangeAppCode's.
 	// Needs no sign-in.
 	StartAppLogin(context.Context, *v1.StartAppLoginRequest) (*v1.StartHostLoginResponse, error)
 	// Asked by the app every interval until the sign-in is approved, denied, or expires.
@@ -503,6 +547,7 @@ type AuthServiceHandler interface {
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
+	// The account's API tokens; apps' sign-ins are listed by ListApps.
 	ListTokens(context.Context, *v1.ListTokensRequest) (*v1.ListTokensResponse, error)
 	RevokeToken(context.Context, *v1.RevokeTokenRequest) (*v1.RevokeTokenResponse, error)
 	// Changes the signed-in account's own profile; a field left out stays as it is.
@@ -516,6 +561,13 @@ type AuthServiceHandler interface {
 	// The account's sign-ins in browsers, to end any of them.
 	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 	RevokeSession(context.Context, *v1.RevokeSessionRequest) (*v1.RevokeSessionResponse, error)
+	// The account's sign-ins in apps (Inaba Yoke, and any app that signed in through the server's
+	// app sign-in), apart from its API tokens, to end any of them.
+	ListApps(context.Context, *v1.ListAppsRequest) (*v1.ListAppsResponse, error)
+	RevokeApp(context.Context, *v1.RevokeAppRequest) (*v1.RevokeAppResponse, error)
+	// The addresses one of the account's browser or app sign-ins has been used from, the latest
+	// first: the latest 50, each with when it was first and last seen.
+	ListSignInAddresses(context.Context, *v1.ListSignInAddressesRequest) (*v1.ListSignInAddressesResponse, error)
 	// Passkeys sign in without a password. Registering one is begin then finish.
 	ListPasskeys(context.Context, *v1.ListPasskeysRequest) (*v1.ListPasskeysResponse, error)
 	BeginPasskeyRegistration(context.Context, *v1.BeginPasskeyRequest) (*v1.BeginPasskeyResponse, error)
@@ -550,6 +602,9 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServiceDisableTotpSpec(), Handler: adapter.disableTotp},
 		connect.Method{Spec: authServiceListSessionsSpec(), Handler: adapter.listSessions},
 		connect.Method{Spec: authServiceRevokeSessionSpec(), Handler: adapter.revokeSession},
+		connect.Method{Spec: authServiceListAppsSpec(), Handler: adapter.listApps},
+		connect.Method{Spec: authServiceRevokeAppSpec(), Handler: adapter.revokeApp},
+		connect.Method{Spec: authServiceListSignInAddressesSpec(), Handler: adapter.listSignInAddresses},
 		connect.Method{Spec: authServiceListPasskeysSpec(), Handler: adapter.listPasskeys},
 		connect.Method{Spec: authServiceBeginPasskeyRegistrationSpec(), Handler: adapter.beginPasskeyRegistration},
 		connect.Method{Spec: authServiceFinishPasskeyRegistrationSpec(), Handler: adapter.finishPasskeyRegistration},
@@ -640,6 +695,18 @@ func (UnimplementedAuthServiceHandler) ListSessions(context.Context, *v1.ListSes
 
 func (UnimplementedAuthServiceHandler) RevokeSession(context.Context, *v1.RevokeSessionRequest) (*v1.RevokeSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.RevokeSession is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) ListApps(context.Context, *v1.ListAppsRequest) (*v1.ListAppsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.ListApps is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) RevokeApp(context.Context, *v1.RevokeAppRequest) (*v1.RevokeAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.RevokeApp is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) ListSignInAddresses(context.Context, *v1.ListSignInAddressesRequest) (*v1.ListSignInAddressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.ListSignInAddresses is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) ListPasskeys(context.Context, *v1.ListPasskeysRequest) (*v1.ListPasskeysResponse, error) {
@@ -825,6 +892,30 @@ func (c *authServiceClient) ListSessions(ctx context.Context, req *v1.ListSessio
 func (c *authServiceClient) RevokeSession(ctx context.Context, req *v1.RevokeSessionRequest) (*v1.RevokeSessionResponse, error) {
 	var res v1.RevokeSessionResponse
 	if err := c.client.CallUnary(ctx, authServiceRevokeSessionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ListApps(ctx context.Context, req *v1.ListAppsRequest) (*v1.ListAppsResponse, error) {
+	var res v1.ListAppsResponse
+	if err := c.client.CallUnary(ctx, authServiceListAppsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) RevokeApp(ctx context.Context, req *v1.RevokeAppRequest) (*v1.RevokeAppResponse, error) {
+	var res v1.RevokeAppResponse
+	if err := c.client.CallUnary(ctx, authServiceRevokeAppSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) ListSignInAddresses(ctx context.Context, req *v1.ListSignInAddressesRequest) (*v1.ListSignInAddressesResponse, error) {
+	var res v1.ListSignInAddressesResponse
+	if err := c.client.CallUnary(ctx, authServiceListSignInAddressesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1114,6 +1205,42 @@ func (h authServiceHandler) revokeSession(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.RevokeSession(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) listApps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAppsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListApps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) revokeApp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RevokeAppRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RevokeApp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) listSignInAddresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSignInAddressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSignInAddresses(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2009,6 +2136,27 @@ var (
 			Procedure:  AdminServiceCleanUpServerProcedure,
 		}
 	})
+	adminServiceGetGeoIpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AdminService").Methods().ByName("GetGeoIp"),
+			Procedure:  AdminServiceGetGeoIpProcedure,
+		}
+	})
+	adminServiceSetGeoIpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AdminService").Methods().ByName("SetGeoIp"),
+			Procedure:  AdminServiceSetGeoIpProcedure,
+		}
+	})
+	adminServiceLookupGeoIpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AdminService").Methods().ByName("LookupGeoIp"),
+			Procedure:  AdminServiceLookupGeoIpProcedure,
+		}
+	})
 )
 
 // AdminServiceClient is a client for the inaba.v1.AdminService service.
@@ -2022,7 +2170,7 @@ type AdminServiceClient interface {
 	SetAccess(context.Context, *v1.SetAccessRequest) (*v1.User, error)
 	// Removes an account, its sign-ins and its API tokens.
 	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
-	// Lists every account's API tokens.
+	// Lists every account's API tokens, then its apps' sign-ins (which ListTokens leaves to ListApps).
 	ListUserTokens(context.Context, *v1.ListUserTokensRequest) (*v1.ListUserTokensResponse, error)
 	CreateUserToken(context.Context, *v1.CreateUserTokenRequest) (*v1.CreateTokenResponse, error)
 	RevokeUserToken(context.Context, *v1.RevokeTokenRequest) (*v1.RevokeTokenResponse, error)
@@ -2036,6 +2184,14 @@ type AdminServiceClient interface {
 	// that have expired. Each host has its own, at /v1/hosts/{host_id}/housekeeping.
 	GetServerHousekeeping(context.Context, *v1.GetServerHousekeepingRequest) (*v1.ServerHousekeeping, error)
 	CleanUpServer(context.Context, *v1.CleanUpServerRequest) (*v1.ServerHousekeeping, error)
+	// GeoIP: naming where sign-ins were used from, off until an administrator turns it on. Lookups
+	// are made on the server, against a database file on its disk; no address leaves it. A database
+	// of one's own is uploaded with PUT /v1/geoip/database, the MMDB file as the body.
+	GetGeoIp(context.Context, *v1.GetGeoIpRequest) (*v1.GeoIp, error)
+	// Saves the settings and applies them: turned on with DB-IP, the download starts at once.
+	SetGeoIp(context.Context, *v1.GeoIpSettings) (*v1.GeoIp, error)
+	// Where an address is, by the database in use: to try it.
+	LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error)
 }
 
 // NewAdminServiceClient constructs a client for the inaba.v1.AdminService service. Multiple service
@@ -2055,7 +2211,7 @@ type AdminServiceHandler interface {
 	SetAccess(context.Context, *v1.SetAccessRequest) (*v1.User, error)
 	// Removes an account, its sign-ins and its API tokens.
 	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
-	// Lists every account's API tokens.
+	// Lists every account's API tokens, then its apps' sign-ins (which ListTokens leaves to ListApps).
 	ListUserTokens(context.Context, *v1.ListUserTokensRequest) (*v1.ListUserTokensResponse, error)
 	CreateUserToken(context.Context, *v1.CreateUserTokenRequest) (*v1.CreateTokenResponse, error)
 	RevokeUserToken(context.Context, *v1.RevokeTokenRequest) (*v1.RevokeTokenResponse, error)
@@ -2069,6 +2225,14 @@ type AdminServiceHandler interface {
 	// that have expired. Each host has its own, at /v1/hosts/{host_id}/housekeeping.
 	GetServerHousekeeping(context.Context, *v1.GetServerHousekeepingRequest) (*v1.ServerHousekeeping, error)
 	CleanUpServer(context.Context, *v1.CleanUpServerRequest) (*v1.ServerHousekeeping, error)
+	// GeoIP: naming where sign-ins were used from, off until an administrator turns it on. Lookups
+	// are made on the server, against a database file on its disk; no address leaves it. A database
+	// of one's own is uploaded with PUT /v1/geoip/database, the MMDB file as the body.
+	GetGeoIp(context.Context, *v1.GetGeoIpRequest) (*v1.GeoIp, error)
+	// Saves the settings and applies them: turned on with DB-IP, the download starts at once.
+	SetGeoIp(context.Context, *v1.GeoIpSettings) (*v1.GeoIp, error)
+	// Where an address is, by the database in use: to try it.
+	LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error)
 }
 
 // RegisterAdminServiceHandler registers svc as the inaba.v1.AdminService implementation on server.
@@ -2088,6 +2252,9 @@ func RegisterAdminServiceHandler(server *connect.Server, svc AdminServiceHandler
 		connect.Method{Spec: adminServiceDisableUserTotpSpec(), Handler: adapter.disableUserTotp},
 		connect.Method{Spec: adminServiceGetServerHousekeepingSpec(), Handler: adapter.getServerHousekeeping},
 		connect.Method{Spec: adminServiceCleanUpServerSpec(), Handler: adapter.cleanUpServer},
+		connect.Method{Spec: adminServiceGetGeoIpSpec(), Handler: adapter.getGeoIp},
+		connect.Method{Spec: adminServiceSetGeoIpSpec(), Handler: adapter.setGeoIp},
+		connect.Method{Spec: adminServiceLookupGeoIpSpec(), Handler: adapter.lookupGeoIp},
 	)
 }
 
@@ -2144,6 +2311,18 @@ func (UnimplementedAdminServiceHandler) GetServerHousekeeping(context.Context, *
 
 func (UnimplementedAdminServiceHandler) CleanUpServer(context.Context, *v1.CleanUpServerRequest) (*v1.ServerHousekeeping, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.CleanUpServer is not implemented")
+}
+
+func (UnimplementedAdminServiceHandler) GetGeoIp(context.Context, *v1.GetGeoIpRequest) (*v1.GeoIp, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.GetGeoIp is not implemented")
+}
+
+func (UnimplementedAdminServiceHandler) SetGeoIp(context.Context, *v1.GeoIpSettings) (*v1.GeoIp, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.SetGeoIp is not implemented")
+}
+
+func (UnimplementedAdminServiceHandler) LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.LookupGeoIp is not implemented")
 }
 
 type adminServiceClient struct {
@@ -2249,6 +2428,30 @@ func (c *adminServiceClient) GetServerHousekeeping(ctx context.Context, req *v1.
 func (c *adminServiceClient) CleanUpServer(ctx context.Context, req *v1.CleanUpServerRequest) (*v1.ServerHousekeeping, error) {
 	var res v1.ServerHousekeeping
 	if err := c.client.CallUnary(ctx, adminServiceCleanUpServerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetGeoIp(ctx context.Context, req *v1.GetGeoIpRequest) (*v1.GeoIp, error) {
+	var res v1.GeoIp
+	if err := c.client.CallUnary(ctx, adminServiceGetGeoIpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) SetGeoIp(ctx context.Context, req *v1.GeoIpSettings) (*v1.GeoIp, error) {
+	var res v1.GeoIp
+	if err := c.client.CallUnary(ctx, adminServiceSetGeoIpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) LookupGeoIp(ctx context.Context, req *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error) {
+	var res v1.LookupGeoIpResponse
+	if err := c.client.CallUnary(ctx, adminServiceLookupGeoIpSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2406,6 +2609,42 @@ func (h adminServiceHandler) cleanUpServer(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.CleanUpServer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getGeoIp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetGeoIpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetGeoIp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) setGeoIp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GeoIpSettings
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetGeoIp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) lookupGeoIp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookupGeoIpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookupGeoIp(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -193,6 +193,13 @@ var ErrPrivate = errors.New("the address is inside the server's network")
 // Ranges no public receiver lives in, beyond what netip names: CGNAT, "this network", and the benchmarking block.
 var blockedNets = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("198.18.0.0/15")}
 
+// Internal reports whether ip is inside a network rather than on the internet: loopback, private,
+// link-local, shared (CGNAT), unspecified or multicast.
+func Internal(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified() || slices.ContainsFunc(blockedNets, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
 // NewChannels makes the deliverer. allowPrivate lets channels reach the server's own
 // network, for an operator whose receivers live there.
 func NewChannels(allowPrivate bool) *Channels {
@@ -215,7 +222,7 @@ func outbound(allowPrivate bool) *http.Client {
 			if err != nil {
 				return err
 			}
-			if ip := ap.Addr().Unmap(); ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsMulticast() || ip.IsUnspecified() || slices.ContainsFunc(blockedNets, func(p netip.Prefix) bool { return p.Contains(ip) }) {
+			if Internal(ap.Addr()) {
 				return ErrPrivate
 			}
 			return nil

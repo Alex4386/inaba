@@ -187,7 +187,7 @@ func (f *oidcFlow) callback(s *Server, w http.ResponseWriter, r *http.Request) {
 	}
 	var cookie *http.Cookie
 	if err == nil {
-		cookie, err = s.startSession(u, r.UserAgent())
+		cookie, err = s.startSession(r.Context(), u, r.UserAgent())
 	}
 	if err != nil {
 		slog.Error("OIDC sign-in could not be saved", "subject", subject, "error", err)

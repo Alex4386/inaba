@@ -43,6 +43,7 @@ struct SettingsView: View {
                         .buttonStyle(.plain)
                     }
                     NavigationLink { SessionsView() } label: { Label("Signed-In Browsers", systemImage: "macbook.and.iphone") }
+                    NavigationLink { AppsView() } label: { Label("Signed-In Apps", systemImage: "apps.iphone") }
                     NavigationLink { TokensView() } label: { Label("API Tokens", systemImage: "key.horizontal") }
                 } header: {
                     Text("Security")
@@ -132,6 +133,7 @@ private struct AdministrationView: View {
             NavigationLink { AccountsView(onOpenHost: onOpenHost) } label: { Label("Accounts", systemImage: "person.2") }
             NavigationLink { AdminHostsView(onOpenHost: onOpenHost) } label: { Label("Hosts", systemImage: "server.rack") }
             NavigationLink { HousekeepingView() } label: { Label("Housekeeping", systemImage: "trash.slash") }
+            NavigationLink { GeoIpView() } label: { Label("GeoIP", systemImage: "mappin.and.ellipse") }
         }
         .navigationTitle("Administration")
     }

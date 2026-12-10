@@ -34,7 +34,7 @@ struct TokensView: View {
                     }
                 }
             } footer: {
-                Text("Scripts send a token as an Authorization: Bearer header to act as you.")
+                Text("Scripts send a token as an Authorization: Bearer header to act as you. Apps you signed in are under Signed-In Apps.")
             }
         }
         .overlay {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -179,5 +180,155 @@ func TestTransactionsWaitForOtherWrites(t *testing.T) {
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Apps' sign-ins made before KindApp were API tokens that expire; opening the store makes them
+// apps', and leaves tokens made in settings, which never expire, as they are.
+func TestOldAppSignInsBecomeApps(t *testing.T) {
+	path := filepath.Join(testdir.New(t), "s.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := s.AddLocalUser("ann", "pw", false, nil)
+	app, _, _ := s.NewToken(KindAPI, u.ID, "Inaba Yoke on iPhone", time.Hour)
+	script, _, _ := s.NewToken(KindAPI, u.ID, "ci", 0)
+	session, _, _ := s.NewToken(KindSession, u.ID, "", time.Hour)
+	_ = s.Close()
+	if s, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for id, want := range map[string]string{app.ID: KindApp, script.ID: KindAPI, session.ID: KindSession} {
+		if got, err := s.Token(id); err != nil || got.Kind != want {
+			t.Errorf("token %s: %v %v, want %s", id, got, err, want)
+		}
+	}
+}
+
+func TestATokenRemembersWhereItWasUsed(t *testing.T) {
+	s, err := Open(filepath.Join(testdir.New(t), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	tok, _, err := s.NewSignIn(KindApp, "u", "Inaba Yoke on Pixel", "198.51.100.1", "", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-time.Minute).Truncate(time.Second)
+	if err := s.UsedToken(tok.ID, "203.0.113.7", "", at); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Token(tok.ID)
+	if err != nil || got.CreatedIP != "198.51.100.1" || got.LastIP != "203.0.113.7" || got.LastUsedAt == nil || !got.LastUsedAt.Equal(at) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if ips, err := s.TokenIPs(tok.ID); err != nil || len(ips) != 2 {
+		t.Fatalf("history, the address it was made from first: %+v %v", ips, err)
+	}
+}
+
+// A token's addresses are kept once each, with when first and last seen, the latest maxTokenIPs.
+func TestATokenKeepsItsLatestAddresses(t *testing.T) {
+	s, err := Open(filepath.Join(testdir.New(t), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	tok, _, _ := s.NewSignIn(KindSession, "u", "", "", "Mozilla/5.0", time.Hour)
+	start := time.Now().Add(-time.Hour).Truncate(time.Second)
+	for i := range maxTokenIPs + 5 {
+		if err := s.UsedToken(tok.ID, fmt.Sprintf("203.0.113.%d", i), "", start.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The first again: seen last now, first seen as before, and so among the latest.
+	if err := s.UsedToken(tok.ID, "203.0.113.5", "", start.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	ips, err := s.TokenIPs(tok.ID)
+	if err != nil || len(ips) != maxTokenIPs {
+		t.Fatalf("kept %d, %v", len(ips), err)
+	}
+	if ips[0].IP != "203.0.113.5" || !ips[0].FirstSeen.Equal(start.Add(5*time.Second)) || !ips[0].LastSeen.Equal(start.Add(time.Minute)) {
+		t.Fatalf("latest: %+v", ips[0])
+	}
+	if last := ips[len(ips)-1]; last.IP != "203.0.113.6" {
+		t.Fatalf("the oldest kept is %+v, not the first after the five dropped", last)
+	}
+	if got, _ := s.Token(tok.ID); got.Agent != "Mozilla/5.0" {
+		t.Fatalf("a use that names no agent dropped it: %q", got.Agent)
+	}
+}
+
+// A token's addresses go with it, however it goes: revoked, expired and swept, or its account removed.
+func TestATokensAddressesGoWithIt(t *testing.T) {
+	s, err := Open(filepath.Join(testdir.New(t), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	u, _ := s.AddLocalUser("ann", "pw", false, nil)
+	other, _ := s.AddLocalUser("bob", "pw", false, nil)
+	revoked, _, _ := s.NewSignIn(KindApp, u.ID, "phone", "", "", time.Hour)
+	expired, _, _ := s.NewSignIn(KindSession, u.ID, "", "", "", time.Hour)
+	removed, _, _ := s.NewSignIn(KindSession, other.ID, "", "", "", time.Hour)
+	for _, tok := range []*Token{revoked, expired, removed} {
+		if err := s.UsedToken(tok.ID, "203.0.113.1", "", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteToken(revoked.ID, u.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ExtendToken(expired.ID, -time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteExpiredTokens(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteUser(other.ID); err != nil {
+		t.Fatal(err)
+	}
+	// A call let in before its token was revoked records nothing after.
+	if err := s.UsedToken(revoked.ID, "203.0.113.2", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var left int64
+	if err := s.db.Model(&TokenIP{}).Count(&left).Error; err != nil || left != 0 {
+		t.Fatalf("%d addresses left, %v", left, err)
+	}
+}
+
+func TestSettingsAreKept(t *testing.T) {
+	path := filepath.Join(testdir.New(t), "s.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type geo struct {
+		Enabled bool
+		Path    string
+	}
+	got := geo{Path: "unchanged"}
+	if err := s.Setting("geoip", &got); err != nil || got.Path != "unchanged" {
+		t.Fatalf("an unset setting: %+v %v", got, err)
+	}
+	if err := s.SetSetting("geoip", geo{Enabled: true, Path: "/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting("geoip", geo{Enabled: true, Path: "/b"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+	if s, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	got = geo{}
+	if err := s.Setting("geoip", &got); err != nil || got != (geo{Enabled: true, Path: "/b"}) {
+		t.Fatalf("got %+v %v", got, err)
 	}
 }

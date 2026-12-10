@@ -36,8 +36,9 @@ service AuthService {
   }
   // Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
   // base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
-  // and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
-  // API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+  // and CreateAppCode sent the browser back to the app with a code. The code and the verifier make a
+  // token for the device, used as an API token is but listed by ListApps; a code is good once, for two
+  // minutes. Needs no sign-in.
   rpc ExchangeAppCode(ExchangeAppCodeRequest) returns (CreateTokenResponse) {
     option (google.api.http) = {
       post: "/v1/auth/app-code"
@@ -46,7 +47,7 @@ service AuthService {
   }
   // An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
   // signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
-  // at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+  // at the verification address (ApproveAppLogin), and the app's polling picks up its token, as ExchangeAppCode's.
   // Needs no sign-in.
   rpc StartAppLogin(StartAppLoginRequest) returns (StartHostLoginResponse) {
     option (google.api.http) = {
@@ -84,6 +85,7 @@ service AuthService {
       body: "*"
     };
   }
+  // The account's API tokens; apps' sign-ins are listed by ListApps.
   rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {
     option (google.api.http) = {get: "/v1/tokens"};
   }
@@ -130,6 +132,22 @@ service AuthService {
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
     option (google.api.http) = {delete: "/v1/me/sessions/{id}"};
   }
+  // The account's sign-ins in apps (Inaba Yoke, and any app that signed in through the server's
+  // app sign-in), apart from its API tokens, to end any of them.
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {
+    option (google.api.http) = {get: "/v1/me/apps"};
+  }
+  rpc RevokeApp(RevokeAppRequest) returns (RevokeAppResponse) {
+    option (google.api.http) = {delete: "/v1/me/apps/{id}"};
+  }
+  // The addresses one of the account's browser or app sign-ins has been used from, the latest
+  // first: the latest 50, each with when it was first and last seen.
+  rpc ListSignInAddresses(ListSignInAddressesRequest) returns (ListSignInAddressesResponse) {
+    option (google.api.http) = {
+      get: "/v1/me/sessions/{id}/addresses"
+      additional_bindings {get: "/v1/me/apps/{id}/addresses"}
+    };
+  }
   // Passkeys sign in without a password. Registering one is begin then finish.
   rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse) {
     option (google.api.http) = {get: "/v1/me/passkeys"};
@@ -175,7 +193,7 @@ message UpdateProfileRequest {
 
 message ChangePasswordRequest {
   string current_password = 1;
-  // At least 8 characters. Every other sign-in of the account ends with the change.
+  // At least 8 characters. Every other browser sign-in of the account ends with the change.
   string new_password = 2;
 }
 message ChangePasswordResponse {}
@@ -203,15 +221,104 @@ message LoginSession {
   google.protobuf.Timestamp expires_at = 4;
   // The sign-in this request came with.
   bool current = 5;
+  // When and from which address it was last used, and the address it was made from; unset or
+  // empty for a sign-in from before the server kept them. Use is recorded at most every few minutes.
+  google.protobuf.Timestamp last_used_at = 6;
+  string last_ip = 7;
+  string created_ip = 8;
+  // Where last_ip is, such as "Seoul, South Korea", in the language the request asked for
+  // (Accept-Language) when the database has it: filled when the server's administrators turned
+  // GeoIP on, empty when it is off or does not know the address.
+  string location = 9;
+  // What the browser is, as a person reads it, from its User-Agent: the browser, its system,
+  // and the kind of device when it is not a computer, such as "Chrome · macOS" or
+  // "Safari · iOS · iPhone". Empty when the server could not tell.
+  string device = 10;
+  // The system and its version, such as "macOS 10.15.7" or "Android 15".
+  string os = 11;
+  // An app's version; empty for a browser.
+  string app_version = 12;
+  // The device's own model identifier; empty for a browser.
+  string model = 13;
+  // last_ip is inside a network rather than on the internet (private, loopback, link-local,
+  // CGNAT): clients say so in place of a location. Set only while GeoIP is on.
+  bool local_network = 14;
 }
 message ListSessionsRequest {}
 message ListSessionsResponse {
   repeated LoginSession sessions = 1;
+  // Whom to credit for the locations, shown under the list; unset when there are none to credit.
+  LocationCredit location_credit = 2;
+}
+
+// Whom a list's locations came from, as the database's licence asks to be shown with them, such
+// as DB-IP's "IP Geolocation by DB-IP" linking to https://db-ip.com.
+message LocationCredit {
+  string text = 1;
+  string url = 2;
+}
+
+message ListSignInAddressesRequest {
+  // The browser's sign-in (LoginSession.id) or the app's (SignedInApp.id).
+  string id = 1;
+}
+message ListSignInAddressesResponse {
+  repeated SignInAddress addresses = 1;
+  LocationCredit location_credit = 2;
+}
+// An address a sign-in was used from. Recorded when an authenticated request comes from a new
+// address at once, and the same address's last_seen at most every few minutes.
+message SignInAddress {
+  string ip = 1;
+  google.protobuf.Timestamp first_seen = 2;
+  google.protobuf.Timestamp last_seen = 3;
+  // As LoginSession's.
+  string location = 4;
+  bool local_network = 5;
 }
 message RevokeSessionRequest {
   string id = 1;
 }
 message RevokeSessionResponse {}
+
+// An app's sign-in, as LoginSession is a browser's.
+message SignedInApp {
+  string id = 1;
+  // What the app called itself as it signed in, such as "Inaba Yoke on Pixel 9".
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // As LoginSession's.
+  google.protobuf.Timestamp last_used_at = 5;
+  string last_ip = 6;
+  string created_ip = 7;
+  string location = 8;
+  // The sign-in this request came with: the app asking.
+  bool current = 9;
+  // The device it is on, from the User-Agent the app sends ("InabaYoke/1.4 (iPhone17,1; iOS 18.2)",
+  // "InabaYoke/1.4 (Google; Pixel 9; Android 15; API 35)"), as a person reads it: an Apple model
+  // identifier by its name ("iPhone 16 Pro"; one the server does not know as it is), others as
+  // "Manufacturer Model". Empty for an app that does not say.
+  string device = 10;
+  // The system and its version, such as "iOS 18.2" or "Android 15 (API 35)".
+  string os = 11;
+  // The app's version, such as "1.4.0".
+  string app_version = 12;
+  // The model identifier as the app sent it, such as "iPhone17,1" or "Pixel 9".
+  string model = 13;
+  // As LoginSession's.
+  bool local_network = 14;
+}
+message ListAppsRequest {}
+message ListAppsResponse {
+  repeated SignedInApp apps = 1;
+  // As ListSessionsResponse's.
+  LocationCredit location_credit = 2;
+}
+message RevokeAppRequest {
+  string id = 1;
+}
+message RevokeAppResponse {}
 
 message Passkey {
   string id = 1;
@@ -338,7 +445,7 @@ message StartAppLoginRequest {
 message PollAppLoginResponse {
   // Still waiting for the person. A denied or expired sign-in is an error instead.
   bool pending = 1;
-  // The app's API token, once approved: handed over once. Send as "Authorization: Bearer <secret>".
+  // The app's sign-in token, once approved: handed over once. Send as "Authorization: Bearer <secret>".
   Token token = 2;
   string secret = 3;
 }
@@ -742,7 +849,7 @@ service AdminService {
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {
     option (google.api.http) = {delete: "/v1/users/{user}"};
   }
-  // Lists every account's API tokens.
+  // Lists every account's API tokens, then its apps' sign-ins (which ListTokens leaves to ListApps).
   rpc ListUserTokens(ListUserTokensRequest) returns (ListUserTokensResponse) {
     option (google.api.http) = {get: "/v1/users/-/tokens"};
   }
@@ -784,6 +891,78 @@ service AdminService {
       body: "*"
     };
   }
+  // GeoIP: naming where sign-ins were used from, off until an administrator turns it on. Lookups
+  // are made on the server, against a database file on its disk; no address leaves it. A database
+  // of one's own is uploaded with PUT /v1/geoip/database, the MMDB file as the body.
+  rpc GetGeoIp(GetGeoIpRequest) returns (GeoIp) {
+    option (google.api.http) = {get: "/v1/geoip"};
+  }
+  // Saves the settings and applies them: turned on with DB-IP, the download starts at once.
+  rpc SetGeoIp(GeoIpSettings) returns (GeoIp) {
+    option (google.api.http) = {
+      put: "/v1/geoip"
+      body: "*"
+    };
+  }
+  // Where an address is, by the database in use: to try it.
+  rpc LookupGeoIp(LookupGeoIpRequest) returns (LookupGeoIpResponse) {
+    option (google.api.http) = {get: "/v1/geoip/locations/{ip}"};
+  }
+}
+
+message GetGeoIpRequest {}
+enum GeoIpSource {
+  GEO_IP_SOURCE_UNSPECIFIED = 0;
+  // DB-IP's free "IP to City Lite" database (CC BY 4.0), downloaded by the server each month.
+  GEO_IP_SOURCE_DB_IP_LITE = 1;
+  // An MMDB file an administrator uploaded.
+  GEO_IP_SOURCE_UPLOADED = 2;
+  // An MMDB file on the server's disk, at GeoIpSettings.path, which something else keeps fresh.
+  GEO_IP_SOURCE_FILE = 3;
+  // MaxMind's GeoLite2 or GeoIP2 database, downloaded by the server with the account the server's
+  // configuration file names (geoip.maxmind), checked each day. Chosen only when that is set:
+  // GeoIpStatus.maxmind_edition.
+  GEO_IP_SOURCE_MAXMIND = 4;
+}
+message GeoIpSettings {
+  // Off (the default): nothing is downloaded or looked up, and locations stay empty.
+  bool enabled = 1;
+  GeoIpSource source = 2;
+  // The file, for GEO_IP_SOURCE_FILE: an absolute path on the server.
+  string path = 3;
+}
+message GeoIp {
+  GeoIpSettings settings = 1;
+  GeoIpStatus status = 2;
+}
+message GeoIpStatus {
+  // A database is open and lookups are made.
+  bool loaded = 1;
+  // What the database says it is, such as "DBIP-City-Lite" or "GeoLite2-City", and when it was built.
+  string database_type = 2;
+  google.protobuf.Timestamp built_at = 3;
+  // The file's size, and when it was last written (downloaded or uploaded).
+  uint64 file_bytes = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  // Why the last download or opening failed; empty when it did not.
+  string last_error = 6;
+  // A download is under way.
+  bool updating = 7;
+  // Whom to credit wherever a location from this database is shown; unset when none is asked.
+  LocationCredit credit = 8;
+  // Whether an uploaded database is on the server, for GEO_IP_SOURCE_UPLOADED.
+  bool has_upload = 9;
+  // The MaxMind database the server's configuration sets up for GEO_IP_SOURCE_MAXMIND, such as
+  // "GeoLite2-City"; empty when it sets up none, and MaxMind cannot be chosen.
+  string maxmind_edition = 10;
+}
+message LookupGeoIpRequest {
+  string ip = 1;
+}
+message LookupGeoIpResponse {
+  // As LoginSession's.
+  string location = 1;
+  bool local_network = 2;
 }
 
 message GetServerHousekeepingRequest {}

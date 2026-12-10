@@ -141,12 +141,12 @@ func envKey(name string, sections []string) (string, bool) {
 	return key, false
 }
 
-// unsetSecrets removes INABA_ variables whose names say they hold a secret or token.
+// unsetSecrets removes INABA_ variables whose names say they hold a secret, token or licence key.
 func unsetSecrets() {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		lower := strings.ToLower(name)
-		if strings.HasPrefix(name, EnvPrefix) && (strings.Contains(lower, "secret") || strings.Contains(lower, "token")) {
+		if strings.HasPrefix(name, EnvPrefix) && (strings.Contains(lower, "secret") || strings.Contains(lower, "token") || strings.Contains(lower, "license_key")) {
 			os.Unsetenv(name)
 		}
 	}

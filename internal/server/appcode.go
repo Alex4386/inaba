@@ -17,7 +17,7 @@ import (
 // An app's sign-in, as RFC 8252 has a native app sign in: the app opens the web UI at
 // /ui/?app=CHALLENGE in the system's browser, the person signs in there any way the server offers
 // (password, passkey, single sign-on), CreateAppCode sends the browser back to the app with a code,
-// and the code with the verifier behind CHALLENGE makes it an API token. One that catches the code
+// and the code with the verifier behind CHALLENGE makes it the app's token (store.KindApp). One that catches the code
 // on its way to the app has no verifier, so it gets nothing.
 
 // appCallback is where an app's sign-in ends: fixed, so a challenge cannot send a code anywhere else.
@@ -67,7 +67,7 @@ func (s *Server) CreateAppCode(ctx context.Context, req *inabav1.CreateAppCodeRe
 	return &inabav1.CreateAppCodeResponse{CallbackUrl: appCallback + "?code=" + url.QueryEscape(code)}, nil
 }
 
-func (s *Server) ExchangeAppCode(_ context.Context, req *inabav1.ExchangeAppCodeRequest) (*inabav1.CreateTokenResponse, error) {
+func (s *Server) ExchangeAppCode(ctx context.Context, req *inabav1.ExchangeAppCodeRequest) (*inabav1.CreateTokenResponse, error) {
 	s.mu.Lock()
 	c := s.appCodes[req.Code]
 	// Good once, right or wrong: a wrong verifier does not get to try again.
@@ -83,7 +83,7 @@ func (s *Server) ExchangeAppCode(_ context.Context, req *inabav1.ExchangeAppCode
 		name = "app"
 	}
 	// As long as a web sign-in lasts: the person signs in again after it, as in the browser.
-	t, secret, err := s.store.NewToken(store.KindAPI, c.user, name, sessionTTL)
+	t, secret, err := s.store.NewSignIn(store.KindApp, c.user, name, callerAddress(ctx), callerAgent(ctx), sessionTTL)
 	if err != nil {
 		return nil, internal("could not save the token", err)
 	}

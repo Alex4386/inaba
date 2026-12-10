@@ -10,7 +10,7 @@ Nothing. No analytics, no ads, no tracking, no account with us. The one thing th
 
 Only to the inaba server whose address you type in, and only what it takes to use it: your sign-in, and the requests that show and drive your hosts and threads, including what you write to your agents and what they answer.
 
-That server is run by you or your company, on your own machines. Inaba Yoke's developer doesn't run it and can't see what's on it. What it keeps, and for how long, is up to whoever runs it, so ask them for their policy.
+That server is run by you or your company, on your own machines. Inaba Yoke's developer doesn't run it and can't see what's on it. It notes the addresses your device signed in and was used from (the latest 50), and when, and the device it is on (its model, such as iPhone17,1, its system and version, and Inaba Yoke's version, which the app sends with each request), so you can see them under Signed-In Apps. If whoever runs it turns GeoIP on, the server also looks up roughly where each address is (a city and country), in a database file on the server itself; your address isn't sent anywhere to do it. What it keeps, and for how long, is up to whoever runs it, so ask them for their policy.
 
 ## Notifications
 
@@ -25,8 +25,8 @@ Turning notifications off, or signing out, stops them. On Apple Watch, turn them
 
 ## What Inaba Yoke keeps on your phone
 
-- The address of the server you last signed in to, and the id of the API token Inaba Yoke made, in the app's own settings.
-- That API token, in the iOS Keychain, readable only by Inaba Yoke on that device. Your password is never kept.
+- The address of the server you last signed in to, and the id of the sign-in token Inaba Yoke was given, in the app's own settings.
+- That token, in the iOS Keychain, readable only by Inaba Yoke on that device. Your password is never kept.
 - The notification key, in the Keychain too, shared only with Inaba Yoke's own notification extension and Live Activity so they can open what arrives.
 
 On Apple Watch, Inaba Yoke keeps the same: the server's address, the token your phone hands it, and the watch's own notification key, shared only with its notification extension.

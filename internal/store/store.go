@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/Alex4386/inaba/internal/db"
 	"github.com/Alex4386/inaba/internal/rpc"
@@ -131,6 +132,9 @@ func (u *User) Can(permission string) bool {
 const (
 	KindSession = "session"
 	KindAPI     = "api"
+	// KindApp is an app's sign-in (Inaba Yoke, by ExchangeAppCode or ApproveAppLogin): used as a
+	// KindAPI token is, but it expires as a browser's sign-in does, and is listed apart.
+	KindApp = "app"
 	// KindHost is a host's long-lived secret: its refresh token, or for a host set up
 	// with `inaba-server host add`, what it connects with directly.
 	KindHost = "host"
@@ -159,7 +163,27 @@ type Token struct {
 	CreatedAt time.Time
 	// ExpiresAt is nil for a token that does not expire.
 	ExpiresAt *time.Time
+	// CreatedIP is the address a person's token was made from; LastUsedAt and LastIP when and from
+	// where it was last used, recorded at most every few minutes. Empty for tokens from before.
+	CreatedIP  string `gorm:"default:''"`
+	LastUsedAt *time.Time
+	LastIP     string `gorm:"default:''"`
+	// Agent is the User-Agent it was made with or last used with: a browser's, or an app's naming the
+	// device it is on. Empty for tokens from before.
+	Agent string `gorm:"default:''"`
 }
+
+// TokenIP is an address a person's token was used from, and when first and last: the sign-in's
+// history of addresses, kept to the latest maxTokenIPs and gone with the token.
+type TokenIP struct {
+	TokenID   string `gorm:"primaryKey"`
+	IP        string `gorm:"primaryKey"`
+	FirstSeen time.Time
+	LastSeen  time.Time `gorm:"index"`
+}
+
+// maxTokenIPs is how many addresses a token's history keeps, the latest.
+const maxTokenIPs = 50
 
 type Host struct {
 	ID   string `gorm:"primaryKey"`
@@ -199,8 +223,13 @@ type Store struct {
 }
 
 func Open(path string) (*Store, error) {
-	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{})
+	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{}, &TokenIP{}, &Setting{})
 	if err != nil {
+		return nil, err
+	}
+	// Apps' sign-ins were API tokens before they had a kind of their own; theirs alone expire, as
+	// CreateToken's and an administrator's never do. Matches nothing once done.
+	if err := g.Model(&Token{}).Where("kind = ? AND expires_at IS NOT NULL", KindAPI).Update("kind", KindApp).Error; err != nil {
 		return nil, err
 	}
 	return &Store{db: g, path: path}, nil
@@ -409,7 +438,7 @@ func (s *Store) DeleteUser(ref string) error {
 		if res.RowsAffected == 0 {
 			return ErrNotFound
 		}
-		if err := tx.Where("kind NOT IN ? AND owner = ?", hostKinds, id).Delete(&Token{}).Error; err != nil {
+		if _, err := deleteTokens(tx, "kind NOT IN ? AND owner = ?", hostKinds, id); err != nil {
 			return err
 		}
 		// Their personal hosts go with them, secrets included, so none can connect again.
@@ -428,14 +457,26 @@ func hashSecret(secret string) string {
 // NewToken stores a token and returns it with its secret, which is not kept.
 // A zero ttl means it does not expire.
 func (s *Store) NewToken(kind, owner, name string, ttl time.Duration) (*Token, string, error) {
-	return newToken(s.db, kind, owner, name, ttl)
+	return newToken(s.db, kind, owner, name, "", "", ttl)
 }
 
-func newToken(tx *gorm.DB, kind, owner, name string, ttl time.Duration) (*Token, string, error) {
+// NewSignIn is NewToken for a person's sign-in, made from the address ip by agent (its User-Agent),
+// which begins its history of addresses.
+func (s *Store) NewSignIn(kind, owner, name, ip, agent string, ttl time.Duration) (t *Token, secret string, err error) {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		if t, secret, err = newToken(tx, kind, owner, name, ip, agent, ttl); err != nil || ip == "" {
+			return err
+		}
+		return tx.Create(&TokenIP{TokenID: t.ID, IP: ip, FirstSeen: t.CreatedAt, LastSeen: t.CreatedAt}).Error
+	})
+	return t, secret, err
+}
+
+func newToken(tx *gorm.DB, kind, owner, name, ip, agent string, ttl time.Duration) (*Token, string, error) {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
 	secret := "inaba_" + kind + "_" + hex.EncodeToString(b)
-	t := &Token{ID: newID(), Kind: kind, Hash: hashSecret(secret), Owner: owner, Name: name}
+	t := &Token{ID: newID(), Kind: kind, Hash: hashSecret(secret), Owner: owner, Name: name, CreatedIP: ip, Agent: agent}
 	if ttl > 0 {
 		expires := time.Now().Add(ttl)
 		t.ExpiresAt = &expires
@@ -466,7 +507,41 @@ func deleteTokens(tx *gorm.DB, query string, args ...any) ([]string, error) {
 	if err := tx.Where("token_id IN ?", ids).Delete(&PushDevice{}).Error; err != nil {
 		return nil, err
 	}
+	if err := tx.Where("token_id IN ?", ids).Delete(&TokenIP{}).Error; err != nil {
+		return nil, err
+	}
 	return ids, tx.Where("id IN ?", ids).Delete(&Token{}).Error
+}
+
+// UsedToken records that a token was used from ip, by agent when it says, at a time, and adds ip to
+// its history, which keeps the latest maxTokenIPs addresses.
+func (s *Store) UsedToken(id, ip, agent string, at time.Time) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		used := map[string]any{"last_used_at": at, "last_ip": ip}
+		if agent != "" {
+			used["agent"] = agent
+		}
+		res := tx.Model(&Token{}).Where("id = ?", id).Updates(used)
+		// A token revoked since the call was let in has no history left to add to.
+		if res.Error != nil || res.RowsAffected == 0 || ip == "" {
+			return res.Error
+		}
+		err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "token_id"}, {Name: "ip"}},
+			DoUpdates: clause.Set{{Column: clause.Column{Name: "last_seen"}, Value: gorm.Expr("MAX(last_seen, excluded.last_seen)")}},
+		}).Create(&TokenIP{TokenID: id, IP: ip, FirstSeen: at, LastSeen: at}).Error
+		if err != nil {
+			return err
+		}
+		latest := tx.Model(&TokenIP{}).Select("ip").Where("token_id = ?", id).Order("last_seen DESC").Limit(maxTokenIPs)
+		return tx.Where("token_id = ? AND ip NOT IN (?)", id, latest).Delete(&TokenIP{}).Error
+	})
+}
+
+// TokenIPs is a token's history of addresses, the latest first.
+func (s *Store) TokenIPs(id string) ([]TokenIP, error) {
+	var ips []TokenIP
+	return ips, s.db.Where("token_id = ?", id).Order("last_seen DESC").Find(&ips).Error
 }
 
 // ExtendToken moves a token's expiry to ttl from now and returns it.
@@ -503,7 +578,7 @@ func (s *Store) DeleteToken(id, owner string) error {
 // NewInvite makes an invite link into a host, by a user, that grants a role; see NewToken.
 func (s *Store) NewInvite(hostID, by, role, note string, ttl time.Duration) (t *Token, secret string, err error) {
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		if t, secret, err = newToken(tx, KindHostInvite, hostID, by, ttl); err != nil {
+		if t, secret, err = newToken(tx, KindHostInvite, hostID, by, "", "", ttl); err != nil {
 			return err
 		}
 		t.Role, t.Note = role, note
@@ -532,7 +607,7 @@ func (s *Store) AddHost(name, owner string) (*Host, string, error) {
 			return err
 		}
 		var err error
-		_, secret, err = newToken(tx, KindHost, h.ID, "", 0)
+		_, secret, err = newToken(tx, KindHost, h.ID, "", "", "", 0)
 		return err
 	})
 	return h, secret, err

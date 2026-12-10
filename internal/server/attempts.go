@@ -134,6 +134,14 @@ func callerIP(ctx context.Context) netip.Addr {
 	return addr
 }
 
+// callerAddress is callerIP as text, "" when there is none.
+func callerAddress(ctx context.Context) string {
+	if ip := callerIP(ctx); ip.IsValid() {
+		return ip.String()
+	}
+	return ""
+}
+
 func tooManyAttempts() error {
 	return connect.NewError(connect.CodeResourceExhausted, "too many attempts; wait a minute and try again")
 }

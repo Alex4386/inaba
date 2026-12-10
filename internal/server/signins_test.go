@@ -268,7 +268,8 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 	ends(t, signedIn, "signing out")
 	fh.told(t, "", signedOut.ID)
 
-	// A new password, set by the account or an administrator, ends its browser sign-ins.
+	// A new password, set by the account or an administrator, ends its browser sign-ins, and leaves
+	// its app sign-ins.
 	for _, c := range []struct {
 		what   string
 		change func() error
@@ -286,11 +287,21 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 		tok, session := newToken(store.KindSession, u.ID)
 		elsewhere := openStream(t, srv, hostID, session)
 		<-fh.calls
+		app, appSecret := newToken(store.KindApp, u.ID)
+		inApp := openStream(t, srv, hostID, appSecret)
+		<-fh.calls
 		if err := change(); err != nil {
 			t.Fatalf("%s: %v", what, err)
 		}
 		ends(t, elsewhere, what)
 		fh.told(t, "", tok.ID)
+		goesOn(t, inApp, what)
+		if err := s.store.DeleteToken(app.ID, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		s.endSignIns("", app.ID)
+		ends(t, inApp, "a revoked app")
+		fh.told(t, "", app.ID)
 	}
 	goesOn(t, other, "a new password")
 

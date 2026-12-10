@@ -181,6 +181,12 @@ func (a admin) ListUserTokens(ctx context.Context, _ *inabav1.ListUserTokensRequ
 	if err != nil {
 		return nil, internal("could not read the tokens", err)
 	}
+	// Apps' sign-ins too: this is where an administrator finds a lost phone's and revokes it.
+	apps, err := a.s.store.Tokens(store.KindApp, "")
+	if err != nil {
+		return nil, internal("could not read the tokens", err)
+	}
+	tokens = append(tokens, apps...)
 	res := &inabav1.ListUserTokensResponse{}
 	for i := range tokens {
 		entry := &inabav1.ListUserTokensResponse_Entry{Token: tokenMessage(&tokens[i])}

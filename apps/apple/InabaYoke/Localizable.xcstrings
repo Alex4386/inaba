@@ -2185,6 +2185,34 @@
         }
       }
     },
+    "Addresses" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位址"
+          }
+        }
+      }
+    },
     "After you sign in to %@, the browser goes to a page on 127.0.0.1 that does not load. Copy that page's whole address from the address bar and paste it here.": {
       "localizations": {
         "ja": {
@@ -3659,6 +3687,34 @@
         }
       }
     },
+    "An MMDB file’s absolute path on the server, kept up to date by something else, such as geoipupdate." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバー上の MMDB ファイルの絶対パスです。geoipupdate など別の仕組みで最新に保ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버에 있는 MMDB 파일의 절대 경로입니다. geoipupdate 같은 다른 도구로 최신 상태를 유지하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器上 MMDB 文件的绝对路径,由 geoipupdate 等其他工具保持更新。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器上 MMDB 檔案的絕對路徑,由 geoipupdate 等其他工具保持更新。"
+          }
+        }
+      }
+    },
     "An absolute path. Leave empty to find it from ANDROID_HOME or the usual places. Takes effect the next time the device tools start.": {
       "localizations": {
         "ja": {
@@ -4859,6 +4915,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "已登入的瀏覽器"
+          }
+        }
+      }
+    },
+    "Built" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빌드"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "构建于"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建置於"
           }
         }
       }
@@ -7803,6 +7887,62 @@
         }
       }
     },
+    "DB-IP Lite" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP Lite"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP Lite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP Lite"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP Lite"
+          }
+        }
+      }
+    },
+    "DB-IP’s free city database, downloaded by the server at once and then each month." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP の無料の都市データベースです。サーバーがすぐにダウンロードし、その後は毎月ダウンロードします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP의 무료 도시 데이터베이스로, 서버가 바로 내려받고 이후 매달 다시 내려받습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP 的免费城市数据库,由服务器立即下载,之后每月下载。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DB-IP 的免費城市資料庫,由伺服器立即下載,之後每月下載。"
+          }
+        }
+      }
+    },
     "Daily": {
       "localizations": {
         "ja": {
@@ -8391,6 +8531,34 @@
         }
       }
     },
+    "Device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裝置"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "ja": {
@@ -8723,6 +8891,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "下載 Inaba App"
+          }
+        }
+      }
+    },
+    "Downloading…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロード中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내려받는 중…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載…"
           }
         }
       }
@@ -10239,6 +10435,34 @@
         }
       }
     },
+    "File on the Server" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバー上のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서버의 파일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器上的文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器上的檔案"
+          }
+        }
+      }
+    },
     "Files": {
       "localizations": {
         "ja": {
@@ -10403,6 +10627,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "在對話中尋找"
+          }
+        }
+      }
+    },
+    "First seen %@ · last seen %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回 %1$@ · 最終 %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "처음 %1$@ · 마지막 %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次 %1$@ · 最近 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首次 %1$@ · 最近 %2$@"
           }
         }
       }
@@ -10715,6 +10967,34 @@
         }
       }
     },
+    "GeoIP" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoIP"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoIP"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoIP"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GeoIP"
+          }
+        }
+      }
+    },
     "Give Control Back": {
       "localizations": {
         "ja": {
@@ -10799,6 +11079,62 @@
         }
       }
     },
+    "IP Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP アドレス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 주소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 位址"
+          }
+        }
+      }
+    },
+    "Inaba Yoke and other apps are listed under Signed-In Apps, not here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke などのアプリは、ここではなく「サインイン中のアプリ」に表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 등 앱은 여기가 아닌 로그인된 앱에 표시됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 等应用列在“已登录的应用”中，而不是这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inaba Yoke 等 App 列在「已登入的 App」中，而不是這裡。"
+          }
+        }
+      }
+    },
     "Its browser stops, and its cookies, logins and storage are deleted. Projects that picked it go back to their own profile.": {
       "localizations": {
         "ja": {
@@ -10855,6 +11191,90 @@
         }
       }
     },
+    "Local network" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルネットワーク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 네트워크"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地网络"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "區域網路"
+          }
+        }
+      }
+    },
+    "Look Up" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "調べる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "조회"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查询"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查詢"
+          }
+        }
+      }
+    },
+    "Look Up Locations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置を調べる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위치 조회"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查询位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查詢位置"
+          }
+        }
+      }
+    },
     "New Profile": {
       "localizations": {
         "ja": {
@@ -10907,6 +11327,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增標籤頁"
+          }
+        }
+      }
+    },
+    "No app is signed in to this account.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントにサインインしているアプリはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 계정으로 로그인한 앱이 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有应用登录此账户。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有 App 登入此帳號。"
+          }
+        }
+      }
+    },
+    "No Apps": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリがありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 없음"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有应用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有 App"
+          }
+        }
+      }
+    },
+    "No database is open." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開いているデータベースはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "열린 데이터베이스가 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有打开的数据库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有開啟的資料庫。"
+          }
+        }
+      }
+    },
+    "No file is uploaded yet. Upload an MMDB file (GeoLite2 or GeoIP2 City or Country, DB-IP, IP2Location) in the web UI, under Administration › GeoIP." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだファイルがアップロードされていません。Web UI の管理 › GeoIP で MMDB ファイル(GeoLite2 または GeoIP2 City・Country、DB-IP、IP2Location)をアップロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 업로드한 파일이 없습니다. 웹 UI의 관리 › GeoIP에서 MMDB 파일(GeoLite2 또는 GeoIP2 City·Country, DB-IP, IP2Location)을 업로드하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未上传文件。请在网页界面的管理 › GeoIP 中上传 MMDB 文件(GeoLite2 或 GeoIP2 City、Country,DB-IP,IP2Location)。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未上傳檔案。請在網頁介面的管理 › GeoIP 中上傳 MMDB 檔案(GeoLite2 或 GeoIP2 City、Country,DB-IP,IP2Location)。"
+          }
+        }
+      }
+    },
+    "Not in the database" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データベースにありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터베이스에 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在数据库中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在資料庫中"
           }
         }
       }
@@ -11051,6 +11611,34 @@
         }
       }
     },
+    "Path" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "路徑"
+          }
+        }
+      }
+    },
     "Press Send to send the suggestion": {
       "localizations": {
         "ja": {
@@ -11191,6 +11779,34 @@
         }
       }
     },
+    "Scripts send a token as an Authorization: Bearer header to act as you. Apps you signed in are under Signed-In Apps.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリプトはトークンをAuthorization: Bearerヘッダで送ることで、あなたとして操作します。サインインしたアプリは「サインイン中のアプリ」にあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크립트는 토큰을 Authorization: Bearer 헤더로 보내 나 대신 동작합니다. 로그인한 앱은 로그인된 앱에서 관리합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脚本通过 Authorization: Bearer 请求头发送令牌，即可以你的身份操作。已登录的应用在“已登录的应用”中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "腳本以 Authorization: Bearer 標頭傳送權杖，以你的身分操作。已登入的 App 位於「已登入的 App」。"
+          }
+        }
+      }
+    },
     "Show Keyboard": {
       "localizations": {
         "ja": {
@@ -11215,6 +11831,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示鍵盤"
+          }
+        }
+      }
+    },
+    "Shows where sign-ins were used from, under each account’s sign-ins. Addresses are looked up on the server, in a database file kept there; none is sent anywhere." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各アカウントのサインイン一覧に、どこから使われたかを表示します。アドレスはサーバーにあるデータベースファイルで調べ、どこにも送りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "각 계정의 로그인 목록에 어디에서 사용되었는지 보여 줍니다. 주소는 서버에 있는 데이터베이스 파일에서 조회하며, 어디로도 보내지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在各账户的登录列表中显示使用地点。地址在服务器上用那里保存的数据库文件查询,不会发送到任何地方。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在各帳號的登入清單中顯示使用地點。位址在伺服器上以那裡保存的資料庫檔案查詢,不會傳送到任何地方。"
           }
         }
       }
@@ -11275,6 +11919,62 @@
         }
       }
     },
+    "Signed In" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインイン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入時間"
+          }
+        }
+      }
+    },
+    "Signed In From" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインイン元"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인한 주소"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入位址"
+          }
+        }
+      }
+    },
     "Signed in": {
       "localizations": {
         "ja": {
@@ -11327,6 +12027,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "已登出，請重新登入"
+          }
+        }
+      }
+    },
+    "The MMDB file uploaded in the web UI, under Administration › GeoIP." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web UI の管理 › GeoIP でアップロードした MMDB ファイルです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹 UI의 관리 › GeoIP에서 업로드한 MMDB 파일입니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在网页界面的管理 › GeoIP 中上传的 MMDB 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在網頁介面的管理 › GeoIP 中上傳的 MMDB 檔案。"
+          }
+        }
+      }
+    },
+    "The addresses this sign-in was used from, the latest first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサインインが使われたアドレスを、新しい順に表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 로그인이 사용된 주소를 최근 순으로 보여 줍니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此登录使用过的地址,最新的在前。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此登入使用過的位址,最新的在前。"
+          }
+        }
+      }
+    },
+    "This server lists signed-in apps under API Tokens. Update it to list them here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このサーバでは、サインイン中のアプリは「APIトークン」に表示されます。ここに表示するには、サーバをアップデートしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 서버는 로그인된 앱을 API 토큰에 표시합니다. 여기에 표시하려면 서버를 업데이트하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器将已登录的应用列在 API 令牌中。更新服务器后即可在此列出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此伺服器將已登入的 App 列在 API 權杖中。更新伺服器後即可在此列出。"
+          }
+        }
+      }
+    },
+    "Signed-In Apps": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインイン中のアプリ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인된 앱"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录的应用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登入的 App"
           }
         }
       }
@@ -11439,6 +12251,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "終端機 %lld"
+          }
+        }
+      }
+    },
+    "The app on that device will have to sign in again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのデバイスのアプリで、もう一度サインインが必要になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 기기의 앱에서 다시 로그인해야 합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该设备上的应用需要重新登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該裝置上的 App 需要重新登入。"
           }
         }
       }
@@ -13235,34 +14075,6 @@
         }
       }
     },
-    "Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba YokeはAPIトークンでサインインするため、ここではなく「APIトークン」に表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba Yoke는 API 토큰으로 로그인하므로 여기가 아닌 API 토큰에 표시됩니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba Yoke 使用 API 令牌登录，因此它列在 API 令牌中，而不是这里。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inaba Yoke 使用 API 權杖登入，因此它列在 API 權杖中，而不是這裡。"
-          }
-        }
-      }
-    },
     "Inaba Yoke signs in with this token. Revoking it signs this device out.": {
       "localizations": {
         "ja": {
@@ -13543,6 +14355,34 @@
         }
       }
     },
+    "Try an Address" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アドレスを試す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주소 조회해 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试查一个地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試查一個位址"
+          }
+        }
+      }
+    },
     "Typing into the page": {
       "localizations": {
         "ja": {
@@ -13595,6 +14435,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "保持不變"
+          }
+        }
+      }
+    },
+    "Updated" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "갱신"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新于"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新於"
+          }
+        }
+      }
+    },
+    "Uploaded File" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップロードしたファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업로드한 파일"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上传的文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上傳的檔案"
           }
         }
       }
@@ -23495,34 +24391,6 @@
         }
       }
     },
-    "Scripts send a token as an Authorization: Bearer header to act as you.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スクリプトはトークンをAuthorization: Bearerヘッダで送ることで、あなたとして操作します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스크립트는 토큰을 Authorization: Bearer 헤더로 보내 나 대신 동작합니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "脚本通过 Authorization: Bearer 请求头发送令牌，即可以你的身份操作。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "腳本以 Authorization: Bearer 標頭傳送權杖，以你的身分操作。"
-          }
-        }
-      }
-    },
     "Scripts using it will be refused.": {
       "localizations": {
         "ja": {
@@ -25399,30 +26267,30 @@
         }
       }
     },
-    "Signing out revokes this device's API token.": {
+    "Signing out ends this device's sign-in.": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サインアウトすると、このデバイスのAPIトークンは取り消されます。"
+            "value": "サインアウトすると、このデバイスのサインインは終了します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그아웃하면 이 기기의 API 토큰이 폐기됩니다."
+            "value": "로그아웃하면 이 기기의 로그인이 끝납니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出登录会撤销此设备的 API 令牌。"
+            "value": "退出登录会结束此设备的登录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "登出會撤銷此裝置的 API 權杖。"
+            "value": "登出會結束此裝置的登入。"
           }
         }
       }
@@ -31895,30 +32763,30 @@
         }
       }
     },
-    "Your server's sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.": {
+    "Your server's sign-in page opens. Inaba Yoke keeps a sign-in for this device, not your password; it is listed under Signed-In Apps, in this app's settings and in your profile in the web UI, where it can be signed out.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "서버의 로그인 페이지가 열립니다. Inaba Yoke는 비밀번호가 아니라 이 기기용 API 토큰을 보관합니다. 토큰은 웹 UI의 API 토큰에 표시되며, 거기서 폐기할 수 있습니다."
+            "value": "서버의 로그인 페이지가 열립니다. Inaba Yoke는 비밀번호가 아니라 이 기기의 로그인을 보관합니다. 이 앱의 설정과 웹 UI 프로필의 로그인된 앱에 표시되며, 거기서 로그아웃할 수 있습니다."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "サーバのサインインページが開きます。Inaba Yokeはパスワードではなく、このデバイス用のAPIトークンを保持します。トークンはWeb UIの「APIトークン」に表示され、そこで取り消せます。"
+            "value": "サーバのサインインページが開きます。Inaba Yokeはパスワードではなく、このデバイスのサインインを保持します。このアプリの設定とWeb UIのプロフィールの「サインイン中のアプリ」に表示され、そこでサインアウトできます。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将打开你服务器的登录页面。Inaba Yoke 保存的是此设备的 API 令牌，而不是你的密码；它列在网页界面的 API 令牌中，可在那里撤销。"
+            "value": "将打开你服务器的登录页面。Inaba Yoke 保存的是此设备的登录，而不是你的密码；它列在此应用设置和网页界面个人资料的“已登录的应用”中，可在那里退出登录。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將打開你伺服器的登入頁面。Inaba Yoke 保存的是此裝置的 API 權杖，而不是你的密碼；它列在網頁介面的 API 權杖中，可在那裡撤銷。"
+            "value": "將打開你伺服器的登入頁面。Inaba Yoke 保存的是此裝置的登入，而不是你的密碼；它列在此 App 設定和網頁介面個人檔案的「已登入的 App」中，可在那裡登出。"
           }
         }
       }
@@ -35503,6 +36371,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在放大檢視"
+          }
+        }
+      }
+    },
+    "MaxMind %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MaxMind %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MaxMind %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MaxMind %@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MaxMind %@"
+          }
+        }
+      }
+    },
+    "Downloaded with the MaxMind account in the server’s configuration file (geoip.maxmind), and checked for a new release each day.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーの設定ファイル(geoip.maxmind)の MaxMind アカウントでダウンロードし、新しいリリースを毎日確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버 설정 파일(geoip.maxmind)의 MaxMind 계정으로 내려받고, 새 릴리스를 매일 확인합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用服务器配置文件(geoip.maxmind)中的 MaxMind 账户下载,每天检查新版本。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用伺服器設定檔(geoip.maxmind)中的 MaxMind 帳戶下載,每天檢查新版本。"
           }
         }
       }

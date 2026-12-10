@@ -9,7 +9,8 @@ Each setting is read from, lowest first:
    3. your user config folder: `${XDG_CONFIG_HOME:-~/.config}/inaba/<name>` on Linux,
       `~/Library/Application Support/inaba/<name>` on macOS, `%AppData%\inaba\<name>` on Windows,
    4. the file named by `--config` or `INABA_CONFIG`, which must exist;
-3. for the server, the systemd credential `oidc_client_secret` (`LoadCredential=`),
+3. for the server, the systemd credentials `oidc_client_secret`, `push_apns_key`,
+   `push_fcm_credentials` and `geoip_maxmind_license_key` (`LoadCredential=`),
 4. `INABA_` environment variables,
 5. command-line flags you actually pass.
 
@@ -25,7 +26,7 @@ Environment names are the setting's key in capitals; `__` goes one level down, s
 underscore, `INABA_OIDC_CLIENT_SECRET`; when both forms are set, the `__` one wins. Lists
 take commas: `INABA_ICE_URLS=stun:a.example.com:3478,stun:b.example.com:3478`. Maps take one
 variable per entry, with the entry's name lowercased: `INABA_OIDC__EXTRA_PARAMS__HD=example.com`.
-Once read, variables whose names hold `SECRET` or `TOKEN` are removed from the process, so
+Once read, variables whose names hold `SECRET`, `TOKEN` or `LICENSE_KEY` are removed from the process, so
 agents and terminals the host starts never see them.
 
 | Server setting | Flag | Environment |
@@ -93,6 +94,53 @@ oidc:
   allowed_domains: [example.com]
 ```
 
+## GeoIP
+
+Signed-in browsers and apps show where they were used from when GeoIP is on. It is off by default:
+nothing is downloaded and nothing is looked up. Administrators turn it on in the web UI under
+Administration › GeoIP, which is kept in the server's database rather than in this file. Addresses
+are looked up on the server, in a database file on its disk; none is sent anywhere.
+
+- **DB-IP Lite** (the default source): the server downloads DB-IP's free "IP to City Lite" database
+  from `download.db-ip.com` at once and then each month, into `geoip/` beside `data`. It is
+  CC BY 4.0, so "IP Geolocation by DB-IP" is shown, linked, under every list with its locations.
+- **Uploaded file**: an MMDB file uploaded on that page (up to 1 GiB), or with
+  `curl -X PUT --data-binary @GeoLite2-City.mmdb -H "Authorization: Bearer $TOKEN" https://inaba.example.com/v1/geoip/database`.
+- **File on the server**: an absolute path to an MMDB file that something else keeps up to date,
+  such as MaxMind's `geoipupdate`; the server opens it again each day when it has changed.
+- **MaxMind**: offered only when this file sets up a MaxMind account (below). The server downloads
+  the edition with it and checks each day for a new release (MaxMind publishes twice a week),
+  fetching only when there is one. A failed download keeps the database in use and shows the error.
+
+The MaxMind account is set here, never in the web UI or the database:
+
+| Setting | Environment | |
+|---|---|---|
+| `geoip.maxmind.account_id` | `INABA_GEOIP__MAXMIND__ACCOUNT_ID` | your MaxMind account ID |
+| `geoip.maxmind.license_key` | `INABA_GEOIP__MAXMIND__LICENSE_KEY` | a licence key; a secret, also the systemd credential `geoip_maxmind_license_key` |
+| `geoip.maxmind.edition` | `INABA_GEOIP__MAXMIND__EDITION` | `GeoLite2-City` (default), `GeoLite2-Country`, `GeoIP2-City`, … |
+| `geoip.maxmind.url` | `INABA_GEOIP__MAXMIND__URL` | an https URL to download from instead, for a mirror |
+
+```yaml
+geoip:
+  maxmind:
+    account_id: "123456"
+    edition: GeoLite2-City
+```
+
+with `INABA_GEOIP__MAXMIND__LICENSE_KEY` in the environment. The key is sent only to MaxMind (not
+to the storage it redirects to), and the web UI shows the edition, never the key. The server must
+reach `download.maxmind.com` and MaxMind's storage,
+`mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com`. MaxMind's
+GeoLite licence asks that you credit MaxMind, use each new release promptly and delete an old one
+within 30 days: the server shows the credit under a GeoLite database's locations, replaces the file
+with each release, and deletes it when MaxMind is no longer the source.
+
+Any MMDB with city or country data works: MaxMind's GeoLite2 or GeoIP2 City or Country, DB-IP's,
+IP2Location's. A file is opened and checked before it replaces the one in use. Addresses inside a
+network (private, loopback, link-local, CGNAT) are shown as the local network and not looked up.
+Behind a reverse proxy, set `trusted_proxies` (below), or every address is the proxy's.
+
 ## Behind a reverse proxy
 
 Set `trusted_proxies` to the proxy's addresses (CIDRs or single IPs, such as
@@ -132,7 +180,7 @@ its other keys alone; it never rewrites `/etc/inaba` or `--config`, so providers
 there keep following those files. Deleting a provider that a lower file defines writes
 `removed: true` for that id to your user file, which hides it; adding it again replaces
 that entry. A settings file holding a
-secret (`oidc.client_secret`, `token`) must be readable by its owner only (`chmod 600`), or
+secret (`oidc.client_secret`, `token`, `geoip.maxmind.license_key`) must be readable by its owner only (`chmod 600`), or
 inaba refuses to start; on Windows this is not checked. Prefer the environment or a systemd credential for secrets: flags
 show up in `ps`.
 

@@ -113,6 +113,7 @@ func TestUnsetsSecrets(t *testing.T) {
 	t.Setenv("CREDENTIALS_DIRECTORY", "")
 	t.Setenv("INABA_OIDC__CLIENT_SECRET", "s")
 	t.Setenv("INABA_TOKEN", "t")
+	t.Setenv("INABA_GEOIP__MAXMIND__LICENSE_KEY", "k")
 	t.Setenv("INABA_LISTEN", ":9")
 	got, err := loadTest(t, Options{})
 	if err != nil || got.OIDC.Secret != "s" || got.Listen != ":9" {
@@ -124,7 +125,7 @@ func TestUnsetsSecrets(t *testing.T) {
 	if err != nil || got.OIDC.Secret != "s" {
 		t.Fatalf("%+v %v", got, err)
 	}
-	for _, name := range []string{"INABA_OIDC__CLIENT_SECRET", "INABA_OIDC_CLIENT_SECRET", "INABA_TOKEN"} {
+	for _, name := range []string{"INABA_OIDC__CLIENT_SECRET", "INABA_OIDC_CLIENT_SECRET", "INABA_TOKEN", "INABA_GEOIP__MAXMIND__LICENSE_KEY"} {
 		if _, ok := os.LookupEnv(name); ok {
 			t.Fatalf("%s still set", name)
 		}

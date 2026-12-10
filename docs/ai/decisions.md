@@ -156,6 +156,15 @@ is decided.
 
 ## Other
 
+- **GeoIP is off until an administrator turns it on** (Administration › GeoIP). Off, nothing is
+  downloaded and no address is looked up. On, addresses are looked up on the server, in a database
+  file on its disk (`internal/geoip`); no address is sent to any service. DB-IP's free database is
+  the default source (downloaded monthly, CC BY 4.0, so its credit is shown wherever its locations
+  are); an administrator may bring their own MMDB instead (uploaded, or a path on the server). MaxMind
+  is a source only when the server's configuration file (or environment) names an account: its
+  licence key is a secret kept out of the database and the API, so it is never set in the UI. A person's sign-ins
+  keep the addresses they were used from (the latest 50 each), gone with the sign-in.
+
 - **Versions mix.** Hosts and servers update separately. A change keeps working against older
   ones: a new call rather than a new meaning for an old one, and a fallback where an old peer
   cannot answer.

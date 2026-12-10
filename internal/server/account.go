@@ -2,12 +2,14 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"image/png"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,45 +155,128 @@ func (s *Server) DisableTotp(ctx context.Context, req *inabav1.DisableTotpReques
 	return userMessage(u), nil
 }
 
+// signIns are the caller's sign-ins of a kind that still work.
+func (s *Server) signIns(ctx context.Context, kind string) (*principal, []store.Token, error) {
+	p, err := signedIn(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	tokens, err := s.store.Tokens(kind, p.user.ID)
+	if err != nil {
+		return nil, nil, internal("could not read the sign-ins", err)
+	}
+	return p, slices.DeleteFunc(tokens, func(t store.Token) bool { return t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now()) }), nil
+}
+
+// usedAt is when a sign-in was last used, nil for never.
+func usedAt(t *store.Token) *timestamppb.Timestamp {
+	if t.LastUsedAt == nil {
+		return nil
+	}
+	return timestamppb.New(*t.LastUsedAt)
+}
+
+// place is where ip is, in the caller's language, or that it is inside a network.
+func (s *Server) place(ctx context.Context, ip string) (location string, local bool) {
+	if ip == "" {
+		return "", false
+	}
+	return s.locate(ip, languages(ctx))
+}
+
+func expiresAt(t *store.Token) *timestamppb.Timestamp {
+	if t.ExpiresAt == nil {
+		return nil
+	}
+	return timestamppb.New(*t.ExpiresAt)
+}
+
 func (s *Server) ListSessions(ctx context.Context, _ *inabav1.ListSessionsRequest) (*inabav1.ListSessionsResponse, error) {
+	p, tokens, err := s.signIns(ctx, store.KindSession)
+	if err != nil {
+		return nil, err
+	}
+	res := &inabav1.ListSessionsResponse{}
+	for i := range tokens {
+		t := &tokens[i]
+		d := describe(cmp.Or(t.Agent, t.Name))
+		m := &inabav1.LoginSession{
+			Id: t.ID, UserAgent: t.Name, CreatedAt: timestamppb.New(t.CreatedAt), ExpiresAt: expiresAt(t), Current: p.token != nil && p.token.ID == t.ID,
+			LastUsedAt: usedAt(t), LastIp: t.LastIP, CreatedIp: t.CreatedIP, Device: d.name, Os: d.os, AppVersion: d.appVersion, Model: d.model,
+		}
+		m.Location, m.LocalNetwork = s.place(ctx, t.LastIP)
+		res.Sessions = append(res.Sessions, m)
+	}
+	res.LocationCredit = s.geo.credit()
+	return res, nil
+}
+
+func (s *Server) ListApps(ctx context.Context, _ *inabav1.ListAppsRequest) (*inabav1.ListAppsResponse, error) {
+	p, tokens, err := s.signIns(ctx, store.KindApp)
+	if err != nil {
+		return nil, err
+	}
+	res := &inabav1.ListAppsResponse{}
+	for i := range tokens {
+		t := &tokens[i]
+		d := describe(t.Agent)
+		m := &inabav1.SignedInApp{
+			Id: t.ID, Name: t.Name, CreatedAt: timestamppb.New(t.CreatedAt), ExpiresAt: expiresAt(t), Current: p.token != nil && p.token.ID == t.ID,
+			LastUsedAt: usedAt(t), LastIp: t.LastIP, CreatedIp: t.CreatedIP, Device: d.name, Os: d.os, AppVersion: d.appVersion, Model: d.model,
+		}
+		m.Location, m.LocalNetwork = s.place(ctx, t.LastIP)
+		res.Apps = append(res.Apps, m)
+	}
+	res.LocationCredit = s.geo.credit()
+	return res, nil
+}
+
+func (s *Server) ListSignInAddresses(ctx context.Context, req *inabav1.ListSignInAddressesRequest) (*inabav1.ListSignInAddressesResponse, error) {
 	p, err := signedIn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tokens, err := s.store.Tokens(store.KindSession, p.user.ID)
-	if err != nil {
-		return nil, internal("could not read the sign-ins", err)
+	// Only a browser's or an app's sign-in of one's own; anything else is not there.
+	t, err := s.store.Token(req.Id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, internal("could not read the sign-in", err)
 	}
-	res := &inabav1.ListSessionsResponse{}
-	for _, t := range tokens {
-		m := &inabav1.LoginSession{Id: t.ID, UserAgent: t.Name, CreatedAt: timestamppb.New(t.CreatedAt), Current: p.token != nil && p.token.ID == t.ID}
-		if t.ExpiresAt != nil {
-			if t.ExpiresAt.Before(time.Now()) {
-				continue
-			}
-			m.ExpiresAt = timestamppb.New(*t.ExpiresAt)
-		}
-		res.Sessions = append(res.Sessions, m)
+	if t == nil || t.Owner != p.user.ID || (t.Kind != store.KindSession && t.Kind != store.KindApp) || (t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now())) {
+		return nil, connect.NewError(connect.CodeNotFound, "no sign-in "+req.Id)
+	}
+	ips, err := s.store.TokenIPs(t.ID)
+	if err != nil {
+		return nil, internal("could not read the sign-in's addresses", err)
+	}
+	res := &inabav1.ListSignInAddressesResponse{LocationCredit: s.geo.credit()}
+	for _, ip := range ips {
+		a := &inabav1.SignInAddress{Ip: ip.IP, FirstSeen: timestamppb.New(ip.FirstSeen), LastSeen: timestamppb.New(ip.LastSeen)}
+		a.Location, a.LocalNetwork = s.place(ctx, ip.IP)
+		res.Addresses = append(res.Addresses, a)
 	}
 	return res, nil
 }
 
-func (s *Server) RevokeSession(ctx context.Context, req *inabav1.RevokeSessionRequest) (*inabav1.RevokeSessionResponse, error) {
-	p, err := signedIn(ctx)
+// revokeSignIn ends one of the caller's sign-ins of a kind; another kind's is not found.
+func (s *Server) revokeSignIn(ctx context.Context, kind, id string) error {
+	p, tokens, err := s.signIns(ctx, kind)
 	if err != nil {
-		return nil, err
-	}
-	// Only a browser sign-in of one's own; API tokens have their own list.
-	tokens, err := s.store.Tokens(store.KindSession, p.user.ID)
-	if err != nil {
-		return nil, internal("could not read the sign-ins", err)
+		return err
 	}
 	for _, t := range tokens {
-		if t.ID == req.Id {
-			return &inabav1.RevokeSessionResponse{}, s.deleteToken(t.ID, p.user.ID)
+		if t.ID == id {
+			return s.deleteToken(t.ID, p.user.ID)
 		}
 	}
-	return nil, connect.NewError(connect.CodeNotFound, "no sign-in "+req.Id)
+	return connect.NewError(connect.CodeNotFound, "no sign-in "+id)
+}
+
+func (s *Server) RevokeSession(ctx context.Context, req *inabav1.RevokeSessionRequest) (*inabav1.RevokeSessionResponse, error) {
+	return &inabav1.RevokeSessionResponse{}, s.revokeSignIn(ctx, store.KindSession, req.Id)
+}
+
+func (s *Server) RevokeApp(ctx context.Context, req *inabav1.RevokeAppRequest) (*inabav1.RevokeAppResponse, error) {
+	return &inabav1.RevokeAppResponse{}, s.revokeSignIn(ctx, store.KindApp, req.Id)
 }
 
 // Passkeys.
@@ -473,7 +558,7 @@ func (s *Server) signIn(ctx context.Context, u *store.User) (*inabav1.User, erro
 	if info, ok := connect.CallInfoForServerContext(ctx); ok {
 		agent = info.RequestHeader().Get("User-Agent")
 	}
-	cookie, err := s.startSession(u, agent)
+	cookie, err := s.startSession(ctx, u, agent)
 	if err != nil {
 		return nil, internal("could not save the session", err)
 	}

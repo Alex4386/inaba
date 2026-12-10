@@ -60,7 +60,7 @@ struct ProfileView: View {
             } footer: {
                 session.inaba?.tokenID == nil
                     ? Text("The API token you signed in with stays; revoke it in the web UI.")
-                    : Text("Signing out revokes this device's API token.")
+                    : Text("Signing out ends this device's sign-in.")
             }
         }
         .navigationTitle("Profile")

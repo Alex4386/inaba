@@ -188,7 +188,7 @@ func TestCrossOriginRequestsAreRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cookie, err := s.startSession(u, "")
+	cookie, err := s.startSession(context.Background(), u, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NoAccounts
@@ -253,6 +254,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("settings") { SettingsScreen(app, signedIn, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("settings/$it") }) }
         composable("settings/profile") { ProfileScreen(app, signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/sessions") { SessionsScreen(signedIn, onBack = { nav.popBackStack() }) }
+        composable("settings/apps") { AppsScreen(signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/tokens") { TokensScreen(app, signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/devices") { DevicesScreen(app, signedIn, onBack = { nav.popBackStack() }) }
         composable("settings/channels") { ChannelsScreen(signedIn, onBack = { nav.popBackStack() }) }
@@ -266,6 +268,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("settings/admin/hosts") { AdminHostsScreen(signedIn, admin) }
         composable("settings/admin/hosts/{host}") { entry -> AdminHostScreen(app, signedIn, entry.arguments?.getString("host").orEmpty(), admin) }
         composable("settings/admin/housekeeping") { HousekeepingScreen(signedIn, admin) }
+        composable("settings/admin/geoip") { GeoIpScreen(signedIn, admin) }
     }
     BatteryPrompt(app)
 }
@@ -569,13 +572,14 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                     // How the account signs in is changed on the server's website, not here: the arrow says it leaves the app.
                     SegmentedListItem(
                         onClick = { browse("${inaba.server}/ui/") },
-                        shapes = ListItemDefaults.segmentedShapes(0, 3),
+                        shapes = ListItemDefaults.segmentedShapes(0, 4),
                         leadingContent = { Icon(Icons.Outlined.Password, null) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                     ) { Text(stringResource(R.string.password_and_sign_in)) }
                 }
-                item { EntryRow(stringResource(R.string.signed_in_browsers), Icons.Outlined.Devices, ListItemDefaults.segmentedShapes(1, 3)) { onOpen("sessions") } }
-                item { EntryRow(stringResource(R.string.api_tokens), Icons.Outlined.Key, ListItemDefaults.segmentedShapes(2, 3)) { onOpen("tokens") } }
+                item { EntryRow(stringResource(R.string.signed_in_browsers), Icons.Outlined.Devices, ListItemDefaults.segmentedShapes(1, 4)) { onOpen("sessions") } }
+                item { EntryRow(stringResource(R.string.signed_in_apps), Icons.Outlined.Apps, ListItemDefaults.segmentedShapes(2, 4)) { onOpen("apps") } }
+                item { EntryRow(stringResource(R.string.api_tokens), Icons.Outlined.Key, ListItemDefaults.segmentedShapes(3, 4)) { onOpen("tokens") } }
                 item { Footer(stringResource(if (u.oidc) R.string.security_oidc_detail else R.string.security_password_detail)) }
             }
             item { Header(stringResource(R.string.notifications)) }

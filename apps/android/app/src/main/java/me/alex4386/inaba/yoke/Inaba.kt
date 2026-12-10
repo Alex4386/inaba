@@ -66,7 +66,7 @@ class Inaba(
     onUnauthenticated: (() -> Unit)? = null,
 ) {
     private val http = OkHttpClient.Builder()
-        .addInterceptor(localOnly).addNetworkInterceptor(localOnly)
+        .addInterceptor(localOnly).addNetworkInterceptor(localOnly).addInterceptor(named)
         .apply { if (token != null) addInterceptor { it.proceed(it.request().newBuilder().header("Authorization", "Bearer $token").build()) } }
         .build()
 
@@ -254,7 +254,7 @@ class Inaba(
         }
 
         /**
-         * What the server lists this device as, under API Tokens and Devices: Android gives apps the model, not the name
+         * What the server lists this device as, under Signed-In Apps and Devices: Android gives apps the model, not the name
          * the person gave the phone, so the day it was made tells two of them apart (Session.device).
          */
         fun device(context: Context): String =
@@ -272,6 +272,27 @@ class Inaba(
             chain.proceed(chain.request())
         }
     }
+}
+
+/**
+ * The User-Agent the app sends the server on every call, sign-in's too, for its list of signed-in apps to say what
+ * device each is on: "InabaYoke/1.4 (Google; Pixel 9; Android 15; API 35)", which internal/server/device.go reads.
+ * What would break the parentheses or the "; " between its parts is left out of each, and anything but printable
+ * ASCII, which OkHttp refuses in a header (a model named in Han characters would fail every call).
+ */
+fun userAgent(version: String, manufacturer: String, model: String, release: String, sdk: Int): String {
+    val part = { s: String -> s.replace(Regex("[;()]|[^\\x20-\\x7E]"), " ").trim() }
+    return "InabaYoke/${part(version).replace(' ', '-')} (${part(manufacturer)}; ${part(model)}; Android ${part(release)}; API $sdk)"
+}
+
+/** The app's User-Agent, and the languages the person reads, for the places the server names in its own lists. */
+private val named = okhttp3.Interceptor { chain ->
+    chain.proceed(
+        chain.request().newBuilder()
+            .header("User-Agent", userAgent(BuildConfig.VERSION_NAME, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+            .header("Accept-Language", java.util.Locale.getDefault().toLanguageTag())
+            .build(),
+    )
 }
 
 /** Where a host's services are: under libinaba's proxy when there is one, else under the server, which relays them (Inaba.hostURL). */

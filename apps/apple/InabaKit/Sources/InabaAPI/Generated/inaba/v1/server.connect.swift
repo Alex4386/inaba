@@ -34,14 +34,15 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
 
     /// Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
     /// base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
-    /// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
-    /// API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+    /// and CreateAppCode sent the browser back to the app with a code. The code and the verifier make a
+    /// token for the device, used as an API token is but listed by ListApps; a code is good once, for two
+    /// minutes. Needs no sign-in.
     @available(iOS 13, *)
     func `exchangeAppCode`(request: Inaba_V1_ExchangeAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
 
     /// An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
     /// signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
-    /// at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+    /// at the verification address (ApproveAppLogin), and the app's polling picks up its token, as ExchangeAppCode's.
     /// Needs no sign-in.
     @available(iOS 13, *)
     func `startAppLogin`(request: Inaba_V1_StartAppLoginRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartHostLoginResponse>
@@ -64,6 +65,7 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `createToken`(request: Inaba_V1_CreateTokenRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
 
+    /// The account's API tokens; apps' sign-ins are listed by ListApps.
     @available(iOS 13, *)
     func `listTokens`(request: Inaba_V1_ListTokensRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListTokensResponse>
 
@@ -94,6 +96,19 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `revokeSession`(request: Inaba_V1_RevokeSessionRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RevokeSessionResponse>
+
+    /// The account's sign-ins in apps (Inaba Yoke, and any app that signed in through the server's
+    /// app sign-in), apart from its API tokens, to end any of them.
+    @available(iOS 13, *)
+    func `listApps`(request: Inaba_V1_ListAppsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListAppsResponse>
+
+    @available(iOS 13, *)
+    func `revokeApp`(request: Inaba_V1_RevokeAppRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RevokeAppResponse>
+
+    /// The addresses one of the account's browser or app sign-ins has been used from, the latest
+    /// first: the latest 50, each with when it was first and last seen.
+    @available(iOS 13, *)
+    func `listSignInAddresses`(request: Inaba_V1_ListSignInAddressesRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListSignInAddressesResponse>
 
     /// Passkeys sign in without a password. Registering one is begin then finish.
     @available(iOS 13, *)
@@ -225,6 +240,21 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
     }
 
     @available(iOS 13, *)
+    public func `listApps`(request: Inaba_V1_ListAppsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListAppsResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/ListApps", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `revokeApp`(request: Inaba_V1_RevokeAppRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_RevokeAppResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/RevokeApp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listSignInAddresses`(request: Inaba_V1_ListSignInAddressesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListSignInAddressesResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/ListSignInAddresses", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listPasskeys`(request: Inaba_V1_ListPasskeysRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListPasskeysResponse> {
         return await self.client.unary(path: "/inaba.v1.AuthService/ListPasskeys", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -276,6 +306,9 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
             public static let disableTotp = Connect.MethodSpec(name: "DisableTotp", service: "inaba.v1.AuthService", type: .unary)
             public static let listSessions = Connect.MethodSpec(name: "ListSessions", service: "inaba.v1.AuthService", type: .unary)
             public static let revokeSession = Connect.MethodSpec(name: "RevokeSession", service: "inaba.v1.AuthService", type: .unary)
+            public static let listApps = Connect.MethodSpec(name: "ListApps", service: "inaba.v1.AuthService", type: .unary)
+            public static let revokeApp = Connect.MethodSpec(name: "RevokeApp", service: "inaba.v1.AuthService", type: .unary)
+            public static let listSignInAddresses = Connect.MethodSpec(name: "ListSignInAddresses", service: "inaba.v1.AuthService", type: .unary)
             public static let listPasskeys = Connect.MethodSpec(name: "ListPasskeys", service: "inaba.v1.AuthService", type: .unary)
             public static let beginPasskeyRegistration = Connect.MethodSpec(name: "BeginPasskeyRegistration", service: "inaba.v1.AuthService", type: .unary)
             public static let finishPasskeyRegistration = Connect.MethodSpec(name: "FinishPasskeyRegistration", service: "inaba.v1.AuthService", type: .unary)
@@ -520,7 +553,7 @@ public protocol Inaba_V1_AdminServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `deleteUser`(request: Inaba_V1_DeleteUserRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteUserResponse>
 
-    /// Lists every account's API tokens.
+    /// Lists every account's API tokens, then its apps' sign-ins (which ListTokens leaves to ListApps).
     @available(iOS 13, *)
     func `listUserTokens`(request: Inaba_V1_ListUserTokensRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListUserTokensResponse>
 
@@ -549,6 +582,20 @@ public protocol Inaba_V1_AdminServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `cleanUpServer`(request: Inaba_V1_CleanUpServerRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ServerHousekeeping>
+
+    /// GeoIP: naming where sign-ins were used from, off until an administrator turns it on. Lookups
+    /// are made on the server, against a database file on its disk; no address leaves it. A database
+    /// of one's own is uploaded with PUT /v1/geoip/database, the MMDB file as the body.
+    @available(iOS 13, *)
+    func `getGeoIp`(request: Inaba_V1_GetGeoIpRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_GeoIp>
+
+    /// Saves the settings and applies them: turned on with DB-IP, the download starts at once.
+    @available(iOS 13, *)
+    func `setGeoIp`(request: Inaba_V1_GeoIpSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_GeoIp>
+
+    /// Where an address is, by the database in use: to try it.
+    @available(iOS 13, *)
+    func `lookupGeoIp`(request: Inaba_V1_LookupGeoIpRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_LookupGeoIpResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_AdminServiceClientInterface`.
@@ -624,6 +671,21 @@ public final class Inaba_V1_AdminServiceClient: Inaba_V1_AdminServiceClientInter
         return await self.client.unary(path: "/inaba.v1.AdminService/CleanUpServer", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `getGeoIp`(request: Inaba_V1_GetGeoIpRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_GeoIp> {
+        return await self.client.unary(path: "/inaba.v1.AdminService/GetGeoIp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setGeoIp`(request: Inaba_V1_GeoIpSettings, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_GeoIp> {
+        return await self.client.unary(path: "/inaba.v1.AdminService/SetGeoIp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `lookupGeoIp`(request: Inaba_V1_LookupGeoIpRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_LookupGeoIpResponse> {
+        return await self.client.unary(path: "/inaba.v1.AdminService/LookupGeoIp", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listUsers = Connect.MethodSpec(name: "ListUsers", service: "inaba.v1.AdminService", type: .unary)
@@ -639,6 +701,9 @@ public final class Inaba_V1_AdminServiceClient: Inaba_V1_AdminServiceClientInter
             public static let disableUserTotp = Connect.MethodSpec(name: "DisableUserTotp", service: "inaba.v1.AdminService", type: .unary)
             public static let getServerHousekeeping = Connect.MethodSpec(name: "GetServerHousekeeping", service: "inaba.v1.AdminService", type: .unary)
             public static let cleanUpServer = Connect.MethodSpec(name: "CleanUpServer", service: "inaba.v1.AdminService", type: .unary)
+            public static let getGeoIp = Connect.MethodSpec(name: "GetGeoIp", service: "inaba.v1.AdminService", type: .unary)
+            public static let setGeoIp = Connect.MethodSpec(name: "SetGeoIp", service: "inaba.v1.AdminService", type: .unary)
+            public static let lookupGeoIp = Connect.MethodSpec(name: "LookupGeoIp", service: "inaba.v1.AdminService", type: .unary)
         }
     }
 }

@@ -1,10 +1,11 @@
 import InabaAPI
 import SwiftUI
 
-/// The browsers the account is signed in to, to sign any of them out. yoke signs in with a token, listed under API Tokens.
+/// The browsers the account is signed in to, to sign any of them out. yoke and other apps are under Signed-In Apps (AppsView).
 struct SessionsView: View {
     @Environment(Session.self) private var session
     @State private var sessions: [Inaba_V1_LoginSession]?
+    @State private var credit: Inaba_V1_LocationCredit?
     @State private var error = ""
     @State private var revoking: String?
     @State private var problem: String?
@@ -13,18 +14,23 @@ struct SessionsView: View {
         List {
             Section {
                 ForEach(sessions ?? [], id: \.id) { s in
-                    HStack {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: browserName(s.userAgent))
-                                Text("Signed in \(s.createdAt.date.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                    // An older server does not name the browser; its own words are read here then.
+                    let name = s.device.isEmpty ? browserName(s.userAgent) : s.device
+                    NavigationLink {
+                        SignInDetailView(facts: .init(id: s.id, title: name, device: s.device, os: s.os, model: s.model, appVersion: s.appVersion, createdIP: s.createdIp, created: s.createdAt.date))
+                    } label: {
+                        HStack {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: name)
+                                    SignInDetails(created: s.createdAt.date, lastUsed: s.hasLastUsedAt ? s.lastUsedAt.date : nil, location: SignInPlace.text(s.location, local: s.localNetwork), ip: s.lastIp)
+                                }
+                            } icon: {
+                                Image(systemName: Self.symbol(s.userAgent))
                             }
-                        } icon: {
-                            Image(systemName: Self.symbol(s.userAgent))
+                            Spacer()
+                            if revoking == s.id { ProgressView() }
                         }
-                        Spacer()
-                        if revoking == s.id { ProgressView() }
                     }
                     .swipeActions {
                         Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await revoke(s) } }
@@ -34,7 +40,12 @@ struct SessionsView: View {
                     }
                 }
             } footer: {
-                if sessions?.isEmpty == false { Text("Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.") }
+                if sessions?.isEmpty == false {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Inaba Yoke and other apps are listed under Signed-In Apps, not here.")
+                        LocationCreditLink(credit: credit)
+                    }
+                }
             }
         }
         .overlay {
@@ -56,7 +67,8 @@ struct SessionsView: View {
     private func load() async {
         guard let inaba = session.inaba else { return }
         do {
-            sessions = try await inaba.auth.listSessions(request: Inaba_V1_ListSessionsRequest()).value().sessions
+            let r = try await inaba.auth.listSessions(request: Inaba_V1_ListSessionsRequest()).value()
+            (sessions, credit) = (r.sessions, r.hasLocationCredit ? r.locationCredit : nil)
             error = ""
         } catch {
             self.error = Problem.describe(error)
@@ -75,5 +87,23 @@ struct SessionsView: View {
         } catch {
             problem = Problem.describe(error)
         }
+    }
+}
+
+/// When a sign-in was made and last used, and where from, under its name: a browser's or an app's.
+struct SignInDetails: View {
+    let created: Date
+    let lastUsed: Date?
+    let location: String
+    let ip: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Signed in \(created.formatted(date: .abbreviated, time: .shortened))")
+            if let lastUsed { Text("Last used \(lastUsed.formatted(.relative(presentation: .named)))") }
+            let place = [location, ip].filter { !$0.isEmpty }.joined(separator: " · ")
+            if !place.isEmpty { Text(verbatim: place) }
+        }
+        .font(.caption).foregroundStyle(.secondary)
     }
 }

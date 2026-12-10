@@ -11,6 +11,10 @@ fun browserName(agent: String): String {
     return listOf(browser, os).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { agent.ifEmpty { "—" } }
 }
 
+/** Under a sign-in's name: when it was made, when it was last used, and where from, a line each, the lines not known left out. */
+fun signInDetail(signedIn: String, lastUsed: String?, location: String, ip: String): String =
+    listOfNotNull(signedIn, lastUsed, listOf(location, ip).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }).joinToString("\n")
+
 /** The most a display name has, as the server counts it. */
 const val DISPLAY_NAME_MAX = 64
 

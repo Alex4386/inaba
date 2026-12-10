@@ -1,10 +1,12 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { ImageIcon, KeyRoundIcon, MonitorIcon, Trash2Icon } from "lucide-react";
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { ImageIcon, KeyRoundIcon, LaptopIcon, type LucideIcon, MonitorIcon, SmartphoneIcon, TabletIcon, Trash2Icon, WatchIcon } from "lucide-react";
+import { type ChangeEvent, type FormEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { auth } from "@/api";
 import { ConfirmDialog, RenameDialog } from "@/components/dialogs";
 import { pictureOf } from "@/components/host-about";
+import { timeAgo } from "@/components/project-tree";
 import { UserAvatar } from "@/components/presence";
 import { Badge } from "@/components/reui/badge";
 import { Card, Row } from "@/components/section-dialog";
@@ -14,7 +16,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import type { BeginTotpResponse, LoginSession, Passkey, User } from "@/gen/inaba/v1/server_pb";
+import type { BeginTotpResponse, ListAppsResponse, ListSessionsResponse, ListSignInAddressesResponse, LocationCredit, LoginSession, Passkey, SignedInApp, User } from "@/gen/inaba/v1/server_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 import { maxName, minPassword } from "@/lib/utils";
@@ -45,6 +47,125 @@ function browserName(agent: string) {
   const browser = /Edg\//.test(agent) ? "Edge" : /Chrome\//.test(agent) ? "Chrome" : /Firefox\//.test(agent) ? "Firefox" : /Safari\//.test(agent) ? "Safari" : "";
   const os = /Mac OS X/.test(agent) ? "macOS" : /Windows/.test(agent) ? "Windows" : /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Linux/.test(agent) ? "Linux" : "";
   return [browser, os].filter(Boolean).join(" · ") || agent || "—";
+}
+
+/** The device an app's sign-in is on, from its model ("iPad16,5", "Mac14,2") or the name it signed in with ("Inaba Yoke on iPad, …"). */
+function appIcon(a: SignedInApp): LucideIcon {
+  const of = `${a.model} ${a.name}`;
+  return /iPad|Tablet/.test(of) ? TabletIcon : /Watch/.test(of) ? WatchIcon : /\bMac|iMac/.test(of) ? LaptopIcon : SmartphoneIcon;
+}
+
+/** Where an address is, as the server says: its place, or that it is inside a network. */
+function placeOf(a: { location: string; localNetwork: boolean }, t: ReturnType<typeof useI18n>["t"]) {
+  return a.localNetwork ? t("profile.localNetwork") : a.location;
+}
+
+/** Whom the server's location database asks to be credited, under a list with its locations. */
+export function LocationCreditLine({ credit }: { credit?: LocationCredit }) {
+  if (!credit) return null;
+  return (
+    <p className="text-muted-foreground px-1 text-xs">
+      <a className="hover:text-foreground underline underline-offset-2" href={credit.url} target="_blank" rel="noreferrer">
+        {credit.text}
+      </a>
+    </p>
+  );
+}
+
+/** A sign-in in full: the device it is on, and every address it was used from. */
+function SignInDetail({ s, name, onClose }: { s?: LoginSession | SignedInApp; name: string; onClose: () => void }) {
+  const { t } = useI18n();
+  const [addresses, setAddresses] = useState<ListSignInAddressesResponse>();
+  useEffect(() => {
+    setAddresses(undefined);
+    if (s) auth.listSignInAddresses({ id: s.id }).then(setAddresses, showError);
+  }, [s]);
+  const facts: [string, string][] = s
+    ? (
+        [
+          [t("profile.device"), s.device],
+          [t("profile.os"), s.os],
+          [t("profile.model"), s.model],
+          [t("profile.appVersion"), s.appVersion],
+          [t("profile.signedInFrom"), s.createdIp],
+          [t("profile.signedInAtLabel"), when(s.createdAt)],
+        ] as [string, string][]
+      ).filter(([, v]) => v)
+    : [];
+  return (
+    <Dialog open={!!s} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{name}</DialogTitle>
+          <DialogDescription>{t("profile.addressesHelp")}</DialogDescription>
+        </DialogHeader>
+        {facts.length > 0 && (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+            {facts.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="truncate">{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
+        <div className="grid max-h-80 gap-2 overflow-y-auto">
+          {!addresses ? (
+            <Spinner />
+          ) : addresses.addresses.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t("profile.addressesNone")}</p>
+          ) : (
+            addresses.addresses.map((a) => (
+              <div key={a.ip} className="grid text-sm">
+                <span className="flex flex-wrap gap-x-2">
+                  <code>{a.ip}</code>
+                  <span className="text-muted-foreground">{placeOf(a, t)}</span>
+                </span>
+                <span className="text-muted-foreground text-xs">
+                  {t("profile.firstSeen", { when: when(a.firstSeen) })} · {t("profile.lastSeen", { when: when(a.lastSeen) })}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+        <LocationCreditLine credit={addresses?.locationCredit} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A browser's or an app's sign-in: what it is, when and where it was used, and signing it out; opened, its detail. */
+function SignInRow({ icon: Icon, name, here, s, busy, onSignOut, onOpen }: { icon: LucideIcon; name: string; here: string; s: LoginSession | SignedInApp; busy: boolean; onSignOut: () => void; onOpen: () => void }) {
+  const { t, locale } = useI18n();
+  const details = [
+    t("profile.signedInAt", { when: when(s.createdAt) }),
+    s.lastUsedAt && t("profile.lastUsed", { when: timeAgo(timestampDate(s.lastUsedAt), locale, t("common.justNow")) }),
+    placeOf(s, t),
+    s.lastIp,
+  ].filter(Boolean);
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <Icon className="text-muted-foreground size-4 shrink-0" />
+      <button type="button" className="hover:bg-muted/50 -m-1 grid min-w-0 flex-1 rounded-md p-1 text-left" onClick={onOpen}>
+        <span className="flex items-center gap-1.5 text-sm">
+          <span className="truncate">{name}</span>
+          {s.current && (
+            <Badge size="sm" variant="success-light">
+              {here}
+            </Badge>
+          )}
+        </span>
+        {"name" in s && s.device && <span className="text-muted-foreground truncate text-xs">{[s.device, s.os].filter(Boolean).join(" · ")}</span>}
+        <span className="text-muted-foreground text-xs">{details.join(" · ")}</span>
+      </button>
+      {!s.current && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onSignOut}>
+          {busy && <Spinner data-icon="inline-start" />}
+          {t("profile.signOutBrowser")}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -167,14 +288,22 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
   const [changing, setChanging] = useState(false);
   const [totpOpen, setTotpOpen] = useState(false);
   const [passkeys, setPasskeys] = useState<Passkey[]>([]);
-  const [sessions, setSessions] = useState<LoginSession[]>([]);
+  const [sessions, setSessions] = useState<ListSessionsResponse>();
+  // undefined from a server too old to list apps apart, whose apps are still among the API tokens.
+  const [apps, setApps] = useState<ListAppsResponse>();
+  const [opened, setOpened] = useState<{ s: LoginSession | SignedInApp; name: string }>();
+  const [signingOut, setSigningOut] = useState<SignedInApp>();
   const [removing, setRemoving] = useState<Passkey>();
   const [revoking, setRevoking] = useState("");
   const passkeysSupported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
 
   const load = useCallback(() => {
     auth.listPasskeys({}).then((r) => setPasskeys(r.passkeys), showError);
-    auth.listSessions({}).then((r) => setSessions(r.sessions), showError);
+    auth.listSessions({}).then(setSessions, showError);
+    auth.listApps({}).then(
+      setApps,
+      (e) => ConnectError.from(e).code !== Code.Unimplemented && showError(e),
+    );
   }, []);
   useEffect(load, [load]);
 
@@ -311,40 +440,49 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
 
       <h3 className="px-1 text-sm font-semibold">{t("profile.sessions")}</h3>
       <Card>
-        {sessions.map((s) => (
-          <div key={s.id} className="flex items-center gap-3 px-4 py-3">
-            <MonitorIcon className="text-muted-foreground size-4" />
-            <div className="grid min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-sm">
-                {browserName(s.userAgent)}
-                {s.current && (
-                  <Badge size="sm" variant="success-light">
-                    {t("profile.thisBrowser")}
-                  </Badge>
-                )}
-              </span>
-              <span className="text-muted-foreground text-xs">{t("profile.signedInAt", { when: when(s.createdAt) })}</span>
-            </div>
-            {!s.current && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={revoking === s.id}
-                onClick={() => {
-                  setRevoking(s.id);
-                  auth
-                    .revokeSession({ id: s.id })
-                    .then(load, showError)
-                    .finally(() => setRevoking(""));
-                }}
-              >
-                {revoking === s.id && <Spinner data-icon="inline-start" />}
-                {t("profile.signOutBrowser")}
-              </Button>
-            )}
-          </div>
+        {sessions?.sessions.map((s) => (
+          <SignInRow
+            key={s.id}
+            icon={MonitorIcon}
+            // An older server does not say; the browser's own words are read here then.
+            name={s.device || browserName(s.userAgent)}
+            onOpen={() => setOpened({ s, name: s.device || browserName(s.userAgent) })}
+            here={t("profile.thisBrowser")}
+            s={s}
+            busy={revoking === s.id}
+            onSignOut={() => {
+              setRevoking(s.id);
+              auth
+                .revokeSession({ id: s.id })
+                .then(load, showError)
+                .finally(() => setRevoking(""));
+            }}
+          />
         ))}
       </Card>
+
+      {apps && (
+        <>
+          <h3 className="px-1 text-sm font-semibold">{t("profile.apps")}</h3>
+          <Card>
+            {apps.apps.length === 0 && <p className="text-muted-foreground px-4 py-3 text-sm">{t("profile.appsNone")}</p>}
+            {apps.apps.map((a) => (
+              <SignInRow
+                key={a.id}
+                icon={appIcon(a)}
+                name={a.name}
+                here={t("profile.thisDevice")}
+                s={a}
+                busy={false}
+                onSignOut={() => setSigningOut(a)}
+                onOpen={() => setOpened({ s: a, name: a.name })}
+              />
+            ))}
+          </Card>
+        </>
+      )}
+      <LocationCreditLine credit={apps?.locationCredit ?? sessions?.locationCredit} />
+      <SignInDetail s={opened?.s} name={opened?.name ?? ""} onClose={() => setOpened(undefined)} />
 
       <PasswordDialog open={changing} onClose={() => (setChanging(false), load())} />
       <TotpDialog user={user} open={totpOpen} onClose={() => setTotpOpen(false)} onUser={onUser} />
@@ -358,6 +496,16 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
         confirm={t("accounts.remove", { name: removing?.name ?? "" })}
         destructive
         onConfirm={() => removing && auth.deletePasskey({ id: removing.id }).then(load, showError)}
+      />
+      <ConfirmDialog
+        open={signingOut !== undefined}
+        onClose={() => setSigningOut(undefined)}
+        title={t("profile.signOutApp", { name: signingOut?.name ?? "" })}
+        description={t("profile.signOutAppHelp")}
+        cancel={t("project.keep")}
+        confirm={t("profile.signOutBrowser")}
+        destructive
+        onConfirm={() => signingOut && auth.revokeApp({ id: signingOut.id }).then(load, showError)}
       />
     </div>
   );

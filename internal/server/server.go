@@ -36,6 +36,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/gen/openapi"
+	"github.com/Alex4386/inaba/internal/geoip"
 	"github.com/Alex4386/inaba/internal/push"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/selfupdate"
@@ -52,6 +53,9 @@ const (
 	// slideAfter is how much of a sign-in's life goes by before using it gives it a whole one
 	// again: a sign-in in use does not run out, and is written at most once a slideAfter.
 	slideAfter = 24 * time.Hour
+	// usedEvery is how often a token's last use is written: what a person sees of it, not worth a
+	// write on every request.
+	usedEvery = 5 * time.Minute
 )
 
 var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("-"), bcrypt.DefaultCost)
@@ -82,6 +86,9 @@ type Config struct {
 	// these may be plain http or inside the server's network, as a relay on the same LAN is. Empty,
 	// any https relay outside the server's network is taken.
 	PushRelays []string
+	// MaxMind is the MaxMind account GeoIP may download with, from the configuration file; its
+	// Edition is "" when there is none. Administrators choose it as a source but never see its key.
+	MaxMind geoip.MaxMind
 }
 
 type Server struct {
@@ -109,6 +116,11 @@ type Server struct {
 	appCodes map[string]*appCode
 	// onboardToken is non-empty while first-time setup is open.
 	onboardToken string
+	// geo is GeoIP, which locate asks: the place an address is in, such as "Seoul, South Korea", in
+	// the first of langs it has a name in, "" when it does not know or GeoIP is off; local for an
+	// address inside a network, which is not looked up.
+	geo    *geo
+	locate func(ip string, langs []string) (place string, local bool)
 
 	// senders push to devices, by platform; vapidPublic is what browsers subscribe with.
 	senders     map[string]push.Sender
@@ -177,6 +189,8 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		ipGuesses:      &attempts{every: 12 * time.Second, burst: 10},
 		accountGuesses: &attempts{every: 6 * time.Second, burst: 20},
 	}
+	s.geo = newGeo(st, cfg.DataPath, cfg.MaxMind)
+	s.locate = s.geo.locate
 	if err := s.setUpPush(); err != nil {
 		return nil, err
 	}
@@ -273,6 +287,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		mux.HandleFunc("GET /auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) { s.oidc.callback(s, w, r) })
 	}
 	mux.HandleFunc("GET /v1/avatars/{id}", s.serveAvatar)
+	mux.HandleFunc("PUT /v1/geoip/database", s.serveGeoIPUpload)
 	// The host itself, which the pattern above would otherwise redirect to its trailing slash.
 	mux.Handle("/v1/hosts/{id}", api)
 	mux.Handle("/ui/", http.StripPrefix("/ui", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -441,7 +456,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		t, err := s.store.LookupToken(secret)
 		var u *store.User
 		// A host's tokens stand for the host, never for a user.
-		if err == nil && (t.Kind == store.KindSession || t.Kind == store.KindAPI) {
+		if err == nil && (t.Kind == store.KindSession || t.Kind == store.KindAPI || t.Kind == store.KindApp) {
 			u, err = s.store.User(t.Owner)
 		}
 		// A token or user that is not there reads as not signed in. A store that could not say (closing as the
@@ -466,6 +481,12 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 				}
 			}
 		}
+		// A new address is written at once, for the sign-in's history; the same one at most every usedEvery.
+		if ip, now := callerAddress(r.Context()), time.Now(); t.LastUsedAt == nil || now.Sub(*t.LastUsedAt) >= usedEvery || ip != t.LastIP {
+			if err := s.store.UsedToken(t.ID, ip, cutAgent(r.UserAgent()), now); err != nil {
+				slog.Warn("could not record a sign-in's use", "error", err)
+			}
+		}
 		ctx, cancel := context.WithCancel(r.Context())
 		defer s.track(ctx, t, cancel)()
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, ctxKey{}, &principal{user: u, token: t})))
@@ -484,11 +505,9 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 }
 
 // startSession signs a user in from the browser named by agent and returns the cookie.
-func (s *Server) startSession(u *store.User, agent string) (*http.Cookie, error) {
-	if len(agent) > 256 {
-		agent = agent[:256]
-	}
-	_, secret, err := s.store.NewToken(store.KindSession, u.ID, agent, sessionTTL)
+func (s *Server) startSession(ctx context.Context, u *store.User, agent string) (*http.Cookie, error) {
+	agent = cutAgent(agent)
+	_, secret, err := s.store.NewSignIn(store.KindSession, u.ID, agent, callerAddress(ctx), agent, sessionTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -540,7 +559,7 @@ func (s *Server) Onboard(ctx context.Context, req *inabav1.OnboardRequest) (*ina
 		return nil, internal("could not save the account", err)
 	}
 	s.onboardToken = ""
-	cookie, err := s.startSession(u, "")
+	cookie, err := s.startSession(ctx, u, "")
 	if err != nil {
 		return nil, internal("could not save the session", err)
 	}

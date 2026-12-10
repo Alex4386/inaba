@@ -24,8 +24,7 @@ public struct Inaba: Sendable {
     /// - parameter token: an API token's secret; nil before signing in.
     /// - parameter onUnauthenticated: told each time the server refuses the token, from any call.
     public init(server: URL, token: String?, tokenID: String? = nil, onUnauthenticated: (@Sendable () -> Void)? = nil) {
-        // Ephemeral: no cookie is kept on disk; the token is the only credential, and the caller keeps it.
-        self.init(server: server, token: token, tokenID: tokenID, onUnauthenticated: onUnauthenticated, http: URLSessionHTTPClient(configuration: .ephemeral))
+        self.init(server: server, token: token, tokenID: tokenID, onUnauthenticated: onUnauthenticated, http: URLSessionHTTPClient(configuration: Self.configuration))
     }
 
     init(server: URL, token: String?, tokenID: String? = nil, onUnauthenticated: (@Sendable () -> Void)? = nil, http: HTTPClientInterface) {

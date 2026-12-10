@@ -681,7 +681,7 @@
     <string name="sign_in_connects">Inaba Yoke connects to an inaba server you run yourself.</string>
     <string name="sign_in_set_up">Don’t have a server? Set one up</string>
     <string name="sign_in_address_detail">The address inaba opens at in the browser.</string>
-    <string name="sign_in_token_detail">Your server’s sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.</string>
+    <string name="sign_in_token_detail">Your server’s sign-in page opens. Inaba Yoke keeps a sign-in for this device, not your password; it is listed under Signed-In Apps, in this app’s settings and in your profile in the web UI, where it can be signed out.</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="signing_in">Signing In</string>
     <string name="sign_in_cant_reach">Can’t reach that server.</string>
@@ -706,16 +706,22 @@
     <string name="display_name_detail">What others see; your sign-in name when empty.</string>
     <string name="stealth_mode">Stealth Mode</string>
     <string name="stealth_mode_detail">Others don’t see you in threads, projects or the sidebar, and you never take control of a thread by yourself. For administrators.</string>
-    <string name="sign_out_detail">Signing out revokes this device’s API token.</string>
+    <string name="sign_out_detail">Signing out ends this device’s sign-in.</string>
     <string name="signed_in_at">Signed in %1$s</string>
-    <string name="browsers_detail">Inaba Yoke signs in with an API token, so it is listed under API Tokens, not here.</string>
+    <string name="browsers_detail">Inaba Yoke and other apps are listed under Signed-In Apps, not here.</string>
     <string name="no_browsers">No Browsers</string>
     <string name="no_browsers_detail">This account is not signed in to the web UI anywhere.</string>
+    <string name="signed_in_apps">Signed-In Apps</string>
+    <string name="no_apps">No Apps</string>
+    <string name="no_apps_detail">No app is signed in to this account.</string>
+    <string name="apps_server_too_old">This server lists signed-in apps under API Tokens. Update it to list them here.</string>
+    <string name="sign_out_app_detail">The app on that device will have to sign in again.</string>
+    <string name="last_used">Last used %1$s</string>
     <string name="this_device">This Device</string>
     <string name="created_at">Created %1$s</string>
     <string name="revoke">Revoke</string>
     <string name="copy_name">Copy Name</string>
-    <string name="tokens_detail">Scripts send a token as an Authorization: Bearer header to act as you.</string>
+    <string name="tokens_detail">Scripts send a token as an Authorization: Bearer header to act as you. Apps you signed in are under Signed-In Apps.</string>
     <string name="no_api_tokens">No API Tokens</string>
     <string name="new_token">New Token</string>
     <string name="revoke_token">Revoke Token</string>
@@ -1274,4 +1280,36 @@
     <string name="key_home" translatable="false">Home</string>
     <string name="key_end" translatable="false">End</string>
     <string name="key_del" translatable="false">Del</string>
+    <string name="local_network">Local network</string>
+    <string name="device">Device</string>
+    <string name="signed_in_from">Signed In From</string>
+    <string name="addresses">Addresses</string>
+    <string name="no_addresses">No Addresses</string>
+    <string name="addresses_detail">The addresses this sign-in was used from, the latest first.</string>
+    <string name="first_last_seen">First seen %1$s · last seen %2$s</string>
+    <string name="ip_address">IP Address</string>
+    <string name="geoip">GeoIP</string>
+    <string name="geoip_detail">Shows where sign-ins were used from, under each account’s sign-ins. Addresses are looked up on the server, in a database file kept there; none is sent anywhere.</string>
+    <string name="geoip_enabled">Look Up Locations</string>
+    <string name="geoip_enabled_detail">Off, nothing is downloaded or looked up.</string>
+    <string name="geoip_source">Database</string>
+    <string name="geoip_dbip">DB-IP Lite</string>
+    <string name="geoip_uploaded">Uploaded File</string>
+    <string name="geoip_file">File on the Server</string>
+    <string name="geoip_maxmind">MaxMind %1$s</string>
+    <string name="geoip_maxmind_detail">Downloaded with the MaxMind account in the server’s configuration file (geoip.maxmind), and checked for a new release each day.</string>
+    <string name="geoip_path">Path</string>
+    <string name="geoip_path_detail">An MMDB file’s absolute path on the server, kept up to date by something else, such as geoipupdate.</string>
+    <string name="geoip_dbip_detail">DB-IP’s free city database, downloaded by the server at once and then each month.</string>
+    <string name="geoip_upload_detail">The MMDB file uploaded in the web UI, under Administration › GeoIP.</string>
+    <string name="geoip_no_upload">No file is uploaded yet. Upload an MMDB file (GeoLite2 or GeoIP2 City or Country, DB-IP, IP2Location) in the web UI, under Administration › GeoIP.</string>
+    <string name="geoip_status">Status</string>
+    <string name="geoip_updating">Downloading…</string>
+    <string name="geoip_built">Built</string>
+    <string name="geoip_size">Size</string>
+    <string name="geoip_updated">Updated</string>
+    <string name="geoip_not_loaded">No database is open.</string>
+    <string name="geoip_lookup">Try an Address</string>
+    <string name="geoip_lookup_button">Look Up</string>
+    <string name="geoip_nowhere">Not in the database</string>
 </resources>

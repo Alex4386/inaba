@@ -15,6 +15,13 @@ class AccountTest {
     }
 
     @Test
+    fun aSignInSaysWhenAndWhereALineEach() {
+        assertEquals("Signed in today\nLast used now\nSeoul · 203.0.113.7", signInDetail("Signed in today", "Last used now", "Seoul", "203.0.113.7"))
+        assertEquals("Signed in today\n203.0.113.7", signInDetail("Signed in today", null, "", "203.0.113.7"))
+        assertEquals("Signed in today", signInDetail("Signed in today", null, "", ""))
+    }
+
+    @Test
     fun aDisplayNameIsCutByCodePoints() {
         assertEquals("abc", capped("abc"))
         assertEquals("a".repeat(64), capped("a".repeat(70)))

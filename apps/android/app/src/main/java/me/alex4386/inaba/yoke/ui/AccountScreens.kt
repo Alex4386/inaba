@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Key
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.Laptop
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.TabletMac
+import androidx.compose.material.icons.outlined.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -73,6 +75,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.connectrpc.Code
+import com.connectrpc.ConnectException
 import com.connectrpc.getOrThrow
 import inaba.v1.Server
 import kotlin.coroutines.cancellation.CancellationException
@@ -87,6 +91,7 @@ import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.browserName
 import me.alex4386.inaba.yoke.thread.capped
 import me.alex4386.inaba.yoke.thread.shownName
+import me.alex4386.inaba.yoke.thread.signInDetail
 
 /** The account as others see it, leading to its page: picture, name, sign-in name, and whether it is an administrator (ProfileHeader). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -255,6 +260,8 @@ internal fun ActedRow(
     /** The title's type, for one that is an id and not a name. */
     titleFont: FontFamily? = null,
     swipeFromEnd: Boolean = false,
+    /** What a tap opens, where it is not the menu, which a long press still is. */
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
@@ -263,7 +270,7 @@ internal fun ActedRow(
     SwipeActions(if (swipeFromEnd) emptyList() else others, if (swipeFromEnd) others + removing else removing) {
         Box {
             ListItem(
-                onClick = { menu = true },
+                onClick = onClick ?: { menu = true },
                 onLongClick = { menu = true },
                 onLongClickLabel = stringResource(R.string.more),
                 enabled = !busy,
@@ -293,18 +300,21 @@ internal fun ActedRow(
     }
 }
 
-/** The browsers the account is signed in to, to sign any of them out. The app signs in with a token, listed under API Tokens (SessionsView.swift). */
+/** The browsers the account is signed in to, to sign any of them out. The app and others are under Signed-In Apps (SessionsView.swift). */
 @Composable
 internal fun SessionsScreen(inaba: Inaba, onBack: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sessions by remember { mutableStateOf<List<Server.LoginSession>?>(null) }
+    var credit by remember { mutableStateOf<Server.LocationCredit?>(null) }
+    var opened by remember { mutableStateOf<SignInFacts?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var revoking by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val load: suspend () -> Unit = {
         try {
-            sessions = inaba.auth.listSessions(Server.ListSessionsRequest.getDefaultInstance()).getOrThrow().sessionsList
+            val read = inaba.auth.listSessions(Server.ListSessionsRequest.getDefaultInstance()).getOrThrow()
+            sessions = read.sessionsList
+            credit = read.locationCredit.takeIf { read.hasLocationCredit() }
             error = null
         } catch (e: CancellationException) {
             throw e
@@ -328,22 +338,106 @@ internal fun SessionsScreen(inaba: Inaba, onBack: () -> Unit) {
         }
         Unit
     }
+    opened?.let { return SignInPage(inaba, it) { opened = null } }
     AccountList(
         stringResource(R.string.signed_in_browsers), onBack, sessions, error, load,
         empty = { Unavailable(Icons.Outlined.Devices, stringResource(R.string.no_browsers), stringResource(R.string.no_browsers_detail)) },
     ) { list ->
         items(list, key = { it.id }) { s ->
             val agent = s.userAgent
-            val at = DateUtils.formatDateTime(context, ThreadLog.ms(s.createdAt), DATE or DateUtils.FORMAT_SHOW_TIME)
             ActedRow(
-                browserName(agent), stringResource(R.string.signed_in_at, at),
+                // An older server does not say; the browser's own words are read here then.
+                s.device.ifEmpty { browserName(agent) }, signInDetail(s.createdAt, s.hasLastUsedAt(), s.lastUsedAt, placeOf(s.location, s.localNetwork), s.lastIp),
                 listOf(RowAction(R.string.sign_out, Icons.AutoMirrored.Outlined.Logout, danger = true) { revoke(s) }),
                 busy = revoking == s.id,
+                onClick = { opened = factsOf(s) },
                 // As SessionsView.symbol tells a phone, a tablet and a computer apart.
                 leading = { Icon(if ("iPhone" in agent || "Android" in agent) Icons.Outlined.Smartphone else if ("iPad" in agent) Icons.Outlined.TabletMac else Icons.Outlined.Laptop, null) },
             )
         }
         item { Footer(stringResource(R.string.browsers_detail)) }
+        item { CreditFooter(credit) }
+    }
+    problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
+}
+
+/** When a sign-in was made and last used, and where from, a line each: a browser's or an app's (SignInDetails in SessionsView.swift). */
+@Composable
+private fun signInDetail(created: com.google.protobuf.Timestamp, used: Boolean, lastUsed: com.google.protobuf.Timestamp, location: String, ip: String): String {
+    val context = LocalContext.current
+    val at = DateUtils.formatDateTime(context, ThreadLog.ms(created), DATE or DateUtils.FORMAT_SHOW_TIME)
+    val ago = if (used) stringResource(R.string.last_used, DateUtils.getRelativeTimeSpanString(ThreadLog.ms(lastUsed), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()) else null
+    return signInDetail(stringResource(R.string.signed_in_at, at), ago, location, ip)
+}
+
+/** The apps the account is signed in to (this one on each device, and others that signed in the same way), to sign any of them out (AppsView.swift). */
+@Composable
+internal fun AppsScreen(inaba: Inaba, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var apps by remember { mutableStateOf<List<Server.SignedInApp>?>(null) }
+    var credit by remember { mutableStateOf<Server.LocationCredit?>(null) }
+    var opened by remember { mutableStateOf<SignInFacts?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var signingOut by remember { mutableStateOf<Server.SignedInApp?>(null) }
+    var revoking by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val tooOld = stringResource(R.string.apps_server_too_old)
+    val load: suspend () -> Unit = {
+        try {
+            val read = inaba.auth.listApps(Server.ListAppsRequest.getDefaultInstance()).getOrThrow()
+            apps = read.appsList
+            credit = read.locationCredit.takeIf { read.hasLocationCredit() }
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A server from before ListApps keeps apps among its API tokens, as the web UI says by hiding the list.
+            error = if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) tooOld else Problem.describe(e)
+        }
+    }
+    val revoke = { a: Server.SignedInApp ->
+        scope.launch {
+            revoking = a.id
+            try {
+                inaba.auth.revokeApp(Server.RevokeAppRequest.newBuilder().setId(a.id).build()).getOrThrow()
+                apps = apps?.filter { it.id != a.id }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                problem = Problem.describe(e)
+            } finally {
+                revoking = null
+            }
+        }
+        Unit
+    }
+    opened?.let { return SignInPage(inaba, it) { opened = null } }
+    AccountList(
+        stringResource(R.string.signed_in_apps), onBack, apps, error, load,
+        empty = { Unavailable(Icons.Outlined.Apps, stringResource(R.string.no_apps), stringResource(R.string.no_apps_detail)) },
+    ) { list ->
+        items(list, key = { it.id }) { a ->
+            ActedRow(
+                a.name,
+                listOf(a.device, a.os).filter { it.isNotEmpty() }.joinToString(" · ").let { device ->
+                    listOf(device, signInDetail(a.createdAt, a.hasLastUsedAt(), a.lastUsedAt, placeOf(a.location, a.localNetwork), a.lastIp)).filter { it.isNotEmpty() }.joinToString("\n")
+                },
+                // This device signs out from Settings' own Sign Out, as the web UI keeps its own browser's.
+                if (a.current) emptyList() else listOf(RowAction(R.string.sign_out, Icons.AutoMirrored.Outlined.Logout, danger = true) { signingOut = a }),
+                busy = revoking == a.id,
+                onClick = { opened = factsOf(a) },
+                // From its model, or the name it signed in with, as AppsView.symbol does.
+                leading = {
+                    val of = a.model + " " + a.name
+                    Icon(if ("iPad" in of) Icons.Outlined.TabletMac else if ("Watch" in of) Icons.Outlined.Watch else if ("Mac" in of) Icons.Outlined.Laptop else Icons.Outlined.Smartphone, null)
+                },
+                trailing = if (a.current) ({ Text(stringResource(R.string.this_device)) }) else null,
+            )
+        }
+        item { CreditFooter(credit) }
+    }
+    signingOut?.let { a ->
+        ConfirmDialog(a.name, stringResource(R.string.sign_out_app_detail), stringResource(R.string.sign_out), { signingOut = null }) { revoke(a) }
     }
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }

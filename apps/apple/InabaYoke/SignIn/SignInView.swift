@@ -43,7 +43,7 @@ struct SignInView: View {
                 Section {
                 } footer: {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Your server's sign-in page opens. Inaba Yoke keeps an API token for this device, not your password; it is listed under API tokens in the web UI, where it can be revoked.")
+                        Text("Your server's sign-in page opens. Inaba Yoke keeps a sign-in for this device, not your password; it is listed under Signed-In Apps, in this app's settings and in your profile in the web UI, where it can be signed out.")
                         if !error.isEmpty {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                         }

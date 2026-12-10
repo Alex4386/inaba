@@ -158,6 +158,10 @@ func TestAppLoginDeviceFlow(t *testing.T) {
 	if code, me := getJSON(t, srv.URL+"/v1/auth/me", secret); code != 200 || me["name"] != "bob" {
 		t.Fatalf("whoami: %d %v", code, me)
 	}
+	// It is an app's sign-in, made where the app asked from.
+	if tok, err := s.store.LookupToken(secret); err != nil || tok.Kind != store.KindApp || tok.CreatedIP != "127.0.0.1" {
+		t.Fatalf("the app's token: %+v %v", tok, err)
+	}
 
 	// A denied one tells the app so.
 	_, started = postJSON(t, c, srv.URL+"/v1/app-logins", "", map[string]string{"name": "other"})

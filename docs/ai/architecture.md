@@ -20,7 +20,11 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no
   account, automations' webhooks (`/hooks/{id}/…`) and the callbacks of MCP servers' sign-ins
-  (`/oauth/mcp/{id}/callback`), which the host checks itself.
+  (`/oauth/mcp/{id}/callback`), which the host checks itself. Settings administrators change while it
+  runs are in its database (`store.Setting`), apart from its configuration file: so far GeoIP's, which
+  names where sign-ins were used from (`internal/geoip`, `internal/server/geoip.go`; its databases in
+  `geoip/` beside the server's database). What device a sign-in is on is read from its User-Agent
+  there too (`internal/server/device.go`).
 - **The desktop** (`internal/desktop`, the module in `internal/modules/desktop`) is the machine's own screen: macOS
   through the app the host is linked into, Windows through GDI, Linux over the X protocol (an X11 session, or the
   host's own headless one: with the Headless setting on a Linux host it runs Xvfb and a desktop session in it,

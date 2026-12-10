@@ -89,6 +89,62 @@ public enum Inaba_V1_Permission: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+public enum Inaba_V1_GeoIpSource: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// DB-IP's free "IP to City Lite" database (CC BY 4.0), downloaded by the server each month.
+  case dbIpLite // = 1
+
+  /// An MMDB file an administrator uploaded.
+  case uploaded // = 2
+
+  /// An MMDB file on the server's disk, at GeoIpSettings.path, which something else keeps fresh.
+  case file // = 3
+
+  /// MaxMind's GeoLite2 or GeoIP2 database, downloaded by the server with the account the server's
+  /// configuration file names (geoip.maxmind), checked each day. Chosen only when that is set:
+  /// GeoIpStatus.maxmind_edition.
+  case maxmind // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .dbIpLite
+    case 2: self = .uploaded
+    case 3: self = .file
+    case 4: self = .maxmind
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .dbIpLite: return 1
+    case .uploaded: return 2
+    case .file: return 3
+    case .maxmind: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_GeoIpSource] = [
+    .unspecified,
+    .dbIpLite,
+    .uploaded,
+    .file,
+    .maxmind,
+  ]
+
+}
+
 public enum Inaba_V1_PushPlatform: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -222,7 +278,7 @@ public struct Inaba_V1_ChangePasswordRequest: Sendable {
 
   public var currentPassword: String = String()
 
-  /// At least 8 characters. Every other sign-in of the account ends with the change.
+  /// At least 8 characters. Every other browser sign-in of the account ends with the change.
   public var newPassword: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -292,43 +348,113 @@ public struct Inaba_V1_DisableTotpRequest: Sendable {
   public init() {}
 }
 
-public struct Inaba_V1_LoginSession: Sendable {
+public struct Inaba_V1_LoginSession: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var id: String = String()
+  public var id: String {
+    get {return _storage._id}
+    set {_uniqueStorage()._id = newValue}
+  }
 
   /// The browser it was made in, as it named itself.
-  public var userAgent: String = String()
+  public var userAgent: String {
+    get {return _storage._userAgent}
+    set {_uniqueStorage()._userAgent = newValue}
+  }
 
   public var createdAt: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {return _createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_createdAt = newValue}
+    get {return _storage._createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._createdAt = newValue}
   }
   /// Returns true if `createdAt` has been explicitly set.
-  public var hasCreatedAt: Bool {return self._createdAt != nil}
+  public var hasCreatedAt: Bool {return _storage._createdAt != nil}
   /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
-  public mutating func clearCreatedAt() {self._createdAt = nil}
+  public mutating func clearCreatedAt() {_uniqueStorage()._createdAt = nil}
 
   public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {return _expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_expiresAt = newValue}
+    get {return _storage._expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._expiresAt = newValue}
   }
   /// Returns true if `expiresAt` has been explicitly set.
-  public var hasExpiresAt: Bool {return self._expiresAt != nil}
+  public var hasExpiresAt: Bool {return _storage._expiresAt != nil}
   /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
-  public mutating func clearExpiresAt() {self._expiresAt = nil}
+  public mutating func clearExpiresAt() {_uniqueStorage()._expiresAt = nil}
 
   /// The sign-in this request came with.
-  public var current: Bool = false
+  public var current: Bool {
+    get {return _storage._current}
+    set {_uniqueStorage()._current = newValue}
+  }
+
+  /// When and from which address it was last used, and the address it was made from; unset or
+  /// empty for a sign-in from before the server kept them. Use is recorded at most every few minutes.
+  public var lastUsedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._lastUsedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._lastUsedAt = newValue}
+  }
+  /// Returns true if `lastUsedAt` has been explicitly set.
+  public var hasLastUsedAt: Bool {return _storage._lastUsedAt != nil}
+  /// Clears the value of `lastUsedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastUsedAt() {_uniqueStorage()._lastUsedAt = nil}
+
+  public var lastIp: String {
+    get {return _storage._lastIp}
+    set {_uniqueStorage()._lastIp = newValue}
+  }
+
+  public var createdIp: String {
+    get {return _storage._createdIp}
+    set {_uniqueStorage()._createdIp = newValue}
+  }
+
+  /// Where last_ip is, such as "Seoul, South Korea", in the language the request asked for
+  /// (Accept-Language) when the database has it: filled when the server's administrators turned
+  /// GeoIP on, empty when it is off or does not know the address.
+  public var location: String {
+    get {return _storage._location}
+    set {_uniqueStorage()._location = newValue}
+  }
+
+  /// What the browser is, as a person reads it, from its User-Agent: the browser, its system,
+  /// and the kind of device when it is not a computer, such as "Chrome · macOS" or
+  /// "Safari · iOS · iPhone". Empty when the server could not tell.
+  public var device: String {
+    get {return _storage._device}
+    set {_uniqueStorage()._device = newValue}
+  }
+
+  /// The system and its version, such as "macOS 10.15.7" or "Android 15".
+  public var os: String {
+    get {return _storage._os}
+    set {_uniqueStorage()._os = newValue}
+  }
+
+  /// An app's version; empty for a browser.
+  public var appVersion: String {
+    get {return _storage._appVersion}
+    set {_uniqueStorage()._appVersion = newValue}
+  }
+
+  /// The device's own model identifier; empty for a browser.
+  public var model: String {
+    get {return _storage._model}
+    set {_uniqueStorage()._model = newValue}
+  }
+
+  /// last_ip is inside a network rather than on the internet (private, loopback, link-local,
+  /// CGNAT): clients say so in place of a location. Set only while GeoIP is on.
+  public var localNetwork: Bool {
+    get {return _storage._localNetwork}
+    set {_uniqueStorage()._localNetwork = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-  fileprivate var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public struct Inaba_V1_ListSessionsRequest: Sendable {
@@ -348,9 +474,113 @@ public struct Inaba_V1_ListSessionsResponse: Sendable {
 
   public var sessions: [Inaba_V1_LoginSession] = []
 
+  /// Whom to credit for the locations, shown under the list; unset when there are none to credit.
+  public var locationCredit: Inaba_V1_LocationCredit {
+    get {return _locationCredit ?? Inaba_V1_LocationCredit()}
+    set {_locationCredit = newValue}
+  }
+  /// Returns true if `locationCredit` has been explicitly set.
+  public var hasLocationCredit: Bool {return self._locationCredit != nil}
+  /// Clears the value of `locationCredit`. Subsequent reads from it will return its default value.
+  public mutating func clearLocationCredit() {self._locationCredit = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _locationCredit: Inaba_V1_LocationCredit? = nil
+}
+
+/// Whom a list's locations came from, as the database's licence asks to be shown with them, such
+/// as DB-IP's "IP Geolocation by DB-IP" linking to https://db-ip.com.
+public struct Inaba_V1_LocationCredit: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var text: String = String()
+
+  public var url: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListSignInAddressesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The browser's sign-in (LoginSession.id) or the app's (SignedInApp.id).
+  public var id: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListSignInAddressesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var addresses: [Inaba_V1_SignInAddress] = []
+
+  public var locationCredit: Inaba_V1_LocationCredit {
+    get {return _locationCredit ?? Inaba_V1_LocationCredit()}
+    set {_locationCredit = newValue}
+  }
+  /// Returns true if `locationCredit` has been explicitly set.
+  public var hasLocationCredit: Bool {return self._locationCredit != nil}
+  /// Clears the value of `locationCredit`. Subsequent reads from it will return its default value.
+  public mutating func clearLocationCredit() {self._locationCredit = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _locationCredit: Inaba_V1_LocationCredit? = nil
+}
+
+/// An address a sign-in was used from. Recorded when an authenticated request comes from a new
+/// address at once, and the same address's last_seen at most every few minutes.
+public struct Inaba_V1_SignInAddress: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ip: String = String()
+
+  public var firstSeen: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _firstSeen ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_firstSeen = newValue}
+  }
+  /// Returns true if `firstSeen` has been explicitly set.
+  public var hasFirstSeen: Bool {return self._firstSeen != nil}
+  /// Clears the value of `firstSeen`. Subsequent reads from it will return its default value.
+  public mutating func clearFirstSeen() {self._firstSeen = nil}
+
+  public var lastSeen: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _lastSeen ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastSeen = newValue}
+  }
+  /// Returns true if `lastSeen` has been explicitly set.
+  public var hasLastSeen: Bool {return self._lastSeen != nil}
+  /// Clears the value of `lastSeen`. Subsequent reads from it will return its default value.
+  public mutating func clearLastSeen() {self._lastSeen = nil}
+
+  /// As LoginSession's.
+  public var location: String = String()
+
+  public var localNetwork: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _firstSeen: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _lastSeen: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public struct Inaba_V1_RevokeSessionRequest: Sendable {
@@ -366,6 +596,168 @@ public struct Inaba_V1_RevokeSessionRequest: Sendable {
 }
 
 public struct Inaba_V1_RevokeSessionResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// An app's sign-in, as LoginSession is a browser's.
+public struct Inaba_V1_SignedInApp: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String {
+    get {return _storage._id}
+    set {_uniqueStorage()._id = newValue}
+  }
+
+  /// What the app called itself as it signed in, such as "Inaba Yoke on Pixel 9".
+  public var name: String {
+    get {return _storage._name}
+    set {_uniqueStorage()._name = newValue}
+  }
+
+  public var createdAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._createdAt = newValue}
+  }
+  /// Returns true if `createdAt` has been explicitly set.
+  public var hasCreatedAt: Bool {return _storage._createdAt != nil}
+  /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
+  public mutating func clearCreatedAt() {_uniqueStorage()._createdAt = nil}
+
+  public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._expiresAt = newValue}
+  }
+  /// Returns true if `expiresAt` has been explicitly set.
+  public var hasExpiresAt: Bool {return _storage._expiresAt != nil}
+  /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
+  public mutating func clearExpiresAt() {_uniqueStorage()._expiresAt = nil}
+
+  /// As LoginSession's.
+  public var lastUsedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._lastUsedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._lastUsedAt = newValue}
+  }
+  /// Returns true if `lastUsedAt` has been explicitly set.
+  public var hasLastUsedAt: Bool {return _storage._lastUsedAt != nil}
+  /// Clears the value of `lastUsedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastUsedAt() {_uniqueStorage()._lastUsedAt = nil}
+
+  public var lastIp: String {
+    get {return _storage._lastIp}
+    set {_uniqueStorage()._lastIp = newValue}
+  }
+
+  public var createdIp: String {
+    get {return _storage._createdIp}
+    set {_uniqueStorage()._createdIp = newValue}
+  }
+
+  public var location: String {
+    get {return _storage._location}
+    set {_uniqueStorage()._location = newValue}
+  }
+
+  /// The sign-in this request came with: the app asking.
+  public var current: Bool {
+    get {return _storage._current}
+    set {_uniqueStorage()._current = newValue}
+  }
+
+  /// The device it is on, from the User-Agent the app sends ("InabaYoke/1.4 (iPhone17,1; iOS 18.2)",
+  /// "InabaYoke/1.4 (Google; Pixel 9; Android 15; API 35)"), as a person reads it: an Apple model
+  /// identifier by its name ("iPhone 16 Pro"; one the server does not know as it is), others as
+  /// "Manufacturer Model". Empty for an app that does not say.
+  public var device: String {
+    get {return _storage._device}
+    set {_uniqueStorage()._device = newValue}
+  }
+
+  /// The system and its version, such as "iOS 18.2" or "Android 15 (API 35)".
+  public var os: String {
+    get {return _storage._os}
+    set {_uniqueStorage()._os = newValue}
+  }
+
+  /// The app's version, such as "1.4.0".
+  public var appVersion: String {
+    get {return _storage._appVersion}
+    set {_uniqueStorage()._appVersion = newValue}
+  }
+
+  /// The model identifier as the app sent it, such as "iPhone17,1" or "Pixel 9".
+  public var model: String {
+    get {return _storage._model}
+    set {_uniqueStorage()._model = newValue}
+  }
+
+  /// As LoginSession's.
+  public var localNetwork: Bool {
+    get {return _storage._localNetwork}
+    set {_uniqueStorage()._localNetwork = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+public struct Inaba_V1_ListAppsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListAppsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var apps: [Inaba_V1_SignedInApp] = []
+
+  /// As ListSessionsResponse's.
+  public var locationCredit: Inaba_V1_LocationCredit {
+    get {return _locationCredit ?? Inaba_V1_LocationCredit()}
+    set {_locationCredit = newValue}
+  }
+  /// Returns true if `locationCredit` has been explicitly set.
+  public var hasLocationCredit: Bool {return self._locationCredit != nil}
+  /// Clears the value of `locationCredit`. Subsequent reads from it will return its default value.
+  public mutating func clearLocationCredit() {self._locationCredit = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _locationCredit: Inaba_V1_LocationCredit? = nil
+}
+
+public struct Inaba_V1_RevokeAppRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_RevokeAppResponse: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
@@ -719,7 +1111,7 @@ public struct Inaba_V1_PollAppLoginResponse: Sendable {
   /// Still waiting for the person. A denied or expired sign-in is an error instead.
   public var pending: Bool = false
 
-  /// The app's API token, once approved: handed over once. Send as "Authorization: Bearer <secret>".
+  /// The app's sign-in token, once approved: handed over once. Send as "Authorization: Bearer <secret>".
   public var token: Inaba_V1_Token {
     get {return _token ?? Inaba_V1_Token()}
     set {_token = newValue}
@@ -1658,6 +2050,156 @@ public struct Inaba_V1_DeleteHostResponse: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_GetGeoIpRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_GeoIpSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Off (the default): nothing is downloaded or looked up, and locations stay empty.
+  public var enabled: Bool = false
+
+  public var source: Inaba_V1_GeoIpSource = .unspecified
+
+  /// The file, for GEO_IP_SOURCE_FILE: an absolute path on the server.
+  public var path: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_GeoIp: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var settings: Inaba_V1_GeoIpSettings {
+    get {return _settings ?? Inaba_V1_GeoIpSettings()}
+    set {_settings = newValue}
+  }
+  /// Returns true if `settings` has been explicitly set.
+  public var hasSettings: Bool {return self._settings != nil}
+  /// Clears the value of `settings`. Subsequent reads from it will return its default value.
+  public mutating func clearSettings() {self._settings = nil}
+
+  public var status: Inaba_V1_GeoIpStatus {
+    get {return _status ?? Inaba_V1_GeoIpStatus()}
+    set {_status = newValue}
+  }
+  /// Returns true if `status` has been explicitly set.
+  public var hasStatus: Bool {return self._status != nil}
+  /// Clears the value of `status`. Subsequent reads from it will return its default value.
+  public mutating func clearStatus() {self._status = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _settings: Inaba_V1_GeoIpSettings? = nil
+  fileprivate var _status: Inaba_V1_GeoIpStatus? = nil
+}
+
+public struct Inaba_V1_GeoIpStatus: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// A database is open and lookups are made.
+  public var loaded: Bool = false
+
+  /// What the database says it is, such as "DBIP-City-Lite" or "GeoLite2-City", and when it was built.
+  public var databaseType: String = String()
+
+  public var builtAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _builtAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_builtAt = newValue}
+  }
+  /// Returns true if `builtAt` has been explicitly set.
+  public var hasBuiltAt: Bool {return self._builtAt != nil}
+  /// Clears the value of `builtAt`. Subsequent reads from it will return its default value.
+  public mutating func clearBuiltAt() {self._builtAt = nil}
+
+  /// The file's size, and when it was last written (downloaded or uploaded).
+  public var fileBytes: UInt64 = 0
+
+  public var updatedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _updatedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_updatedAt = newValue}
+  }
+  /// Returns true if `updatedAt` has been explicitly set.
+  public var hasUpdatedAt: Bool {return self._updatedAt != nil}
+  /// Clears the value of `updatedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearUpdatedAt() {self._updatedAt = nil}
+
+  /// Why the last download or opening failed; empty when it did not.
+  public var lastError: String = String()
+
+  /// A download is under way.
+  public var updating: Bool = false
+
+  /// Whom to credit wherever a location from this database is shown; unset when none is asked.
+  public var credit: Inaba_V1_LocationCredit {
+    get {return _credit ?? Inaba_V1_LocationCredit()}
+    set {_credit = newValue}
+  }
+  /// Returns true if `credit` has been explicitly set.
+  public var hasCredit: Bool {return self._credit != nil}
+  /// Clears the value of `credit`. Subsequent reads from it will return its default value.
+  public mutating func clearCredit() {self._credit = nil}
+
+  /// Whether an uploaded database is on the server, for GEO_IP_SOURCE_UPLOADED.
+  public var hasUpload_p: Bool = false
+
+  /// The MaxMind database the server's configuration sets up for GEO_IP_SOURCE_MAXMIND, such as
+  /// "GeoLite2-City"; empty when it sets up none, and MaxMind cannot be chosen.
+  public var maxmindEdition: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _builtAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _updatedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _credit: Inaba_V1_LocationCredit? = nil
+}
+
+public struct Inaba_V1_LookupGeoIpRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ip: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_LookupGeoIpResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// As LoginSession's.
+  public var location: String = String()
+
+  public var localNetwork: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2811,6 +3353,10 @@ extension Inaba_V1_Permission: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PERMISSION_UNSPECIFIED\0\u{1}PERMISSION_MANAGE_HOSTS\0\u{1}PERMISSION_MANAGE_PROJECTS\0\u{1}PERMISSION_THREADS_ANYWHERE\0\u{1}PERMISSION_AUTOMATIONS\0\u{1}PERMISSION_HOST_SETTINGS\0\u{1}PERMISSION_HOUSEKEEPING\0")
 }
 
+extension Inaba_V1_GeoIpSource: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0GEO_IP_SOURCE_UNSPECIFIED\0\u{1}GEO_IP_SOURCE_DB_IP_LITE\0\u{1}GEO_IP_SOURCE_UPLOADED\0\u{1}GEO_IP_SOURCE_FILE\0\u{1}GEO_IP_SOURCE_MAXMIND\0")
+}
+
 extension Inaba_V1_PushPlatform: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PUSH_PLATFORM_UNSPECIFIED\0\u{1}PUSH_PLATFORM_WEB\0\u{1}PUSH_PLATFORM_APNS\0\u{1}PUSH_PLATFORM_FCM\0")
 }
@@ -3038,53 +3584,160 @@ extension Inaba_V1_DisableTotpRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_LoginSession: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".LoginSession"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}user_agent\0\u{3}created_at\0\u{3}expires_at\0\u{1}current\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}user_agent\0\u{3}created_at\0\u{3}expires_at\0\u{1}current\0\u{3}last_used_at\0\u{3}last_ip\0\u{3}created_ip\0\u{1}location\0\u{1}device\0\u{1}os\0\u{3}app_version\0\u{1}model\0\u{3}local_network\0")
+
+  fileprivate class _StorageClass {
+    var _id: String = String()
+    var _userAgent: String = String()
+    var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _current: Bool = false
+    var _lastUsedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _lastIp: String = String()
+    var _createdIp: String = String()
+    var _location: String = String()
+    var _device: String = String()
+    var _os: String = String()
+    var _appVersion: String = String()
+    var _model: String = String()
+    var _localNetwork: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _id = source._id
+      _userAgent = source._userAgent
+      _createdAt = source._createdAt
+      _expiresAt = source._expiresAt
+      _current = source._current
+      _lastUsedAt = source._lastUsedAt
+      _lastIp = source._lastIp
+      _createdIp = source._createdIp
+      _location = source._location
+      _device = source._device
+      _os = source._os
+      _appVersion = source._appVersion
+      _model = source._model
+      _localNetwork = source._localNetwork
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.userAgent) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
-      case 4: try { try decoder.decodeSingularMessageField(value: &self._expiresAt) }()
-      case 5: try { try decoder.decodeSingularBoolField(value: &self.current) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._userAgent) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._createdAt) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._expiresAt) }()
+        case 5: try { try decoder.decodeSingularBoolField(value: &_storage._current) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._lastUsedAt) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._lastIp) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._createdIp) }()
+        case 9: try { try decoder.decodeSingularStringField(value: &_storage._location) }()
+        case 10: try { try decoder.decodeSingularStringField(value: &_storage._device) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._os) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._appVersion) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._model) }()
+        case 14: try { try decoder.decodeSingularBoolField(value: &_storage._localNetwork) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.id.isEmpty {
-      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
-    }
-    if !self.userAgent.isEmpty {
-      try visitor.visitSingularStringField(value: self.userAgent, fieldNumber: 2)
-    }
-    try { if let v = self._createdAt {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
-    try { if let v = self._expiresAt {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-    } }()
-    if self.current != false {
-      try visitor.visitSingularBoolField(value: self.current, fieldNumber: 5)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._id.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
+      }
+      if !_storage._userAgent.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._userAgent, fieldNumber: 2)
+      }
+      try { if let v = _storage._createdAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      try { if let v = _storage._expiresAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      if _storage._current != false {
+        try visitor.visitSingularBoolField(value: _storage._current, fieldNumber: 5)
+      }
+      try { if let v = _storage._lastUsedAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      if !_storage._lastIp.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._lastIp, fieldNumber: 7)
+      }
+      if !_storage._createdIp.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._createdIp, fieldNumber: 8)
+      }
+      if !_storage._location.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._location, fieldNumber: 9)
+      }
+      if !_storage._device.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._device, fieldNumber: 10)
+      }
+      if !_storage._os.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._os, fieldNumber: 11)
+      }
+      if !_storage._appVersion.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._appVersion, fieldNumber: 12)
+      }
+      if !_storage._model.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._model, fieldNumber: 13)
+      }
+      if _storage._localNetwork != false {
+        try visitor.visitSingularBoolField(value: _storage._localNetwork, fieldNumber: 14)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_LoginSession, rhs: Inaba_V1_LoginSession) -> Bool {
-    if lhs.id != rhs.id {return false}
-    if lhs.userAgent != rhs.userAgent {return false}
-    if lhs._createdAt != rhs._createdAt {return false}
-    if lhs._expiresAt != rhs._expiresAt {return false}
-    if lhs.current != rhs.current {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._id != rhs_storage._id {return false}
+        if _storage._userAgent != rhs_storage._userAgent {return false}
+        if _storage._createdAt != rhs_storage._createdAt {return false}
+        if _storage._expiresAt != rhs_storage._expiresAt {return false}
+        if _storage._current != rhs_storage._current {return false}
+        if _storage._lastUsedAt != rhs_storage._lastUsedAt {return false}
+        if _storage._lastIp != rhs_storage._lastIp {return false}
+        if _storage._createdIp != rhs_storage._createdIp {return false}
+        if _storage._location != rhs_storage._location {return false}
+        if _storage._device != rhs_storage._device {return false}
+        if _storage._os != rhs_storage._os {return false}
+        if _storage._appVersion != rhs_storage._appVersion {return false}
+        if _storage._model != rhs_storage._model {return false}
+        if _storage._localNetwork != rhs_storage._localNetwork {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3111,7 +3764,7 @@ extension Inaba_V1_ListSessionsRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Inaba_V1_ListSessionsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListSessionsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sessions\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sessions\0\u{3}location_credit\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3120,20 +3773,187 @@ extension Inaba_V1_ListSessionsResponse: SwiftProtobuf.Message, SwiftProtobuf._M
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.sessions) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._locationCredit) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.sessions.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.sessions, fieldNumber: 1)
     }
+    try { if let v = self._locationCredit {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListSessionsResponse, rhs: Inaba_V1_ListSessionsResponse) -> Bool {
     if lhs.sessions != rhs.sessions {return false}
+    if lhs._locationCredit != rhs._locationCredit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_LocationCredit: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LocationCredit"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}url\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 1)
+    }
+    if !self.url.isEmpty {
+      try visitor.visitSingularStringField(value: self.url, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_LocationCredit, rhs: Inaba_V1_LocationCredit) -> Bool {
+    if lhs.text != rhs.text {return false}
+    if lhs.url != rhs.url {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListSignInAddressesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListSignInAddressesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListSignInAddressesRequest, rhs: Inaba_V1_ListSignInAddressesRequest) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListSignInAddressesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListSignInAddressesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}addresses\0\u{3}location_credit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.addresses) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._locationCredit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.addresses.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.addresses, fieldNumber: 1)
+    }
+    try { if let v = self._locationCredit {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListSignInAddressesResponse, rhs: Inaba_V1_ListSignInAddressesResponse) -> Bool {
+    if lhs.addresses != rhs.addresses {return false}
+    if lhs._locationCredit != rhs._locationCredit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SignInAddress: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignInAddress"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ip\0\u{3}first_seen\0\u{3}last_seen\0\u{1}location\0\u{3}local_network\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.ip) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._firstSeen) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._lastSeen) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.location) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.localNetwork) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.ip.isEmpty {
+      try visitor.visitSingularStringField(value: self.ip, fieldNumber: 1)
+    }
+    try { if let v = self._firstSeen {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._lastSeen {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if !self.location.isEmpty {
+      try visitor.visitSingularStringField(value: self.location, fieldNumber: 4)
+    }
+    if self.localNetwork != false {
+      try visitor.visitSingularBoolField(value: self.localNetwork, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SignInAddress, rhs: Inaba_V1_SignInAddress) -> Bool {
+    if lhs.ip != rhs.ip {return false}
+    if lhs._firstSeen != rhs._firstSeen {return false}
+    if lhs._lastSeen != rhs._lastSeen {return false}
+    if lhs.location != rhs.location {return false}
+    if lhs.localNetwork != rhs.localNetwork {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3183,6 +4003,274 @@ extension Inaba_V1_RevokeSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._
   }
 
   public static func ==(lhs: Inaba_V1_RevokeSessionResponse, rhs: Inaba_V1_RevokeSessionResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SignedInApp"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}created_at\0\u{3}expires_at\0\u{3}last_used_at\0\u{3}last_ip\0\u{3}created_ip\0\u{1}location\0\u{1}current\0\u{1}device\0\u{1}os\0\u{3}app_version\0\u{1}model\0\u{3}local_network\0")
+
+  fileprivate class _StorageClass {
+    var _id: String = String()
+    var _name: String = String()
+    var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _lastUsedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _lastIp: String = String()
+    var _createdIp: String = String()
+    var _location: String = String()
+    var _current: Bool = false
+    var _device: String = String()
+    var _os: String = String()
+    var _appVersion: String = String()
+    var _model: String = String()
+    var _localNetwork: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _id = source._id
+      _name = source._name
+      _createdAt = source._createdAt
+      _expiresAt = source._expiresAt
+      _lastUsedAt = source._lastUsedAt
+      _lastIp = source._lastIp
+      _createdIp = source._createdIp
+      _location = source._location
+      _current = source._current
+      _device = source._device
+      _os = source._os
+      _appVersion = source._appVersion
+      _model = source._model
+      _localNetwork = source._localNetwork
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._name) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._createdAt) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._expiresAt) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._lastUsedAt) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._lastIp) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._createdIp) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._location) }()
+        case 9: try { try decoder.decodeSingularBoolField(value: &_storage._current) }()
+        case 10: try { try decoder.decodeSingularStringField(value: &_storage._device) }()
+        case 11: try { try decoder.decodeSingularStringField(value: &_storage._os) }()
+        case 12: try { try decoder.decodeSingularStringField(value: &_storage._appVersion) }()
+        case 13: try { try decoder.decodeSingularStringField(value: &_storage._model) }()
+        case 14: try { try decoder.decodeSingularBoolField(value: &_storage._localNetwork) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._id.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
+      }
+      if !_storage._name.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._name, fieldNumber: 2)
+      }
+      try { if let v = _storage._createdAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      try { if let v = _storage._expiresAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      try { if let v = _storage._lastUsedAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      if !_storage._lastIp.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._lastIp, fieldNumber: 6)
+      }
+      if !_storage._createdIp.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._createdIp, fieldNumber: 7)
+      }
+      if !_storage._location.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._location, fieldNumber: 8)
+      }
+      if _storage._current != false {
+        try visitor.visitSingularBoolField(value: _storage._current, fieldNumber: 9)
+      }
+      if !_storage._device.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._device, fieldNumber: 10)
+      }
+      if !_storage._os.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._os, fieldNumber: 11)
+      }
+      if !_storage._appVersion.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._appVersion, fieldNumber: 12)
+      }
+      if !_storage._model.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._model, fieldNumber: 13)
+      }
+      if _storage._localNetwork != false {
+        try visitor.visitSingularBoolField(value: _storage._localNetwork, fieldNumber: 14)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_SignedInApp, rhs: Inaba_V1_SignedInApp) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._id != rhs_storage._id {return false}
+        if _storage._name != rhs_storage._name {return false}
+        if _storage._createdAt != rhs_storage._createdAt {return false}
+        if _storage._expiresAt != rhs_storage._expiresAt {return false}
+        if _storage._lastUsedAt != rhs_storage._lastUsedAt {return false}
+        if _storage._lastIp != rhs_storage._lastIp {return false}
+        if _storage._createdIp != rhs_storage._createdIp {return false}
+        if _storage._location != rhs_storage._location {return false}
+        if _storage._current != rhs_storage._current {return false}
+        if _storage._device != rhs_storage._device {return false}
+        if _storage._os != rhs_storage._os {return false}
+        if _storage._appVersion != rhs_storage._appVersion {return false}
+        if _storage._model != rhs_storage._model {return false}
+        if _storage._localNetwork != rhs_storage._localNetwork {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListAppsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAppsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListAppsRequest, rhs: Inaba_V1_ListAppsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListAppsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAppsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}apps\0\u{3}location_credit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.apps) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._locationCredit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.apps.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.apps, fieldNumber: 1)
+    }
+    try { if let v = self._locationCredit {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListAppsResponse, rhs: Inaba_V1_ListAppsResponse) -> Bool {
+    if lhs.apps != rhs.apps {return false}
+    if lhs._locationCredit != rhs._locationCredit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_RevokeAppRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevokeAppRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_RevokeAppRequest, rhs: Inaba_V1_RevokeAppRequest) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_RevokeAppResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RevokeAppResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_RevokeAppResponse, rhs: Inaba_V1_RevokeAppResponse) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5657,6 +6745,248 @@ extension Inaba_V1_DeleteHostResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
   }
 
   public static func ==(lhs: Inaba_V1_DeleteHostResponse, rhs: Inaba_V1_DeleteHostResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GetGeoIpRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetGeoIpRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GetGeoIpRequest, rhs: Inaba_V1_GetGeoIpRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GeoIpSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GeoIpSettings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}source\0\u{1}path\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.source) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 1)
+    }
+    if self.source != .unspecified {
+      try visitor.visitSingularEnumField(value: self.source, fieldNumber: 2)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GeoIpSettings, rhs: Inaba_V1_GeoIpSettings) -> Bool {
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.source != rhs.source {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GeoIp: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GeoIp"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}status\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._settings) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._status) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._settings {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._status {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GeoIp, rhs: Inaba_V1_GeoIp) -> Bool {
+    if lhs._settings != rhs._settings {return false}
+    if lhs._status != rhs._status {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_GeoIpStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GeoIpStatus"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}loaded\0\u{3}database_type\0\u{3}built_at\0\u{3}file_bytes\0\u{3}updated_at\0\u{3}last_error\0\u{1}updating\0\u{1}credit\0\u{3}has_upload\0\u{3}maxmind_edition\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.loaded) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.databaseType) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._builtAt) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.fileBytes) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._updatedAt) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.lastError) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.updating) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._credit) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.hasUpload_p) }()
+      case 10: try { try decoder.decodeSingularStringField(value: &self.maxmindEdition) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.loaded != false {
+      try visitor.visitSingularBoolField(value: self.loaded, fieldNumber: 1)
+    }
+    if !self.databaseType.isEmpty {
+      try visitor.visitSingularStringField(value: self.databaseType, fieldNumber: 2)
+    }
+    try { if let v = self._builtAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if self.fileBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.fileBytes, fieldNumber: 4)
+    }
+    try { if let v = self._updatedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    if !self.lastError.isEmpty {
+      try visitor.visitSingularStringField(value: self.lastError, fieldNumber: 6)
+    }
+    if self.updating != false {
+      try visitor.visitSingularBoolField(value: self.updating, fieldNumber: 7)
+    }
+    try { if let v = self._credit {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
+    if self.hasUpload_p != false {
+      try visitor.visitSingularBoolField(value: self.hasUpload_p, fieldNumber: 9)
+    }
+    if !self.maxmindEdition.isEmpty {
+      try visitor.visitSingularStringField(value: self.maxmindEdition, fieldNumber: 10)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GeoIpStatus, rhs: Inaba_V1_GeoIpStatus) -> Bool {
+    if lhs.loaded != rhs.loaded {return false}
+    if lhs.databaseType != rhs.databaseType {return false}
+    if lhs._builtAt != rhs._builtAt {return false}
+    if lhs.fileBytes != rhs.fileBytes {return false}
+    if lhs._updatedAt != rhs._updatedAt {return false}
+    if lhs.lastError != rhs.lastError {return false}
+    if lhs.updating != rhs.updating {return false}
+    if lhs._credit != rhs._credit {return false}
+    if lhs.hasUpload_p != rhs.hasUpload_p {return false}
+    if lhs.maxmindEdition != rhs.maxmindEdition {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_LookupGeoIpRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LookupGeoIpRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}ip\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.ip) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.ip.isEmpty {
+      try visitor.visitSingularStringField(value: self.ip, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_LookupGeoIpRequest, rhs: Inaba_V1_LookupGeoIpRequest) -> Bool {
+    if lhs.ip != rhs.ip {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_LookupGeoIpResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".LookupGeoIpResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}location\0\u{3}local_network\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.location) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.localNetwork) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.location.isEmpty {
+      try visitor.visitSingularStringField(value: self.location, fieldNumber: 1)
+    }
+    if self.localNetwork != false {
+      try visitor.visitSingularBoolField(value: self.localNetwork, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_LookupGeoIpResponse, rhs: Inaba_V1_LookupGeoIpResponse) -> Bool {
+    if lhs.location != rhs.location {return false}
+    if lhs.localNetwork != rhs.localNetwork {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

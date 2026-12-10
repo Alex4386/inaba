@@ -39,7 +39,7 @@ paths:
             description: |-
                 An app's sign-in on another device, for a phone whose browser cannot run the web UI: as a host
                  signs in (StartHostLogin), the app shows a code, a signed-in person approves it on another device
-                 at the verification address (ApproveAppLogin), and the app's polling picks up an API token.
+                 at the verification address (ApproveAppLogin), and the app's polling picks up its token, as ExchangeAppCode's.
                  Needs no sign-in.
             operationId: AuthService_StartAppLogin
             requestBody:
@@ -126,8 +126,9 @@ paths:
             description: |-
                 Ends an app's sign-in: the app opened the web UI at /ui/?app=CHALLENGE, where CHALLENGE is the
                  base64url SHA-256 of a verifier it keeps, the person signed in there any way the server offers,
-                 and CreateAppCode sent the browser back to the app with a code. The code and the verifier make an
-                 API token for the device, as CreateToken does; a code is good once, for two minutes. Needs no sign-in.
+                 and CreateAppCode sent the browser back to the app with a code. The code and the verifier make a
+                 token for the device, used as an API token is but listed by ListApps; a code is good once, for two
+                 minutes. Needs no sign-in.
             operationId: AuthService_ExchangeAppCode
             requestBody:
                 content:
@@ -1064,6 +1065,77 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListDirectoryResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/geoip:
+        get:
+            tags:
+                - AdminService
+            description: |-
+                GeoIP: naming where sign-ins were used from, off until an administrator turns it on. Lookups
+                 are made on the server, against a database file on its disk; no address leaves it. A database
+                 of one's own is uploaded with PUT /v1/geoip/database, the MMDB file as the body.
+            operationId: AdminService_GetGeoIp
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GeoIp'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - AdminService
+            description: 'Saves the settings and applies them: turned on with DB-IP, the download starts at once.'
+            operationId: AdminService_SetGeoIp
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GeoIpSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GeoIp'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/geoip/locations/{ip}:
+        get:
+            tags:
+                - AdminService
+            description: 'Where an address is, by the database in use: to try it.'
+            operationId: AdminService_LookupGeoIp
+            parameters:
+                - name: ip
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LookupGeoIpResponse'
                 default:
                     description: Default error response
                     content:
@@ -2101,6 +2173,79 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/me/apps:
+        get:
+            tags:
+                - AuthService
+            description: |-
+                The account's sign-ins in apps (Inaba Yoke, and any app that signed in through the server's
+                 app sign-in), apart from its API tokens, to end any of them.
+            operationId: AuthService_ListApps
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListAppsResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/me/apps/{id}:
+        delete:
+            tags:
+                - AuthService
+            operationId: AuthService_RevokeApp
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RevokeAppResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/me/apps/{id}/addresses:
+        get:
+            tags:
+                - AuthService
+            description: |-
+                The addresses one of the account's browser or app sign-ins has been used from, the latest
+                 first: the latest 50, each with when it was first and last seen.
+            operationId: AuthService_ListSignInAddresses
+            parameters:
+                - name: id
+                  in: path
+                  description: The browser's sign-in (LoginSession.id) or the app's (SignedInApp.id).
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListSignInAddressesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/me/channels:
         get:
             tags:
@@ -2571,6 +2716,34 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/RevokeSessionResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/me/sessions/{id}/addresses:
+        get:
+            tags:
+                - AuthService
+            description: |-
+                The addresses one of the account's browser or app sign-ins has been used from, the latest
+                 first: the latest 50, each with when it was first and last seen.
+            operationId: AuthService_ListSignInAddresses
+            parameters:
+                - name: id
+                  in: path
+                  description: The browser's sign-in (LoginSession.id) or the app's (SignedInApp.id).
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListSignInAddressesResponse'
                 default:
                     description: Default error response
                     content:
@@ -6025,6 +6198,7 @@ paths:
         get:
             tags:
                 - AuthService
+            description: The account's API tokens; apps' sign-ins are listed by ListApps.
             operationId: AuthService_ListTokens
             responses:
                 "200":
@@ -6171,7 +6345,7 @@ paths:
         get:
             tags:
                 - AdminService
-            description: Lists every account's API tokens.
+            description: Lists every account's API tokens, then its apps' sign-ins (which ListTokens leaves to ListApps).
             operationId: AdminService_ListUserTokens
             responses:
                 "200":
@@ -6761,7 +6935,7 @@ components:
                     type: string
                 new_password:
                     type: string
-                    description: At least 8 characters. Every other sign-in of the account ends with the change.
+                    description: At least 8 characters. Every other browser sign-in of the account ends with the change.
         ChangePasswordResponse:
             type: object
             properties: {}
@@ -7738,6 +7912,61 @@ components:
                 The agent asks the person to fill in a form, such as its questions with options to pick
                  (an ACP form elicitation). Answered with Respond: option_id accept with content, decline,
                  or empty to cancel; settled by a PermissionResolved.
+        GeoIp:
+            type: object
+            properties:
+                settings:
+                    $ref: '#/components/schemas/GeoIpSettings'
+                status:
+                    $ref: '#/components/schemas/GeoIpStatus'
+        GeoIpSettings:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: 'Off (the default): nothing is downloaded or looked up, and locations stay empty.'
+                source:
+                    type: integer
+                    format: enum
+                path:
+                    type: string
+                    description: 'The file, for GEO_IP_SOURCE_FILE: an absolute path on the server.'
+        GeoIpStatus:
+            type: object
+            properties:
+                loaded:
+                    type: boolean
+                    description: A database is open and lookups are made.
+                database_type:
+                    type: string
+                    description: What the database says it is, such as "DBIP-City-Lite" or "GeoLite2-City", and when it was built.
+                built_at:
+                    type: string
+                    format: date-time
+                file_bytes:
+                    type: string
+                    description: The file's size, and when it was last written (downloaded or uploaded).
+                updated_at:
+                    type: string
+                    format: date-time
+                last_error:
+                    type: string
+                    description: Why the last download or opening failed; empty when it did not.
+                updating:
+                    type: boolean
+                    description: A download is under way.
+                credit:
+                    allOf:
+                        - $ref: '#/components/schemas/LocationCredit'
+                    description: Whom to credit wherever a location from this database is shown; unset when none is asked.
+                has_upload:
+                    type: boolean
+                    description: Whether an uploaded database is on the server, for GEO_IP_SOURCE_UPLOADED.
+                maxmind_edition:
+                    type: string
+                    description: |-
+                        The MaxMind database the server's configuration sets up for GEO_IP_SOURCE_MAXMIND, such as
+                         "GeoLite2-City"; empty when it sets up none, and MaxMind cannot be chosen.
         GetConfigResponse:
             type: object
             properties:
@@ -8314,6 +8543,17 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/AcpAgent'
+        ListAppsResponse:
+            type: object
+            properties:
+                apps:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SignedInApp'
+                location_credit:
+                    allOf:
+                        - $ref: '#/components/schemas/LocationCredit'
+                    description: As ListSessionsResponse's.
         ListAutomationsResponse:
             type: object
             properties:
@@ -8490,6 +8730,19 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/LoginSession'
+                location_credit:
+                    allOf:
+                        - $ref: '#/components/schemas/LocationCredit'
+                    description: Whom to credit for the locations, shown under the list; unset when there are none to credit.
+        ListSignInAddressesResponse:
+            type: object
+            properties:
+                addresses:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SignInAddress'
+                location_credit:
+                    $ref: '#/components/schemas/LocationCredit'
         ListSnoozesResponse:
             type: object
             properties:
@@ -8539,6 +8792,16 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/User'
+        LocationCredit:
+            type: object
+            properties:
+                text:
+                    type: string
+                url:
+                    type: string
+            description: |-
+                Whom a list's locations came from, as the database's licence asks to be shown with them, such
+                 as DB-IP's "IP Geolocation by DB-IP" linking to https://db-ip.com.
         LoginRequest:
             type: object
             properties:
@@ -8568,9 +8831,53 @@ components:
                 current:
                     type: boolean
                     description: The sign-in this request came with.
+                last_used_at:
+                    type: string
+                    description: |-
+                        When and from which address it was last used, and the address it was made from; unset or
+                         empty for a sign-in from before the server kept them. Use is recorded at most every few minutes.
+                    format: date-time
+                last_ip:
+                    type: string
+                created_ip:
+                    type: string
+                location:
+                    type: string
+                    description: |-
+                        Where last_ip is, such as "Seoul, South Korea", in the language the request asked for
+                         (Accept-Language) when the database has it: filled when the server's administrators turned
+                         GeoIP on, empty when it is off or does not know the address.
+                device:
+                    type: string
+                    description: |-
+                        What the browser is, as a person reads it, from its User-Agent: the browser, its system,
+                         and the kind of device when it is not a computer, such as "Chrome · macOS" or
+                         "Safari · iOS · iPhone". Empty when the server could not tell.
+                os:
+                    type: string
+                    description: The system and its version, such as "macOS 10.15.7" or "Android 15".
+                app_version:
+                    type: string
+                    description: An app's version; empty for a browser.
+                model:
+                    type: string
+                    description: The device's own model identifier; empty for a browser.
+                local_network:
+                    type: boolean
+                    description: |-
+                        last_ip is inside a network rather than on the internet (private, loopback, link-local,
+                         CGNAT): clients say so in place of a location. Set only while GeoIP is on.
         LogoutResponse:
             type: object
             properties: {}
+        LookupGeoIpResponse:
+            type: object
+            properties:
+                location:
+                    type: string
+                    description: As LoginSession's.
+                local_network:
+                    type: boolean
         MarkThreadSeenRequest:
             type: object
             properties:
@@ -8983,7 +9290,7 @@ components:
                 token:
                     allOf:
                         - $ref: '#/components/schemas/Token'
-                    description: 'The app''s API token, once approved: handed over once. Send as "Authorization: Bearer <secret>".'
+                    description: 'The app''s sign-in token, once approved: handed over once. Send as "Authorization: Bearer <secret>".'
                 secret:
                     type: string
         PollHostLoginRequest:
@@ -9468,6 +9775,9 @@ components:
         RestartHostResponse:
             type: object
             properties: {}
+        RevokeAppResponse:
+            type: object
+            properties: {}
         RevokeHostInviteResponse:
             type: object
             properties: {}
@@ -9778,9 +10088,75 @@ components:
         ShutdownDeviceResponse:
             type: object
             properties: {}
+        SignInAddress:
+            type: object
+            properties:
+                ip:
+                    type: string
+                first_seen:
+                    type: string
+                    format: date-time
+                last_seen:
+                    type: string
+                    format: date-time
+                location:
+                    type: string
+                    description: As LoginSession's.
+                local_network:
+                    type: boolean
+            description: |-
+                An address a sign-in was used from. Recorded when an authenticated request comes from a new
+                 address at once, and the same address's last_seen at most every few minutes.
         SignOutMcpServerResponse:
             type: object
             properties: {}
+        SignedInApp:
+            type: object
+            properties:
+                id:
+                    type: string
+                name:
+                    type: string
+                    description: What the app called itself as it signed in, such as "Inaba Yoke on Pixel 9".
+                created_at:
+                    type: string
+                    format: date-time
+                expires_at:
+                    type: string
+                    format: date-time
+                last_used_at:
+                    type: string
+                    description: As LoginSession's.
+                    format: date-time
+                last_ip:
+                    type: string
+                created_ip:
+                    type: string
+                location:
+                    type: string
+                current:
+                    type: boolean
+                    description: 'The sign-in this request came with: the app asking.'
+                device:
+                    type: string
+                    description: |-
+                        The device it is on, from the User-Agent the app sends ("InabaYoke/1.4 (iPhone17,1; iOS 18.2)",
+                         "InabaYoke/1.4 (Google; Pixel 9; Android 15; API 35)"), as a person reads it: an Apple model
+                         identifier by its name ("iPhone 16 Pro"; one the server does not know as it is), others as
+                         "Manufacturer Model". Empty for an app that does not say.
+                os:
+                    type: string
+                    description: The system and its version, such as "iOS 18.2" or "Android 15 (API 35)".
+                app_version:
+                    type: string
+                    description: The app's version, such as "1.4.0".
+                model:
+                    type: string
+                    description: The model identifier as the app sent it, such as "iPhone17,1" or "Pixel 9".
+                local_network:
+                    type: boolean
+                    description: As LoginSession's.
+            description: An app's sign-in, as LoginSession is a browser's.
         SlackChannel:
             type: object
             properties:
