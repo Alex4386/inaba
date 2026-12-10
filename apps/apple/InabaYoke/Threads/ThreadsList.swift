@@ -157,39 +157,37 @@ struct ThreadsList: View {
     /// Threads and Terminals, each list on its own, switched between at the foot of the column.
     @ViewBuilder private var tabs: some View {
         let running = terminals?.list.filter { !$0.exited }.count ?? 0
-        #if targetEnvironment(macCatalyst)
-        // The Mac idiom puts a TabView's tabs in the window's toolbar, at its top: here the two are a control at the
-        // column's foot instead, as the Mac has no tab bar there.
-        Group {
-            if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if terminals?.off == false {
-                Picker("View", selection: $terminalsShown) {
-                    Text("Threads").tag(false)
-                    // How many run, as the tab bar's badge says elsewhere.
-                    (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
+        // In a sidebar (iPad, the Mac) the two are a control at the column's foot: a TabView there puts its bar in
+        // the window's toolbar on the Mac, and on iPad floats it over the column's edge rather than under the column.
+        if sizeClass != .compact {
+            Group {
+                if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if terminals?.off == false {
+                    Picker("View", selection: $terminalsShown) {
+                        Text("Threads").tag(false)
+                        // How many run, as the tab bar's badge says elsewhere.
+                        (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .padding(8)
+                    .background(.bar)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(8)
-                .background(.bar)
+            }
+        } else {
+            TabView(selection: Binding(get: { showsTerminals }, set: { terminalsShown = $0 })) {
+                Tab("Threads", systemImage: "text.bubble", value: false) {
+                    banners(threadsList)
+                        // A host without terminals has the one list, and no bar to switch from it.
+                        .toolbar(terminals?.off == false ? .visible : .hidden, for: .tabBar)
+                }
+                Tab("Terminals", systemImage: "apple.terminal", value: true) { banners(terminalsList) }
+                    // How many run, as Phone's Recents tab says how many calls were missed.
+                    .badge(running)
             }
         }
-        #else
-        TabView(selection: Binding(get: { showsTerminals }, set: { terminalsShown = $0 })) {
-            Tab("Threads", systemImage: "text.bubble", value: false) {
-                banners(threadsList)
-                    // A host without terminals has the one list, and no bar to switch from it.
-                    .toolbar(terminals?.off == false ? .visible : .hidden, for: .tabBar)
-            }
-            Tab("Terminals", systemImage: "apple.terminal", value: true) { banners(terminalsList) }
-                // How many run, as Phone's Recents tab says how many calls were missed.
-                .badge(running)
-        }
-        // At the foot of the column on iPad too, as on iPhone, rather than floating over its top.
-        .environment(\.horizontalSizeClass, .compact)
-        #endif
     }
 
     /// The host's projects and their threads, or what the search found.
