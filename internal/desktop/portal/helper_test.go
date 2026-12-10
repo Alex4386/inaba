@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -343,10 +344,12 @@ func TheHelperSharesThroughThePortal(t *testing.T, helper, dir string) {
 
 	// Nothing asked yet: the displays are Sway's outputs, the hint says what to do, and an agent's calls fail so.
 	ds, err := r.Displays(ctx)
-	if err != nil || len(ds) != 2 || ds[1].Width != 1280 || ds[1].Scale != 2 || ds[1].X != 1280 {
+	// By name: the outputs come in the order Sway announced them, which is not the configuration's.
+	i := slices.IndexFunc(ds, func(d *inabav1.DesktopDisplay) bool { return d.Name == "HEADLESS-2" })
+	if err != nil || len(ds) != 2 || i < 0 || ds[i].Width != 1280 || ds[i].Scale != 2 || ds[i].X != 1280 {
 		t.Fatalf("displays: %v %v", ds, err)
 	}
-	display := ds[1].Id
+	display := ds[i].Id
 	if perm, err := r.Permissions(ctx); err != nil || !strings.Contains(perm.Hint, "open it in inaba, and GNOME asks") {
 		t.Fatalf("permissions: %v %v", perm, err)
 	}
@@ -415,12 +418,31 @@ func TheHelperSharesThroughThePortal(t *testing.T, helper, dir string) {
 	sess := p.sessions[len(p.sessions)-1]
 	p.mu.Unlock()
 	_ = c.Emit(sess, "org.freedesktop.portal.Session.Closed", map[string]dbus.Variant{})
-	eventually(t, "the grant dropped", func() bool { _, err := os.Stat(grant); return os.IsNotExist(err) })
+	// Its token goes; when it stopped stays, as a refusal's does, so opening it again waits a while to ask (askAgain).
+	eventually(t, "the grant dropped", func() bool { g := loadGrant(grant); return g.Token == "" && !g.RefusedAt.IsZero() })
 	if perm, _ := r.Permissions(ctx); !strings.Contains(perm.Hint, "stopped at the machine") {
 		t.Fatalf("stopped: %v", perm)
 	}
+	// A viewer still open tries again: the stop holds a while, and nothing is asked at the machine.
+	asked := len(p.seen())
+	if err := r.Share(ctx); err == nil || !strings.Contains(err.Error(), "stopped at the machine") {
+		t.Fatalf("shared again at once after a stop: %v", err)
+	}
+	if got := p.seen(); len(got) != asked {
+		t.Fatalf("the portal was called again: %v", got[asked:])
+	}
+
+	// That while over, as for a helper started after it: the next share asks with no token.
+	conn.Close()
+	<-exited
+	if err := os.WriteFile(grant, []byte(fmt.Sprintf(`{"refused_at":%q}`, time.Now().Add(-2*askAgain).Format(time.RFC3339Nano))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, conn, exited = startHelper(t, helper, "--grant", grant)
 	// Refused this time: kept, and not asked again at once.
-	_ = r.Share(ctx)
+	if err := r.Share(ctx); err != nil {
+		t.Fatal(err)
+	}
 	p.answers <- 1
 	eventually(t, "the refusal", func() bool { perm, _ := r.Permissions(ctx); return strings.Contains(perm.Hint, "refused") })
 	if err := r.Share(ctx); err == nil {
