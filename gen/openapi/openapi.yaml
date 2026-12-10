@@ -7154,7 +7154,13 @@ components:
                     type: string
         BrowserInputResponse:
             type: object
-            properties: {}
+            properties:
+                editing:
+                    type: boolean
+                    description: |-
+                        Set after a mouse release or a key's release: whether the page's focused element then takes typed text (a text
+                         field, a textarea, something contenteditable), for a phone to raise its keyboard only for one. After Enter, a
+                         form's one-line field is not: Enter sent the form. Unset from a host before it, or when it cannot be told.
         BrowserPage:
             type: object
             properties:
@@ -7227,6 +7233,11 @@ components:
                 control:
                     type: integer
                     format: enum
+                agent_thread:
+                    type: string
+                    description: |-
+                        While control is BROWSER_CONTROL_AGENT, the thread whose agent has the browser: a project's threads may share
+                         one, so it can be another's. Empty otherwise, and from a host before it.
         CatchUpRequest:
             type: object
             properties:

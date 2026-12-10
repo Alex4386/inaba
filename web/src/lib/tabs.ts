@@ -1,3 +1,5 @@
+import { BrowserControl, type BrowserState } from "@/gen/inaba/v1/browser_pb";
+
 /** Every surface a dock can show, in the order an empty dock offers them. */
 export const surfaces = ["browser", "devices", "desktop", "shell", "files", "changes"] as const;
 /** What a dock tab shows. */
@@ -46,6 +48,13 @@ export function oneChanges<D extends string>(docks: Docks<D>): Docks<D> {
  * mcp module's sign_in_mcp_server, which opens its sign-in page in the thread's browser for the person to use.
  */
 export const isBrowserTool = (title: string) => /(^|[^a-z])browser_[a-z]/i.test(title) || /(^|[^a-z])sign_in_mcp_server($|[^a-z_])/i.test(title);
+
+/** Whether the host's word on a thread's browser says that thread's agent has just taken it: it has it now, and had not in
+ * the word before; the first word heard counts, for someone who arrives while the agent browses. */
+export const agentTookBrowser = (prev: BrowserState | undefined, next: BrowserState, threadId: string) => {
+  const has = (st: BrowserState | undefined) => st?.control === BrowserControl.AGENT && st.agentThread === threadId;
+  return has(next) && !has(prev);
+};
 
 /** Whether a tool call's title names one of the shell tools a thread's agent gets for a shell handed to it. */
 export const isShellTool = (title: string) => /(^|[^a-z])shell_(list|read|type|wait)($|[^a-z_])/i.test(title);

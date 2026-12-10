@@ -308,7 +308,15 @@ func (s *service) Input(ctx context.Context, req *inabav1.BrowserInputRequest) (
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, "the page did not take it: "+err.Error())
 	}
-	return &inabav1.BrowserInputResponse{}, nil
+	res := &inabav1.BrowserInputResponse{}
+	// After a click or a key's release (Enter sending a form, Tab moving on), whether a text field has focus: a
+	// phone raises its keyboard for one only.
+	if e := req.GetMouse(); e != nil && e.Type == "released" || req.GetKey().GetType() == "up" {
+		if editing, ok := editingIn(p, req.GetKey().GetKey() == "Enter"); ok {
+			res.Editing = &editing
+		}
+	}
+	return res, nil
 }
 
 func (s *service) Navigate(ctx context.Context, req *inabav1.NavigateRequest) (*inabav1.BrowserState, error) {

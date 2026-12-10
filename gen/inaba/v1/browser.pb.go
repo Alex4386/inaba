@@ -493,8 +493,11 @@ type BrowserState struct {
 	// Oldest first.
 	Pages []*BrowserPage `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
 	// The page a Navigate with new_page, or its devtools, opened.
-	Opened        string         `protobuf:"bytes,2,opt,name=opened,proto3" json:"opened,omitempty"`
-	Control       BrowserControl `protobuf:"varint,3,opt,name=control,proto3,enum=inaba.v1.BrowserControl" json:"control,omitempty"`
+	Opened  string         `protobuf:"bytes,2,opt,name=opened,proto3" json:"opened,omitempty"`
+	Control BrowserControl `protobuf:"varint,3,opt,name=control,proto3,enum=inaba.v1.BrowserControl" json:"control,omitempty"`
+	// While control is BROWSER_CONTROL_AGENT, the thread whose agent has the browser: a project's threads may share
+	// one, so it can be another's. Empty otherwise, and from a host before it.
+	AgentThread   string `protobuf:"bytes,4,opt,name=agent_thread,json=agentThread,proto3" json:"agent_thread,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -550,6 +553,57 @@ func (x *BrowserState) GetControl() BrowserControl {
 	return BrowserControl_BROWSER_CONTROL_UNSPECIFIED
 }
 
+func (x *BrowserState) GetAgentThread() string {
+	if x != nil {
+		return x.AgentThread
+	}
+	return ""
+}
+
+type WatchBrowserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchBrowserRequest) Reset() {
+	*x = WatchBrowserRequest{}
+	mi := &file_inaba_v1_browser_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchBrowserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchBrowserRequest) ProtoMessage() {}
+
+func (x *WatchBrowserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_browser_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchBrowserRequest.ProtoReflect.Descriptor instead.
+func (*WatchBrowserRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WatchBrowserRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
 type SetBrowserControlRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
@@ -560,7 +614,7 @@ type SetBrowserControlRequest struct {
 
 func (x *SetBrowserControlRequest) Reset() {
 	*x = SetBrowserControlRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[7]
+	mi := &file_inaba_v1_browser_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -572,7 +626,7 @@ func (x *SetBrowserControlRequest) String() string {
 func (*SetBrowserControlRequest) ProtoMessage() {}
 
 func (x *SetBrowserControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[7]
+	mi := &file_inaba_v1_browser_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -585,7 +639,7 @@ func (x *SetBrowserControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBrowserControlRequest.ProtoReflect.Descriptor instead.
 func (*SetBrowserControlRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{7}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetBrowserControlRequest) GetThreadId() string {
@@ -611,7 +665,7 @@ type OpenBrowserRequest struct {
 
 func (x *OpenBrowserRequest) Reset() {
 	*x = OpenBrowserRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[8]
+	mi := &file_inaba_v1_browser_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +677,7 @@ func (x *OpenBrowserRequest) String() string {
 func (*OpenBrowserRequest) ProtoMessage() {}
 
 func (x *OpenBrowserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[8]
+	mi := &file_inaba_v1_browser_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +690,7 @@ func (x *OpenBrowserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenBrowserRequest.ProtoReflect.Descriptor instead.
 func (*OpenBrowserRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{8}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OpenBrowserRequest) GetThreadId() string {
@@ -655,7 +709,7 @@ type CloseBrowserRequest struct {
 
 func (x *CloseBrowserRequest) Reset() {
 	*x = CloseBrowserRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[9]
+	mi := &file_inaba_v1_browser_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -667,7 +721,7 @@ func (x *CloseBrowserRequest) String() string {
 func (*CloseBrowserRequest) ProtoMessage() {}
 
 func (x *CloseBrowserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[9]
+	mi := &file_inaba_v1_browser_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -680,7 +734,7 @@ func (x *CloseBrowserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseBrowserRequest.ProtoReflect.Descriptor instead.
 func (*CloseBrowserRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{9}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CloseBrowserRequest) GetThreadId() string {
@@ -698,7 +752,7 @@ type CloseBrowserResponse struct {
 
 func (x *CloseBrowserResponse) Reset() {
 	*x = CloseBrowserResponse{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[10]
+	mi := &file_inaba_v1_browser_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +764,7 @@ func (x *CloseBrowserResponse) String() string {
 func (*CloseBrowserResponse) ProtoMessage() {}
 
 func (x *CloseBrowserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[10]
+	mi := &file_inaba_v1_browser_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +777,7 @@ func (x *CloseBrowserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseBrowserResponse.ProtoReflect.Descriptor instead.
 func (*CloseBrowserResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{10}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{11}
 }
 
 type WatchPageRequest struct {
@@ -744,7 +798,7 @@ type WatchPageRequest struct {
 
 func (x *WatchPageRequest) Reset() {
 	*x = WatchPageRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[11]
+	mi := &file_inaba_v1_browser_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -756,7 +810,7 @@ func (x *WatchPageRequest) String() string {
 func (*WatchPageRequest) ProtoMessage() {}
 
 func (x *WatchPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[11]
+	mi := &file_inaba_v1_browser_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -769,7 +823,7 @@ func (x *WatchPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchPageRequest.ProtoReflect.Descriptor instead.
 func (*WatchPageRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{11}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WatchPageRequest) GetThreadId() string {
@@ -843,7 +897,7 @@ type PageFrame struct {
 
 func (x *PageFrame) Reset() {
 	*x = PageFrame{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[12]
+	mi := &file_inaba_v1_browser_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +909,7 @@ func (x *PageFrame) String() string {
 func (*PageFrame) ProtoMessage() {}
 
 func (x *PageFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[12]
+	mi := &file_inaba_v1_browser_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +922,7 @@ func (x *PageFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageFrame.ProtoReflect.Descriptor instead.
 func (*PageFrame) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{12}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PageFrame) GetPageId() string {
@@ -969,7 +1023,7 @@ type PageDialog struct {
 
 func (x *PageDialog) Reset() {
 	*x = PageDialog{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[13]
+	mi := &file_inaba_v1_browser_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -981,7 +1035,7 @@ func (x *PageDialog) String() string {
 func (*PageDialog) ProtoMessage() {}
 
 func (x *PageDialog) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[13]
+	mi := &file_inaba_v1_browser_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -994,7 +1048,7 @@ func (x *PageDialog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageDialog.ProtoReflect.Descriptor instead.
 func (*PageDialog) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{13}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PageDialog) GetType() string {
@@ -1033,7 +1087,7 @@ type AnswerDialogRequest struct {
 
 func (x *AnswerDialogRequest) Reset() {
 	*x = AnswerDialogRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[14]
+	mi := &file_inaba_v1_browser_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +1099,7 @@ func (x *AnswerDialogRequest) String() string {
 func (*AnswerDialogRequest) ProtoMessage() {}
 
 func (x *AnswerDialogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[14]
+	mi := &file_inaba_v1_browser_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1112,7 @@ func (x *AnswerDialogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerDialogRequest.ProtoReflect.Descriptor instead.
 func (*AnswerDialogRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{14}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AnswerDialogRequest) GetThreadId() string {
@@ -1102,7 +1156,7 @@ type AgentCursor struct {
 
 func (x *AgentCursor) Reset() {
 	*x = AgentCursor{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[15]
+	mi := &file_inaba_v1_browser_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1114,7 +1168,7 @@ func (x *AgentCursor) String() string {
 func (*AgentCursor) ProtoMessage() {}
 
 func (x *AgentCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[15]
+	mi := &file_inaba_v1_browser_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1127,7 +1181,7 @@ func (x *AgentCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentCursor.ProtoReflect.Descriptor instead.
 func (*AgentCursor) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{15}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AgentCursor) GetX() float64 {
@@ -1168,7 +1222,7 @@ type BrowserInputRequest struct {
 
 func (x *BrowserInputRequest) Reset() {
 	*x = BrowserInputRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[16]
+	mi := &file_inaba_v1_browser_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1234,7 @@ func (x *BrowserInputRequest) String() string {
 func (*BrowserInputRequest) ProtoMessage() {}
 
 func (x *BrowserInputRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[16]
+	mi := &file_inaba_v1_browser_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1247,7 @@ func (x *BrowserInputRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserInputRequest.ProtoReflect.Descriptor instead.
 func (*BrowserInputRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{16}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *BrowserInputRequest) GetThreadId() string {
@@ -1286,14 +1340,18 @@ func (*BrowserInputRequest_Text) isBrowserInputRequest_Event() {}
 func (*BrowserInputRequest_Composition) isBrowserInputRequest_Event() {}
 
 type BrowserInputResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set after a mouse release or a key's release: whether the page's focused element then takes typed text (a text
+	// field, a textarea, something contenteditable), for a phone to raise its keyboard only for one. After Enter, a
+	// form's one-line field is not: Enter sent the form. Unset from a host before it, or when it cannot be told.
+	Editing       *bool `protobuf:"varint,1,opt,name=editing,proto3,oneof" json:"editing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BrowserInputResponse) Reset() {
 	*x = BrowserInputResponse{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[17]
+	mi := &file_inaba_v1_browser_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1363,7 @@ func (x *BrowserInputResponse) String() string {
 func (*BrowserInputResponse) ProtoMessage() {}
 
 func (x *BrowserInputResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[17]
+	mi := &file_inaba_v1_browser_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1376,14 @@ func (x *BrowserInputResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BrowserInputResponse.ProtoReflect.Descriptor instead.
 func (*BrowserInputResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{17}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *BrowserInputResponse) GetEditing() bool {
+	if x != nil && x.Editing != nil {
+		return *x.Editing
+	}
+	return false
 }
 
 type MouseInput struct {
@@ -1344,7 +1409,7 @@ type MouseInput struct {
 
 func (x *MouseInput) Reset() {
 	*x = MouseInput{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[18]
+	mi := &file_inaba_v1_browser_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1356,7 +1421,7 @@ func (x *MouseInput) String() string {
 func (*MouseInput) ProtoMessage() {}
 
 func (x *MouseInput) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[18]
+	mi := &file_inaba_v1_browser_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1369,7 +1434,7 @@ func (x *MouseInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MouseInput.ProtoReflect.Descriptor instead.
 func (*MouseInput) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{18}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MouseInput) GetType() string {
@@ -1455,7 +1520,7 @@ type KeyInput struct {
 
 func (x *KeyInput) Reset() {
 	*x = KeyInput{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[19]
+	mi := &file_inaba_v1_browser_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1467,7 +1532,7 @@ func (x *KeyInput) String() string {
 func (*KeyInput) ProtoMessage() {}
 
 func (x *KeyInput) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[19]
+	mi := &file_inaba_v1_browser_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1480,7 +1545,7 @@ func (x *KeyInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyInput.ProtoReflect.Descriptor instead.
 func (*KeyInput) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{19}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *KeyInput) GetType() string {
@@ -1550,7 +1615,7 @@ type NavigateRequest struct {
 
 func (x *NavigateRequest) Reset() {
 	*x = NavigateRequest{}
-	mi := &file_inaba_v1_browser_proto_msgTypes[20]
+	mi := &file_inaba_v1_browser_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1562,7 +1627,7 @@ func (x *NavigateRequest) String() string {
 func (*NavigateRequest) ProtoMessage() {}
 
 func (x *NavigateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_browser_proto_msgTypes[20]
+	mi := &file_inaba_v1_browser_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1575,7 +1640,7 @@ func (x *NavigateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavigateRequest.ProtoReflect.Descriptor instead.
 func (*NavigateRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{20}
+	return file_inaba_v1_browser_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *NavigateRequest) GetThreadId() string {
@@ -1643,11 +1708,14 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
-	"\bdevtools\x18\x04 \x01(\bR\bdevtools\"\x87\x01\n" +
+	"\bdevtools\x18\x04 \x01(\bR\bdevtools\"\xaa\x01\n" +
 	"\fBrowserState\x12+\n" +
 	"\x05pages\x18\x01 \x03(\v2\x15.inaba.v1.BrowserPageR\x05pages\x12\x16\n" +
 	"\x06opened\x18\x02 \x01(\tR\x06opened\x122\n" +
-	"\acontrol\x18\x03 \x01(\x0e2\x18.inaba.v1.BrowserControlR\acontrol\"k\n" +
+	"\acontrol\x18\x03 \x01(\x0e2\x18.inaba.v1.BrowserControlR\acontrol\x12!\n" +
+	"\fagent_thread\x18\x04 \x01(\tR\vagentThread\"2\n" +
+	"\x13WatchBrowserRequest\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"k\n" +
 	"\x18SetBrowserControlRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x122\n" +
 	"\acontrol\x18\x02 \x01(\x0e2\x18.inaba.v1.BrowserControlR\acontrol\"1\n" +
@@ -1702,8 +1770,11 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x03key\x18\x04 \x01(\v2\x12.inaba.v1.KeyInputH\x00R\x03key\x12\x14\n" +
 	"\x04text\x18\x05 \x01(\tH\x00R\x04text\x12\"\n" +
 	"\vcomposition\x18\x06 \x01(\tH\x00R\vcompositionB\a\n" +
-	"\x05event\"\x16\n" +
-	"\x14BrowserInputResponse\"\xd6\x01\n" +
+	"\x05event\"A\n" +
+	"\x14BrowserInputResponse\x12\x1d\n" +
+	"\aediting\x18\x01 \x01(\bH\x00R\aediting\x88\x01\x01B\n" +
+	"\n" +
+	"\b_editing\"\xd6\x01\n" +
 	"\n" +
 	"MouseInput\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\f\n" +
@@ -1736,10 +1807,11 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x0eBrowserControl\x12\x1f\n" +
 	"\x1bBROWSER_CONTROL_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15BROWSER_CONTROL_AGENT\x10\x01\x12\x18\n" +
-	"\x14BROWSER_CONTROL_USER\x10\x022\x8b\n" +
+	"\x14BROWSER_CONTROL_USER\x10\x022\xd4\n" +
 	"\n" +
 	"\x0eBrowserService\x12o\n" +
-	"\vOpenBrowser\x12\x1c.inaba.v1.OpenBrowserRequest\x1a\x16.inaba.v1.BrowserState\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/threads/{thread_id}/browser\x12v\n" +
+	"\vOpenBrowser\x12\x1c.inaba.v1.OpenBrowserRequest\x1a\x16.inaba.v1.BrowserState\"*\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/threads/{thread_id}/browser\x12G\n" +
+	"\fWatchBrowser\x12\x1d.inaba.v1.WatchBrowserRequest\x1a\x16.inaba.v1.BrowserState0\x01\x12v\n" +
 	"\fCloseBrowser\x12\x1d.inaba.v1.CloseBrowserRequest\x1a\x1e.inaba.v1.CloseBrowserResponse\"'\x82\xd3\xe4\x93\x02!*\x1f/v1/threads/{thread_id}/browser\x12>\n" +
 	"\tWatchPage\x12\x1a.inaba.v1.WatchPageRequest\x1a\x13.inaba.v1.PageFrame0\x01\x12F\n" +
 	"\x05Input\x12\x1d.inaba.v1.BrowserInputRequest\x1a\x1e.inaba.v1.BrowserInputResponse\x12r\n" +
@@ -1765,7 +1837,7 @@ func file_inaba_v1_browser_proto_rawDescGZIP() []byte {
 }
 
 var file_inaba_v1_browser_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_inaba_v1_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_inaba_v1_browser_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_inaba_v1_browser_proto_goTypes = []any{
 	(BrowserSharing)(0),                 // 0: inaba.v1.BrowserSharing
 	(BrowserControl)(0),                 // 1: inaba.v1.BrowserControl
@@ -1776,59 +1848,62 @@ var file_inaba_v1_browser_proto_goTypes = []any{
 	(*DeleteBrowserProfileRequest)(nil), // 6: inaba.v1.DeleteBrowserProfileRequest
 	(*BrowserPage)(nil),                 // 7: inaba.v1.BrowserPage
 	(*BrowserState)(nil),                // 8: inaba.v1.BrowserState
-	(*SetBrowserControlRequest)(nil),    // 9: inaba.v1.SetBrowserControlRequest
-	(*OpenBrowserRequest)(nil),          // 10: inaba.v1.OpenBrowserRequest
-	(*CloseBrowserRequest)(nil),         // 11: inaba.v1.CloseBrowserRequest
-	(*CloseBrowserResponse)(nil),        // 12: inaba.v1.CloseBrowserResponse
-	(*WatchPageRequest)(nil),            // 13: inaba.v1.WatchPageRequest
-	(*PageFrame)(nil),                   // 14: inaba.v1.PageFrame
-	(*PageDialog)(nil),                  // 15: inaba.v1.PageDialog
-	(*AnswerDialogRequest)(nil),         // 16: inaba.v1.AnswerDialogRequest
-	(*AgentCursor)(nil),                 // 17: inaba.v1.AgentCursor
-	(*BrowserInputRequest)(nil),         // 18: inaba.v1.BrowserInputRequest
-	(*BrowserInputResponse)(nil),        // 19: inaba.v1.BrowserInputResponse
-	(*MouseInput)(nil),                  // 20: inaba.v1.MouseInput
-	(*KeyInput)(nil),                    // 21: inaba.v1.KeyInput
-	(*NavigateRequest)(nil),             // 22: inaba.v1.NavigateRequest
-	nil,                                 // 23: inaba.v1.BrowserSettings.ProjectsEntry
+	(*WatchBrowserRequest)(nil),         // 9: inaba.v1.WatchBrowserRequest
+	(*SetBrowserControlRequest)(nil),    // 10: inaba.v1.SetBrowserControlRequest
+	(*OpenBrowserRequest)(nil),          // 11: inaba.v1.OpenBrowserRequest
+	(*CloseBrowserRequest)(nil),         // 12: inaba.v1.CloseBrowserRequest
+	(*CloseBrowserResponse)(nil),        // 13: inaba.v1.CloseBrowserResponse
+	(*WatchPageRequest)(nil),            // 14: inaba.v1.WatchPageRequest
+	(*PageFrame)(nil),                   // 15: inaba.v1.PageFrame
+	(*PageDialog)(nil),                  // 16: inaba.v1.PageDialog
+	(*AnswerDialogRequest)(nil),         // 17: inaba.v1.AnswerDialogRequest
+	(*AgentCursor)(nil),                 // 18: inaba.v1.AgentCursor
+	(*BrowserInputRequest)(nil),         // 19: inaba.v1.BrowserInputRequest
+	(*BrowserInputResponse)(nil),        // 20: inaba.v1.BrowserInputResponse
+	(*MouseInput)(nil),                  // 21: inaba.v1.MouseInput
+	(*KeyInput)(nil),                    // 22: inaba.v1.KeyInput
+	(*NavigateRequest)(nil),             // 23: inaba.v1.NavigateRequest
+	nil,                                 // 24: inaba.v1.BrowserSettings.ProjectsEntry
 }
 var file_inaba_v1_browser_proto_depIdxs = []int32{
 	0,  // 0: inaba.v1.BrowserProfile.sharing:type_name -> inaba.v1.BrowserSharing
 	2,  // 1: inaba.v1.BrowserSettings.defaults:type_name -> inaba.v1.BrowserProfile
-	23, // 2: inaba.v1.BrowserSettings.projects:type_name -> inaba.v1.BrowserSettings.ProjectsEntry
+	24, // 2: inaba.v1.BrowserSettings.projects:type_name -> inaba.v1.BrowserSettings.ProjectsEntry
 	7,  // 3: inaba.v1.BrowserState.pages:type_name -> inaba.v1.BrowserPage
 	1,  // 4: inaba.v1.BrowserState.control:type_name -> inaba.v1.BrowserControl
 	1,  // 5: inaba.v1.SetBrowserControlRequest.control:type_name -> inaba.v1.BrowserControl
 	1,  // 6: inaba.v1.PageFrame.control:type_name -> inaba.v1.BrowserControl
-	17, // 7: inaba.v1.PageFrame.agent_cursor:type_name -> inaba.v1.AgentCursor
-	15, // 8: inaba.v1.PageFrame.dialog:type_name -> inaba.v1.PageDialog
-	20, // 9: inaba.v1.BrowserInputRequest.mouse:type_name -> inaba.v1.MouseInput
-	21, // 10: inaba.v1.BrowserInputRequest.key:type_name -> inaba.v1.KeyInput
+	18, // 7: inaba.v1.PageFrame.agent_cursor:type_name -> inaba.v1.AgentCursor
+	16, // 8: inaba.v1.PageFrame.dialog:type_name -> inaba.v1.PageDialog
+	21, // 9: inaba.v1.BrowserInputRequest.mouse:type_name -> inaba.v1.MouseInput
+	22, // 10: inaba.v1.BrowserInputRequest.key:type_name -> inaba.v1.KeyInput
 	2,  // 11: inaba.v1.BrowserSettings.ProjectsEntry.value:type_name -> inaba.v1.BrowserProfile
-	10, // 12: inaba.v1.BrowserService.OpenBrowser:input_type -> inaba.v1.OpenBrowserRequest
-	11, // 13: inaba.v1.BrowserService.CloseBrowser:input_type -> inaba.v1.CloseBrowserRequest
-	13, // 14: inaba.v1.BrowserService.WatchPage:input_type -> inaba.v1.WatchPageRequest
-	18, // 15: inaba.v1.BrowserService.Input:input_type -> inaba.v1.BrowserInputRequest
-	22, // 16: inaba.v1.BrowserService.Navigate:input_type -> inaba.v1.NavigateRequest
-	9,  // 17: inaba.v1.BrowserService.SetBrowserControl:input_type -> inaba.v1.SetBrowserControlRequest
-	16, // 18: inaba.v1.BrowserService.AnswerDialog:input_type -> inaba.v1.AnswerDialogRequest
-	3,  // 19: inaba.v1.BrowserService.GetBrowserSettings:input_type -> inaba.v1.GetBrowserSettingsRequest
-	4,  // 20: inaba.v1.BrowserService.SaveBrowserSettings:input_type -> inaba.v1.BrowserSettings
-	5,  // 21: inaba.v1.BrowserService.CreateBrowserProfile:input_type -> inaba.v1.CreateBrowserProfileRequest
-	6,  // 22: inaba.v1.BrowserService.DeleteBrowserProfile:input_type -> inaba.v1.DeleteBrowserProfileRequest
-	8,  // 23: inaba.v1.BrowserService.OpenBrowser:output_type -> inaba.v1.BrowserState
-	12, // 24: inaba.v1.BrowserService.CloseBrowser:output_type -> inaba.v1.CloseBrowserResponse
-	14, // 25: inaba.v1.BrowserService.WatchPage:output_type -> inaba.v1.PageFrame
-	19, // 26: inaba.v1.BrowserService.Input:output_type -> inaba.v1.BrowserInputResponse
-	8,  // 27: inaba.v1.BrowserService.Navigate:output_type -> inaba.v1.BrowserState
-	8,  // 28: inaba.v1.BrowserService.SetBrowserControl:output_type -> inaba.v1.BrowserState
-	19, // 29: inaba.v1.BrowserService.AnswerDialog:output_type -> inaba.v1.BrowserInputResponse
-	4,  // 30: inaba.v1.BrowserService.GetBrowserSettings:output_type -> inaba.v1.BrowserSettings
-	4,  // 31: inaba.v1.BrowserService.SaveBrowserSettings:output_type -> inaba.v1.BrowserSettings
-	4,  // 32: inaba.v1.BrowserService.CreateBrowserProfile:output_type -> inaba.v1.BrowserSettings
-	4,  // 33: inaba.v1.BrowserService.DeleteBrowserProfile:output_type -> inaba.v1.BrowserSettings
-	23, // [23:34] is the sub-list for method output_type
-	12, // [12:23] is the sub-list for method input_type
+	11, // 12: inaba.v1.BrowserService.OpenBrowser:input_type -> inaba.v1.OpenBrowserRequest
+	9,  // 13: inaba.v1.BrowserService.WatchBrowser:input_type -> inaba.v1.WatchBrowserRequest
+	12, // 14: inaba.v1.BrowserService.CloseBrowser:input_type -> inaba.v1.CloseBrowserRequest
+	14, // 15: inaba.v1.BrowserService.WatchPage:input_type -> inaba.v1.WatchPageRequest
+	19, // 16: inaba.v1.BrowserService.Input:input_type -> inaba.v1.BrowserInputRequest
+	23, // 17: inaba.v1.BrowserService.Navigate:input_type -> inaba.v1.NavigateRequest
+	10, // 18: inaba.v1.BrowserService.SetBrowserControl:input_type -> inaba.v1.SetBrowserControlRequest
+	17, // 19: inaba.v1.BrowserService.AnswerDialog:input_type -> inaba.v1.AnswerDialogRequest
+	3,  // 20: inaba.v1.BrowserService.GetBrowserSettings:input_type -> inaba.v1.GetBrowserSettingsRequest
+	4,  // 21: inaba.v1.BrowserService.SaveBrowserSettings:input_type -> inaba.v1.BrowserSettings
+	5,  // 22: inaba.v1.BrowserService.CreateBrowserProfile:input_type -> inaba.v1.CreateBrowserProfileRequest
+	6,  // 23: inaba.v1.BrowserService.DeleteBrowserProfile:input_type -> inaba.v1.DeleteBrowserProfileRequest
+	8,  // 24: inaba.v1.BrowserService.OpenBrowser:output_type -> inaba.v1.BrowserState
+	8,  // 25: inaba.v1.BrowserService.WatchBrowser:output_type -> inaba.v1.BrowserState
+	13, // 26: inaba.v1.BrowserService.CloseBrowser:output_type -> inaba.v1.CloseBrowserResponse
+	15, // 27: inaba.v1.BrowserService.WatchPage:output_type -> inaba.v1.PageFrame
+	20, // 28: inaba.v1.BrowserService.Input:output_type -> inaba.v1.BrowserInputResponse
+	8,  // 29: inaba.v1.BrowserService.Navigate:output_type -> inaba.v1.BrowserState
+	8,  // 30: inaba.v1.BrowserService.SetBrowserControl:output_type -> inaba.v1.BrowserState
+	20, // 31: inaba.v1.BrowserService.AnswerDialog:output_type -> inaba.v1.BrowserInputResponse
+	4,  // 32: inaba.v1.BrowserService.GetBrowserSettings:output_type -> inaba.v1.BrowserSettings
+	4,  // 33: inaba.v1.BrowserService.SaveBrowserSettings:output_type -> inaba.v1.BrowserSettings
+	4,  // 34: inaba.v1.BrowserService.CreateBrowserProfile:output_type -> inaba.v1.BrowserSettings
+	4,  // 35: inaba.v1.BrowserService.DeleteBrowserProfile:output_type -> inaba.v1.BrowserSettings
+	24, // [24:36] is the sub-list for method output_type
+	12, // [12:24] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
 	12, // [12:12] is the sub-list for extension extendee
 	0,  // [0:12] is the sub-list for field type_name
@@ -1839,20 +1914,21 @@ func file_inaba_v1_browser_proto_init() {
 	if File_inaba_v1_browser_proto != nil {
 		return
 	}
-	file_inaba_v1_browser_proto_msgTypes[12].OneofWrappers = []any{}
-	file_inaba_v1_browser_proto_msgTypes[16].OneofWrappers = []any{
+	file_inaba_v1_browser_proto_msgTypes[13].OneofWrappers = []any{}
+	file_inaba_v1_browser_proto_msgTypes[17].OneofWrappers = []any{
 		(*BrowserInputRequest_Mouse)(nil),
 		(*BrowserInputRequest_Key)(nil),
 		(*BrowserInputRequest_Text)(nil),
 		(*BrowserInputRequest_Composition)(nil),
 	}
+	file_inaba_v1_browser_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_browser_proto_rawDesc), len(file_inaba_v1_browser_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   22,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

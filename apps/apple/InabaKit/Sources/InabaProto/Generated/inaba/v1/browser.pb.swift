@@ -244,6 +244,22 @@ public struct Inaba_V1_BrowserState: Sendable {
 
   public var control: Inaba_V1_BrowserControl = .unspecified
 
+  /// While control is BROWSER_CONTROL_AGENT, the thread whose agent has the browser: a project's threads may share
+  /// one, so it can be another's. Empty otherwise, and from a host before it.
+  public var agentThread: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_WatchBrowserRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -526,9 +542,23 @@ public struct Inaba_V1_BrowserInputResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  /// Set after a mouse release or a key's release: whether the page's focused element then takes typed text (a text
+  /// field, a textarea, something contenteditable), for a phone to raise its keyboard only for one. After Enter, a
+  /// form's one-line field is not: Enter sent the form. Unset from a host before it, or when it cannot be told.
+  public var editing: Bool {
+    get {return _editing ?? false}
+    set {_editing = newValue}
+  }
+  /// Returns true if `editing` has been explicitly set.
+  public var hasEditing: Bool {return self._editing != nil}
+  /// Clears the value of `editing`. Subsequent reads from it will return its default value.
+  public mutating func clearEditing() {self._editing = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _editing: Bool? = nil
 }
 
 public struct Inaba_V1_MouseInput: Sendable {
@@ -856,7 +886,7 @@ extension Inaba_V1_BrowserPage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
 
 extension Inaba_V1_BrowserState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BrowserState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}pages\0\u{1}opened\0\u{1}control\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}pages\0\u{1}opened\0\u{1}control\0\u{3}agent_thread\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -867,6 +897,7 @@ extension Inaba_V1_BrowserState: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.pages) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.opened) }()
       case 3: try { try decoder.decodeSingularEnumField(value: &self.control) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.agentThread) }()
       default: break
       }
     }
@@ -882,6 +913,9 @@ extension Inaba_V1_BrowserState: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if self.control != .unspecified {
       try visitor.visitSingularEnumField(value: self.control, fieldNumber: 3)
     }
+    if !self.agentThread.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentThread, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -889,6 +923,37 @@ extension Inaba_V1_BrowserState: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.pages != rhs.pages {return false}
     if lhs.opened != rhs.opened {return false}
     if lhs.control != rhs.control {return false}
+    if lhs.agentThread != rhs.agentThread {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_WatchBrowserRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".WatchBrowserRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_WatchBrowserRequest, rhs: Inaba_V1_WatchBrowserRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1380,18 +1445,33 @@ extension Inaba_V1_BrowserInputRequest: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Inaba_V1_BrowserInputResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".BrowserInputResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}editing\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self._editing) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._editing {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 1)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_BrowserInputResponse, rhs: Inaba_V1_BrowserInputResponse) -> Bool {
+    if lhs._editing != rhs._editing {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

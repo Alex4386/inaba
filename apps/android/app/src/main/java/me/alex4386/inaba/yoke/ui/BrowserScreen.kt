@@ -2,6 +2,7 @@ package me.alex4386.inaba.yoke.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.graphics.Rect as AndroidRect
 import android.text.Editable
@@ -35,8 +36,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -118,6 +121,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -149,6 +153,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -182,7 +188,7 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
     // An address is being typed, in the top bar.
     var typing by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val catcher = remember { KeyCatcher(context, R.string.typing_into_page).apply { sink = PageTyping(session) } }
+    val catcher = remember { KeyCatcher(context, R.string.typing_into_page).apply { sink = PageTyping(session) { follow(it, null) } } }
     // The composer under this screen lets go of the keyboard.
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -248,8 +254,16 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
                 }
             }
             // Under the keyboard rather than shrunk above it: a smaller picture would ask the page for a smaller window.
+            // The page is lifted instead, so the field tapped shows over the keyboard. The keyboard's inset is the
+            // window's; this room ends over the navigation bar.
+            val px = LocalDensity.current
+            val over = WindowInsets.ime.getBottom(px) - WindowInsets.navigationBars.getBottom(px)
+            val lift by animateFloatAsState(
+                if (catcher.focused) BrowserRules.lift(catcher.tappedY, if (over > 0) area.height - over.toFloat() else null, 24 * density) else 0f,
+                label = "lift",
+            )
             Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { area = it }) {
-                Page(session, catcher)
+                Page(session, catcher, lift)
                 AndroidView({ catcher }, Modifier.size(1.dp))
                 val error = session.error
                 if (error != null) {
@@ -304,7 +318,7 @@ internal fun fitted(image: android.graphics.Bitmap?, room: IntSize): Rect? {
 
 /** The page's picture, where touches click, drag and scroll, with the agent's mouse over it. PageScreenView in BrowserPane.swift. */
 @Composable
-private fun Page(session: BrowserSession, catcher: KeyCatcher) {
+private fun Page(session: BrowserSession, catcher: KeyCatcher, lift: Float) {
     val picture = session.image
     val image = remember(picture) { picture?.asImageBitmap() }
     val haptic = LocalHapticFeedback.current
@@ -317,7 +331,8 @@ private fun Page(session: BrowserSession, catcher: KeyCatcher) {
     val shape = agentShape(session.shape)?.let { rememberVectorPainter(it) }
     val hoverType = DesktopRules.pointerType(session.shape)?.takeIf { session.acts }
     Canvas(
-        Modifier.fillMaxSize().clipToBounds().semantics { contentDescription = label }
+        // Lifted before the pointer's handlers, which then read touches where the page is drawn, unlifted.
+        Modifier.fillMaxSize().clipToBounds().graphicsLayer { translationY = -lift }.semantics { contentDescription = label }
             .then(hoverType?.let { Modifier.pointerHoverIcon(PointerIcon(it)) } ?: Modifier)
             .pointerInput(session) {
                 awaitEachGesture {
@@ -347,10 +362,11 @@ private fun Page(session: BrowserSession, catcher: KeyCatcher) {
                     }
                     var last = down.position
                     when (first) {
+                        // The keyboard comes up only for a tap that leaves a text field focused, as the host says after the release.
                         0 -> {
-                            catcher.raise()
+                            val at = last.y
                             session.mouse("pressed", x(last), y(last), buttons = 1)
-                            session.mouse("released", x(last), y(last))
+                            session.mouse("released", x(last), y(last)) { catcher.follow(it, at) }
                         }
                         // A finger that moves scrolls the page, which moves with it, in the page's own pixels.
                         1 -> {
@@ -597,9 +613,12 @@ private fun PageMenu(session: BrowserSession, catcher: KeyCatcher, driving: Bool
                 leadingIcon = { Icon(Icons.Outlined.DesktopWindows, null) },
                 trailingIcon = { Checkbox(desktop, null) },
             )
-            // For typing into a field the page focused by itself, or after the keyboard was put away.
+            // For typing into a field the page focused by itself, or after the keyboard was put away. Raised by hand, it
+            // stays up until put away: a tap outside a field does not take it down.
             Item(stringResource(R.string.show_keyboard), Icons.Outlined.Keyboard, enabled = session.acts) {
                 open = false
+                catcher.auto = false
+                catcher.tappedY = null
                 // Once the menu's window is gone, or the keyboard has no window to come up for.
                 catcher.postDelayed({ catcher.raise() }, 200)
             }
@@ -644,18 +663,19 @@ internal interface Typing {
 }
 
 /** Typing into the page: text, the composition it shows, and keys as CDP takes them. */
-private class PageTyping(private val session: BrowserSession) : Typing {
+private class PageTyping(private val session: BrowserSession, private val keyUp: (Boolean?) -> Unit) : Typing {
     /** Keys sent down, so a key's release goes only where its press did. */
     private val held = HashSet<String>()
 
     override fun text(text: String) = session.text(text)
     override fun composition(text: String) = session.send(Browser.BrowserInputRequest.newBuilder().setComposition(text).build())
     override fun backspace() = BrowserRules.stroke("Backspace", 8).forEach(session::send)
-    override fun enter() = BrowserRules.stroke("Enter", 13, "\r").forEach(session::send)
+    // Enter sending a form leaves no field focused, and the keyboard goes.
+    override fun enter() = BrowserRules.stroke("Enter", 13, "\r").forEach { session.send(it, if (it.key.type == "up") keyUp else null) }
     override fun key(keyCode: Int, event: KeyEvent, down: Boolean): Boolean {
         val key = BrowserRules.pageKey(keyCode, event.isAltPressed, event.isCtrlPressed, event.isMetaPressed, event.isShiftPressed, down) ?: return false
         if (down) held += key.code else if (!held.remove(key.code)) return false
-        session.send(Browser.BrowserInputRequest.newBuilder().setKey(key).build())
+        session.send(Browser.BrowserInputRequest.newBuilder().setKey(key).build(), keyUp.takeIf { !down })
         return true
     }
 }
@@ -677,6 +697,34 @@ internal class KeyCatcher(context: Context, description: Int) : EditText(context
     /** It has the keyboard. */
     var focused by mutableStateOf(false)
         private set
+
+    /** It came up by itself, for a text field tapped, so it goes down by itself once focus leaves one; raised from the page's menu, it stays. */
+    var auto = false
+
+    /** Where the page was last tapped, in the page view's pixels, for the page to be lifted that far over the keyboard. */
+    var tappedY by mutableStateOf<Float?>(null)
+
+    /**
+     * After a tap (at, in the page view's pixels) or a key's release (null), the keyboard follows whether the host says a
+     * text field on the page has focus (BrowserRules.keyboard).
+     */
+    fun follow(editing: Boolean?, at: Float?) {
+        val hardware = resources.configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        when (BrowserRules.keyboard(editing, auto && focused, tap = at != null, hardware)) {
+            BrowserRules.Keyboard.RAISE -> {
+                // Back puts the keyboard away but leaves this focused: it is down then, and comes up now by itself.
+                val shown = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                if (!focused || !shown) auto = editing != null
+                tappedY = at
+                raise()
+            }
+            BrowserRules.Keyboard.LOWER -> {
+                auto = false
+                lower()
+            }
+            BrowserRules.Keyboard.KEEP -> {}
+        }
+    }
 
     /** The text the page was given from the field, and the composition it shows. */
     private var given = ""

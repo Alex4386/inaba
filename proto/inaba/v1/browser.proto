@@ -18,6 +18,11 @@ service BrowserService {
       body: "*"
     };
   }
+  // Sends the thread's browser's pages and who has it now, and again whenever a page opens, closes, navigates or
+  // is retitled, or control or the agent's thread changes, the same state again every few seconds so a watcher can
+  // tell a quiet browser from a dead connection. It starts no browser: one that is not running has no pages. So
+  // everyone in the thread, watching or driving, sees the pages its agent opens as it opens them.
+  rpc WatchBrowser(WatchBrowserRequest) returns (stream BrowserState);
   // Stops the thread's browser. Its profile stays.
   rpc CloseBrowser(CloseBrowserRequest) returns (CloseBrowserResponse) {
     option (google.api.http) = {delete: "/v1/threads/{thread_id}/browser"};
@@ -148,6 +153,13 @@ message BrowserState {
   // The page a Navigate with new_page, or its devtools, opened.
   string opened = 2;
   BrowserControl control = 3;
+  // While control is BROWSER_CONTROL_AGENT, the thread whose agent has the browser: a project's threads may share
+  // one, so it can be another's. Empty otherwise, and from a host before it.
+  string agent_thread = 4;
+}
+
+message WatchBrowserRequest {
+  string thread_id = 1;
 }
 
 // Who has the browser. While the agent does, people watch: their clicks, keys, navigation and
@@ -253,7 +265,12 @@ message BrowserInputRequest {
     string composition = 6;
   }
 }
-message BrowserInputResponse {}
+message BrowserInputResponse {
+  // Set after a mouse release or a key's release: whether the page's focused element then takes typed text (a text
+  // field, a textarea, something contenteditable), for a phone to raise its keyboard only for one. After Enter, a
+  // form's one-line field is not: Enter sent the form. Unset from a host before it, or when it cannot be told.
+  optional bool editing = 1;
+}
 
 message MouseInput {
   // pressed, released, moved or wheel.

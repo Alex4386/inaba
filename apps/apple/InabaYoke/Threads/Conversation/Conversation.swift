@@ -66,8 +66,11 @@ final class Conversation {
     var shellIDs = [""]
     /// The terminal up from the bottom of the screen, by its shell id.
     var shownShell: String?
-    /// The thread browser's tabs as its panel last read them, for the menu to list.
+    /// The thread browser's tabs as the host tells them (followBrowser), or as its panel last read them from an older
+    /// host, for the menu and the panel to list.
     var browserPages: [Inaba_V1_BrowserPage] = []
+    /// Bumped each time the host tells of a change to the browser's pages or who has it, for the panel to look again.
+    private(set) var browserListed = 0
     /// The browser tab the menu picked, or "new" for a new one, for the panel to show once it is up.
     var browserTab: String?
     /// Messages on their way to the host, shown at once rather than when the host has them.
@@ -195,6 +198,44 @@ final class Conversation {
             group.addTask { await self.loadProject() }
             group.addTask { await self.loadGit() }
             group.addTask { await self.loadModules() }
+            group.addTask { await self.followBrowser() }
+        }
+    }
+
+    /// Follows the thread's browser's pages and who has it, as the host tells them the moment they change: the menu
+    /// lists the agent's pages as it opens them, for everyone in the thread, and the screen is told when this thread's
+    /// agent takes the browser, as the web's Thread.tsx does. Ends on a host before WatchBrowser, or without the module.
+    private func followBrowser() async {
+        var wait = 1.0
+        var last: Inaba_V1_BrowserState?
+        while !Task.isCancelled {
+            let stream = browser.watchBrowser()
+            var req = Inaba_V1_WatchBrowserRequest()
+            req.threadID = id
+            var ended = false
+            do {
+                try stream.send(req)
+                for await result in stream.results() {
+                    switch result {
+                    case .message(let st):
+                        wait = 1
+                        guard st != last else { continue }
+                        let mine = { (s: Inaba_V1_BrowserState?) in s?.control == .agent && s?.agentThread == self.id }
+                        if mine(st), !mine(last) { agentBrowsed += 1 }
+                        last = st
+                        if st.pages != browserPages { browserPages = st.pages }
+                        browserListed += 1
+                    // A host before WatchBrowser, or one without the module, is not asked again; the panel's own
+                    // looking and the agent's tool calls still do.
+                    case .complete(let code, _, _): ended = code == .unimplemented
+                    case .headers: break
+                    }
+                }
+            } catch {}
+            stream.cancel()
+            if ended || Task.isCancelled { return }
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 30)
         }
     }
 

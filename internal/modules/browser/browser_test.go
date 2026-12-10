@@ -130,17 +130,24 @@ func TestABrowserForEachThread(t *testing.T) {
 	}
 
 	// What a person does: click, then type into the field.
-	click := func(x, y float64) {
+	// Each click says whether a text field then has focus, for a phone's keyboard.
+	click := func(x, y float64) *bool {
 		t.Helper()
+		var res *inabav1.BrowserInputResponse
 		for _, kind := range []string{"pressed", "released"} {
-			if _, err := client.Input(ctx, &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: page, Event: &inabav1.BrowserInputRequest_Mouse{Mouse: &inabav1.MouseInput{Type: kind, X: x, Y: y, Button: "left", Clicks: 1}}}); err != nil {
+			if res, err = client.Input(ctx, &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: page, Event: &inabav1.BrowserInputRequest_Mouse{Mouse: &inabav1.MouseInput{Type: kind, X: x, Y: y, Button: "left", Clicks: 1}}}); err != nil {
 				t.Fatal(err)
 			}
 		}
+		return res.Editing
 	}
-	click(50, 50)
+	if e := click(50, 50); e == nil || *e {
+		t.Fatalf("a button clicked reads as editing %v", e)
+	}
 	titled("clicked")
-	click(50, 220)
+	if e := click(50, 220); e == nil || !*e {
+		t.Fatalf("a text field clicked reads as editing %v", e)
+	}
 	if _, err := client.Input(ctx, &inabav1.BrowserInputRequest{ThreadId: th.Id, PageId: page, Event: &inabav1.BrowserInputRequest_Text{Text: "hi"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -578,6 +585,105 @@ func TestABrowserForEachThread(t *testing.T) {
 	if again, err := s.open(ctx, two.Id); err != nil || again != a {
 		t.Fatalf("the shared browser after one thread went: %v, same %v", err, again == a)
 	}
+}
+
+// Someone in the thread who watches its browser's list sees the pages its agent opens and closes as it does, and
+// whose agent has it, without the watching starting a browser.
+func TestAWatcherSeesTheAgentsPages(t *testing.T) {
+	if _, ok := launcher.LookPath(); !ok && os.Getenv("INABA_BROWSER") == "" {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	if _, err := exec.LookPath("npx"); err != nil {
+		t.Skip("no Node on this machine")
+	}
+	ctx := rpc.Trusted(context.Background())
+	h := host.New(idleAgent{})
+	t.Cleanup(h.Close)
+	if err := h.OpenData(filepath.Join(testdir.New(t), "inaba.db")); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newService(h, h, module.DataDir(h.DataDir()), module.Store{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.stop)
+	if err := h.Contribute([]module.Contribution{s.contribution()}); err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := h.Handler()
+	api := httptest.NewServer(handler)
+	t.Cleanup(api.Close)
+	client := inabav1connect.NewBrowserServiceClient(connect.NewClient(connecthttp.NewTransport(api.Client(), api.URL)))
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(testPage)) }))
+	t.Cleanup(site.Close)
+	th, err := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "idle", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	watching, stop := context.WithTimeout(ctx, 30*time.Second)
+	defer stop()
+	list, err := client.WatchBrowser(watching, &inabav1.WatchBrowserRequest{ThreadId: th.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := list.Receive()
+	if err != nil || len(first.Pages) != 0 || s.running(th.Id) != nil {
+		t.Fatalf("before any browser: %v %v, running %v", first, err, s.running(th.Id) != nil)
+	}
+	until := func(what string, ok func(*inabav1.BrowserState) bool) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			st, err := list.Receive()
+			if err != nil {
+				t.Fatalf("waiting for %s: %v", what, err)
+			}
+			if ok(st) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("no %s within 2s; last %v", what, st)
+			}
+		}
+	}
+
+	// The agent connects as its Playwright does, through the proxy, and opens a page.
+	endpoint := s.endpoint(th.Id)
+	res, err := http.Get(endpoint + "/json/version/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version struct {
+		WebSocketDebuggerURL string `json:"webSocketDebuggerUrl"`
+	}
+	json.NewDecoder(res.Body).Decode(&version)
+	res.Body.Close()
+	devtools, err := cdp.StartWithURL(ctx, version.WebSocketDebuggerURL, http.Header{"Sec-WebSocket-Key": {"dGhlIHNhbXBsZSBub25jZQ=="}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := rod.New().Client(devtools)
+	if err := agent.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := proto.TargetCreateTarget{URL: site.URL + "/?x"}.Call(agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	until("the agent's page", func(st *inabav1.BrowserState) bool {
+		return slices.ContainsFunc(st.Pages, func(p *inabav1.BrowserPage) bool { return p.Id == string(opened.TargetID) && p.Url == site.URL+"/?x" }) &&
+			st.Control == inabav1.BrowserControl_BROWSER_CONTROL_AGENT && st.AgentThread == th.Id
+	})
+	if _, err := (proto.TargetCloseTarget{TargetID: opened.TargetID}).Call(agent); err != nil {
+		t.Fatal(err)
+	}
+	until("the page gone", func(st *inabav1.BrowserState) bool {
+		return !slices.ContainsFunc(st.Pages, func(p *inabav1.BrowserPage) bool { return p.Id == string(opened.TargetID) })
+	})
 }
 
 func TestStaleProfileLocksAreCleared(t *testing.T) {

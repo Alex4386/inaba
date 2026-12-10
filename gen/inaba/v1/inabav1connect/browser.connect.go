@@ -28,6 +28,9 @@ const (
 const (
 	// BrowserServiceOpenBrowserProcedure is the procedure name of the BrowserService's OpenBrowser RPC.
 	BrowserServiceOpenBrowserProcedure = "/inaba.v1.BrowserService/OpenBrowser"
+	// BrowserServiceWatchBrowserProcedure is the procedure name of the BrowserService's WatchBrowser
+	// RPC.
+	BrowserServiceWatchBrowserProcedure = "/inaba.v1.BrowserService/WatchBrowser"
 	// BrowserServiceCloseBrowserProcedure is the procedure name of the BrowserService's CloseBrowser
 	// RPC.
 	BrowserServiceCloseBrowserProcedure = "/inaba.v1.BrowserService/CloseBrowser"
@@ -63,6 +66,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_inaba_v1_browser_proto.Services().ByName("BrowserService").Methods().ByName("OpenBrowser"),
 			Procedure:  BrowserServiceOpenBrowserProcedure,
+		}
+	})
+	browserServiceWatchBrowserSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_inaba_v1_browser_proto.Services().ByName("BrowserService").Methods().ByName("WatchBrowser"),
+			Procedure:  BrowserServiceWatchBrowserProcedure,
 		}
 	})
 	browserServiceCloseBrowserSpec = sync.OnceValue(func() connect.Spec {
@@ -141,6 +151,11 @@ var (
 type BrowserServiceClient interface {
 	// Starts the thread's browser if it is not running, and lists its pages.
 	OpenBrowser(context.Context, *v1.OpenBrowserRequest) (*v1.BrowserState, error)
+	// Sends the thread's browser's pages and who has it now, and again whenever a page opens, closes, navigates or
+	// is retitled, or control or the agent's thread changes, the same state again every few seconds so a watcher can
+	// tell a quiet browser from a dead connection. It starts no browser: one that is not running has no pages. So
+	// everyone in the thread, watching or driving, sees the pages its agent opens as it opens them.
+	WatchBrowser(context.Context, *v1.WatchBrowserRequest) (BrowserServiceWatchBrowserClientStream, error)
 	// Stops the thread's browser. Its profile stays.
 	CloseBrowser(context.Context, *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error)
 	// Sends a page's picture whenever it changes, until the call ends or the page
@@ -176,6 +191,27 @@ func NewBrowserServiceClient(client *connect.Client) BrowserServiceClient {
 	return &browserServiceClient{client: client}
 }
 
+// BrowserServiceWatchBrowserClientStream is the client stream for the BrowserService's WatchBrowser
+// RPC.
+type BrowserServiceWatchBrowserClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s BrowserServiceWatchBrowserClientStream) Receive() (*v1.BrowserState, error) {
+	var res v1.BrowserState
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s BrowserServiceWatchBrowserClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // BrowserServiceWatchPageClientStream is the client stream for the BrowserService's WatchPage RPC.
 type BrowserServiceWatchPageClientStream struct {
 	stream connect.ClientStream
@@ -200,6 +236,11 @@ func (s BrowserServiceWatchPageClientStream) Close() error {
 type BrowserServiceHandler interface {
 	// Starts the thread's browser if it is not running, and lists its pages.
 	OpenBrowser(context.Context, *v1.OpenBrowserRequest) (*v1.BrowserState, error)
+	// Sends the thread's browser's pages and who has it now, and again whenever a page opens, closes, navigates or
+	// is retitled, or control or the agent's thread changes, the same state again every few seconds so a watcher can
+	// tell a quiet browser from a dead connection. It starts no browser: one that is not running has no pages. So
+	// everyone in the thread, watching or driving, sees the pages its agent opens as it opens them.
+	WatchBrowser(context.Context, *v1.WatchBrowserRequest, BrowserServiceWatchBrowserServerStream) error
 	// Stops the thread's browser. Its profile stays.
 	CloseBrowser(context.Context, *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error)
 	// Sends a page's picture whenever it changes, until the call ends or the page
@@ -235,6 +276,7 @@ func RegisterBrowserServiceHandler(server *connect.Server, svc BrowserServiceHan
 	adapter := browserServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: browserServiceOpenBrowserSpec(), Handler: adapter.openBrowser},
+		connect.Method{Spec: browserServiceWatchBrowserSpec(), Handler: adapter.watchBrowser},
 		connect.Method{Spec: browserServiceCloseBrowserSpec(), Handler: adapter.closeBrowser},
 		connect.Method{Spec: browserServiceWatchPageSpec(), Handler: adapter.watchPage},
 		connect.Method{Spec: browserServiceInputSpec(), Handler: adapter.input},
@@ -246,6 +288,22 @@ func RegisterBrowserServiceHandler(server *connect.Server, svc BrowserServiceHan
 		connect.Method{Spec: browserServiceCreateBrowserProfileSpec(), Handler: adapter.createBrowserProfile},
 		connect.Method{Spec: browserServiceDeleteBrowserProfileSpec(), Handler: adapter.deleteBrowserProfile},
 	)
+}
+
+// BrowserServiceWatchBrowserServerStream is the server stream for the BrowserService's WatchBrowser
+// RPC.
+type BrowserServiceWatchBrowserServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s BrowserServiceWatchBrowserServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s BrowserServiceWatchBrowserServerStream) Send(res *v1.BrowserState) error {
+	return s.stream.Send(res)
 }
 
 // BrowserServiceWatchPageServerStream is the server stream for the BrowserService's WatchPage RPC.
@@ -268,6 +326,10 @@ type UnimplementedBrowserServiceHandler struct{}
 
 func (UnimplementedBrowserServiceHandler) OpenBrowser(context.Context, *v1.OpenBrowserRequest) (*v1.BrowserState, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.OpenBrowser is not implemented")
+}
+
+func (UnimplementedBrowserServiceHandler) WatchBrowser(context.Context, *v1.WatchBrowserRequest, BrowserServiceWatchBrowserServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.BrowserService.WatchBrowser is not implemented")
 }
 
 func (UnimplementedBrowserServiceHandler) CloseBrowser(context.Context, *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error) {
@@ -320,6 +382,14 @@ func (c *browserServiceClient) OpenBrowser(ctx context.Context, req *v1.OpenBrow
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *browserServiceClient) WatchBrowser(ctx context.Context, req *v1.WatchBrowserRequest) (BrowserServiceWatchBrowserClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, browserServiceWatchBrowserSpec(), req)
+	if err != nil {
+		return BrowserServiceWatchBrowserClientStream{}, err
+	}
+	return BrowserServiceWatchBrowserClientStream{stream: stream}, nil
 }
 
 func (c *browserServiceClient) CloseBrowser(ctx context.Context, req *v1.CloseBrowserRequest) (*v1.CloseBrowserResponse, error) {
@@ -414,6 +484,14 @@ func (h browserServiceHandler) openBrowser(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h browserServiceHandler) watchBrowser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WatchBrowserRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchBrowser(ctx, &req, BrowserServiceWatchBrowserServerStream{stream: stream})
 }
 
 func (h browserServiceHandler) closeBrowser(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

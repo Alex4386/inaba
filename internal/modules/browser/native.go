@@ -54,11 +54,18 @@ const nativeScript = `(() => {
 // follow catches the native prompts of every page the browser has or opens.
 func (in *instance) follow() {
 	b := in.browser
+	// Pages opening, closing, going somewhere or retitled change the list WatchBrowser sends.
 	go b.EachEvent(func(e *proto.TargetTargetCreated) {
 		if e.TargetInfo.Type == proto.TargetTargetInfoTypePage {
+			in.listed.ring()
 			go in.native(e.TargetInfo.TargetID)
 		}
+	}, func(e *proto.TargetTargetInfoChanged) {
+		if e.TargetInfo.Type == proto.TargetTargetInfoTypePage {
+			in.listed.ring()
+		}
 	}, func(e *proto.TargetTargetDestroyed) {
+		in.listed.ring()
 		// Apart: closing its developer tools asks the browser, whose events are read here.
 		go in.pageGone(string(e.TargetID))
 	})()

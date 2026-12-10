@@ -392,6 +392,7 @@ var streams = []rpc.Stream{
 	{Pattern: "GET /v1/threads/{thread_id}/tools/{tool_call_id}/agents/{agent_id}/watch", Procedure: inabav1connect.ThreadServiceWatchWorkflowAgentProcedure, Request: func() proto.Message { return &inabav1.GetWorkflowAgentRequest{} }},
 	{Pattern: "GET /v1/threads/{thread_id}/terminal/output", Procedure: inabav1connect.TerminalServiceAttachProcedure, Request: func() proto.Message { return &inabav1.AttachRequest{} }},
 	{Pattern: "GET /v1/threads/{thread_id}/shells/{shell_id}/output", Procedure: inabav1connect.ShellServiceAttachShellProcedure, Request: func() proto.Message { return &inabav1.AttachShellRequest{} }},
+	{Pattern: "GET /v1/threads/{thread_id}/browser/watch", Procedure: inabav1connect.BrowserServiceWatchBrowserProcedure, Request: func() proto.Message { return &inabav1.WatchBrowserRequest{} }},
 	{Pattern: "GET /v1/threads/{thread_id}/browser/frames", Procedure: inabav1connect.BrowserServiceWatchPageProcedure, Request: func() proto.Message { return &inabav1.WatchPageRequest{} }},
 	{Pattern: "GET /v1/terminals/{id}/output", Procedure: inabav1connect.HostTerminalServiceAttachHostTerminalProcedure, Request: func() proto.Message { return &inabav1.AttachHostTerminalRequest{} }},
 }

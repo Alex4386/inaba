@@ -17,6 +17,7 @@ import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.ServerOnlyStreamInterface
 import com.connectrpc.getOrThrow
+import inaba.v1.Browser
 import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
@@ -362,6 +363,7 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     /** Everything the thread follows while it is on screen; ends when the screen stops. */
     suspend fun run() = coroutineScope {
         launch { follow() }
+        launch { followBrowser() }
         // Opened before the host's list was read, as from a notification: its copy, once there is one.
         if (thread == null) launch { snapshotFlow { workspace.threads }.filterNotNull().first().find { it.id == threadId }?.let { if (thread == null) thread = it } }
         launch { heartbeats() }
@@ -438,6 +440,38 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     }
 
     // The stream
+
+    /**
+     * Follows the thread's browser's pages and who has it, as the host tells them the moment they change: the menu and
+     * the browser screen list the agent's pages as it opens them, for everyone in the thread, and this thread's agent
+     * taking the browser counts as its using it (Conversation.followBrowser in Conversation.swift). Ends on a host
+     * before WatchBrowser, or without the module, where the screen's own looking and the agent's tool calls still do.
+     */
+    private suspend fun followBrowser() {
+        var wait = 1000L
+        var last: Browser.BrowserState? = null
+        while (true) {
+            val s = inaba.browser(hostId).watchBrowser(emptyMap())
+            try {
+                s.sendAndClose(Browser.WatchBrowserRequest.newBuilder().setThreadId(threadId).build())
+                for (st in s.responseChannel()) {
+                    wait = 1000
+                    if (st == last) continue
+                    if (BrowserRules.agentTook(last, st, threadId)) agentBrowsed++
+                    last = st
+                    browser.listed(st)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) return
+            } finally {
+                s.receiveClose()
+            }
+            delay(wait)
+            wait = minOf(wait * 2, 30_000)
+        }
+    }
 
     /** Follows the folded log, opening it again whenever the stream breaks, or at once when the reader asks for more. */
     private suspend fun follow() {

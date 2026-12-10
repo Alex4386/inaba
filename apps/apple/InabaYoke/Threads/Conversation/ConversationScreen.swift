@@ -192,12 +192,16 @@ struct ConversationScreen: View {
             }
             .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
-            // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents).
-            .onChange(of: conversation.agentBrowsed) {
-                guard parent == nil, drives == true, !browserShown, panel != .browser else { return }
-                browserShown = true
-                panel = .browser
-            }
+            // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx showBrowser); and
+            // when this screen becomes the driver after the host said so, as presence can answer after the browser does.
+            .onChange(of: conversation.agentBrowsed) { showAgentBrowser() }
+            .onChange(of: drives) { if conversation.agentBrowsed > 0 { showAgentBrowser() } }
+    }
+
+    private func showAgentBrowser() {
+        guard parent == nil, drives == true, !browserShown, panel != .browser else { return }
+        browserShown = true
+        panel = .browser
     }
 
     @ViewBuilder private var content: some View {
@@ -438,7 +442,8 @@ struct ConversationScreen: View {
         // Until presence says who drives, it watches, as the terminal does.
         case .browser:
             BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report,
-                        tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { if $0 != conversation.browserPages { conversation.browserPages = $0 } })
+                        tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { if $0 != conversation.browserPages { conversation.browserPages = $0 } },
+                        listed: conversation.browserListed)
                 // Whose the thread is, over the page as over the conversation: without it nothing said why taps did nothing.
                 .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
         // Until presence says who drives, they watch, as the browser does.

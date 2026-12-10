@@ -125,8 +125,10 @@ struct ThreadMenu: View {
                                 conversation.browserTab = page.id
                                 openPanel(.browser)
                             } label: {
-                                Text(verbatim: !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url)
-                                if popped.has("browser", target: page.id) { Text("In a window on the driver's screen") }
+                                Label {
+                                    Text(verbatim: !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url)
+                                    if popped.has("browser", target: page.id) { Text("In a window on the driver's screen") }
+                                } icon: { Image(systemName: "globe") }
                             }
                         }
                         Divider()

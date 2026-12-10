@@ -9,9 +9,11 @@ import androidx.compose.runtime.setValue
 import com.connectrpc.getOrThrow
 import inaba.v1.Browser
 import inaba.v1.BrowserServiceClient
+import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,6 +108,38 @@ object BrowserRules {
         return input.build()
     }
 
+    /**
+     * Whether the host's word on a thread's browser says that thread's agent has just taken it: it has it now, and had
+     * not in the word before; the first word heard counts, for someone who arrives while the agent browses (the web's
+     * agentTookBrowser, Conversation.followBrowser in Conversation.swift).
+     */
+    fun agentTook(prev: Browser.BrowserState?, next: Browser.BrowserState, threadId: String): Boolean {
+        val has = { s: Browser.BrowserState? -> s?.control == Browser.BrowserControl.BROWSER_CONTROL_AGENT && s?.agentThread == threadId }
+        return has(next) && !has(prev)
+    }
+
+    enum class Keyboard { RAISE, LOWER, KEEP }
+
+    /**
+     * What the keyboard does after a tap or a key's release, by whether the host says a text field on the page then has
+     * focus (null from a host that does not say): up for a tap that focused one, or any tap for such a host, as before
+     * it could say; down once none has focus if it came up by itself (auto), not if raised from the page's menu
+     * (PageScreenView.keyboardFollows in BrowserPane.swift). Never down with a hardware keyboard attached: the catcher
+     * that goes with it is what takes that keyboard's keys, Tab to a button and Enter on it included.
+     */
+    fun keyboard(editing: Boolean?, auto: Boolean, tap: Boolean, hardware: Boolean = false): Keyboard = when {
+        tap && editing != false -> Keyboard.RAISE
+        editing == false && auto && !hardware -> Keyboard.LOWER
+        else -> Keyboard.KEEP
+    }
+
+    /**
+     * How far the page is lifted for the keyboard, in the page view's pixels: enough for the place tapped and a margin
+     * under it to show over the keyboard's top; none without a keyboard or a tap (BrowserKeyboard.lift in BrowserPane.swift).
+     */
+    fun lift(tapped: Float?, keyboardTop: Float?, margin: Float): Float =
+        if (tapped == null || keyboardTop == null) 0f else maxOf(0f, tapped + margin - keyboardTop)
+
     /** A key pressed and let go, as the two inputs it is (KeyCatcher.key); text is what the press types. */
     fun stroke(key: String, keyCode: Int, text: String = ""): List<Browser.BrowserInputRequest> = listOf("down", "up").map { type ->
         Browser.BrowserInputRequest.newBuilder()
@@ -182,12 +216,31 @@ class BrowserSession(
      */
     val acts get() = driving && (!agentHas || page?.devtools == true)
 
-    /** Looks at the browser's pages every few seconds, as the agent opens and closes them on its own. */
+    /** Pokes follow to look at once, as the host tells of a change (listed). */
+    private val poke = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * Looks at the browser's pages whenever the host tells of a change, and every few seconds, as the agent opens and
+     * closes them on its own (an older host tells nothing).
+     */
     suspend fun follow() {
         while (true) {
             refresh()
-            delay(3000)
+            withTimeoutOrNull(3000) { poke.receive() }
         }
+    }
+
+    /**
+     * The browser's pages and who has it, as the host told them (Conversation.followBrowser): the menu lists them at
+     * once, whether the browser is on screen or not, and a browser on screen looks again, to keep its page one that is
+     * there. Not while a page is being opened or closed here, whose answer the list may not have caught up with.
+     */
+    fun listed(state: Browser.BrowserState) {
+        if (!navigating) {
+            pages = state.pagesList
+            control = state.control
+        }
+        poke.trySend(Unit)
     }
 
     /** Shows a tab the thread's menu picked, or a new one for "new", once the browser is looked at. */
@@ -367,17 +420,27 @@ class BrowserSession(
     private val queued = ArrayList<Browser.BrowserInputRequest>()
     private var sending = false
 
-    /** Sends an input, given as a request with its event alone, to the page shown. */
-    fun send(event: Browser.BrowserInputRequest) {
+    /** What to do with the host's answer to an input waiting, by the input itself: a release, which is never joined. */
+    private val answers = IdentityHashMap<Browser.BrowserInputRequest, (Boolean?) -> Unit>()
+
+    /**
+     * Sends an input, given as a request with its event alone, to the page shown. then hears whether a text field has
+     * focus after it, null when the host does not say.
+     */
+    fun send(event: Browser.BrowserInputRequest, then: ((Boolean?) -> Unit)? = null) {
         if (!acts || pageId.isEmpty()) return
         BrowserRules.queue(queued, event)
+        if (then != null) answers[event] = then
         if (sending) return
         sending = true
         scope.launch {
             try {
                 while (queued.isNotEmpty()) {
-                    val req = queued.removeAt(0).toBuilder().setThreadId(threadId).setPageId(pageId).build()
-                    runCatching { browser.input(req) }.onFailure { if (it is CancellationException) throw it }
+                    val next = queued.removeAt(0)
+                    val heard = answers.remove(next)
+                    val req = next.toBuilder().setThreadId(threadId).setPageId(pageId).build()
+                    val res = runCatching { browser.input(req).getOrThrow() }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+                    heard?.invoke(res?.takeIf { it.hasEditing() }?.editing)
                 }
             } finally {
                 sending = false
@@ -387,13 +450,16 @@ class BrowserSession(
 
     fun text(text: String) = send(Browser.BrowserInputRequest.newBuilder().setText(text).build())
 
-    /** A mouse event at a point of the page, in its CSS pixels. buttons are those held, as MouseEvent.buttons has them. */
-    fun mouse(type: String, x: Double, y: Double, buttons: Int = 0, deltaX: Double = 0.0, deltaY: Double = 0.0) {
+    /**
+     * A mouse event at a point of the page, in its CSS pixels. buttons are those held, as MouseEvent.buttons has them.
+     * then hears, after a release, whether a text field has focus.
+     */
+    fun mouse(type: String, x: Double, y: Double, buttons: Int = 0, deltaX: Double = 0.0, deltaY: Double = 0.0, then: ((Boolean?) -> Unit)? = null) {
         val m = Browser.MouseInput.newBuilder().setType(type).setX(x).setY(y).setButtons(buttons).setDeltaX(deltaX).setDeltaY(deltaY)
         when (type) {
             "pressed", "released" -> m.setButton("left").setClicks(1)
             "moved" -> m.setButton(if (buttons and 1 != 0) "left" else "")
         }
-        send(Browser.BrowserInputRequest.newBuilder().setMouse(m).build())
+        send(Browser.BrowserInputRequest.newBuilder().setMouse(m).build(), then)
     }
 }

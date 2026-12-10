@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/browser.proto.
  */
 export const file_inaba_v1_browser: GenFile = /*@__PURE__*/
-  fileDesc("ChZpbmFiYS92MS9icm93c2VyLnByb3RvEghpbmFiYS52MSJbCg5Ccm93c2VyUHJvZmlsZRINCgVmbGFncxgBIAMoCRIpCgdzaGFyaW5nGAIgASgOMhguaW5hYmEudjEuQnJvd3NlclNoYXJpbmcSDwoHcHJvZmlsZRgDIAEoCSIbChlHZXRCcm93c2VyU2V0dGluZ3NSZXF1ZXN0IoECCg9Ccm93c2VyU2V0dGluZ3MSKgoIZGVmYXVsdHMYASABKAsyGC5pbmFiYS52MS5Ccm93c2VyUHJvZmlsZRI5Cghwcm9qZWN0cxgCIAMoCzInLmluYWJhLnYxLkJyb3dzZXJTZXR0aW5ncy5Qcm9qZWN0c0VudHJ5EhMKC2Nocm9tZV9wYXRoGAMgASgJEhUKDWNocm9tZV9pbl91c2UYBCABKAkSEAoIcHJvZmlsZXMYBSADKAkaSQoNUHJvamVjdHNFbnRyeRILCgNrZXkYASABKAkSJwoFdmFsdWUYAiABKAsyGC5pbmFiYS52MS5Ccm93c2VyUHJvZmlsZToCOAEiLgobQ3JlYXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0Eg8KB3Byb2ZpbGUYASABKAkiQgobRGVsZXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDwoHcHJvZmlsZRgCIAEoCSJHCgtCcm93c2VyUGFnZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkSDQoFdGl0bGUYAyABKAkSEAoIZGV2dG9vbHMYBCABKAgibwoMQnJvd3NlclN0YXRlEiQKBXBhZ2VzGAEgAygLMhUuaW5hYmEudjEuQnJvd3NlclBhZ2USDgoGb3BlbmVkGAIgASgJEikKB2NvbnRyb2wYAyABKA4yGC5pbmFiYS52MS5Ccm93c2VyQ29udHJvbCJYChhTZXRCcm93c2VyQ29udHJvbFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEikKB2NvbnRyb2wYAiABKA4yGC5pbmFiYS52MS5Ccm93c2VyQ29udHJvbCInChJPcGVuQnJvd3NlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIigKE0Nsb3NlQnJvd3NlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIhYKFENsb3NlQnJvd3NlclJlc3BvbnNlIooBChBXYXRjaFBhZ2VSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEhEKCW1heF93aWR0aBgDIAEoDRISCgptYXhfaGVpZ2h0GAQgASgNEhQKDHdpbmRvd193aWR0aBgFIAEoDRIVCg13aW5kb3dfaGVpZ2h0GAYgASgNIt8CCglQYWdlRnJhbWUSDwoHcGFnZV9pZBgBIAEoCRIMCgRqcGVnGAIgASgMEhYKDnZpZXdwb3J0X3dpZHRoGAMgASgBEhcKD3ZpZXdwb3J0X2hlaWdodBgEIAEoARILCgN1cmwYBSABKAkSDQoFdGl0bGUYBiABKAkSKQoHY29udHJvbBgHIAEoDjIYLmluYWJhLnYxLkJyb3dzZXJDb250cm9sEisKDGFnZW50X2N1cnNvchgIIAEoCzIVLmluYWJhLnYxLkFnZW50Q3Vyc29yEiQKBmRpYWxvZxgJIAEoCzIULmluYWJhLnYxLlBhZ2VEaWFsb2cSGAoLY2FuX2dvX2JhY2sYCiABKAhIAIgBARIbCg5jYW5fZ29fZm9yd2FyZBgLIAEoCEgBiAEBEg4KBmN1cnNvchgMIAEoCUIOCgxfY2FuX2dvX2JhY2tCEQoPX2Nhbl9nb19mb3J3YXJkIkMKClBhZ2VEaWFsb2cSDAoEdHlwZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEhYKDmRlZmF1bHRfcHJvbXB0GAMgASgJIl4KE0Fuc3dlckRpYWxvZ1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSDgoGYWNjZXB0GAMgASgIEhMKC3Byb21wdF90ZXh0GAQgASgJIjQKC0FnZW50Q3Vyc29yEgkKAXgYASABKAESCQoBeRgCIAEoARIPCgdwcmVzc2VkGAMgASgIIrMBChNCcm93c2VySW5wdXRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIPCgdwYWdlX2lkGAIgASgJEiUKBW1vdXNlGAMgASgLMhQuaW5hYmEudjEuTW91c2VJbnB1dEgAEiEKA2tleRgEIAEoCzISLmluYWJhLnYxLktleUlucHV0SAASDgoEdGV4dBgFIAEoCUgAEhUKC2NvbXBvc2l0aW9uGAYgASgJSABCBwoFZXZlbnQiFgoUQnJvd3NlcklucHV0UmVzcG9uc2UilgEKCk1vdXNlSW5wdXQSDAoEdHlwZRgBIAEoCRIJCgF4GAIgASgBEgkKAXkYAyABKAESDgoGYnV0dG9uGAQgASgJEg4KBmNsaWNrcxgFIAEoDRIPCgdkZWx0YV94GAYgASgBEg8KB2RlbHRhX3kYByABKAESEQoJbW9kaWZpZXJzGAggASgFEg8KB2J1dHRvbnMYCSABKA0ieAoIS2V5SW5wdXQSDAoEdHlwZRgBIAEoCRILCgNrZXkYAiABKAkSDAoEY29kZRgDIAEoCRIQCghrZXlfY29kZRgEIAEoBRIMCgR0ZXh0GAUgASgJEhEKCW1vZGlmaWVycxgGIAEoBRIQCghjb21tYW5kcxgHIAMoCSJkCg9OYXZpZ2F0ZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSCwoDdXJsGAMgASgJEg4KBmFjdGlvbhgEIAEoCRIQCghuZXdfcGFnZRgFIAEoCCpqCg5Ccm93c2VyU2hhcmluZxIfChtCUk9XU0VSX1NIQVJJTkdfVU5TUEVDSUZJRUQQABIaChZCUk9XU0VSX1NIQVJJTkdfVEhSRUFEEAESGwoXQlJPV1NFUl9TSEFSSU5HX1BST0pFQ1QQAipmCg5Ccm93c2VyQ29udHJvbBIfChtCUk9XU0VSX0NPTlRST0xfVU5TUEVDSUZJRUQQABIZChVCUk9XU0VSX0NPTlRST0xfQUdFTlQQARIYChRCUk9XU0VSX0NPTlRST0xfVVNFUhACMosKCg5Ccm93c2VyU2VydmljZRJvCgtPcGVuQnJvd3NlchIcLmluYWJhLnYxLk9wZW5Ccm93c2VyUmVxdWVzdBoWLmluYWJhLnYxLkJyb3dzZXJTdGF0ZSIqgtPkkwIkOgEqIh8vdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyEnYKDENsb3NlQnJvd3NlchIdLmluYWJhLnYxLkNsb3NlQnJvd3NlclJlcXVlc3QaHi5pbmFiYS52MS5DbG9zZUJyb3dzZXJSZXNwb25zZSIngtPkkwIhKh8vdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyEj4KCVdhdGNoUGFnZRIaLmluYWJhLnYxLldhdGNoUGFnZVJlcXVlc3QaEy5pbmFiYS52MS5QYWdlRnJhbWUwARJGCgVJbnB1dBIdLmluYWJhLnYxLkJyb3dzZXJJbnB1dFJlcXVlc3QaHi5pbmFiYS52MS5Ccm93c2VySW5wdXRSZXNwb25zZRJyCghOYXZpZ2F0ZRIZLmluYWJhLnYxLk5hdmlnYXRlUmVxdWVzdBoWLmluYWJhLnYxLkJyb3dzZXJTdGF0ZSIzgtPkkwItOgEqIigvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyL25hdmlnYXRlEoMBChFTZXRCcm93c2VyQ29udHJvbBIiLmluYWJhLnYxLlNldEJyb3dzZXJDb250cm9sUmVxdWVzdBoWLmluYWJhLnYxLkJyb3dzZXJTdGF0ZSIygtPkkwIsOgEqIicvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyL2NvbnRyb2wSgAEKDEFuc3dlckRpYWxvZxIdLmluYWJhLnYxLkFuc3dlckRpYWxvZ1JlcXVlc3QaHi5pbmFiYS52MS5Ccm93c2VySW5wdXRSZXNwb25zZSIxgtPkkwIrOgEqIiYvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyL2RpYWxvZxJyChJHZXRCcm93c2VyU2V0dGluZ3MSIy5pbmFiYS52MS5HZXRCcm93c2VyU2V0dGluZ3NSZXF1ZXN0GhkuaW5hYmEudjEuQnJvd3NlclNldHRpbmdzIhyC0+STAhYSFC92MS9icm93c2VyL3NldHRpbmdzEmwKE1NhdmVCcm93c2VyU2V0dGluZ3MSGS5pbmFiYS52MS5Ccm93c2VyU2V0dGluZ3MaGS5pbmFiYS52MS5Ccm93c2VyU2V0dGluZ3MiH4LT5JMCGToBKhoUL3YxL2Jyb3dzZXIvc2V0dGluZ3MSeQoUQ3JlYXRlQnJvd3NlclByb2ZpbGUSJS5pbmFiYS52MS5DcmVhdGVCcm93c2VyUHJvZmlsZVJlcXVlc3QaGS5pbmFiYS52MS5Ccm93c2VyU2V0dGluZ3MiH4LT5JMCGToBKiIUL3YxL2Jyb3dzZXIvcHJvZmlsZXMSrQEKFERlbGV0ZUJyb3dzZXJQcm9maWxlEiUuaW5hYmEudjEuRGVsZXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0GhkuaW5hYmEudjEuQnJvd3NlclNldHRpbmdzIlOC0+STAk1aKyopL3YxL3Byb2plY3RzL3twcm9qZWN0X2lkfS9icm93c2VyL3Byb2ZpbGUqHi92MS9icm93c2VyL3Byb2ZpbGVzL3twcm9maWxlfUKNAQoMY29tLmluYWJhLnYxQgxCcm93c2VyUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations]);
+  fileDesc("ChZpbmFiYS92MS9icm93c2VyLnByb3RvEghpbmFiYS52MSJbCg5Ccm93c2VyUHJvZmlsZRINCgVmbGFncxgBIAMoCRIpCgdzaGFyaW5nGAIgASgOMhguaW5hYmEudjEuQnJvd3NlclNoYXJpbmcSDwoHcHJvZmlsZRgDIAEoCSIbChlHZXRCcm93c2VyU2V0dGluZ3NSZXF1ZXN0IoECCg9Ccm93c2VyU2V0dGluZ3MSKgoIZGVmYXVsdHMYASABKAsyGC5pbmFiYS52MS5Ccm93c2VyUHJvZmlsZRI5Cghwcm9qZWN0cxgCIAMoCzInLmluYWJhLnYxLkJyb3dzZXJTZXR0aW5ncy5Qcm9qZWN0c0VudHJ5EhMKC2Nocm9tZV9wYXRoGAMgASgJEhUKDWNocm9tZV9pbl91c2UYBCABKAkSEAoIcHJvZmlsZXMYBSADKAkaSQoNUHJvamVjdHNFbnRyeRILCgNrZXkYASABKAkSJwoFdmFsdWUYAiABKAsyGC5pbmFiYS52MS5Ccm93c2VyUHJvZmlsZToCOAEiLgobQ3JlYXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0Eg8KB3Byb2ZpbGUYASABKAkiQgobRGVsZXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDwoHcHJvZmlsZRgCIAEoCSJHCgtCcm93c2VyUGFnZRIKCgJpZBgBIAEoCRILCgN1cmwYAiABKAkSDQoFdGl0bGUYAyABKAkSEAoIZGV2dG9vbHMYBCABKAgihQEKDEJyb3dzZXJTdGF0ZRIkCgVwYWdlcxgBIAMoCzIVLmluYWJhLnYxLkJyb3dzZXJQYWdlEg4KBm9wZW5lZBgCIAEoCRIpCgdjb250cm9sGAMgASgOMhguaW5hYmEudjEuQnJvd3NlckNvbnRyb2wSFAoMYWdlbnRfdGhyZWFkGAQgASgJIigKE1dhdGNoQnJvd3NlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIlgKGFNldEJyb3dzZXJDb250cm9sUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSKQoHY29udHJvbBgCIAEoDjIYLmluYWJhLnYxLkJyb3dzZXJDb250cm9sIicKEk9wZW5Ccm93c2VyUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiKAoTQ2xvc2VCcm93c2VyUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkiFgoUQ2xvc2VCcm93c2VyUmVzcG9uc2UiigEKEFdhdGNoUGFnZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSEQoJbWF4X3dpZHRoGAMgASgNEhIKCm1heF9oZWlnaHQYBCABKA0SFAoMd2luZG93X3dpZHRoGAUgASgNEhUKDXdpbmRvd19oZWlnaHQYBiABKA0i3wIKCVBhZ2VGcmFtZRIPCgdwYWdlX2lkGAEgASgJEgwKBGpwZWcYAiABKAwSFgoOdmlld3BvcnRfd2lkdGgYAyABKAESFwoPdmlld3BvcnRfaGVpZ2h0GAQgASgBEgsKA3VybBgFIAEoCRINCgV0aXRsZRgGIAEoCRIpCgdjb250cm9sGAcgASgOMhguaW5hYmEudjEuQnJvd3NlckNvbnRyb2wSKwoMYWdlbnRfY3Vyc29yGAggASgLMhUuaW5hYmEudjEuQWdlbnRDdXJzb3ISJAoGZGlhbG9nGAkgASgLMhQuaW5hYmEudjEuUGFnZURpYWxvZxIYCgtjYW5fZ29fYmFjaxgKIAEoCEgAiAEBEhsKDmNhbl9nb19mb3J3YXJkGAsgASgISAGIAQESDgoGY3Vyc29yGAwgASgJQg4KDF9jYW5fZ29fYmFja0IRCg9fY2FuX2dvX2ZvcndhcmQiQwoKUGFnZURpYWxvZxIMCgR0eXBlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSFgoOZGVmYXVsdF9wcm9tcHQYAyABKAkiXgoTQW5zd2VyRGlhbG9nUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDwoHcGFnZV9pZBgCIAEoCRIOCgZhY2NlcHQYAyABKAgSEwoLcHJvbXB0X3RleHQYBCABKAkiNAoLQWdlbnRDdXJzb3ISCQoBeBgBIAEoARIJCgF5GAIgASgBEg8KB3ByZXNzZWQYAyABKAgiswEKE0Jyb3dzZXJJbnB1dFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSJQoFbW91c2UYAyABKAsyFC5pbmFiYS52MS5Nb3VzZUlucHV0SAASIQoDa2V5GAQgASgLMhIuaW5hYmEudjEuS2V5SW5wdXRIABIOCgR0ZXh0GAUgASgJSAASFQoLY29tcG9zaXRpb24YBiABKAlIAEIHCgVldmVudCI4ChRCcm93c2VySW5wdXRSZXNwb25zZRIUCgdlZGl0aW5nGAEgASgISACIAQFCCgoIX2VkaXRpbmcilgEKCk1vdXNlSW5wdXQSDAoEdHlwZRgBIAEoCRIJCgF4GAIgASgBEgkKAXkYAyABKAESDgoGYnV0dG9uGAQgASgJEg4KBmNsaWNrcxgFIAEoDRIPCgdkZWx0YV94GAYgASgBEg8KB2RlbHRhX3kYByABKAESEQoJbW9kaWZpZXJzGAggASgFEg8KB2J1dHRvbnMYCSABKA0ieAoIS2V5SW5wdXQSDAoEdHlwZRgBIAEoCRILCgNrZXkYAiABKAkSDAoEY29kZRgDIAEoCRIQCghrZXlfY29kZRgEIAEoBRIMCgR0ZXh0GAUgASgJEhEKCW1vZGlmaWVycxgGIAEoBRIQCghjb21tYW5kcxgHIAMoCSJkCg9OYXZpZ2F0ZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhZ2VfaWQYAiABKAkSCwoDdXJsGAMgASgJEg4KBmFjdGlvbhgEIAEoCRIQCghuZXdfcGFnZRgFIAEoCCpqCg5Ccm93c2VyU2hhcmluZxIfChtCUk9XU0VSX1NIQVJJTkdfVU5TUEVDSUZJRUQQABIaChZCUk9XU0VSX1NIQVJJTkdfVEhSRUFEEAESGwoXQlJPV1NFUl9TSEFSSU5HX1BST0pFQ1QQAipmCg5Ccm93c2VyQ29udHJvbBIfChtCUk9XU0VSX0NPTlRST0xfVU5TUEVDSUZJRUQQABIZChVCUk9XU0VSX0NPTlRST0xfQUdFTlQQARIYChRCUk9XU0VSX0NPTlRST0xfVVNFUhACMtQKCg5Ccm93c2VyU2VydmljZRJvCgtPcGVuQnJvd3NlchIcLmluYWJhLnYxLk9wZW5Ccm93c2VyUmVxdWVzdBoWLmluYWJhLnYxLkJyb3dzZXJTdGF0ZSIqgtPkkwIkOgEqIh8vdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9icm93c2VyEkcKDFdhdGNoQnJvd3NlchIdLmluYWJhLnYxLldhdGNoQnJvd3NlclJlcXVlc3QaFi5pbmFiYS52MS5Ccm93c2VyU3RhdGUwARJ2CgxDbG9zZUJyb3dzZXISHS5pbmFiYS52MS5DbG9zZUJyb3dzZXJSZXF1ZXN0Gh4uaW5hYmEudjEuQ2xvc2VCcm93c2VyUmVzcG9uc2UiJ4LT5JMCISofL3YxL3RocmVhZHMve3RocmVhZF9pZH0vYnJvd3NlchI+CglXYXRjaFBhZ2USGi5pbmFiYS52MS5XYXRjaFBhZ2VSZXF1ZXN0GhMuaW5hYmEudjEuUGFnZUZyYW1lMAESRgoFSW5wdXQSHS5pbmFiYS52MS5Ccm93c2VySW5wdXRSZXF1ZXN0Gh4uaW5hYmEudjEuQnJvd3NlcklucHV0UmVzcG9uc2UScgoITmF2aWdhdGUSGS5pbmFiYS52MS5OYXZpZ2F0ZVJlcXVlc3QaFi5pbmFiYS52MS5Ccm93c2VyU3RhdGUiM4LT5JMCLToBKiIoL3YxL3RocmVhZHMve3RocmVhZF9pZH0vYnJvd3Nlci9uYXZpZ2F0ZRKDAQoRU2V0QnJvd3NlckNvbnRyb2wSIi5pbmFiYS52MS5TZXRCcm93c2VyQ29udHJvbFJlcXVlc3QaFi5pbmFiYS52MS5Ccm93c2VyU3RhdGUiMoLT5JMCLDoBKiInL3YxL3RocmVhZHMve3RocmVhZF9pZH0vYnJvd3Nlci9jb250cm9sEoABCgxBbnN3ZXJEaWFsb2cSHS5pbmFiYS52MS5BbnN3ZXJEaWFsb2dSZXF1ZXN0Gh4uaW5hYmEudjEuQnJvd3NlcklucHV0UmVzcG9uc2UiMYLT5JMCKzoBKiImL3YxL3RocmVhZHMve3RocmVhZF9pZH0vYnJvd3Nlci9kaWFsb2cScgoSR2V0QnJvd3NlclNldHRpbmdzEiMuaW5hYmEudjEuR2V0QnJvd3NlclNldHRpbmdzUmVxdWVzdBoZLmluYWJhLnYxLkJyb3dzZXJTZXR0aW5ncyIcgtPkkwIWEhQvdjEvYnJvd3Nlci9zZXR0aW5ncxJsChNTYXZlQnJvd3NlclNldHRpbmdzEhkuaW5hYmEudjEuQnJvd3NlclNldHRpbmdzGhkuaW5hYmEudjEuQnJvd3NlclNldHRpbmdzIh+C0+STAhk6ASoaFC92MS9icm93c2VyL3NldHRpbmdzEnkKFENyZWF0ZUJyb3dzZXJQcm9maWxlEiUuaW5hYmEudjEuQ3JlYXRlQnJvd3NlclByb2ZpbGVSZXF1ZXN0GhkuaW5hYmEudjEuQnJvd3NlclNldHRpbmdzIh+C0+STAhk6ASoiFC92MS9icm93c2VyL3Byb2ZpbGVzEq0BChREZWxldGVCcm93c2VyUHJvZmlsZRIlLmluYWJhLnYxLkRlbGV0ZUJyb3dzZXJQcm9maWxlUmVxdWVzdBoZLmluYWJhLnYxLkJyb3dzZXJTZXR0aW5ncyJTgtPkkwJNWisqKS92MS9wcm9qZWN0cy97cHJvamVjdF9pZH0vYnJvd3Nlci9wcm9maWxlKh4vdjEvYnJvd3Nlci9wcm9maWxlcy97cHJvZmlsZX1CjQEKDGNvbS5pbmFiYS52MUIMQnJvd3NlclByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
 
 /**
  * @generated from message inaba.v1.BrowserProfile
@@ -212,6 +212,14 @@ export type BrowserState = Message<"inaba.v1.BrowserState"> & {
    * @generated from field: inaba.v1.BrowserControl control = 3;
    */
   control: BrowserControl;
+
+  /**
+   * While control is BROWSER_CONTROL_AGENT, the thread whose agent has the browser: a project's threads may share
+   * one, so it can be another's. Empty otherwise, and from a host before it.
+   *
+   * @generated from field: string agent_thread = 4;
+   */
+  agentThread: string;
 };
 
 /**
@@ -220,6 +228,23 @@ export type BrowserState = Message<"inaba.v1.BrowserState"> & {
  */
 export const BrowserStateSchema: GenMessage<BrowserState> = /*@__PURE__*/
   messageDesc(file_inaba_v1_browser, 6);
+
+/**
+ * @generated from message inaba.v1.WatchBrowserRequest
+ */
+export type WatchBrowserRequest = Message<"inaba.v1.WatchBrowserRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+};
+
+/**
+ * Describes the message inaba.v1.WatchBrowserRequest.
+ * Use `create(WatchBrowserRequestSchema)` to create a new message.
+ */
+export const WatchBrowserRequestSchema: GenMessage<WatchBrowserRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_browser, 7);
 
 /**
  * @generated from message inaba.v1.SetBrowserControlRequest
@@ -241,7 +266,7 @@ export type SetBrowserControlRequest = Message<"inaba.v1.SetBrowserControlReques
  * Use `create(SetBrowserControlRequestSchema)` to create a new message.
  */
 export const SetBrowserControlRequestSchema: GenMessage<SetBrowserControlRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 7);
+  messageDesc(file_inaba_v1_browser, 8);
 
 /**
  * @generated from message inaba.v1.OpenBrowserRequest
@@ -258,7 +283,7 @@ export type OpenBrowserRequest = Message<"inaba.v1.OpenBrowserRequest"> & {
  * Use `create(OpenBrowserRequestSchema)` to create a new message.
  */
 export const OpenBrowserRequestSchema: GenMessage<OpenBrowserRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 8);
+  messageDesc(file_inaba_v1_browser, 9);
 
 /**
  * @generated from message inaba.v1.CloseBrowserRequest
@@ -275,7 +300,7 @@ export type CloseBrowserRequest = Message<"inaba.v1.CloseBrowserRequest"> & {
  * Use `create(CloseBrowserRequestSchema)` to create a new message.
  */
 export const CloseBrowserRequestSchema: GenMessage<CloseBrowserRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 9);
+  messageDesc(file_inaba_v1_browser, 10);
 
 /**
  * @generated from message inaba.v1.CloseBrowserResponse
@@ -288,7 +313,7 @@ export type CloseBrowserResponse = Message<"inaba.v1.CloseBrowserResponse"> & {
  * Use `create(CloseBrowserResponseSchema)` to create a new message.
  */
 export const CloseBrowserResponseSchema: GenMessage<CloseBrowserResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 10);
+  messageDesc(file_inaba_v1_browser, 11);
 
 /**
  * @generated from message inaba.v1.WatchPageRequest
@@ -337,7 +362,7 @@ export type WatchPageRequest = Message<"inaba.v1.WatchPageRequest"> & {
  * Use `create(WatchPageRequestSchema)` to create a new message.
  */
 export const WatchPageRequestSchema: GenMessage<WatchPageRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 11);
+  messageDesc(file_inaba_v1_browser, 12);
 
 /**
  * @generated from message inaba.v1.PageFrame
@@ -424,7 +449,7 @@ export type PageFrame = Message<"inaba.v1.PageFrame"> & {
  * Use `create(PageFrameSchema)` to create a new message.
  */
 export const PageFrameSchema: GenMessage<PageFrame> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 12);
+  messageDesc(file_inaba_v1_browser, 13);
 
 /**
  * A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
@@ -457,7 +482,7 @@ export type PageDialog = Message<"inaba.v1.PageDialog"> & {
  * Use `create(PageDialogSchema)` to create a new message.
  */
 export const PageDialogSchema: GenMessage<PageDialog> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 13);
+  messageDesc(file_inaba_v1_browser, 14);
 
 /**
  * @generated from message inaba.v1.AnswerDialogRequest
@@ -495,7 +520,7 @@ export type AnswerDialogRequest = Message<"inaba.v1.AnswerDialogRequest"> & {
  * Use `create(AnswerDialogRequestSchema)` to create a new message.
  */
 export const AnswerDialogRequestSchema: GenMessage<AnswerDialogRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 14);
+  messageDesc(file_inaba_v1_browser, 15);
 
 /**
  * The agent's mouse on a page, in the viewport's CSS pixels, as the page's input coordinates are.
@@ -526,7 +551,7 @@ export type AgentCursor = Message<"inaba.v1.AgentCursor"> & {
  * Use `create(AgentCursorSchema)` to create a new message.
  */
 export const AgentCursorSchema: GenMessage<AgentCursor> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 15);
+  messageDesc(file_inaba_v1_browser, 16);
 
 /**
  * @generated from message inaba.v1.BrowserInputRequest
@@ -583,12 +608,20 @@ export type BrowserInputRequest = Message<"inaba.v1.BrowserInputRequest"> & {
  * Use `create(BrowserInputRequestSchema)` to create a new message.
  */
 export const BrowserInputRequestSchema: GenMessage<BrowserInputRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 16);
+  messageDesc(file_inaba_v1_browser, 17);
 
 /**
  * @generated from message inaba.v1.BrowserInputResponse
  */
 export type BrowserInputResponse = Message<"inaba.v1.BrowserInputResponse"> & {
+  /**
+   * Set after a mouse release or a key's release: whether the page's focused element then takes typed text (a text
+   * field, a textarea, something contenteditable), for a phone to raise its keyboard only for one. After Enter, a
+   * form's one-line field is not: Enter sent the form. Unset from a host before it, or when it cannot be told.
+   *
+   * @generated from field: optional bool editing = 1;
+   */
+  editing?: boolean;
 };
 
 /**
@@ -596,7 +629,7 @@ export type BrowserInputResponse = Message<"inaba.v1.BrowserInputResponse"> & {
  * Use `create(BrowserInputResponseSchema)` to create a new message.
  */
 export const BrowserInputResponseSchema: GenMessage<BrowserInputResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 17);
+  messageDesc(file_inaba_v1_browser, 18);
 
 /**
  * @generated from message inaba.v1.MouseInput
@@ -664,7 +697,7 @@ export type MouseInput = Message<"inaba.v1.MouseInput"> & {
  * Use `create(MouseInputSchema)` to create a new message.
  */
 export const MouseInputSchema: GenMessage<MouseInput> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 18);
+  messageDesc(file_inaba_v1_browser, 19);
 
 /**
  * @generated from message inaba.v1.KeyInput
@@ -720,7 +753,7 @@ export type KeyInput = Message<"inaba.v1.KeyInput"> & {
  * Use `create(KeyInputSchema)` to create a new message.
  */
 export const KeyInputSchema: GenMessage<KeyInput> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 19);
+  messageDesc(file_inaba_v1_browser, 20);
 
 /**
  * @generated from message inaba.v1.NavigateRequest
@@ -766,7 +799,7 @@ export type NavigateRequest = Message<"inaba.v1.NavigateRequest"> & {
  * Use `create(NavigateRequestSchema)` to create a new message.
  */
 export const NavigateRequestSchema: GenMessage<NavigateRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_browser, 20);
+  messageDesc(file_inaba_v1_browser, 21);
 
 /**
  * Which sessions share a browser, and with it its profile: cookies, logins, storage.
@@ -858,6 +891,19 @@ export const BrowserService: GenService<{
   openBrowser: {
     methodKind: "unary";
     input: typeof OpenBrowserRequestSchema;
+    output: typeof BrowserStateSchema;
+  },
+  /**
+   * Sends the thread's browser's pages and who has it now, and again whenever a page opens, closes, navigates or
+   * is retitled, or control or the agent's thread changes, the same state again every few seconds so a watcher can
+   * tell a quiet browser from a dead connection. It starts no browser: one that is not running has no pages. So
+   * everyone in the thread, watching or driving, sees the pages its agent opens as it opens them.
+   *
+   * @generated from rpc inaba.v1.BrowserService.WatchBrowser
+   */
+  watchBrowser: {
+    methodKind: "server_streaming";
+    input: typeof WatchBrowserRequestSchema;
     output: typeof BrowserStateSchema;
   },
   /**

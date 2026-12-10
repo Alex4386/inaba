@@ -256,7 +256,8 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     // attaches again, which asks, rather than offer to restart a process that may run.
     LaunchedEffect(drives) { if (drives && vm.terminalExited) vm.attachTerminal() }
     // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents); not a side chat's.
-    LaunchedEffect(vm.agentBrowsed) {
+    // Keyed on drives too: presence can say this screen drives only after the host said the agent took the browser.
+    LaunchedEffect(vm.agentBrowsed, drives) {
         if (parent == null && vm.agentBrowsed > 0 && drives && !browserShown && !browser) {
             browserShown = true
             browser = true

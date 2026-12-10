@@ -36,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { type AgentCursor, BrowserControl, type BrowserPage, type PageDialog } from "@/gen/inaba/v1/browser_pb";
+import { type AgentCursor, BrowserControl, type BrowserPage, type BrowserState, type PageDialog } from "@/gen/inaba/v1/browser_pb";
 import { errorText, showError } from "@/lib/errors";
 import { usePageShown } from "@/hooks/use-in-sight";
 import { useI18n } from "@/lib/i18n";
@@ -112,6 +112,7 @@ export function BrowserPanel({
   onOpened,
   onTitle,
   driving = true,
+  listed,
 }: {
   link: HostLink;
   threadId: string;
@@ -131,6 +132,8 @@ export function BrowserPanel({
   onTitle?: (title: string | undefined) => void;
   /** This browser holds the thread's driver seat: its size is the window's, and its hands are on the page. Others watch. */
   driving?: boolean;
+  /** The pages as the host last told them (WatchBrowser), each change looked at at once; unset from an older host. */
+  listed?: BrowserState;
 }) {
   const { t } = useI18n();
   const [pages, setPages] = useState<BrowserPage[]>();
@@ -214,14 +217,15 @@ export function BrowserPanel({
     [link, threadId],
   );
   useEffect(() => {
-    // The agent opens and closes pages on its own; look again now and then, once the last look is answered.
-    // Out of sight it still looks, more slowly, so the dock's tabs keep following the agent's pages.
+    // The agent opens and closes pages on its own: looked at again as the host tells of a change (listed), else now and
+    // then, once the last look is answered. Out of sight it still looks, more slowly, so the dock's tabs keep following
+    // the agent's pages.
     let timer: ReturnType<typeof setTimeout>;
     let live = true;
     const look = () => {
       void refresh().finally(() => {
         const seen = !document.hidden && !!screen.current?.getClientRects().length;
-        if (live) timer = setTimeout(look, seen ? 3000 : 15000);
+        if (live) timer = setTimeout(look, seen && !listed ? 3000 : 15000);
       });
     };
     look();
@@ -229,7 +233,7 @@ export function BrowserPanel({
       live = false;
       clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [refresh, listed]);
 
   // The space the page is shown in, settled: a resize mid-drag would restart the picture each step.
   useEffect(() => {
@@ -309,10 +313,18 @@ export function BrowserPanel({
     };
   }, [link, threadId, pageId, refresh, fit, area, driving, locked, attempt, setDropped, pageShown]);
 
+  // On a touch screen the catcher raises no keyboard (inputMode none) until the host says a click left a text field
+  // focused on the page, so a tap elsewhere does not cover the page with one.
+  // shortcut: Safari raises no keyboard for a field already focused whose inputMode changes; the person taps again there.
+  const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const [typing, setTyping] = useState(false);
   // Inputs are separate calls; chained, they reach the page in the order they were made.
   const line = useRef<(event: PageInput) => Promise<unknown>>(undefined);
   line.current ??= inputLine<PageInput>(
-    (event) => ids.current.link.browser.input({ threadId: ids.current.threadId, pageId: ids.current.pageId, event }),
+    (event) =>
+      ids.current.link.browser.input({ threadId: ids.current.threadId, pageId: ids.current.pageId, event }).then((res) => {
+        if (res.editing !== undefined) setTyping(res.editing);
+      }),
     // Only the latest position of a move counts; a scroll adds up.
     (a, b) =>
       a.case !== "mouse" || b.case !== "mouse" || a.value.type !== b.value.type
@@ -573,6 +585,7 @@ export function BrowserPanel({
         <textarea
           ref={catcher}
           aria-label={t("browser.keyboard")}
+          inputMode={coarse && !typing ? "none" : undefined}
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"

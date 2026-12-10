@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId } from "./tabs";
+import { create } from "@bufbuild/protobuf";
+import { BrowserControl, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId } from "./tabs";
+
+it("sees the thread's own agent take its browser once, the first word heard included", () => {
+  const st = (control: BrowserControl, agentThread = "") => create(BrowserStateSchema, { control, agentThread });
+  const mine = st(BrowserControl.AGENT, "t");
+  expect(agentTookBrowser(undefined, mine, "t")).toBe(true);
+  expect(agentTookBrowser(st(BrowserControl.UNSPECIFIED), mine, "t")).toBe(true);
+  expect(agentTookBrowser(st(BrowserControl.AGENT, "other"), mine, "t")).toBe(true);
+  expect(agentTookBrowser(mine, mine, "t")).toBe(false);
+  expect(agentTookBrowser(undefined, st(BrowserControl.AGENT, "other"), "t")).toBe(false);
+  expect(agentTookBrowser(undefined, st(BrowserControl.USER), "t")).toBe(false);
+});
 
 describe("isBrowserTool", () => {
   it("knows Playwright MCP's tools however a provider titles them", () => {

@@ -90,4 +90,40 @@ class BrowserTest {
         val enter = BrowserRules.stroke("Enter", 13, "\r")
         assertEquals(listOf("down" to "\r", "up" to ""), enter.map { it.key.type to it.key.text })
     }
+
+    @Test
+    fun theKeyboardComesUpOnlyForATextFieldTapped() {
+        assertEquals(BrowserRules.Keyboard.RAISE, BrowserRules.keyboard(editing = true, auto = false, tap = true))
+        assertEquals(BrowserRules.Keyboard.KEEP, BrowserRules.keyboard(editing = false, auto = false, tap = true))
+        // Up by itself, it goes once focus leaves a field, by a tap or a key (Enter sending a form).
+        assertEquals(BrowserRules.Keyboard.LOWER, BrowserRules.keyboard(editing = false, auto = true, tap = true))
+        assertEquals(BrowserRules.Keyboard.LOWER, BrowserRules.keyboard(editing = false, auto = true, tap = false))
+        assertEquals(BrowserRules.Keyboard.KEEP, BrowserRules.keyboard(editing = true, auto = true, tap = false))
+        // A host that does not say: every tap, as before it could.
+        assertEquals(BrowserRules.Keyboard.RAISE, BrowserRules.keyboard(editing = null, auto = false, tap = true))
+        assertEquals(BrowserRules.Keyboard.KEEP, BrowserRules.keyboard(editing = null, auto = true, tap = false))
+        // With a hardware keyboard, the catcher keeps its keys: Tab off a field, or a tap elsewhere, leaves it up.
+        assertEquals(BrowserRules.Keyboard.KEEP, BrowserRules.keyboard(editing = false, auto = true, tap = false, hardware = true))
+        assertEquals(BrowserRules.Keyboard.KEEP, BrowserRules.keyboard(editing = false, auto = true, tap = true, hardware = true))
+    }
+
+    @Test
+    fun thePageIsLiftedSoTheTapShowsOverTheKeyboard() {
+        assertEquals(0f, BrowserRules.lift(tapped = 100f, keyboardTop = null, margin = 24f))
+        assertEquals(0f, BrowserRules.lift(tapped = null, keyboardTop = 500f, margin = 24f))
+        assertEquals(0f, BrowserRules.lift(tapped = 100f, keyboardTop = 500f, margin = 24f))
+        assertEquals(124f, BrowserRules.lift(tapped = 600f, keyboardTop = 500f, margin = 24f))
+    }
+
+    @Test
+    fun theAgentTakingTheThreadsBrowserIsSeenOnce() {
+        fun st(control: Browser.BrowserControl, thread: String = "") = Browser.BrowserState.newBuilder().setControl(control).setAgentThread(thread).build()
+        val mine = st(Browser.BrowserControl.BROWSER_CONTROL_AGENT, "t")
+        assertTrue(BrowserRules.agentTook(null, mine, "t"))
+        assertTrue(BrowserRules.agentTook(st(Browser.BrowserControl.BROWSER_CONTROL_UNSPECIFIED), mine, "t"))
+        assertTrue(BrowserRules.agentTook(st(Browser.BrowserControl.BROWSER_CONTROL_AGENT, "other"), mine, "t"))
+        assertFalse(BrowserRules.agentTook(mine, mine, "t"))
+        assertFalse(BrowserRules.agentTook(null, st(Browser.BrowserControl.BROWSER_CONTROL_AGENT, "other"), "t"))
+        assertFalse(BrowserRules.agentTook(null, st(Browser.BrowserControl.BROWSER_CONTROL_USER), "t"))
+    }
 }

@@ -37,6 +37,7 @@ func (in *instance) setControl(c inabav1.BrowserControl) {
 		close(in.changed)
 	}
 	in.changed = make(chan struct{})
+	in.listed.ring()
 }
 
 // agentActs is the agent of thread sending the browser a command: it takes the browser, or waits
@@ -46,7 +47,10 @@ func (in *instance) agentActs(ctx context.Context, thread string) error {
 		in.mu.Lock()
 		if in.control != inabav1.BrowserControl_BROWSER_CONTROL_USER {
 			in.setControl(inabav1.BrowserControl_BROWSER_CONTROL_AGENT)
-			in.agentThread = thread
+			if in.agentThread != thread {
+				in.agentThread = thread
+				in.listed.ring()
+			}
 			in.mu.Unlock()
 			return nil
 		}

@@ -84,11 +84,12 @@ import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
 import { type ShareActions, ShareBanner, SharedTerminals, ShareWithThreadDialog } from "@/components/terminal-share";
+import { type BrowserState, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
 import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId, type Surface, surfaces, type TabId } from "@/lib/tabs";
+import { agentTookBrowser, bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId, type Surface, surfaces, type TabId } from "@/lib/tabs";
 import { CONVERSATION, EDGES, type Edge, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
@@ -580,6 +581,39 @@ export function ThreadView({
     devicesShown.current = false;
     shellShown.current = false;
   }, [threadId]);
+  // The thread's browser's pages and who has it, as the host tells them the moment they change, for everyone in the
+  // thread: each page gets a tab, and the browser tab comes up as this thread's agent takes the browser.
+  const [browserState, setBrowserState] = useState<BrowserState>();
+  // Set below, after the early return: brings the browser tab up for the driver.
+  const agentBrowses = useRef(() => {});
+  const browserOn = modules.has("browser");
+  useEffect(() => {
+    if (!browserOn || onlyTab) return;
+    const abort = new AbortController();
+    void (async () => {
+      let prev: BrowserState | undefined;
+      while (!abort.signal.aborted) {
+        try {
+          for await (const st of link.browser.watchBrowser({ threadId }, { signal: abort.signal })) {
+            if (prev && equals(BrowserStateSchema, prev, st)) continue;
+            if (agentTookBrowser(prev, st, threadId)) agentBrowses.current();
+            prev = st;
+            setBrowserState(st);
+            showIn("browser", st.pages.map((p) => p.id));
+          }
+        } catch (e) {
+          // A host before WatchBrowser: the browser tab's own looking, and the agent's tool calls, still do.
+          if (ConnectError.from(e).code === Code.Unimplemented) return;
+        }
+        await link.settle(abort.signal);
+      }
+    })();
+    return () => abort.abort();
+  }, [browserOn, onlyTab, link, threadId, showIn]);
+  // Presence can make this client the driver only after the host said the agent took the browser: seen then.
+  useEffect(() => {
+    if (driving && browserState && agentTookBrowser(undefined, browserState, threadId)) agentBrowses.current();
+  }, [driving]); // eslint-disable-line react-hooks/exhaustive-deps
   const branches = useBranches(link, threadId, git?.branch, loadGit);
   const readWorkflowAgent = useCallback(
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
@@ -647,6 +681,7 @@ export function ThreadView({
               setPageOf(({ [tab]: _, ...rest }) => rest);
             }}
             onPages={(ids) => showIn("browser", ids)}
+            listed={browserState}
             onOpened={(id) => {
               const opened = dockTabs().find((other) => now.current.pageOf[other] === id);
               if (opened) show(opened);
@@ -720,19 +755,24 @@ export function ThreadView({
   // one, which takes the agent's page, in the side or bottom dock that is open, where the person is looking, or the
   // side one when neither is. Only a call made just now, not one replayed as the thread opens, and once a visit, so a tab closed on
   // purpose stays closed.
+  const showBrowser = () => {
+    if (browserShown.current || !now$.current.driving || !modules.has("browser")) return;
+    browserShown.current = true;
+    // One already in the dock comes to the front there: a new one would take a blank page of its own, not the agent's.
+    const tab = dockTabs().find((x) => surfaceOf(x) === "browser");
+    if (!tab || !show(tab)) {
+      const shown = (e: Edge) => groupById(e)?.api.isVisible;
+      openSurface(!shown("right") && shown("bottom") ? "bottom" : "right", "browser");
+    }
+  };
+  // The host saying this thread's agent took the browser is the sure sign, made by a workflow's agents and before
+  // this visit too; the tool calls below still cover the MCP sign-in, which is no agent command, and older hosts.
+  agentBrowses.current = showBrowser;
   const agentTools = (titles: string[]) => {
     if (!now$.current.driving) return;
     const called = (is: (title: string) => boolean) => titles.some(is);
     const unshown = (surface: Surface) => modules.has(surface) && !dockTabs().some((x) => surfaceOf(x) === surface);
-    if (!browserShown.current && modules.has("browser") && called(isBrowserTool)) {
-      browserShown.current = true;
-      // One already in the dock comes to the front there: a new one would take a blank page of its own, not the agent's.
-      const tab = dockTabs().find((x) => surfaceOf(x) === "browser");
-      if (!tab || !show(tab)) {
-        const shown = (e: Edge) => groupById(e)?.api.isVisible;
-        openSurface(!shown("right") && shown("bottom") ? "bottom" : "right", "browser");
-      }
-    }
+    if (called(isBrowserTool)) showBrowser();
     // A shell handed to the agent comes to the front as it uses it, where one is open.
     if (!shellShown.current && called(isShellTool)) {
       shellShown.current = true;

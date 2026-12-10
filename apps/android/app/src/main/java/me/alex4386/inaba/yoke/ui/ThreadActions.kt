@@ -402,9 +402,9 @@ internal fun ThreadMenu(
         }
         MenuPage.Browser -> {
             Back(stringResource(R.string.browser)) { onPage(MenuPage.Main) }
-            // Its tabs as its panel last read them, those the agent opened too.
+            // Its tabs as the host tells them, those the agent opens too, as it opens them.
             conversation?.browser?.pages?.forEach { page ->
-                Item(BrowserRules.title(page) ?: stringResource(R.string.untitled), null, supporting = shownIn("browser", page.id), onClick = then { onBrowser?.invoke(page.id) })
+                Item(BrowserRules.title(page) ?: stringResource(R.string.untitled), Icons.Outlined.Language, supporting = shownIn("browser", page.id), onClick = then { onBrowser?.invoke(page.id) })
             }
             HorizontalDivider()
             Item(stringResource(R.string.new_browser), Icons.Outlined.Add, onClick = then { onBrowser?.invoke("new") })

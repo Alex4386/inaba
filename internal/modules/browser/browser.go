@@ -28,6 +28,7 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 	"go.uber.org/fx"
+	pb "google.golang.org/protobuf/proto"
 	"gorm.io/gorm"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -100,6 +101,36 @@ type instance struct {
 	unwatched *time.Timer
 	// emulated undoes, by page and then by the agent's session, a viewport its Playwright set in place of the window's.
 	emulated map[string]map[string]func()
+	// listed is rung whenever its pages or who has it change, for WatchBrowser.
+	listed *bell
+}
+
+// bell wakes whoever waits on it: its channel is closed, and replaced, on each ring.
+type bell struct {
+	mu sync.Mutex
+	c  chan struct{}
+}
+
+func (b *bell) ring() {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.c != nil {
+		close(b.c)
+	}
+	b.c = make(chan struct{})
+}
+
+// wait is a channel closed on the next ring.
+func (b *bell) wait() <-chan struct{} {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.c == nil {
+		b.c = make(chan struct{})
+	}
+	return b.c
 }
 
 func (in *instance) touch(delta int) {
@@ -143,6 +174,8 @@ func (in *instance) close() {
 	in.saveSessions()
 	_ = in.browser.Close()
 	in.launcher.Kill()
+	// Its pages are gone with it.
+	in.listed.ring()
 }
 
 type service struct {
@@ -172,6 +205,8 @@ type service struct {
 	stopped bool
 	// casts are the pages being watched, by page id: one screencast each, however many watch.
 	casts map[string]*cast
+	// listed rings when any browser's pages or control change, or one starts or stops: WatchBrowser waits on it.
+	listed bell
 
 	done chan struct{}
 }
@@ -354,6 +389,7 @@ func (s *service) open(ctx context.Context, threadID string) (*instance, error) 
 	}
 	if err == nil {
 		s.browsers[p.key] = in
+		s.listed.ring()
 	}
 	close(s.starting[p.key])
 	delete(s.starting, p.key)
@@ -400,7 +436,7 @@ func (s *service) launch(p plan) (*instance, error) {
 		l.Kill()
 		return nil, connect.NewError(connect.CodeUnavailable, "could not reach the browser: "+err.Error())
 	}
-	in := &instance{launcher: l, browser: b, profile: profile, debug: hostOf(u), lastUsed: time.Now()}
+	in := &instance{launcher: l, browser: b, profile: profile, debug: hostOf(u), lastUsed: time.Now(), listed: &s.listed}
 	in.restoreSessions()
 	in.follow()
 	if pages, err := pageTargets(b); err == nil && len(pages) == 0 {
@@ -484,6 +520,58 @@ func (s *service) OpenBrowser(ctx context.Context, req *inabav1.OpenBrowserReque
 	return state(in)
 }
 
+// listDebounce gathers a burst of changes, as a page loading retitles and navigates it, into one state sent.
+const listDebounce = 100 * time.Millisecond
+
+// WatchBrowser sends the thread's browser's pages and who has it, whenever they change and every heartbeat.
+// It starts no browser, so watching costs nothing until the agent or a person opens one.
+func (s *service) WatchBrowser(ctx context.Context, req *inabav1.WatchBrowserRequest, stream inabav1connect.BrowserServiceWatchBrowserServerStream) error {
+	thread, err := s.threads.GetThread(rpc.Trusted(ctx), &inabav1.GetThreadRequest{ThreadId: req.ThreadId})
+	if err != nil {
+		return err
+	}
+	beat := time.NewTicker(heartbeat)
+	defer beat.Stop()
+	var last *inabav1.BrowserState
+	due := true
+	for {
+		wake := s.listed.wait()
+		// The browser the thread last used, else the one it would open: a project's, started by another of its threads.
+		s.mu.Lock()
+		key, ok := s.keyOf[req.ThreadId]
+		if !ok {
+			key = s.planFor(thread).key
+		}
+		in := s.browsers[key]
+		s.mu.Unlock()
+		st := &inabav1.BrowserState{}
+		if in != nil {
+			if st, err = state(in); err != nil {
+				// A browser that did not answer just now keeps its last list rather than seeming empty.
+				st = cmp.Or(last, &inabav1.BrowserState{})
+			}
+		}
+		if due || !pb.Equal(st, last) {
+			if err := stream.Send(st); err != nil {
+				return err
+			}
+			last, due = st, false
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-beat.C:
+			due = true
+		case <-wake:
+			select {
+			case <-time.After(listDebounce):
+			case <-ctx.Done():
+				return nil
+			}
+		}
+	}
+}
+
 // running is the thread's browser if it runs, or nil; unlike open, it starts none.
 func (s *service) running(threadID string) *instance {
 	s.mu.Lock()
@@ -517,7 +605,13 @@ func state(in *instance) (*inabav1.BrowserState, error) {
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, "the browser did not answer: "+err.Error())
 	}
-	res := &inabav1.BrowserState{Control: in.controlNow()}
+	res := &inabav1.BrowserState{}
+	in.mu.Lock()
+	res.Control = in.control
+	if in.control == inabav1.BrowserControl_BROWSER_CONTROL_AGENT {
+		res.AgentThread = in.agentThread
+	}
+	in.mu.Unlock()
 	// Chrome lists the newest first.
 	for i := len(pages) - 1; i >= 0; i-- {
 		id := string(pages[i].TargetID)

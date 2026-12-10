@@ -1,3 +1,4 @@
+import GameController
 import InabaAPI
 import InabaUI
 import SwiftUI
@@ -27,10 +28,12 @@ struct BrowserPane: View {
     /// A tab the thread's menu picked, or "new" for a new one; picked says it is taken up.
     let tab: String?
     let picked: () -> Void
+    /// Bumped as the host tells of a change to the browser's pages (Conversation.followBrowser), to look again at once.
+    let listed: Int
 
     init(browser: Inaba_V1_BrowserServiceClient, threadID: String, driving: Bool, report: @escaping (String) -> Void,
-         tab: String? = nil, picked: @escaping () -> Void = {}, pages: @escaping ([Inaba_V1_BrowserPage]) -> Void = { _ in }) {
-        (self.driving, self.tab, self.picked) = (driving, tab, picked)
+         tab: String? = nil, picked: @escaping () -> Void = {}, pages: @escaping ([Inaba_V1_BrowserPage]) -> Void = { _ in }, listed: Int = 0) {
+        (self.driving, self.tab, self.picked, self.listed) = (driving, tab, picked, listed)
         let session = BrowserSession(browser: browser, threadID: threadID, report: report)
         session.onPages = pages
         _session = State(initialValue: session)
@@ -84,6 +87,7 @@ struct BrowserPane: View {
             }
         }
         .onChange(of: session.dialog) { _, now in prompt = now?.defaultPrompt ?? "" }
+        .onChange(of: listed) { Task { await session.refresh() } }
         // A finger dragging down the page scrolls it, rather than closing the sheet it is in; Close closes it.
         .interactiveDismissDisabled()
         .task {
@@ -244,7 +248,8 @@ struct BrowserPane: View {
     private var pageMenu: some View {
         Menu {
             Toggle(isOn: $desktop) { Label("View as Desktop", systemImage: "desktopcomputer") }
-            // For typing into a field the page focused by itself, or after the keyboard was put away.
+            // For typing into a field the page focused by itself, or after the keyboard was put away. Raised by hand, it
+            // stays up until put away: a tap outside a field does not take it down.
             Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
                 .disabled(!session.acts)
             // Chrome's own, for the page shown, in a tab of their own: opened while the agent has the browser too.
@@ -478,35 +483,40 @@ final class BrowserSession {
 
     /// What waits to go: inputs are separate calls, sent one at a time so they reach the page in order. A move or a
     /// scroll joins the one still waiting, rather than queue behind it, as the web's inputLine does.
-    @ObservationIgnored private var queued: [Inaba_V1_BrowserInputRequest.OneOf_Event] = []
+    /// Each with what to do with the host's answer: whether a text field has focus after it (nil when the host does not
+    /// say), which the keyboard follows.
+    @ObservationIgnored private var queued: [(event: Inaba_V1_BrowserInputRequest.OneOf_Event, then: ((Bool?) -> Void)?)] = []
     @ObservationIgnored private var sending = false
 
-    func send(_ event: Inaba_V1_BrowserInputRequest.OneOf_Event) {
+    func send(_ event: Inaba_V1_BrowserInputRequest.OneOf_Event, then: ((Bool?) -> Void)? = nil) {
         guard acts, !pageID.isEmpty else { return }
-        if case .mouse(let next) = event, case .mouse(let waiting)? = queued.last, next.type == waiting.type {
-            if next.type == "moved" { queued[queued.count - 1] = event; return }
+        if then == nil, let last = queued.last, last.then == nil, case .mouse(let next) = event, case .mouse(let waiting) = last.event, next.type == waiting.type {
+            if next.type == "moved" { queued[queued.count - 1].event = event; return }
             if next.type == "wheel" {
                 var sum = next
                 (sum.deltaX, sum.deltaY) = (waiting.deltaX + next.deltaX, waiting.deltaY + next.deltaY)
-                queued[queued.count - 1] = .mouse(sum)
+                queued[queued.count - 1].event = .mouse(sum)
                 return
             }
         }
-        queued.append(event)
+        queued.append((event, then))
         guard !sending else { return }
         sending = true
         Task {
             while !queued.isEmpty {
+                let next = queued.removeFirst()
                 var req = Inaba_V1_BrowserInputRequest()
-                (req.threadID, req.pageID, req.event) = (threadID, pageID, queued.removeFirst())
-                _ = await browser.input(request: req)
+                (req.threadID, req.pageID, req.event) = (threadID, pageID, next.event)
+                let res = try? await browser.input(request: req).value()
+                next.then?(res?.hasEditing == true ? res?.editing : nil)
             }
             sending = false
         }
     }
 
     /// A mouse event at a point of the page, in its CSS pixels. buttons are those held, as MouseEvent.buttons has them.
-    func mouse(_ type: String, at point: CGPoint, buttons: UInt32 = 0, delta: CGSize = .zero) {
+    /// then hears, after a release, whether a text field has focus.
+    func mouse(_ type: String, at point: CGPoint, buttons: UInt32 = 0, delta: CGSize = .zero, then: ((Bool?) -> Void)? = nil) {
         var m = Inaba_V1_MouseInput()
         (m.type, m.x, m.y, m.buttons, m.deltaX, m.deltaY) = (type, point.x, point.y, buttons, delta.width, delta.height)
         switch type {
@@ -514,7 +524,7 @@ final class BrowserSession {
         case "moved": m.button = buttons & 1 != 0 ? "left" : ""
         default: break
         }
-        send(.mouse(m))
+        send(.mouse(m), then: then)
     }
 }
 
@@ -545,6 +555,14 @@ private final class PageScreenView: UIView {
     private var lastHover = Date.distantPast
     /// Keys sent down, so a key's release goes only where its press did.
     private var keysDown = Set<String>()
+    /// The keyboard came up by itself, for a text field tapped, so it goes down by itself once focus leaves one; raised
+    /// from the page's menu, it stays.
+    private var autoKeyboard = false
+    /// Where the page was last tapped, from the top of the page unlifted, and the keyboard's top in this view, for the
+    /// page to be lifted that far so the field tapped shows over the keyboard (the view stays its size: see BrowserPane).
+    private var tappedY: CGFloat?
+    private var keyboardTop: CGFloat?
+    private var lift: CGFloat = 0
 
     init(session: BrowserSession) {
         self.session = session
@@ -566,7 +584,8 @@ private final class PageScreenView: UIView {
                     var input = Inaba_V1_KeyInput()
                     (input.type, input.key, input.code, input.keyCode) = (type, name, name, name == "Enter" ? 13 : 8)
                     if name == "Enter", type == "down" { input.text = "\r" }
-                    session?.send(.key(input))
+                    // Enter sending a form leaves no field focused, and the keyboard goes.
+                    session?.send(.key(input), then: type == "up" ? { [weak self] in self?.keyboardFollows($0, tap: nil) } : nil)
                 }
             }
         }
@@ -574,10 +593,16 @@ private final class PageScreenView: UIView {
             guard let self, let input = Self.pageKey(key, down: down) else { return false }
             // A key's release goes only where its press did.
             if down { self.keysDown.insert(input.code) } else if self.keysDown.remove(input.code) == nil { return false }
-            self.session.send(.key(input))
+            self.session.send(.key(input), then: down ? nil : { [weak self] in self?.keyboardFollows($0, tap: nil) })
             return true
         }
-        session.raiseKeyboard = { [weak self] in self?.raiseKeyboard(at: nil) }
+        session.raiseKeyboard = { [weak self] in
+            self?.autoKeyboard = false
+            self?.tappedY = nil
+            self?.raiseKeyboard(at: nil)
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoved), name: UIResponder.keyboardWillHideNotification, object: nil)
         addSubview(catcher)
 
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
@@ -615,7 +640,7 @@ private final class PageScreenView: UIView {
         // Fitted and at the top, as the web's.
         if let size = picture.image?.size, size.width > 0, size.height > 0 {
             let s = min(bounds.width / size.width, bounds.height / size.height)
-            picture.frame = CGRect(x: (bounds.width - size.width * s) / 2, y: 0, width: size.width * s, height: size.height * s)
+            picture.frame = CGRect(x: (bounds.width - size.width * s) / 2, y: -lift, width: size.width * s, height: size.height * s)
         }
         cursor.isHidden = agentCursor == nil || viewport.width == 0 || shape == "none"
         if let c = agentCursor, viewport.width > 0 {
@@ -650,9 +675,47 @@ private final class PageScreenView: UIView {
         }
         guard picture.image != nil else { return }
         let at = g.location(in: self)
-        raiseKeyboard(at: at)
+        // The keyboard comes up only for a tap that leaves a text field focused, as the host says after the release.
         session.mouse("pressed", at: onPage(at), buttons: 1)
-        session.mouse("released", at: onPage(at))
+        session.mouse("released", at: onPage(at)) { [weak self] in self?.keyboardFollows($0, tap: at) }
+    }
+
+    /// After a tap, or a key's release, the keyboard follows whether a text field on the page has focus: up for a tap
+    /// that focused one, down once none is if it came up by itself. A host that does not say leaves it to the tap, as
+    /// before it could.
+    private func keyboardFollows(_ editing: Bool?, tap: CGPoint?) {
+        switch (editing, tap) {
+        case (true?, let at?), (nil, let at?):
+            tappedY = at.y + lift
+            if !catcher.isFirstResponder { autoKeyboard = editing != nil }
+            raiseKeyboard(at: at)
+            relift()
+        // Not with a hardware keyboard attached: the catcher is what takes its keys, Tab to a button and Return on it
+        // included (BrowserRules.keyboard on Android).
+        case (false?, _) where autoKeyboard && catcher.isFirstResponder && GCKeyboard.coalesced == nil:
+            autoKeyboard = false
+            catcher.resignFirstResponder()
+        default: break
+        }
+    }
+
+    /// The keyboard moved or went: the page is lifted so the place tapped shows over it.
+    @objc private func keyboardMoved(_ n: Notification) {
+        guard let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+              let screen = window?.windowScene?.screen else { return }
+        let top = convert(end, from: screen.coordinateSpace).minY
+        keyboardTop = n.name == UIResponder.keyboardWillHideNotification || top >= bounds.maxY ? nil : top
+        relift()
+    }
+
+    private func relift() {
+        let wanted = catcher.isFirstResponder ? BrowserKeyboard.lift(tapped: tappedY, keyboardTop: keyboardTop) : 0
+        guard wanted != lift else { return }
+        lift = wanted
+        UIView.animate(withDuration: 0.25) {
+            self.setNeedsLayout()
+            self.layoutIfNeeded()
+        }
     }
 
     /// The keys go to the catcher, put where the page was touched, so an input method shows its candidates there;
@@ -734,5 +797,14 @@ extension PageScreenView: UIPointerInteractionDelegate {
         case "none": return .hidden()
         default: return nil
         }
+    }
+}
+
+/// How far the page is lifted for the keyboard: enough for the place tapped, and a line under it, to show over the
+/// keyboard's top; none without a keyboard or a tap. As Android's BrowserRules.lift.
+enum BrowserKeyboard {
+    static func lift(tapped: CGFloat?, keyboardTop: CGFloat?, margin: CGFloat = 24) -> CGFloat {
+        guard let tapped, let keyboardTop else { return 0 }
+        return max(0, tapped + margin - keyboardTop)
     }
 }

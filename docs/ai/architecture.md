@@ -77,6 +77,15 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   their own for viewers that did not ask, when they share a capture that sends it apart. The browser's screencast has no
   pointer: `internal/modules/browser/shape.go` looks up the CSS cursor where the mouse last went, as a keyword in
   `PageFrame.cursor`. Clients show it with `web/src/lib/cursor.ts`, `PointerShape.swift` and `DesktopRules.pointerType`.
+  The same file says, in `BrowserInputResponse.editing` after a click or a key's release, whether a text field has
+  focus (after Enter, a form's one-line field does not: Enter sent it), which the phones' keyboards follow, never put
+  away while a hardware keyboard is attached, as the catcher is what takes its keys.
+- **The browser's page list** is told, not polled: `WatchBrowser` sends a thread's browser's pages and who has it
+  whenever a page opens, closes, navigates or is retitled (the module's `follow` hears Chrome's target events and rings
+  a bell, `browser.go`), without starting a browser. Pages belong to a browser key, which a project's threads share, so
+  `BrowserState.agent_thread` says whose agent has it. Web (`Thread.tsx`), iOS (`Conversation.followBrowser`) and
+  Android (`Conversation.followBrowser`) list the pages from it, and open the browser for the driver when the thread's
+  own agent takes it, or once presence makes them the driver after it did; the agent's tool titles remain the fallback for older hosts and the MCP sign-in.
 - **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
   browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
   `web/src/modules/*`. Each runs in an fx app of its own (`internal/modules/modules.go`), so one

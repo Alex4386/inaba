@@ -20,6 +20,13 @@ public protocol Inaba_V1_BrowserServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `openBrowser`(request: Inaba_V1_OpenBrowserRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_BrowserState>
 
+    /// Sends the thread's browser's pages and who has it now, and again whenever a page opens, closes, navigates or
+    /// is retitled, or control or the agent's thread changes, the same state again every few seconds so a watcher can
+    /// tell a quiet browser from a dead connection. It starts no browser: one that is not running has no pages. So
+    /// everyone in the thread, watching or driving, sees the pages its agent opens as it opens them.
+    @available(iOS 13, *)
+    func `watchBrowser`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_WatchBrowserRequest, Inaba_V1_BrowserState>
+
     /// Stops the thread's browser. Its profile stays.
     @available(iOS 13, *)
     func `closeBrowser`(request: Inaba_V1_CloseBrowserRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloseBrowserResponse>
@@ -82,6 +89,11 @@ public final class Inaba_V1_BrowserServiceClient: Inaba_V1_BrowserServiceClientI
     }
 
     @available(iOS 13, *)
+    public func `watchBrowser`(headers: Connect.Headers = [:]) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_WatchBrowserRequest, Inaba_V1_BrowserState> {
+        return self.client.serverOnlyStream(path: "/inaba.v1.BrowserService/WatchBrowser", headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `closeBrowser`(request: Inaba_V1_CloseBrowserRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CloseBrowserResponse> {
         return await self.client.unary(path: "/inaba.v1.BrowserService/CloseBrowser", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -134,6 +146,7 @@ public final class Inaba_V1_BrowserServiceClient: Inaba_V1_BrowserServiceClientI
     public enum Metadata {
         public enum Methods {
             public static let openBrowser = Connect.MethodSpec(name: "OpenBrowser", service: "inaba.v1.BrowserService", type: .unary)
+            public static let watchBrowser = Connect.MethodSpec(name: "WatchBrowser", service: "inaba.v1.BrowserService", type: .serverStream)
             public static let closeBrowser = Connect.MethodSpec(name: "CloseBrowser", service: "inaba.v1.BrowserService", type: .unary)
             public static let watchPage = Connect.MethodSpec(name: "WatchPage", service: "inaba.v1.BrowserService", type: .serverStream)
             public static let input = Connect.MethodSpec(name: "Input", service: "inaba.v1.BrowserService", type: .unary)

@@ -88,3 +88,79 @@ func TestShapeAtOnAPage(t *testing.T) {
 		}
 	}
 }
+
+// The focused element takes typed text when it is a text field, a textarea or contenteditable, also inside an open
+// shadow root or an iframe of the page's own; not a checkbox, a button, a read-only or disabled field, or nothing.
+func TestEditingOnAPage(t *testing.T) {
+	bin, ok := launcher.LookPath()
+	if !ok && os.Getenv("INABA_BROWSER") == "" {
+		t.Skip("no Chrome or Chromium on this machine")
+	}
+	if b := os.Getenv("INABA_BROWSER"); b != "" {
+		bin = b
+	}
+	u, err := launcher.New().Bin(bin).Headless(true).Launch()
+	if err != nil {
+		t.Skip("Chrome would not start:", err)
+	}
+	b := rod.New().ControlURL(u)
+	if err := b.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	p, err := b.Page(proto.TargetCreateTarget{URL: "about:blank"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetDocumentContent(`<input id="text"><input id="search" type="search"><textarea id="area"></textarea>
+<div id="rich" contenteditable>x</div><input id="box" type="checkbox"><button id="button">b</button>
+<input id="ro" readonly><input id="off" disabled><div id="host"></div><form><input id="formed"></form>
+<iframe srcdoc="<input id='inner'>"></iframe>
+<script>document.getElementById("host").attachShadow({mode: "open"}).innerHTML = "<input id='shadowed'>"</script>`); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.WaitLoad(); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = p.Eval(`() => new Promise(r => { const f = document.querySelector("iframe"); f.contentDocument.readyState === "complete" ? r() : f.onload = r })`)
+	for _, c := range []struct {
+		focus string
+		want  bool
+	}{
+		{`document.getElementById("text").focus()`, true},
+		{`document.getElementById("search").focus()`, true},
+		{`document.getElementById("area").focus()`, true},
+		{`document.getElementById("rich").focus()`, true},
+		{`document.getElementById("host").shadowRoot.getElementById("shadowed").focus()`, true},
+		{`document.querySelector("iframe").contentDocument.getElementById("inner").focus()`, true},
+		{`document.getElementById("box").focus()`, false},
+		{`document.getElementById("button").focus()`, false},
+		{`document.getElementById("ro").focus()`, false},
+		{`document.getElementById("off").focus()`, false},
+		{`document.activeElement.blur()`, false},
+	} {
+		if _, err := p.Eval(`() => { ` + c.focus + ` }`); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := editingIn(p, false); !ok || got != c.want {
+			t.Errorf("after %s editing = %v (%v), want %v", c.focus, got, ok, c.want)
+		}
+	}
+	// After Enter, a form's one-line field has sent the form, and the keyboard goes; a textarea, or a field of no
+	// form, still takes text.
+	for _, c := range []struct {
+		focus string
+		want  bool
+	}{
+		{`document.getElementById("formed").focus()`, false},
+		{`document.getElementById("text").focus()`, true},
+		{`document.getElementById("area").focus()`, true},
+	} {
+		if _, err := p.Eval(`() => { ` + c.focus + ` }`); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := editingIn(p, true); !ok || got != c.want {
+			t.Errorf("after Enter in %s editing = %v (%v), want %v", c.focus, got, ok, c.want)
+		}
+	}
+}
