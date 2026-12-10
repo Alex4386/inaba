@@ -1263,6 +1263,10 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
   const inWindow = api.location.type === "popout";
   const siblings = api.group.panels.map((p) => p.id);
   const name = dock.fileOf[tab] ?? dock.titleOf[tab];
+  // dockview draws a tab for every panel, the conversation's too, though its group's header is hidden.
+  if (tab === CONVERSATION) return null;
+  // A surface this build does not know (from a newer client's layout) shows its id.
+  const title: MessageKey | undefined = sideTabTitle[surfaceOf(tab)];
   return (
     <div
       className="relative flex h-full items-center gap-1.5 px-3 text-sm"
@@ -1308,7 +1312,7 @@ function DockTab({ api }: IDockviewPanelHeaderProps) {
         </span>
       ) : (
         <span className="whitespace-nowrap">
-          {t(sideTabTitle[surfaceOf(tab)])}
+          {title ? t(title) : tab}
           {tabNumber(tab) && tabNumber(tab) !== "1" && <span className="text-muted-foreground ml-1 tabular-nums">{tabNumber(tab)}</span>}
         </span>
       )}
