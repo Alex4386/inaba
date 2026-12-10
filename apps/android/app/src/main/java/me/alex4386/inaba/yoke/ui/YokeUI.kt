@@ -520,6 +520,9 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
     var agentLanguage by remember { mutableStateOf(app.store.agentLanguage) }
     val browse = { url: String -> runCatching { CustomTabsIntent.Builder().build().launchUrl(context, url.toUri()) }; Unit }
     var terminalTheme by remember { mutableStateOf(app.store.terminalTheme) }
+    var hapticFeedback by remember { mutableStateOf(app.store.hapticFeedback) }
+    // Only where the device can be felt, as iOS shows it only on an iPhone.
+    val canVibrate = remember { Haptics.vibrator(context) != null }
     var pickingTheme by remember { mutableStateOf(false) }
     val themes = listOf(
         TerminalTheme.GLOBAL to R.string.theme_follow_global, TerminalTheme.SYSTEM to R.string.theme_system,
@@ -703,6 +706,11 @@ private fun SettingsScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit, onOpe
                     leadingContent = { Icon(Icons.Outlined.Terminal, null) },
                     supportingContent = { Text(stringResource(themes.first { it.first == terminalTheme }.second)) },
                 ) { Text(stringResource(R.string.terminal_theme)) }
+            }
+            if (canVibrate) {
+                item { Header(stringResource(R.string.haptics)) }
+                item { SwitchRow(stringResource(R.string.haptic_feedback), hapticFeedback, ListItemDefaults.segmentedShapes(0, 1)) { hapticFeedback = it; app.store.hapticFeedback = it } }
+                item { Footer(stringResource(R.string.haptic_feedback_detail)) }
             }
             item { Header(stringResource(R.string.about)) }
             item {

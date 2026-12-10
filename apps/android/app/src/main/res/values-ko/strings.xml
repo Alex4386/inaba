@@ -680,6 +680,9 @@
     <string name="input_not_sent">입력이 전송되지 않았습니다.</string>
     <string name="appearance">모양</string>
     <string name="terminal_theme">터미널 테마</string>
+    <string name="haptics">햅틱</string>
+    <string name="haptic_feedback">햅틱 피드백</string>
+    <string name="haptic_feedback_detail">에이전트의 답변이 들어오는 동안 진동으로 느끼고, 보낼 때와 턴이 끝나거나 응답을 기다리거나 실패할 때도 가볍게 알려 줍니다. 휴대전화의 터치 피드백 설정이 그대로 적용됩니다.</string>
     <string name="theme_follow_global">전역 설정 따르기</string>
     <string name="theme_system">시스템</string>
     <string name="theme_light">라이트</string>

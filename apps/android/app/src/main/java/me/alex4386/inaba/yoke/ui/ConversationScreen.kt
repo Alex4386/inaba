@@ -266,6 +266,9 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     BackHandler(finding, closeFind)
     // Said to TalkBack, which otherwise has to keep looking to notice (Conversation.take in Conversation.swift).
     val view = LocalView.current
+    // Haptic Feedback, felt as the conversation says (Conversation.feels).
+    val haptics = remember(view) { Haptics(view) }
+    LaunchedEffect(vm, haptics) { vm.feels.collect(haptics::play) }
     val (asks, done) = stringResource(R.string.state_asks) to stringResource(R.string.state_done)
     LaunchedEffect(vm) {
         var last: Host.ThreadStatus? = null
@@ -589,7 +592,10 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     var stick by remember { mutableStateOf(true) }
     var behind by remember { mutableStateOf(false) }
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) stick = near } }
-    LaunchedEffect(near) { if (near) behind = false }
+    LaunchedEffect(near) {
+        if (near) behind = false
+        vm.following = near
+    }
     // A reversed list keeps its anchor item when one is put in below it, so a new block would stay off screen.
     LaunchedEffect(vm.log.lastSeq) {
         if (stick) {

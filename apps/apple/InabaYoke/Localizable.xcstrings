@@ -10715,6 +10715,34 @@
         }
       }
     },
+    "Feel the agent's answer as it comes in, a light tap as you send, and another as the turn finishes, asks for you or fails.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントの返答が届くあいだ振動で感じられ、送信したとき、ターンが終わったとき、応答を求めたとき、失敗したときにも軽く知らせます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트의 답변이 들어오는 동안 진동으로 느끼고, 보낼 때와 턴이 끝나거나 응답을 기다리거나 실패할 때도 가볍게 알려 줍니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在智能体的回答传入时以振动感受，发送时、轮次完成、需要你回应或失败时也会轻轻提示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在代理的回答傳入時以振動感受，傳送時、回合完成、需要你回應或失敗時也會輕輕提示。"
+          }
+        }
+      }
+    },
     "Fetch": {
       "localizations": {
         "ja": {
@@ -11635,6 +11663,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "交給此對話的代理程式"
+          }
+        }
+      }
+    },
+    "Haptic Feedback": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触覚フィードバック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "햅틱 피드백"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触感反馈"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "觸覺回饋"
+          }
+        }
+      }
+    },
+    "Haptics": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触覚"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "햅틱"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触感"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "觸覺"
           }
         }
       }

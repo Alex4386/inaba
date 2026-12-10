@@ -146,6 +146,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("browserDesktop", false)
         set(v) = prefs.edit().putBoolean("browserDesktop", v).apply()
 
+    /** Haptic Feedback: the open thread is felt as its answer comes in, a message is sent, and its turn ends, asks or fails. Off until turned on, under the name iOS keeps it by (hapticFeedback). */
+    var hapticFeedback: Boolean
+        get() = prefs.getBoolean("hapticFeedback", false)
+        set(v) = prefs.edit().putBoolean("hapticFeedback", v).apply()
+
     /** What was typed into a thread's composer and not sent yet. */
     fun draft(threadId: String): String = prefs.getString("draft.$threadId", null) ?: ""
 

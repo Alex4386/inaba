@@ -83,8 +83,18 @@ final class Conversation {
     /// Each block with how many times the query is found in it, in order, and the block holding the current match.
     private(set) var findHits: [(key: String, count: Int)] = []
     private(set) var findTarget: String?
-    /// The scene is in front, so what arrives counts as read.
-    var active = true { didSet { markSeenSoon() } }
+    /// The scene is in front, so what arrives counts as read, and is felt.
+    var active = true {
+        didSet {
+            markSeenSoon()
+            if active, UserDefaults.standard.bool(forKey: Haptics.key) { Haptics.shared.prepare() }
+        }
+    }
+    /// The reader is at the newest, where the answer coming in is felt; the transcript says.
+    @ObservationIgnored var following = true
+    /// A side chat is shown over it, on iPhone, or beside it: only the side chat is felt.
+    @ObservationIgnored var covered = false
+    @ObservationIgnored private var rhythm = Rhythm()
     /// Opens another thread, such as a fork; and leaves this one once it is ended.
     var open: (String) -> Void = { _ in }
     /// Shows a side chat (/side) beside the conversation.
@@ -316,7 +326,10 @@ final class Conversation {
     }
 
     private func receive(_ res: Inaba_V1_SubscribeLogResponse, whole: Bool) {
+        let before = log.items
         let added = log.apply(res.log)
+        // A stream's first message is the log read whole: history, not felt.
+        if !whole { feel(rhythm.read(before, log.items, now: ProcessInfo.processInfo.systemUptime)) }
         // Nothing is new in the first load or the swap to older turns; a log opened again after a break is the same
         // stretch, so what lies past where it ended came meanwhile.
         let anyNew = !(whole && (added == 0 || older != nil))
@@ -435,6 +448,13 @@ final class Conversation {
         await workspace.end(thread)
     }
 
+    /// Haptic Feedback, with it on and the scene in front, no side chat over it: no ticks while the reader is away from the newest.
+    private func feel(_ feel: Feel?) {
+        guard let feel, active, !covered, UserDefaults.standard.bool(forKey: Haptics.key) else { return }
+        if case .tick = feel, !following { return }
+        Haptics.shared.play(feel)
+    }
+
     var ended: () -> Void = {}
 
     // MARK: Sending
@@ -443,6 +463,7 @@ final class Conversation {
     func send(_ text: String, _ attachments: [Inaba_V1_Attachment], interrupt: Bool) {
         let sent = Sending(text: text, attachments: attachments)
         sending.append(sent)
+        feel(.sent)
         let before = thread.activitySeq
         Task {
             var req = Inaba_V1_StartTurnRequest()

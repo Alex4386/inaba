@@ -680,6 +680,9 @@
     <string name="input_not_sent">入力は送信されませんでした。</string>
     <string name="appearance">外観</string>
     <string name="terminal_theme">ターミナルのテーマ</string>
+    <string name="haptics">触覚</string>
+    <string name="haptic_feedback">触覚フィードバック</string>
+    <string name="haptic_feedback_detail">エージェントの返答が届くあいだ振動で感じられ、送信したとき、ターンが終わったとき、応答を求めたとき、失敗したときにも軽く知らせます。端末のタッチ フィードバックの設定はそのまま適用されます。</string>
     <string name="theme_follow_global">全体の設定に従う</string>
     <string name="theme_system">システム</string>
     <string name="theme_light">ライト</string>

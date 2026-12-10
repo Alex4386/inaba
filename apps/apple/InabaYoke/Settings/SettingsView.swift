@@ -14,6 +14,7 @@ struct SettingsView: View {
     var onOpenHost: (Inaba_V1_Host) -> Void = { _ in }
     @AppStorage(AgentLanguageSetting.key) private var agentLanguage = "interface"
     @AppStorage(TerminalTheme.key) private var terminalTheme = TerminalTheme.global
+    @AppStorage(Haptics.key) private var hapticFeedback = false
     @State private var serverVersion = ""
 
     /// The server as it was typed: its port too, which tells two servers on one machine apart.
@@ -100,6 +101,16 @@ struct SettingsView: View {
                     Text("Dark").tag(TerminalTheme.dark)
                 } label: {
                     Label("Terminal Theme", systemImage: "apple.terminal")
+                }
+            }
+            // Only where the device can be felt: an iPhone, not an iPad or a Mac.
+            if Haptics.available {
+                Section {
+                    Toggle(isOn: $hapticFeedback) { Label("Haptic Feedback", systemImage: "iphone.radiowaves.left.and.right") }
+                } header: {
+                    Text("Haptics")
+                } footer: {
+                    Text("Feel the agent's answer as it comes in, a light tap as you send, and another as the turn finishes, asks for you or fails.")
                 }
             }
             Section("About") {

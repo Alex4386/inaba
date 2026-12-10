@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- A running turn's Live Update, in the status bar and on the lock screen (Android 16). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Haptic Feedback, when turned on in Settings: the vibrator's primitives for a thread's answer coming in. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:name=".YokeApp"

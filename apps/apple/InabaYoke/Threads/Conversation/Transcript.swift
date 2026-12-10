@@ -93,6 +93,7 @@ struct Transcript: View {
             near = g.fromBottom < 80 || g.height <= g.seen
             if near { behind = false }
         }
+        .onChange(of: near, initial: true) { _, near in conversation.following = near }
         .onChange(of: conversation.log.lastSeq) { _, seq in
             // Older turns read in above are not news.
             let grew = seq != followed

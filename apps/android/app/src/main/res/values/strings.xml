@@ -691,6 +691,9 @@
     <string name="input_not_sent">Input not sent.</string>
     <string name="appearance">Appearance</string>
     <string name="terminal_theme">Terminal Theme</string>
+    <string name="haptics">Haptics</string>
+    <string name="haptic_feedback">Haptic Feedback</string>
+    <string name="haptic_feedback_detail">Feel the agent\'s answer as it comes in, a light tap as you send, and another as the turn finishes, asks for you or fails. The phone\'s own touch feedback setting still applies.</string>
     <string name="theme_follow_global">Follow Global</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

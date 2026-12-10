@@ -187,6 +187,9 @@ struct ConversationScreen: View {
                     LiveActivities.carry(host: conversation.host, thread: conversation.thread, title: conversation.name, since: started)
                 }
             }
+            .onChange(of: panel, initial: true) { _, panel in
+                if case .side? = panel { conversation.covered = true } else { conversation.covered = false }
+            }
             .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
             // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx agentEvents).

@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.thread
 
+import android.os.SystemClock
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,9 +27,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -125,6 +128,21 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         private set
     var providers by mutableStateOf<List<Host.Provider>>(emptyList())
         private set
+
+    /**
+     * What the thread is felt as, with Haptic Feedback on and the screen in front: none for history, and no ticks while
+     * the reader is away from the newest (following), none while a side chat covers it. The screen plays them (Haptics).
+     */
+    val feels = MutableSharedFlow<Feel>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The reader is at the newest, where the answer coming in is felt. */
+    var following = true
+    private val rhythm = Rhythm()
+
+    private fun feel(f: Feel?) {
+        if (f == null || !active || side != null || !app.store.hapticFeedback || (f is Feel.Tick && !following)) return
+        feels.tryEmit(f)
+    }
 
     /** The screen is in front, so what arrives counts as read. */
     var active = false
@@ -438,7 +456,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
                     if (r.hasThread()) show(r.thread)
                     val first = !loaded || loadingOlder || outdated
                     val had = log.items.size
+                    val before = log.items
                     log = log.applying(r.log)
+                    // A stream's first message is the log read whole: history, not felt.
+                    if (!first && !whole) feel(rhythm.read(before, log.items, SystemClock.uptimeMillis()))
                     // The terminal was started again, here or from another client: the one shown has ended. As the web does.
                     if (!first && r.log.itemsList.any { it.index >= had && it.item.note.kind == Host.ThreadLogItem.Note.Kind.KIND_TO_TERMINAL }) attachTerminal()
                     if (!first && browserModule) agentBrowsed += r.log.itemsList.count { it.index >= had && it.item.hasTool() && BrowserRules.isBrowserTool(it.item.tool.title) }
@@ -616,6 +637,7 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     fun send(text: String, attachments: List<Host.Attachment>, interrupt: Boolean) {
         val s = Sending(text, attachments)
         sending = sending + s
+        feel(Feel.Sent)
         val before = thread?.activitySeq ?: 0
         viewModelScope.launch {
             try {
