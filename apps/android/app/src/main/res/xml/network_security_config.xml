@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Let's Encrypt's roots beside the system's: Android before 7.1.1 has neither, and many inaba servers use its certificates.
+<!-- The system's roots, the ones the person installed themselves (a server with a CA of its own, as many self-hosted
+     ones are), and Let's Encrypt's: Android before 7.1.1 has neither, and many inaba servers use its certificates.
+     Not a pin: any server any of these vouch for is trusted.
      Plain http is let through here because Android cannot allow it for the local network alone, as iOS does
      (NSAllowsLocalNetworking): the app's own clients refuse it for any server outside one (Inaba.kt, thread/LocalNetwork.kt). -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
+            <certificates src="user" />
             <certificates src="@raw/isrg_root_x1" />
             <certificates src="@raw/isrg_root_x2" />
         </trust-anchors>

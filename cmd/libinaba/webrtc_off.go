@@ -12,3 +12,5 @@ func peerBase(string) (string, error) { return "", errors.New("built without web
 func peerDirect(string) bool { return false }
 
 func peerReset() {}
+
+func peerRoots([]byte) error { return nil }

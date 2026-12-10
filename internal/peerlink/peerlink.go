@@ -7,6 +7,8 @@ package peerlink
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -47,7 +49,12 @@ type Proxy struct {
 }
 
 // Start serves a proxy for server, the address the web UI opens at, on a loopback port of its own.
-func Start(server string) (*Proxy, error) {
+func Start(server string) (*Proxy, error) { return StartWithRoots(server, nil) }
+
+// StartWithRoots is Start trusting roots for the server's certificate in place of the system's: those the device
+// trusts, which Go cannot read itself where the system keeps them from apps (Android's own and the person's, and
+// those the app brings). nil is the system's.
+func StartWithRoots(server string, roots *x509.CertPool) (*Proxy, error) {
 	u, err := url.Parse(server)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("not an http(s) server address")
@@ -59,9 +66,10 @@ func Start(server string) (*Proxy, error) {
 		relay: &httputil.ReverseProxy{
 			Rewrite:       func(r *httputil.ProxyRequest) { r.SetURL(u) },
 			FlushInterval: -1,
+			Transport:     toServer(roots),
 		},
 		api:   webrtc.NewAPI(webrtc.WithSettingEngine(se)),
-		calls: &http.Client{Timeout: 30 * time.Second},
+		calls: &http.Client{Timeout: 30 * time.Second, Transport: toServer(roots)},
 		links: map[string]*link{},
 	}
 	if err := p.listen(); err != nil {
@@ -406,4 +414,13 @@ func (l *link) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 		return nil, errors.Join(errNoChannel, err)
 	}
 	return datachan.NewConn(raw), nil
+}
+
+// toServer is how the proxy reaches the server: the default transport, trusting roots where given.
+func toServer(roots *x509.CertPool) http.RoundTripper {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	if roots != nil {
+		t.TLSClientConfig = &tls.Config{RootCAs: roots}
+	}
+	return t
 }

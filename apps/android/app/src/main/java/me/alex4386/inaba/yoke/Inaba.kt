@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
+import java.security.KeyStore
+import java.security.cert.X509Certificate
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.Interceptor
@@ -158,9 +160,7 @@ class Inaba(
      * the call straight to the host when a direct connection is up and through the server's relay otherwise, the call
      * the same either way. null where libinaba cannot, as in unit tests or a build without webrtc (Inaba.directURL).
      */
-    // shortcut: Android 7 lacks Let's Encrypt's root, which the app brings itself (network_security_config) and Go's TLS
-    // does not see, so there it goes to the server as before; hand Go those roots should Android 7 need direct connections.
-    private fun direct(): String? = if (Build.VERSION.SDK_INT < 26) null else runCatching { Libinaba.peerBase(server) }.getOrNull()
+    private fun direct(): String? = runCatching { Libinaba.peerBase(server) }.getOrNull()
 
     private fun hostClient(hostId: String) = client(hostURL(direct(), server, hostId))
 
@@ -212,6 +212,24 @@ class Inaba(
          * Resets the direct connections when the default network changes, as from Wi-Fi to cellular: they are bound to
          * the old one's addresses, and would otherwise hang until WebRTC gives up on them (Inaba.networkWatch).
          */
+        /**
+         * Has the proxy trust for the server what the app does (network_security_config): the device's roots less those
+         * the person turned off, those the person installed, and Let's Encrypt's that the app brings for Android 7. Go
+         * reads none but Android's own. At launch, before the proxy first serves; again after a CA is installed, at the
+         * next launch.
+         */
+        fun trustAsTheDevice(context: Context) {
+            val pem = StringBuilder()
+            runCatching {
+                val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+                for (alias in store.aliases()) (store.getCertificate(alias) as? X509Certificate)?.let { pem.append(pemOf(it)) }
+            }
+            for (id in listOf(R.raw.isrg_root_x1, R.raw.isrg_root_x2)) {
+                runCatching { context.resources.openRawResource(id).bufferedReader().use { pem.append(it.readText().trim()).append('\n') } }
+            }
+            if (pem.isNotEmpty()) runCatching { Libinaba.peerRoots(pem.toString()) }
+        }
+
         fun watchNetwork(context: Context) {
             context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 // The first is the network as it was when watching began.
@@ -247,3 +265,8 @@ class Inaba(
 
 /** Where a host's services are: under libinaba's proxy when there is one, else under the server, which relays them (Inaba.hostURL). */
 fun hostURL(proxy: String?, server: String, hostId: String) = "${proxy ?: server}/hosts/$hostId"
+
+/** A certificate as PEM. */
+internal fun pemOf(cert: X509Certificate): String =
+    "-----BEGIN CERTIFICATE-----\n" + android.util.Base64.encodeToString(cert.encoded, android.util.Base64.NO_WRAP).chunked(64).joinToString("\n") +
+        "\n-----END CERTIFICATE-----\n"

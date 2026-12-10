@@ -97,6 +97,13 @@ func Java_me_alex4386_inaba_yoke_Libinaba_peerBase(env *C.JNIEnv, _ C.jclass, se
 	return reply(env, []byte(base), err)
 }
 
+// The certificates, as PEM, that the proxy trusts for the server in place of the system's (peerRoots).
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_peerRoots
+func Java_me_alex4386_inaba_yoke_Libinaba_peerRoots(env *C.JNIEnv, _ C.jclass, pem C.jbyteArray) C.jbyteArray {
+	return reply(env, nil, peerRoots(bytesOf(env, pem)))
+}
+
 // See inaba_peer_direct.
 //
 //export Java_me_alex4386_inaba_yoke_Libinaba_peerDirect

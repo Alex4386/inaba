@@ -22,6 +22,9 @@ service that runs strangers' code. Everything below follows from that.
 - Someone who may add projects can browse every folder the host's user can read, to pick one.
 - Files attached to a message are put inside the thread's folder, so the agent reads them without
   a prompt.
+- The Android app trusts the certificate authorities the person installed on the phone, beside the system's, and
+  carries Let's Encrypt's roots for Android 7.0, which lacks them. Self-hosted servers often use a CA of their own; a
+  person who installed one meant to trust it. Nothing is pinned.
 - The browser module is on by default, and keeps sites' sign-ins between restarts, so the agent
   works in a real, signed-in browser.
 - Once the devices module is on, agents may use the devices until the owner turns that off.

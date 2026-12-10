@@ -50,6 +50,7 @@ class YokeApp : Application() {
             scope.launch { refreshUser() }
         }
         Push.apply(this)
+        Inaba.trustAsTheDevice(this)
         Inaba.watchNetwork(this)
         // What was lent to other apps (a file opened or shared, a photo taken) is done with by the next day; the system
         // clears a cache only when it runs short.

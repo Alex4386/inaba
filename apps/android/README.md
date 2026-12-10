@@ -16,6 +16,8 @@ Both run on Android 7.0 (API 24) and later, as far down as AndroidX goes:
 - Before Android 12 there are no wallpaper colors, so the app uses Material's own.
 - Before Android 7.1.1 the system doesn't trust Let's Encrypt, so the app carries its roots (`res/raw`).
 
+The app trusts the certificate authorities you installed on the phone yourself, as well as the system's, so a server with a certificate from your own CA works once its CA is installed (Settings › Security › Encryption & credentials › Install a certificate). This is not certificate pinning: any server those authorities vouch for is trusted.
+
 The `play` flavor offers FCM only when it is built with a Firebase project. Pass it as Gradle properties, for example in `~/.gradle/gradle.properties`:
 
 ```

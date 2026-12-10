@@ -25,6 +25,12 @@ object Libinaba {
      */
     fun peerBase(server: String): String = String(peerBase(server.toByteArray()))
 
+    /**
+     * The certificates, as PEM, the proxy is to trust for the server in place of the system's: Go reads Android's own
+     * roots, but neither those the person installed nor those the app brings. Closes a proxy already serving.
+     */
+    fun peerRoots(pem: String) { peerRoots(pem.toByteArray()) }
+
     /** Whether calls to the host go straight to it now. */
     fun peerDirect(host: String): Boolean = peerDirect(host.toByteArray())
 
@@ -34,4 +40,5 @@ object Libinaba {
     private external fun serverURL(typed: ByteArray): ByteArray
     private external fun peerBase(server: ByteArray): ByteArray
     private external fun peerDirect(host: ByteArray): Boolean
+    private external fun peerRoots(pem: ByteArray): ByteArray?
 }
