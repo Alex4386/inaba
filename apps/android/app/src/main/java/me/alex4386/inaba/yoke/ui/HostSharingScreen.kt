@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.runtime.retain.retain
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -236,7 +237,8 @@ private fun CreateInviteSheet(inaba: Inaba, host: Server.Host, onDismiss: () -> 
     var role by rememberSaveable { mutableStateOf(if (open) "manager" else "member") }
     var note by rememberSaveable { mutableStateOf("") }
     // Kept over rotation: the server tells it once.
-    var link by rememberSaveable { mutableStateOf("") }
+    // Kept over rotation in memory alone: the link lets whoever has it in, so it is not handed to saved state.
+    var link by retain { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     RowsSheet(stringResource(R.string.invite_to, host.name), onDismiss) {

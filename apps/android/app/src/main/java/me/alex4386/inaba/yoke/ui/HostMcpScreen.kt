@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.runtime.retain.retain
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -112,7 +113,9 @@ internal fun HostMcpScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
-    var servers by remember { mutableStateOf<List<Mcp.McpServer>?>(null) }
+    // Retained, so an editor open over the list is there in the first frame after the phone is turned, and keeps what
+    // was typed in it.
+    var servers by retain { mutableStateOf<List<Mcp.McpServer>?>(null) }
     var projects by remember { mutableStateOf(emptyList<Host.Project>()) }
     // null on a host from before the setting, which then shows none.
     var settings by remember { mutableStateOf<Mcp.McpSettings?>(null) }
@@ -308,12 +311,12 @@ private fun McpServerEditor(
     var enabled by rememberSaveable { mutableStateOf(server.enabled) }
     var command by rememberSaveable { mutableStateOf(server.command) }
     var args by rememberSaveable { mutableStateOf(server.argsList.joinToString("\n")) }
-    // Tokens are typed in these three: kept while the screen is, and not in saved state, which the system keeps on disk.
-    var env by remember { mutableStateOf(pairLines(server.envMap, "=")) }
+    // Tokens are typed in these three: retained over rotation in memory, and not in saved state, which the system keeps on disk.
+    var env by retain { mutableStateOf(pairLines(server.envMap, "=")) }
     var url by rememberSaveable { mutableStateOf(server.url) }
-    var headers by remember { mutableStateOf(pairLines(server.headersMap, ": ")) }
+    var headers by retain { mutableStateOf(pairLines(server.headersMap, ": ")) }
     var clientId by rememberSaveable { mutableStateOf(server.oauthClientId) }
-    var clientSecret by remember { mutableStateOf("") }
+    var clientSecret by retain { mutableStateOf("") }
     var localSignIn by rememberSaveable { mutableStateOf(server.localSignIn) }
     var scoped by rememberSaveable { mutableStateOf(server.projectIdsList.toSet()) }
     var busy by remember { mutableStateOf(false) }
@@ -509,24 +512,32 @@ private fun McpSignInAddressDialog(inaba: Inaba, hostId: String, server: Mcp.Mcp
 private fun ImportMcpPage(inaba: Inaba, hostId: String, have: List<Mcp.McpServer>, projects: List<Host.Project>, onBack: () -> Unit) {
     val api = remember(inaba, hostId) { inaba.mcp(hostId) }
     val scope = rememberCoroutineScope()
-    var agents by remember { mutableStateOf<List<String>?>(null) }
+    // What was found and ticked is retained over rotation: the servers' environment may hold tokens, kept out of saved state.
+    var agents by retain { mutableStateOf<List<String>?>(null) }
     var agent by rememberSaveable { mutableStateOf("") }
-    var found by remember { mutableStateOf<List<Mcp.ImportableMcpServer>?>(null) }
+    var found by retain { mutableStateOf<List<Mcp.ImportableMcpServer>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var picked by remember { mutableStateOf(emptyList<Int>()) }
+    var picked by retain { mutableStateOf(emptyList<Int>()) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
     var reading by remember { mutableStateOf(false) }
     var pasteError by remember { mutableStateOf<String?>(null) }
-    var tries by remember { mutableIntStateOf(0) }
+    var tries by retain { mutableIntStateOf(0) }
+    // The agent and try last read, so the phone turned reads nothing again and keeps the ticks.
+    var readFor by retain { mutableStateOf<Pair<String, Int>?>(null) }
     val pasted = agent == PASTE
     // Nothing is read until an agent is chosen: first only which agents there are, then the chosen one's servers.
     LaunchedEffect(agent, tries) {
+        if (readFor == agent to tries) return@LaunchedEffect
         found = null
         picked = emptyList()
         val asked = agent
-        if (asked == PASTE) return@LaunchedEffect
+        val now = tries
+        if (asked == PASTE) {
+            readFor = asked to now
+            return@LaunchedEffect
+        }
         val failed: (String) -> Unit = { why ->
             if (asked.isEmpty()) {
                 error = why
@@ -543,6 +554,7 @@ private fun ImportMcpPage(inaba: Inaba, hostId: String, have: List<Mcp.McpServer
             } else {
                 found = r.serversList
             }
+            readFor = asked to now
         }
     }
     // The host reads the text, as JSON or an install link, and its message for text it cannot read is shown under it.

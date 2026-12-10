@@ -72,7 +72,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import me.alex4386.inaba.yoke.YokeApp
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -264,9 +268,16 @@ private fun HostRow(host: Server.Host, onOpen: () -> Unit, onSettings: () -> Uni
 internal fun HostIcon(host: Server.Host, size: Dp = 40.dp) {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.size(size)) {
-        val picture = remember(host.image) { picture(host.image) }
+        val own = remember(host.image) { picture(host.image) }
+        // One set through the API or another client may be an address (RemoteImage).
+        val inaba by (LocalContext.current.applicationContext as YokeApp).inaba.collectAsState()
+        val read = if (own == null) remotePicture(inaba, host.image) else null
+        val picture = own ?: read?.image
         if (picture != null) {
-            Image(picture, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+            Image(
+                picture, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = if (read != null) ContentScale.Fit else ContentScale.Crop,
+                colorFilter = if (read?.mark == true) ColorFilter.tint(colors.onSurface) else null,
+            )
             // A picture cannot be tinted, so a dot says whether the host is online; the row says it in words under its name too.
             Box(
                 Modifier.align(Alignment.BottomEnd).size(12.dp).background(colors.surface, CircleShape).padding(2.dp)

@@ -42,4 +42,14 @@ class UsageTest {
         assertEquals(0, barAt(-5f, 300f, 30))
         assertNull(barAt(10f, 300f, 0))
     }
+
+    @Test
+    fun theAxisStepsRoundlyToTheTallestBar() {
+        assertEquals(listOf(0.0, 2.0, 4.0, 6.0, 8.0), axisTicks(7.3))
+        assertEquals(listOf(0.0, 50_000.0, 100_000.0, 150_000.0), axisTicks(120_000.0))
+        assertEquals(listOf(0.0, 1.0), axisTicks(1.0, most = 1))
+        assertEquals(listOf(0.0, 0.05, 0.1), axisTicks(0.1, most = 2).map { Math.round(it * 100) / 100.0 })
+        // Nothing used: the baseline alone.
+        assertEquals(listOf(0.0), axisTicks(0.0))
+    }
 }

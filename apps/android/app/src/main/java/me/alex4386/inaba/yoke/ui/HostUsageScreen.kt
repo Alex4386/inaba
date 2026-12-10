@@ -71,6 +71,10 @@ import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.DayBar
+import me.alex4386.inaba.yoke.thread.axisTicks
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.platform.LocalDensity
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.ThreadLog
 import me.alex4386.inaba.yoke.thread.barAt
@@ -184,6 +188,7 @@ internal fun HostUsageScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
                             pickedAt = bars.indexOfFirst { it.date == picked },
                             first = bars.firstOrNull()?.let { dayName(it.date) }.orEmpty(), last = bars.lastOrNull()?.let { dayName(it.date) }.orEmpty(),
                             legend = agents.map { vm.agentName(it) to colors.getValue(it) },
+                            axis = { v -> if (byCost) money.format(v) else compact.format(v) },
                         ) { i -> picked = i?.let { bars[it].date } }
                     }
                 }
@@ -241,11 +246,16 @@ internal fun HostUsageScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
 @Composable
 private fun DayChart(
     bars: List<DayBar>, colors: Map<String, Color>, label: String, picked: String?, pickedAt: Int,
-    first: String, last: String, legend: List<Pair<String, Color>>, onPick: (Int?) -> Unit,
+    first: String, last: String, legend: List<Pair<String, Color>>, axis: (Double) -> String, onPick: (Int?) -> Unit,
 ) {
     val line = MaterialTheme.colorScheme.outlineVariant
     val small = MaterialTheme.typography.labelSmall
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    // The value axis at the trailing edge, with a grid line at each mark, as Swift Charts draws it.
+    val ticks = remember(bars) { axisTicks(bars.maxOfOrNull { it.height } ?: 0.0) }
+    val measurer = rememberTextMeasurer()
+    val labels = remember(ticks, axis, small, quiet) { ticks.map { measurer.measure(axis(it), small.copy(color = quiet)) } }
+    val gutter = with(LocalDensity.current) { (labels.maxOfOrNull { it.size.width } ?: 0) + 6.dp.roundToPx() }
     Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (picked != null) Text(picked, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Canvas(
@@ -268,15 +278,24 @@ private fun DayChart(
                     }
                 }
                 // Touching the day already picked lets go of it.
-                .pointerInput(bars, pickedAt) { detectTapGestures { at -> onPick(barAt(at.x, size.width.toFloat(), bars.size).takeIf { it != pickedAt }) } }
-                .pointerInput(bars) { detectHorizontalDragGestures { change, _ -> onPick(barAt(change.position.x, size.width.toFloat(), bars.size)) } },
+                .pointerInput(bars, pickedAt, gutter) { detectTapGestures { at -> onPick(barAt(at.x, (size.width - gutter).toFloat(), bars.size).takeIf { it != pickedAt }) } }
+                .pointerInput(bars, gutter) { detectHorizontalDragGestures { change, _ -> onPick(barAt(change.position.x, (size.width - gutter).toFloat(), bars.size)) } },
         ) {
-            val tallest = bars.maxOfOrNull { it.height }?.takeIf { it > 0 } ?: 1.0
-            val slot = size.width / maxOf(bars.size, 1)
+            val tallest = ticks.last().takeIf { it > 0 } ?: 1.0
+            val plot = size.width - gutter
+            // Half a label's height kept free above, so the top mark's label is not cut.
+            val head = (labels.lastOrNull()?.size?.height ?: 0) / 2f
+            val high = size.height - head
+            ticks.forEachIndexed { i, t ->
+                val y = size.height - (t / tallest * high).toFloat()
+                if (i > 0) drawLine(line, Offset(0f, y), Offset(plot, y), 1.dp.toPx(), alpha = 0.6f)
+                drawText(labels[i], topLeft = Offset(plot + 6.dp.toPx(), y - labels[i].size.height / 2f))
+            }
+            val slot = plot / maxOf(bars.size, 1)
             bars.forEachIndexed { i, bar ->
                 var top = size.height
                 for ((agent, value) in bar.parts) {
-                    val h = (value / tallest * size.height).toFloat()
+                    val h = (value / tallest * high).toFloat()
                     top -= h
                     drawRect(
                         colors[agent] ?: line, Offset(i * slot + slot * 0.15f, top), Size(slot * 0.7f, h),
@@ -284,9 +303,9 @@ private fun DayChart(
                     )
                 }
             }
-            drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            drawLine(line, Offset(0f, size.height), Offset(plot, size.height), 1.dp.toPx())
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(end = with(LocalDensity.current) { gutter.toDp() }), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(first, style = small, color = quiet)
             Text(last, style = small, color = quiet)
         }

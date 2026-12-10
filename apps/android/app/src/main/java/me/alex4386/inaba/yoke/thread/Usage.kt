@@ -26,3 +26,15 @@ fun dayBars(s: Host.UsageSummary): List<DayBar> =
 
 /** Which bar is at x in a chart that wide; null when there is none. */
 fun barAt(x: Float, width: Float, bars: Int): Int? = if (bars <= 0 || width <= 0) null else (x / width * bars).toInt().coerceIn(0, bars - 1)
+
+/**
+ * The values a chart's value axis marks, from 0 up to the first at or over top, a round step apart (1, 2 or 5 times a
+ * power of ten), at most most steps: what Swift Charts picks by itself for HostUsageView's chart.
+ */
+fun axisTicks(top: Double, most: Int = 4): List<Double> {
+    if (top <= 0) return listOf(0.0)
+    val raw = top / most
+    val power = Math.pow(10.0, Math.floor(Math.log10(raw)))
+    val step = listOf(1.0, 2.0, 5.0, 10.0).map { it * power }.first { it >= raw * (1 - 1e-9) }
+    return (0..Math.ceil(top / step - 1e-9).toInt()).map { it * step }
+}

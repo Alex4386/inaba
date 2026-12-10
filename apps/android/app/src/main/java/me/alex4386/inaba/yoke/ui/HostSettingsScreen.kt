@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.activity.compose.LocalActivity
 import me.alex4386.inaba.yoke.YokeApp
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
@@ -57,7 +58,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -168,7 +171,11 @@ internal fun HostSettingsScreen(inaba: Inaba, vm: HostWorkspace, openAt: String?
         "about" -> HostAboutPage(inaba, vm, host) { page = null }
         "update" -> Screen(stringResource(R.string.software_update), onBack = { page = null }, background = background) { padding ->
             // About's own update rows, on a page of their own: they sit at About's foot.
-            val update = rememberHostUpdate(inaba, vm, host.system.updateChannel)
+            // Live from the host, as About reads it; the server's copy until it answers.
+            val live by produceState<String?>(null, host.id, host.online) {
+                if (host.online) value = runCatching { inaba.system(host.id).getSystemInfo(Host.GetSystemInfoRequest.getDefaultInstance()).getOrThrow().updateChannel }.getOrNull()
+            }
+            val update = rememberHostUpdate(inaba, vm, live?.takeIf { it.isNotEmpty() } ?: host.system.updateChannel)
             SettingsList(padding) { hostUpdate(update, host.name) }
             HostUpdateDialogs(update, host.name)
         }
@@ -317,7 +324,7 @@ private fun HostAboutPage(inaba: Inaba, vm: HostWorkspace, host: Server.Host, on
             }
         }
     }
-    val update = rememberHostUpdate(inaba, vm, host.system.updateChannel)
+    val update = rememberHostUpdate(inaba, vm, info?.updateChannel?.takeIf { it.isNotEmpty() } ?: host.system.updateChannel)
     Screen(stringResource(R.string.about), onBack = onBack, background = MaterialTheme.colorScheme.surfaceContainer) { padding ->
         SettingsList(padding) {
             if (host.online) liveSystem(info, noInfo) else lastKnownSystem(host)
@@ -498,9 +505,9 @@ private enum class UpdateAsk { GH, UPGRADE, RESTART }
  * (HostUpdateSection). What it starts runs on in the app's scope, and it is kept with it (updates): an update is not
  * dropped, nor how it went left unsaid, by turning the phone or leaving the page.
  */
-private class HostUpdate(val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope, current: String) {
+private class HostUpdate(val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope) {
     /** The channel to check and update from: the one the running build came from, when it is one of these. */
-    var channel by mutableStateOf(if (current in CHANNELS.map { it.first }) current else "release")
+    var channel by mutableStateOf("release")
         private set
 
     /** What the last check of the channel found; null before one. */
@@ -526,6 +533,16 @@ private class HostUpdate(val inaba: Inaba, private val hostId: String, private v
         if (c == channel) return
         channel = c
         checked = null
+    }
+
+    /** Back on the channel the host runs, each time the page opens, unless a call it started is still running. */
+    fun seed(current: String) {
+        if (!busy && current in CHANNELS.map { it.first }) pick(current)
+    }
+
+    /** A check's result is the page's alone: forgotten when the page is left, unless an update is under way. */
+    fun leave() {
+        if (!busy) checked = null
     }
 
     suspend fun load() {
@@ -588,11 +605,17 @@ private val updates = HashMap<String, HostUpdate>()
 @Composable
 private fun rememberHostUpdate(inaba: Inaba, vm: HostWorkspace, current: String): HostUpdate {
     val app = LocalContext.current.applicationContext as YokeApp
+    val activity = LocalActivity.current
     // Under another sign-in the host is another's: begun again.
     val update = remember(inaba, vm.hostId) {
-        updates[vm.hostId]?.takeIf { it.inaba === inaba } ?: HostUpdate(inaba, vm.hostId, app.scope, current).also { updates[vm.hostId] = it }
+        updates[vm.hostId]?.takeIf { it.inaba === inaba } ?: HostUpdate(inaba, vm.hostId, app.scope).also { updates[vm.hostId] = it }
     }
     LaunchedEffect(update) { update.load() }
+    // The channel the host runs, as it says now: when the page opens, and when the host's own copy is read.
+    LaunchedEffect(update, current) { update.seed(current) }
+    DisposableEffect(update) {
+        onDispose { if (activity?.isChangingConfigurations != true) update.leave() }
+    }
     return update
 }
 

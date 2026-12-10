@@ -1,5 +1,7 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.retain.retain
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ToggleButton
@@ -116,8 +118,9 @@ private fun LazyListScope.gap() = item { Spacer(Modifier.height(16.dp)) }
 
 private const val DATE_TIME = DATE or DateUtils.FORMAT_SHOW_TIME
 
-/** The days of the week as the phone abbreviates them, Sunday first, as the host counts them (AutomationSchedule.weekdays). */
-private fun weekdays(): List<String> = DateFormatSymbols.getInstance().shortWeekdays.drop(1)
+/** The days of the week abbreviated in the app's language, Sunday first, as the host counts them (AutomationSchedule.weekdays). */
+@Composable
+private fun weekdays(): List<String> = DateFormatSymbols.getInstance(LocalConfiguration.current.locales[0]).shortWeekdays.drop(1)
 
 /** A time of day as the phone writes it, 24-hour or not as it is set. */
 @Composable
@@ -161,8 +164,9 @@ internal fun HostAutomationsScreen(store: Store, inaba: Inaba, vm: HostWorkspace
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<Automation?>(null) }
     var ran by remember { mutableStateOf<AutomationRun?>(null) }
-    // A webhook's address and its secret, kept over rotation: the secret cannot be asked for again.
-    var secret by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    // A webhook's address and its secret, kept over rotation, as it cannot be asked for again; in memory alone, not in
+    // saved state, which the system writes down.
+    var secret by retain { mutableStateOf<Pair<String, String>?>(null) }
     val blank = remember { Automation.newBuilder().setEnabled(true).build() }
     fun hook(a: Automation) = webhookURL(inaba.server, hostId, a.id)
 

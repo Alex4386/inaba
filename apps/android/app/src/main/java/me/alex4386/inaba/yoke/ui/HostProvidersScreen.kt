@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.runtime.retain.retain
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -125,7 +126,7 @@ private const val MARK_SIDE = 128
 internal val CODE = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 
 /** A picture read from an address; mark when it is a drawing in one colour, to be shown in the text's. */
-private class AgentPicture(val image: ImageBitmap, val mark: Boolean)
+internal class AgentPicture(val image: ImageBitmap, val mark: Boolean)
 
 /** The registry's pictures by their address. */
 private val agentPictures = LruCache<String, AgentPicture>(64)
@@ -147,12 +148,7 @@ private fun agentPicture(bytes: ByteArray): AgentPicture? =
 @Composable
 internal fun AgentIcon(inaba: Inaba, source: String, size: Dp = 26.dp) {
     val own = remember(source) { picture(source) }
-    val fetched by produceState(agentPictures.get(source), source) {
-        value = agentPictures.get(source)
-        if (value == null && source.startsWith("http")) {
-            value = inaba.outside(source)?.let { withContext(Dispatchers.Default) { agentPicture(it) } }?.also { agentPictures.put(source, it) }
-        }
-    }
+    val fetched = remotePicture(inaba, source)
     val shape = RoundedCornerShape(6.dp)
     val read = fetched
     when {
@@ -164,6 +160,18 @@ internal fun AgentIcon(inaba: Inaba, source: String, size: Dp = 26.dp) {
         )
         else -> Icon(Icons.Outlined.Memory, null, Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** The picture at an http(s) address, read once and kept by it (RemoteImage's AsyncImage); null until read, or for anything else. */
+@Composable
+internal fun remotePicture(inaba: Inaba?, source: String): AgentPicture? {
+    val fetched by produceState(agentPictures.get(source), inaba, source) {
+        value = agentPictures.get(source)
+        if (value == null && inaba != null && source.startsWith("http")) {
+            value = inaba.outside(source)?.let { withContext(Dispatchers.Default) { agentPicture(it) } }?.also { agentPictures.put(source, it) }
+        }
+    }
+    return fetched
 }
 
 /** Whether a provider's agent starts, from the last check (ProviderStatusLine). */
@@ -232,9 +240,10 @@ private class ProviderDraft(saved: Host.ProviderConfig) {
 internal fun HostProvidersScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) {
     val scope = rememberCoroutineScope()
     val api = remember(inaba, vm.hostId) { inaba.providers(vm.hostId) }
-    var configs by remember { mutableStateOf<List<Host.ProviderConfig>?>(null) }
+    // Retained, so a provider's page is there in the first frame after the phone is turned, and its draft with it.
+    var configs by retain { mutableStateOf<List<Host.ProviderConfig>?>(null) }
     var path by remember { mutableStateOf("") }
-    var registry by remember { mutableStateOf<List<Host.AcpAgent>>(emptyList()) }
+    var registry by retain { mutableStateOf<List<Host.AcpAgent>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -243,7 +252,8 @@ internal fun HostProvidersScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var models by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var added by remember { mutableStateOf<Host.ProviderConfig?>(null) }
+    // The registry's agent picked for New Provider, kept over rotation as the form is.
+    var added by retain { mutableStateOf<Host.ProviderConfig?>(null) }
 
     /** Does one thing with the host, and says once why it could not; whether it did. */
     suspend fun attempt(failed: (String) -> Unit = { problem = it }, body: suspend () -> Unit): Boolean = try {
@@ -282,8 +292,11 @@ internal fun HostProvidersScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes
     LaunchedEffect(api) { load(checkIfStale = true) }
 
     val saved = configs?.find { it.id == open }
-    // Taken once: coming back from the models keeps what was typed.
-    val draft = remember(open, saved != null) { saved?.let { ProviderDraft(it) } }
+    // Taken once: coming back from the models, or turning the phone, keeps what was typed. Retained, not saved: its
+    // environment may hold secrets, which saved state would hand to the system to write down.
+    val drafted = retain(open) { mutableStateOf<ProviderDraft?>(null) }
+    if (drafted.value == null && saved != null) drafted.value = ProviderDraft(saved)
+    val draft = drafted.value.takeIf { saved != null }
     val picking = added
     BackHandler(enabled = picking != null || adding || saved != null) {
         when {
@@ -484,15 +497,19 @@ private fun ProviderDetailPage(
                 item { Header(stringResource(R.string.environment)) }
                 val rows = draft.env.size + 1
                 itemsIndexed(draft.env) { i, (key, value) ->
-                    SegmentedListItem(
-                        shapes = ListItemDefaults.segmentedShapes(i, rows),
-                        // A row of fields is not swiped away as a row of text is: its own button takes it out.
-                        trailingContent = { IconButton(onClick = { draft.env.removeAt(i) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete)) } },
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val mono = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
-                            OutlinedTextField(key, { draft.env[i] = it to value }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.name)) }, textStyle = mono, keyboardOptions = CODE)
-                            OutlinedTextField(value, { draft.env[i] = key to it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.value)) }, textStyle = mono, keyboardOptions = CODE)
+                    val shapes = ListItemDefaults.segmentedShapes(i, rows)
+                    val colors = MaterialTheme.colorScheme
+                    // Swiped away as on the iPhone; its own button too, as a row of fields is not plainly a row to swipe.
+                    SwipeActions(emptyList(), listOf(SwipeAction(R.string.delete, Icons.Outlined.Delete, colors.error, colors.onError) { draft.env.removeAt(i) }), shapes.shape) {
+                        SegmentedListItem(
+                            shapes = shapes,
+                            trailingContent = { IconButton(onClick = { draft.env.removeAt(i) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete)) } },
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val mono = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace)
+                                OutlinedTextField(key, { draft.env[i] = it to value }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.name)) }, textStyle = mono, keyboardOptions = CODE)
+                                OutlinedTextField(value, { draft.env[i] = key to it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.value)) }, textStyle = mono, keyboardOptions = CODE)
+                            }
                         }
                     }
                 }
@@ -611,12 +628,12 @@ private fun AddProviderPage(inaba: Inaba, registry: List<Host.AcpAgent>, onBack:
 @Composable
 private fun NewProviderPage(picked: Host.ProviderConfig, onBack: () -> Unit, add: suspend (Host.ProviderConfig) -> Boolean) {
     val scope = rememberCoroutineScope()
-    var id by remember(picked) { mutableStateOf(picked.id) }
-    var name by remember(picked) { mutableStateOf(picked.displayName) }
-    var command by remember(picked) { mutableStateOf(picked.commandList.joinToString(" ")) }
-    var terminal by remember(picked) { mutableStateOf(picked.terminalList.joinToString(" ")) }
-    var resume by remember(picked) { mutableStateOf(picked.terminalResumeList.joinToString(" ")) }
-    var env by remember(picked) { mutableStateOf(pairLines(picked.envMap, "=")) }
+    var id by retain(picked) { mutableStateOf(picked.id) }
+    var name by retain(picked) { mutableStateOf(picked.displayName) }
+    var command by retain(picked) { mutableStateOf(picked.commandList.joinToString(" ")) }
+    var terminal by retain(picked) { mutableStateOf(picked.terminalList.joinToString(" ")) }
+    var resume by retain(picked) { mutableStateOf(picked.terminalResumeList.joinToString(" ")) }
+    var env by retain(picked) { mutableStateOf(pairLines(picked.envMap, "=")) }
     var busy by remember { mutableStateOf(false) }
     Screen(
         name.ifEmpty { stringResource(R.string.new_provider) }, onBack = onBack, background = MaterialTheme.colorScheme.surfaceContainer,

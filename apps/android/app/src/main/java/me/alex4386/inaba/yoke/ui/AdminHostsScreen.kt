@@ -39,6 +39,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import android.icu.text.NumberFormat
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -136,7 +140,6 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
     var cpu by remember { mutableStateOf<List<Double>>(emptyList()) }
     var members by remember { mutableStateOf<List<Server.HostMember>?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<Server.HostMember?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val failed = { why: String -> problem = why }
     val gone = stringResource(R.string.host_gone)
@@ -259,7 +262,8 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
                     add { shapes ->
                         AccessRow(
                             m.name, null, m.role, listOf("member", "manager").map { Pick(it, stringResource(roleLabel(it))) },
-                            listOf(RowAction(R.string.remove_access, Icons.Outlined.PersonRemove, danger = true) { removing = m }),
+                            // Taken away at the swipe, as the iPhone does: the member can be added again at once.
+                            listOf(RowAction(R.string.remove_access, Icons.Outlined.PersonRemove, danger = true) { setRole(m.userId, "none") }),
                             shapes, leading = { Avatar(inaba, m.userId, m.avatarUrl, m.name, 40.dp) },
                         ) { setRole(m.userId, it) }
                     }
@@ -284,12 +288,6 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
             if (added) scope.launch { loadMembers() }
         }
     }
-    removing?.let { m ->
-        // Asked first, as Sharing asks: iOS takes the place away at the swipe.
-        ConfirmDialog(stringResource(R.string.remove_member_confirm, m.name), stringResource(R.string.remove_member_detail), stringResource(R.string.remove_access), { removing = null }) {
-            setRole(m.userId, "none")
-        }
-    }
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
 
@@ -298,16 +296,32 @@ internal fun AdminHostScreen(app: YokeApp, inaba: Inaba, hostId: String, to: Adm
 private fun CpuChart(samples: List<Double>) {
     val color = MaterialTheme.colorScheme.primary
     val label = stringResource(R.string.cpu_last_minute)
+    // The value axis at the trailing edge, 0 to 100 with a grid line at each mark, as Swift Charts draws it.
+    val grid = MaterialTheme.colorScheme.outlineVariant
+    val style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val measurer = rememberTextMeasurer()
+    val count = remember { NumberFormat.getIntegerInstance() }
+    val marks = remember(style) { listOf(0, 50, 100).map { it to measurer.measure(count.format(it), style) } }
     Canvas(Modifier.fillMaxWidth().height(70.dp).semantics { contentDescription = label }) {
-        val step = size.width / (samples.size - 1)
+        val gap = 6.dp.toPx()
+        val width = size.width - marks.maxOf { it.second.size.width } - gap
+        val head = marks.last().second.size.height / 2f
+        val high = size.height - head
+        val at = { percent: Double -> size.height - high * (percent.coerceIn(0.0, 100.0) / 100).toFloat() }
+        for ((v, text) in marks) {
+            val y = at(v.toDouble())
+            drawLine(grid, Offset(0f, y), Offset(width, y), 1.dp.toPx(), alpha = if (v == 0) 1f else 0.6f)
+            drawText(text, topLeft = Offset(width + gap, y - text.size.height / 2f))
+        }
+        val step = width / (samples.size - 1)
         val line = Path()
         samples.forEachIndexed { n, percent ->
-            val y = size.height * (1f - (percent.coerceIn(0.0, 100.0) / 100).toFloat())
+            val y = at(percent)
             if (n == 0) line.moveTo(0f, y) else line.lineTo(n * step, y)
         }
         val under = Path().apply {
             addPath(line)
-            lineTo(size.width, size.height)
+            lineTo(width, size.height)
             lineTo(0f, size.height)
             close()
         }

@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.ui
 
+import androidx.compose.runtime.retain.retain
 import kotlinx.coroutines.CancellationException
 import me.alex4386.inaba.yoke.Problem
 import android.net.Uri
@@ -394,7 +395,7 @@ internal fun AccountsScreen(app: YokeApp, inaba: Inaba, to: AdminRoutes) {
             AccountRow(
                 inaba, u, you, owned[u.id] ?: 0,
                 buildList {
-                    // Swiped from the start, as the one that takes nothing away.
+                    // Both swiped from the end, Remove outermost, as on the iPhone.
                     if (!u.oidc) add(RowAction(R.string.set_password, Icons.Outlined.Key, swipe = true) { settingPassword = u })
                     if (!you) add(RowAction(R.string.remove_account, Icons.Outlined.PersonRemove, danger = true) { removing = u })
                 },
@@ -426,8 +427,10 @@ private fun AccountRow(inaba: Inaba, user: Server.User, you: Boolean, hosts: Int
         if (hosts > 0) stringResource(R.string.hosts_count, hosts) else null,
     ).joinToString(" · ")
     SwipeActions(
-        actions.filter { it.swipe && !it.danger }.map { SwipeAction(it.label, it.icon, colors.primary, colors.onPrimary, it.run) },
-        actions.filter { it.swipe && it.danger }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) },
+        emptyList(),
+        actions.filter { it.swipe }.map {
+            if (it.danger) SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) else SwipeAction(it.label, it.icon, colors.primary, colors.onPrimary, it.run)
+        },
     ) {
         Box {
             ListItem(
@@ -496,7 +499,8 @@ private fun PasswordFields(password: String, onChange: (String) -> Unit) {
 private fun AddAccountPage(inaba: Inaba, onBack: () -> Unit, onAdded: () -> Unit) {
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf(randomPassword()) }
+    // Kept over rotation in memory alone, not in saved state, which the system writes down.
+    var password by retain { mutableStateOf(randomPassword()) }
     var admin by rememberSaveable { mutableStateOf(false) }
     // By number, which is what is kept over a rotation.
     var allowed by rememberSaveable { mutableStateOf(listOf<Int>()) }
@@ -545,7 +549,8 @@ private fun AddAccountPage(inaba: Inaba, onBack: () -> Unit, onAdded: () -> Unit
 @Composable
 private fun SetPasswordSheet(inaba: Inaba, user: Server.User, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var password by rememberSaveable { mutableStateOf(randomPassword()) }
+    // Kept over rotation in memory alone, not in saved state, which the system writes down.
+    var password by retain { mutableStateOf(randomPassword()) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     RowsSheet(stringResource(R.string.set_password), onDismiss) {
@@ -757,7 +762,7 @@ private fun AccountHostsPage(detail: Server.UserDetail, onBack: () -> Unit, onOp
                     ),
                     buildList {
                         add(RowAction(R.string.go_to_workspace, Icons.AutoMirrored.Outlined.ArrowForward, swipe = false) { onOpenHost(host.id) })
-                        if (a.role == "member" || a.role == "manager") add(RowAction(R.string.remove_access, Icons.Outlined.PersonRemove, danger = true) { set(host, "none") })
+                        if (a.role == "member" || a.role == "manager") add(RowAction(R.string.remove_access, Icons.Outlined.PersonRemove, danger = true, swipe = false) { set(host, "none") })
                     },
                     ListItemDefaults.segmentedShapes(i, listed.size), leading = { HostIcon(host, 32.dp) },
                 ) { set(host, it) }
@@ -768,7 +773,7 @@ private fun AccountHostsPage(detail: Server.UserDetail, onBack: () -> Unit, onOp
 
 /**
  * A row with a place on a host to pick: an account's on one of the hosts, or a member's on this one. Tapped, the
- * choices and what else the row offers; swiped from the end, what takes the place away.
+ * choices, as the iPhone's inline picker; held, the actions not swiped; swiped from the end, the ones that are.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -778,11 +783,15 @@ internal fun AccessRow(
 ) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
     val shown = picks.find { it.value == role }?.name ?: stringResource(roleLabel(role))
+    val menuActions = actions.filter { !it.swipe }
     SwipeActions(emptyList(), actions.filter { it.swipe }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) }, shapes.shape) {
         Box {
             SegmentedListItem(
-                onClick = { menu = true }, shapes = shapes,
+                onClick = { menu = picks.isNotEmpty() }, shapes = shapes,
+                onLongClick = if (menuActions.isNotEmpty()) ({ held = true }) else null,
+                onLongClickLabel = if (menuActions.isNotEmpty()) stringResource(R.string.more) else null,
                 leadingContent = leading,
                 supportingContent = detail?.let { { Text(it) } },
                 trailingContent = { if (picks.isEmpty()) Plain(shown) else Value(shown, Icons.Filled.UnfoldMore) },
@@ -798,10 +807,11 @@ internal fun AccessRow(
                         trailingIcon = { if (p.value == role) Icon(Icons.Filled.Check, stringResource(R.string.selected)) },
                     )
                 }
-                if (picks.isNotEmpty() && actions.isNotEmpty()) HorizontalDivider()
-                for (a in actions) {
+            }
+            DropdownMenu(held, { held = false }) {
+                for (a in menuActions) {
                     Item(stringResource(a.label), a.icon, danger = a.danger) {
-                        menu = false
+                        held = false
                         a.run()
                     }
                 }
