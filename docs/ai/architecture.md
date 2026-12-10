@@ -16,6 +16,10 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   the store and the host. `internal/datachan` is a data channel as a `net.Conn`, for both ends.
   A thread's conversation as the clients show it is folded from its events once, on the host
   (`internal/threadlog`), and streamed to them as what changed by `ThreadService.SubscribeLog`.
+  The agent's background work (Claude Code's background commands and subagents, `internal/provider/acp/background.go`,
+  and its workflows' agents, `workflow.go`) is listed one by one on the host too, as `Thread.background_tasks`
+  (`internal/host/background.go`), with how each stops: Interrupt with `background` ends it all by ending the agent's
+  process, and `StopBackground` stops one by asking the agent to (a `UserMessage.stop_task` turn).
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no

@@ -111,6 +111,9 @@ const (
 	// ThreadServiceWatchWorkflowAgentProcedure is the procedure name of the ThreadService's
 	// WatchWorkflowAgent RPC.
 	ThreadServiceWatchWorkflowAgentProcedure = "/inaba.v1.ThreadService/WatchWorkflowAgent"
+	// ThreadServiceStopBackgroundProcedure is the procedure name of the ThreadService's StopBackground
+	// RPC.
+	ThreadServiceStopBackgroundProcedure = "/inaba.v1.ThreadService/StopBackground"
 	// ThreadServiceSubscribeProcedure is the procedure name of the ThreadService's Subscribe RPC.
 	ThreadServiceSubscribeProcedure = "/inaba.v1.ThreadService/Subscribe"
 	// ThreadServiceSubscribeLogProcedure is the procedure name of the ThreadService's SubscribeLog RPC.
@@ -424,6 +427,13 @@ var (
 			Procedure:  ThreadServiceWatchWorkflowAgentProcedure,
 		}
 	})
+	threadServiceStopBackgroundSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("StopBackground"),
+			Procedure:  ThreadServiceStopBackgroundProcedure,
+		}
+	})
 	threadServiceSubscribeSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -459,7 +469,8 @@ type ThreadServiceClient interface {
 	// Starts a turn with the message, or queues the message when a turn is running.
 	// Queued messages run in order, each as its own turn, once the turns before them end.
 	StartTurn(context.Context, *v1.StartTurnRequest) (*v1.StartTurnResponse, error)
-	// Stops the running turn and pauses the queue.
+	// Stops the running turn and pauses the queue; with background, also every piece of background work
+	// the thread's agent runs, by starting the agent again on the same conversation.
 	Interrupt(context.Context, *v1.InterruptRequest) (*v1.InterruptResponse, error)
 	// Changes one of the thread's options. Fails while the agent is not running.
 	SetOption(context.Context, *v1.SetOptionRequest) (*v1.Thread, error)
@@ -515,6 +526,10 @@ type ThreadServiceClient interface {
 	GetWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error)
 	// The agent's conversation again whenever it grows, until the agent is done.
 	WatchWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (ThreadServiceWatchWorkflowAgentClientStream, error)
+	// Stops one piece of the thread's background work, by the tool call that started it, as its
+	// BackgroundTask.stop says. Fails with FailedPrecondition for one that only Interrupt with
+	// background stops.
+	StopBackground(context.Context, *v1.StopBackgroundRequest) (*v1.StopBackgroundResponse, error)
 	// Sends every event after after_seq, then new ones as they happen.
 	// The events after after_seq, then each as it happens. To stay light for a thread
 	// that is opened often, it leaves out what ListEvents carries for the record: a tool
@@ -616,7 +631,8 @@ type ThreadServiceHandler interface {
 	// Starts a turn with the message, or queues the message when a turn is running.
 	// Queued messages run in order, each as its own turn, once the turns before them end.
 	StartTurn(context.Context, *v1.StartTurnRequest) (*v1.StartTurnResponse, error)
-	// Stops the running turn and pauses the queue.
+	// Stops the running turn and pauses the queue; with background, also every piece of background work
+	// the thread's agent runs, by starting the agent again on the same conversation.
 	Interrupt(context.Context, *v1.InterruptRequest) (*v1.InterruptResponse, error)
 	// Changes one of the thread's options. Fails while the agent is not running.
 	SetOption(context.Context, *v1.SetOptionRequest) (*v1.Thread, error)
@@ -672,6 +688,10 @@ type ThreadServiceHandler interface {
 	GetWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error)
 	// The agent's conversation again whenever it grows, until the agent is done.
 	WatchWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest, ThreadServiceWatchWorkflowAgentServerStream) error
+	// Stops one piece of the thread's background work, by the tool call that started it, as its
+	// BackgroundTask.stop says. Fails with FailedPrecondition for one that only Interrupt with
+	// background stops.
+	StopBackground(context.Context, *v1.StopBackgroundRequest) (*v1.StopBackgroundResponse, error)
 	// Sends every event after after_seq, then new ones as they happen.
 	// The events after after_seq, then each as it happens. To stay light for a thread
 	// that is opened often, it leaves out what ListEvents carries for the record: a tool
@@ -720,6 +740,7 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceGetAttachmentSpec(), Handler: adapter.getAttachment},
 		connect.Method{Spec: threadServiceGetWorkflowAgentSpec(), Handler: adapter.getWorkflowAgent},
 		connect.Method{Spec: threadServiceWatchWorkflowAgentSpec(), Handler: adapter.watchWorkflowAgent},
+		connect.Method{Spec: threadServiceStopBackgroundSpec(), Handler: adapter.stopBackground},
 		connect.Method{Spec: threadServiceSubscribeSpec(), Handler: adapter.subscribe},
 		connect.Method{Spec: threadServiceSubscribeLogSpec(), Handler: adapter.subscribeLog},
 	)
@@ -889,6 +910,10 @@ func (UnimplementedThreadServiceHandler) GetWorkflowAgent(context.Context, *v1.G
 
 func (UnimplementedThreadServiceHandler) WatchWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest, ThreadServiceWatchWorkflowAgentServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.WatchWorkflowAgent is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) StopBackground(context.Context, *v1.StopBackgroundRequest) (*v1.StopBackgroundResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.StopBackground is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) Subscribe(context.Context, *v1.SubscribeRequest, ThreadServiceSubscribeServerStream) error {
@@ -1133,6 +1158,14 @@ func (c *threadServiceClient) WatchWorkflowAgent(ctx context.Context, req *v1.Ge
 		return ThreadServiceWatchWorkflowAgentClientStream{}, err
 	}
 	return ThreadServiceWatchWorkflowAgentClientStream{stream: stream}, nil
+}
+
+func (c *threadServiceClient) StopBackground(ctx context.Context, req *v1.StopBackgroundRequest) (*v1.StopBackgroundResponse, error) {
+	var res v1.StopBackgroundResponse
+	if err := c.client.CallUnary(ctx, threadServiceStopBackgroundSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *threadServiceClient) Subscribe(ctx context.Context, req *v1.SubscribeRequest) (ThreadServiceSubscribeClientStream, error) {
@@ -1495,6 +1528,18 @@ func (h threadServiceHandler) watchWorkflowAgent(ctx context.Context, _ connect.
 		return err
 	}
 	return h.svc.WatchWorkflowAgent(ctx, &req, ThreadServiceWatchWorkflowAgentServerStream{stream: stream})
+}
+
+func (h threadServiceHandler) stopBackground(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopBackgroundRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopBackground(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h threadServiceHandler) subscribe(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

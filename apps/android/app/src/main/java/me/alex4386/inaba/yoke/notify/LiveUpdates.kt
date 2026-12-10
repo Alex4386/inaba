@@ -298,6 +298,7 @@ object LiveUpdates {
                     app.scope.launch {
                         // The host lets one's own devices stop a turn whichever drives; someone else's seat refuses it, and
                         // the turn goes on, shown as it is.
+                        // The turn only, as no question fits a notification: background work goes on, stopped from the thread.
                         runCatching { inaba.threads(hostId).interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).build()).getOrThrow() }
                         pending.finish()
                     }

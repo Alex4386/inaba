@@ -364,6 +364,34 @@ func TestLanguageIsToldToTheAgent(t *testing.T) {
 	}
 }
 
+// Claude Code is asked to spare background subagents on a turn's stop, and a task the agent sends to the
+// background is stopped by its own id.
+func TestBackgroundTasksAreStoppedByTheirID(t *testing.T) {
+	rec := &recorder{notify: make(chan struct{}, 1)}
+	sess, err := fakeProvider(t).Open(context.Background(), providerConfig(t, ""), rec.emit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	stopper := sess.(provider.BackgroundStopper)
+	if got := stopper.StopTaskPrompt("bg1", "sleep"); got != "" {
+		t.Fatalf("a call with no task gave %q", got)
+	}
+	for _, text := range []string{"claude", "background"} {
+		if _, err := sess.Prompt(context.Background(), provider.Prompt{Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := rec.waitFor(t, func(e *inabav1.Event) bool { return strings.HasPrefix(e.GetTextDelta().GetText(), "claude:") })
+	if text := got.GetTextDelta().GetText(); text != `claude: {"options":{"perTaskStopAffordance":true}}` {
+		t.Fatalf("the agent was given %s", text)
+	}
+	rec.waitFor(t, func(e *inabav1.Event) bool { return e.GetToolCall().GetBackground() != "" })
+	if ask := stopper.StopTaskPrompt("bg1", "sleep"); !strings.Contains(ask, "TaskStop (task_id task7)") {
+		t.Fatalf("asked %q", ask)
+	}
+}
+
 // An agent's own sessions are listed newest first across pages, and one taken up from elsewhere brings
 // its conversation in: the person's messages whole, then the answers.
 func TestImportingASession(t *testing.T) {

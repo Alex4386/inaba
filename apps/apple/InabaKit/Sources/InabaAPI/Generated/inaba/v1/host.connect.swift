@@ -47,7 +47,8 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `startTurn`(request: Inaba_V1_StartTurnRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StartTurnResponse>
 
-    /// Stops the running turn and pauses the queue.
+    /// Stops the running turn and pauses the queue; with background, also every piece of background work
+    /// the thread's agent runs, by starting the agent again on the same conversation.
     @available(iOS 13, *)
     func `interrupt`(request: Inaba_V1_InterruptRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_InterruptResponse>
 
@@ -142,6 +143,12 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     /// The agent's conversation again whenever it grows, until the agent is done.
     @available(iOS 13, *)
     func `watchWorkflowAgent`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_GetWorkflowAgentRequest, Inaba_V1_GetWorkflowAgentResponse>
+
+    /// Stops one piece of the thread's background work, by the tool call that started it, as its
+    /// BackgroundTask.stop says. Fails with FailedPrecondition for one that only Interrupt with
+    /// background stops.
+    @available(iOS 13, *)
+    func `stopBackground`(request: Inaba_V1_StopBackgroundRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_StopBackgroundResponse>
 
     /// Sends every event after after_seq, then new ones as they happen.
     /// The events after after_seq, then each as it happens. To stay light for a thread
@@ -314,6 +321,11 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `stopBackground`(request: Inaba_V1_StopBackgroundRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_StopBackgroundResponse> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/StopBackground", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `subscribe`(headers: Connect.Headers = [:]) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_SubscribeRequest, Inaba_V1_Event> {
         return self.client.serverOnlyStream(path: "/inaba.v1.ThreadService/Subscribe", headers: headers)
     }
@@ -354,6 +366,7 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let getAttachment = Connect.MethodSpec(name: "GetAttachment", service: "inaba.v1.ThreadService", type: .unary)
             public static let getWorkflowAgent = Connect.MethodSpec(name: "GetWorkflowAgent", service: "inaba.v1.ThreadService", type: .unary)
             public static let watchWorkflowAgent = Connect.MethodSpec(name: "WatchWorkflowAgent", service: "inaba.v1.ThreadService", type: .serverStream)
+            public static let stopBackground = Connect.MethodSpec(name: "StopBackground", service: "inaba.v1.ThreadService", type: .unary)
             public static let subscribe = Connect.MethodSpec(name: "Subscribe", service: "inaba.v1.ThreadService", type: .serverStream)
             public static let subscribeLog = Connect.MethodSpec(name: "SubscribeLog", service: "inaba.v1.ThreadService", type: .serverStream)
         }

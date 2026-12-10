@@ -87,6 +87,8 @@ public struct ThreadLog: Equatable, Sendable {
         case turnEnded(reason: String)
         case toTerminal
         case fromTerminal
+        /// inaba asked the agent to stop a background task, the one named, as StopBackground does.
+        case stopAsked(String)
     }
 
     /// agents are those of a background workflow the call started. images are those the tool gave back, and
@@ -210,6 +212,7 @@ extension ThreadLog.Item {
             case .turnEnded: self = .note(.turnEnded(reason: n.reason))
             case .toTerminal: self = .note(.toTerminal)
             case .fromTerminal: self = .note(.fromTerminal)
+            case .stopAsked: self = .note(.stopAsked(n.to))
             default: self = .unknown
             }
         case .restarted(let r): self = .restarted(at: date(r.hasAt, r.at))

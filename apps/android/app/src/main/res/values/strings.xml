@@ -285,6 +285,32 @@
     <string name="note_turn_ended">Turn ended: %1$s</string>
     <string name="note_to_terminal">Moved to the terminal. What is said there is brought in here on the way back to chat.</string>
     <string name="note_from_terminal">Back from the terminal.</string>
+    <string name="note_stop_asked">Asked the agent to stop: %1$s</string>
+    <string name="stop_turn_only">Stop Turn Only</string>
+    <string name="stop_workflows_end">Workflows end with the turn</string>
+    <string name="stop_all">Stop Turn and Background Work</string>
+    <string name="stop_all_background">Stop All Background Work</string>
+    <string name="stop_all_help">Restarts the agent. The conversation is kept.</string>
+    <string name="stop_background">Stop Background Work</string>
+    <string name="stop_question">Stop the background work too?</string>
+    <string name="bg_stop_task">Stop Task</string>
+    <string name="bg_stop_asked">Stop Asked</string>
+    <string name="bg_go_to">Go to Agent</string>
+    <string name="bg_open_transcript">Open Transcript</string>
+    <string name="bg_more">More</string>
+    <string name="bg_asked">Asked the agent to stop it. It does after the current turn.</string>
+    <string name="bg_keep_running">Keep Running</string>
+    <string name="bg_kind_command">Background command</string>
+    <string name="bg_kind_subagent">Subagent</string>
+    <string name="bg_kind_workflow_agent">Workflow agent</string>
+    <plurals name="stop_keeps_running">
+        <item quantity="one">%d background task keeps running</item>
+        <item quantity="other">%d background tasks keep running</item>
+    </plurals>
+    <plurals name="bg_stop_workflow">
+        <item quantity="one">Stop Workflow (%d agent)</item>
+        <item quantity="other">Stop Workflow (%d agents)</item>
+    </plurals>
     <string name="compacting">Compacting the conversation…</string>
     <string name="compacted">Conversation compacted</string>
     <string name="compact_failed">Could not compact the conversation</string>
@@ -586,10 +612,6 @@
     <string name="in_progress">In progress</string>
     <string name="shows_less">Shows less</string>
     <string name="shows_all">Shows all of it</string>
-    <plurals name="agents_running_count">
-        <item quantity="one">%d agent running</item>
-        <item quantity="other">%d agents running</item>
-    </plurals>
     <string name="recent">Recent</string>
     <string name="empty_folder">Empty Folder</string>
     <string name="cant_open_the_folder">Can’t Open the Folder</string>

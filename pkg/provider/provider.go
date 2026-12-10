@@ -155,6 +155,15 @@ type FormAnswerer interface {
 	AnswerForm(ctx context.Context, requestID, optionID string, content *structpb.Struct) error
 }
 
+// BackgroundStopper is a Session whose agent can stop one of the tasks it runs in the background, a
+// command, a subagent or a workflow, by the tool call that started it. Implemented by Sessions that know
+// the agent's own id for each.
+type BackgroundStopper interface {
+	// StopTaskPrompt is what to tell the agent, as a message of its own, to stop the task the call started,
+	// which what describes; "" for a call it knows no task of.
+	StopTaskPrompt(callID, what string) string
+}
+
 // RawCaller sends a request of the agent's own protocol, for features inaba has no
 // method for. Implemented by Sessions.
 type RawCaller interface {

@@ -152,10 +152,18 @@ struct ThreadScreen: View {
             List {
                 if thread.isWorking || takeable != nil {
                     Section {
-                        if thread.isWorking {
+                        // Stop stops the turn only, as no question fits here; the background work has a button of its own.
+                        if thread.status != .idle {
                             Button("Stop", systemImage: "stop.fill", role: .destructive) {
                                 more = false
                                 act { _ = try await threads.interrupt(request: .with { $0.threadID = thread.id }).value() }
+                            }
+                            .disabled(!driving || busy)
+                        }
+                        if !thread.backgroundTasks.isEmpty {
+                            Button("Stop Background Work", systemImage: "xmark.octagon", role: .destructive) {
+                                more = false
+                                act { _ = try await threads.interrupt(request: .with { ($0.threadID, $0.background) = (thread.id, true) }).value() }
                             }
                             .disabled(!driving || busy)
                         }

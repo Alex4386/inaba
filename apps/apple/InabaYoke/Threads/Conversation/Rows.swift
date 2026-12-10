@@ -29,7 +29,7 @@ struct ItemRow: View {
                 (sentTo.flatMap(sentByAgent) ?? Text(verbatim: title)).bold() + Text(verbatim: description.isEmpty ? "" : " " + description)
             }
         case .compaction(let c): CompactionRow(compaction: c)
-        case .tool(let t): ToolRow(tool: t)
+        case .tool(let t): CallRow(tool: t)
         case .permission(let p): PermissionCard(permission: p)
         case .form(let f): FormCard(form: f)
         case .changes(let c): ChangesRow(changes: c)
@@ -226,6 +226,7 @@ struct NoteRow: View {
             case .turnEnded(let reason): Text("Turn ended: \(reason)")
             case .toTerminal: Text("Moved to the terminal. What is said there is brought in here on the way back to chat.")
             case .fromTerminal: Text("Back from the terminal.")
+            case .stopAsked(let what): Text("Asked the agent to stop: \(what)")
             }
         }
         .font(.caption)
@@ -236,6 +237,19 @@ struct NoteRow: View {
 }
 
 /// A tool call: one line, opened to what it was given and what it gave back.
+/// A tool call's row in the conversation, marked for a moment when Go to Agent brought it into view.
+private struct CallRow: View {
+    @Environment(Conversation.self) private var conversation
+    let tool: ThreadLog.Tool
+
+    var body: some View {
+        let flashed = conversation.flashCall == tool.id
+        ToolRow(tool: tool)
+            .background(flashed ? Color.accentColor.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
+            .animation(.default, value: flashed)
+    }
+}
+
 struct ToolRow: View {
     let tool: ThreadLog.Tool
     @Environment(\.findQuery) private var find
@@ -508,6 +522,7 @@ struct WorkLog: View {
             .tint(.secondary)
             .onChange(of: running) { open = nil }
             .onChange(of: conversation.findTarget) { _, target in if target == key { open = true } }
+            .onChange(of: conversation.goTarget) { _, target in if target == key { open = true } }
         }
     }
 

@@ -104,6 +104,7 @@ enum LiveActivities {
     /// stop a turn whichever of them drives; someone else's seat refuses it.
     static func stop(hostID: String, threadID: String) async throws {
         guard let inaba = Pusher.shared.signedIn else { return }
+        // The turn only, as no question fits the Lock Screen: background work goes on, stopped from the thread.
         _ = try await inaba.host(hostID).threads.interrupt(request: .with { $0.threadID = threadID }).value()
     }
 

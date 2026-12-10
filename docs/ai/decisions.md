@@ -175,6 +175,21 @@ is decided.
   so it is asked in the thread as a permission prompt, unless auto mode is on for that access list. Reads are not.
 - Otherwise a confirmation is only for ending other people's work (a restart ends running turns)
   or losing data. Not "for safety".
+- **Stop asks about background work.** With background work running (`Thread.background_tasks`), Stop asks
+  whether it stops the turn only or the background work too, which ends the agent's process (the conversation is
+  kept): nothing short of that stops every command, subagent and workflow on every agent. The turn-only Stop is
+  real: the ACP session asks Claude Code (`perTaskStopAffordance`) to spare its subagents, as it does its
+  commands; its workflows still end with the turn, and the question says so. With none running, Stop does not
+  ask. Where no question fits (Live Activity, the Android notification, the watch's Stop, keyboard shortcuts, the
+  Mac's Stop command), Stop stops the turn only: nothing is lost, and the work stays visible and stoppable from
+  the thread.
+- **One background task is stopped through the agent, for now.** Claude Code's own stop_task reaches only a
+  JetBrains AIR client (`_session/async_task/stop`) or one on the subagents RFD (cancel of a child session), and
+  claiming either changes how the adapter talks to inaba elsewhere. So `StopBackground` sends the agent a message
+  of inaba's own to stop it with TaskStop, shown in the log as such (a `shortcut:` in `acp/background.go`). A
+  workflow stops whole, as its task does. An agent with no such path (Codex) offers only stopping all background
+  work, behind a confirmation. A stop is asked once (`BackgroundTask.stop_asked` until its turn is over), and one
+  still queued when its work ended, or all background work was stopped, is dropped rather than run.
 
 ## Agents reaching other threads
 

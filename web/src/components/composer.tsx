@@ -6,9 +6,11 @@ import type { HostLink } from "@/api";
 import { OptionsBar, type PickerProvider } from "@/components/options-bar";
 import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Attachment, Thread, Usage } from "@/gen/inaba/v1/host_pb";
+import { stopTurnHelp } from "@/lib/background";
 import { acceptAttachments, type BuiltinCommand, builtinCommands, commandTakesText, formatBytes, maxPromptChars, parseBuiltin, readAttachment } from "@/lib/composer-input";
 import { loadDraft, loadHistory, pushHistory, recallList, recallStep, saveDraft } from "@/lib/drafts";
 import { showError } from "@/lib/errors";
@@ -74,8 +76,8 @@ export function Composer({
   onSend: (text: string, attachments: Attachment[], interrupt: boolean) => void;
   /** The prompts the agent predicts the person sends next: shown while nothing is typed, and the first is what Send sends then. */
   predicted?: string[];
-  /** Resolves once the host has the stop. */
-  onStop: (force: boolean) => Promise<unknown>;
+  /** Resolves once the host has the stop. background stops the thread's background work too (Thread.backgroundTasks). */
+  onStop: (force: boolean, background?: boolean) => Promise<unknown>;
   onSetOption: (optionId: string, value: string) => unknown;
 }) {
   const { t, locale } = useI18n();
@@ -115,6 +117,14 @@ export function Composer({
   const [requesting, setRequesting] = useState(false);
   // Reset when a turn starts too: a stop that comes back after its turn ended must not carry into the next.
   useEffect(() => setStopping(false), [busy]);
+  const tasks = thread.backgroundTasks;
+  // background ends the agent's process, so there is nothing left to force after it.
+  const stop = (force: boolean, background = false) => {
+    setRequesting(true);
+    void onStop(force, background)
+      .then(() => !background && setStopping(true))
+      .finally(() => setRequesting(false));
+  };
   useEffect(() => {
     if (!draft) return;
     // A message that failed to send comes back ahead of whatever was typed since, which stays.
@@ -399,7 +409,8 @@ export function Composer({
             <OptionsBar options={thread.options} onSet={onSetOption} providers={!busy && providers?.length ? providers : provider && [provider]} provider={provider?.id} onProvider={busy ? undefined : onProvider} />
             {thread.usage && thread.usage.size > 0n && <ContextMeter usage={thread.usage} />}
             {thread.usage && <LimitWarning usage={thread.usage} />}
-            {busy && (
+            {/* With background work running, Stop asks whether it goes too; a second press still forces the turn. */}
+            {busy && (stopping || !tasks.length) && (
               <Button
                 type="button"
                 size="icon"
@@ -407,15 +418,37 @@ export function Composer({
                 aria-label={stopping ? t("chat.forceStop") : t("chat.stop")}
                 title={stopping ? t("chat.forceStopHelp") : t("chat.stop")}
                 disabled={requesting}
-                onClick={() => {
-                  setRequesting(true);
-                  void onStop(stopping)
-                    .then(() => setStopping(true))
-                    .finally(() => setRequesting(false));
-                }}
+                onClick={() => stop(stopping)}
               >
                 {requesting ? <Spinner /> : stopping ? <OctagonXIcon /> : <SquareIcon />}
               </Button>
+            )}
+            {!stopping && tasks.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button type="button" size="icon" variant={busy ? "destructive" : "outline"} aria-label={t(busy ? "chat.stop" : "stop.background")} title={t(busy ? "chat.stop" : "stop.background")} disabled={requesting} />}
+                >
+                  {requesting ? <Spinner /> : busy ? <SquareIcon /> : <OctagonXIcon />}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" side="top" className="w-auto max-w-80">
+                  {busy && (
+                    <DropdownMenuItem onClick={() => stop(false)}>
+                      <SquareIcon />
+                      <span className="grid">
+                        {t("stop.turnOnly")}
+                        <span className="text-muted-foreground text-xs">{stopTurnHelp(tasks, t)}</span>
+                      </span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem variant="destructive" onClick={() => stop(false, true)}>
+                    <OctagonXIcon />
+                    <span className="grid">
+                      {t(busy ? "stop.all" : "stop.allBackground")}
+                      <span className="text-muted-foreground text-xs">{t("stop.allHelp")}</span>
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {length > warnPromptChars && (
               <span className={cn("text-xs tabular-nums", tooLong ? "text-destructive" : "text-muted-foreground")} title={t("composer.length", { count: length.toLocaleString(locale), max: maxPromptChars.toLocaleString(locale) })}>

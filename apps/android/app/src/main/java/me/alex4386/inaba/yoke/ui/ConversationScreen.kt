@@ -616,7 +616,19 @@ private fun Transcript(vm: Conversation, modifier: Modifier) {
     val log = vm.log
     val blocks = log.blocks
     // The block holding the match that is current comes into view; its work log or thought opens itself.
-    val target = vm.findTarget
+    // Go to looks for its call further back while it is not read in, and gives up once it is not there to find, or
+    // reading further back failed, so a later Go to starts afresh.
+    val going = vm.goingTo
+    LaunchedEffect(going, log.firstSeq, blocks.size, vm.olderError) {
+        val (call, seq) = going ?: return@LaunchedEffect
+        val block = vm.blockOf(call)
+        when {
+            block != null -> vm.arrived(block)
+            seq < log.firstSeq && vm.moreAbove && vm.olderError == null && vm.findQuery.isEmpty() -> vm.loadOlder()
+            else -> vm.arrived(null)
+        }
+    }
+    val target = vm.findTarget ?: vm.goTarget
     LaunchedEffect(target) {
         val at = blocks.indexOfFirst { it.key == target }
         if (target != null && at >= 0) {

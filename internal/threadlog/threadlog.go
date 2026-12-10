@@ -105,9 +105,12 @@ func (l *Log) fold(e *inabav1.Event) {
 	case *inabav1.Event_UserMessage:
 		m := p.UserMessage
 		l.suggestions = nil
-		if m.Resume {
+		switch {
+		case m.Resume:
 			l.add(&item{Kind: &inabav1.ThreadLogItem_Restarted_{Restarted: &inabav1.ThreadLogItem_Restarted{At: at}}})
-		} else {
+		case m.StopTask != "":
+			l.add(&item{Kind: &inabav1.ThreadLogItem_Note_{Note: &inabav1.ThreadLogItem_Note{Kind: inabav1.ThreadLogItem_Note_KIND_STOP_ASKED, To: m.StopTask}}})
+		default:
 			l.add(&item{Kind: &inabav1.ThreadLogItem_User_{User: &inabav1.ThreadLogItem_User{Text: m.Text, At: at, Seq: e.Seq, Attachments: m.Attachments, From: m.From}}})
 		}
 	case *inabav1.Event_Rewound:

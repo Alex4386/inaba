@@ -102,6 +102,8 @@ type session struct {
 	watchingTranscript bool
 	// What each tool call is for, as its input described it, for a task it starts.
 	described map[string]string
+	// The id Claude Code gave the background task each tool call started, a workflow's included, to stop it by.
+	tasks map[string]string
 	// The summaries of compactions in progress, as their chunks came, by id.
 	summaries map[sdk.CompactionId]string
 
@@ -221,7 +223,7 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 		bring := cfg.Replay || cfg.CatchUp
 		s.replaying, s.importing, s.replay = !bring, bring, nil
 		s.mu.Unlock()
-		loaded, err := s.conn.LoadSession(ctx, sdk.LoadSessionRequest{SessionId: sdk.SessionId(cfg.NativeSessionID), Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
+		loaded, err := s.conn.LoadSession(ctx, sdk.LoadSessionRequest{Meta: sessionMeta(), SessionId: sdk.SessionId(cfg.NativeSessionID), Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
 		s.mu.Lock()
 		replay := s.replay
 		s.replaying, s.importing, s.replay = false, false, nil
@@ -243,7 +245,7 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 		}
 		// The agent no longer has the session; continue in a new one.
 	}
-	created, err := s.conn.NewSession(ctx, sdk.NewSessionRequest{Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
+	created, err := s.conn.NewSession(ctx, sdk.NewSessionRequest{Meta: sessionMeta(), Cwd: cfg.Cwd, McpServers: servers, SystemPrompt: instructions})
 	if err != nil {
 		return fmt.Errorf("acp: session/new: %w", err)
 	}
@@ -253,6 +255,14 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 	s.mu.Unlock()
 	s.setup(created.ConfigOptions, created.Modes)
 	return nil
+}
+
+// sessionMeta asks Claude Code to spare its background subagents when a turn is stopped, as it does its
+// commands: stopping the turn then stops only the turn, and stopping the background work too ends the agent's
+// process (the host's Interrupt with background). Its workflows still end with the turn, as the adapter stops
+// them for a client that cannot stop one itself. Other agents ignore what is not theirs in _meta.
+func sessionMeta() sdk.Meta {
+	return sdk.Meta{"claudeCode": json.RawMessage(`{"options":{"perTaskStopAffordance":true}}`)}
 }
 
 // systemPrompt is what an agent is told on top of its own instructions: the language it talks to
@@ -553,6 +563,14 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 			Input: toolInput(input), Output: out, Images: images,
 		}}})
 		if meta, ok := t.Meta.Value(); ok {
+			if task, _ := claudeTask(meta); task != "" {
+				s.mu.Lock()
+				if s.tasks == nil {
+					s.tasks = map[string]string{}
+				}
+				s.tasks[string(t.ToolCallId)] = task
+				s.mu.Unlock()
+			}
 			if backgroundTask(meta) != "" {
 				id := string(t.ToolCallId)
 				s.mu.Lock()

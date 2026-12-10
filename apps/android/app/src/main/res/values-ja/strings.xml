@@ -284,6 +284,30 @@
     <string name="note_turn_ended">ターン終了：%1$s</string>
     <string name="note_to_terminal">ターミナルに移動しました。そこでのやりとりはチャットに戻るときにここへ取り込まれます。</string>
     <string name="note_from_terminal">ターミナルから戻りました。</string>
+    <string name="note_stop_asked">エージェントに停止を依頼: %1$s</string>
+    <string name="stop_turn_only">このターンのみ停止</string>
+    <string name="stop_workflows_end">ワークフローはターンとともに終了します</string>
+    <string name="stop_all">ターンとバックグラウンド処理を停止</string>
+    <string name="stop_all_background">バックグラウンド処理をすべて停止</string>
+    <string name="stop_all_help">エージェントを再起動します。会話は保持されます。</string>
+    <string name="stop_background">バックグラウンド処理を停止</string>
+    <string name="stop_question">バックグラウンド処理も停止しますか？</string>
+    <string name="bg_stop_task">タスクを停止</string>
+    <string name="bg_stop_asked">停止を依頼済み</string>
+    <string name="bg_go_to">エージェントの位置へ移動</string>
+    <string name="bg_open_transcript">会話を開く</string>
+    <string name="bg_more">その他</string>
+    <string name="bg_asked">エージェントに停止を依頼しました。現在のターンの後に停止します。</string>
+    <string name="bg_keep_running">実行を続ける</string>
+    <string name="bg_kind_command">バックグラウンドコマンド</string>
+    <string name="bg_kind_subagent">サブエージェント</string>
+    <string name="bg_kind_workflow_agent">ワークフローエージェント</string>
+    <plurals name="stop_keeps_running">
+        <item quantity="other">バックグラウンドタスク%d件は実行を続けます</item>
+    </plurals>
+    <plurals name="bg_stop_workflow">
+        <item quantity="other">ワークフローを停止（エージェント%d件）</item>
+    </plurals>
     <string name="compacting">会話を圧縮しています…</string>
     <string name="compacted">会話を圧縮しました</string>
     <string name="compact_failed">会話を圧縮できませんでした</string>
@@ -577,9 +601,6 @@
     <string name="in_progress">進行中</string>
     <string name="shows_less">表示を減らします</string>
     <string name="shows_all">すべて表示します</string>
-    <plurals name="agents_running_count">
-        <item quantity="other">%d個のエージェントが実行中</item>
-    </plurals>
     <string name="recent">最近</string>
     <string name="empty_folder">空のフォルダ</string>
     <string name="cant_open_the_folder">フォルダを開けません</string>

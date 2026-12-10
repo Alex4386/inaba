@@ -128,7 +128,26 @@ final class Conversation {
         (s.lastSeq, s.activitySeq, s.activity) = (0, 0, "")
         s.clearUpdatedAt()
         s.clearUsage()
+        // A workflow agent's step changes its activity; TaskActivity reads it from thread instead.
+        for i in s.backgroundTasks.indices { s.backgroundTasks[i].activity = "" }
         return s
+    }
+
+    /// The thread's background work, or, from a host older than Thread.backgroundTasks that only counts its workflow
+    /// agents, those running in the log, which such a host cannot stop one by one (stop unspecified).
+    var backgroundTasks: [Inaba_V1_BackgroundTask] {
+        if !steady.backgroundTasks.isEmpty || steady.backgroundAgents == 0 { return steady.backgroundTasks }
+        var out: [Inaba_V1_BackgroundTask] = []
+        for case .tool(let t) in log.items {
+            for a in t.agents where !a.done && !a.stopped {
+                out.append(.with {
+                    ($0.toolCallID, $0.agentID, $0.what, $0.activity) = (t.id, a.id, a.label, a.activity)
+                    $0.kind = a.command ? .command : .workflowAgent
+                    if a.hasStartedAt { $0.startedAt = a.startedAt }
+                })
+            }
+        }
+        return out
     }
 
     var service: Inaba_V1_ThreadServiceClient { inaba.host(host.id).threads }
@@ -476,10 +495,52 @@ final class Conversation {
         await run { _ = try await self.service.respond(request: req).value() }
     }
 
-    func interrupt(force: Bool) async -> Bool {
+    /// Asks the agent to stop, or ends its process; with background, its background work too (Thread.backgroundTasks).
+    func interrupt(force: Bool, background: Bool = false) async -> Bool {
         var req = Inaba_V1_InterruptRequest()
-        (req.threadID, req.force) = (id, force)
+        (req.threadID, req.force, req.background) = (id, force, background)
         return await run { _ = try await self.service.interrupt(request: req).value() }
+    }
+
+    /// Stops one piece of background work as the host says it stops: alone, through the agent, or only with all of it.
+    func stopBackground(_ task: Inaba_V1_BackgroundTask) async -> Bool {
+        if task.stop == .allOnly { return await interrupt(force: false, background: true) }
+        var req = Inaba_V1_StopBackgroundRequest()
+        (req.threadID, req.toolCallID) = (id, task.toolCallID)
+        return await run { _ = try await self.service.stopBackground(request: req).value() }
+    }
+
+    // MARK: Go to Agent
+
+    /// The block Go to brought into view, to scroll to and open, and the tool call in it, marked for a moment.
+    private(set) var goTarget: String?
+    private(set) var flashCall: String?
+
+    /// Brings a tool call into view, reading older turns in, back to seq (the event that first carried it), while it
+    /// is not read in yet.
+    func goTo(callID: String, seq: UInt64) async {
+        var key = blockKey(callID)
+        while key == nil, seq < log.firstSeq, moreAbove, olderError == nil, findQuery.isEmpty {
+            let from = log.firstSeq
+            await loadOlder()
+            if log.firstSeq == from { break }
+            key = blockKey(callID)
+        }
+        guard let key else { return }
+        (goTarget, flashCall) = (key, callID)
+        try? await Task.sleep(for: .seconds(1.5))
+        if flashCall == callID { flashCall = nil }
+        if goTarget == key { goTarget = nil }
+    }
+
+    private func blockKey(_ callID: String) -> String? {
+        blocks.first { b in
+            let items: [ThreadLog.Item] = switch b.block {
+            case .item(let it): [it]
+            case .work(_, let work): work
+            }
+            return items.contains { if case .tool(let t) = $0 { t.id == callID } else { false } }
+        }?.key
     }
 
     func setOption(_ optionID: String, _ value: String) async {

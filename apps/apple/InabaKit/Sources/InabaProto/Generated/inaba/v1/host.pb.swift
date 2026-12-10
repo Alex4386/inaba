@@ -394,11 +394,159 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
     set {_uniqueStorage()._backgroundAgentsTotal = newValue}
   }
 
+  /// Each piece of background work its agent has running, oldest first: what waiting_for and
+  /// background_agents count, one by one, with what stops it. Empty once none runs.
+  public var backgroundTasks: [Inaba_V1_BackgroundTask] {
+    get {return _storage._backgroundTasks}
+    set {_uniqueStorage()._backgroundTasks = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
+/// one agent of a workflow. The host says what it is and how it can be stopped; clients show it.
+public struct Inaba_V1_BackgroundTask: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The tool call that started it: what StopBackground takes, and where it is in the conversation.
+  public var toolCallID: String = String()
+
+  /// For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+  public var agentID: String = String()
+
+  public var kind: Inaba_V1_BackgroundTask.Kind = .unspecified
+
+  /// What it is for, or a workflow agent's label.
+  public var what: String = String()
+
+  /// What it is doing now, where that is known.
+  public var activity: String = String()
+
+  public var startedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _startedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_startedAt = newValue}
+  }
+  /// Returns true if `startedAt` has been explicitly set.
+  public var hasStartedAt: Bool {return self._startedAt != nil}
+  /// Clears the value of `startedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearStartedAt() {self._startedAt = nil}
+
+  /// The seq of the event that first carried its tool call, for a client to read back that far to show it.
+  public var callSeq: UInt64 = 0
+
+  public var stop: Inaba_V1_BackgroundTask.Stop = .unspecified
+
+  /// Stopping only the turn (Interrupt without background) ends it too, as the agent stops its
+  /// workflows with the turn.
+  public var endsWithTurn: Bool = false
+
+  /// A stop of it (StopBackground) is asked and not yet done; asking again does nothing until the turn
+  /// that asks it is over.
+  public var stopAsked: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public enum Kind: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+    case unspecified // = 0
+    case command // = 1
+    case subagent // = 2
+    case workflowAgent // = 3
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .unspecified
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .unspecified
+      case 1: self = .command
+      case 2: self = .subagent
+      case 3: self = .workflowAgent
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .unspecified: return 0
+      case .command: return 1
+      case .subagent: return 2
+      case .workflowAgent: return 3
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [Inaba_V1_BackgroundTask.Kind] = [
+      .unspecified,
+      .command,
+      .subagent,
+      .workflowAgent,
+    ]
+
+  }
+
+  /// How it can be stopped on its own (StopBackground), as the thread's agent allows.
+  public enum Stop: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+    case unspecified // = 0
+
+    /// StopBackground stops it alone.
+    case alone // = 1
+
+    /// StopBackground stops the whole workflow it is part of, every agent of it.
+    case workflow // = 2
+
+    /// Nothing stops it alone: only stopping all background work (Interrupt with background) does.
+    case allOnly // = 3
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .unspecified
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .unspecified
+      case 1: self = .alone
+      case 2: self = .workflow
+      case 3: self = .allOnly
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .unspecified: return 0
+      case .alone: return 1
+      case .workflow: return 2
+      case .allOnly: return 3
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [Inaba_V1_BackgroundTask.Stop] = [
+      .unspecified,
+      .alone,
+      .workflow,
+      .allOnly,
+    ]
+
+  }
+
+  public init() {}
+
+  fileprivate var _startedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 /// A slash command the agent offers, run by sending "/name" and its input as a message.
@@ -607,6 +755,9 @@ public struct Inaba_V1_QueuedMessage: Sendable {
   /// Clears the value of `from`. Subsequent reads from it will return its default value.
   public mutating func clearFrom() {self._from = nil}
 
+  /// As UserMessage.stop_task.
+  public var stopTask: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -713,209 +864,218 @@ public struct Inaba_V1_NewThreadDefaults: Sendable {
   public init() {}
 }
 
-public struct Inaba_V1_Event: Sendable {
+public struct Inaba_V1_Event: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   /// Per-thread, starts at 1, no gaps.
-  public var seq: UInt64 = 0
+  public var seq: UInt64 {
+    get {return _storage._seq}
+    set {_uniqueStorage()._seq = newValue}
+  }
 
-  public var threadID: String = String()
+  public var threadID: String {
+    get {return _storage._threadID}
+    set {_uniqueStorage()._threadID = newValue}
+  }
 
   public var time: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {return _time ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_time = newValue}
+    get {return _storage._time ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._time = newValue}
   }
   /// Returns true if `time` has been explicitly set.
-  public var hasTime: Bool {return self._time != nil}
+  public var hasTime: Bool {return _storage._time != nil}
   /// Clears the value of `time`. Subsequent reads from it will return its default value.
-  public mutating func clearTime() {self._time = nil}
+  public mutating func clearTime() {_uniqueStorage()._time = nil}
 
-  public var payload: Inaba_V1_Event.OneOf_Payload? = nil
+  public var payload: OneOf_Payload? {
+    get {return _storage._payload}
+    set {_uniqueStorage()._payload = newValue}
+  }
 
   public var userMessage: Inaba_V1_UserMessage {
     get {
-      if case .userMessage(let v)? = payload {return v}
+      if case .userMessage(let v)? = _storage._payload {return v}
       return Inaba_V1_UserMessage()
     }
-    set {payload = .userMessage(newValue)}
+    set {_uniqueStorage()._payload = .userMessage(newValue)}
   }
 
   public var textDelta: Inaba_V1_TextDelta {
     get {
-      if case .textDelta(let v)? = payload {return v}
+      if case .textDelta(let v)? = _storage._payload {return v}
       return Inaba_V1_TextDelta()
     }
-    set {payload = .textDelta(newValue)}
+    set {_uniqueStorage()._payload = .textDelta(newValue)}
   }
 
   public var toolCall: Inaba_V1_ToolCall {
     get {
-      if case .toolCall(let v)? = payload {return v}
+      if case .toolCall(let v)? = _storage._payload {return v}
       return Inaba_V1_ToolCall()
     }
-    set {payload = .toolCall(newValue)}
+    set {_uniqueStorage()._payload = .toolCall(newValue)}
   }
 
   public var permissionRequest: Inaba_V1_PermissionRequest {
     get {
-      if case .permissionRequest(let v)? = payload {return v}
+      if case .permissionRequest(let v)? = _storage._payload {return v}
       return Inaba_V1_PermissionRequest()
     }
-    set {payload = .permissionRequest(newValue)}
+    set {_uniqueStorage()._payload = .permissionRequest(newValue)}
   }
 
   public var permissionResolved: Inaba_V1_PermissionResolved {
     get {
-      if case .permissionResolved(let v)? = payload {return v}
+      if case .permissionResolved(let v)? = _storage._payload {return v}
       return Inaba_V1_PermissionResolved()
     }
-    set {payload = .permissionResolved(newValue)}
+    set {_uniqueStorage()._payload = .permissionResolved(newValue)}
   }
 
   public var turnStarted: Inaba_V1_TurnStarted {
     get {
-      if case .turnStarted(let v)? = payload {return v}
+      if case .turnStarted(let v)? = _storage._payload {return v}
       return Inaba_V1_TurnStarted()
     }
-    set {payload = .turnStarted(newValue)}
+    set {_uniqueStorage()._payload = .turnStarted(newValue)}
   }
 
   public var turnEnded: Inaba_V1_TurnEnded {
     get {
-      if case .turnEnded(let v)? = payload {return v}
+      if case .turnEnded(let v)? = _storage._payload {return v}
       return Inaba_V1_TurnEnded()
     }
-    set {payload = .turnEnded(newValue)}
+    set {_uniqueStorage()._payload = .turnEnded(newValue)}
   }
 
   public var modeChanged: Inaba_V1_ModeChanged {
     get {
-      if case .modeChanged(let v)? = payload {return v}
+      if case .modeChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_ModeChanged()
     }
-    set {payload = .modeChanged(newValue)}
+    set {_uniqueStorage()._payload = .modeChanged(newValue)}
   }
 
   public var raw: Inaba_V1_RawEvent {
     get {
-      if case .raw(let v)? = payload {return v}
+      if case .raw(let v)? = _storage._payload {return v}
       return Inaba_V1_RawEvent()
     }
-    set {payload = .raw(newValue)}
+    set {_uniqueStorage()._payload = .raw(newValue)}
   }
 
   public var optionsChanged: Inaba_V1_OptionsChanged {
     get {
-      if case .optionsChanged(let v)? = payload {return v}
+      if case .optionsChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_OptionsChanged()
     }
-    set {payload = .optionsChanged(newValue)}
+    set {_uniqueStorage()._payload = .optionsChanged(newValue)}
   }
 
   public var turnChanges: Inaba_V1_TurnChanges {
     get {
-      if case .turnChanges(let v)? = payload {return v}
+      if case .turnChanges(let v)? = _storage._payload {return v}
       return Inaba_V1_TurnChanges()
     }
-    set {payload = .turnChanges(newValue)}
+    set {_uniqueStorage()._payload = .turnChanges(newValue)}
   }
 
   public var commandsChanged: Inaba_V1_CommandsChanged {
     get {
-      if case .commandsChanged(let v)? = payload {return v}
+      if case .commandsChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_CommandsChanged()
     }
-    set {payload = .commandsChanged(newValue)}
+    set {_uniqueStorage()._payload = .commandsChanged(newValue)}
   }
 
   public var usageChanged: Inaba_V1_UsageChanged {
     get {
-      if case .usageChanged(let v)? = payload {return v}
+      if case .usageChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_UsageChanged()
     }
-    set {payload = .usageChanged(newValue)}
+    set {_uniqueStorage()._payload = .usageChanged(newValue)}
   }
 
   public var rewound: Inaba_V1_Rewound {
     get {
-      if case .rewound(let v)? = payload {return v}
+      if case .rewound(let v)? = _storage._payload {return v}
       return Inaba_V1_Rewound()
     }
-    set {payload = .rewound(newValue)}
+    set {_uniqueStorage()._payload = .rewound(newValue)}
   }
 
   public var plan: Inaba_V1_Plan {
     get {
-      if case .plan(let v)? = payload {return v}
+      if case .plan(let v)? = _storage._payload {return v}
       return Inaba_V1_Plan()
     }
-    set {payload = .plan(newValue)}
+    set {_uniqueStorage()._payload = .plan(newValue)}
   }
 
   public var layoutChanged: Inaba_V1_LayoutChanged {
     get {
-      if case .layoutChanged(let v)? = payload {return v}
+      if case .layoutChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_LayoutChanged()
     }
-    set {payload = .layoutChanged(newValue)}
+    set {_uniqueStorage()._payload = .layoutChanged(newValue)}
   }
 
   public var threadTitle: Inaba_V1_ThreadTitle {
     get {
-      if case .threadTitle(let v)? = payload {return v}
+      if case .threadTitle(let v)? = _storage._payload {return v}
       return Inaba_V1_ThreadTitle()
     }
-    set {payload = .threadTitle(newValue)}
+    set {_uniqueStorage()._payload = .threadTitle(newValue)}
   }
 
   public var providerChanged: Inaba_V1_ProviderChanged {
     get {
-      if case .providerChanged(let v)? = payload {return v}
+      if case .providerChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_ProviderChanged()
     }
-    set {payload = .providerChanged(newValue)}
+    set {_uniqueStorage()._payload = .providerChanged(newValue)}
   }
 
   public var formRequest: Inaba_V1_FormRequest {
     get {
-      if case .formRequest(let v)? = payload {return v}
+      if case .formRequest(let v)? = _storage._payload {return v}
       return Inaba_V1_FormRequest()
     }
-    set {payload = .formRequest(newValue)}
+    set {_uniqueStorage()._payload = .formRequest(newValue)}
   }
 
   public var notice: Inaba_V1_Notice {
     get {
-      if case .notice(let v)? = payload {return v}
+      if case .notice(let v)? = _storage._payload {return v}
       return Inaba_V1_Notice()
     }
-    set {payload = .notice(newValue)}
+    set {_uniqueStorage()._payload = .notice(newValue)}
   }
 
   public var promptSuggestions: Inaba_V1_PromptSuggestions {
     get {
-      if case .promptSuggestions(let v)? = payload {return v}
+      if case .promptSuggestions(let v)? = _storage._payload {return v}
       return Inaba_V1_PromptSuggestions()
     }
-    set {payload = .promptSuggestions(newValue)}
+    set {_uniqueStorage()._payload = .promptSuggestions(newValue)}
   }
 
   public var compaction: Inaba_V1_Compaction {
     get {
-      if case .compaction(let v)? = payload {return v}
+      if case .compaction(let v)? = _storage._payload {return v}
       return Inaba_V1_Compaction()
     }
-    set {payload = .compaction(newValue)}
+    set {_uniqueStorage()._payload = .compaction(newValue)}
   }
 
   public var queueChanged: Inaba_V1_QueueChanged {
     get {
-      if case .queueChanged(let v)? = payload {return v}
+      if case .queueChanged(let v)? = _storage._payload {return v}
       return Inaba_V1_QueueChanged()
     }
-    set {payload = .queueChanged(newValue)}
+    set {_uniqueStorage()._payload = .queueChanged(newValue)}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -949,7 +1109,7 @@ public struct Inaba_V1_Event: Sendable {
 
   public init() {}
 
-  fileprivate var _time: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 /// Messages were added to the thread's queue, taken out, edited, moved, or it was paused or let go again,
@@ -1078,6 +1238,10 @@ public struct Inaba_V1_UserMessage: Sendable {
   public var hasFrom: Bool {return self._from != nil}
   /// Clears the value of `from`. Subsequent reads from it will return its default value.
   public mutating func clearFrom() {self._from = nil}
+
+  /// Written by inaba, not a person: it asks the agent to stop the background task this says is for
+  /// (StopBackground), by the agent's own tool, as nothing else stops one alone.
+  public var stopTask: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2416,6 +2580,10 @@ public struct Inaba_V1_InterruptRequest: Sendable {
   /// The thread keeps its conversation and starts the agent again at the next turn.
   public var force: Bool = false
 
+  /// Stop the background work too (Thread.background_tasks): end the agent's process, as force does,
+  /// which nothing short of stops it all.
+  public var background: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2425,6 +2593,34 @@ public struct Inaba_V1_InterruptResponse: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_StopBackgroundRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
+  public var toolCallID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_StopBackgroundResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The agent was asked to stop it (UserMessage.stop_task): it does once it gets to that message,
+  /// after the turn running now, rather than at once.
+  public var asked: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3057,6 +3253,10 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
       case turnEnded // = 4
       case toTerminal // = 5
       case fromTerminal // = 6
+
+      /// inaba asked the agent to stop a background task (UserMessage.stop_task), to says which: the
+      /// agent stops it with a turn of its own.
+      case stopAsked // = 7
       case UNRECOGNIZED(Int)
 
       public init() {
@@ -3072,6 +3272,7 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
         case 4: self = .turnEnded
         case 5: self = .toTerminal
         case 6: self = .fromTerminal
+        case 7: self = .stopAsked
         default: self = .UNRECOGNIZED(rawValue)
         }
       }
@@ -3085,6 +3286,7 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
         case .turnEnded: return 4
         case .toTerminal: return 5
         case .fromTerminal: return 6
+        case .stopAsked: return 7
         case .UNRECOGNIZED(let i): return i
         }
       }
@@ -3098,6 +3300,7 @@ public struct Inaba_V1_ThreadLogItem: Sendable {
         .turnEnded,
         .toTerminal,
         .fromTerminal,
+        .stopAsked,
       ]
 
     }
@@ -5317,7 +5520,7 @@ extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Thread"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{c}\u{14}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{c}\u{14}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -5350,6 +5553,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     var _resumeCommand: [String] = []
     var _waitingFor: [String] = []
     var _backgroundAgentsTotal: UInt32 = 0
+    var _backgroundTasks: [Inaba_V1_BackgroundTask] = []
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -5390,6 +5594,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       _resumeCommand = source._resumeCommand
       _waitingFor = source._waitingFor
       _backgroundAgentsTotal = source._backgroundAgentsTotal
+      _backgroundTasks = source._backgroundTasks
     }
   }
 
@@ -5438,6 +5643,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         case 29: try { try decoder.decodeRepeatedStringField(value: &_storage._resumeCommand) }()
         case 30: try { try decoder.decodeRepeatedStringField(value: &_storage._waitingFor) }()
         case 31: try { try decoder.decodeSingularUInt32Field(value: &_storage._backgroundAgentsTotal) }()
+        case 32: try { try decoder.decodeRepeatedMessageField(value: &_storage._backgroundTasks) }()
         default: break
         }
       }
@@ -5540,6 +5746,9 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       if _storage._backgroundAgentsTotal != 0 {
         try visitor.visitSingularUInt32Field(value: _storage._backgroundAgentsTotal, fieldNumber: 31)
       }
+      if !_storage._backgroundTasks.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._backgroundTasks, fieldNumber: 32)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -5579,6 +5788,7 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         if _storage._resumeCommand != rhs_storage._resumeCommand {return false}
         if _storage._waitingFor != rhs_storage._waitingFor {return false}
         if _storage._backgroundAgentsTotal != rhs_storage._backgroundAgentsTotal {return false}
+        if _storage._backgroundTasks != rhs_storage._backgroundTasks {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -5586,6 +5796,93 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
+}
+
+extension Inaba_V1_BackgroundTask: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".BackgroundTask"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tool_call_id\0\u{3}agent_id\0\u{1}kind\0\u{1}what\0\u{1}activity\0\u{3}started_at\0\u{3}call_seq\0\u{1}stop\0\u{3}ends_with_turn\0\u{3}stop_asked\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.toolCallID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.agentID) }()
+      case 3: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.what) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.activity) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._startedAt) }()
+      case 7: try { try decoder.decodeSingularUInt64Field(value: &self.callSeq) }()
+      case 8: try { try decoder.decodeSingularEnumField(value: &self.stop) }()
+      case 9: try { try decoder.decodeSingularBoolField(value: &self.endsWithTurn) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.stopAsked) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.toolCallID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolCallID, fieldNumber: 1)
+    }
+    if !self.agentID.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentID, fieldNumber: 2)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 3)
+    }
+    if !self.what.isEmpty {
+      try visitor.visitSingularStringField(value: self.what, fieldNumber: 4)
+    }
+    if !self.activity.isEmpty {
+      try visitor.visitSingularStringField(value: self.activity, fieldNumber: 5)
+    }
+    try { if let v = self._startedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    if self.callSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.callSeq, fieldNumber: 7)
+    }
+    if self.stop != .unspecified {
+      try visitor.visitSingularEnumField(value: self.stop, fieldNumber: 8)
+    }
+    if self.endsWithTurn != false {
+      try visitor.visitSingularBoolField(value: self.endsWithTurn, fieldNumber: 9)
+    }
+    if self.stopAsked != false {
+      try visitor.visitSingularBoolField(value: self.stopAsked, fieldNumber: 10)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_BackgroundTask, rhs: Inaba_V1_BackgroundTask) -> Bool {
+    if lhs.toolCallID != rhs.toolCallID {return false}
+    if lhs.agentID != rhs.agentID {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.what != rhs.what {return false}
+    if lhs.activity != rhs.activity {return false}
+    if lhs._startedAt != rhs._startedAt {return false}
+    if lhs.callSeq != rhs.callSeq {return false}
+    if lhs.stop != rhs.stop {return false}
+    if lhs.endsWithTurn != rhs.endsWithTurn {return false}
+    if lhs.stopAsked != rhs.stopAsked {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_BackgroundTask.Kind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNSPECIFIED\0\u{1}KIND_COMMAND\0\u{1}KIND_SUBAGENT\0\u{1}KIND_WORKFLOW_AGENT\0")
+}
+
+extension Inaba_V1_BackgroundTask.Stop: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0STOP_UNSPECIFIED\0\u{1}STOP_ALONE\0\u{1}STOP_WORKFLOW\0\u{1}STOP_ALL_ONLY\0")
 }
 
 extension Inaba_V1_Command: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -5938,7 +6235,7 @@ extension Inaba_V1_SessionOption.Choice: SwiftProtobuf.Message, SwiftProtobuf._M
 
 extension Inaba_V1_QueuedMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".QueuedMessage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}text\0\u{1}attachments\0\u{1}resume\0\u{1}from\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}text\0\u{1}attachments\0\u{1}resume\0\u{1}from\0\u{3}stop_task\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5951,6 +6248,7 @@ extension Inaba_V1_QueuedMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageI
       case 3: try { try decoder.decodeRepeatedMessageField(value: &self.attachments) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.resume) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._from) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.stopTask) }()
       default: break
       }
     }
@@ -5976,6 +6274,9 @@ extension Inaba_V1_QueuedMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     try { if let v = self._from {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    if !self.stopTask.isEmpty {
+      try visitor.visitSingularStringField(value: self.stopTask, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5985,6 +6286,7 @@ extension Inaba_V1_QueuedMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     if lhs.attachments != rhs.attachments {return false}
     if lhs.resume != rhs.resume {return false}
     if lhs._from != rhs._from {return false}
+    if lhs.stopTask != rhs.stopTask {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -6143,436 +6445,478 @@ extension Inaba_V1_Event: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
   public static let protoMessageName: String = _protobuf_package + ".Event"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}thread_id\0\u{1}time\0\u{4}\u{7}user_message\0\u{3}text_delta\0\u{3}tool_call\0\u{3}permission_request\0\u{3}permission_resolved\0\u{3}turn_started\0\u{3}turn_ended\0\u{3}mode_changed\0\u{1}raw\0\u{3}options_changed\0\u{3}turn_changes\0\u{3}commands_changed\0\u{3}usage_changed\0\u{1}rewound\0\u{1}plan\0\u{3}layout_changed\0\u{3}thread_title\0\u{3}provider_changed\0\u{3}form_request\0\u{1}notice\0\u{3}prompt_suggestions\0\u{1}compaction\0\u{3}queue_changed\0")
 
+  fileprivate class _StorageClass {
+    var _seq: UInt64 = 0
+    var _threadID: String = String()
+    var _time: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _payload: Inaba_V1_Event.OneOf_Payload?
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _seq = source._seq
+      _threadID = source._threadID
+      _time = source._time
+      _payload = source._payload
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._time) }()
-      case 10: try {
-        var v: Inaba_V1_UserMessage?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .userMessage(let m) = current {v = m}
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularUInt64Field(value: &_storage._seq) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._threadID) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._time) }()
+        case 10: try {
+          var v: Inaba_V1_UserMessage?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .userMessage(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .userMessage(v)
+          }
+        }()
+        case 11: try {
+          var v: Inaba_V1_TextDelta?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .textDelta(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .textDelta(v)
+          }
+        }()
+        case 12: try {
+          var v: Inaba_V1_ToolCall?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .toolCall(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .toolCall(v)
+          }
+        }()
+        case 13: try {
+          var v: Inaba_V1_PermissionRequest?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .permissionRequest(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .permissionRequest(v)
+          }
+        }()
+        case 14: try {
+          var v: Inaba_V1_PermissionResolved?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .permissionResolved(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .permissionResolved(v)
+          }
+        }()
+        case 15: try {
+          var v: Inaba_V1_TurnStarted?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .turnStarted(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .turnStarted(v)
+          }
+        }()
+        case 16: try {
+          var v: Inaba_V1_TurnEnded?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .turnEnded(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .turnEnded(v)
+          }
+        }()
+        case 17: try {
+          var v: Inaba_V1_ModeChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .modeChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .modeChanged(v)
+          }
+        }()
+        case 18: try {
+          var v: Inaba_V1_RawEvent?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .raw(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .raw(v)
+          }
+        }()
+        case 19: try {
+          var v: Inaba_V1_OptionsChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .optionsChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .optionsChanged(v)
+          }
+        }()
+        case 20: try {
+          var v: Inaba_V1_TurnChanges?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .turnChanges(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .turnChanges(v)
+          }
+        }()
+        case 21: try {
+          var v: Inaba_V1_CommandsChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .commandsChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .commandsChanged(v)
+          }
+        }()
+        case 22: try {
+          var v: Inaba_V1_UsageChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .usageChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .usageChanged(v)
+          }
+        }()
+        case 23: try {
+          var v: Inaba_V1_Rewound?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .rewound(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .rewound(v)
+          }
+        }()
+        case 24: try {
+          var v: Inaba_V1_Plan?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .plan(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .plan(v)
+          }
+        }()
+        case 25: try {
+          var v: Inaba_V1_LayoutChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .layoutChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .layoutChanged(v)
+          }
+        }()
+        case 26: try {
+          var v: Inaba_V1_ThreadTitle?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .threadTitle(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .threadTitle(v)
+          }
+        }()
+        case 27: try {
+          var v: Inaba_V1_ProviderChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .providerChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .providerChanged(v)
+          }
+        }()
+        case 28: try {
+          var v: Inaba_V1_FormRequest?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .formRequest(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .formRequest(v)
+          }
+        }()
+        case 29: try {
+          var v: Inaba_V1_Notice?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .notice(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .notice(v)
+          }
+        }()
+        case 30: try {
+          var v: Inaba_V1_PromptSuggestions?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .promptSuggestions(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .promptSuggestions(v)
+          }
+        }()
+        case 31: try {
+          var v: Inaba_V1_Compaction?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .compaction(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .compaction(v)
+          }
+        }()
+        case 32: try {
+          var v: Inaba_V1_QueueChanged?
+          var hadOneofValue = false
+          if let current = _storage._payload {
+            hadOneofValue = true
+            if case .queueChanged(let m) = current {v = m}
+          }
+          try decoder.decodeSingularMessageField(value: &v)
+          if let v = v {
+            if hadOneofValue {try decoder.handleConflictingOneOf()}
+            _storage._payload = .queueChanged(v)
+          }
+        }()
+        default: break
         }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .userMessage(v)
-        }
-      }()
-      case 11: try {
-        var v: Inaba_V1_TextDelta?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .textDelta(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .textDelta(v)
-        }
-      }()
-      case 12: try {
-        var v: Inaba_V1_ToolCall?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .toolCall(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .toolCall(v)
-        }
-      }()
-      case 13: try {
-        var v: Inaba_V1_PermissionRequest?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .permissionRequest(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .permissionRequest(v)
-        }
-      }()
-      case 14: try {
-        var v: Inaba_V1_PermissionResolved?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .permissionResolved(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .permissionResolved(v)
-        }
-      }()
-      case 15: try {
-        var v: Inaba_V1_TurnStarted?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .turnStarted(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .turnStarted(v)
-        }
-      }()
-      case 16: try {
-        var v: Inaba_V1_TurnEnded?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .turnEnded(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .turnEnded(v)
-        }
-      }()
-      case 17: try {
-        var v: Inaba_V1_ModeChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .modeChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .modeChanged(v)
-        }
-      }()
-      case 18: try {
-        var v: Inaba_V1_RawEvent?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .raw(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .raw(v)
-        }
-      }()
-      case 19: try {
-        var v: Inaba_V1_OptionsChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .optionsChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .optionsChanged(v)
-        }
-      }()
-      case 20: try {
-        var v: Inaba_V1_TurnChanges?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .turnChanges(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .turnChanges(v)
-        }
-      }()
-      case 21: try {
-        var v: Inaba_V1_CommandsChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .commandsChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .commandsChanged(v)
-        }
-      }()
-      case 22: try {
-        var v: Inaba_V1_UsageChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .usageChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .usageChanged(v)
-        }
-      }()
-      case 23: try {
-        var v: Inaba_V1_Rewound?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .rewound(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .rewound(v)
-        }
-      }()
-      case 24: try {
-        var v: Inaba_V1_Plan?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .plan(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .plan(v)
-        }
-      }()
-      case 25: try {
-        var v: Inaba_V1_LayoutChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .layoutChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .layoutChanged(v)
-        }
-      }()
-      case 26: try {
-        var v: Inaba_V1_ThreadTitle?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .threadTitle(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .threadTitle(v)
-        }
-      }()
-      case 27: try {
-        var v: Inaba_V1_ProviderChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .providerChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .providerChanged(v)
-        }
-      }()
-      case 28: try {
-        var v: Inaba_V1_FormRequest?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .formRequest(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .formRequest(v)
-        }
-      }()
-      case 29: try {
-        var v: Inaba_V1_Notice?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .notice(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .notice(v)
-        }
-      }()
-      case 30: try {
-        var v: Inaba_V1_PromptSuggestions?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .promptSuggestions(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .promptSuggestions(v)
-        }
-      }()
-      case 31: try {
-        var v: Inaba_V1_Compaction?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .compaction(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .compaction(v)
-        }
-      }()
-      case 32: try {
-        var v: Inaba_V1_QueueChanged?
-        var hadOneofValue = false
-        if let current = self.payload {
-          hadOneofValue = true
-          if case .queueChanged(let m) = current {v = m}
-        }
-        try decoder.decodeSingularMessageField(value: &v)
-        if let v = v {
-          if hadOneofValue {try decoder.handleConflictingOneOf()}
-          self.payload = .queueChanged(v)
-        }
-      }()
-      default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if self.seq != 0 {
-      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 1)
-    }
-    if !self.threadID.isEmpty {
-      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
-    }
-    try { if let v = self._time {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
-    switch self.payload {
-    case .userMessage?: try {
-      guard case .userMessage(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
-    }()
-    case .textDelta?: try {
-      guard case .textDelta(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
-    }()
-    case .toolCall?: try {
-      guard case .toolCall(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
-    }()
-    case .permissionRequest?: try {
-      guard case .permissionRequest(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
-    }()
-    case .permissionResolved?: try {
-      guard case .permissionResolved(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
-    }()
-    case .turnStarted?: try {
-      guard case .turnStarted(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
-    }()
-    case .turnEnded?: try {
-      guard case .turnEnded(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
-    }()
-    case .modeChanged?: try {
-      guard case .modeChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
-    }()
-    case .raw?: try {
-      guard case .raw(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 18)
-    }()
-    case .optionsChanged?: try {
-      guard case .optionsChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
-    }()
-    case .turnChanges?: try {
-      guard case .turnChanges(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 20)
-    }()
-    case .commandsChanged?: try {
-      guard case .commandsChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 21)
-    }()
-    case .usageChanged?: try {
-      guard case .usageChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
-    }()
-    case .rewound?: try {
-      guard case .rewound(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
-    }()
-    case .plan?: try {
-      guard case .plan(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 24)
-    }()
-    case .layoutChanged?: try {
-      guard case .layoutChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 25)
-    }()
-    case .threadTitle?: try {
-      guard case .threadTitle(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 26)
-    }()
-    case .providerChanged?: try {
-      guard case .providerChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 27)
-    }()
-    case .formRequest?: try {
-      guard case .formRequest(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 28)
-    }()
-    case .notice?: try {
-      guard case .notice(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 29)
-    }()
-    case .promptSuggestions?: try {
-      guard case .promptSuggestions(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 30)
-    }()
-    case .compaction?: try {
-      guard case .compaction(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
-    }()
-    case .queueChanged?: try {
-      guard case .queueChanged(let v)? = self.payload else { preconditionFailure() }
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
-    }()
-    case nil: break
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if _storage._seq != 0 {
+        try visitor.visitSingularUInt64Field(value: _storage._seq, fieldNumber: 1)
+      }
+      if !_storage._threadID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._threadID, fieldNumber: 2)
+      }
+      try { if let v = _storage._time {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      switch _storage._payload {
+      case .userMessage?: try {
+        guard case .userMessage(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      }()
+      case .textDelta?: try {
+        guard case .textDelta(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      }()
+      case .toolCall?: try {
+        guard case .toolCall(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
+      }()
+      case .permissionRequest?: try {
+        guard case .permissionRequest(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 13)
+      }()
+      case .permissionResolved?: try {
+        guard case .permissionResolved(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 14)
+      }()
+      case .turnStarted?: try {
+        guard case .turnStarted(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 15)
+      }()
+      case .turnEnded?: try {
+        guard case .turnEnded(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 16)
+      }()
+      case .modeChanged?: try {
+        guard case .modeChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 17)
+      }()
+      case .raw?: try {
+        guard case .raw(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 18)
+      }()
+      case .optionsChanged?: try {
+        guard case .optionsChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 19)
+      }()
+      case .turnChanges?: try {
+        guard case .turnChanges(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 20)
+      }()
+      case .commandsChanged?: try {
+        guard case .commandsChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 21)
+      }()
+      case .usageChanged?: try {
+        guard case .usageChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 22)
+      }()
+      case .rewound?: try {
+        guard case .rewound(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 23)
+      }()
+      case .plan?: try {
+        guard case .plan(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 24)
+      }()
+      case .layoutChanged?: try {
+        guard case .layoutChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 25)
+      }()
+      case .threadTitle?: try {
+        guard case .threadTitle(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 26)
+      }()
+      case .providerChanged?: try {
+        guard case .providerChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 27)
+      }()
+      case .formRequest?: try {
+        guard case .formRequest(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 28)
+      }()
+      case .notice?: try {
+        guard case .notice(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 29)
+      }()
+      case .promptSuggestions?: try {
+        guard case .promptSuggestions(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 30)
+      }()
+      case .compaction?: try {
+        guard case .compaction(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 31)
+      }()
+      case .queueChanged?: try {
+        guard case .queueChanged(let v)? = _storage._payload else { preconditionFailure() }
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 32)
+      }()
+      case nil: break
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_Event, rhs: Inaba_V1_Event) -> Bool {
-    if lhs.seq != rhs.seq {return false}
-    if lhs.threadID != rhs.threadID {return false}
-    if lhs._time != rhs._time {return false}
-    if lhs.payload != rhs.payload {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._seq != rhs_storage._seq {return false}
+        if _storage._threadID != rhs_storage._threadID {return false}
+        if _storage._time != rhs_storage._time {return false}
+        if _storage._payload != rhs_storage._payload {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -6784,7 +7128,7 @@ extension Inaba_V1_OptionsChanged: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".UserMessage"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}attachments\0\u{1}resume\0\u{3}message_id\0\u{1}from\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}text\0\u{1}attachments\0\u{1}resume\0\u{3}message_id\0\u{1}from\0\u{3}stop_task\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6797,6 +7141,7 @@ extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 3: try { try decoder.decodeSingularBoolField(value: &self.resume) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._from) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.stopTask) }()
       default: break
       }
     }
@@ -6822,6 +7167,9 @@ extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     try { if let v = self._from {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    if !self.stopTask.isEmpty {
+      try visitor.visitSingularStringField(value: self.stopTask, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6831,6 +7179,7 @@ extension Inaba_V1_UserMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.messageID != rhs.messageID {return false}
     if lhs.resume != rhs.resume {return false}
     if lhs._from != rhs._from {return false}
+    if lhs.stopTask != rhs.stopTask {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -9222,7 +9571,7 @@ extension Inaba_V1_ResumeQueueRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_InterruptRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".InterruptRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}force\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{1}force\0\u{1}background\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -9232,6 +9581,7 @@ extension Inaba_V1_InterruptRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 2: try { try decoder.decodeSingularBoolField(value: &self.force) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.background) }()
       default: break
       }
     }
@@ -9244,12 +9594,16 @@ extension Inaba_V1_InterruptRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.force != false {
       try visitor.visitSingularBoolField(value: self.force, fieldNumber: 2)
     }
+    if self.background != false {
+      try visitor.visitSingularBoolField(value: self.background, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_InterruptRequest, rhs: Inaba_V1_InterruptRequest) -> Bool {
     if lhs.threadID != rhs.threadID {return false}
     if lhs.force != rhs.force {return false}
+    if lhs.background != rhs.background {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -9269,6 +9623,71 @@ extension Inaba_V1_InterruptResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
   }
 
   public static func ==(lhs: Inaba_V1_InterruptResponse, rhs: Inaba_V1_InterruptResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_StopBackgroundRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StopBackgroundRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{3}tool_call_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.toolCallID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    if !self.toolCallID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolCallID, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_StopBackgroundRequest, rhs: Inaba_V1_StopBackgroundRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.toolCallID != rhs.toolCallID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_StopBackgroundResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StopBackgroundResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}asked\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.asked) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.asked != false {
+      try visitor.visitSingularBoolField(value: self.asked, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_StopBackgroundResponse, rhs: Inaba_V1_StopBackgroundResponse) -> Bool {
+    if lhs.asked != rhs.asked {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -10370,7 +10789,7 @@ extension Inaba_V1_ThreadLogItem.Note: SwiftProtobuf.Message, SwiftProtobuf._Mes
 }
 
 extension Inaba_V1_ThreadLogItem.Note.Kind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNSPECIFIED\0\u{1}KIND_REWOUND\0\u{1}KIND_REWOUND_ELSEWHERE\0\u{1}KIND_PROVIDER_CHANGED\0\u{1}KIND_TURN_ENDED\0\u{1}KIND_TO_TERMINAL\0\u{1}KIND_FROM_TERMINAL\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNSPECIFIED\0\u{1}KIND_REWOUND\0\u{1}KIND_REWOUND_ELSEWHERE\0\u{1}KIND_PROVIDER_CHANGED\0\u{1}KIND_TURN_ENDED\0\u{1}KIND_TO_TERMINAL\0\u{1}KIND_FROM_TERMINAL\0\u{1}KIND_STOP_ASKED\0")
 }
 
 extension Inaba_V1_ThreadLogItem.PlanItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

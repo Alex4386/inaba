@@ -1,0 +1,69 @@
+// The thread's background work as the host lists it (Thread.backgroundTasks): what stopping it says, and
+// finding the tool call that started it in the conversation.
+import { create } from "@bufbuild/protobuf";
+import { type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
+import type { MessageKey, Translate } from "@/lib/i18n";
+
+/** What stopping only the turn leaves of the background work: what keeps running, and that workflows end with it. */
+export function stopTurnHelp(tasks: BackgroundTask[], t: Translate) {
+  const keep = tasks.filter((b) => !b.endsWithTurn).length;
+  return [keep > 0 && t("stop.keepsRunning", { count: String(keep) }), keep < tasks.length && t("stop.workflowsEnd")].filter(Boolean).join(" · ");
+}
+
+/**
+ * The thread's background work, or, from a host older than Thread.backgroundTasks that only counts its workflow
+ * agents, those running in the workflows read in, which such a host cannot stop one by one (Stop unspecified).
+ */
+export function backgroundTasks(thread: { backgroundTasks: BackgroundTask[]; backgroundAgents: number }, workflows: { toolCallId: string; agents: WorkflowAgent[] }[]) {
+  if (thread.backgroundTasks.length || !thread.backgroundAgents) return thread.backgroundTasks;
+  return workflows.flatMap((w) =>
+    w.agents
+      .filter((a) => !a.done && !a.stopped)
+      .map((a) =>
+        create(BackgroundTaskSchema, { toolCallId: w.toolCallId, agentId: a.id, kind: a.command ? BackgroundTask_Kind.COMMAND : BackgroundTask_Kind.WORKFLOW_AGENT, what: a.label, activity: a.activity, startedAt: a.startedAt }),
+      ),
+  );
+}
+
+/** How a task's Stop reads, as the host says it stops: alone, its whole workflow (all of its agents running), or only with all the rest. */
+export function stopChoice(task: BackgroundTask, tasks: BackgroundTask[]): { key: MessageKey; values?: Record<string, string>; all: boolean } {
+  switch (task.stop) {
+    case BackgroundTask_Stop.WORKFLOW:
+      return { key: "bg.stopWorkflow", values: { count: String(tasks.filter((b) => b.toolCallId === task.toolCallId).length) }, all: false };
+    case BackgroundTask_Stop.ALONE:
+      return { key: "bg.stopTask", all: false };
+  }
+  return { key: "stop.allBackground", all: true };
+}
+
+// How a row found by Go to is marked for a moment.
+const flash = ["ring-2", "ring-primary", "rounded-md", "bg-primary/10"];
+
+/**
+ * Brings the row of a tool call (data-call) into view, opening the work it is folded in, and marks it for a
+ * moment. One above what is read in is read in first, back to seq, the event that first carried it.
+ */
+export function revealCall(scroller: HTMLElement, callId: string, seq: bigint, loadOlder: (to: bigint) => Promise<void>) {
+  const selector = `[data-call="${CSS.escape(callId)}"]`;
+  const show = () => {
+    const row = scroller.querySelector<HTMLElement>(selector);
+    if (!row) return false;
+    const fold = row.closest("details");
+    if (fold) fold.open = true;
+    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    row.classList.add(...flash);
+    setTimeout(() => row.classList.remove(...flash), 1500);
+    return true;
+  };
+  if (show()) return;
+  void loadOlder(seq).then(() => {
+    // The turns read in are drawn in a render of their own, which keeps the reader's place first: go once the row is there.
+    const found = new MutationObserver(() => {
+      if (!scroller.querySelector(selector)) return;
+      found.disconnect();
+      requestAnimationFrame(show);
+    });
+    found.observe(scroller, { childList: true, subtree: true });
+    setTimeout(() => found.disconnect(), 10_000);
+  });
+}

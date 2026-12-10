@@ -23,9 +23,9 @@ import (
 // How often the transcript is read for tasks that ended, while any are waited on.
 var backgroundPoll = 2 * time.Second
 
-// backgroundTask is the id of the task a Claude Code tool call started in the background, from its
-// _meta, or "" for any other call. A workflow's is left out: its agents are shown instead.
-func backgroundTask(meta map[string]json.RawMessage) string {
+// claudeTask is the id Claude Code gave the task a tool call started in the background, from its _meta,
+// and whether that is a workflow; "" for any other call.
+func claudeTask(meta map[string]json.RawMessage) (id string, workflow bool) {
 	var cc struct {
 		ToolResponse struct {
 			BackgroundTaskID string `json:"backgroundTaskId"`
@@ -35,16 +35,42 @@ func backgroundTask(meta map[string]json.RawMessage) string {
 		} `json:"toolResponse"`
 	}
 	if raw, ok := meta["claudeCode"]; !ok || json.Unmarshal(raw, &cc) != nil {
-		return ""
+		return "", false
 	}
 	r := cc.ToolResponse
 	switch {
 	case r.BackgroundTaskID != "":
-		return r.BackgroundTaskID
-	case r.Status == "async_launched" && r.TaskType != "local_workflow":
-		return r.TaskID
+		return r.BackgroundTaskID, false
+	case r.Status == "async_launched":
+		return r.TaskID, r.TaskType == "local_workflow"
+	}
+	return "", false
+}
+
+// backgroundTask is the id of the task a Claude Code tool call started in the background, from its
+// _meta, or "" for any other call. A workflow's is left out: its agents are shown instead.
+func backgroundTask(meta map[string]json.RawMessage) string {
+	if id, workflow := claudeTask(meta); !workflow {
+		return id
 	}
 	return ""
+}
+
+// StopTaskPrompt asks the agent to stop a task with its own tool, TaskStop, by the id Claude Code gave it.
+//
+// shortcut: the agent stops it in a turn, behind the one running, and not at all when it cannot run (a usage
+// limit). Claude Code's own stop_task reaches a task at once, but the adapter offers it only to a JetBrains AIR
+// client (_session/async_task/stop, commands and workflows), or to one on the subagents RFD
+// (session/cancel on a subagent's child session); both change how the adapter talks to inaba elsewhere. Use
+// one once acp-go-sdk and the host take what comes with it, or ACP gets a way of its own.
+func (s *session) StopTaskPrompt(callID, what string) string {
+	s.mu.Lock()
+	task := s.tasks[callID]
+	s.mu.Unlock()
+	if task == "" {
+		return ""
+	}
+	return "inaba: the person asked to stop the background task " + task + " (" + what + "). Stop it now with TaskStop (task_id " + task + "), and do nothing else."
 }
 
 // describe is what a tool call is for, as its input's description says, for what a task waits on.

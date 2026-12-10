@@ -22,6 +22,14 @@ func TestBackgroundTaskIsReadFromTheCall(t *testing.T) {
 	}
 }
 
+// A workflow's task id is kept all the same, to stop the workflow by.
+func TestWorkflowTaskIsKnown(t *testing.T) {
+	meta := map[string]json.RawMessage{"claudeCode": json.RawMessage(`{"toolResponse":{"status":"async_launched","taskId":"w1","taskType":"local_workflow"}}`)}
+	if id, workflow := claudeTask(meta); id != "w1" || !workflow {
+		t.Fatalf("workflow task %q, %v", id, workflow)
+	}
+}
+
 // The transcript's notifications of ended tasks are read once each, a line still being written left for later.
 func TestEndedTasksAreReadFromTheTranscript(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")

@@ -24,6 +24,8 @@ type fakeAgentImpl struct {
 	system string
 	// Whether the client said it fills in forms.
 	forms bool
+	// The Claude Code options the client gave the last session in _meta.
+	claudeCode string
 }
 
 func fakeAgent() {
@@ -74,6 +76,7 @@ func (a *fakeAgentImpl) NewSession(_ context.Context, req sdk.NewSessionRequest)
 	}
 	a.mu.Lock()
 	a.mcp = got
+	a.claudeCode = string(req.Meta["claudeCode"])
 	a.system = ""
 	if p := req.SystemPrompt; p != nil && p.Mode == sdk.SystemPromptModeAppend {
 		var parts []string
@@ -148,6 +151,17 @@ func (a *fakeAgentImpl) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.
 		// A line longer than the SDK reads, and one after it for the client's relay to pass on.
 		_, _ = os.Stdout.Write(append(bytes.Repeat([]byte("x"), 11<<20), '\n'))
 		_, _ = os.Stdout.Write([]byte("{}\n"))
+		return done, nil
+	case "claude":
+		a.mu.Lock()
+		a.update(sdk.UpdateAgentMessageText("claude: " + a.claudeCode))
+		a.mu.Unlock()
+		return done, nil
+	case "background":
+		// A command sent to the background, as Claude Code says of one.
+		bg := sdk.UpdateToolCall("bg1", sdk.WithUpdateTitle("sleep 60"), sdk.WithUpdateKind(sdk.ToolKindExecute))
+		bg.ToolCallUpdate.Meta = sdk.PatchSet(sdk.Meta{"claudeCode": json.RawMessage(`{"toolResponse":{"backgroundTaskId":"task7"}}`)})
+		a.update(bg)
 		return done, nil
 	case "hang":
 		<-a.cancelled

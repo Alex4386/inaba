@@ -41,6 +41,11 @@ import {
   RotateCwIcon,
   SquareTerminalIcon,
   WrenchIcon,
+  WorkflowIcon,
+  EllipsisIcon,
+  CrosshairIcon,
+  ScrollTextIcon,
+  OctagonXIcon,
   FileIcon,
   InfoIcon,
   TriangleAlertIcon,
@@ -52,7 +57,7 @@ import { bytes } from "@/components/metrics";
 import { DockviewReact, type DockviewApi, type DockviewTheme, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type IWatermarkPanelProps } from "dockview-react";
 import { createPortal } from "react-dom";
 import "dockview-react/dist/styles/dockview.css";
-import { createContext, type FormEvent, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
@@ -74,7 +79,7 @@ import {
   ThreadSchema,
   ThreadStatus,
 } from "./gen/inaba/v1/host_pb";
-import { equals, type JsonObject } from "@bufbuild/protobuf";
+import { create, equals, type JsonObject } from "@bufbuild/protobuf";
 import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
@@ -110,12 +115,13 @@ import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { errorText, showError } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n";
+import { type MessageKey, useI18n } from "@/lib/i18n";
 import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
-import type { AgentFrom, PermissionRequest_Option, ReachAsk, SentTo } from "@/gen/inaba/v1/host_pb";
+import { type AgentFrom, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, type PermissionRequest_Option, type ReachAsk, type SentTo, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
+import { backgroundTasks, revealCall, stopChoice } from "@/lib/background";
 import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
@@ -196,6 +202,8 @@ export function ThreadView({
   const [turns, setTurns] = useState<TurnScope[]>([]);
   // The background workflows the conversation shows, with their agents, for the card saying where the thread runs.
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  // Brings a tool call of the conversation into view, as the chat sets it.
+  const goTo = useRef<(callId: string, seq: bigint) => void>(undefined);
   const [diffScope, setDiffScope] = useState<string>();
   // The dock around the conversation: dockview's groups of tabs, which the driver splits, drags between and pops
   // out into windows of their own, and everyone sees as the driver has it (lib/dock.ts).
@@ -577,6 +585,12 @@ export function ThreadView({
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
     [link, threadId],
   );
+  // One task stops alone, through the agent, or, where nothing stops it alone, with all the background work.
+  const stopTask = (b: BackgroundTask) =>
+    void (b.stop === BackgroundTask_Stop.ALL_ONLY
+      ? link.threads.interrupt({ threadId, background: true })
+      : link.threads.stopBackground({ threadId, toolCallId: b.toolCallId }).then(() => toast.success(t("bg.asked")))
+    ).catch(showError);
   if (!thread)
     return loadError ? (
       <div className="m-auto grid justify-items-center gap-2 p-4 text-center">
@@ -750,7 +764,7 @@ export function ThreadView({
             className="absolute top-14 right-3 z-10"
           >
             <WorkflowReader value={readWorkflowAgent}>
-              <RunningAgents workflows={workflows} />
+              <RunningAgents tasks={backgroundTasks(thread, workflows)} workflows={workflows} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
             </WorkflowReader>
           </WhereCard>
         )}
@@ -944,7 +958,7 @@ export function ThreadView({
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
               <AnswerLinksContext value={answerLinks}>
-                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} goTo={goTo} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
               </AnswerLinksContext>
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
@@ -1557,6 +1571,7 @@ function Chat({
   onTools,
   onTurns,
   onWorkflows,
+  goTo,
   onTurnChanges,
   onSide,
 }: {
@@ -1573,6 +1588,8 @@ function Chat({
   onTurns?: (turns: TurnScope[]) => void;
   /** The background workflows in the conversation, with their agents as they stand. */
   onWorkflows?: (workflows: Workflow[]) => void;
+  /** Set to what brings a tool call into view, by its id and the event that first carried it. */
+  goTo?: RefObject<((callId: string, seq: bigint) => void) | undefined>;
   /** Shows one turn's changes beside the conversation. */
   onTurnChanges?: (turn: TurnScope) => void;
   /** Shows a side chat (a fork started by /side) beside the conversation. */
@@ -1711,6 +1728,7 @@ function Chat({
     setSpan({ tail: to === undefined ? PAGE : Math.max(PAGE, Number(log.firstSeq - to)), beforeSeq: log.firstSeq });
     return Promise.resolve();
   };
+  if (goTo) goTo.current = (callId, seq) => scroller.current && revealCall(scroller.current, callId, seq, loadOlder);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -2212,7 +2230,7 @@ function Chat({
           draft={draft}
           onSend={submit}
           predicted={!busy && !locked ? log.suggestions : undefined}
-          onStop={(force) => run(link.threads.interrupt({ threadId, force }))}
+          onStop={(force, background) => run(link.threads.interrupt({ threadId, force, background }))}
           onSetOption={(optionId, value) => run(link.threads.setOption({ threadId, optionId, value }))}
           mentions={mentions}
           provider={provider && { id: provider.id, name: provider.displayName || provider.id, icon: provider.icon }}
@@ -2353,7 +2371,7 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
     </>
   );
   return (
-    <Row icon={toolIcons[item.kind] ?? <WrenchIcon />}>
+    <Row icon={toolIcons[item.kind] ?? <WrenchIcon />} call={item.id}>
       {more ? (
         <button type="button" className="hover:text-foreground inline-flex max-w-full items-start gap-1 text-left" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {/* One line until opened, however long the command. */}
@@ -2386,32 +2404,105 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
 type WorkflowAgentItem = Extract<Item, { type: "tool" }>["agents"][number];
 type Workflow = { toolCallId: string; agents: WorkflowAgentItem[] };
 
-/** The workflow agents running now, folded under how many; each opens on its own conversation. None, nothing. */
-function RunningAgents({ workflows }: { workflows: Workflow[] }) {
+/** A kind of background work as an icon. */
+const taskIcons: Record<BackgroundTask_Kind, ReactNode> = {
+  [BackgroundTask_Kind.UNSPECIFIED]: <WrenchIcon />,
+  [BackgroundTask_Kind.COMMAND]: <SquareTerminalIcon />,
+  [BackgroundTask_Kind.SUBAGENT]: <BotIcon />,
+  [BackgroundTask_Kind.WORKFLOW_AGENT]: <WorkflowIcon />,
+};
+const taskKinds: Record<BackgroundTask_Kind, MessageKey> = {
+  [BackgroundTask_Kind.UNSPECIFIED]: "bg.kindCommand",
+  [BackgroundTask_Kind.COMMAND]: "bg.kindCommand",
+  [BackgroundTask_Kind.SUBAGENT]: "bg.kindSubagent",
+  [BackgroundTask_Kind.WORKFLOW_AGENT]: "bg.kindWorkflowAgent",
+};
+
+/**
+ * The background work running now, as the host lists it, folded under how many: a row each, whose menu stops it
+ * or finds it in the conversation; a workflow agent opens on its own conversation too. None, nothing.
+ */
+function RunningAgents({ tasks, workflows, onStop, onGoTo }: { tasks: BackgroundTask[]; workflows: Workflow[]; onStop?: (task: BackgroundTask) => void; onGoTo: (task: BackgroundTask) => void }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState<{ toolCallId: string; id: string }>();
-  const running = workflows.flatMap((w) => w.agents.filter(agentRunning).map((agent) => ({ toolCallId: w.toolCallId, agent })));
-  const now = useNow(running.length > 0);
-  // The one open stays open as it finishes, read from the workflows as they now stand.
-  const agent = shown && workflows.find((w) => w.toolCallId === shown.toolCallId)?.agents.find((a) => a.id === shown.id);
-  if (!running.length && !agent) return null;
+  const [shown, setShown] = useState<{ toolCallId: string; id: string; as: WorkflowAgentItem }>();
+  // A task nothing stops alone, waiting on the person's word to restart the agent for it.
+  const [confirming, setConfirming] = useState<BackgroundTask>();
+  const now = useNow(tasks.length > 0);
+  // The one open stays open as it finishes, read from the workflows as they now stand, or as the host listed it
+  // when its call is above what is read in.
+  const agent = shown && (workflows.find((w) => w.toolCallId === shown.toolCallId)?.agents.find((a) => a.id === shown.id) ?? shown.as);
+  if (!tasks.length && !agent) return null;
+  const transcript = (b: BackgroundTask) =>
+    setShown({ toolCallId: b.toolCallId, id: b.agentId, as: create(WorkflowAgentSchema, { id: b.agentId, label: b.what, activity: b.activity, startedAt: b.startedAt }) });
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="p-1.5">
       <CollapsibleTrigger className="hover:bg-muted flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left">
-        {running.length ? <Spinner className="size-4 shrink-0" /> : <CheckIcon className="text-success size-4 shrink-0" />}
-        <span className="flex-1">{t("chat.agentsRunning", { count: String(running.length) })}</span>
+        {tasks.length ? <Spinner className="size-4 shrink-0" /> : <CheckIcon className="text-success size-4 shrink-0" />}
+        <span className="flex-1">{t("chat.backgroundRunning", { count: String(tasks.length) })}</span>
         <ChevronDownIcon className={cn("text-muted-foreground size-3.5 shrink-0 transition-transform", open && "rotate-180")} />
       </CollapsibleTrigger>
       <CollapsibleContent className="grid max-h-64 gap-0.5 overflow-y-auto pt-0.5">
-        {running.map(({ toolCallId, agent: a }) => (
-          <button key={toolCallId + a.id} type="button" disabled={a.command} className="enabled:hover:bg-muted flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs" onClick={() => setShown({ toolCallId, id: a.id })}>
-            <span className="text-foreground shrink-0">{a.label || a.id}</span>
-            {a.activity ? <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">{a.activity}</span> : <span className="flex-1" />}
-            <span className="text-muted-foreground shrink-0 tabular-nums">{agentDuration(a, now, locale)}</span>
-          </button>
-        ))}
+        {tasks.map((b) => {
+          const isAgent = b.kind === BackgroundTask_Kind.WORKFLOW_AGENT;
+          const stop = stopChoice(b, tasks);
+          const what = b.what || b.agentId || t(taskKinds[b.kind]);
+          return (
+            <div key={b.toolCallId + "/" + b.agentId} className="hover:bg-muted flex min-w-0 items-center rounded-md text-xs">
+              {/* Only a workflow agent has a conversation of its own to open. */}
+              <button type="button" disabled={!isAgent} className="flex min-w-0 flex-1 items-center gap-2 py-1 pl-2 text-left" onClick={() => transcript(b)}>
+                <span className="text-muted-foreground shrink-0 [&>svg]:size-3.5" title={t(taskKinds[b.kind])}>
+                  {taskIcons[b.kind]}
+                </span>
+                <span className="text-foreground min-w-0 shrink truncate">{what}</span>
+                {b.activity ? <span className="text-muted-foreground min-w-0 flex-1 truncate font-mono">{b.activity}</span> : <span className="flex-1" />}
+                <span className="text-muted-foreground shrink-0 tabular-nums">{b.startedAt ? spent(now - timestampMs(b.startedAt), locale) : ""}</span>
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" className="mx-0.5 shrink-0" aria-label={t("bg.more", { what })} title={t("bg.more", { what })} />}>
+                  <EllipsisIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto max-w-72">
+                  {/* A host older than StopBackground says nothing of how its tasks stop, and stops none alone. */}
+                  {onStop && b.stop !== BackgroundTask_Stop.UNSPECIFIED && (
+                    <DropdownMenuItem variant={stop.all ? "destructive" : "default"} disabled={b.stopAsked} onClick={() => (stop.all ? setConfirming(b) : onStop(b))}>
+                      {stop.all ? <OctagonXIcon /> : <CircleStopIcon />}
+                      <span className="grid">
+                        {b.stopAsked ? t("bg.stopAsked") : t(stop.key, stop.values)}
+                        {stop.all && "…"}
+                        {stop.all && <span className="text-muted-foreground text-xs">{t("stop.allHelp")}</span>}
+                      </span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={() => onGoTo(b)}>
+                    <CrosshairIcon />
+                    {t("bg.goTo")}
+                  </DropdownMenuItem>
+                  {isAgent && (
+                    <DropdownMenuItem onClick={() => transcript(b)}>
+                      <ScrollTextIcon />
+                      {t("bg.openTranscript")}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        })}
       </CollapsibleContent>
+      <ConfirmDialog
+        open={confirming !== undefined}
+        onClose={() => setConfirming(undefined)}
+        title={t("stop.allBackground")}
+        description={t("stop.allHelp")}
+        cancel={t("bg.keepRunning")}
+        confirm={t("stop.allBackground")}
+        destructive
+        onConfirm={() => {
+          if (confirming) onStop?.(confirming);
+          setConfirming(undefined);
+        }}
+      />
       <Sheet open={agent !== undefined} onOpenChange={(o) => !o && setShown(undefined)}>
         <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-xl">{agent && shown && <AgentTranscript toolCallId={shown.toolCallId} agent={agent} />}</SheetContent>
       </Sheet>
@@ -2581,9 +2672,10 @@ function optionName(t: ReturnType<typeof useI18n>["t"], o: PermissionRequest_Opt
   return o.name;
 }
 
-function Row({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }) {
+/** A line of the conversation; call is the tool call it shows, which Go to finds it by. */
+function Row({ icon, children, className, call }: { icon: ReactNode; children: ReactNode; className?: string; call?: string }) {
   return (
-    <div className={cn("text-muted-foreground flex min-h-6 items-start gap-2 text-sm leading-6", className)}>
+    <div data-call={call} className={cn("text-muted-foreground flex min-h-6 items-start gap-2 text-sm leading-6", className)}>
       <span className="flex h-6 w-4 shrink-0 items-center justify-center [&>svg]:size-4">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>

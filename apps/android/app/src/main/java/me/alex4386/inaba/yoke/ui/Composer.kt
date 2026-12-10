@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,6 +95,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -358,7 +362,8 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
                     }
                 },
             )
-            if (busy) StopButton(vm, busy, stops)
+            val tasks = steady.backgroundTasksList
+            if (busy || tasks.isNotEmpty()) StopButton(vm, busy, tasks, stops)
             SendButton(
                 enabled = !vm.watching && !over && attach.reading == 0 && (length > 0 || attachments.isNotEmpty() || offered != null),
                 over = over,
@@ -771,44 +776,66 @@ private fun QueueEditSheet(vm: Conversation, queued: Host.QueuedMessage, onDismi
 
 /**
  * Stop asks the agent to stop; once the host has taken that and the turn still runs, it becomes Force Stop, which asks
- * first. Held while a request is on its way.
+ * first. With background work running, Stop first asks whether that goes too, and with only that running it is there to
+ * stop it all. Held while a request is on its way.
  */
 @Composable
-private fun StopButton(vm: Conversation, busy: Boolean, keyed: Int) {
+private fun StopButton(vm: Conversation, busy: Boolean, tasks: List<Host.BackgroundTask>, keyed: Int) {
     val scope = rememberCoroutineScope()
     // Whether Stop was pressed for the turn still running.
     var stopping by remember(busy) { mutableStateOf(false) }
     var requesting by remember { mutableStateOf(false) }
     var forcing by remember { mutableStateOf(false) }
-    val stop = { force: Boolean ->
+    var asking by remember { mutableStateOf(false) }
+    val stop = { force: Boolean, background: Boolean ->
         requesting = true
         scope.launch {
-            if (vm.interrupt(force)) stopping = true
+            // Stopping the background work ends the agent's process: there is nothing left to force.
+            if (vm.interrupt(force, background) && !background) stopping = true
             requesting = false
         }
         Unit
     }
     val press = {
-        if (stopping) {
-            forcing = true
-        } else {
-            stop(false)
+        when {
+            stopping -> forcing = true
+            tasks.isNotEmpty() -> asking = true
+            else -> stop(false, false)
         }
     }
-    // Only presses made while it shows: one from an earlier turn is not taken for this one.
+    // Only presses made while it shows: one from an earlier turn is not taken for this one. A shortcut asks nothing:
+    // it stops the turn only, as Stop does where no question fits (docs/ai/decisions.md).
     var handled by remember { mutableIntStateOf(keyed) }
     LaunchedEffect(keyed) {
         if (keyed != handled) {
             handled = keyed
-            if (!vm.watching && !requesting) press()
+            if (!vm.watching && !requesting) if (stopping) forcing = true else stop(false, false)
         }
     }
-    FilledTonalIconButton(
-        onClick = press,
-        enabled = !vm.watching && !requesting,
-        modifier = Modifier.size(56.dp),
-    ) {
-        if (stopping) Icon(Icons.Filled.Dangerous, stringResource(R.string.force_stop), tint = MaterialTheme.colorScheme.error) else Icon(Icons.Filled.Stop, stringResource(R.string.stop))
+    Box {
+        FilledTonalIconButton(
+            onClick = press,
+            enabled = !vm.watching && !requesting,
+            modifier = Modifier.size(56.dp),
+        ) {
+            when {
+                stopping -> Icon(Icons.Filled.Dangerous, stringResource(R.string.force_stop), tint = MaterialTheme.colorScheme.error)
+                busy -> Icon(Icons.Filled.Stop, stringResource(R.string.stop))
+                else -> Icon(Icons.Outlined.StopCircle, stringResource(R.string.stop_background))
+            }
+        }
+        DropdownMenu(asking, { asking = false }) {
+            if (busy) {
+                StopChoice(stringResource(R.string.stop_turn_only), stopTurnHelp(tasks), Icons.Filled.Stop, danger = false) {
+                    asking = false
+                    stop(false, false)
+                }
+            }
+            StopChoice(stringResource(if (busy) R.string.stop_all else R.string.stop_all_background), stringResource(R.string.stop_all_help), Icons.Filled.Dangerous, danger = true) {
+                asking = false
+                stop(false, true)
+            }
+        }
     }
     if (forcing) {
         AlertDialog(
@@ -818,12 +845,38 @@ private fun StopButton(vm: Conversation, busy: Boolean, keyed: Int) {
             confirmButton = {
                 TextButton(onClick = {
                     forcing = false
-                    stop(true)
+                    stop(true, false)
                 }) { Text(stringResource(R.string.force_stop), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { forcing = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** What stopping only the turn leaves of the background work: what keeps running, and that workflows end with it. */
+@Composable
+private fun stopTurnHelp(tasks: List<Host.BackgroundTask>): String {
+    val keep = tasks.count { !it.endsWithTurn }
+    return listOfNotNull(
+        if (keep > 0) pluralStringResource(R.plurals.stop_keeps_running, keep, keep) else null,
+        if (keep < tasks.size) stringResource(R.string.stop_workflows_end) else null,
+    ).joinToString(" · ")
+}
+
+/** A choice of how far Stop goes, with what it means under it. */
+@Composable
+private fun StopChoice(label: String, help: String, icon: ImageVector, danger: Boolean, onClick: () -> Unit) {
+    val color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(label, color = color)
+                Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        onClick = onClick,
+        leadingIcon = { Icon(icon, null, tint = if (danger) MaterialTheme.colorScheme.error else LocalContentColor.current) },
+    )
 }
 
 /**

@@ -48,6 +48,7 @@ const notes: Record<ThreadLogItem_Note_Kind, MessageKey | undefined> = {
   [ThreadLogItem_Note_Kind.TURN_ENDED]: "chat.turnEnded",
   [ThreadLogItem_Note_Kind.TO_TERMINAL]: "chat.toTerminal",
   [ThreadLogItem_Note_Kind.FROM_TERMINAL]: "chat.fromTerminal",
+  [ThreadLogItem_Note_Kind.STOP_ASKED]: "chat.stopAsked",
 };
 
 /** An item as the host sent it, in the shape the view draws; a kind this web UI does not know is a raw line. */
@@ -70,7 +71,7 @@ export function itemOf({ kind: k }: ThreadLogItem): Item {
       const { kind, from, to, reason } = k.value;
       const key = notes[kind];
       if (!key) break;
-      return { type: "note", key, values: kind === ThreadLogItem_Note_Kind.PROVIDER_CHANGED ? { from, to } : kind === ThreadLogItem_Note_Kind.TURN_ENDED ? { reason } : undefined };
+      return { type: "note", key, values: kind === ThreadLogItem_Note_Kind.PROVIDER_CHANGED || kind === ThreadLogItem_Note_Kind.STOP_ASKED ? { from, to } : kind === ThreadLogItem_Note_Kind.TURN_ENDED ? { reason } : undefined };
     }
     case "restarted":
       return { type: "restarted", at: ms(k.value.at) };

@@ -284,6 +284,30 @@
     <string name="note_turn_ended">턴 종료: %1$s</string>
     <string name="note_to_terminal">터미널로 이동했습니다. 터미널에서 나눈 내용은 채팅으로 돌아올 때 여기로 가져옵니다.</string>
     <string name="note_from_terminal">터미널에서 돌아왔습니다.</string>
+    <string name="note_stop_asked">에이전트에게 중지 요청: %1$s</string>
+    <string name="stop_turn_only">이번 턴만 중지</string>
+    <string name="stop_workflows_end">워크플로는 턴과 함께 종료됩니다</string>
+    <string name="stop_all">턴과 백그라운드 작업 모두 중지</string>
+    <string name="stop_all_background">백그라운드 작업 모두 중지</string>
+    <string name="stop_all_help">에이전트를 다시 시작합니다. 대화는 유지됩니다.</string>
+    <string name="stop_background">백그라운드 작업 중지</string>
+    <string name="stop_question">백그라운드 작업도 중지할까요?</string>
+    <string name="bg_stop_task">작업 중지</string>
+    <string name="bg_stop_asked">중지 요청함</string>
+    <string name="bg_go_to">에이전트 위치로 이동</string>
+    <string name="bg_open_transcript">대화 기록 열기</string>
+    <string name="bg_more">더보기</string>
+    <string name="bg_asked">에이전트에게 중지를 요청했습니다. 진행 중인 턴이 끝나면 중지합니다.</string>
+    <string name="bg_keep_running">계속 실행</string>
+    <string name="bg_kind_command">백그라운드 명령</string>
+    <string name="bg_kind_subagent">서브에이전트</string>
+    <string name="bg_kind_workflow_agent">워크플로 에이전트</string>
+    <plurals name="stop_keeps_running">
+        <item quantity="other">백그라운드 작업 %d개는 계속 실행됩니다</item>
+    </plurals>
+    <plurals name="bg_stop_workflow">
+        <item quantity="other">워크플로 중지 (에이전트 %d개)</item>
+    </plurals>
     <string name="compacting">대화를 압축하는 중…</string>
     <string name="compacted">대화를 압축했습니다</string>
     <string name="compact_failed">대화를 압축하지 못했습니다</string>
@@ -577,9 +601,6 @@
     <string name="in_progress">진행 중</string>
     <string name="shows_less">간략히 표시합니다</string>
     <string name="shows_all">전체를 표시합니다</string>
-    <plurals name="agents_running_count">
-        <item quantity="other">에이전트 %d개 실행 중</item>
-    </plurals>
     <string name="recent">최근</string>
     <string name="empty_folder">빈 폴더</string>
     <string name="cant_open_the_folder">폴더를 열 수 없음</string>

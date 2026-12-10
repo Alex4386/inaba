@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -208,6 +209,9 @@ type thread struct {
 	asker func(permission string) bool
 	// askers are the senders' permissions of queued messages, by the message's id, taken up as each one runs; under mu.
 	askers map[string]func(permission string) bool
+	// stopAsked is, by tool call, the queued message that asks the agent to stop that background work
+	// (StopBackground), or "" while its turn runs; under mu. A queued stop not in it is stale and is dropped.
+	stopAsked map[string]string
 	// reload is set, under mu, while the session waits for its turn to end to be started again (ReloadTools).
 	reload bool
 	// from is where the message the running turn is on came from, when another thread's agent sent it (SentFrom); under mu.
@@ -296,10 +300,12 @@ func (t *thread) emit(e *inabav1.Event) {
 		}
 		// A fork's copied workflows ran in another thread's session; they are not running here.
 		if len(p.ToolCall.Agents) > 0 && !t.copying {
-			t.meta.BackgroundAgents, t.meta.BackgroundAgentsTotal = t.countBackground(p.ToolCall.Id, p.ToolCall.Agents)
+			t.meta.BackgroundAgents, t.meta.BackgroundAgentsTotal = t.countBackground(e, p.ToolCall.Agents)
+			t.meta.BackgroundTasks = t.backgroundTasks()
 		}
 		if p.ToolCall.Background != nil && !t.copying {
-			t.meta.WaitingFor = t.waitFor(p.ToolCall.Id, p.ToolCall.GetBackground())
+			t.meta.WaitingFor = t.waitFor(e, p.ToolCall.GetBackground())
+			t.meta.BackgroundTasks = t.backgroundTasks()
 		}
 	case *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest:
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_WAITING
@@ -355,12 +361,26 @@ func activity(e *inabav1.Event) bool {
 	return false
 }
 
-type agentCount struct{ running, total uint32 }
+// agentCount is a background workflow's agents: how many run, how many it has in all, and they themselves
+// while any runs; seq is the event that first carried the call that started it, and at when the host first
+// heard of its agents.
+type agentCount struct {
+	running, total uint32
+	agents         []*inabav1.WorkflowAgent
+	seq            uint64
+	at             *timestamppb.Timestamp
+}
 
 // countBackground notes how many of a workflow's agents still run, and answers how many run across
 // all the thread's workflows, and how many those still running have in all. t.mu is held.
-func (t *thread) countBackground(toolCallID string, agents []*inabav1.WorkflowAgent) (running, total uint32) {
-	var c agentCount
+func (t *thread) countBackground(e *inabav1.Event, agents []*inabav1.WorkflowAgent) (running, total uint32) {
+	toolCallID := e.GetToolCall().GetId()
+	was := t.background[toolCallID]
+	c := agentCount{seq: was.seq, at: was.at}
+	if c.seq == 0 {
+		c.seq, _ = t.callStart(e)
+		c.at = e.Time
+	}
 	for _, a := range agents {
 		if !a.Done && !a.Stopped {
 			c.running++
@@ -368,7 +388,7 @@ func (t *thread) countBackground(toolCallID string, agents []*inabav1.WorkflowAg
 	}
 	// A workflow that has ended is no longer counted, its finished agents with it.
 	if c.running > 0 {
-		c.total = uint32(len(agents))
+		c.total, c.agents = uint32(len(agents)), agents
 	}
 	if t.background == nil {
 		t.background = map[string]agentCount{}
@@ -381,14 +401,23 @@ func (t *thread) countBackground(toolCallID string, agents []*inabav1.WorkflowAg
 	return running, total
 }
 
-type waitingTask struct{ call, what string }
+// waitingTask is a background task the agent waits on: the call that started it, what it is for, the event
+// that first carried that call and its kind, and when it started.
+type waitingTask struct {
+	call, what string
+	seq        uint64
+	kind       string
+	at         *timestamppb.Timestamp
+}
 
-// waitFor notes the background task a tool call started, by what it is for, or its end with ""; it
-// returns what all of them still running are for, oldest first.
-func (t *thread) waitFor(toolCallID, what string) []string {
+// waitFor notes the background task the tool call of e started, by what it is for, or its end with ""; it
+// returns what all of them still running are for, oldest first. t.mu is held.
+func (t *thread) waitFor(e *inabav1.Event, what string) []string {
+	toolCallID := e.GetToolCall().GetId()
 	t.waiting = slices.DeleteFunc(t.waiting, func(w waitingTask) bool { return w.call == toolCallID })
 	if what != "" {
-		t.waiting = append(t.waiting, waitingTask{toolCallID, what})
+		seq, kind := t.callStart(e)
+		t.waiting = append(t.waiting, waitingTask{toolCallID, what, seq, kind, e.Time})
 	}
 	whats := make([]string, len(t.waiting))
 	for i, w := range t.waiting {
@@ -1182,6 +1211,10 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 			after, _ := snapshot(context.Background(), meta.Cwd, turn+"-after")
 			changes = turnChanges(context.Background(), meta.Cwd, before, after)
 		}
+		t.mu.Lock()
+		// A stop asked whose turn is over may be asked again, if the agent did not stop it.
+		maps.DeleteFunc(t.stopAsked, func(_, queued string) bool { return queued == "" })
+		t.mu.Unlock()
 		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: ended}})
 		if changes != nil {
 			t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnChanges{TurnChanges: changes}})
@@ -1196,21 +1229,40 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 // free to take it. The caller holds t.op.
 func (t *thread) runNext() {
 	t.mu.Lock()
+	// A stop asked of a background task (StopBackground) goes ahead of a paused queue, which it leaves paused.
 	ready := t.meta.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE && t.meta.Mode == inabav1.ThreadMode_THREAD_MODE_STRUCTURED &&
-		!t.meta.QueuePaused && len(t.meta.Queue) > 0 && !t.closing
+		len(t.meta.Queue) > 0 && (!t.meta.QueuePaused || t.meta.Queue[0].StopTask != "") && !t.closing
 	var next *inabav1.QueuedMessage
-	if ready {
+	dropped := false
+	for ready {
 		next, t.meta.Queue = t.meta.Queue[0], t.meta.Queue[1:]
+		if next.StopTask == "" || t.stopRuns(next.Id) {
+			break
+		}
+		// Its task ended, or all background work was stopped, before it ran: nothing is left to stop.
+		delete(t.askers, next.Id)
+		next, dropped = nil, true
+		ready = len(t.meta.Queue) > 0 && (!t.meta.QueuePaused || t.meta.Queue[0].StopTask != "")
+		if len(t.meta.Queue) == 0 {
+			t.meta.QueuePaused = false
+		}
+	}
+	if ready || dropped {
 		t.save.meta(t.meta)
+	}
+	if next != nil {
 		// The turn is its sender's; one queued before a restart, or a resume, has none.
 		t.asker = t.askers[next.Id]
 		delete(t.askers, next.Id)
 	}
 	t.mu.Unlock()
+	if dropped && next == nil {
+		t.queueChanged()
+	}
 	if next == nil {
 		return
 	}
-	msg := &inabav1.UserMessage{Text: next.Text, Attachments: next.Attachments, Resume: next.Resume, From: next.From}
+	msg := &inabav1.UserMessage{Text: next.Text, Attachments: next.Attachments, Resume: next.Resume, From: next.From, StopTask: next.StopTask}
 	if err := t.runTurn(context.Background(), msg); err != nil {
 		t.mu.Lock()
 		closing := t.closing
@@ -1250,9 +1302,22 @@ func (h *Host) Interrupt(ctx context.Context, req *inabav1.InterruptRequest) (*i
 	}
 	// The user stopped the work, so what was lined up behind it waits for them too.
 	t.pauseQueue()
-	if req.Force {
-		// Ending the process ends the turn: its Prompt call fails, which closes the turn in the log.
+	if req.Force || req.Background {
+		// Ending the process ends the turn: its Prompt call fails, which closes the turn in the log. Nothing
+		// short of it stops every background command, subagent and workflow, on every agent; the session
+		// closing ends each in the log, and leaves no stop of one to ask.
+		t.mu.Lock()
+		t.meta.Queue = slices.DeleteFunc(t.meta.Queue, func(q *inabav1.QueuedMessage) bool { return q.StopTask != "" })
+		t.meta.QueuePaused = len(t.meta.Queue) > 0
+		t.save.meta(t.meta)
+		t.stopAsked = nil
+		t.mu.Unlock()
+		t.queueChanged()
 		t.closeSession()
+		return &inabav1.InterruptResponse{}, nil
+	}
+	if t.snapshot().Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
+		// No turn to stop; a cancel now could still end the agent's background workflows.
 		return &inabav1.InterruptResponse{}, nil
 	}
 	if err := sess.Interrupt(ctx); err != nil {
@@ -1356,6 +1421,7 @@ func (h *Host) CancelQueued(_ context.Context, req *inabav1.CancelQueuedRequest)
 	before := len(t.meta.Queue)
 	t.meta.Queue = slices.DeleteFunc(t.meta.Queue, func(q *inabav1.QueuedMessage) bool { return q.Id == req.QueuedId })
 	delete(t.askers, req.QueuedId)
+	t.forgetStop(req.QueuedId)
 	found := len(t.meta.Queue) < before
 	if len(t.meta.Queue) == 0 {
 		t.meta.QueuePaused = false
@@ -1423,7 +1489,8 @@ func (h *Host) EditQueued(ctx context.Context, req *inabav1.EditQueuedRequest) (
 	q.Attachments = attachments
 	q.Text = req.Text
 	// Edited, it is the person's own message, and runs with their permissions, not the first sender's.
-	q.Resume, q.From = false, nil
+	q.Resume, q.From, q.StopTask = false, nil, ""
+	t.forgetStop(q.Id)
 	if t.askers == nil {
 		t.askers = map[string]func(string) bool{}
 	}

@@ -4386,6 +4386,51 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/background/{tool_call_id}/stop:
+        post:
+            tags:
+                - ThreadService
+            description: |-
+                Stops one piece of the thread's background work, by the tool call that started it, as its
+                 BackgroundTask.stop says. Fails with FailedPrecondition for one that only Interrupt with
+                 background stops.
+            operationId: ThreadService_StopBackground
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: tool_call_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StopBackgroundRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StopBackgroundResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/browser:
         post:
             tags:
@@ -5306,7 +5351,9 @@ paths:
         post:
             tags:
                 - ThreadService
-            description: Stops the running turn and pauses the queue.
+            description: |-
+                Stops the running turn and pauses the queue; with background, also every piece of background work
+                 the thread's agent runs, by starting the agent again on the same conversation.
             operationId: ThreadService_Interrupt
             parameters:
                 - name: host_id
@@ -7015,6 +7062,46 @@ components:
                 error:
                     type: string
                     description: Why the run did not get its message sent.
+        BackgroundTask:
+            type: object
+            properties:
+                tool_call_id:
+                    type: string
+                    description: 'The tool call that started it: what StopBackground takes, and where it is in the conversation.'
+                agent_id:
+                    type: string
+                    description: For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+                kind:
+                    type: integer
+                    format: enum
+                what:
+                    type: string
+                    description: What it is for, or a workflow agent's label.
+                activity:
+                    type: string
+                    description: What it is doing now, where that is known.
+                started_at:
+                    type: string
+                    format: date-time
+                call_seq:
+                    type: string
+                    description: The seq of the event that first carried its tool call, for a client to read back that far to show it.
+                stop:
+                    type: integer
+                    format: enum
+                ends_with_turn:
+                    type: boolean
+                    description: |-
+                        Stopping only the turn (Interrupt without background) ends it too, as the agent stops its
+                         workflows with the turn.
+                stop_asked:
+                    type: boolean
+                    description: |-
+                        A stop of it (StopBackground) is asked and not yet done; asking again does nothing until the turn
+                         that asks it is over.
+            description: |-
+                One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
+                 one agent of a workflow. The host says what it is and how it can be stopped; clients show it.
         BeginMcpServerSignInRequest:
             type: object
             properties:
@@ -8763,6 +8850,11 @@ components:
                     description: |-
                         Do not ask the agent to stop: end its process. For an agent that ignores a stop.
                          The thread keeps its conversation and starts the agent again at the next turn.
+                background:
+                    type: boolean
+                    description: |-
+                        Stop the background work too (Thread.background_tasks): end the agent's process, as force does,
+                         which nothing short of stops it all.
         InterruptResponse:
             type: object
             properties: {}
@@ -9846,6 +9938,9 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/AgentFrom'
                     description: As UserMessage.from.
+                stop_task:
+                    type: string
+                    description: As UserMessage.stop_task.
         RawEvent:
             type: object
             properties:
@@ -10600,6 +10695,21 @@ components:
                         $ref: '#/components/schemas/GoogleProtobufAny'
                     description: A list of messages that carry the error details.  There is a common set of message types for APIs to use.
             description: 'The `Status` type defines a logical error model that is suitable for different programming environments, including REST APIs and RPC APIs. It is used by [gRPC](https://github.com/grpc). Each `Status` message contains three pieces of data: error code, error message, and error details. You can find out more about this error model and how to work with it in the [API Design Guide](https://cloud.google.com/apis/design/errors).'
+        StopBackgroundRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                tool_call_id:
+                    type: string
+        StopBackgroundResponse:
+            type: object
+            properties:
+                asked:
+                    type: boolean
+                    description: |-
+                        The agent was asked to stop it (UserMessage.stop_task): it does once it gets to that message,
+                         after the turn running now, rather than at once.
         SystemInfo:
             type: object
             properties:
@@ -10859,6 +10969,13 @@ components:
                         How many agents, running or finished, the background workflows counted in background_agents
                          have in all; 0 once none runs. Clients show how far they are, as background_agents of this.
                     format: uint32
+                background_tasks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/BackgroundTask'
+                    description: |-
+                        Each piece of background work its agent has running, oldest first: what waiting_for and
+                         background_agents count, one by one, with what stops it. Empty once none runs.
         ThreadSeen:
             type: object
             properties:
@@ -11357,6 +11474,11 @@ components:
                     description: |-
                         Sent by another thread's agent through inaba (its send_message or start_thread tools), not by a person
                          here; unset for a person's message.
+                stop_task:
+                    type: string
+                    description: |-
+                        Written by inaba, not a person: it asks the agent to stop the background task this says is for
+                         (StopBackground), by the agent's own tool, as nothing else stops one alone.
         WebhookChannel:
             type: object
             properties:

@@ -185,30 +185,137 @@ struct AgentTranscript: View {
     }
 }
 
-/// The workflow agents running now in the thread, each opening on its own conversation.
+/// The background work running now in the thread, as the host lists it: a row each, whose menu stops it or finds it in
+/// the conversation; a workflow agent opens on its own conversation too.
 struct RunningAgentsSection: View {
     @Environment(Conversation.self) private var conversation
-    @State private var shown: (tool: String, agent: String)?
+    @Environment(\.watching) private var watching
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dismiss) private var dismiss
+    @State private var shown: Inaba_V1_BackgroundTask?
+    /// A task nothing stops alone, waiting on the person's word to restart the agent for it.
+    @State private var confirming: Inaba_V1_BackgroundTask?
+    @State private var asked = false
 
     var body: some View {
-        let running = conversation.log.items.flatMap { it -> [(String, Inaba_V1_WorkflowAgent)] in
-            if case .tool(let t) = it { t.agents.filter(\.running).map { (t.id, $0) } } else { [] }
-        }
-        if !running.isEmpty {
+        let tasks = conversation.backgroundTasks
+        if !tasks.isEmpty {
             Section {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    ForEach(running, id: \.1.id) { tool, a in
-                        Button { shown = (tool, a.id) } label: { AgentLine(agent: a, now: context.date) }
-                            .disabled(a.command)
+                    ForEach(tasks, id: \.rowID) { b in
+                        HStack {
+                            // Only a workflow agent has a conversation of its own to open.
+                            Button { shown = b } label: { TaskLine(task: b, now: context.date) }
+                                .buttonStyle(.plain)
+                                .disabled(b.kind != .workflowAgent)
+                            Menu { menu(b, tasks) } label: { Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
+                                .menuStyle(.button)
+                                .buttonStyle(.borderless)
+                                .fixedSize()
+                        }
+                        .contextMenu { menu(b, tasks) }
                     }
                 }
             } header: {
-                Text("\(running.count) agents running")
+                Text("\(tasks.count) still running in the background")
             }
-            .sheet(item: Binding(get: { shown.flatMap { s in running.first { $0.0 == s.tool && $0.1.id == s.agent } }.map { RunningRef(tool: $0.0, agent: $0.1) } },
-                                 set: { shown = $0.map { ($0.tool, $0.agent.id) } })) { ref in
+            .sheet(item: Binding(get: { shown.map { RunningRef(tool: $0.toolCallID, agent: agent($0)) } }, set: { if $0 == nil { shown = nil } })) { ref in
                 AgentTranscript(toolCallID: ref.tool, agent: ref.agent).environment(conversation)
             }
+            .confirmationDialog("Stop All Background Work", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible) {
+                Button("Stop All Background Work", role: .destructive) {
+                    if let b = confirming { Task { await conversation.stopBackground(b) } }
+                }
+                Button("Keep Running", role: .cancel) {}
+            } message: {
+                Text("Restarts the agent. The conversation is kept.")
+            }
+            .alert("Asked the agent to stop it.", isPresented: $asked) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("It stops it after the current turn.")
+            }
+        }
+    }
+
+    @ViewBuilder private func menu(_ b: Inaba_V1_BackgroundTask, _ tasks: [Inaba_V1_BackgroundTask]) -> some View {
+        if !watching {
+            switch b.stop {
+            case _ where b.stopAsked:
+                Button("Stop Asked", systemImage: "stop.circle") {}.disabled(true)
+            // A host older than StopBackground says nothing of how its tasks stop, and stops none alone.
+            case .unspecified:
+                EmptyView()
+            case .alone:
+                Button("Stop Task", systemImage: "stop.circle") { stop(b) }
+            case .workflow:
+                Button("Stop Workflow (\(tasks.filter { $0.toolCallID == b.toolCallID }.count) agents)", systemImage: "stop.circle") { stop(b) }
+            default:
+                Button("Stop All Background Work…", systemImage: "xmark.octagon", role: .destructive) { confirming = b }
+            }
+        }
+        Button("Go to Agent", systemImage: "scope") {
+            // In a sheet on iPhone, which would cover the conversation it scrolls.
+            if sizeClass == .compact { dismiss() }
+            Task { await conversation.goTo(callID: b.toolCallID, seq: b.callSeq) }
+        }
+        if b.kind == .workflowAgent {
+            Button("Open Transcript", systemImage: "text.bubble") { shown = b }
+        }
+    }
+
+    private func stop(_ b: Inaba_V1_BackgroundTask) {
+        Task { if await conversation.stopBackground(b) { asked = true } }
+    }
+
+    /// The agent as the log has it, kept current as it finishes, or as the host listed it when its call is above what is
+    /// read in.
+    private func agent(_ b: Inaba_V1_BackgroundTask) -> Inaba_V1_WorkflowAgent {
+        for case .tool(let t) in conversation.log.items where t.id == b.toolCallID {
+            if let a = t.agents.first(where: { $0.id == b.agentID }) { return a }
+        }
+        return .with { ($0.id, $0.label, $0.activity) = (b.agentID, b.what, b.activity); if b.hasStartedAt { $0.startedAt = b.startedAt } }
+    }
+}
+
+extension Inaba_V1_BackgroundTask {
+    var rowID: String { toolCallID + "/" + agentID }
+}
+
+/// One piece of background work: what kind, what it is, what it does now, and since when.
+struct TaskLine: View {
+    let task: Inaba_V1_BackgroundTask
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: task.kind == .subagent ? "person.crop.circle.badge.clock" : task.kind == .workflowAgent ? "point.3.connected.trianglepath.dotted" : "terminal")
+                .imageScale(.small).foregroundStyle(.secondary)
+                .accessibilityLabel(task.kind == .subagent ? Text("Subagent") : task.kind == .workflowAgent ? Text("Workflow agent") : Text("Background command"))
+            Text(verbatim: task.what.isEmpty ? task.agentID : task.what).lineLimit(1)
+            TaskActivity(task: task)
+            Spacer(minLength: 4)
+            if task.hasStartedAt {
+                Text(verbatim: Duration.seconds(max(1, now.timeIntervalSince(task.startedAt.date).rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2)))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What a piece of background work does now, read from the thread as it comes, which Conversation.steady leaves out
+/// so its every step does not draw the whole screen again; a task listed from the log has its own.
+private struct TaskActivity: View {
+    @Environment(Conversation.self) private var conversation
+    let task: Inaba_V1_BackgroundTask
+
+    var body: some View {
+        let activity = task.activity.isEmpty ? conversation.thread.backgroundTasks.first { $0.rowID == task.rowID }?.activity ?? "" : task.activity
+        if !activity.isEmpty {
+            Text(verbatim: activity).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }

@@ -99,7 +99,12 @@ func (s *fakeSession) Prompt(_ context.Context, p provider.Prompt) (string, erro
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "echo " + text + " resumed=" + s.resumed}}})
 	return "end_turn", nil
 }
-func (s *fakeSession) Interrupt(context.Context) error               { s.stop <- struct{}{}; return nil }
+func (s *fakeSession) Interrupt(context.Context) error { s.stop <- struct{}{}; return nil }
+
+// StopTaskPrompt is an agent that stops a background task when told, as Claude Code with TaskStop.
+func (s *fakeSession) StopTaskPrompt(callID, what string) string {
+	return "stop " + callID + ": " + what
+}
 func (s *fakeSession) Respond(context.Context, string, string) error { return nil }
 func (s *fakeSession) Close() error {
 	// A killed agent fails whatever turn it was in.

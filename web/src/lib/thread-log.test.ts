@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { ThreadLogDeltaSchema, ThreadLogItem_Note_Kind } from "@/gen/inaba/v1/host_pb";
-import { applyDelta, emptyLog, laidOut } from "./thread-log";
+import { ThreadLogDeltaSchema, ThreadLogItem_Note_Kind, ThreadLogItemSchema } from "@/gen/inaba/v1/host_pb";
+import { applyDelta, emptyLog, itemOf, laidOut } from "./thread-log";
 
 const user = (text: string, seq: bigint) => ({ kind: { case: "user" as const, value: { text, seq } } });
 const answer = (text: string) => ({ kind: { case: "assistant" as const, value: { text, seq: 3n } } });
@@ -56,5 +56,13 @@ describe("applyDelta", () => {
     );
     expect(rewound.items).toEqual([{ type: "note", key: "chat.rewound", values: undefined }]);
     expect(laidOut(rewound).map((b) => b.key)).toEqual(["top+1"]);
+  });
+});
+
+it("says what the agent was asked to stop", () => {
+  expect(itemOf(create(ThreadLogItemSchema, { kind: { case: "note", value: { kind: ThreadLogItem_Note_Kind.STOP_ASKED, to: "Watch the build" } } }))).toEqual({
+    type: "note",
+    key: "chat.stopAsked",
+    values: { from: "", to: "Watch the build" },
   });
 });

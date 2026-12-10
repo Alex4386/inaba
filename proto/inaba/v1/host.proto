@@ -118,6 +118,49 @@ message Thread {
   // How many agents, running or finished, the background workflows counted in background_agents
   // have in all; 0 once none runs. Clients show how far they are, as background_agents of this.
   uint32 background_agents_total = 31;
+  // Each piece of background work its agent has running, oldest first: what waiting_for and
+  // background_agents count, one by one, with what stops it. Empty once none runs.
+  repeated BackgroundTask background_tasks = 32;
+}
+
+// One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
+// one agent of a workflow. The host says what it is and how it can be stopped; clients show it.
+message BackgroundTask {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_COMMAND = 1;
+    KIND_SUBAGENT = 2;
+    KIND_WORKFLOW_AGENT = 3;
+  }
+  // How it can be stopped on its own (StopBackground), as the thread's agent allows.
+  enum Stop {
+    STOP_UNSPECIFIED = 0;
+    // StopBackground stops it alone.
+    STOP_ALONE = 1;
+    // StopBackground stops the whole workflow it is part of, every agent of it.
+    STOP_WORKFLOW = 2;
+    // Nothing stops it alone: only stopping all background work (Interrupt with background) does.
+    STOP_ALL_ONLY = 3;
+  }
+  // The tool call that started it: what StopBackground takes, and where it is in the conversation.
+  string tool_call_id = 1;
+  // For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+  string agent_id = 2;
+  Kind kind = 3;
+  // What it is for, or a workflow agent's label.
+  string what = 4;
+  // What it is doing now, where that is known.
+  string activity = 5;
+  google.protobuf.Timestamp started_at = 6;
+  // The seq of the event that first carried its tool call, for a client to read back that far to show it.
+  uint64 call_seq = 7;
+  Stop stop = 8;
+  // Stopping only the turn (Interrupt without background) ends it too, as the agent stops its
+  // workflows with the turn.
+  bool ends_with_turn = 9;
+  // A stop of it (StopBackground) is asked and not yet done; asking again does nothing until the turn
+  // that asks it is over.
+  bool stop_asked = 10;
 }
 
 // A slash command the agent offers, run by sending "/name" and its input as a message.
@@ -209,6 +252,8 @@ message QueuedMessage {
   bool resume = 4;
   // As UserMessage.from.
   AgentFrom from = 5;
+  // As UserMessage.stop_task.
+  string stop_task = 6;
 }
 
 // A folder on the host that threads are grouped under.
@@ -338,6 +383,9 @@ message UserMessage {
   // Sent by another thread's agent through inaba (its send_message or start_thread tools), not by a person
   // here; unset for a person's message.
   AgentFrom from = 5;
+  // Written by inaba, not a person: it asks the agent to stop the background task this says is for
+  // (StopBackground), by the agent's own tool, as nothing else stops one alone.
+  string stop_task = 6;
 }
 
 // Where a message another thread's agent sent came from, as inaba-server vouched for it: the server sets it
@@ -625,7 +673,8 @@ service ThreadService {
       body: "*"
     };
   }
-  // Stops the running turn and pauses the queue.
+  // Stops the running turn and pauses the queue; with background, also every piece of background work
+  // the thread's agent runs, by starting the agent again on the same conversation.
   rpc Interrupt(InterruptRequest) returns (InterruptResponse) {
     option (google.api.http) = {
       post: "/v1/threads/{thread_id}/interrupt"
@@ -756,6 +805,15 @@ service ThreadService {
   }
   // The agent's conversation again whenever it grows, until the agent is done.
   rpc WatchWorkflowAgent(GetWorkflowAgentRequest) returns (stream GetWorkflowAgentResponse);
+  // Stops one piece of the thread's background work, by the tool call that started it, as its
+  // BackgroundTask.stop says. Fails with FailedPrecondition for one that only Interrupt with
+  // background stops.
+  rpc StopBackground(StopBackgroundRequest) returns (StopBackgroundResponse) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/background/{tool_call_id}/stop"
+      body: "*"
+    };
+  }
   // Sends every event after after_seq, then new ones as they happen.
   // The events after after_seq, then each as it happens. To stay light for a thread
   // that is opened often, it leaves out what ListEvents carries for the record: a tool
@@ -1012,8 +1070,21 @@ message InterruptRequest {
   // Do not ask the agent to stop: end its process. For an agent that ignores a stop.
   // The thread keeps its conversation and starts the agent again at the next turn.
   bool force = 2;
+  // Stop the background work too (Thread.background_tasks): end the agent's process, as force does,
+  // which nothing short of stops it all.
+  bool background = 3;
 }
 message InterruptResponse {}
+
+message StopBackgroundRequest {
+  string thread_id = 1;
+  string tool_call_id = 2;
+}
+message StopBackgroundResponse {
+  // The agent was asked to stop it (UserMessage.stop_task): it does once it gets to that message,
+  // after the turn running now, rather than at once.
+  bool asked = 1;
+}
 
 message RespondRequest {
   string thread_id = 1;
@@ -1168,6 +1239,9 @@ message ThreadLogItem {
       KIND_TURN_ENDED = 4;
       KIND_TO_TERMINAL = 5;
       KIND_FROM_TERMINAL = 6;
+      // inaba asked the agent to stop a background task (UserMessage.stop_task), to says which: the
+      // agent stops it with a turn of its own.
+      KIND_STOP_ASKED = 7;
     }
     Kind kind = 1;
     string from = 2;

@@ -7,6 +7,8 @@ import androidx.core.net.toUri
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -48,6 +50,12 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.filled.Dangerous
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.AccountTree
+import android.widget.Toast
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -152,6 +160,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.backgroundTasks
 import me.alex4386.inaba.yoke.thread.FormSchema
 import me.alex4386.inaba.yoke.thread.numeric
 import me.alex4386.inaba.yoke.thread.ThreadLog
@@ -251,6 +260,7 @@ private fun noteText(note: Host.ThreadLogItem.Note, vm: Conversation): String = 
     Host.ThreadLogItem.Note.Kind.KIND_TURN_ENDED -> stringResource(R.string.note_turn_ended, note.reason)
     Host.ThreadLogItem.Note.Kind.KIND_TO_TERMINAL -> stringResource(R.string.note_to_terminal)
     Host.ThreadLogItem.Note.Kind.KIND_FROM_TERMINAL -> stringResource(R.string.note_from_terminal)
+    Host.ThreadLogItem.Note.Kind.KIND_STOP_ASKED -> stringResource(R.string.note_stop_asked, note.to)
     else -> stringResource(R.string.note_rewound)
 }
 
@@ -549,7 +559,9 @@ private fun toolIcon(kind: String): ImageVector = when (kind) {
 internal fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) {
     val failed = t.status == "failed"
     val more = t.output.isNotEmpty() || t.imagesCount > 0 || (t.input.isNotEmpty() && t.input != t.title)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Marked for a moment when Go to brought it into view.
+    val flash by animateColorAsState(if (vm.flashCall == t.id) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent, label = "flash")
+    Column(Modifier.background(flash, RoundedCornerShape(8.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Expandable(
             key, more,
             header = { open ->
@@ -753,20 +765,123 @@ internal fun AgentTranscript(toolCallId: String, agent: Host.WorkflowAgent, vm: 
     }
 }
 
-/** The workflow agents running now in the thread, each opening on its own conversation (RunningAgentsSection). */
+/**
+ * The background work running now in the thread, as the host lists it (RunningAgentsSection): a row each, whose menu
+ * stops it or finds it in the conversation; a workflow agent opens on its own conversation too.
+ */
 @Composable
-internal fun RunningAgents(vm: Conversation, header: @Composable (String) -> Unit) {
-    val running = vm.log.items.flatMap { item -> if (item.hasTool()) item.tool.agentsList.filter { it.running }.map { item.tool.id to it } else emptyList() }
-    if (running.isEmpty()) return
-    var shown by remember { mutableStateOf<Pair<String, String>?>(null) }
+internal fun RunningAgents(vm: Conversation, thread: Host.Thread, onGoTo: () -> Unit, header: @Composable (String) -> Unit) {
+    val tasks = backgroundTasks(thread, vm.log)
+    var shown by remember { mutableStateOf<Host.BackgroundTask?>(null) }
+    var confirming by remember { mutableStateOf<Host.BackgroundTask?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val asked = stringResource(R.string.bg_asked)
+    val stop = { b: Host.BackgroundTask ->
+        scope.launch { if (vm.stopBackground(b) && b.stop != Host.BackgroundTask.Stop.STOP_ALL_ONLY) Toast.makeText(context, asked, Toast.LENGTH_SHORT).show() }
+        Unit
+    }
+    // The one open stays open as it finishes, read from the log as it now stands, or as the host listed it when its
+    // call is above what is read in.
+    shown?.let { b ->
+        val agent = vm.log.items.firstNotNullOfOrNull { i -> if (i.hasTool() && i.tool.id == b.toolCallId) i.tool.agentsList.find { it.id == b.agentId } else null }
+            ?: Host.WorkflowAgent.newBuilder().setId(b.agentId).setLabel(b.what).setActivity(b.activity).setStartedAt(b.startedAt).build()
+        AgentTranscript(b.toolCallId, agent, vm) { shown = null }
+    }
+    confirming?.let { b ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.stop_all_background)) },
+            text = { Text(stringResource(R.string.stop_all_help)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = null
+                    stop(b)
+                }) { Text(stringResource(R.string.stop_all_background), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.bg_keep_running)) } },
+        )
+    }
+    if (tasks.isEmpty()) return
     val now = rememberNow(true)
-    header(pluralStringResource(R.plurals.agents_running_count, running.size, running.size))
+    header(pluralStringResource(R.plurals.still_running, tasks.size, tasks.size))
     Surface(color = MaterialTheme.colorScheme.surfaceBright, shape = RoundedCornerShape(16.dp)) {
         Column {
-            running.forEach { (tool, a) -> AgentLine(a, now, Modifier.clickable(enabled = !a.command) { shown = tool to a.id }.padding(horizontal = 16.dp, vertical = 12.dp)) }
+            tasks.forEach { b ->
+                TaskLine(vm, b, tasks, now, vm.watching, onOpen = { shown = b }, onStop = { if (b.stop == Host.BackgroundTask.Stop.STOP_ALL_ONLY) confirming = b else stop(b) }) {
+                    vm.goTo(b.toolCallId, b.callSeq)
+                    onGoTo()
+                }
+            }
         }
     }
-    shown?.let { s -> running.find { it.first == s.first && it.second.id == s.second } }?.let { (tool, a) -> AgentTranscript(tool, a, vm) { shown = null } }
+}
+
+/** One piece of background work: what it is, what it does now, since when, and its menu. */
+@Composable
+private fun TaskLine(vm: Conversation, b: Host.BackgroundTask, tasks: List<Host.BackgroundTask>, now: Long, watching: Boolean, onOpen: () -> Unit, onStop: () -> Unit, onGoTo: () -> Unit) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val agent = b.kind == Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT
+    val kind = stringResource(
+        when (b.kind) {
+            Host.BackgroundTask.Kind.KIND_SUBAGENT -> R.string.bg_kind_subagent
+            Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT -> R.string.bg_kind_workflow_agent
+            else -> R.string.bg_kind_command
+        },
+    )
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        // Only a workflow agent has a conversation of its own to open.
+        Modifier.fillMaxWidth().clickable(enabled = agent, onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            when (b.kind) {
+                Host.BackgroundTask.Kind.KIND_SUBAGENT -> Icons.Outlined.SmartToy
+                Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT -> Icons.Outlined.AccountTree
+                else -> Icons.Outlined.Terminal
+            },
+            kind, Modifier.size(18.dp), tint = quiet,
+        )
+        Column(Modifier.weight(1f)) {
+            Text(b.what.ifEmpty { b.agentId.ifEmpty { kind } }, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Conversation.steady leaves it out, so its every step does not draw the screen again; one listed from the log has its own.
+            val activity = b.activity.ifEmpty { vm.thread?.backgroundTasksList?.find { it.toolCallId == b.toolCallId && it.agentId == b.agentId }?.activity.orEmpty() }
+            if (activity.isNotEmpty()) Text(activity, style = MaterialTheme.typography.labelMedium, color = quiet, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (b.hasStartedAt()) Text(duration(now - ThreadLog.ms(b.startedAt)), style = MaterialTheme.typography.labelMedium, color = quiet)
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.bg_more)) }
+            DropdownMenu(menu, { menu = false }) {
+                // A host older than StopBackground says nothing of how its tasks stop, and stops none alone.
+                if (!watching && b.stopAsked) {
+                    Item(stringResource(R.string.bg_stop_asked), Icons.Outlined.StopCircle, enabled = false) {}
+                } else if (!watching && b.stop != Host.BackgroundTask.Stop.STOP_UNSPECIFIED) {
+                    val all = b.stop == Host.BackgroundTask.Stop.STOP_ALL_ONLY
+                    val label = when (b.stop) {
+                        Host.BackgroundTask.Stop.STOP_WORKFLOW -> tasks.count { it.toolCallId == b.toolCallId }.let { pluralStringResource(R.plurals.bg_stop_workflow, it, it) }
+                        Host.BackgroundTask.Stop.STOP_ALONE -> stringResource(R.string.bg_stop_task)
+                        else -> stringResource(R.string.stop_all_background) + "…"
+                    }
+                    Item(label, if (all) Icons.Filled.Dangerous else Icons.Outlined.StopCircle, danger = all) {
+                        menu = false
+                        onStop()
+                    }
+                }
+                Item(stringResource(R.string.bg_go_to), Icons.Outlined.MyLocation) {
+                    menu = false
+                    onGoTo()
+                }
+                if (agent) {
+                    Item(stringResource(R.string.bg_open_transcript), Icons.AutoMirrored.Outlined.Article) {
+                        menu = false
+                        onOpen()
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** The agent asks leave to do something: one button per choice, allowing ones filled. */
@@ -1117,7 +1232,7 @@ fun WorkLog(key: String, turn: Host.ThreadLogItem.Turn, work: List<Host.ThreadLo
     val background = if (running) 0 else work.sumOf { it.tool.agentsList.count { a -> !a.done && !a.stopped } }
     val context = LocalContext.current
     // Opened when what is being found is in it.
-    val target = vm.findTarget
+    val target = vm.findTarget ?: vm.goTarget
     LaunchedEffect(target) { if (target == key) toggled = true }
     Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(

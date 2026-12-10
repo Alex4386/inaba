@@ -17,6 +17,8 @@ struct Composer: View {
     @State private var stopping = false
     @State private var requesting = false
     @State private var forcing = false
+    /// Stop was pressed with background work running: whether that goes too is asked.
+    @State private var asking = false
     @State private var reading = 0
     /// Files left out of the last ones added, and why: said beside the attachments, not in an alert.
     @State private var refused: [String] = []
@@ -113,7 +115,7 @@ struct Composer: View {
                                 .foregroundStyle(over ? .red : .secondary)
                                 .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
                         }
-                        if conversation.busy { stopButton }
+                        if conversation.busy || !conversation.steady.backgroundTasks.isEmpty { stopButton }
                         sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
                     }
                     // One height for the picker, the meter, stop and send, as Messages' small send in its field.
@@ -161,6 +163,16 @@ struct Composer: View {
             Button("Force Stop", role: .destructive) { stop(force: true) }
         } message: {
             Text("Force stopping ends its process; the conversation is kept.")
+        }
+        .confirmationDialog("Stop the background work too?", isPresented: $asking, titleVisibility: .visible) {
+            if conversation.busy {
+                Button("Stop Turn Only") { stop(force: false) }
+                Button("Stop Turn and Background Work", role: .destructive) { stop(force: false, background: true) }
+            } else {
+                Button("Stop All Background Work", role: .destructive) { stop(force: false, background: true) }
+            }
+        } message: {
+            Text(stopQuestion)
         }
         .task(id: fileQuery) { await searchFiles() }
     }
@@ -346,8 +358,16 @@ struct Composer: View {
     }
 
     private var stopButton: some View {
-        Button(stopping ? "Force Stop" : "Stop", systemImage: stopping ? "xmark.octagon.fill" : "stop.fill", role: .destructive) {
-            if stopping { forcing = true } else { stop(force: false) }
+        let busy = conversation.busy
+        return Button(stopping ? "Force Stop" : busy ? "Stop" : "Stop Background Work",
+                      systemImage: stopping ? "xmark.octagon.fill" : busy ? "stop.fill" : "stop.circle", role: .destructive) {
+            if stopping {
+                forcing = true
+            } else if !conversation.steady.backgroundTasks.isEmpty {
+                asking = true
+            } else {
+                stop(force: false)
+            }
         }
         .labelStyle(.iconOnly)
         .glassButton()
@@ -355,12 +375,27 @@ struct Composer: View {
         .disabled(requesting)
     }
 
-    private func stop(force: Bool) {
+    private func stop(force: Bool, background: Bool = false) {
         requesting = true
         Task {
-            if await conversation.interrupt(force: force) { stopping = true }
+            // Stopping the background work ends the agent's process: there is nothing left to force.
+            if await conversation.interrupt(force: force, background: background), !background { stopping = true }
             requesting = false
         }
+    }
+
+    /// What each choice of the Stop question does: what stopping only the turn leaves running, and that the other
+    /// restarts the agent.
+    private var stopQuestion: String {
+        let tasks = conversation.steady.backgroundTasks
+        let keep = tasks.filter { !$0.endsWithTurn }.count
+        var parts: [String] = []
+        if conversation.busy {
+            if keep > 0 { parts.append(String(localized: "Stopping the turn only: \(keep) background tasks keep running.")) }
+            if keep < tasks.count { parts.append(String(localized: "Workflows end with the turn.")) }
+        }
+        parts.append(String(localized: "Stopping the background work restarts the agent. The conversation is kept."))
+        return parts.joined(separator: " ")
     }
 
     // MARK: Attachments

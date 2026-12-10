@@ -65,7 +65,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
      * when it last changed, its usage), so what reads it is not drawn again at each event.
      */
     val steady by derivedStateOf(structuralEqualityPolicy()) {
-        thread?.toBuilder()?.setLastSeq(0)?.setActivitySeq(0)?.setActivity("")?.clearUpdatedAt()?.clearUsage()?.build()
+        thread?.toBuilder()?.setLastSeq(0)?.setActivitySeq(0)?.setActivity("")?.clearUpdatedAt()?.clearUsage()
+            // A workflow agent's step changes its activity; the running work's rows read it from thread instead.
+            ?.apply { for (i in 0 until backgroundTasksCount) setBackgroundTasks(i, getBackgroundTasks(i).toBuilder().setActivity("")) }
+            ?.build()
     }
     /**
      * The tabs the thread's driver uses in windows of their own on the web, as its shared layout says: still listed and
@@ -774,8 +777,57 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         ).getOrThrow()
     }
 
-    /** Asks the agent to stop, or ends its process; whether the host took the request, so Stop offers to force only then. */
-    suspend fun interrupt(force: Boolean): Boolean = run { threads.interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).setForce(force).build()).getOrThrow() }
+    /**
+     * Asks the agent to stop, or ends its process; with background, its background work too (Thread.background_tasks).
+     * Whether the host took the request, so Stop offers to force only then.
+     */
+    suspend fun interrupt(force: Boolean, background: Boolean = false): Boolean = run {
+        threads.interrupt(Host.InterruptRequest.newBuilder().setThreadId(threadId).setForce(force).setBackground(background).build()).getOrThrow()
+    }
+
+    /** Stops one piece of background work as the host says it stops: alone through the agent, or only with all of it. */
+    suspend fun stopBackground(task: Host.BackgroundTask): Boolean = if (task.stop == Host.BackgroundTask.Stop.STOP_ALL_ONLY) {
+        interrupt(force = false, background = true)
+    } else {
+        run { threads.stopBackground(Host.StopBackgroundRequest.newBuilder().setThreadId(threadId).setToolCallId(task.toolCallId).build()).getOrThrow() }
+    }
+
+    // Go to a tool call in the conversation (the running work's Go to Agent)
+
+    /** The tool call looked for, and the event that first carried it, until it is read in and shown. */
+    var goingTo by mutableStateOf<Pair<String, Long>?>(null)
+        private set
+
+    /** The block Go to brought into view, to scroll to and open. */
+    var goTarget by mutableStateOf<String?>(null)
+        private set
+
+    /** The tool call Go to brought into view, marked for a moment. */
+    var flashCall by mutableStateOf<String?>(null)
+        private set
+
+    fun goTo(callId: String, seq: Long) {
+        goingTo = callId to seq
+    }
+
+    /** The block holding a tool call, once it is read in. */
+    fun blockOf(callId: String): String? = log.blocks.firstOrNull { b ->
+        (if (b.hasWork()) b.work.itemsList else listOf(b.item)).any { log.items.getOrNull(it)?.let { i -> i.hasTool() && i.tool.id == callId } == true }
+    }?.key
+
+    /** Go to has its call in view, or gave up on it (null block): the mark goes after a moment. */
+    fun arrived(block: String?) {
+        val call = goingTo?.first
+        goingTo = null
+        if (block == null) return
+        goTarget = block
+        flashCall = call
+        viewModelScope.launch {
+            delay(1500)
+            if (flashCall == call) flashCall = null
+            if (goTarget == block) goTarget = null
+        }
+    }
 
     // The queue
 
@@ -922,5 +974,20 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         fun shellKey(id: String) = "shell:$id"
 
         fun describe(e: Throwable): String = Problem.describe(e)
+    }
+}
+
+/**
+ * The thread's background work, or, from a host older than Thread.backgroundTasks that only counts its workflow agents,
+ * those running in the log, which such a host cannot stop one by one (stop unspecified).
+ */
+internal fun backgroundTasks(thread: Host.Thread, log: ThreadLog): List<Host.BackgroundTask> {
+    if (thread.backgroundTasksCount > 0 || thread.backgroundAgents == 0) return thread.backgroundTasksList
+    return log.items.filter { it.hasTool() }.flatMap { i ->
+        i.tool.agentsList.filter { !it.done && !it.stopped }.map { a ->
+            Host.BackgroundTask.newBuilder().setToolCallId(i.tool.id).setAgentId(a.id).setWhat(a.label).setActivity(a.activity)
+                .setKind(if (a.command) Host.BackgroundTask.Kind.KIND_COMMAND else Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT)
+                .also { if (a.hasStartedAt()) it.setStartedAt(a.startedAt) }.build()
+        }
     }
 }

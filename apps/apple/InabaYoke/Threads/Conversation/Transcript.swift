@@ -109,6 +109,10 @@ struct Transcript: View {
             guard let key else { return }
             withAnimation { position.scrollTo(id: key, anchor: .center) }
         }
+        .onChange(of: conversation.goTarget) { _, key in
+            guard let key else { return }
+            withAnimation { position.scrollTo(id: key, anchor: .center) }
+        }
         .overlay(alignment: .bottom) {
             if behind {
                 Button {
