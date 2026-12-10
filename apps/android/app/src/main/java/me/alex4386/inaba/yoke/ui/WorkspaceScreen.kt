@@ -719,7 +719,8 @@ internal fun ThreadRow(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        thread.title.ifEmpty { stringResource(R.string.untitled_thread) }, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        // One line, cut: the open thread's top bar is where a long title scrolls (the list never shows beside it here).
+                        thread.title.ifEmpty { stringResource(R.string.untitled_thread) }, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (unread) FontWeight.SemiBold else null,
                     )
                     if (thread.isPinned) Pin()

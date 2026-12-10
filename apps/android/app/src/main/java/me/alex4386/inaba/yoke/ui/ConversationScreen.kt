@@ -1,5 +1,8 @@
 package me.alex4386.inaba.yoke.ui
 
+import android.provider.Settings
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.outlined.Close
@@ -326,7 +329,15 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
                         } else if (thread?.hasFailed == true) {
                             Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                         }
-                        Text(steady?.let { it.title.ifEmpty { it.provider } }.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The thread open is the one whose long title scrolls, resting at its start each time round; rows and
+                        // the Live Update cut theirs. Cut here too with animations off (the system's Remove animations).
+                        val context = LocalContext.current
+                        val moves = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
+                        Text(
+                            steady?.let { it.title.ifEmpty { it.provider } }.orEmpty(), maxLines = 1,
+                            overflow = if (moves) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = if (moves) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500) else Modifier,
+                        )
                     }
                 },
                 subtitle = {

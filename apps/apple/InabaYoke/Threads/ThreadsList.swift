@@ -217,7 +217,8 @@ struct ThreadsList: View {
                       unread: t.id != selectedID && t.isUnread(marks: workspace.marks),
                       muted: workspace.snoozes.thread(t.id),
                       people: workspace.people.filter { $0.threadID == t.id },
-                      project: project ? workspace.project(t.projectID)?.name : nil)
+                      project: project ? workspace.project(t.projectID)?.name : nil,
+                      selected: t.id == selectedID)
         }
         .modifier(ThreadActions(workspace: workspace, thread: t, shown: t.id == selectedID, onOpen: { selectedID = $0 },
                                 onNewThread: { composing = Compose(projectID: $0) },
@@ -414,6 +415,8 @@ struct ThreadRow: View {
     var people: [Inaba_V1_Presence] = []
     /// The project's name, where the list mixes projects.
     var project: String?
+    /// The thread open beside the list (iPad, Mac): its long title scrolls, as the open thread's does; others are cut.
+    var selected = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -425,7 +428,14 @@ struct ThreadRow: View {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
                 layout {
                     HStack(spacing: 4) {
-                        ThreadTitle(thread: thread).lineLimit(2).fontWeight(unread ? .semibold : nil)
+                        Group {
+                            if selected && !thread.title.isEmpty {
+                                MarqueeText(text: thread.title, font: .body)
+                            } else {
+                                ThreadTitle(thread: thread).lineLimit(1)
+                            }
+                        }
+                        .fontWeight(unread ? .semibold : nil)
                         if thread.isPinned { mark("pin.fill") }
                         if thread.isArchived { mark("archivebox") }
                         if let muted { MutedMark(muted: muted) }

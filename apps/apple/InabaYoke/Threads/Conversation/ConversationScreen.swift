@@ -367,7 +367,8 @@ struct ConversationScreen: View {
                 } else if conversation.failed {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).imageScale(.small)
                 }
-                Text(verbatim: conversation.name).font(.headline).lineLimit(1)
+                // The thread open is the one whose long title scrolls (its row beside it too); other rows and the Live Activity cut theirs.
+                MarqueeText(text: conversation.name, font: .headline)
             }
             Text(verbatim: subtitle)
                 .font(.caption)

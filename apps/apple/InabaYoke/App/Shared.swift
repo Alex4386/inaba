@@ -158,3 +158,66 @@ extension Color {
         return Color(hue: Double(hue) / 360, saturation: 0.55, brightness: 0.65)
     }
 }
+
+/// One line of text that scrolls, as a marquee, when it is wider than its room: the open thread's long title (in its
+/// navigation bar, and its row in a list beside it), where other rows and the Live Activity cut it. It pauses at its start each time round; with Reduce Motion on, or
+/// when it fits, it is cut at its end instead. VoiceOver reads it whole.
+struct MarqueeText: View {
+    let text: String
+    var font: Font = .headline
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Its width on one line uncut, and the room it has.
+    @State private var full: CGFloat = 0
+    @State private var room: CGFloat = 0
+    /// When it last began from its start: when it came, or changed.
+    @State private var start = Date()
+
+    /// Points a second it moves, the gap between its two copies, and how long it rests at its start.
+    private static let speed = 30.0, gap: CGFloat = 40, rest = 1.5
+
+    var body: some View {
+        Text(verbatim: text).font(font).lineLimit(1).truncationMode(.tail)
+            .background(alignment: .leading) {
+                Text(verbatim: text).font(font).lineLimit(1).fixedSize().hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { full = $0 }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+            .opacity(moving ? 0 : 1)
+            .overlay(alignment: .leading) {
+                if moving {
+                    TimelineView(.animation) { context in
+                        let x = offset(at: context.date)
+                        HStack(spacing: Self.gap) {
+                            Text(verbatim: text)
+                            Text(verbatim: text)
+                        }
+                        .font(font).lineLimit(1).fixedSize()
+                        .offset(x: -x)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .clipped()
+                        .mask {
+                            // Its leading edge fades only while it moves: at rest its first letter is drawn whole.
+                            HStack(spacing: 0) {
+                                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: x > 0 ? 8 : 0)
+                                Rectangle()
+                                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8)
+                            }
+                        }
+                    }
+                }
+            }
+            .onChange(of: text) { start = Date() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+    }
+
+    private var moving: Bool { !reduceMotion && room > 0 && full > room + 1 }
+
+    /// How far it has moved at date: at rest, then the width of one copy and the gap, round again.
+    private func offset(at date: Date) -> CGFloat {
+        let lap = Double(full + Self.gap) / Self.speed
+        let t = max(0, date.timeIntervalSince(start)).truncatingRemainder(dividingBy: Self.rest + lap)
+        return t < Self.rest ? 0 : CGFloat((t - Self.rest) * Self.speed)
+    }
+}

@@ -57,7 +57,9 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
     thread's title and host's name as they are now, so a rename shows), sealed to the device's key: the relay and
     Apple see none of it.
   - The widget (`InabaYokeActivity`) opens it with CryptoKit, and shows the activity's own title and host for an
-    older server's state.
+    older server's state. A long title is cut at its end on one line; in the app, the open thread's scrolls
+    (`MarqueeText`: its navigation bar, and its row in a list beside it), unless Reduce Motion is on; other rows cut
+    theirs on one line.
   - The server keeps them in memory. yoke gives every running one again when it registers for
     notifications (each time it comes to the front), and when a list read succeeds after one failed.
 

@@ -140,6 +140,8 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     never one older than what went. Android drops a pushed end from before the turn it shows began. A push that fails is tried again by itself, 2 seconds on and doubling, so an end
     is not lost to the relay's budget.
   - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once.
+  - What a widget cannot do: a long title is cut at its end on one line (it cannot scroll); in the app the open
+    thread's title scrolls instead (its top bar, and its selected row beside it on iPad), and list rows cut theirs on one line.
   - The Android app's Live Update (a promoted ongoing notification, `notify/LiveUpdates.kt`) follows a turn the same way:
     in FCM mode by the device's own registration (the relay sends it as a data message with `"a"` the event, the host and
     thread sealed inside), in direct
