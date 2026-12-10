@@ -831,8 +831,12 @@ type PageFrame struct {
 	Dialog *PageDialog `protobuf:"bytes,9,opt,name=dialog,proto3" json:"dialog,omitempty"`
 	// Whether the page has history to go back or forward to, for a viewer's back and forward buttons; unset from a
 	// host before these, which says nothing either way.
-	CanGoBack     *bool `protobuf:"varint,10,opt,name=can_go_back,json=canGoBack,proto3,oneof" json:"can_go_back,omitempty"`
-	CanGoForward  *bool `protobuf:"varint,11,opt,name=can_go_forward,json=canGoForward,proto3,oneof" json:"can_go_forward,omitempty"`
+	CanGoBack    *bool `protobuf:"varint,10,opt,name=can_go_back,json=canGoBack,proto3,oneof" json:"can_go_back,omitempty"`
+	CanGoForward *bool `protobuf:"varint,11,opt,name=can_go_forward,json=canGoForward,proto3,oneof" json:"can_go_forward,omitempty"`
+	// The pointer's shape where the mouse last went on the page, the person's or the agent's, as a CSS cursor keyword
+	// (default, text, pointer, ...), for a viewer to show; empty from a host before it, or before the mouse went there.
+	// A page's own cursor image (url()) is shown as the keyword it falls back to.
+	Cursor        string `protobuf:"bytes,12,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -942,6 +946,13 @@ func (x *PageFrame) GetCanGoForward() bool {
 		return *x.CanGoForward
 	}
 	return false
+}
+
+func (x *PageFrame) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
 }
 
 // A page's own dialog, which a headless browser cannot show: the viewer shows it instead.
@@ -1652,7 +1663,7 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\n" +
 	"max_height\x18\x04 \x01(\rR\tmaxHeight\x12!\n" +
 	"\fwindow_width\x18\x05 \x01(\rR\vwindowWidth\x12#\n" +
-	"\rwindow_height\x18\x06 \x01(\rR\fwindowHeight\"\xbf\x03\n" +
+	"\rwindow_height\x18\x06 \x01(\rR\fwindowHeight\"\xd7\x03\n" +
 	"\tPageFrame\x12\x17\n" +
 	"\apage_id\x18\x01 \x01(\tR\x06pageId\x12\x12\n" +
 	"\x04jpeg\x18\x02 \x01(\fR\x04jpeg\x12%\n" +
@@ -1665,7 +1676,8 @@ const file_inaba_v1_browser_proto_rawDesc = "" +
 	"\x06dialog\x18\t \x01(\v2\x14.inaba.v1.PageDialogR\x06dialog\x12#\n" +
 	"\vcan_go_back\x18\n" +
 	" \x01(\bH\x00R\tcanGoBack\x88\x01\x01\x12)\n" +
-	"\x0ecan_go_forward\x18\v \x01(\bH\x01R\fcanGoForward\x88\x01\x01B\x0e\n" +
+	"\x0ecan_go_forward\x18\v \x01(\bH\x01R\fcanGoForward\x88\x01\x01\x12\x16\n" +
+	"\x06cursor\x18\f \x01(\tR\x06cursorB\x0e\n" +
 	"\f_can_go_backB\x11\n" +
 	"\x0f_can_go_forward\"a\n" +
 	"\n" +

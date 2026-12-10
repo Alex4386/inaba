@@ -82,10 +82,14 @@ type instance struct {
 	control     inabav1.BrowserControl
 	agentThread string
 	viewers     int
-	// changed is closed, and replaced, whenever control or an agent's cursor changes.
+	// changed is closed, and replaced, whenever control, an agent's cursor or the pointer's shape changes.
 	changed chan struct{}
 	// Where the agent last put the mouse, by page (target) id.
 	cursors map[string]*inabav1.AgentCursor
+	// Where the mouse last went on each page, the person's or the agent's, and the pointer's shape there as a CSS
+	// keyword, for watchers to see.
+	mice   map[string]mouseAt
+	shapes map[string]string
 	// The dialog each page shows and waits on, by page id.
 	dialogs map[string]*inabav1.PageDialog
 	// tools are the pages that are another's developer tools, by id, with the page each is for.

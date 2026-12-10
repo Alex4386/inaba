@@ -206,6 +206,10 @@ message PageFrame {
   // host before these, which says nothing either way.
   optional bool can_go_back = 10;
   optional bool can_go_forward = 11;
+  // The pointer's shape where the mouse last went on the page, the person's or the agent's, as a CSS cursor keyword
+  // (default, text, pointer, ...), for a viewer to show; empty from a host before it, or before the mouse went there.
+  // A page's own cursor image (url()) is shown as the keyword it falls back to.
+  string cursor = 12;
 }
 
 // A page's own dialog, which a headless browser cannot show: the viewer shows it instead.

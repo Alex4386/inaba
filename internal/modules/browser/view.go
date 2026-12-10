@@ -94,7 +94,7 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 	// Who has the browser, now and whenever that changes, so the viewer knows whether it may act.
 	control, changed := in.watchControl()
 	pageID := string(p.TargetID)
-	if err := send(&inabav1.PageFrame{PageId: pageID, Control: control, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID)}); err != nil {
+	if err := send(&inabav1.PageFrame{PageId: pageID, Control: control, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID), Cursor: in.shapeOf(pageID)}); err != nil {
 		return err
 	}
 	go func(changed <-chan struct{}) {
@@ -111,7 +111,7 @@ func (s *service) WatchPage(ctx context.Context, req *inabav1.WatchPageRequest, 
 			case <-ctx.Done():
 				return
 			}
-			if send(&inabav1.PageFrame{PageId: pageID, Control: now, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID)}) != nil {
+			if send(&inabav1.PageFrame{PageId: pageID, Control: now, AgentCursor: in.cursorOf(pageID), Dialog: in.dialogOf(pageID), Cursor: in.shapeOf(pageID)}) != nil {
 				return
 			}
 		}
@@ -284,6 +284,7 @@ func (s *service) Input(ctx context.Context, req *inabav1.BrowserInputRequest) (
 			ev.Button = proto.InputMouseButtonNone
 		}
 		err = ev.Call(p)
+		in.mouseTo(string(p.TargetID), m.X, m.Y)
 	case *inabav1.BrowserInputRequest_Key:
 		k := e.Key
 		t := proto.InputDispatchKeyEventTypeKeyUp

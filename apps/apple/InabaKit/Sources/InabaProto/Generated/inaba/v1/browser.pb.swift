@@ -384,6 +384,11 @@ public struct Inaba_V1_PageFrame: Sendable {
   /// Clears the value of `canGoForward`. Subsequent reads from it will return its default value.
   public mutating func clearCanGoForward() {self._canGoForward = nil}
 
+  /// The pointer's shape where the mouse last went on the page, the person's or the agent's, as a CSS cursor keyword
+  /// (default, text, pointer, ...), for a viewer to show; empty from a host before it, or before the mouse went there.
+  /// A page's own cursor image (url()) is shown as the keyword it falls back to.
+  public var cursor: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1060,7 +1065,7 @@ extension Inaba_V1_WatchPageRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PageFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0\u{3}can_go_back\0\u{3}can_go_forward\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}page_id\0\u{1}jpeg\0\u{3}viewport_width\0\u{3}viewport_height\0\u{1}url\0\u{1}title\0\u{1}control\0\u{3}agent_cursor\0\u{1}dialog\0\u{3}can_go_back\0\u{3}can_go_forward\0\u{1}cursor\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1079,6 +1084,7 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       case 9: try { try decoder.decodeSingularMessageField(value: &self._dialog) }()
       case 10: try { try decoder.decodeSingularBoolField(value: &self._canGoBack) }()
       case 11: try { try decoder.decodeSingularBoolField(value: &self._canGoForward) }()
+      case 12: try { try decoder.decodeSingularStringField(value: &self.cursor) }()
       default: break
       }
     }
@@ -1122,6 +1128,9 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     try { if let v = self._canGoForward {
       try visitor.visitSingularBoolField(value: v, fieldNumber: 11)
     } }()
+    if !self.cursor.isEmpty {
+      try visitor.visitSingularStringField(value: self.cursor, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1137,6 +1146,7 @@ extension Inaba_V1_PageFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if lhs._dialog != rhs._dialog {return false}
     if lhs._canGoBack != rhs._canGoBack {return false}
     if lhs._canGoForward != rhs._canGoForward {return false}
+    if lhs.cursor != rhs.cursor {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -236,7 +236,60 @@ func (in *instance) agentMouse(pageID, kind string, x, y float64) {
 		pressed = false
 	}
 	in.cursors[pageID] = &inabav1.AgentCursor{X: x, Y: y, Pressed: pressed}
+	in.mouseAtLocked(pageID, x, y)
 	// Woken like a change of hands: the page's watchers send it on.
+	if in.changed != nil {
+		close(in.changed)
+	}
+	in.changed = make(chan struct{})
+}
+
+// mouseAt is where the mouse went on a page, n counting its moves.
+type mouseAt struct {
+	x, y float64
+	n    uint64
+}
+
+// mouseTo notes where the mouse went on a page, for the pointer's shape there to be found.
+func (in *instance) mouseTo(pageID string, x, y float64) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.mouseAtLocked(pageID, x, y)
+}
+
+func (in *instance) mouseAtLocked(pageID string, x, y float64) {
+	if in.mice == nil {
+		in.mice = map[string]mouseAt{}
+	}
+	in.mice[pageID] = mouseAt{x, y, in.mice[pageID].n + 1}
+}
+
+// mouseOn is where the mouse last went on a page, if it has.
+func (in *instance) mouseOn(pageID string) (mouseAt, bool) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	m, ok := in.mice[pageID]
+	return m, ok
+}
+
+// shapeOf is the pointer's shape where the mouse is on a page, as a CSS keyword; "" before it is known.
+func (in *instance) shapeOf(pageID string) string {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	return in.shapes[pageID]
+}
+
+// setShape notes the pointer's shape on a page, waking its watchers when it changed.
+func (in *instance) setShape(pageID, shape string) {
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if in.shapes[pageID] == shape {
+		return
+	}
+	if in.shapes == nil {
+		in.shapes = map[string]string{}
+	}
+	in.shapes[pageID] = shape
 	if in.changed != nil {
 		close(in.changed)
 	}

@@ -1,4 +1,34 @@
-import { ArrowLeftIcon, ArrowRightIcon, BotIcon, CodeXmlIcon, HandIcon, MonitorIcon, MoreHorizontalIcon, MousePointer2Icon, RotateCwIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BanIcon,
+  BotIcon,
+  CircleHelpIcon,
+  CodeXmlIcon,
+  CopyIcon,
+  CrosshairIcon,
+  HandGrabIcon,
+  HandIcon,
+  HourglassIcon,
+  LinkIcon,
+  LoaderIcon,
+  type LucideIcon,
+  MonitorIcon,
+  MoreHorizontalIcon,
+  MousePointer2Icon,
+  MoveDiagonal2Icon,
+  MoveDiagonalIcon,
+  MoveHorizontalIcon,
+  MoveIcon,
+  MoveVerticalIcon,
+  PlusIcon,
+  PointerIcon,
+  RotateCwIcon,
+  SquareMenuIcon,
+  TextCursorIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react";
 import { type MouseEvent, type TouchEvent, type WheelEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
@@ -14,6 +44,43 @@ import { type Heard, modifierBits, translator } from "./ime";
 import { inputLine } from "./input-line";
 
 const buttons = ["left", "middle", "right"];
+// The agent's mouse in the shape the page gives the pointer there (PageFrame.cursor), as icons: the hand is drawn from
+// its finger's tip, the rest about their middle. A keyword not here is the arrow, drawn from its tip.
+const SHAPES: Record<string, [LucideIcon, "finger" | "middle"]> = {
+  pointer: [PointerIcon, "finger"],
+  help: [CircleHelpIcon, "middle"],
+  progress: [LoaderIcon, "middle"],
+  wait: [HourglassIcon, "middle"],
+  text: [TextCursorIcon, "middle"],
+  "vertical-text": [TextCursorIcon, "middle"],
+  crosshair: [CrosshairIcon, "middle"],
+  cell: [PlusIcon, "middle"],
+  move: [MoveIcon, "middle"],
+  "all-scroll": [MoveIcon, "middle"],
+  grab: [HandIcon, "middle"],
+  grabbing: [HandGrabIcon, "middle"],
+  "not-allowed": [BanIcon, "middle"],
+  "no-drop": [BanIcon, "middle"],
+  copy: [CopyIcon, "middle"],
+  alias: [LinkIcon, "middle"],
+  "context-menu": [SquareMenuIcon, "middle"],
+  "zoom-in": [ZoomInIcon, "middle"],
+  "zoom-out": [ZoomOutIcon, "middle"],
+  "ew-resize": [MoveHorizontalIcon, "middle"],
+  "e-resize": [MoveHorizontalIcon, "middle"],
+  "w-resize": [MoveHorizontalIcon, "middle"],
+  "col-resize": [MoveHorizontalIcon, "middle"],
+  "ns-resize": [MoveVerticalIcon, "middle"],
+  "n-resize": [MoveVerticalIcon, "middle"],
+  "s-resize": [MoveVerticalIcon, "middle"],
+  "row-resize": [MoveVerticalIcon, "middle"],
+  "nwse-resize": [MoveDiagonal2Icon, "middle"],
+  "nw-resize": [MoveDiagonal2Icon, "middle"],
+  "se-resize": [MoveDiagonal2Icon, "middle"],
+  "nesw-resize": [MoveDiagonalIcon, "middle"],
+  "ne-resize": [MoveDiagonalIcon, "middle"],
+  "sw-resize": [MoveDiagonalIcon, "middle"],
+};
 // A finger on the picture: where it was last, and whether it is still deciding, scrolling, or dragging.
 type Finger = { x: number; y: number; mode: "pending" | "scroll" | "drag"; timer: ReturnType<typeof setTimeout> };
 // What of a mouse event, React's or the window's, goes to the page.
@@ -88,6 +155,8 @@ export function BrowserPanel({
   const locked = agentHas && !shownPage?.devtools;
   // Where the agent last put the mouse, in the page's CSS pixels, shown over the picture while it works.
   const [agentCursor, setAgentCursor] = useState<AgentCursor>();
+  // The pointer's shape where the mouse last went on the page, as a CSS keyword; empty from a host before it.
+  const [shape, setShape] = useState("");
   // The page's own dialog, which the headless browser cannot show: answered here instead.
   const [dialog, setDialog] = useState<PageDialog>();
   const [handing, setHanding] = useState(false);
@@ -209,6 +278,7 @@ export function BrowserPanel({
             setDropped(false);
             setControl(frame.control);
             setAgentCursor(frame.agentCursor);
+            setShape(frame.cursor);
             setDialog(frame.dialog);
             // One without a picture only says who has the browser now.
             if (frame.jpeg.length === 0) continue;
@@ -464,6 +534,8 @@ export function BrowserPanel({
             alt={t("browser.screen")}
             draggable={false}
             className="block max-h-full max-w-full cursor-default touch-none object-contain select-none [-webkit-touch-callout:none]"
+            // The person's pointer over the picture takes the shape the page gives it there, while it is theirs to use.
+            style={driving && !locked && shape ? { cursor: shape } : undefined}
             title={locked ? t("browser.agentUsing") : driving ? undefined : t("drive.spectating")}
             onMouseDown={(e) => driving && !locked && onPress(e)}
             onMouseMove={onMove}
@@ -486,7 +558,7 @@ export function BrowserPanel({
             }}
           >
             {agentCursor.pressed && <span className="bg-primary/30 absolute -top-3 -left-3 size-6 animate-ping rounded-full" />}
-            <MousePointer2Icon className="fill-primary text-primary-foreground size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow" />
+            <AgentShape shape={shape} />
           </div>
         )}
         {dropped && !error && <ReconnectCard onReconnect={reconnect} />}
@@ -532,6 +604,14 @@ export function BrowserPanel({
       </div>
     </div>
   );
+}
+
+/** The agent's mouse in the pointer's shape, its point where the mouse is. */
+function AgentShape({ shape }: { shape: string }) {
+  if (shape === "none") return null;
+  const [Icon, at] = SHAPES[shape] ?? [MousePointer2Icon, "tip"];
+  const place = { tip: "fill-primary text-primary-foreground -translate-x-0.5 -translate-y-0.5", finger: "text-primary -translate-x-[7px] -translate-y-px", middle: "text-primary -translate-x-1/2 -translate-y-1/2" };
+  return <Icon className={`size-5 drop-shadow ${place[at]}`} />;
 }
 
 /** A page's alert, confirm, prompt or leave-the-page question, over its picture, as the browser would show it. */

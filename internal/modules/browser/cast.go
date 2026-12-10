@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-rod/rod"
@@ -22,6 +23,8 @@ type cast struct {
 	err   error
 	// last is the latest picture, for one who joins: Chrome sends a frame only when the page changes.
 	last *inabav1.PageFrame
+	// painted counts the frames, so the pointer's shape is looked for again as the page changes.
+	painted atomic.Uint64
 }
 
 // watch joins the page's cast, starting it for the first watcher. The picture is the window's own size:
@@ -42,7 +45,7 @@ func (s *service) watch(in *instance, p *rod.Page) (frames <-chan *inabav1.PageF
 	// One who joins sees the page at once, with who has it now rather than when the picture was taken.
 	if c.last != nil {
 		f := gproto.Clone(c.last).(*inabav1.PageFrame)
-		f.Control, f.AgentCursor, f.Dialog = in.controlNow(), in.cursorOf(id), in.dialogOf(id)
+		f.Control, f.AgentCursor, f.Dialog, f.Cursor = in.controlNow(), in.cursorOf(id), in.dialogOf(id), in.shapeOf(id)
 		sub <- f
 	}
 	s.mu.Unlock()
@@ -84,7 +87,8 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 	stale := true
 	var back, forward bool
 	wait := p.EachEvent(func(f *proto.PageScreencastFrame) bool {
-		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id), Dialog: in.dialogOf(id)}
+		c.painted.Add(1)
+		frame := &inabav1.PageFrame{PageId: id, Jpeg: f.Data, Control: in.controlNow(), AgentCursor: in.cursorOf(id), Dialog: in.dialogOf(id), Cursor: in.shapeOf(id)}
 		if m := f.Metadata; m != nil {
 			frame.ViewportWidth, frame.ViewportHeight = m.DeviceWidth, m.DeviceHeight
 		}
@@ -144,6 +148,7 @@ func (s *service) run(ctx context.Context, c *cast, in *instance, p *rod.Page) {
 		return
 	}
 	go keepInFront(ctx, p)
+	go followShape(ctx, in, p, &c.painted)
 	wait()
 	// No one watches any more, or the page went; it stops sending, if it is still there to hear it.
 	_ = proto.PageStopScreencast{}.Call(p.Context(context.Background()))
