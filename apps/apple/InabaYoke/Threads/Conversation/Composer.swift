@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 /// The message box: text with / commands and @ file suggestions, attachments, the agent's options, and send and stop.
 struct Composer: View {
-    @Environment(Conversation.self) private var conversation
+    @Environment(Conversation.self) fileprivate var conversation
     @State private var files: [String] = []
     @State private var active = 0
     /// The token closed with Escape, until the one typed changes.
@@ -16,16 +16,16 @@ struct Composer: View {
     /// Whether Stop was pressed for the turn still running; it then offers to force it.
     @State private var stopping = false
     @State private var requesting = false
-    @State private var forcing = false
+    @State fileprivate var forcing = false
     /// Stop was pressed with background work running: whether that goes too is asked.
-    @State private var asking = false
+    @State fileprivate var asking = false
     @State private var reading = 0
     /// Files left out of the last ones added, and why: said beside the attachments, not in an alert.
     @State private var refused: [String] = []
     @State private var photos: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
-    @State private var tooLong = false
+    @State fileprivate var tooLong = false
     @State private var takingPhoto = false
     /// Whether the clipboard holds an image or a file, which asking does not bring up the paste alert.
     @State private var canPaste = false
@@ -37,6 +37,41 @@ struct Composer: View {
         let insert: String
         var builtin: String?
         var file = false
+    }
+
+    /// The options, the meter, the count, Stop and Send, under the field. Apart from body, which took the type checker
+    /// most of a second with it inside.
+    private func controlRow(length: Int, over: Bool, offered: [String]?) -> some View {
+        // No glass container around them: it laid them out again on every event of a running turn,
+        // and taps on the model menu were lost to it.
+        HStack(spacing: 10) {
+            // → only where there is a key to press; without a keyboard, what the send button does with it.
+            if let offered, conversation.text.isEmpty {
+                Group {
+                    if Self.hasKeyboard { Text("→ to fill in") } else { Text("Press Send to send the suggestion") }
+                }
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
+            }
+            Spacer(minLength: 0)
+            if !conversation.thread.options.isEmpty || conversation.providers.count > 1 {
+                OptionsButton(options: conversation.options, pending: Set(conversation.pendingOptions.keys),
+                              switching: conversation.switchingProvider != nil,
+                              agent: conversation.providerName(conversation.thread.provider),
+                              pick: conversation.pick, showAll: { conversation.showingOptions = true })
+                    .equatable()
+            }
+            if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
+            if length > ComposerInput.warnPromptChars {
+                Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(over ? .red : .secondary)
+                    .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
+            }
+            if conversation.busy || !conversation.steady.backgroundTasks.isEmpty { stopButton }
+            sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
+        }
+        // One height for the picker, the meter, stop and send, as Messages' small send in its field.
+        .controlSize(.small)
     }
 
     var body: some View {
@@ -90,36 +125,7 @@ struct Composer: View {
                             paste(board.itemProviders)
                             return .handled
                         }
-                    // No glass container around them: it laid them out again on every event of a running turn,
-                    // and taps on the model menu were lost to it.
-                    HStack(spacing: 10) {
-                        // → only where there is a key to press; without a keyboard, what the send button does with it.
-                        if let offered, conversation.text.isEmpty {
-                            Group {
-                                if Self.hasKeyboard { Text("→ to fill in") } else { Text("Press Send to send the suggestion") }
-                            }
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1).accessibilityHidden(offered.isEmpty)
-                        }
-                        Spacer(minLength: 0)
-                        if !conversation.thread.options.isEmpty || conversation.providers.count > 1 {
-                            OptionsButton(options: conversation.options, pending: Set(conversation.pendingOptions.keys),
-                                          switching: conversation.switchingProvider != nil,
-                                          agent: conversation.providerName(conversation.thread.provider),
-                                          pick: conversation.pick, showAll: { conversation.showingOptions = true })
-                                .equatable()
-                        }
-                        if conversation.thread.hasUsage { UsageMeter(usage: conversation.thread.usage) }
-                        if length > ComposerInput.warnPromptChars {
-                            Text(verbatim: "\(length.formatted(over ? .number : .number.notation(.compactName)))/\(ComposerInput.maxPromptChars.formatted(.number.notation(.compactName)))")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(over ? .red : .secondary)
-                                .accessibilityLabel(Text("\(length) of \(ComposerInput.maxPromptChars) characters"))
-                        }
-                        if conversation.busy || !conversation.steady.backgroundTasks.isEmpty { stopButton }
-                        sendButton(over: over, empty: length == 0 && conversation.attachments.isEmpty && offered == nil)
-                    }
-                    // One height for the picker, the meter, stop and send, as Messages' small send in its field.
-                    .controlSize(.small)
+                    controlRow(length: length, over: over, offered: offered)
                 }
                 .padding(10)
                 .composerBox()
@@ -154,26 +160,7 @@ struct Composer: View {
         .onChange(of: over) { _, now in
             if now { AccessibilityNotification.Announcement(String(localized: "The message is longer than \(ComposerInput.maxPromptChars) characters.")).post() }
         }
-        .alert("Message Too Long", isPresented: $tooLong) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("The message is longer than \(ComposerInput.maxPromptChars) characters. Shorten it or attach the text as a file with @.")
-        }
-        .confirmationDialog("The agent has not stopped yet.", isPresented: $forcing, titleVisibility: .visible) {
-            Button("Force Stop", role: .destructive) { stop(force: true) }
-        } message: {
-            Text("Force stopping ends its process; the conversation is kept.")
-        }
-        .confirmationDialog("Stop the background work too?", isPresented: $asking, titleVisibility: .visible) {
-            if conversation.busy {
-                Button("Stop Turn Only") { stop(force: false) }
-                Button("Stop Turn and Background Work", role: .destructive) { stop(force: false, background: true) }
-            } else {
-                Button("Stop All Background Work", role: .destructive) { stop(force: false, background: true) }
-            }
-        } message: {
-            Text(stopQuestion)
-        }
+        .modifier(StopDialogs(composer: self))
         .task(id: fileQuery) { await searchFiles() }
     }
 
@@ -375,7 +362,7 @@ struct Composer: View {
         .disabled(requesting)
     }
 
-    private func stop(force: Bool, background: Bool = false) {
+    fileprivate func stop(force: Bool, background: Bool = false) {
         requesting = true
         Task {
             // Stopping the background work ends the agent's process: there is nothing left to force.
@@ -386,7 +373,7 @@ struct Composer: View {
 
     /// What each choice of the Stop question does: what stopping only the turn leaves running, and that the other
     /// restarts the agent.
-    private var stopQuestion: String {
+    fileprivate var stopQuestion: String {
         let tasks = conversation.steady.backgroundTasks
         let keep = tasks.filter { !$0.endsWithTurn }.count
         var parts: [String] = []
@@ -692,5 +679,35 @@ private struct CameraPicker: UIViewControllerRepresentable {
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
+    }
+}
+
+/// The composer's alert and its two questions on stopping, out of its body, which took the type checker most of a
+/// second with them inside.
+private struct StopDialogs: ViewModifier {
+    let composer: Composer
+
+    func body(content: Content) -> some View {
+        content
+    .alert("Message Too Long", isPresented: composer.$tooLong) {
+        Button("OK", role: .cancel) {}
+    } message: {
+        Text("The message is longer than \(ComposerInput.maxPromptChars) characters. Shorten it or attach the text as a file with @.")
+    }
+    .confirmationDialog("The agent has not stopped yet.", isPresented: composer.$forcing, titleVisibility: .visible) {
+        Button("Force Stop", role: .destructive) { composer.stop(force: true) }
+    } message: {
+        Text("Force stopping ends its process; the conversation is kept.")
+    }
+    .confirmationDialog("Stop the background work too?", isPresented: composer.$asking, titleVisibility: .visible) {
+        if composer.conversation.busy {
+            Button("Stop Turn Only") { composer.stop(force: false) }
+            Button("Stop Turn and Background Work", role: .destructive) { composer.stop(force: false, background: true) }
+        } else {
+            Button("Stop All Background Work", role: .destructive) { composer.stop(force: false, background: true) }
+        }
+    } message: {
+        Text(composer.stopQuestion)
+    }
     }
 }
