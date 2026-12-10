@@ -117,12 +117,17 @@ struct Composer: View {
                         .focused($focused)
                         .onKeyPress(keys: [.return, .tab, .upArrow, .downArrow, .escape, .rightArrow], phases: .down) { key(suggestions, offered, $0) }
                         .onChange(of: conversation.text) { dismissed = nil }
-                        // ⌘V of an image: the field pastes only text, so with no text to paste the key comes on to
-                        // here and the image is attached. Text, as with an image beside it, the field pastes itself.
+                        // ⌘V of an image attaches it. The field pastes only text, and on iPad the Edit menu's Paste takes
+                        // ⌘V before a key press is seen: the paste it cannot do comes on to the destination, the key
+                        // press only where the menu lets it through.
+                        .pasteDestination(for: Data.self) { _ in
+                            paste(UIPasteboard.general.itemProviders)
+                        } validator: { items in
+                            Self.pastesAttachment ? items : []
+                        }
                         .onKeyPress(characters: ["v"], phases: .down) { press in
-                            let board = UIPasteboard.general
-                            guard press.modifiers == .command, !board.hasStrings, board.hasImages || board.hasURLs else { return .ignored }
-                            paste(board.itemProviders)
+                            guard press.modifiers == .command, Self.pastesAttachment else { return .ignored }
+                            paste(UIPasteboard.general.itemProviders)
                             return .handled
                         }
                     controlRow(length: length, over: over, offered: offered)
@@ -491,6 +496,13 @@ struct Composer: View {
             }
             reading -= 1
         }
+    }
+
+    /// Whether ⌘V attaches what is copied rather than pasting text: an image even with text beside it, as a file
+    /// copied in the Finder carries its name, and links only with no text to paste.
+    private static var pastesAttachment: Bool {
+        let board = UIPasteboard.general
+        return board.hasImages || (board.hasURLs && !board.hasStrings)
     }
 
     private func checkPaste() {
