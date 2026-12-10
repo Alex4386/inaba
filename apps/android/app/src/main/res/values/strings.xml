@@ -847,6 +847,7 @@
     <string name="owner_takes_over_detail">Lets the owner take control of a thread someone else is using, as administrators can. When off, whoever is using it keeps control until they hand it back.</string>
     <string name="connection">Connection</string>
     <string name="through_server">Going through the server</string>
+    <string name="straight_to_host">Connected straight to the host</string>
     <string name="version">Version</string>
     <string name="id">ID</string>
     <string name="channel">Channel</string>

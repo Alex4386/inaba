@@ -2,7 +2,7 @@
 
 package main
 
-// The yoke subset for the Android app, over JNI: built with -tags yoke -buildmode=c-shared for each of
+// The yoke subset for the Android app, over JNI: built with -tags yoke,webrtc -buildmode=c-shared for each of
 // Android's ABIs (apps/android/app/build.gradle.kts), as libinaba.so, which me.alex4386.inaba.yoke.Libinaba
 // loads. Text crosses as UTF-8 bytes, as the C functions take it; an error is thrown as an
 // IllegalArgumentException with its message.
@@ -88,3 +88,26 @@ func Java_me_alex4386_inaba_yoke_Libinaba_pushPublicKey(env *C.JNIEnv, _ C.jclas
 	}
 	return reply(env, k.PublicKey().Bytes(), nil)
 }
+
+// See inaba_peer_base: where the app's proxy for the server serves, on the loopback address.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_peerBase
+func Java_me_alex4386_inaba_yoke_Libinaba_peerBase(env *C.JNIEnv, _ C.jclass, server C.jbyteArray) C.jbyteArray {
+	base, err := peerBase(string(bytesOf(env, server)))
+	return reply(env, []byte(base), err)
+}
+
+// See inaba_peer_direct.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_peerDirect
+func Java_me_alex4386_inaba_yoke_Libinaba_peerDirect(env *C.JNIEnv, _ C.jclass, host C.jbyteArray) C.jboolean {
+	if peerDirect(string(bytesOf(env, host))) {
+		return C.JNI_TRUE
+	}
+	return C.JNI_FALSE
+}
+
+// See inaba_peer_reset.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_peerReset
+func Java_me_alex4386_inaba_yoke_Libinaba_peerReset(env *C.JNIEnv, _ C.jclass) { peerReset() }

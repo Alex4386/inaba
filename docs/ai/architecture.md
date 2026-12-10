@@ -47,6 +47,7 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   - `fdroid` gets notifications over its own connection to the server, `WatchNotifications` (`internal/server/watchnotify.go`), kept by a foreground service.
   - `play` can also get them through FCM and the push relay, sealed to the device's key.
   - Its business routines are libinaba's yoke subset over JNI (`cmd/libinaba/jni.go`), built by Gradle with Go and the NDK as `libinaba.so` for each ABI.
+  - It is built with `-tags yoke,webrtc`, as yoke's is, so its calls to a host go to `internal/peerlink`'s loopback proxy (`Inaba.kt`, `Libinaba.peerBase`): straight to the host when it can, the server's relay otherwise. Without libinaba (unit tests), and on Android 7 (Go's TLS lacks the Let's Encrypt root the app brings), they go to the server.
   - Its terminals are native: ConnectBot's termlib (`org.connectbot:termlib`, a Compose component over libvterm through JNI), a dependency from Maven Central.
     - `thread/TerminalSession.kt` holds the emulator and the stream to the host; `ui/TerminalPane.kt` draws it and has the row of keys.
     - A screen's ViewModel keeps its sessions (`TerminalSessions`), so a terminal outlives a rotation and a visit to another screen.

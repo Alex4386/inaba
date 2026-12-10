@@ -36,7 +36,7 @@ You need:
 - The Android SDK (platform 37.2) and NDK (the `ndkVersion` in `app/build.gradle.kts`). Put the SDK's path in `local.properties` as `sdk.dir`.
 - Go, at the version `go.mod` asks for, on `PATH` (or give it as the Gradle property `yoke.go`).
 
-Gradle builds libinaba's yoke subset (`cmd/libinaba`) with Go for each ABI, as `libinaba.so`. The app reaches it over JNI (`cmd/libinaba/jni.go`, `Libinaba.kt`).
+Gradle builds libinaba's yoke subset (`cmd/libinaba`) with Go for each ABI, as `libinaba.so`. The app reaches it over JNI (`cmd/libinaba/jni.go`, `Libinaba.kt`). It carries the app's calls to hosts too: straight to a host over WebRTC when it can, through the server otherwise, as the iPhone app does.
 
 The terminals are drawn by ConnectBot's [termlib](https://github.com/connectbot/termlib) (Apache-2.0, with libvterm, MIT), a dependency from Maven Central.
 

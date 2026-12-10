@@ -76,7 +76,7 @@ android {
 }
 
 // libinaba's yoke subset (cmd/libinaba, its JNI in jni.go), built by Go for each ABI with the NDK's clang as libinaba.so:
-// the business routines yoke shares with the host. Go comes from PATH, or the gradle property yoke.go.
+// the business routines yoke shares with the host, and the proxy that reaches hosts directly. Go comes from PATH, or the gradle property yoke.go.
 val libinabaABIs = mapOf(
     // ABI to GOARCH and clang's target.
     "arm64-v8a" to ("arm64" to "aarch64-linux-android"),
@@ -109,9 +109,11 @@ val libinaba = libinabaABIs.map { (abi, target) ->
         environment("GOARCH", goarch)
         if (goarch == "arm") environment("GOARM", "7")
         // Reproducible, as F-Droid builds it again: no paths, no VCS stamp, no symbols; 16 KB pages, as Android 15 on asks.
+        // webrtc brings the direct connections to hosts (internal/peerlink); pion's Android network interfaces
+        // (github.com/wlynxg/anet) reach into net by go:linkname, which Go's linker refuses without -checklinkname=0.
         commandLine(
-            providers.gradleProperty("yoke.go").getOrElse("go"), "build", "-tags", "yoke", "-trimpath", "-buildvcs=false",
-            "-buildmode=c-shared", "-ldflags=-s -w -extldflags=-Wl,-z,max-page-size=16384",
+            providers.gradleProperty("yoke.go").getOrElse("go"), "build", "-tags", "yoke,webrtc", "-trimpath", "-buildvcs=false",
+            "-buildmode=c-shared", "-ldflags=-s -w -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384",
             "-o", out.get().asFile.path, "./cmd/libinaba",
         )
     }

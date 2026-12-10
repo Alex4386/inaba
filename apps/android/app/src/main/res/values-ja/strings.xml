@@ -832,6 +832,7 @@
     <string name="owner_takes_over_detail">ほかの人が使用中のスレッドの操作権を、管理者と同じようにオーナーが引き継げるようにします。オフのときは、使用中の人が返すまで操作権は移りません。</string>
     <string name="connection">接続</string>
     <string name="through_server">サーバ経由で接続中</string>
+    <string name="straight_to_host">ホストに直接接続中</string>
     <string name="version">バージョン</string>
     <string name="id">ID</string>
     <string name="channel">チャンネル</string>

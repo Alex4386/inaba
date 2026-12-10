@@ -18,5 +18,20 @@ object Libinaba {
     /** The public half of the device's 32-byte X25519 private key. */
     external fun pushPublicKey(key: ByteArray): ByteArray
 
+    /**
+     * Where the proxy for the server serves on the loopback address (internal/peerlink): it carries a call to a host
+     * straight to it over WebRTC when it can, through the server's relay otherwise. Throws when libinaba was built
+     * without webrtc.
+     */
+    fun peerBase(server: String): String = String(peerBase(server.toByteArray()))
+
+    /** Whether calls to the host go straight to it now. */
+    fun peerDirect(host: String): Boolean = peerDirect(host.toByteArray())
+
+    /** Drops the direct connections and has the proxy listen again: for coming back to the front, or a new network. */
+    external fun peerReset()
+
     private external fun serverURL(typed: ByteArray): ByteArray
+    private external fun peerBase(server: ByteArray): ByteArray
+    private external fun peerDirect(host: ByteArray): Boolean
 }

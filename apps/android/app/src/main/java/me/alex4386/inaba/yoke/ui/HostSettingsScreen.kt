@@ -277,6 +277,8 @@ private fun HostAboutPage(inaba: Inaba, vm: HostWorkspace, host: Server.Host, on
     var name by rememberSaveable { mutableStateOf(host.name) }
     var info by remember { mutableStateOf<Host.SystemInfo?>(null) }
     var noInfo by remember { mutableStateOf(false) }
+    // Calls reach the host straight, not through the server (Inaba.isDirect), as last looked.
+    var direct by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(host.id, host.online) {
@@ -291,6 +293,7 @@ private fun HostAboutPage(inaba: Inaba, vm: HostWorkspace, host: Server.Host, on
                 } catch (e: Exception) {
                     noInfo = info == null
                 }
+                direct = inaba.isDirect(host.id)
                 delay(SYSTEM_EVERY)
             }
         }
@@ -371,8 +374,10 @@ private fun HostAboutPage(inaba: Inaba, vm: HostWorkspace, host: Server.Host, on
             }
             gap()
             group(listOf<SheetRow>(
-                // shortcut: this app has no connection straight to a host (Inaba.isDirect on iOS), so an online one is always reached through the server; say which once it has.
-                { shapes -> ValueRow(stringResource(R.string.connection), shapes) { Plain(stringResource(if (host.online) R.string.through_server else R.string.offline)) } },
+                { shapes ->
+                    val state = if (!host.online) R.string.offline else if (direct) R.string.straight_to_host else R.string.through_server
+                    ValueRow(stringResource(R.string.connection), shapes) { Plain(stringResource(state)) }
+                },
                 { shapes -> ValueRow(stringResource(R.string.version), shapes) { Plain(info?.inabaVersion ?: host.system.inabaVersion.ifEmpty { "—" }) } },
                 { shapes ->
                     SegmentedListItem(

@@ -103,7 +103,6 @@ Missed by the first reader:
 
 ## Host settings and admin
 
-- [S, partial] About's Connection row says Offline or "Going through the server" only: the Android app has no connection straight to a host (iOS Inaba.isDirect), so "Connected straight to the host" is never said. Needs: the direct transport, a feature of its own.
 - [S, partial] Settings lists show load failures with a retry, pull to refresh, and action failures in an alert, everywhere in host settings and admin. Needs: A shared loader for the new screens (YokeUI.kt's Loaded() went when the hosts list got its own; Unavailable and ProblemBanner are there to build it from); a snackbar or dialog for action errors.
 
 Said wrong by the second reader:

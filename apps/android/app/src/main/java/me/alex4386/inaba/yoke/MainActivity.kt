@@ -42,7 +42,11 @@ class MainActivity : ComponentActivity() {
         val app = application as YokeApp
         // Registered again each time the app comes back to the front: the server may have turned notifications on since,
         // the relay's handles expire, and this device taken off in Devices gets them back, as it was told (YokeApp.swift).
-        if (away) Push.apply(app)
+        if (away) {
+            Push.apply(app)
+            // Android may have ended the direct connections while away, without their saying so yet.
+            Inaba.resetDirect()
+        }
         away = false
     }
 

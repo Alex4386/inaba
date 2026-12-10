@@ -1,6 +1,8 @@
 package me.alex4386.inaba.yoke
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
@@ -116,7 +118,7 @@ class Inaba(
      * buffers and leaves no half of a file behind.
      */
     suspend fun download(hostId: String, threadId: String, path: String, to: File) = withContext(Dispatchers.IO) {
-        val url = "$server/v1/hosts/$hostId/threads/$threadId/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
+        val url = "${direct() ?: server}/v1/hosts/$hostId/threads/$threadId/raw".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             check(r.isSuccessful) { r.body.string().trim().ifEmpty { "HTTP ${r.code}" } }
             to.parentFile?.mkdirs()
@@ -151,24 +153,38 @@ class Inaba(
         }.getOrNull()
     }
 
-    fun threads(hostId: String) = ThreadServiceClient(client("$server/hosts/$hostId"))
-    fun projects(hostId: String) = ProjectServiceClient(client("$server/hosts/$hostId"))
-    fun git(hostId: String) = GitServiceClient(client("$server/hosts/$hostId"))
-    fun system(hostId: String) = SystemServiceClient(client("$server/hosts/$hostId"))
-    fun providers(hostId: String) = ProviderConfigServiceClient(client("$server/hosts/$hostId"))
-    fun usage(hostId: String) = UsageServiceClient(client("$server/hosts/$hostId"))
-    fun housekeeping(hostId: String) = HousekeepingServiceClient(client("$server/hosts/$hostId"))
-    fun modules(hostId: String) = ModuleServiceClient(client("$server/hosts/$hostId"))
-    fun mcp(hostId: String) = McpServiceClient(client("$server/hosts/$hostId"))
-    fun automations(hostId: String) = AutomationServiceClient(client("$server/hosts/$hostId"))
-    fun instructions(hostId: String) = InstructionServiceClient(client("$server/hosts/$hostId"))
-    fun files(hostId: String) = FileServiceClient(client("$server/hosts/$hostId"))
-    fun browser(hostId: String) = BrowserServiceClient(client("$server/hosts/$hostId"))
-    fun desktop(hostId: String) = DesktopServiceClient(client("$server/hosts/$hostId"))
-    fun devices(hostId: String) = DevicesServiceClient(client("$server/hosts/$hostId"))
-    fun terminals(hostId: String) = TerminalServiceClient(client("$server/hosts/$hostId"))
-    fun shells(hostId: String) = ShellServiceClient(client("$server/hosts/$hostId"))
-    fun hostTerminals(hostId: String) = HostTerminalServiceClient(client("$server/hosts/$hostId"))
+    /**
+     * Where libinaba's proxy for the server serves (internal/peerlink), which every call to a host goes to: it takes
+     * the call straight to the host when a direct connection is up and through the server's relay otherwise, the call
+     * the same either way. null where libinaba cannot, as in unit tests or a build without webrtc (Inaba.directURL).
+     */
+    // shortcut: Android 7 lacks Let's Encrypt's root, which the app brings itself (network_security_config) and Go's TLS
+    // does not see, so there it goes to the server as before; hand Go those roots should Android 7 need direct connections.
+    private fun direct(): String? = if (Build.VERSION.SDK_INT < 26) null else runCatching { Libinaba.peerBase(server) }.getOrNull()
+
+    private fun hostClient(hostId: String) = client(hostURL(direct(), server, hostId))
+
+    /** Whether calls to the host go straight to it now, rather than through the server. */
+    fun isDirect(hostId: String): Boolean = runCatching { Libinaba.peerDirect(hostId) }.getOrDefault(false)
+
+    fun threads(hostId: String) = ThreadServiceClient(hostClient(hostId))
+    fun projects(hostId: String) = ProjectServiceClient(hostClient(hostId))
+    fun git(hostId: String) = GitServiceClient(hostClient(hostId))
+    fun system(hostId: String) = SystemServiceClient(hostClient(hostId))
+    fun providers(hostId: String) = ProviderConfigServiceClient(hostClient(hostId))
+    fun usage(hostId: String) = UsageServiceClient(hostClient(hostId))
+    fun housekeeping(hostId: String) = HousekeepingServiceClient(hostClient(hostId))
+    fun modules(hostId: String) = ModuleServiceClient(hostClient(hostId))
+    fun mcp(hostId: String) = McpServiceClient(hostClient(hostId))
+    fun automations(hostId: String) = AutomationServiceClient(hostClient(hostId))
+    fun instructions(hostId: String) = InstructionServiceClient(hostClient(hostId))
+    fun files(hostId: String) = FileServiceClient(hostClient(hostId))
+    fun browser(hostId: String) = BrowserServiceClient(hostClient(hostId))
+    fun desktop(hostId: String) = DesktopServiceClient(hostClient(hostId))
+    fun devices(hostId: String) = DevicesServiceClient(hostClient(hostId))
+    fun terminals(hostId: String) = TerminalServiceClient(hostClient(hostId))
+    fun shells(hostId: String) = ShellServiceClient(hostClient(hostId))
+    fun hostTerminals(hostId: String) = HostTerminalServiceClient(hostClient(hostId))
 
     /**
      * Whether the host is older than SubscribeLog, asked once its stream failed before any message: through the server
@@ -177,12 +193,37 @@ class Inaba(
      */
     suspend fun lacksSubscribeLog(hostId: String): Boolean {
         val spec = MethodSpec("inaba.v1.ThreadService/SubscribeLog", Host.SubscribeLogRequest::class, Host.SubscribeLogResponse::class, StreamType.UNARY)
-        val failed = runCatching { client("$server/hosts/$hostId").unary(Host.SubscribeLogRequest.getDefaultInstance(), emptyMap(), spec).getOrThrow() }.exceptionOrNull()
+        val failed = runCatching { hostClient(hostId).unary(Host.SubscribeLogRequest.getDefaultInstance(), emptyMap(), spec).getOrThrow() }.exceptionOrNull()
         // connect-kotlin takes the code from the error's body where there is one, as the Swift reads it there.
         return (failed as? ConnectException)?.code == Code.UNIMPLEMENTED
     }
 
     companion object {
+        /**
+         * Drops the direct connections, so calls go through the server at once while they are made again, and has the
+         * proxy listen again: for coming back to the front, or a change of network, when a connection may be gone
+         * without having said so (Inaba.resetDirect).
+         */
+        fun resetDirect() {
+            runCatching { Libinaba.peerReset() }
+        }
+
+        /**
+         * Resets the direct connections when the default network changes, as from Wi-Fi to cellular: they are bound to
+         * the old one's addresses, and would otherwise hang until WebRTC gives up on them (Inaba.networkWatch).
+         */
+        fun watchNetwork(context: Context) {
+            context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                // The first is the network as it was when watching began.
+                private var last: Network? = null
+
+                override fun onAvailable(network: Network) {
+                    if (last != null && last != network) resetDirect()
+                    last = network
+                }
+            })
+        }
+
         /**
          * What the server lists this device as, under API Tokens and Devices: Android gives apps the model, not the name
          * the person gave the phone, so the day it was made tells two of them apart (Session.device).
@@ -203,3 +244,6 @@ class Inaba(
         }
     }
 }
+
+/** Where a host's services are: under libinaba's proxy when there is one, else under the server, which relays them (Inaba.hostURL). */
+fun hostURL(proxy: String?, server: String, hostId: String) = "${proxy ?: server}/hosts/$hostId"

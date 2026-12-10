@@ -151,9 +151,9 @@ func (p *Proxy) Close() {
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	host, rest, ok := strings.Cut(strings.TrimPrefix(r.URL.Path, "/hosts/"), "/")
+	host, rest, ok := hostPath(r.URL.Path)
 	auth := r.Header.Get("Authorization")
-	if !ok || !strings.HasPrefix(r.URL.Path, "/hosts/") || auth == "" {
+	if !ok || auth == "" {
 		p.relay.ServeHTTP(w, r)
 		return
 	}
@@ -180,6 +180,20 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 	direct.ServeHTTP(w, r)
+}
+
+// hostPath is the host a call is to and the path it has on the host, as the server relays them: a Connect call at
+// /hosts/{id}/inaba.v1.X/Y, and a host's own REST path /v1/x at /v1/hosts/{id}/x.
+func hostPath(p string) (host, rest string, ok bool) {
+	if s, found := strings.CutPrefix(p, "/v1/hosts/"); found {
+		host, rest, ok = strings.Cut(s, "/")
+		return host, "v1/" + rest, ok
+	}
+	s, found := strings.CutPrefix(p, "/hosts/")
+	if !found {
+		return "", "", false
+	}
+	return strings.Cut(s, "/")
 }
 
 // link is host's, made with auth, the caller's sign-in; another sign-in makes another.
