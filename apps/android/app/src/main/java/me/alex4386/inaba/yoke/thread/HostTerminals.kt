@@ -20,7 +20,7 @@ import me.alex4386.inaba.yoke.Problem
  * Inaba Yoke's HostTerminals.swift; kept by the host's workspace, whose scope its changes run in, so one outlives the screen that asked.
  */
 class HostTerminals(private val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope) {
-    private val client = inaba.hostTerminals(hostId)
+    private val client get() = inaba.hostTerminals(hostId)
 
     var list by mutableStateOf<List<Terminal.HostTerminal>>(emptyList())
         private set

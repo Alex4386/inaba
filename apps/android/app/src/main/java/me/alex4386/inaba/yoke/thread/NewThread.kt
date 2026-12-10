@@ -51,7 +51,7 @@ fun Host.SessionOption.models(query: String, favorites: Set<String>?): List<Host
  * (NewThreadView.swift). projectId is the project it was opened for, or null to pick one.
  */
 class NewThread(private val app: YokeApp, private val inaba: Inaba, val hostId: String, val projectId: String?) : ViewModel() {
-    private val api = inaba.threads(hostId)
+    private val api get() = inaba.threads(hostId)
 
     var projects by mutableStateOf<List<Host.Project>?>(null)
         private set

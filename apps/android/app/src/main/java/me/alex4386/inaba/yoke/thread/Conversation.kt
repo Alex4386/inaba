@@ -44,7 +44,7 @@ import me.alex4386.inaba.yoke.notify.LiveUpdates
 class Conversation(private val app: YokeApp, private val workspace: HostWorkspace, val threadId: String, val clientId: String) : ViewModel() {
     val hostId = workspace.hostId
     private val inaba = app.inaba.value!!
-    private val threads = inaba.threads(hostId)
+    private val threads get() = inaba.threads(hostId)
 
     /**
      * The thread as the host last said, or the host's list's copy until it has, so the screen has its title, menu and
@@ -283,7 +283,17 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         // Opened before the host's list was read, as from a notification: its copy, once there is one.
         if (thread == null) launch { snapshotFlow { workspace.threads }.filterNotNull().first().find { it.id == threadId }?.let { if (thread == null) thread = it } }
         launch { heartbeats() }
-        launch { host = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()?.find { it.id == hostId } }
+        // Until it is read: a first call as the app launches may fail, and the host's name and whether it is online are said from it.
+        launch {
+            while (true) {
+                val hosts = runCatching { inaba.hosts.listHosts(Server.ListHostsRequest.getDefaultInstance()).getOrThrow().hostsList }.getOrNull()
+                if (hosts != null) {
+                    host = hosts.find { it.id == hostId }
+                    break
+                }
+                delay(2000)
+            }
+        }
         // What changed in the folder is worth another look whenever the thread starts or comes to rest.
         launch { snapshotFlow { steady?.status }.filterNotNull().collect { loadGit() } }
         launch {
@@ -395,8 +405,12 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
                         outdated = true
                         refresh()
                     } else {
-                        streamError = describe(e)
-                        if (loadingOlder) olderError = streamError
+                        val broke = describe(e)
+                        // Said from the second break in a row: the first is opened again a second later, as a stream cut
+                        // while the network comes up with the app, or by the direct connections' reset, is not the host
+                        // being out of reach (Conversation.swift).
+                        if (wait > 1000) streamError = broke
+                        if (loadingOlder) olderError = broke
                     }
                     loadingOlder = false
                 }

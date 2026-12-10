@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
@@ -90,7 +91,8 @@ fun Server.Host.may(p: Server.Permission): Boolean = p in grantsList
  * Inaba Yoke's HostWorkspace.swift, for the host's list. Changes show at once; the next read puts back what the host has.
  */
 class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val hostId: String, private val clientId: String) : ViewModel() {
-    private val api = inaba.threads(hostId)
+    /** Made for each call, as the proxy's address it carries may change when the proxy listens again (Inaba.resetDirect). */
+    private val api get() = inaba.threads(hostId)
 
     /** The host's own terminals, for its list and a terminal's screen. */
     val terminals = HostTerminals(inaba, hostId, viewModelScope).also { addCloseable(it.sessions) }
@@ -142,6 +144,12 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
     /** Counts reads and changes, so a read that started before one and lands after it does not put back the list from before. */
     private var reads = 0
 
+    /**
+     * Reads in a row that failed. The first is read again before it is said: a call cut short while the network comes up
+     * with the app, or by the direct connections' reset, is not the host being out of reach (HostWorkspace.swift).
+     */
+    private var failures = 0
+
     /** Changes on their way to the host: a read that lands meanwhile has the lists from before them, and is not taken. */
     private var acting = 0
     private var me: Server.User? = null
@@ -163,7 +171,6 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
     /** The threads and projects, unless a later read or a change began meanwhile: that one has what is newer. */
     suspend fun refresh() {
         val read = ++reads
-        val failed = error != null
         try {
             coroutineScope {
                 val t = async { api.listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }
@@ -173,6 +180,8 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
                 threads = listed
                 projects = folders
                 error = null
+                val failed = failures > 0
+                failures = 0
                 // Each Live Update of the host moved to what its thread does now, and ended once its turn has (LiveActivities.update).
                 LiveUpdates.sync(app, hostId, listed)
                 // Read again after failing: the server may have restarted meanwhile, forgetting the threads it followed.
@@ -181,10 +190,17 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (read == reads) error = Problem.describe(e)
+            if (read == reads) {
+                if (++failures > 1) {
+                    error = Problem.describe(e)
+                } else {
+                    delay(1000)
+                    if (read == reads) return refresh()
+                }
+            }
         }
         // Whether it is the host that dropped: asked while a read fails, and until it is back.
-        if (error != null || host?.online == false) refreshHost()
+        if (failures > 0 || host?.online == false) refreshHost()
     }
 
     /** Changes made to the host from its settings, counted. */

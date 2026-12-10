@@ -25,7 +25,7 @@ import java.io.File
 class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewModel() {
     private val hostId = conversation.hostId
     private val threadId = conversation.threadId
-    private val client = inaba.files(hostId)
+    private val client get() = inaba.files(hostId)
 
     /** A folder or a file on screen, by its path from the thread's folder; a file may open at a line a search found. */
     data class Page(val path: String, val file: Boolean, val line: Int? = null)

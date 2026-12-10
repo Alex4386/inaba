@@ -153,8 +153,12 @@ internal fun ConversationScreen(app: YokeApp, workspace: HostWorkspace, to: Host
     // What the menu reads of the host: its projects, the account's snoozes and what it may do. Read here when the thread
     // was opened with no list under it, as from a notification; the snoozes each time, as they change elsewhere.
     LaunchedEffect(workspace) {
-        if (workspace.projects == null) workspace.refresh()
-        workspace.refreshAccount()
+        launch { workspace.refreshAccount() }
+        // Until a read lands: a first one as the app launches may fail.
+        while (workspace.projects == null) {
+            workspace.refresh()
+            if (workspace.projects == null) delay(2000)
+        }
     }
     // A change made through the workspace that failed is said over the open thread.
     LaunchedEffect(workspace.problem) {
