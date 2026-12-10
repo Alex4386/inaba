@@ -12005,7 +12005,10 @@ type WatchAlertsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Events newer than turn.ended, turn.failed, input.needed and thread.deleted that the server
 	// takes, such as agent.notified. An older server names none and is sent none of them.
-	Events        []string `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	Events []string `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// Threads the server holds Live Activities for: a host that tells thread.state tells these on
+	// open whatever their age, so a turn that ended while the server was not listening still ends them.
+	Threads       []string `protobuf:"bytes,2,rep,name=threads,proto3" json:"threads,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12043,6 +12046,13 @@ func (*WatchAlertsRequest) Descriptor() ([]byte, []int) {
 func (x *WatchAlertsRequest) GetEvents() []string {
 	if x != nil {
 		return x.Events
+	}
+	return nil
+}
+
+func (x *WatchAlertsRequest) GetThreads() []string {
+	if x != nil {
+		return x.Threads
 	}
 	return nil
 }
@@ -14910,9 +14920,10 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12,\n" +
 	"\x06limits\x18\x02 \x03(\v2\x14.inaba.v1.UsageLimitR\x06limits\x12;\n" +
 	"\vreported_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"reportedAt\",\n" +
+	"reportedAt\"F\n" +
 	"\x12WatchAlertsRequest\x12\x16\n" +
-	"\x06events\x18\x01 \x03(\tR\x06events\"\xa1\x01\n" +
+	"\x06events\x18\x01 \x03(\tR\x06events\x12\x18\n" +
+	"\athreads\x18\x02 \x03(\tR\athreads\"\xa1\x01\n" +
 	"\x0fSetSeatsRequest\x12@\n" +
 	"\adrivers\x18\x01 \x03(\v2&.inaba.v1.SetSeatsRequest.DriversEntryR\adrivers\x12\x10\n" +
 	"\x03seq\x18\x02 \x01(\x04R\x03seq\x1a:\n" +

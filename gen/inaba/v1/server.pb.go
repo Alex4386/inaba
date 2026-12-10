@@ -7399,7 +7399,10 @@ type LiveState struct {
 	AgentsRunning uint32 `protobuf:"varint,3,opt,name=agents_running,json=agentsRunning,proto3" json:"agents_running,omitempty"`
 	AgentsTotal   uint32 `protobuf:"varint,4,opt,name=agents_total,json=agentsTotal,proto3" json:"agents_total,omitempty"`
 	// What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
-	Activity      string `protobuf:"bytes,5,opt,name=activity,proto3" json:"activity,omitempty"`
+	Activity string `protobuf:"bytes,5,opt,name=activity,proto3" json:"activity,omitempty"`
+	// The thread's title as it is now, so a rename while the turn goes on shows; empty from an older
+	// server, whose app keeps the title it started with.
+	Title         string `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7465,6 +7468,13 @@ func (x *LiveState) GetAgentsTotal() uint32 {
 func (x *LiveState) GetActivity() string {
 	if x != nil {
 		return x.Activity
+	}
+	return ""
+}
+
+func (x *LiveState) GetTitle() string {
+	if x != nil {
+		return x.Title
 	}
 	return ""
 }
@@ -7564,7 +7574,10 @@ type StartLiveActivityRequest struct {
 	ThreadId string `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The handle the device's push relay gave for the Live Activity's own push token (APNs); empty for
 	// an FCM device, whose own registration the state goes to.
-	Handle        string `protobuf:"bytes,4,opt,name=handle,proto3" json:"handle,omitempty"`
+	Handle string `protobuf:"bytes,4,opt,name=handle,proto3" json:"handle,omitempty"`
+	// When the app started the activity. A turn that ended before it (less a few seconds for clocks
+	// apart) is the one before, not this one's, and does not end it; unset from an older app.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7625,6 +7638,13 @@ func (x *StartLiveActivityRequest) GetHandle() string {
 		return x.Handle
 	}
 	return ""
+}
+
+func (x *StartLiveActivityRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
 }
 
 type StartLiveActivityResponse struct {
@@ -10578,13 +10598,14 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"\ahost_id\x18\x06 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\tthread_id\x18\a \x01(\tR\bthreadId\x12\x14\n" +
 	"\x05event\x18\b \x01(\tR\x05event\x12'\n" +
-	"\x04live\x18\t \x01(\v2\x13.inaba.v1.LiveStateR\x04live\"\xb3\x01\n" +
+	"\x04live\x18\t \x01(\v2\x13.inaba.v1.LiveStateR\x04live\"\xc9\x01\n" +
 	"\tLiveState\x12\x14\n" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12%\n" +
 	"\x0eagents_running\x18\x03 \x01(\rR\ragentsRunning\x12!\n" +
 	"\fagents_total\x18\x04 \x01(\rR\vagentsTotal\x12\x1a\n" +
-	"\bactivity\x18\x05 \x01(\tR\bactivity\"\xfb\x01\n" +
+	"\bactivity\x18\x05 \x01(\tR\bactivity\x12\x14\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\"\xfb\x01\n" +
 	"\n" +
 	"PushDevice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
@@ -10594,12 +10615,13 @@ const file_inaba_v1_server_proto_rawDesc = "" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
 	"\flast_used_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12\x1a\n" +
-	"\bendpoint\x18\x06 \x01(\tR\bendpoint\"\x85\x01\n" +
+	"\bendpoint\x18\x06 \x01(\tR\bendpoint\"\xb7\x01\n" +
 	"\x18StartLiveActivityRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x17\n" +
 	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12\x16\n" +
-	"\x06handle\x18\x04 \x01(\tR\x06handle\"\x1b\n" +
+	"\x06handle\x18\x04 \x01(\tR\x06handle\x120\n" +
+	"\x05since\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x1b\n" +
 	"\x19StartLiveActivityResponse\"\x14\n" +
 	"\x12ListDevicesRequest\"E\n" +
 	"\x13ListDevicesResponse\x12.\n" +
@@ -11165,225 +11187,226 @@ var file_inaba_v1_server_proto_depIdxs = []int32{
 	2,   // 58: inaba.v1.PushDevice.platform:type_name -> inaba.v1.PushPlatform
 	179, // 59: inaba.v1.PushDevice.created_at:type_name -> google.protobuf.Timestamp
 	179, // 60: inaba.v1.PushDevice.last_used_at:type_name -> google.protobuf.Timestamp
-	133, // 61: inaba.v1.ListDevicesResponse.devices:type_name -> inaba.v1.PushDevice
-	3,   // 62: inaba.v1.Snooze.kind:type_name -> inaba.v1.SnoozeKind
-	179, // 63: inaba.v1.Snooze.until:type_name -> google.protobuf.Timestamp
-	142, // 64: inaba.v1.ListSnoozesResponse.snoozes:type_name -> inaba.v1.Snooze
-	3,   // 65: inaba.v1.ClearSnoozeRequest.kind:type_name -> inaba.v1.SnoozeKind
-	148, // 66: inaba.v1.NotificationChannel.webhook:type_name -> inaba.v1.WebhookChannel
-	149, // 67: inaba.v1.NotificationChannel.ntfy:type_name -> inaba.v1.NtfyChannel
-	150, // 68: inaba.v1.NotificationChannel.discord:type_name -> inaba.v1.DiscordChannel
-	151, // 69: inaba.v1.NotificationChannel.slack:type_name -> inaba.v1.SlackChannel
-	152, // 70: inaba.v1.NotificationChannel.telegram:type_name -> inaba.v1.TelegramChannel
-	179, // 71: inaba.v1.NotificationChannel.created_at:type_name -> google.protobuf.Timestamp
-	153, // 72: inaba.v1.NotificationChannel.last_delivery:type_name -> inaba.v1.ChannelDelivery
-	179, // 73: inaba.v1.ChannelDelivery.time:type_name -> google.protobuf.Timestamp
-	147, // 74: inaba.v1.ListChannelsResponse.channels:type_name -> inaba.v1.NotificationChannel
-	147, // 75: inaba.v1.CreateChannelResponse.channel:type_name -> inaba.v1.NotificationChannel
-	161, // 76: inaba.v1.AgentReach.targets:type_name -> inaba.v1.ReachTarget
-	179, // 77: inaba.v1.AgentReach.updated_at:type_name -> google.protobuf.Timestamp
-	160, // 78: inaba.v1.AgentReaches.host:type_name -> inaba.v1.AgentReach
-	177, // 79: inaba.v1.AgentReaches.projects:type_name -> inaba.v1.AgentReaches.ProjectsEntry
-	178, // 80: inaba.v1.AgentReaches.threads:type_name -> inaba.v1.AgentReaches.ThreadsEntry
-	160, // 81: inaba.v1.SetAgentReachRequest.reach:type_name -> inaba.v1.AgentReach
-	181, // 82: inaba.v1.ReachPlace.projects:type_name -> inaba.v1.Project
-	165, // 83: inaba.v1.ReachableRequest.from:type_name -> inaba.v1.ReachFrom
-	167, // 84: inaba.v1.ReachableResponse.places:type_name -> inaba.v1.ReachPlace
-	182, // 85: inaba.v1.ReachableResponse.threads:type_name -> inaba.v1.Thread
-	165, // 86: inaba.v1.CheckReachRequest.from:type_name -> inaba.v1.ReachFrom
-	166, // 87: inaba.v1.CheckReachRequest.target:type_name -> inaba.v1.ReachTargetRef
-	165, // 88: inaba.v1.ReachActRequest.from:type_name -> inaba.v1.ReachFrom
-	166, // 89: inaba.v1.ReachActRequest.target:type_name -> inaba.v1.ReachTargetRef
-	183, // 90: inaba.v1.ReachActRequest.attachments:type_name -> inaba.v1.Attachment
-	182, // 91: inaba.v1.ReachActResponse.thread:type_name -> inaba.v1.Thread
-	165, // 92: inaba.v1.ReachReadRequest.from:type_name -> inaba.v1.ReachFrom
-	166, // 93: inaba.v1.ReachReadRequest.target:type_name -> inaba.v1.ReachTargetRef
-	182, // 94: inaba.v1.ReachReadResponse.thread:type_name -> inaba.v1.Thread
-	184, // 95: inaba.v1.ReachReadResponse.events:type_name -> inaba.v1.Event
-	42,  // 96: inaba.v1.ListUserTokensResponse.Entry.token:type_name -> inaba.v1.Token
-	160, // 97: inaba.v1.AgentReaches.ProjectsEntry.value:type_name -> inaba.v1.AgentReach
-	160, // 98: inaba.v1.AgentReaches.ThreadsEntry.value:type_name -> inaba.v1.AgentReach
-	34,  // 99: inaba.v1.AuthService.GetConfig:input_type -> inaba.v1.GetConfigRequest
-	36,  // 100: inaba.v1.AuthService.Onboard:input_type -> inaba.v1.OnboardRequest
-	38,  // 101: inaba.v1.AuthService.Login:input_type -> inaba.v1.LoginRequest
-	39,  // 102: inaba.v1.AuthService.Logout:input_type -> inaba.v1.LogoutRequest
-	41,  // 103: inaba.v1.AuthService.WhoAmI:input_type -> inaba.v1.WhoAmIRequest
-	44,  // 104: inaba.v1.AuthService.ExchangeAppCode:input_type -> inaba.v1.ExchangeAppCodeRequest
-	45,  // 105: inaba.v1.AuthService.StartAppLogin:input_type -> inaba.v1.StartAppLoginRequest
-	58,  // 106: inaba.v1.AuthService.PollAppLogin:input_type -> inaba.v1.PollHostLoginRequest
-	47,  // 107: inaba.v1.AuthService.ApproveAppLogin:input_type -> inaba.v1.ApproveAppLoginRequest
-	49,  // 108: inaba.v1.AuthService.CreateAppCode:input_type -> inaba.v1.CreateAppCodeRequest
-	43,  // 109: inaba.v1.AuthService.CreateToken:input_type -> inaba.v1.CreateTokenRequest
-	52,  // 110: inaba.v1.AuthService.ListTokens:input_type -> inaba.v1.ListTokensRequest
-	54,  // 111: inaba.v1.AuthService.RevokeToken:input_type -> inaba.v1.RevokeTokenRequest
-	4,   // 112: inaba.v1.AuthService.UpdateProfile:input_type -> inaba.v1.UpdateProfileRequest
-	5,   // 113: inaba.v1.AuthService.ChangePassword:input_type -> inaba.v1.ChangePasswordRequest
-	7,   // 114: inaba.v1.AuthService.BeginTotp:input_type -> inaba.v1.BeginTotpRequest
-	9,   // 115: inaba.v1.AuthService.EnableTotp:input_type -> inaba.v1.EnableTotpRequest
-	10,  // 116: inaba.v1.AuthService.DisableTotp:input_type -> inaba.v1.DisableTotpRequest
-	12,  // 117: inaba.v1.AuthService.ListSessions:input_type -> inaba.v1.ListSessionsRequest
-	18,  // 118: inaba.v1.AuthService.RevokeSession:input_type -> inaba.v1.RevokeSessionRequest
-	21,  // 119: inaba.v1.AuthService.ListApps:input_type -> inaba.v1.ListAppsRequest
-	23,  // 120: inaba.v1.AuthService.RevokeApp:input_type -> inaba.v1.RevokeAppRequest
-	15,  // 121: inaba.v1.AuthService.ListSignInAddresses:input_type -> inaba.v1.ListSignInAddressesRequest
-	26,  // 122: inaba.v1.AuthService.ListPasskeys:input_type -> inaba.v1.ListPasskeysRequest
-	28,  // 123: inaba.v1.AuthService.BeginPasskeyRegistration:input_type -> inaba.v1.BeginPasskeyRequest
-	30,  // 124: inaba.v1.AuthService.FinishPasskeyRegistration:input_type -> inaba.v1.FinishPasskeyRegistrationRequest
-	32,  // 125: inaba.v1.AuthService.DeletePasskey:input_type -> inaba.v1.DeletePasskeyRequest
-	28,  // 126: inaba.v1.AuthService.BeginPasskeyLogin:input_type -> inaba.v1.BeginPasskeyRequest
-	31,  // 127: inaba.v1.AuthService.FinishPasskeyLogin:input_type -> inaba.v1.FinishPasskeyLoginRequest
-	88,  // 128: inaba.v1.HostService.CreateHost:input_type -> inaba.v1.CreateHostRequest
-	90,  // 129: inaba.v1.HostService.ListHosts:input_type -> inaba.v1.ListHostsRequest
-	68,  // 130: inaba.v1.HostService.CreateHostInvite:input_type -> inaba.v1.CreateHostInviteRequest
-	70,  // 131: inaba.v1.HostService.RevokeHostInvites:input_type -> inaba.v1.RevokeHostInvitesRequest
-	72,  // 132: inaba.v1.HostService.ListHostInvites:input_type -> inaba.v1.ListHostInvitesRequest
-	75,  // 133: inaba.v1.HostService.RevokeHostInvite:input_type -> inaba.v1.RevokeHostInviteRequest
-	77,  // 134: inaba.v1.HostService.GetHostInvite:input_type -> inaba.v1.GetHostInviteRequest
-	79,  // 135: inaba.v1.HostService.AcceptHostInvite:input_type -> inaba.v1.AcceptHostInviteRequest
-	80,  // 136: inaba.v1.HostService.ListHostMembers:input_type -> inaba.v1.ListHostMembersRequest
-	84,  // 137: inaba.v1.HostService.RemoveHostMember:input_type -> inaba.v1.RemoveHostMemberRequest
-	82,  // 138: inaba.v1.HostService.SetHostMember:input_type -> inaba.v1.SetHostMemberRequest
-	92,  // 139: inaba.v1.HostService.DeleteHost:input_type -> inaba.v1.DeleteHostRequest
-	87,  // 140: inaba.v1.HostService.UpdateHost:input_type -> inaba.v1.UpdateHostRequest
-	56,  // 141: inaba.v1.HostService.StartHostLogin:input_type -> inaba.v1.StartHostLoginRequest
-	58,  // 142: inaba.v1.HostService.PollHostLogin:input_type -> inaba.v1.PollHostLoginRequest
-	60,  // 143: inaba.v1.HostService.GetHostLogin:input_type -> inaba.v1.GetHostLoginRequest
-	62,  // 144: inaba.v1.HostService.ApproveHostLogin:input_type -> inaba.v1.ApproveHostLoginRequest
-	63,  // 145: inaba.v1.HostService.DenyHostLogin:input_type -> inaba.v1.DenyHostLoginRequest
-	65,  // 146: inaba.v1.HostService.RefreshHostToken:input_type -> inaba.v1.RefreshHostTokenRequest
-	103, // 147: inaba.v1.AdminService.ListUsers:input_type -> inaba.v1.ListUsersRequest
-	105, // 148: inaba.v1.AdminService.CreateUser:input_type -> inaba.v1.CreateUserRequest
-	106, // 149: inaba.v1.AdminService.SetPassword:input_type -> inaba.v1.SetPasswordRequest
-	114, // 150: inaba.v1.AdminService.SetAccess:input_type -> inaba.v1.SetAccessRequest
-	115, // 151: inaba.v1.AdminService.DeleteUser:input_type -> inaba.v1.DeleteUserRequest
-	117, // 152: inaba.v1.AdminService.ListUserTokens:input_type -> inaba.v1.ListUserTokensRequest
-	119, // 153: inaba.v1.AdminService.CreateUserToken:input_type -> inaba.v1.CreateUserTokenRequest
-	54,  // 154: inaba.v1.AdminService.RevokeUserToken:input_type -> inaba.v1.RevokeTokenRequest
-	108, // 155: inaba.v1.AdminService.GetUserDetail:input_type -> inaba.v1.GetUserDetailRequest
-	111, // 156: inaba.v1.AdminService.EndUserSessions:input_type -> inaba.v1.EndUserSessionsRequest
-	113, // 157: inaba.v1.AdminService.DisableUserTotp:input_type -> inaba.v1.DisableUserTotpRequest
-	100, // 158: inaba.v1.AdminService.GetServerHousekeeping:input_type -> inaba.v1.GetServerHousekeepingRequest
-	102, // 159: inaba.v1.AdminService.CleanUpServer:input_type -> inaba.v1.CleanUpServerRequest
-	94,  // 160: inaba.v1.AdminService.GetGeoIp:input_type -> inaba.v1.GetGeoIpRequest
-	95,  // 161: inaba.v1.AdminService.SetGeoIp:input_type -> inaba.v1.GeoIpSettings
-	98,  // 162: inaba.v1.AdminService.LookupGeoIp:input_type -> inaba.v1.LookupGeoIpRequest
-	124, // 163: inaba.v1.PresenceService.Heartbeat:input_type -> inaba.v1.HeartbeatRequest
-	120, // 164: inaba.v1.PresenceService.MarkThreadSeen:input_type -> inaba.v1.MarkThreadSeenRequest
-	122, // 165: inaba.v1.PresenceService.ListThreadSeen:input_type -> inaba.v1.ListThreadSeenRequest
-	127, // 166: inaba.v1.NotificationService.GetPushConfig:input_type -> inaba.v1.GetPushConfigRequest
-	129, // 167: inaba.v1.NotificationService.RegisterDevice:input_type -> inaba.v1.RegisterDeviceRequest
-	136, // 168: inaba.v1.NotificationService.ListDevices:input_type -> inaba.v1.ListDevicesRequest
-	134, // 169: inaba.v1.NotificationService.StartLiveActivity:input_type -> inaba.v1.StartLiveActivityRequest
-	130, // 170: inaba.v1.NotificationService.WatchNotifications:input_type -> inaba.v1.WatchNotificationsRequest
-	138, // 171: inaba.v1.NotificationService.DeleteDevice:input_type -> inaba.v1.DeleteDeviceRequest
-	140, // 172: inaba.v1.NotificationService.TestDevice:input_type -> inaba.v1.TestDeviceRequest
-	143, // 173: inaba.v1.NotificationService.ListSnoozes:input_type -> inaba.v1.ListSnoozesRequest
-	142, // 174: inaba.v1.NotificationService.SetSnooze:input_type -> inaba.v1.Snooze
-	145, // 175: inaba.v1.NotificationService.ClearSnooze:input_type -> inaba.v1.ClearSnoozeRequest
-	154, // 176: inaba.v1.NotificationService.ListChannels:input_type -> inaba.v1.ListChannelsRequest
-	147, // 177: inaba.v1.NotificationService.CreateChannel:input_type -> inaba.v1.NotificationChannel
-	147, // 178: inaba.v1.NotificationService.UpdateChannel:input_type -> inaba.v1.NotificationChannel
-	157, // 179: inaba.v1.NotificationService.DeleteChannel:input_type -> inaba.v1.DeleteChannelRequest
-	159, // 180: inaba.v1.NotificationService.TestChannel:input_type -> inaba.v1.TestChannelRequest
-	163, // 181: inaba.v1.AgentReachService.GetAgentReach:input_type -> inaba.v1.GetAgentReachRequest
-	164, // 182: inaba.v1.AgentReachService.SetAgentReach:input_type -> inaba.v1.SetAgentReachRequest
-	168, // 183: inaba.v1.AgentLinkService.Reachable:input_type -> inaba.v1.ReachableRequest
-	170, // 184: inaba.v1.AgentLinkService.CheckReach:input_type -> inaba.v1.CheckReachRequest
-	172, // 185: inaba.v1.AgentLinkService.ReachAct:input_type -> inaba.v1.ReachActRequest
-	174, // 186: inaba.v1.AgentLinkService.ReachRead:input_type -> inaba.v1.ReachReadRequest
-	35,  // 187: inaba.v1.AuthService.GetConfig:output_type -> inaba.v1.GetConfigResponse
-	37,  // 188: inaba.v1.AuthService.Onboard:output_type -> inaba.v1.User
-	37,  // 189: inaba.v1.AuthService.Login:output_type -> inaba.v1.User
-	40,  // 190: inaba.v1.AuthService.Logout:output_type -> inaba.v1.LogoutResponse
-	37,  // 191: inaba.v1.AuthService.WhoAmI:output_type -> inaba.v1.User
-	51,  // 192: inaba.v1.AuthService.ExchangeAppCode:output_type -> inaba.v1.CreateTokenResponse
-	57,  // 193: inaba.v1.AuthService.StartAppLogin:output_type -> inaba.v1.StartHostLoginResponse
-	46,  // 194: inaba.v1.AuthService.PollAppLogin:output_type -> inaba.v1.PollAppLoginResponse
-	48,  // 195: inaba.v1.AuthService.ApproveAppLogin:output_type -> inaba.v1.ApproveAppLoginResponse
-	50,  // 196: inaba.v1.AuthService.CreateAppCode:output_type -> inaba.v1.CreateAppCodeResponse
-	51,  // 197: inaba.v1.AuthService.CreateToken:output_type -> inaba.v1.CreateTokenResponse
-	53,  // 198: inaba.v1.AuthService.ListTokens:output_type -> inaba.v1.ListTokensResponse
-	55,  // 199: inaba.v1.AuthService.RevokeToken:output_type -> inaba.v1.RevokeTokenResponse
-	37,  // 200: inaba.v1.AuthService.UpdateProfile:output_type -> inaba.v1.User
-	6,   // 201: inaba.v1.AuthService.ChangePassword:output_type -> inaba.v1.ChangePasswordResponse
-	8,   // 202: inaba.v1.AuthService.BeginTotp:output_type -> inaba.v1.BeginTotpResponse
-	37,  // 203: inaba.v1.AuthService.EnableTotp:output_type -> inaba.v1.User
-	37,  // 204: inaba.v1.AuthService.DisableTotp:output_type -> inaba.v1.User
-	13,  // 205: inaba.v1.AuthService.ListSessions:output_type -> inaba.v1.ListSessionsResponse
-	19,  // 206: inaba.v1.AuthService.RevokeSession:output_type -> inaba.v1.RevokeSessionResponse
-	22,  // 207: inaba.v1.AuthService.ListApps:output_type -> inaba.v1.ListAppsResponse
-	24,  // 208: inaba.v1.AuthService.RevokeApp:output_type -> inaba.v1.RevokeAppResponse
-	16,  // 209: inaba.v1.AuthService.ListSignInAddresses:output_type -> inaba.v1.ListSignInAddressesResponse
-	27,  // 210: inaba.v1.AuthService.ListPasskeys:output_type -> inaba.v1.ListPasskeysResponse
-	29,  // 211: inaba.v1.AuthService.BeginPasskeyRegistration:output_type -> inaba.v1.BeginPasskeyResponse
-	25,  // 212: inaba.v1.AuthService.FinishPasskeyRegistration:output_type -> inaba.v1.Passkey
-	33,  // 213: inaba.v1.AuthService.DeletePasskey:output_type -> inaba.v1.DeletePasskeyResponse
-	29,  // 214: inaba.v1.AuthService.BeginPasskeyLogin:output_type -> inaba.v1.BeginPasskeyResponse
-	37,  // 215: inaba.v1.AuthService.FinishPasskeyLogin:output_type -> inaba.v1.User
-	89,  // 216: inaba.v1.HostService.CreateHost:output_type -> inaba.v1.CreateHostResponse
-	91,  // 217: inaba.v1.HostService.ListHosts:output_type -> inaba.v1.ListHostsResponse
-	69,  // 218: inaba.v1.HostService.CreateHostInvite:output_type -> inaba.v1.CreateHostInviteResponse
-	71,  // 219: inaba.v1.HostService.RevokeHostInvites:output_type -> inaba.v1.RevokeHostInvitesResponse
-	74,  // 220: inaba.v1.HostService.ListHostInvites:output_type -> inaba.v1.ListHostInvitesResponse
-	76,  // 221: inaba.v1.HostService.RevokeHostInvite:output_type -> inaba.v1.RevokeHostInviteResponse
-	78,  // 222: inaba.v1.HostService.GetHostInvite:output_type -> inaba.v1.HostInvite
-	67,  // 223: inaba.v1.HostService.AcceptHostInvite:output_type -> inaba.v1.Host
-	83,  // 224: inaba.v1.HostService.ListHostMembers:output_type -> inaba.v1.ListHostMembersResponse
-	85,  // 225: inaba.v1.HostService.RemoveHostMember:output_type -> inaba.v1.RemoveHostMemberResponse
-	86,  // 226: inaba.v1.HostService.SetHostMember:output_type -> inaba.v1.SetHostMemberResponse
-	93,  // 227: inaba.v1.HostService.DeleteHost:output_type -> inaba.v1.DeleteHostResponse
-	67,  // 228: inaba.v1.HostService.UpdateHost:output_type -> inaba.v1.Host
-	57,  // 229: inaba.v1.HostService.StartHostLogin:output_type -> inaba.v1.StartHostLoginResponse
-	59,  // 230: inaba.v1.HostService.PollHostLogin:output_type -> inaba.v1.PollHostLoginResponse
-	61,  // 231: inaba.v1.HostService.GetHostLogin:output_type -> inaba.v1.HostLogin
-	67,  // 232: inaba.v1.HostService.ApproveHostLogin:output_type -> inaba.v1.Host
-	64,  // 233: inaba.v1.HostService.DenyHostLogin:output_type -> inaba.v1.DenyHostLoginResponse
-	66,  // 234: inaba.v1.HostService.RefreshHostToken:output_type -> inaba.v1.RefreshHostTokenResponse
-	104, // 235: inaba.v1.AdminService.ListUsers:output_type -> inaba.v1.ListUsersResponse
-	37,  // 236: inaba.v1.AdminService.CreateUser:output_type -> inaba.v1.User
-	107, // 237: inaba.v1.AdminService.SetPassword:output_type -> inaba.v1.SetPasswordResponse
-	37,  // 238: inaba.v1.AdminService.SetAccess:output_type -> inaba.v1.User
-	116, // 239: inaba.v1.AdminService.DeleteUser:output_type -> inaba.v1.DeleteUserResponse
-	118, // 240: inaba.v1.AdminService.ListUserTokens:output_type -> inaba.v1.ListUserTokensResponse
-	51,  // 241: inaba.v1.AdminService.CreateUserToken:output_type -> inaba.v1.CreateTokenResponse
-	55,  // 242: inaba.v1.AdminService.RevokeUserToken:output_type -> inaba.v1.RevokeTokenResponse
-	109, // 243: inaba.v1.AdminService.GetUserDetail:output_type -> inaba.v1.UserDetail
-	112, // 244: inaba.v1.AdminService.EndUserSessions:output_type -> inaba.v1.EndUserSessionsResponse
-	37,  // 245: inaba.v1.AdminService.DisableUserTotp:output_type -> inaba.v1.User
-	101, // 246: inaba.v1.AdminService.GetServerHousekeeping:output_type -> inaba.v1.ServerHousekeeping
-	101, // 247: inaba.v1.AdminService.CleanUpServer:output_type -> inaba.v1.ServerHousekeeping
-	96,  // 248: inaba.v1.AdminService.GetGeoIp:output_type -> inaba.v1.GeoIp
-	96,  // 249: inaba.v1.AdminService.SetGeoIp:output_type -> inaba.v1.GeoIp
-	99,  // 250: inaba.v1.AdminService.LookupGeoIp:output_type -> inaba.v1.LookupGeoIpResponse
-	125, // 251: inaba.v1.PresenceService.Heartbeat:output_type -> inaba.v1.HeartbeatResponse
-	121, // 252: inaba.v1.PresenceService.MarkThreadSeen:output_type -> inaba.v1.ThreadSeen
-	123, // 253: inaba.v1.PresenceService.ListThreadSeen:output_type -> inaba.v1.ListThreadSeenResponse
-	128, // 254: inaba.v1.NotificationService.GetPushConfig:output_type -> inaba.v1.GetPushConfigResponse
-	133, // 255: inaba.v1.NotificationService.RegisterDevice:output_type -> inaba.v1.PushDevice
-	137, // 256: inaba.v1.NotificationService.ListDevices:output_type -> inaba.v1.ListDevicesResponse
-	135, // 257: inaba.v1.NotificationService.StartLiveActivity:output_type -> inaba.v1.StartLiveActivityResponse
-	131, // 258: inaba.v1.NotificationService.WatchNotifications:output_type -> inaba.v1.Notification
-	139, // 259: inaba.v1.NotificationService.DeleteDevice:output_type -> inaba.v1.DeleteDeviceResponse
-	141, // 260: inaba.v1.NotificationService.TestDevice:output_type -> inaba.v1.TestDeviceResponse
-	144, // 261: inaba.v1.NotificationService.ListSnoozes:output_type -> inaba.v1.ListSnoozesResponse
-	142, // 262: inaba.v1.NotificationService.SetSnooze:output_type -> inaba.v1.Snooze
-	146, // 263: inaba.v1.NotificationService.ClearSnooze:output_type -> inaba.v1.ClearSnoozeResponse
-	155, // 264: inaba.v1.NotificationService.ListChannels:output_type -> inaba.v1.ListChannelsResponse
-	156, // 265: inaba.v1.NotificationService.CreateChannel:output_type -> inaba.v1.CreateChannelResponse
-	147, // 266: inaba.v1.NotificationService.UpdateChannel:output_type -> inaba.v1.NotificationChannel
-	158, // 267: inaba.v1.NotificationService.DeleteChannel:output_type -> inaba.v1.DeleteChannelResponse
-	153, // 268: inaba.v1.NotificationService.TestChannel:output_type -> inaba.v1.ChannelDelivery
-	162, // 269: inaba.v1.AgentReachService.GetAgentReach:output_type -> inaba.v1.AgentReaches
-	162, // 270: inaba.v1.AgentReachService.SetAgentReach:output_type -> inaba.v1.AgentReaches
-	169, // 271: inaba.v1.AgentLinkService.Reachable:output_type -> inaba.v1.ReachableResponse
-	171, // 272: inaba.v1.AgentLinkService.CheckReach:output_type -> inaba.v1.CheckReachResponse
-	173, // 273: inaba.v1.AgentLinkService.ReachAct:output_type -> inaba.v1.ReachActResponse
-	175, // 274: inaba.v1.AgentLinkService.ReachRead:output_type -> inaba.v1.ReachReadResponse
-	187, // [187:275] is the sub-list for method output_type
-	99,  // [99:187] is the sub-list for method input_type
-	99,  // [99:99] is the sub-list for extension type_name
-	99,  // [99:99] is the sub-list for extension extendee
-	0,   // [0:99] is the sub-list for field type_name
+	179, // 61: inaba.v1.StartLiveActivityRequest.since:type_name -> google.protobuf.Timestamp
+	133, // 62: inaba.v1.ListDevicesResponse.devices:type_name -> inaba.v1.PushDevice
+	3,   // 63: inaba.v1.Snooze.kind:type_name -> inaba.v1.SnoozeKind
+	179, // 64: inaba.v1.Snooze.until:type_name -> google.protobuf.Timestamp
+	142, // 65: inaba.v1.ListSnoozesResponse.snoozes:type_name -> inaba.v1.Snooze
+	3,   // 66: inaba.v1.ClearSnoozeRequest.kind:type_name -> inaba.v1.SnoozeKind
+	148, // 67: inaba.v1.NotificationChannel.webhook:type_name -> inaba.v1.WebhookChannel
+	149, // 68: inaba.v1.NotificationChannel.ntfy:type_name -> inaba.v1.NtfyChannel
+	150, // 69: inaba.v1.NotificationChannel.discord:type_name -> inaba.v1.DiscordChannel
+	151, // 70: inaba.v1.NotificationChannel.slack:type_name -> inaba.v1.SlackChannel
+	152, // 71: inaba.v1.NotificationChannel.telegram:type_name -> inaba.v1.TelegramChannel
+	179, // 72: inaba.v1.NotificationChannel.created_at:type_name -> google.protobuf.Timestamp
+	153, // 73: inaba.v1.NotificationChannel.last_delivery:type_name -> inaba.v1.ChannelDelivery
+	179, // 74: inaba.v1.ChannelDelivery.time:type_name -> google.protobuf.Timestamp
+	147, // 75: inaba.v1.ListChannelsResponse.channels:type_name -> inaba.v1.NotificationChannel
+	147, // 76: inaba.v1.CreateChannelResponse.channel:type_name -> inaba.v1.NotificationChannel
+	161, // 77: inaba.v1.AgentReach.targets:type_name -> inaba.v1.ReachTarget
+	179, // 78: inaba.v1.AgentReach.updated_at:type_name -> google.protobuf.Timestamp
+	160, // 79: inaba.v1.AgentReaches.host:type_name -> inaba.v1.AgentReach
+	177, // 80: inaba.v1.AgentReaches.projects:type_name -> inaba.v1.AgentReaches.ProjectsEntry
+	178, // 81: inaba.v1.AgentReaches.threads:type_name -> inaba.v1.AgentReaches.ThreadsEntry
+	160, // 82: inaba.v1.SetAgentReachRequest.reach:type_name -> inaba.v1.AgentReach
+	181, // 83: inaba.v1.ReachPlace.projects:type_name -> inaba.v1.Project
+	165, // 84: inaba.v1.ReachableRequest.from:type_name -> inaba.v1.ReachFrom
+	167, // 85: inaba.v1.ReachableResponse.places:type_name -> inaba.v1.ReachPlace
+	182, // 86: inaba.v1.ReachableResponse.threads:type_name -> inaba.v1.Thread
+	165, // 87: inaba.v1.CheckReachRequest.from:type_name -> inaba.v1.ReachFrom
+	166, // 88: inaba.v1.CheckReachRequest.target:type_name -> inaba.v1.ReachTargetRef
+	165, // 89: inaba.v1.ReachActRequest.from:type_name -> inaba.v1.ReachFrom
+	166, // 90: inaba.v1.ReachActRequest.target:type_name -> inaba.v1.ReachTargetRef
+	183, // 91: inaba.v1.ReachActRequest.attachments:type_name -> inaba.v1.Attachment
+	182, // 92: inaba.v1.ReachActResponse.thread:type_name -> inaba.v1.Thread
+	165, // 93: inaba.v1.ReachReadRequest.from:type_name -> inaba.v1.ReachFrom
+	166, // 94: inaba.v1.ReachReadRequest.target:type_name -> inaba.v1.ReachTargetRef
+	182, // 95: inaba.v1.ReachReadResponse.thread:type_name -> inaba.v1.Thread
+	184, // 96: inaba.v1.ReachReadResponse.events:type_name -> inaba.v1.Event
+	42,  // 97: inaba.v1.ListUserTokensResponse.Entry.token:type_name -> inaba.v1.Token
+	160, // 98: inaba.v1.AgentReaches.ProjectsEntry.value:type_name -> inaba.v1.AgentReach
+	160, // 99: inaba.v1.AgentReaches.ThreadsEntry.value:type_name -> inaba.v1.AgentReach
+	34,  // 100: inaba.v1.AuthService.GetConfig:input_type -> inaba.v1.GetConfigRequest
+	36,  // 101: inaba.v1.AuthService.Onboard:input_type -> inaba.v1.OnboardRequest
+	38,  // 102: inaba.v1.AuthService.Login:input_type -> inaba.v1.LoginRequest
+	39,  // 103: inaba.v1.AuthService.Logout:input_type -> inaba.v1.LogoutRequest
+	41,  // 104: inaba.v1.AuthService.WhoAmI:input_type -> inaba.v1.WhoAmIRequest
+	44,  // 105: inaba.v1.AuthService.ExchangeAppCode:input_type -> inaba.v1.ExchangeAppCodeRequest
+	45,  // 106: inaba.v1.AuthService.StartAppLogin:input_type -> inaba.v1.StartAppLoginRequest
+	58,  // 107: inaba.v1.AuthService.PollAppLogin:input_type -> inaba.v1.PollHostLoginRequest
+	47,  // 108: inaba.v1.AuthService.ApproveAppLogin:input_type -> inaba.v1.ApproveAppLoginRequest
+	49,  // 109: inaba.v1.AuthService.CreateAppCode:input_type -> inaba.v1.CreateAppCodeRequest
+	43,  // 110: inaba.v1.AuthService.CreateToken:input_type -> inaba.v1.CreateTokenRequest
+	52,  // 111: inaba.v1.AuthService.ListTokens:input_type -> inaba.v1.ListTokensRequest
+	54,  // 112: inaba.v1.AuthService.RevokeToken:input_type -> inaba.v1.RevokeTokenRequest
+	4,   // 113: inaba.v1.AuthService.UpdateProfile:input_type -> inaba.v1.UpdateProfileRequest
+	5,   // 114: inaba.v1.AuthService.ChangePassword:input_type -> inaba.v1.ChangePasswordRequest
+	7,   // 115: inaba.v1.AuthService.BeginTotp:input_type -> inaba.v1.BeginTotpRequest
+	9,   // 116: inaba.v1.AuthService.EnableTotp:input_type -> inaba.v1.EnableTotpRequest
+	10,  // 117: inaba.v1.AuthService.DisableTotp:input_type -> inaba.v1.DisableTotpRequest
+	12,  // 118: inaba.v1.AuthService.ListSessions:input_type -> inaba.v1.ListSessionsRequest
+	18,  // 119: inaba.v1.AuthService.RevokeSession:input_type -> inaba.v1.RevokeSessionRequest
+	21,  // 120: inaba.v1.AuthService.ListApps:input_type -> inaba.v1.ListAppsRequest
+	23,  // 121: inaba.v1.AuthService.RevokeApp:input_type -> inaba.v1.RevokeAppRequest
+	15,  // 122: inaba.v1.AuthService.ListSignInAddresses:input_type -> inaba.v1.ListSignInAddressesRequest
+	26,  // 123: inaba.v1.AuthService.ListPasskeys:input_type -> inaba.v1.ListPasskeysRequest
+	28,  // 124: inaba.v1.AuthService.BeginPasskeyRegistration:input_type -> inaba.v1.BeginPasskeyRequest
+	30,  // 125: inaba.v1.AuthService.FinishPasskeyRegistration:input_type -> inaba.v1.FinishPasskeyRegistrationRequest
+	32,  // 126: inaba.v1.AuthService.DeletePasskey:input_type -> inaba.v1.DeletePasskeyRequest
+	28,  // 127: inaba.v1.AuthService.BeginPasskeyLogin:input_type -> inaba.v1.BeginPasskeyRequest
+	31,  // 128: inaba.v1.AuthService.FinishPasskeyLogin:input_type -> inaba.v1.FinishPasskeyLoginRequest
+	88,  // 129: inaba.v1.HostService.CreateHost:input_type -> inaba.v1.CreateHostRequest
+	90,  // 130: inaba.v1.HostService.ListHosts:input_type -> inaba.v1.ListHostsRequest
+	68,  // 131: inaba.v1.HostService.CreateHostInvite:input_type -> inaba.v1.CreateHostInviteRequest
+	70,  // 132: inaba.v1.HostService.RevokeHostInvites:input_type -> inaba.v1.RevokeHostInvitesRequest
+	72,  // 133: inaba.v1.HostService.ListHostInvites:input_type -> inaba.v1.ListHostInvitesRequest
+	75,  // 134: inaba.v1.HostService.RevokeHostInvite:input_type -> inaba.v1.RevokeHostInviteRequest
+	77,  // 135: inaba.v1.HostService.GetHostInvite:input_type -> inaba.v1.GetHostInviteRequest
+	79,  // 136: inaba.v1.HostService.AcceptHostInvite:input_type -> inaba.v1.AcceptHostInviteRequest
+	80,  // 137: inaba.v1.HostService.ListHostMembers:input_type -> inaba.v1.ListHostMembersRequest
+	84,  // 138: inaba.v1.HostService.RemoveHostMember:input_type -> inaba.v1.RemoveHostMemberRequest
+	82,  // 139: inaba.v1.HostService.SetHostMember:input_type -> inaba.v1.SetHostMemberRequest
+	92,  // 140: inaba.v1.HostService.DeleteHost:input_type -> inaba.v1.DeleteHostRequest
+	87,  // 141: inaba.v1.HostService.UpdateHost:input_type -> inaba.v1.UpdateHostRequest
+	56,  // 142: inaba.v1.HostService.StartHostLogin:input_type -> inaba.v1.StartHostLoginRequest
+	58,  // 143: inaba.v1.HostService.PollHostLogin:input_type -> inaba.v1.PollHostLoginRequest
+	60,  // 144: inaba.v1.HostService.GetHostLogin:input_type -> inaba.v1.GetHostLoginRequest
+	62,  // 145: inaba.v1.HostService.ApproveHostLogin:input_type -> inaba.v1.ApproveHostLoginRequest
+	63,  // 146: inaba.v1.HostService.DenyHostLogin:input_type -> inaba.v1.DenyHostLoginRequest
+	65,  // 147: inaba.v1.HostService.RefreshHostToken:input_type -> inaba.v1.RefreshHostTokenRequest
+	103, // 148: inaba.v1.AdminService.ListUsers:input_type -> inaba.v1.ListUsersRequest
+	105, // 149: inaba.v1.AdminService.CreateUser:input_type -> inaba.v1.CreateUserRequest
+	106, // 150: inaba.v1.AdminService.SetPassword:input_type -> inaba.v1.SetPasswordRequest
+	114, // 151: inaba.v1.AdminService.SetAccess:input_type -> inaba.v1.SetAccessRequest
+	115, // 152: inaba.v1.AdminService.DeleteUser:input_type -> inaba.v1.DeleteUserRequest
+	117, // 153: inaba.v1.AdminService.ListUserTokens:input_type -> inaba.v1.ListUserTokensRequest
+	119, // 154: inaba.v1.AdminService.CreateUserToken:input_type -> inaba.v1.CreateUserTokenRequest
+	54,  // 155: inaba.v1.AdminService.RevokeUserToken:input_type -> inaba.v1.RevokeTokenRequest
+	108, // 156: inaba.v1.AdminService.GetUserDetail:input_type -> inaba.v1.GetUserDetailRequest
+	111, // 157: inaba.v1.AdminService.EndUserSessions:input_type -> inaba.v1.EndUserSessionsRequest
+	113, // 158: inaba.v1.AdminService.DisableUserTotp:input_type -> inaba.v1.DisableUserTotpRequest
+	100, // 159: inaba.v1.AdminService.GetServerHousekeeping:input_type -> inaba.v1.GetServerHousekeepingRequest
+	102, // 160: inaba.v1.AdminService.CleanUpServer:input_type -> inaba.v1.CleanUpServerRequest
+	94,  // 161: inaba.v1.AdminService.GetGeoIp:input_type -> inaba.v1.GetGeoIpRequest
+	95,  // 162: inaba.v1.AdminService.SetGeoIp:input_type -> inaba.v1.GeoIpSettings
+	98,  // 163: inaba.v1.AdminService.LookupGeoIp:input_type -> inaba.v1.LookupGeoIpRequest
+	124, // 164: inaba.v1.PresenceService.Heartbeat:input_type -> inaba.v1.HeartbeatRequest
+	120, // 165: inaba.v1.PresenceService.MarkThreadSeen:input_type -> inaba.v1.MarkThreadSeenRequest
+	122, // 166: inaba.v1.PresenceService.ListThreadSeen:input_type -> inaba.v1.ListThreadSeenRequest
+	127, // 167: inaba.v1.NotificationService.GetPushConfig:input_type -> inaba.v1.GetPushConfigRequest
+	129, // 168: inaba.v1.NotificationService.RegisterDevice:input_type -> inaba.v1.RegisterDeviceRequest
+	136, // 169: inaba.v1.NotificationService.ListDevices:input_type -> inaba.v1.ListDevicesRequest
+	134, // 170: inaba.v1.NotificationService.StartLiveActivity:input_type -> inaba.v1.StartLiveActivityRequest
+	130, // 171: inaba.v1.NotificationService.WatchNotifications:input_type -> inaba.v1.WatchNotificationsRequest
+	138, // 172: inaba.v1.NotificationService.DeleteDevice:input_type -> inaba.v1.DeleteDeviceRequest
+	140, // 173: inaba.v1.NotificationService.TestDevice:input_type -> inaba.v1.TestDeviceRequest
+	143, // 174: inaba.v1.NotificationService.ListSnoozes:input_type -> inaba.v1.ListSnoozesRequest
+	142, // 175: inaba.v1.NotificationService.SetSnooze:input_type -> inaba.v1.Snooze
+	145, // 176: inaba.v1.NotificationService.ClearSnooze:input_type -> inaba.v1.ClearSnoozeRequest
+	154, // 177: inaba.v1.NotificationService.ListChannels:input_type -> inaba.v1.ListChannelsRequest
+	147, // 178: inaba.v1.NotificationService.CreateChannel:input_type -> inaba.v1.NotificationChannel
+	147, // 179: inaba.v1.NotificationService.UpdateChannel:input_type -> inaba.v1.NotificationChannel
+	157, // 180: inaba.v1.NotificationService.DeleteChannel:input_type -> inaba.v1.DeleteChannelRequest
+	159, // 181: inaba.v1.NotificationService.TestChannel:input_type -> inaba.v1.TestChannelRequest
+	163, // 182: inaba.v1.AgentReachService.GetAgentReach:input_type -> inaba.v1.GetAgentReachRequest
+	164, // 183: inaba.v1.AgentReachService.SetAgentReach:input_type -> inaba.v1.SetAgentReachRequest
+	168, // 184: inaba.v1.AgentLinkService.Reachable:input_type -> inaba.v1.ReachableRequest
+	170, // 185: inaba.v1.AgentLinkService.CheckReach:input_type -> inaba.v1.CheckReachRequest
+	172, // 186: inaba.v1.AgentLinkService.ReachAct:input_type -> inaba.v1.ReachActRequest
+	174, // 187: inaba.v1.AgentLinkService.ReachRead:input_type -> inaba.v1.ReachReadRequest
+	35,  // 188: inaba.v1.AuthService.GetConfig:output_type -> inaba.v1.GetConfigResponse
+	37,  // 189: inaba.v1.AuthService.Onboard:output_type -> inaba.v1.User
+	37,  // 190: inaba.v1.AuthService.Login:output_type -> inaba.v1.User
+	40,  // 191: inaba.v1.AuthService.Logout:output_type -> inaba.v1.LogoutResponse
+	37,  // 192: inaba.v1.AuthService.WhoAmI:output_type -> inaba.v1.User
+	51,  // 193: inaba.v1.AuthService.ExchangeAppCode:output_type -> inaba.v1.CreateTokenResponse
+	57,  // 194: inaba.v1.AuthService.StartAppLogin:output_type -> inaba.v1.StartHostLoginResponse
+	46,  // 195: inaba.v1.AuthService.PollAppLogin:output_type -> inaba.v1.PollAppLoginResponse
+	48,  // 196: inaba.v1.AuthService.ApproveAppLogin:output_type -> inaba.v1.ApproveAppLoginResponse
+	50,  // 197: inaba.v1.AuthService.CreateAppCode:output_type -> inaba.v1.CreateAppCodeResponse
+	51,  // 198: inaba.v1.AuthService.CreateToken:output_type -> inaba.v1.CreateTokenResponse
+	53,  // 199: inaba.v1.AuthService.ListTokens:output_type -> inaba.v1.ListTokensResponse
+	55,  // 200: inaba.v1.AuthService.RevokeToken:output_type -> inaba.v1.RevokeTokenResponse
+	37,  // 201: inaba.v1.AuthService.UpdateProfile:output_type -> inaba.v1.User
+	6,   // 202: inaba.v1.AuthService.ChangePassword:output_type -> inaba.v1.ChangePasswordResponse
+	8,   // 203: inaba.v1.AuthService.BeginTotp:output_type -> inaba.v1.BeginTotpResponse
+	37,  // 204: inaba.v1.AuthService.EnableTotp:output_type -> inaba.v1.User
+	37,  // 205: inaba.v1.AuthService.DisableTotp:output_type -> inaba.v1.User
+	13,  // 206: inaba.v1.AuthService.ListSessions:output_type -> inaba.v1.ListSessionsResponse
+	19,  // 207: inaba.v1.AuthService.RevokeSession:output_type -> inaba.v1.RevokeSessionResponse
+	22,  // 208: inaba.v1.AuthService.ListApps:output_type -> inaba.v1.ListAppsResponse
+	24,  // 209: inaba.v1.AuthService.RevokeApp:output_type -> inaba.v1.RevokeAppResponse
+	16,  // 210: inaba.v1.AuthService.ListSignInAddresses:output_type -> inaba.v1.ListSignInAddressesResponse
+	27,  // 211: inaba.v1.AuthService.ListPasskeys:output_type -> inaba.v1.ListPasskeysResponse
+	29,  // 212: inaba.v1.AuthService.BeginPasskeyRegistration:output_type -> inaba.v1.BeginPasskeyResponse
+	25,  // 213: inaba.v1.AuthService.FinishPasskeyRegistration:output_type -> inaba.v1.Passkey
+	33,  // 214: inaba.v1.AuthService.DeletePasskey:output_type -> inaba.v1.DeletePasskeyResponse
+	29,  // 215: inaba.v1.AuthService.BeginPasskeyLogin:output_type -> inaba.v1.BeginPasskeyResponse
+	37,  // 216: inaba.v1.AuthService.FinishPasskeyLogin:output_type -> inaba.v1.User
+	89,  // 217: inaba.v1.HostService.CreateHost:output_type -> inaba.v1.CreateHostResponse
+	91,  // 218: inaba.v1.HostService.ListHosts:output_type -> inaba.v1.ListHostsResponse
+	69,  // 219: inaba.v1.HostService.CreateHostInvite:output_type -> inaba.v1.CreateHostInviteResponse
+	71,  // 220: inaba.v1.HostService.RevokeHostInvites:output_type -> inaba.v1.RevokeHostInvitesResponse
+	74,  // 221: inaba.v1.HostService.ListHostInvites:output_type -> inaba.v1.ListHostInvitesResponse
+	76,  // 222: inaba.v1.HostService.RevokeHostInvite:output_type -> inaba.v1.RevokeHostInviteResponse
+	78,  // 223: inaba.v1.HostService.GetHostInvite:output_type -> inaba.v1.HostInvite
+	67,  // 224: inaba.v1.HostService.AcceptHostInvite:output_type -> inaba.v1.Host
+	83,  // 225: inaba.v1.HostService.ListHostMembers:output_type -> inaba.v1.ListHostMembersResponse
+	85,  // 226: inaba.v1.HostService.RemoveHostMember:output_type -> inaba.v1.RemoveHostMemberResponse
+	86,  // 227: inaba.v1.HostService.SetHostMember:output_type -> inaba.v1.SetHostMemberResponse
+	93,  // 228: inaba.v1.HostService.DeleteHost:output_type -> inaba.v1.DeleteHostResponse
+	67,  // 229: inaba.v1.HostService.UpdateHost:output_type -> inaba.v1.Host
+	57,  // 230: inaba.v1.HostService.StartHostLogin:output_type -> inaba.v1.StartHostLoginResponse
+	59,  // 231: inaba.v1.HostService.PollHostLogin:output_type -> inaba.v1.PollHostLoginResponse
+	61,  // 232: inaba.v1.HostService.GetHostLogin:output_type -> inaba.v1.HostLogin
+	67,  // 233: inaba.v1.HostService.ApproveHostLogin:output_type -> inaba.v1.Host
+	64,  // 234: inaba.v1.HostService.DenyHostLogin:output_type -> inaba.v1.DenyHostLoginResponse
+	66,  // 235: inaba.v1.HostService.RefreshHostToken:output_type -> inaba.v1.RefreshHostTokenResponse
+	104, // 236: inaba.v1.AdminService.ListUsers:output_type -> inaba.v1.ListUsersResponse
+	37,  // 237: inaba.v1.AdminService.CreateUser:output_type -> inaba.v1.User
+	107, // 238: inaba.v1.AdminService.SetPassword:output_type -> inaba.v1.SetPasswordResponse
+	37,  // 239: inaba.v1.AdminService.SetAccess:output_type -> inaba.v1.User
+	116, // 240: inaba.v1.AdminService.DeleteUser:output_type -> inaba.v1.DeleteUserResponse
+	118, // 241: inaba.v1.AdminService.ListUserTokens:output_type -> inaba.v1.ListUserTokensResponse
+	51,  // 242: inaba.v1.AdminService.CreateUserToken:output_type -> inaba.v1.CreateTokenResponse
+	55,  // 243: inaba.v1.AdminService.RevokeUserToken:output_type -> inaba.v1.RevokeTokenResponse
+	109, // 244: inaba.v1.AdminService.GetUserDetail:output_type -> inaba.v1.UserDetail
+	112, // 245: inaba.v1.AdminService.EndUserSessions:output_type -> inaba.v1.EndUserSessionsResponse
+	37,  // 246: inaba.v1.AdminService.DisableUserTotp:output_type -> inaba.v1.User
+	101, // 247: inaba.v1.AdminService.GetServerHousekeeping:output_type -> inaba.v1.ServerHousekeeping
+	101, // 248: inaba.v1.AdminService.CleanUpServer:output_type -> inaba.v1.ServerHousekeeping
+	96,  // 249: inaba.v1.AdminService.GetGeoIp:output_type -> inaba.v1.GeoIp
+	96,  // 250: inaba.v1.AdminService.SetGeoIp:output_type -> inaba.v1.GeoIp
+	99,  // 251: inaba.v1.AdminService.LookupGeoIp:output_type -> inaba.v1.LookupGeoIpResponse
+	125, // 252: inaba.v1.PresenceService.Heartbeat:output_type -> inaba.v1.HeartbeatResponse
+	121, // 253: inaba.v1.PresenceService.MarkThreadSeen:output_type -> inaba.v1.ThreadSeen
+	123, // 254: inaba.v1.PresenceService.ListThreadSeen:output_type -> inaba.v1.ListThreadSeenResponse
+	128, // 255: inaba.v1.NotificationService.GetPushConfig:output_type -> inaba.v1.GetPushConfigResponse
+	133, // 256: inaba.v1.NotificationService.RegisterDevice:output_type -> inaba.v1.PushDevice
+	137, // 257: inaba.v1.NotificationService.ListDevices:output_type -> inaba.v1.ListDevicesResponse
+	135, // 258: inaba.v1.NotificationService.StartLiveActivity:output_type -> inaba.v1.StartLiveActivityResponse
+	131, // 259: inaba.v1.NotificationService.WatchNotifications:output_type -> inaba.v1.Notification
+	139, // 260: inaba.v1.NotificationService.DeleteDevice:output_type -> inaba.v1.DeleteDeviceResponse
+	141, // 261: inaba.v1.NotificationService.TestDevice:output_type -> inaba.v1.TestDeviceResponse
+	144, // 262: inaba.v1.NotificationService.ListSnoozes:output_type -> inaba.v1.ListSnoozesResponse
+	142, // 263: inaba.v1.NotificationService.SetSnooze:output_type -> inaba.v1.Snooze
+	146, // 264: inaba.v1.NotificationService.ClearSnooze:output_type -> inaba.v1.ClearSnoozeResponse
+	155, // 265: inaba.v1.NotificationService.ListChannels:output_type -> inaba.v1.ListChannelsResponse
+	156, // 266: inaba.v1.NotificationService.CreateChannel:output_type -> inaba.v1.CreateChannelResponse
+	147, // 267: inaba.v1.NotificationService.UpdateChannel:output_type -> inaba.v1.NotificationChannel
+	158, // 268: inaba.v1.NotificationService.DeleteChannel:output_type -> inaba.v1.DeleteChannelResponse
+	153, // 269: inaba.v1.NotificationService.TestChannel:output_type -> inaba.v1.ChannelDelivery
+	162, // 270: inaba.v1.AgentReachService.GetAgentReach:output_type -> inaba.v1.AgentReaches
+	162, // 271: inaba.v1.AgentReachService.SetAgentReach:output_type -> inaba.v1.AgentReaches
+	169, // 272: inaba.v1.AgentLinkService.Reachable:output_type -> inaba.v1.ReachableResponse
+	171, // 273: inaba.v1.AgentLinkService.CheckReach:output_type -> inaba.v1.CheckReachResponse
+	173, // 274: inaba.v1.AgentLinkService.ReachAct:output_type -> inaba.v1.ReachActResponse
+	175, // 275: inaba.v1.AgentLinkService.ReachRead:output_type -> inaba.v1.ReachReadResponse
+	188, // [188:276] is the sub-list for method output_type
+	100, // [100:188] is the sub-list for method input_type
+	100, // [100:100] is the sub-list for extension type_name
+	100, // [100:100] is the sub-list for extension extendee
+	0,   // [0:100] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_server_proto_init() }

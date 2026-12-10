@@ -127,14 +127,21 @@ final class Pusher: NSObject {
     #endif
 
     /// A Live Activity's push token, registered at the relay as the device's own is, for the server to push the
-    /// thread's turn to, sealed to this device's key. Not before the device is registered: that gives them all again.
-    func follow(activityToken token: Data, host: String, thread: String) async {
-        guard let inaba, let relay, !serverKey.isEmpty, let deviceID else { return }
-        // Failing leaves the activity to what yoke itself sees while open.
-        guard let handle = try? await relay.register(token: token, sandbox: Self.sandbox, serverKey: serverKey) else { return }
-        var req = Inaba_V1_StartLiveActivityRequest()
-        (req.deviceID, req.hostID, req.threadID, req.handle) = (deviceID, host, thread, handle.handle)
-        _ = await inaba.notifications.startLiveActivity(request: req)
+    /// thread's turn to, sealed to this device's key. Not before the device is registered: that gives them all again,
+    /// as it does each time yoke comes to the front. since is when the activity was started, so the server tells this
+    /// turn's end from the one before's.
+    func follow(activityToken token: Data, host: String, thread: String, since: Double?) async {
+        // Tried once more a little later, as the token comes once: failing leaves the activity to what yoke itself
+        // sees while open, until it next comes to the front.
+        for attempt in 0..<2 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(5)) }
+            guard let inaba, let relay, !serverKey.isEmpty, let deviceID else { return }
+            guard let handle = try? await relay.register(token: token, sandbox: Self.sandbox, serverKey: serverKey) else { continue }
+            var req = Inaba_V1_StartLiveActivityRequest()
+            (req.deviceID, req.hostID, req.threadID, req.handle) = (deviceID, host, thread, handle.handle)
+            if let since { req.since = Google_Protobuf_Timestamp(timeIntervalSince1970: since) }
+            if (try? await inaba.notifications.startLiveActivity(request: req).value()) != nil { return }
+        }
     }
 
     /// This device was removed in Devices: off until yoke opens again or it is turned on.

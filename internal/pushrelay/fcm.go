@@ -24,9 +24,10 @@ var fcmEndpoint = "https://fcm.googleapis.com/v1/projects/%s/messages:send"
 //
 // A notification goes at high priority: each one ends as a notification the app shows, which is what
 // FCM asks high priority for, and a normal one waits out Doze, a finished turn told hours late. A Live
-// Activity's state goes at high priority only when the server asks it to (it needs the person, or the
-// turn ended), as the app shows nothing for one unpinned and FCM lowers an app whose high-priority
-// messages show nothing; the rest wait out Doze as APNs's priority 5 does. None
+// Activity's state goes at high priority only when the server asks it to (its phase changed: it works
+// again, waits, needs the person, or the turn ended), which the shown Live Update then shows; FCM
+// lowers an app whose high-priority messages show nothing. Counts, words and titles, which the server
+// holds to one each ten seconds, wait out Doze as APNs's priority 5 does. None
 // has a collapse key: FCM keeps four at most for a device, and more lose messages kept while it is
 // offline; the app folds repeats itself, by the tag inside the sealed message, which Google then
 // does not see either.

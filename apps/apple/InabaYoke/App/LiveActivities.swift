@@ -6,9 +6,10 @@ import InabaActivity
 #endif
 
 /// A Live Activity for a turn sent from yoke, on iPhone and iPad (the Mac has none): started here, with the
-/// thread's title and host kept on the device. Its push token goes through the device's push relay to the
-/// server, which pushes the turn's state alone, sealed to the device's key, and forgets it when the turn
-/// ends or the server restarts: each time yoke registers for notifications it gives every running one again.
+/// thread's title and host. Its push token goes through the device's push relay to the server, which pushes the
+/// turn's state, the thread's title and the host's name with it as they change, sealed to the device's key, and
+/// forgets it when the turn ends or the server restarts: each time yoke registers for notifications (each time it
+/// comes to the front) it gives every running one again.
 /// While yoke is open and reads the thread, it moves the activity on itself.
 @MainActor
 enum LiveActivities {
@@ -82,8 +83,10 @@ enum LiveActivities {
             }
             // Its content as it is, as a relaunch forgets shown: setting the same phase again would restart its timer.
             var state = t.turnState(at: Date().timeIntervalSince1970)
-            if let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(key: { PushKey.load(group: Pusher.group) }),
-               current.phase == phase {
+            let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(key: { PushKey.load(group: Pusher.group) })
+            // The host's name the server pushed stays: the thread's row has none.
+            state.hostName = current?.hostName
+            if let current, current.phase == phase {
                 state.at = current.at
                 if current == state {
                     shown[a.id] = state
@@ -138,7 +141,7 @@ enum LiveActivities {
     }
 
     private static func send(_ token: Data, _ a: Activity<ThreadActivity>) {
-        Task { await Pusher.shared.follow(activityToken: token, host: a.attributes.hostID, thread: a.attributes.threadID) }
+        Task { await Pusher.shared.follow(activityToken: token, host: a.attributes.hostID, thread: a.attributes.threadID, since: a.attributes.started) }
     }
     #endif
 }
@@ -165,7 +168,7 @@ extension Inaba_V1_Thread {
         case .waiting(let first, _): activity = first
         default: activity = ""
         }
-        return TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal), activity: activity)
+        return TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal), activity: activity, title: title)
     }
 }
 #endif

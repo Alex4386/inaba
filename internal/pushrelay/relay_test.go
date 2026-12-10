@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -279,7 +280,7 @@ func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
 		priority int
 		date     string
 	}{{"update", false, apns2.PriorityLow, "stale-date"}, {"end", true, apns2.PriorityHigh, "dismissal-date"}} {
-		if err := sender.SendActivity(context.Background(), d, handle, c.event, []byte(`{"phase":"working","at":1}`), c.high); err != nil {
+		if err := sender.SendActivity(context.Background(), d, handle, c.event, []byte(`{"phase":"working","at":1}`), c.high, time.Unix(1700000000+int64(i), 0)); err != nil {
 			t.Fatal(err)
 		}
 		n := apns.got[i]
@@ -294,7 +295,7 @@ func TestALiveActivityGetsItsSealedStateOnly(t *testing.T) {
 		var state struct{ Sealed string }
 		json.Unmarshal(p.APS["content-state"], &state)
 		sealed, _ := base64.RawURLEncoding.DecodeString(state.Sealed)
-		if string(p.APS["event"]) != `"`+c.event+`"` || p.APS["timestamp"] == nil || p.APS[c.date] == nil || len(p.APS) != 4 || bytes.Contains(payload, []byte("working")) {
+		if string(p.APS["event"]) != `"`+c.event+`"` || string(p.APS["timestamp"]) != fmt.Sprint(1700000000+i) || p.APS[c.date] == nil || len(p.APS) != 4 || bytes.Contains(payload, []byte("working")) {
 			t.Fatalf("%s: payload %s", c.event, payload)
 		}
 		if plain, err := pushseal.Open(key, sealed); err != nil || string(plain) != `{"phase":"working","at":1}` {
@@ -363,4 +364,16 @@ func mustKey(t *testing.T, b64 string) []byte {
 		t.Fatal(err)
 	}
 	return k
+}
+
+// A state's timestamp is the server's, unless it is unset or ahead of the relay's clock, which would hold back the next.
+func TestActivityTimestamp(t *testing.T) {
+	now := time.Unix(1700000000, 0)
+	for _, c := range []struct{ at, want int64 }{{0, 1700000000}, {1699999990, 1699999990}, {1700000060, 1700000060}, {1700000061, 1700000000}} {
+		var p struct{ APS struct{ Timestamp int64 } }
+		json.Unmarshal(activityPayload(push.RelayRequest{Activity: "update", At: c.at}, now), &p)
+		if p.APS.Timestamp != c.want {
+			t.Fatalf("at %d: %d", c.at, p.APS.Timestamp)
+		}
+	}
 }

@@ -16,6 +16,10 @@
 	     project. Whoever builds the app with their own push key sets their own relay. -->
 	<key>YokePushRelay</key>
 	<string>$(YOKE_PUSH_RELAY)</string>
+	<!-- A turn's Live Activity is pushed each change of phase at priority 10, which the person waits on; the server
+	     holds the rest to one each ten seconds at priority 5 (internal/server/liveactivity.go). -->
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Inaba Yoke attaches photos you take with the camera to your messages.</string>
 	<key>NSLocalNetworkUsageDescription</key>

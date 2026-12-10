@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -39,29 +41,60 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		}
 	}
 	// The last state sent of each thread, to a server that asks for phases; a deleted thread's stays
-	// until the stream ends, a few bytes each.
-	var states map[string]sentState
+	// until the stream ends, a few bytes each. A state is never dropped, as an end lost would leave a
+	// Live Activity working for hours: past the backlog it waits in pending, the latest of each thread,
+	// sent once the backlog is (so after the older ones in it).
+	var (
+		mu      sync.Mutex
+		states  map[string]sentState
+		pending = map[string]*inabav1.Alert{}
+		wake    = make(chan struct{}, 1)
+	)
 	if slices.Contains(req.Events, rules.EventThreadState) {
 		states = map[string]sentState{}
 	}
+	// tell sends th's state if it changed; mu is held.
+	tell := func(th *inabav1.Thread, at func() *timestamppb.Timestamp) {
+		// Counts that change in a phase keep its start, as a server that keeps none times from it.
+		prev := states[th.GetId()]
+		st := sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), th.GetTitle(), prev.since}
+		if prev == st {
+			return
+		}
+		if st.phase != prev.phase {
+			st.since = cmp.Or(at(), timestamppb.Now())
+		}
+		states[th.GetId()] = st
+		al := &inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total,
+			Activity: st.activity, ThreadTitle: st.title, At: st.since}
+		if _, waits := pending[th.GetId()]; waits {
+			pending[th.GetId()] = al
+			return
+		}
+		select {
+		case ch <- al:
+		default:
+			pending[th.GetId()] = al
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		}
+	}
 	stop := h.Follow(func(e *inabav1.Event) bool {
 		return e.GetTurnEnded() != nil || e.GetPermissionRequest() != nil || e.GetFormRequest() != nil || e.GetNotice().GetNotified() ||
-			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || (e.GetToolCall() != nil && (e.GetToolCall().Title != "" || e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
+			e.GetTurnStarted() != nil || e.GetPermissionResolved() != nil || e.GetThreadTitle() != nil || e.GetRewound() != nil ||
+			(e.GetToolCall() != nil && (e.GetToolCall().Title != "" || e.GetToolCall().Background != nil || len(e.GetToolCall().Agents) > 0))
 	}, func(te module.ThreadEvent) {
 		if te.Copied {
 			return
 		}
 		// The phase goes before the alert of the same event, so a server that hears phases knows it
 		// does before it would read the alert as one. Its background agents' counts go with it.
-		th := te.Thread
-		// Counts that change in a phase keep its start, as a server that keeps none times from it.
-		prev := states[th.GetId()]
-		if st := (sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), prev.since}); states != nil && prev != st {
-			if st.phase != prev.phase {
-				st.since = cmp.Or(te.Event.GetTime(), timestamppb.Now())
-			}
-			states[th.GetId()] = st
-			offer(&inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total, Activity: st.activity, At: st.since})
+		if states != nil {
+			mu.Lock()
+			tell(te.Thread, te.Event.GetTime)
+			mu.Unlock()
 		}
 		// An older server would word an event it does not know as "Finished".
 		if al := h.alertFor(te); al != nil && (al.Event != rules.EventAgentNotified || slices.Contains(req.Events, al.Event)) {
@@ -73,28 +106,84 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		offer(&inabav1.Alert{Event: rules.EventThreadDeleted, ThreadId: threadID, At: timestamppb.Now()})
 	})
 	defer stopDeleted()
+	// A server that hears phases is told first where each thread is that it may follow: the stream it
+	// had broke (the host restarted, or the tunnel dropped), and a turn may have ended meanwhile. Only
+	// threads at work, changed lately, or that the server names as holding activities, which bounds the lot.
+	if states != nil {
+		h.mu.Lock()
+		threads := make([]*thread, 0, len(h.threads))
+		for _, t := range h.threads {
+			threads = append(threads, t)
+		}
+		h.mu.Unlock()
+		mu.Lock()
+		for _, t := range threads {
+			th := t.snapshot()
+			if _, told := states[th.GetId()]; told {
+				continue
+			}
+			if p := phaseOf(th); (p == rules.PhaseDone || p == rules.PhaseFailed) && time.Since(th.GetUpdatedAt().AsTime()) > recentlyChanged &&
+				!slices.Contains(req.Threads, th.GetId()) {
+				continue
+			}
+			tell(th, t.phaseSince)
+		}
+		mu.Unlock()
+	}
 	// Answer the call now that it listens, so the caller knows nothing after this is missed.
 	if err := stream.SendHeaders(); err != nil {
 		return err
 	}
 	for {
+		mu.Lock()
+		var waiting []*inabav1.Alert
+		if len(ch) == 0 && len(pending) > 0 {
+			for _, al := range pending {
+				waiting = append(waiting, al)
+			}
+			clear(pending)
+		}
+		mu.Unlock()
+		for _, al := range waiting {
+			if err := stream.Send(al); err != nil {
+				return err
+			}
+		}
 		select {
 		case al := <-ch:
 			if err := stream.Send(al); err != nil {
 				return err
 			}
+		case <-wake:
 		case <-ctx.Done():
 			return nil
 		}
 	}
 }
 
+// recentlyChanged is how lately a thread whose turn is over changed for a new alert stream to be told its state.
+const recentlyChanged = 15 * time.Minute
+
 // sentState is what a thread.state alert tells of a thread.
 type sentState struct {
 	phase          string
 	running, total uint32
 	activity       string
+	title          string
 	since          *timestamppb.Timestamp // when the phase began
+}
+
+// phaseSince is when the thread came to its phase, as near as its log tells: its last event that moves one.
+func (t *thread) phaseSince() *timestamppb.Timestamp {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i := len(t.events) - 1; i >= 0; i-- {
+		switch t.events[i].Payload.(type) {
+		case *inabav1.Event_TurnStarted, *inabav1.Event_TurnEnded, *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest, *inabav1.Event_PermissionResolved:
+			return t.events[i].Time
+		}
+	}
+	return nil
 }
 
 // activityOf is what a thread.state tells the agent is doing: its activity while working, what it

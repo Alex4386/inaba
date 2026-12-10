@@ -10656,6 +10656,12 @@ components:
                     description: |-
                         The handle the device's push relay gave for the Live Activity's own push token (APNs); empty for
                          an FCM device, whose own registration the state goes to.
+                since:
+                    type: string
+                    description: |-
+                        When the app started the activity. A turn that ended before it (less a few seconds for clocks
+                         apart) is the one before, not this one's, and does not end it; unset from an older app.
+                    format: date-time
         StartLiveActivityResponse:
             type: object
             properties: {}

@@ -31,7 +31,7 @@ func TestLiveActivities(t *testing.T) {
 	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	var mu sync.Mutex
 	var got []push.RelayRequest
-	gone, fail := false, false
+	gone, fail := false, 0
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in push.RelayRequest
 		json.NewDecoder(r.Body).Decode(&in)
@@ -40,12 +40,17 @@ func TestLiveActivities(t *testing.T) {
 		got = append(got, in)
 		if gone {
 			w.WriteHeader(http.StatusGone)
-		} else if fail {
+		} else if fail > 0 {
+			fail--
 			w.WriteHeader(http.StatusTooManyRequests)
 		}
 	}))
 	defer relay.Close()
-	// take is what the relay was sent since last time, as "handle event phase at", opened as the widget would.
+	// take is what the relay was sent since last time, as "handle event phase at high", opened as the widget would;
+	// no state's stamp is before the one before (a failed push is sent again as it was), and APNs's timestamp is
+	// its second or, to keep one activity's seconds apart, a little after; ats is those timestamps.
+	var lastSent int64
+	var ats []int64
 	take := func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -58,10 +63,17 @@ func TestLiveActivities(t *testing.T) {
 				At                         int64
 				AgentsRunning, AgentsTotal *uint32
 				Host, Thread, Activity     string
+				Title, HostName            string
+				Sent                       int64
 			}
 			if err != nil || json.Unmarshal(plain, &st) != nil {
 				t.Fatalf("not opened: %q, %v", plain, err)
 			}
+			if st.Sent < lastSent || in.At < st.Sent/1000 || in.At > st.Sent/1000+60 || st.HostName != "box" {
+				t.Fatalf("stamped %d after %d, at %d, of %q", st.Sent, lastSent, in.At, st.HostName)
+			}
+			lastSent = st.Sent
+			ats = append(ats, in.At)
 			line := fmt.Sprintf("%s %s %s %d %v", in.Handle, in.Activity, st.Phase, st.At, in.High)
 			if st.AgentsRunning != nil || st.AgentsTotal != nil {
 				line += fmt.Sprintf(" %d/%d", *st.AgentsRunning, *st.AgentsTotal)
@@ -71,6 +83,9 @@ func TestLiveActivities(t *testing.T) {
 			}
 			if st.Activity != "" {
 				line += " · " + st.Activity
+			}
+			if st.Title != "" {
+				line += " «" + st.Title + "»"
 			}
 			out = append(out, line)
 		}
@@ -129,12 +144,24 @@ func TestLiveActivities(t *testing.T) {
 	state := func(phase string) *inabav1.Alert {
 		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, At: at}
 	}
-	// A push that fails is tried again at the thread's next phase, even the same one.
-	fail = true
+	// Counts, words and titles are held back past activityEvery but where it says.
+	every, first := activityEvery, retryFirst
+	activityEvery, retryFirst = 0, 20*time.Millisecond
+	defer func() { activityEvery, retryFirst = every, first }()
+	// wait is what the relay is sent within a while, n pushes.
+	wait := func(n int) []string {
+		out := take()
+		for deadline := time.Now().Add(5 * time.Second); len(out) < n && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			out = append(out, take()...)
+		}
+		return out
+	}
+	// A push that fails is tried again by itself, after a while.
+	fail = 1
 	s.liveAlert(h.ID, state("working"), true)
-	fail = false
-	take()
-	s.liveAlert(h.ID, state("working"), true)
+	if got := wait(2); fmt.Sprint(got) != "[act update working 1700000000 false act update working 1700000000 false]" {
+		t.Fatalf("tried again: %v", got)
+	}
 	s.liveAlert(h.ID, state("working"), true)
 	s.liveAlert(h.ID, state("bogus"), true)
 	s.liveAlert(h.ID, state("waiting"), true)
@@ -143,9 +170,14 @@ func TestLiveActivities(t *testing.T) {
 	s.liveAlert(h.ID, state("needsYou"), true)
 	s.liveAlert(h.ID, state("done"), true)
 	s.liveAlert(h.ID, state("working"), true)
-	want := []string{"act update working 1700000000 false", "act update waiting 1700000000 false", "act update needsYou 1700000000 true", "act end done 1700000000 true"}
+	want := []string{"act update waiting 1700000000 true", "act update needsYou 1700000000 true", "act end done 1700000000 true"}
+	ats = nil
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("pushed %v", got)
+	}
+	// Made in the same second, each goes as a second of its own, so APNs keeps their order.
+	if len(ats) != 3 || ats[0] >= ats[1] || ats[1] >= ats[2] {
+		t.Fatalf("timestamps %v", ats)
 	}
 
 	// Its background agents' counts are pushed as they change, timed from when the phase began (the
@@ -160,7 +192,7 @@ func TestLiveActivities(t *testing.T) {
 	s.liveAlert(h.ID, agents("waiting", 1, 4, 1700000400), true)
 	s.liveAlert(h.ID, agents("waiting", 5, 4, 1700000500), true)
 	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
-	want = []string{"act update working 1700000000 false", "act update working 1700000000 false 3/4", "act update waiting 1700000400 false 1/4",
+	want = []string{"act update working 1700000000 false", "act update working 1700000000 false 3/4", "act update waiting 1700000400 true 1/4",
 		"act update waiting 1700000400 false", "act end done 1700000000 true"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("with agents: %v", got)
@@ -181,9 +213,6 @@ func TestLiveActivities(t *testing.T) {
 	}
 
 	// What the agent is doing is pushed as it changes, on one line and cut short, the phase's timer left where it is.
-	every := activityEvery
-	activityEvery = 0
-	defer func() { activityEvery = every }()
 	doing := func(phase, activity string, sec int64) *inabav1.Alert {
 		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, Activity: activity, At: timestamppb.New(time.Unix(sec, 0))}
 	}
@@ -221,12 +250,62 @@ func TestLiveActivities(t *testing.T) {
 	if want := []string{"act update needsYou 1700001100 true", "act end done 1700000000 true"}; fmt.Sprint(take()) != fmt.Sprint(want) {
 		t.Fatal("a phase held back")
 	}
+	// So are the counts of many agents finishing, and a title, the latest of each at once.
+	s.liveAlert(h.ID, agents("working", 0, 0, 1700001200), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
+	for i := range 30 {
+		s.liveAlert(h.ID, agents("working", uint32(30-i), 30, 1700001200), true)
+	}
+	renamed := agents("working", 1, 30, 1700001200)
+	renamed.ThreadTitle = "  a\nnew   name "
+	s.liveAlert(h.ID, renamed, true)
+	if want := []string{"act update working 1700001200 false 30/30", "act update working 1700001200 false 1/30 «a new name»"}; fmt.Sprint(wait(2)) != fmt.Sprint(want) {
+		t.Fatal("agents held back")
+	}
+	activityEvery = 0
+	// The host's new name goes to its activities with the state they have.
+	if err := s.store.UpdateHost(h.ID, map[string]any{"name": "box"}); err != nil {
+		t.Fatal(err)
+	}
+	s.liveHostRenamed(h.ID)
+	if want := []string{"act update working 1700001200 false 1/30 «a new name»"}; fmt.Sprint(take()) != fmt.Sprint(want) {
+		t.Fatal("not told the host's name")
+	}
+	// A state older than one that went is not sent after it, as from a timer that ran alongside.
+	key1 := activityKey{h.ID, "t1"}
+	s.activitiesMu.Lock()
+	a1, older := s.activities[key1][0], s.seenPhases[key1]
+	s.activitiesMu.Unlock()
+	older.stamp--
+	s.pushActivities(h.ID, key1, older, []duePush{{a1, false}})
+	if got := take(); len(got) != 0 {
+		t.Fatalf("an older state: %v", got)
+	}
+	// An end whose push fails is tried again, as no other state comes after it.
+	fail = 2
+	s.liveAlert(h.ID, state("done"), true)
+	if got := wait(3); fmt.Sprint(got) != fmt.Sprint([]string{"act end done 1700000000 true", "act end done 1700000000 true", "act end done 1700000000 true"}) {
+		t.Fatalf("an end tried again: %v", got)
+	}
 
 	// An activity given after its turn ended is ended at once; one given as a new turn works is not.
 	s.liveAlert(h.ID, state("done"), true)
 	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
 	if got := take(); fmt.Sprint(got) != "[act end done 1700000000 true]" || len(s.activities) != 0 {
 		t.Fatalf("given late: %v, kept %v", got, s.activities)
+	}
+	// Unless the app says it started the activity after that end: a new turn's, before the host tells it.
+	s.liveAlert(h.ID, state("done"), true)
+	since := func(d time.Duration) error {
+		_, err := n.StartLiveActivity(as(ann), &inabav1.StartLiveActivityRequest{DeviceId: phone.ID, HostId: h.ID, ThreadId: "t1", Handle: "act", Since: timestamppb.New(at.AsTime().Add(d))})
+		return err
+	}
+	if err := since(time.Minute); err != nil || len(take()) != 0 || len(s.activities) != 1 {
+		t.Fatalf("started after the end: %v, kept %v", err, s.activities)
+	}
+	// Within a few seconds of it, clocks apart, it is its own.
+	if err := since(startSkew / 2); err != nil || fmt.Sprint(take()) != "[act end done 1700000000 true]" || len(s.activities) != 0 {
+		t.Fatalf("started at the end: %v, kept %v", err, s.activities)
 	}
 	s.liveAlert(h.ID, state("working"), true)
 
@@ -251,7 +330,7 @@ func TestLiveActivities(t *testing.T) {
 	}
 	s.liveAlert(h.ID, state("waiting"), true)
 	s.liveAlert(h.ID, state("done"), true)
-	want = []string{"registration update waiting 1700000000 false " + h.ID + "/t1", "registration end done 1700000000 true " + h.ID + "/t1"}
+	want = []string{"registration update waiting 1700000000 true " + h.ID + "/t1", "registration end done 1700000000 true " + h.ID + "/t1"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("fcm: %v", got)
 	}
@@ -301,6 +380,9 @@ func TestLiveActivityOnWatchers(t *testing.T) {
 	ann, _ := s.store.AddLocalUser("ann", "pw", false, nil)
 	bob, _ := s.store.AddLocalUser("bob", "pw", false, nil)
 	h, _, _ := s.store.AddHost("ann's", ann.ID)
+	every := activityEvery
+	activityEvery = 0
+	defer func() { activityEvery = every }()
 	ch := make(chan *inabav1.Notification, 16)
 	s.watchers = map[string]map[chan *inabav1.Notification]struct{}{ann.ID: {ch: {}}}
 	start := func(ctx context.Context, thread string) error {
@@ -334,5 +416,16 @@ func TestLiveActivityOnWatchers(t *testing.T) {
 	// Ended, it is forgotten: the next turn's working is not told.
 	if want := []string{"working 1700000000 0/0", "working 1700000000 2/3", "done 1700000000 0/0"}; fmt.Sprint(got) != fmt.Sprint(want) || len(s.activities) != 0 {
 		t.Fatalf("told %v, kept %v", got, s.activities)
+	}
+	// A call that fell behind is not let lose the end: it is held, in place of the states before it, for when it catches up.
+	for len(ch) < cap(ch) {
+		ch <- &inabav1.Notification{}
+	}
+	_ = start(as(ann), "t1")
+	for _, phase := range []string{"working", "needsYou", "done"} {
+		s.liveAlert(h.ID, &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, At: timestamppb.New(at)}, true)
+	}
+	if held := s.watchLive[ch]; len(held) != 1 || held[activityKey{h.ID, "t1"}].GetLive().GetPhase() != "done" {
+		t.Fatalf("held %v", held)
 	}
 }

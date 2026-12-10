@@ -52,4 +52,27 @@ class LiveLookTest {
         assertEquals(TurnState.FAILED, phase { status = Host.ThreadStatus.THREAD_STATUS_IDLE; lastTurnFailed = true })
         assertEquals(TurnState.DONE, phase { status = Host.ThreadStatus.THREAD_STATUS_IDLE; activitySeq = 3 })
     }
+
+    @Test
+    fun aPushedStateReplacesOnlyAnOlderOneOfATurnGoingOn() {
+        val pushed = TurnState(TurnState.WORKING, 1000, sent = 20)
+        assertEquals(true, pushed.replaces(TurnState.WORKING, 10, 0))
+        // One held up on the way, after a later one came.
+        assertEquals(false, pushed.replaces(TurnState.NEEDS_YOU, 20, 0))
+        assertEquals(false, pushed.replaces(TurnState.WAITING, 30, 0))
+        // An ended turn comes back by the app's own read alone.
+        assertEquals(false, pushed.replaces(TurnState.DONE, 10, 0))
+        assertEquals(false, TurnState(TurnState.DONE, 1000, sent = 40).replaces(TurnState.FAILED, 10, 0))
+        // The connection's states carry no stamp, and come in order.
+        assertEquals(true, TurnState(TurnState.WAITING, 1000).replaces(TurnState.WORKING, 30, 0))
+        // The turn before's end, retried after the app posted a new turn (stamp 0, begun at 5.5 s): older than it.
+        assertEquals(false, TurnState(TurnState.DONE, 4000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
+        // The shown turn's own end, in the second it began.
+        assertEquals(true, TurnState(TurnState.DONE, 5000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
+    }
+
+    @Test
+    fun theThreadsTitleGoesOnOneLine() {
+        assertEquals("a b", TurnState.of(Host.Thread.newBuilder().setTitle(" a\n b").build(), 0).title)
+    }
 }

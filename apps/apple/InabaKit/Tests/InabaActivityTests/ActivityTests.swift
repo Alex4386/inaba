@@ -48,6 +48,20 @@ final class ActivityTests: XCTestCase {
         #endif
     }
 
+    // The thread's title and the host's name come with the state, so a rename while the turn goes on shows; an older
+    // server's state has neither, and the widget shows the activity's own. What else the server sends is passed over.
+    func testTheTurnCarriesTheThreadsTitle() throws {
+        let renamed = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"working","at":1765000000,"title":"inaba 작업용 종합 스레드","hostName":"box","sent":1765000000123}"#.utf8))
+        XCTAssertEqual(renamed, TurnState(phase: .working, at: 1_765_000_000, title: "inaba 작업용 종합 스레드", hostName: "box"))
+        let old = try JSONDecoder().decode(TurnState.self, from: Data(#"{"phase":"working","at":1765000000}"#.utf8))
+        XCTAssertNil(old.title)
+        XCTAssertNil(old.hostName)
+        XCTAssertEqual(TurnState(phase: .working, at: 1, title: " a\n  b ").title, "a b")
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        XCTAssertEqual(ThreadActivity.ContentState(renamed).turn { nil }, renamed)
+        #endif
+    }
+
     // The watch's notification extension opens what the server sealed with CryptoKit, as the widget does: the
     // vector InabaPushTests opens with libinaba (internal/pushseal's TestTheAppOpensWhatGoSeals keeps it).
     func testTheWatchOpensTheNotificationTheServerSealed() throws {

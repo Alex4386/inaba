@@ -1323,6 +1323,9 @@ message LiveState {
   uint32 agents_total = 4;
   // What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
   string activity = 5;
+  // The thread's title as it is now, so a rename while the turn goes on shows; empty from an older
+  // server, whose app keeps the title it started with.
+  string title = 6;
 }
 
 message PushDevice {
@@ -1345,6 +1348,9 @@ message StartLiveActivityRequest {
   // The handle the device's push relay gave for the Live Activity's own push token (APNs); empty for
   // an FCM device, whose own registration the state goes to.
   string handle = 4;
+  // When the app started the activity. A turn that ended before it (less a few seconds for clocks
+  // apart) is the one before, not this one's, and does not end it; unset from an older app.
+  google.protobuf.Timestamp since = 5;
 }
 
 message StartLiveActivityResponse {}

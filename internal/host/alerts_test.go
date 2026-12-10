@@ -258,3 +258,108 @@ func TestWatchAlertsActivity(t *testing.T) {
 		t.Fatalf("states %q, want %q", got, want)
 	}
 }
+
+// A thread renamed, by someone or by its agent, tells its state again with the new title, for the Live
+// Activities that show it.
+func TestWatchAlertsTitle(t *testing.T) {
+	threads, ctx, opened, h := openAlerts(t, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+	th, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(th.Id)
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ThreadTitle{ThreadTitle: &inabav1.ThreadTitle{Title: "the agent's"}}})
+	title, seq := "  someone's  ", tr.snapshot().LastSeq
+	if _, err := threads.UpdateThread(ctx, &inabav1.UpdateThreadRequest{ThreadId: th.Id, Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	watch := <-opened
+	defer watch.Close()
+	var got []string
+	for len(got) < 3 {
+		al, err := watch.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if al.Event == rules.EventThreadState && al.ThreadId == th.Id {
+			got = append(got, al.Message+" "+al.ThreadTitle)
+		}
+	}
+	if want := []string{"working ", "working the agent's", "working someone's"}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("states %q, want %q", got, want)
+	}
+	// Not logged: the conversation reads as it did.
+	if tr.snapshot().LastSeq != seq {
+		t.Fatal("the rename was logged")
+	}
+}
+
+// A stream opened again is told first where each thread is at work, or changed lately: a turn may have
+// ended while the server was not listening. A thread long done is not told, unless the server names it.
+func TestWatchAlertsSnapshot(t *testing.T) {
+	h := New(fakeProvider{})
+	handler, err := h.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(asServer(handler))
+	t.Cleanup(srv.Close)
+	t.Cleanup(h.Close)
+	conn := connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL))
+	threads := inabav1connect.NewThreadServiceClient(conn)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	running, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := threads.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(running.Id)
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	since := tr.events[len(tr.events)-1].Time
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "a", Title: "Bash: ls"}}})
+	to, _ := h.thread(old.Id)
+	to.mu.Lock()
+	to.meta.UpdatedAt = timestamppb.New(time.Now().Add(-recentlyChanged - time.Minute))
+	to.mu.Unlock()
+
+	watch, err := inabav1connect.NewAlertServiceClient(conn).WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watch.Close()
+	al, err := watch.Receive()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if al.Event != rules.EventThreadState || al.ThreadId != running.Id || al.Message != "working" || al.Activity != "Bash: ls" || !proto.Equal(al.At, since) {
+		t.Fatalf("first = %v", al)
+	}
+	// Told once: the next is what changes after.
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}})
+	if al, err = watch.Receive(); err != nil || al.ThreadId != running.Id || al.Message != "done" {
+		t.Fatalf("next = %v, %v", al, err)
+	}
+	// A thread long done that the server names, as one it holds activities for, is told: its turn may
+	// have ended while the server was not listening, longer ago than lately.
+	again, err := inabav1connect.NewAlertServiceClient(conn).WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}, Threads: []string{old.Id}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	told := map[string]string{}
+	for range 2 {
+		al, err := again.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		told[al.ThreadId] = al.Message
+	}
+	if told[old.Id] != "done" || told[running.Id] != "done" {
+		t.Fatalf("told = %v", told)
+	}
+}

@@ -60,7 +60,13 @@ const activityStale = 15 * time.Minute
 // activityPayload is a Live Activity push: its state is the sealed one alone, which the app's widget
 // opens, so APNs carries no word of the thread.
 func activityPayload(in push.RelayRequest, now time.Time) []byte {
-	aps := map[string]any{"timestamp": now.Unix(), "event": in.Activity, "content-state": map[string]any{"sealed": in.Sealed}}
+	// The server's time for the state, so one held up on the way is not taken over a later one; not
+	// one in the future, which would hold back the activity's next states.
+	stamp := now.Unix()
+	if in.At > 0 && in.At <= stamp+60 {
+		stamp = in.At
+	}
+	aps := map[string]any{"timestamp": stamp, "event": in.Activity, "content-state": map[string]any{"sealed": in.Sealed}}
 	if in.Activity == "end" {
 		aps["dismissal-date"] = now.Add(activityStale).Unix()
 	} else {

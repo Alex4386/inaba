@@ -42,6 +42,7 @@ func (n notifications) WatchNotifications(ctx context.Context, _ *inabav1.WatchN
 	defer func() {
 		s.watchersMu.Lock()
 		delete(s.watchers[uid], ch)
+		delete(s.watchLive, ch)
 		if len(s.watchers[uid]) == 0 {
 			delete(s.watchers, uid)
 		}
@@ -55,6 +56,21 @@ func (n notifications) WatchNotifications(ctx context.Context, _ *inabav1.WatchN
 	for {
 		if err := stream.Send(m); err != nil {
 			return err
+		}
+		// Live states held back while the call was behind go once the rest has, so after older ones.
+		var held []*inabav1.Notification
+		s.watchersMu.Lock()
+		if len(ch) == 0 {
+			for _, l := range s.watchLive[ch] {
+				held = append(held, l)
+			}
+			delete(s.watchLive, ch)
+		}
+		s.watchersMu.Unlock()
+		for _, l := range held {
+			if err := stream.Send(l); err != nil {
+				return err
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -80,14 +96,29 @@ func (s *Server) tellWatchers(uid, hostID string, al *inabav1.Alert, m push.Mess
 }
 
 // tellWatchersLive tells the account's open WatchNotifications calls a followed turn's state
-// (StartLiveActivity with no device). One that is not keeping up loses it, as a notification.
+// (StartLiveActivity with no device). One that is not keeping up is not let lose it, as its end
+// would leave the Live Update going: it is held, the latest of each thread, until the call catches up.
 func (s *Server) tellWatchersLive(uid, hostID, threadID string, live *inabav1.LiveState) {
 	s.watchersMu.Lock()
 	defer s.watchersMu.Unlock()
+	key := activityKey{hostID, threadID}
 	for ch := range s.watchers[uid] {
+		m := &inabav1.Notification{HostId: hostID, ThreadId: threadID, Live: live}
+		// One held already goes after the rest: this goes in its place, not before it.
+		if held := s.watchLive[ch]; held[key] != nil {
+			held[key] = m
+			continue
+		}
 		select {
-		case ch <- &inabav1.Notification{HostId: hostID, ThreadId: threadID, Live: live}:
+		case ch <- m:
 		default:
+			if s.watchLive == nil {
+				s.watchLive = map[chan *inabav1.Notification]map[activityKey]*inabav1.Notification{}
+			}
+			if s.watchLive[ch] == nil {
+				s.watchLive[ch] = map[activityKey]*inabav1.Notification{}
+			}
+			s.watchLive[ch][key] = m
 		}
 	}
 }

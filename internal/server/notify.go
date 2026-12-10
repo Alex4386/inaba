@@ -159,7 +159,8 @@ func (s *Server) watchAlerts(hostID string, l *link) {
 
 // followAlerts pushes the alerts of one stream from the host, until it ends.
 func (s *Server) followAlerts(ctx context.Context, hostID string, client inabav1connect.AlertServiceClient) error {
-	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventAgentNotified, rules.EventThreadState}})
+	stream, err := client.WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventAgentNotified, rules.EventThreadState},
+		Threads: s.liveThreads(hostID)})
 	if err != nil {
 		return err
 	}

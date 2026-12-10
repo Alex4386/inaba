@@ -2222,6 +2222,9 @@ message WatchAlertsRequest {
   // Events newer than turn.ended, turn.failed, input.needed and thread.deleted that the server
   // takes, such as agent.notified. An older server names none and is sent none of them.
   repeated string events = 1;
+  // Threads the server holds Live Activities for: a host that tells thread.state tells these on
+  // open whatever their age, so a turn that ended while the server was not listening still ends them.
+  repeated string threads = 2;
 }
 
 message SetSeatsRequest {

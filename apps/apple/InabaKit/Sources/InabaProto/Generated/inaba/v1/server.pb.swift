@@ -2842,6 +2842,10 @@ public struct Inaba_V1_LiveState: Sendable {
   /// What the agent is doing while working, or what it waits on while waiting; empty when the host does not say.
   public var activity: String = String()
 
+  /// The thread's title as it is now, so a rename while the turn goes on shows; empty from an older
+  /// server, whose app keeps the title it started with.
+  public var title: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2907,9 +2911,22 @@ public struct Inaba_V1_StartLiveActivityRequest: Sendable {
   /// an FCM device, whose own registration the state goes to.
   public var handle: String = String()
 
+  /// When the app started the activity. A turn that ended before it (less a few seconds for clocks
+  /// apart) is the one before, not this one's, and does not end it; unset from an older app.
+  public var since: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _since ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_since = newValue}
+  }
+  /// Returns true if `since` has been explicitly set.
+  public var hasSince: Bool {return self._since != nil}
+  /// Clears the value of `since`. Subsequent reads from it will return its default value.
+  public mutating func clearSince() {self._since = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _since: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public struct Inaba_V1_StartLiveActivityResponse: Sendable {
@@ -8617,7 +8634,7 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".LiveState"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{1}at\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}phase\0\u{1}at\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0\u{1}title\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8630,6 +8647,7 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.agentsRunning) }()
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.agentsTotal) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.activity) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.title) }()
       default: break
       }
     }
@@ -8655,6 +8673,9 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if !self.activity.isEmpty {
       try visitor.visitSingularStringField(value: self.activity, fieldNumber: 5)
     }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8664,6 +8685,7 @@ extension Inaba_V1_LiveState: SwiftProtobuf.Message, SwiftProtobuf._MessageImple
     if lhs.agentsRunning != rhs.agentsRunning {return false}
     if lhs.agentsTotal != rhs.agentsTotal {return false}
     if lhs.activity != rhs.activity {return false}
+    if lhs.title != rhs.title {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -8730,7 +8752,7 @@ extension Inaba_V1_PushDevice: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 extension Inaba_V1_StartLiveActivityRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".StartLiveActivityRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_id\0\u{3}host_id\0\u{3}thread_id\0\u{1}handle\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_id\0\u{3}host_id\0\u{3}thread_id\0\u{1}handle\0\u{1}since\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8742,12 +8764,17 @@ extension Inaba_V1_StartLiveActivityRequest: SwiftProtobuf.Message, SwiftProtobu
       case 2: try { try decoder.decodeSingularStringField(value: &self.hostID) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.handle) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._since) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.deviceID.isEmpty {
       try visitor.visitSingularStringField(value: self.deviceID, fieldNumber: 1)
     }
@@ -8760,6 +8787,9 @@ extension Inaba_V1_StartLiveActivityRequest: SwiftProtobuf.Message, SwiftProtobu
     if !self.handle.isEmpty {
       try visitor.visitSingularStringField(value: self.handle, fieldNumber: 4)
     }
+    try { if let v = self._since {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8768,6 +8798,7 @@ extension Inaba_V1_StartLiveActivityRequest: SwiftProtobuf.Message, SwiftProtobu
     if lhs.hostID != rhs.hostID {return false}
     if lhs.threadID != rhs.threadID {return false}
     if lhs.handle != rhs.handle {return false}
+    if lhs._since != rhs._since {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

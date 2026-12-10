@@ -146,9 +146,13 @@ type Server struct {
 	seenPhases map[activityKey]seenPhase
 	// activityLater are the threads whose activities wait to be told what the agent is doing (pushActivityLater).
 	activityLater map[activityKey]*time.Timer
+	// liveStamp is the last state's stamp (stamp).
+	liveStamp int64
 	// watchers are the open WatchNotifications calls, by account id, then by call.
 	watchersMu sync.Mutex
 	watchers   map[string]map[chan *inabav1.Notification]struct{}
+	// watchLive are live states held for calls that fell behind (tellWatchersLive), the latest of each thread.
+	watchLive map[chan *inabav1.Notification]map[activityKey]*inabav1.Notification
 	// ipGuesses and accountGuesses pace password and one-time-code checks.
 	ipGuesses, accountGuesses *attempts
 	// totpSteps is the last time step whose code each user signed in with, by user id, under mu.
@@ -859,6 +863,10 @@ func (s *Server) UpdateHost(ctx context.Context, req *inabav1.UpdateHostRequest)
 		}
 		if h, err = s.store.Host(h.ID); err != nil {
 			return nil, internal("could not read the host", err)
+		}
+		// Its Live Activities show its name.
+		if req.Name != nil {
+			go s.liveHostRenamed(h.ID)
 		}
 	}
 	return s.hostMessage(h), nil

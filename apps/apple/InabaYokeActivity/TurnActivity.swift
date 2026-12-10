@@ -23,8 +23,8 @@ struct TurnActivity: Widget {
             HStack(alignment: .center, spacing: 14) {
                 Control(turn: turn, attributes: context.attributes, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: context.attributes.title).font(.headline).lineLimit(2)
-                    Text(verbatim: context.attributes.hostName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2)
+                    Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Clock(turn: turn, size: 34)
@@ -48,8 +48,8 @@ struct TurnActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 6) {
                         Ears().frame(width: 16, height: 16).foregroundStyle(.tint)
-                        Text(verbatim: context.attributes.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(verbatim: context.attributes.hostName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 4)
@@ -143,6 +143,10 @@ private struct Turn {
                 .error("could not open the turn's state: \(key == nil ? "no key in the group" : "not sealed to this device's key", privacy: .public)")
         }
     }
+
+    /// The thread's title and the host's name as the server last pushed them, renamed since the activity began; else its own.
+    func title(_ attributes: ThreadActivity) -> String { state?.title ?? attributes.title }
+    func hostName(_ attributes: ThreadActivity) -> String { state?.hostName ?? attributes.hostName }
 
     /// A turn is under way, so it can be stopped; while waiting on a task the turn has ended, and Stop has nothing to stop.
     var running: Bool { state?.phase == .working }

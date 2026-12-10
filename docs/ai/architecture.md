@@ -122,19 +122,30 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     - `thread/TerminalSession.kt` holds the emulator and the stream to the host; `ui/TerminalPane.kt` draws it and has the row of keys.
     - A screen's ViewModel keeps its sessions (`TerminalSessions`), so a terminal outlives a rotation and a visit to another screen.
 - **Live Activities** (yoke, iPhone and iPad; Live Updates on Android), `internal/server/liveactivity.go`:
-  - yoke starts one when someone sends a turn from it, and gives the server its push token.
-  - The server keeps them in memory only; yoke gives them again after a restart.
-  - The host tells the server each thread's phase, its background agents' counts (running, in all), and what
-    the agent is doing (its tool call in progress while working, what it waits on first while waiting), as
-    `thread.state` alerts the server asks for, whenever any of them changes.
-  - The server pushes only those, sealed to the device, through the same relay. What the agent is doing goes
-    on one line, cut to 120 bytes, and when it alone changes, at most every 10 seconds (the latest): the relay
-    takes 60 pushes a minute a device, its notifications' with them.
+  - yoke starts one when someone sends a turn from it, and gives the server its push token, with when it started it
+    (`since`), so the end of the turn before is not taken for this one's.
+  - The server keeps them in memory only; yoke gives them again each time it comes to the front.
+  - The host tells the server each thread's phase, its background agents' counts (running, in all), what
+    the agent is doing (its tool call in progress while working, what it waits on first while waiting) and its
+    title, as `thread.state` alerts the server asks for, whenever any of them changes (a rename too, the agent's or
+    someone's). A new alert stream first gets the state of each thread at work, changed in the last 15 minutes,
+    or named by the server as one it holds activities for, so a turn that ended while the stream was down still ends. A `thread.state` is never dropped for a slow server:
+    past the backlog the latest of each thread waits.
+  - The server pushes only those, with the host's name, sealed to the device, through the same relay. A change of
+    phase goes at once at high priority; counts, words and titles within a phase at most every 10 seconds (the
+    latest), at normal priority: the relay takes 60 pushes a minute a device, its notifications' with them. Words
+    and titles go on one line, cut to 120 bytes. A host renamed is pushed to its activities.
+  - Each state has a stamp (`sent`, milliseconds; APNs's timestamp is its second, moved on to keep each of an activity's
+    pushes in a second of its own, as APNs orders by seconds): pushes to an activity go one at a time,
+    never one older than what went. Android drops a pushed end from before the turn it shows began. A push that fails is tried again by itself, 2 seconds on and doubling, so an end
+    is not lost to the relay's budget.
   - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once.
   - The Android app's Live Update (a promoted ongoing notification, `notify/LiveUpdates.kt`) follows a turn the same way:
     in FCM mode by the device's own registration (the relay sends it as a data message with `"a"` the event, the host and
     thread sealed inside), in direct
-    mode with no device, the state sent plain on the account's `WatchNotifications` calls as `Notification.live`.
+    mode with no device, the state sent plain on the account's `WatchNotifications` calls as `Notification.live` (held,
+    the latest of each thread, for a call that fell behind). It drops a pushed state older than the one it shows, and
+    a push never brings back an ended one.
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
   `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).
   - A thread's screen (`web/src/Thread.tsx`) is one [dockview](https://dockview.dev) dock: the conversation is

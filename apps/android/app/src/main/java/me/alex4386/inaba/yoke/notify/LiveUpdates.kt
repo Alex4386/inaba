@@ -13,8 +13,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.os.bundleOf
 import com.connectrpc.getOrThrow
+import com.google.protobuf.Timestamp
 import inaba.v1.Host
 import inaba.v1.Server
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.R
@@ -25,10 +27,23 @@ import org.json.JSONObject
 
 /**
  * A followed turn's state, as the server sends it (Notification.live, or sealed over FCM) or the app reads it from the
- * thread: InabaActivity's TurnState. at is when the phase began, in milliseconds.
+ * thread: InabaActivity's TurnState. at is when the phase began, in milliseconds. title is the thread's as it is now, empty
+ * from an older server (the shown one stays then); sent the server's stamp for the state, 0 for one the app made itself.
  */
-data class TurnState(val phase: String, val at: Long, val running: Int = 0, val total: Int = 0, val activity: String = "") {
+data class TurnState(
+    val phase: String, val at: Long, val running: Int = 0, val total: Int = 0, val activity: String = "", val title: String = "", val sent: Long = 0,
+) {
     val ended get() = phase == DONE || phase == FAILED
+
+    /**
+     * Whether this state, pushed, takes the place of the one shown (its phase and stamp): not one older than it, held up on
+     * the way (FCM's normal priority waits out Doze, a high one does not), and nothing brings back a turn that ended but
+     * the app's own read of the thread (sync), which asks the server again. Nor an end from before the phase shown began
+     * (shownAt, in milliseconds): the turn before's, retried by the server after the app posted a new turn of its own, whose
+     * stamp is 0. at is in whole seconds, so the shown one is too.
+     */
+    fun replaces(shownPhase: String?, shownSent: Long, shownAt: Long) =
+        shownPhase != DONE && shownPhase != FAILED && (sent == 0L || sent > shownSent) && !(ended && at < Math.floorDiv(shownAt, 1000L) * 1000)
 
     /** How far its background agents are, while some run: finished of all. */
     val agents: Pair<Int, Int>? get() = if (running in 1..total) (total - running) to total else null
@@ -55,6 +70,7 @@ data class TurnState(val phase: String, val at: Long, val running: Int = 0, val 
                 is ThreadState.Waiting -> s.what
                 else -> ""
             }.let(::oneLine),
+            oneLine(thread.title),
         )
 
         /** What the agent is doing on one line and short, as the server pushes it: a command can be pages long. */
@@ -65,10 +81,13 @@ data class TurnState(val phase: String, val at: Long, val running: Int = 0, val 
 
         private const val MAX_ACTIVITY = 100
 
-        fun of(live: Server.LiveState) = TurnState(live.phase, live.at.seconds * 1000, live.agentsRunning, live.agentsTotal, live.activity)
+        fun of(live: Server.LiveState) = TurnState(live.phase, live.at.seconds * 1000, live.agentsRunning, live.agentsTotal, live.activity, live.title)
 
-        /** internal/server's sealed state: at in seconds. */
-        fun of(json: JSONObject) = TurnState(json.optString("phase"), json.optLong("at") * 1000, json.optInt("agentsRunning"), json.optInt("agentsTotal"), json.optString("activity"))
+        /** internal/server's sealed state: at in seconds, sent in milliseconds. */
+        fun of(json: JSONObject) = TurnState(
+            json.optString("phase"), json.optLong("at") * 1000, json.optInt("agentsRunning"), json.optInt("agentsTotal"), json.optString("activity"),
+            json.optString("title"), json.optLong("sent"),
+        )
     }
 }
 
@@ -124,6 +143,7 @@ object LiveUpdates {
     private const val RUNNING = "inaba.running"
     private const val TOTAL = "inaba.total"
     private const val ACTIVITY = "inaba.activity"
+    private const val SENT = "inaba.sent"
     private const val TAG = "live:"
 
     fun channel(context: Context) = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -145,7 +165,8 @@ object LiveUpdates {
 
     /** A turn sent from the app: its Live Update, in place of one the thread had. seq is the thread's activitySeq before it. */
     fun start(app: YokeApp, hostId: String, threadId: String, title: String, seq: Long) {
-        if (post(app, hostId, threadId, title, TurnState(TurnState.WORKING, System.currentTimeMillis()), seq)) follow(app, hostId, threadId)
+        val state = TurnState(TurnState.WORKING, System.currentTimeMillis())
+        if (post(app, hostId, threadId, title, state, seq)) follow(app, hostId, threadId, state.at)
     }
 
     /**
@@ -155,14 +176,16 @@ object LiveUpdates {
     fun carry(app: YokeApp, thread: Host.Thread, hostId: String, title: String, since: Long?) {
         val state = TurnState.of(thread, since ?: System.currentTimeMillis())
         if (state.ended || find(app, hostId, thread.id) != null) return
-        if (post(app, hostId, thread.id, title, state, 0)) follow(app, hostId, thread.id)
+        if (post(app, hostId, thread.id, title, state, 0)) follow(app, hostId, thread.id, state.at)
     }
 
-    /** The server's state for a thread followed; nothing once it is unpinned or gone. */
+    /** The server's state for a thread followed; nothing once it is unpinned or gone, or for one older than it shows. */
     fun update(context: Context, hostId: String, threadId: String, state: TurnState) {
         val shown = find(context, hostId, threadId) ?: return
         if (state.phase !in listOf(TurnState.WORKING, TurnState.WAITING, TurnState.NEEDS_YOU, TurnState.DONE, TurnState.FAILED)) return
-        post(context, hostId, threadId, title(shown), state, shown.extras.getLong(SEQ))
+        val e = shown.extras
+        if (!state.replaces(e.getString(PHASE), e.getLong(SENT), e.getLong(AT))) return
+        post(context, hostId, threadId, state.title.ifEmpty { title(shown) }, state, e.getLong(SEQ))
     }
 
     /**
@@ -172,15 +195,17 @@ object LiveUpdates {
     fun sync(context: Context, hostId: String, thread: Host.Thread) {
         val shown = find(context, hostId, thread.id) ?: return
         val e = shown.extras
-        var state = TurnState.of(thread, System.currentTimeMillis())
+        // The server's stamp stays, so what it pushed before this read is not taken after it.
+        var state = TurnState.of(thread, System.currentTimeMillis()).copy(sent = e.getLong(SENT))
         if (state.ended && thread.activitySeq <= e.getLong(SEQ)) return
+        val name = state.title.ifEmpty { title(shown) }
         if (state.phase == e.getString(PHASE)) {
             state = state.copy(at = e.getLong(AT))
-            if (state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL) && state.activity == e.getString(ACTIVITY).orEmpty()) return
+            if (state.running == e.getInt(RUNNING) && state.total == e.getInt(TOTAL) && state.activity == e.getString(ACTIVITY).orEmpty() && name == title(shown)) return
         }
         // Brought back from its end by a turn after it: the server forgot it as it pushed the end, so it is asked again.
         val back = !state.ended && e.getString(PHASE).let { it == TurnState.DONE || it == TurnState.FAILED }
-        if (post(context, hostId, thread.id, title(shown), state, e.getLong(SEQ)) && back) follow(context.applicationContext as YokeApp, hostId, thread.id)
+        if (post(context, hostId, thread.id, name, state, e.getLong(SEQ)) && back) follow(context.applicationContext as YokeApp, hostId, thread.id, state.at)
     }
 
     /** A host's threads as its list just read them: each one that has a Live Update, moved as sync moves it (LiveActivities.update). */
@@ -200,22 +225,28 @@ object LiveUpdates {
 
     /** Asks the server again for each one shown, as it keeps them in memory alone: once its connection or registration is made. */
     fun resume(app: YokeApp) {
-        for ((h, t, n) in shown(app)) if (n.extras.getString(PHASE).let { it != TurnState.DONE && it != TurnState.FAILED }) follow(app, h, t)
+        for ((h, t, n) in shown(app)) if (n.extras.getString(PHASE).let { it != TurnState.DONE && it != TurnState.FAILED }) follow(app, h, t, n.extras.getLong(AT))
     }
 
-    /** Has the server tell this device the turn's state: over FCM in relay mode, else over the app's own connection. */
-    private fun follow(app: YokeApp, hostId: String, threadId: String) {
+    /**
+     * Has the server tell this device the turn's state: over FCM in relay mode, else over the app's own connection. since is
+     * when the turn shown began (milliseconds), so the server tells its end from the one before's.
+     */
+    private fun follow(app: YokeApp, hostId: String, threadId: String, since: Long) {
         val inaba = app.inaba.value ?: return
         val device = when (app.store.pushMode) {
             PushMode.OFF -> return
             PushMode.DIRECT -> ""
             PushMode.RELAY -> app.store.relayDevice ?: return
         }
+        val req = Server.StartLiveActivityRequest.newBuilder().setDeviceId(device).setHostId(hostId).setThreadId(threadId)
+            .setSince(Timestamp.newBuilder().setSeconds(Math.floorDiv(since, 1000L)).setNanos((Math.floorMod(since, 1000L) * 1_000_000).toInt()))
+            .build()
         app.scope.launch {
-            runCatching {
-                inaba.notifications.startLiveActivity(
-                    Server.StartLiveActivityRequest.newBuilder().setDeviceId(device).setHostId(hostId).setThreadId(threadId).build(),
-                ).getOrThrow()
+            // Tried once more a little later: failing leaves it to what the app reads itself, until it next comes to the front.
+            repeat(2) { attempt ->
+                if (attempt > 0) delay(5_000)
+                if (runCatching { inaba.notifications.startLiveActivity(req).getOrThrow() }.isSuccess) return@launch
             }
         }
     }
@@ -233,7 +264,7 @@ object LiveUpdates {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(Notifier.open(context, hostId to threadId))
             .setOnlyAlertOnce(true)
-            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total, ACTIVITY to s.activity))
+            .addExtras(bundleOf(PHASE to s.phase, AT to s.at, SEQ to seq, RUNNING to s.running, TOTAL to s.total, ACTIVITY to s.activity, SENT to s.sent))
         if (s.ended) {
             // Shown a moment, as the Live Activity's end is, then gone: the finished turn's own notification says the rest.
             b.setTimeoutAfter(END_SHOWN).setAutoCancel(true).setStyle(NotificationCompat.BigTextStyle().bigText(words))

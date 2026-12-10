@@ -28,6 +28,9 @@ type RelayRequest struct {
 	// Activity, "update" or "end", makes it a Live Activity push for the handle of an activity's own
 	// push token, rather than a notification. An older relay ignores it and sends a notification.
 	Activity string `json:"activity,omitempty"`
+	// At, Unix seconds, is when the server made the activity's state: APNs's timestamp, by which the
+	// device drops a state older than the one it shows. Unset, the relay's own clock (an older server).
+	At int64 `json:"at,omitempty"`
 }
 
 type relay struct {
@@ -66,13 +69,13 @@ func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
 
 // ActivitySender pushes to a Live Activity on an app device: through the device's relay, to the
 // activity's own handle, its state sealed to the device's key. ErrGone is the activity's handle gone,
-// not the device.
+// not the device. at is when the state was made, which orders it among the activity's others.
 type ActivitySender interface {
-	SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool) error
+	SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool, at time.Time) error
 }
 
-func (r *relay) SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool) error {
-	return r.post(ctx, d, RelayRequest{Handle: handle, High: high, Activity: event}, state)
+func (r *relay) SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool, at time.Time) error {
+	return r.post(ctx, d, RelayRequest{Handle: handle, High: high, Activity: event, At: at.Unix()}, state)
 }
 
 // post seals plain to the device's key and asks the device's relay, signed, to send in with it.

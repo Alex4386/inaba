@@ -5329,6 +5329,10 @@ public struct Inaba_V1_WatchAlertsRequest: Sendable {
   /// takes, such as agent.notified. An older server names none and is sent none of them.
   public var events: [String] = []
 
+  /// Threads the server holds Live Activities for: a host that tells thread.state tells these on
+  /// open whatever their age, so a turn that ended while the server was not listening still ends them.
+  public var threads: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -14522,7 +14526,7 @@ extension Inaba_V1_UsageSummary.ProviderLimits: SwiftProtobuf.Message, SwiftProt
 
 extension Inaba_V1_WatchAlertsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WatchAlertsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}events\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}events\0\u{1}threads\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -14531,6 +14535,7 @@ extension Inaba_V1_WatchAlertsRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedStringField(value: &self.events) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.threads) }()
       default: break
       }
     }
@@ -14540,11 +14545,15 @@ extension Inaba_V1_WatchAlertsRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.events.isEmpty {
       try visitor.visitRepeatedStringField(value: self.events, fieldNumber: 1)
     }
+    if !self.threads.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.threads, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_WatchAlertsRequest, rhs: Inaba_V1_WatchAlertsRequest) -> Bool {
     if lhs.events != rhs.events {return false}
+    if lhs.threads != rhs.threads {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

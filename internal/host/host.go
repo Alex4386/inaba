@@ -861,6 +861,10 @@ func (h *Host) UpdateThread(ctx context.Context, req *inabav1.UpdateThreadReques
 		t.meta.Title = threadlog.TitleFrom(title)
 		t.meta.Named = true
 		t.save.meta(t.meta)
+		// Told on the bus alone, not logged: a Live Activity following the thread shows the new title.
+		if t.bus != nil {
+			t.bus.publish(t.meta, &inabav1.Event{ThreadId: t.meta.Id, Time: timestamppb.Now(), Payload: &inabav1.Event_ThreadTitle{ThreadTitle: &inabav1.ThreadTitle{Title: t.meta.Title}}}, false)
+		}
 		t.mu.Unlock()
 	}
 	if req.Language != nil {
