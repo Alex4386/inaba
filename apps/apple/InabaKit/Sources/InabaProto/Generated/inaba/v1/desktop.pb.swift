@@ -386,6 +386,18 @@ public struct Inaba_V1_DesktopSettings: Sendable {
   /// sleeps nor locks and stays there to watch and use.
   public var keepAwake: Bool = false
 
+  /// Linux only: the host runs a desktop of its own, for a machine with no screen (a server): a
+  /// virtual display with a desktop session in it, which is the desktop shown and driven, and
+  /// which programs the host starts after open on. Off, the host shows the screen it has, if any.
+  public var headless: Bool = false
+
+  /// The headless display's size in pixels, as 1920x1080; empty is 1920x1080.
+  public var headlessSize: String = String()
+
+  /// The command that starts the headless desktop's session, run with sh; empty starts the first
+  /// of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
+  public var headlessSession: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1107,7 +1119,7 @@ extension Inaba_V1_GetDesktopSettingsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0\u{1}headless\0\u{3}headless_size\0\u{3}headless_session\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1117,6 +1129,9 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularBoolField(value: &self.agentAccess) }()
       case 2: try { try decoder.decodeSingularBoolField(value: &self.keepAwake) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.headless) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.headlessSize) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.headlessSession) }()
       default: break
       }
     }
@@ -1129,12 +1144,24 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.keepAwake != false {
       try visitor.visitSingularBoolField(value: self.keepAwake, fieldNumber: 2)
     }
+    if self.headless != false {
+      try visitor.visitSingularBoolField(value: self.headless, fieldNumber: 3)
+    }
+    if !self.headlessSize.isEmpty {
+      try visitor.visitSingularStringField(value: self.headlessSize, fieldNumber: 4)
+    }
+    if !self.headlessSession.isEmpty {
+      try visitor.visitSingularStringField(value: self.headlessSession, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_DesktopSettings, rhs: Inaba_V1_DesktopSettings) -> Bool {
     if lhs.agentAccess != rhs.agentAccess {return false}
     if lhs.keepAwake != rhs.keepAwake {return false}
+    if lhs.headless != rhs.headless {return false}
+    if lhs.headlessSize != rhs.headlessSize {return false}
+    if lhs.headlessSession != rhs.headlessSession {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

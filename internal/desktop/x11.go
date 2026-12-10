@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,11 +37,17 @@ func init() {
 	}
 }
 
-func wayland() bool {
-	return os.Getenv("XDG_SESSION_TYPE") == "wayland" || os.Getenv("WAYLAND_DISPLAY") != ""
+// X11 is the desktop of an X display, such as ":7"; "" is the one DISPLAY names.
+func X11(display string) Desktop { return &x11{display: display} }
+
+func (x *x11) wayland() bool {
+	return x.display == "" && (os.Getenv("XDG_SESSION_TYPE") == "wayland" || os.Getenv("WAYLAND_DISPLAY") != "")
 }
 
 type x11 struct {
+	// display is the X display to reach; "" is DISPLAY's.
+	display string
+
 	mu                  sync.Mutex
 	conn                *xgb.Conn
 	root                xproto.Window
@@ -59,9 +66,9 @@ func (x *x11) open() (*xgb.Conn, error) {
 	if x.conn != nil {
 		return x.conn, nil
 	}
-	c, err := xgb.NewConn()
+	c, err := xgb.NewConnDisplay(x.display)
 	if err != nil {
-		return nil, fmt.Errorf("could not reach the X display %s: %w", os.Getenv("DISPLAY"), err)
+		return nil, fmt.Errorf("could not reach the X display %s: %w", cmp.Or(x.display, os.Getenv("DISPLAY")), err)
 	}
 	setup := xproto.Setup(c)
 	x.root, x.minKey, x.maxKey = setup.DefaultScreen(c).Root, setup.MinKeycode, setup.MaxKeycode
@@ -151,7 +158,7 @@ func (x *x11) Displays(context.Context) ([]*inabav1.DesktopDisplay, error) {
 
 func (x *x11) Permissions(context.Context) (*inabav1.DesktopPermissions, error) {
 	denied := inabav1.DesktopPermission_DESKTOP_PERMISSION_DENIED
-	if wayland() {
+	if x.wayland() {
 		return &inabav1.DesktopPermissions{Capture: denied, Input: denied,
 			Hint: "This is a Wayland session, which inaba cannot see or drive yet: sign in to an X11 (Xorg) session."}, nil
 	}

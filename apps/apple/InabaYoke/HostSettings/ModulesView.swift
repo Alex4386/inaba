@@ -107,7 +107,8 @@ final class ModuleSettings<T: ProtobufMessage> {
     }
 }
 
-/// Whether agents may use the host's screen, keeping it awake, and what it can see and do now.
+/// Whether agents may use the host's screen, keeping it awake, a desktop of its own on a Linux host with none, and what it
+/// can see and do now.
 struct DesktopSettingsView: View {
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
@@ -140,6 +141,24 @@ struct DesktopSettingsView: View {
                 } footer: {
                     Text("While the module runs, this machine's display does not sleep and its screen does not lock. Anyone at the machine can use it unlocked.")
                 }
+                // A desktop of the host's own is Linux's alone.
+                if host.os == "linux" || draft.headless {
+                    Section {
+                        Toggle("Desktop of Its Own (Headless)", isOn: $draft.headless)
+                    } footer: {
+                        Text("For a Linux machine with no screen, such as a server: the host runs a virtual display (Xvfb) with a desktop session in it, and that is the desktop shown here and given to agents. Programs the host starts after this open on it. Needs Xvfb installed.")
+                    }
+                    if draft.headless {
+                        Section {
+                            TextField("Size", text: $draft.headlessSize, prompt: Text(verbatim: "1920x1080"))
+                                .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            TextField("Session", text: $draft.headlessSession, prompt: Text(verbatim: "startxfce4"))
+                                .font(.body.monospaced()).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        } footer: {
+                            Text("The command that starts the desktop in it, run with sh. Empty starts the first of Xfce, LXQt, LXDE, Openbox, IceWM or Fluxbox that is installed, or none.")
+                        }
+                    }
+                }
             }
         }
         .loading(model.value, error: model.error) { await load() }
@@ -168,8 +187,13 @@ struct DesktopSettingsView: View {
     private func save() async {
         guard let inaba = session.inaba else { return }
         let d = inaba.host(host.id).desktop
-        await model.save { [draft] in await d.saveDesktopSettings(request: draft) }
+        var next = draft
+        next.headlessSize = next.headlessSize.trimmingCharacters(in: .whitespaces)
+        next.headlessSession = next.headlessSession.trimmingCharacters(in: .whitespaces)
+        await model.save { [next] in await d.saveDesktopSettings(request: next) }
         if let v = model.value { draft = v }
+        // What it shows changes with the desktop it is.
+        state = try? await d.getDesktopState(request: Inaba_V1_GetDesktopStateRequest()).value()
     }
 }
 

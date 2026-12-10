@@ -959,6 +959,11 @@
     <string name="desktop_agents_detail">スレッドのエージェントに、このマシンの前にいる人と同じように画面を見てマウスとキーボードを使うツールを与えます。変更後に開始したエージェントのセッションに適用されます。</string>
     <string name="keep_awake">画面をスリープさせない</string>
     <string name="keep_awake_detail">モジュールの実行中は、このマシンのディスプレイがスリープせず、画面もロックされません。マシンの前にいる誰でもロックされていない状態で使えます。</string>
+    <string name="desktop_headless">独自のデスクトップ(ヘッドレス)</string>
+    <string name="desktop_headless_detail">サーバーのように画面のない Linux マシン向けです。ホストが仮想ディスプレイ(Xvfb)とその中のデスクトップセッションを動かし、それがここに表示されエージェントに渡されるデスクトップになります。以後ホストが起動するプログラムはその画面に開きます。Xvfb のインストールが必要です。</string>
+    <string name="desktop_headless_size">サイズ</string>
+    <string name="desktop_headless_session">セッション</string>
+    <string name="desktop_headless_session_detail">その中でデスクトップを起動するコマンドで、sh で実行されます。空欄なら Xfce、LXQt、LXDE、Openbox、IceWM、Fluxbox のうちインストール済みの最初のものを起動し、なければ何も起動しません。</string>
     <string name="devices_agents">エージェントにデバイスの使用を許可</string>
     <string name="devices_agents_detail">スレッドのエージェントが、このホストのシミュレータとエミュレータを一覧表示、起動、スクリーンショット撮影、操作できます。</string>
     <string name="android_sdk_folder">Android SDKフォルダ</string>

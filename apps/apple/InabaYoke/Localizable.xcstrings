@@ -8307,6 +8307,34 @@
         }
       }
     },
+    "Desktop of Its Own (Headless)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独自のデスクトップ(ヘッドレス)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자체 데스크톱 (헤드리스)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自有桌面（无头）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自有桌面（無頭）"
+          }
+        }
+      }
+    },
     "Detached": {
       "localizations": {
         "ja": {
@@ -10603,6 +10631,34 @@
         }
       }
     },
+    "For a Linux machine with no screen, such as a server: the host runs a virtual display (Xvfb) with a desktop session in it, and that is the desktop shown here and given to agents. Programs the host starts after this open on it. Needs Xvfb installed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーのように画面のない Linux マシン向けです。ホストが仮想ディスプレイ(Xvfb)とその中のデスクトップセッションを動かし、それがここに表示されエージェントに渡されるデスクトップになります。以後ホストが起動するプログラムはその画面に開きます。Xvfb のインストールが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버처럼 화면이 없는 Linux 머신용입니다. 호스트가 가상 디스플레이(Xvfb)와 그 안의 데스크톱 세션을 실행하고, 그것이 여기서 보이고 에이전트에게 주어지는 데스크톱이 됩니다. 이후 호스트가 실행하는 프로그램은 이 화면에 열립니다. Xvfb가 설치되어 있어야 합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于没有屏幕的 Linux 机器，例如服务器：主机运行一个虚拟显示器（Xvfb）及其中的桌面会话，这就是这里显示并交给代理的桌面。此后主机启动的程序都会在其上打开。需要安装 Xvfb。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於沒有螢幕的 Linux 機器，例如伺服器：主機執行一個虛擬顯示器（Xvfb）及其中的桌面工作階段，這就是這裡顯示並交給代理程式的桌面。此後主機啟動的程式都會在其上開啟。需要安裝 Xvfb。"
+          }
+        }
+      }
+    },
     "For a server that only lets a sign-in come back to localhost. The sign-in comes back to this host itself; in a browser on another device it ends on a page that does not load, whose address you then paste to finish. Not used with a client ID.": {
       "localizations": {
         "ja": {
@@ -11275,6 +11331,34 @@
         }
       }
     },
+    "Size": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尺寸"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尺寸"
+          }
+        }
+      }
+    },
     "Stay on Page": {
       "localizations": {
         "ja": {
@@ -11411,6 +11495,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "代理程式正在使用此瀏覽器"
+          }
+        }
+      }
+    },
+    "The command that starts the desktop in it, run with sh. Empty starts the first of Xfce, LXQt, LXDE, Openbox, IceWM or Fluxbox that is installed, or none.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その中でデスクトップを起動するコマンドで、sh で実行されます。空欄なら Xfce、LXQt、LXDE、Openbox、IceWM、Fluxbox のうちインストール済みの最初のものを起動し、なければ何も起動しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 안에서 데스크톱을 시작할 명령으로, sh로 실행됩니다. 비워 두면 Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox 중 설치된 첫 번째를 시작하고, 없으면 아무것도 시작하지 않습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其中启动桌面的命令，用 sh 运行。留空则启动已安装的 Xfce、LXQt、LXDE、Openbox、IceWM 或 Fluxbox 中的第一个，若都没有则不启动。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其中啟動桌面的指令，以 sh 執行。留空則啟動已安裝的 Xfce、LXQt、LXDE、Openbox、IceWM 或 Fluxbox 中的第一個，若都沒有則不啟動。"
           }
         }
       }

@@ -824,9 +824,18 @@ type DesktopSettings struct {
 	AgentAccess bool `protobuf:"varint,1,opt,name=agent_access,json=agentAccess,proto3" json:"agent_access,omitempty"`
 	// Whether the host keeps the machine awake while the module runs, so its screen neither
 	// sleeps nor locks and stays there to watch and use.
-	KeepAwake     bool `protobuf:"varint,2,opt,name=keep_awake,json=keepAwake,proto3" json:"keep_awake,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	KeepAwake bool `protobuf:"varint,2,opt,name=keep_awake,json=keepAwake,proto3" json:"keep_awake,omitempty"`
+	// Linux only: the host runs a desktop of its own, for a machine with no screen (a server): a
+	// virtual display with a desktop session in it, which is the desktop shown and driven, and
+	// which programs the host starts after open on. Off, the host shows the screen it has, if any.
+	Headless bool `protobuf:"varint,3,opt,name=headless,proto3" json:"headless,omitempty"`
+	// The headless display's size in pixels, as 1920x1080; empty is 1920x1080.
+	HeadlessSize string `protobuf:"bytes,4,opt,name=headless_size,json=headlessSize,proto3" json:"headless_size,omitempty"`
+	// The command that starts the headless desktop's session, run with sh; empty starts the first
+	// of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
+	HeadlessSession string `protobuf:"bytes,5,opt,name=headless_session,json=headlessSession,proto3" json:"headless_session,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DesktopSettings) Reset() {
@@ -871,6 +880,27 @@ func (x *DesktopSettings) GetKeepAwake() bool {
 		return x.KeepAwake
 	}
 	return false
+}
+
+func (x *DesktopSettings) GetHeadless() bool {
+	if x != nil {
+		return x.Headless
+	}
+	return false
+}
+
+func (x *DesktopSettings) GetHeadlessSize() string {
+	if x != nil {
+		return x.HeadlessSize
+	}
+	return ""
+}
+
+func (x *DesktopSettings) GetHeadlessSession() string {
+	if x != nil {
+		return x.HeadlessSession
+	}
+	return ""
 }
 
 // One display of the desktop.
@@ -1934,11 +1964,14 @@ const file_inaba_v1_desktop_proto_rawDesc = "" +
 	"\x18SendDesktopInputResponse\"N\n" +
 	"\x18SetDesktopControlRequest\x122\n" +
 	"\acontrol\x18\x01 \x01(\x0e2\x18.inaba.v1.DesktopControlR\acontrol\"\x1b\n" +
-	"\x19GetDesktopSettingsRequest\"S\n" +
+	"\x19GetDesktopSettingsRequest\"\xbf\x01\n" +
 	"\x0fDesktopSettings\x12!\n" +
 	"\fagent_access\x18\x01 \x01(\bR\vagentAccess\x12\x1d\n" +
 	"\n" +
-	"keep_awake\x18\x02 \x01(\bR\tkeepAwake\"\xae\x01\n" +
+	"keep_awake\x18\x02 \x01(\bR\tkeepAwake\x12\x1a\n" +
+	"\bheadless\x18\x03 \x01(\bR\bheadless\x12#\n" +
+	"\rheadless_size\x18\x04 \x01(\tR\fheadlessSize\x12)\n" +
+	"\x10headless_session\x18\x05 \x01(\tR\x0fheadlessSession\"\xae\x01\n" +
 	"\x0eDesktopDisplay\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +

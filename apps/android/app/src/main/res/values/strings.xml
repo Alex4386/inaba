@@ -974,6 +974,11 @@
     <string name="desktop_agents_detail">Gives threads’ agents tools to see this machine’s screen and use its mouse and keyboard, as the person at it can. Applies to agent sessions started after the change.</string>
     <string name="keep_awake">Keep the Screen Awake</string>
     <string name="keep_awake_detail">While the module runs, this machine’s display does not sleep and its screen does not lock. Anyone at the machine can use it unlocked.</string>
+    <string name="desktop_headless">Desktop of Its Own (Headless)</string>
+    <string name="desktop_headless_detail">For a Linux machine with no screen, such as a server: the host runs a virtual display (Xvfb) with a desktop session in it, and that is the desktop shown here and given to agents. Programs the host starts after this open on it. Needs Xvfb installed.</string>
+    <string name="desktop_headless_size">Size</string>
+    <string name="desktop_headless_session">Session</string>
+    <string name="desktop_headless_session_detail">The command that starts the desktop in it, run with sh. Empty starts the first of Xfce, LXQt, LXDE, Openbox, IceWM or Fluxbox that is installed, or none.</string>
     <string name="devices_agents">Let Agents Use Devices</string>
     <string name="devices_agents_detail">Threads’ agents can list, open, screenshot and use this host’s simulators and emulators.</string>
     <string name="android_sdk_folder">Android SDK Folder</string>

@@ -62,6 +62,8 @@ type service struct {
 
 	// awake releases the hold that keeps the machine awake; nil when none is held.
 	awake func()
+	// own is the host's own headless desktop, while the settings ask for one.
+	own *headless
 
 	// The agent tools' address and token.
 	agent agentServer
@@ -84,6 +86,9 @@ func (s *service) start() error {
 	if err := s.holdAwake(s.settings.KeepAwake); err != nil {
 		slog.Warn("could not keep the desktop awake", "err", err)
 	}
+	if err := s.holdHeadless(s.settings); err != nil {
+		slog.Warn("could not start the headless desktop", "err", err)
+	}
 	s.mu.Unlock()
 	s.stopFollow = s.events.Follow(func(e *inabav1.Event) bool { return e.GetTurnEnded() != nil }, func(e module.ThreadEvent) {
 		if !e.Copied {
@@ -101,6 +106,7 @@ func (s *service) stop() {
 	s.stopAgent()
 	s.mu.Lock()
 	_ = s.holdAwake(false)
+	s.endHeadless()
 	s.mu.Unlock()
 }
 

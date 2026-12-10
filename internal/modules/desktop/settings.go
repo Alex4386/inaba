@@ -44,8 +44,14 @@ func (s *service) SaveDesktopSettings(ctx context.Context, req *inabav1.DesktopS
 	if err := s.holdAwake(set.KeepAwake); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
+	if err := s.holdHeadless(set); err != nil {
+		_ = s.holdAwake(s.settings.KeepAwake)
+		_ = s.holdHeadless(s.settings)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+	}
 	if err := module.SaveSettings(s.db, settingsTable, set); err != nil {
 		_ = s.holdAwake(s.settings.KeepAwake)
+		_ = s.holdHeadless(s.settings)
 		return nil, connect.NewError(connect.CodeInternal, "could not save the desktop settings: "+err.Error())
 	}
 	s.settings = set

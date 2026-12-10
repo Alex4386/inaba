@@ -20,6 +20,10 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no
   account, automations' webhooks (`/hooks/{id}/…`) and the callbacks of MCP servers' sign-ins
   (`/oauth/mcp/{id}/callback`), which the host checks itself.
+- **The desktop** (`internal/desktop`, the module in `internal/modules/desktop`) is the machine's own screen: macOS
+  through the app the host is linked into, Windows through GDI, Linux over the X protocol (an X11 session, or the
+  host's own headless one: with the Headless setting on a Linux host it runs Xvfb and a desktop session in it,
+  `headless_linux.go`, and points DISPLAY at it for what it starts after). Wayland sessions are not seen or driven.
 - **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
   browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
   `web/src/modules/*`. Each runs in an fx app of its own (`internal/modules/modules.go`), so one

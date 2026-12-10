@@ -120,6 +120,15 @@ message DesktopSettings {
   // Whether the host keeps the machine awake while the module runs, so its screen neither
   // sleeps nor locks and stays there to watch and use.
   bool keep_awake = 2;
+  // Linux only: the host runs a desktop of its own, for a machine with no screen (a server): a
+  // virtual display with a desktop session in it, which is the desktop shown and driven, and
+  // which programs the host starts after open on. Off, the host shows the screen it has, if any.
+  bool headless = 3;
+  // The headless display's size in pixels, as 1920x1080; empty is 1920x1080.
+  string headless_size = 4;
+  // The command that starts the headless desktop's session, run with sh; empty starts the first
+  // of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
+  string headless_session = 5;
 }
 
 // One display of the desktop.

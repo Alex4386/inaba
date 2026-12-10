@@ -108,7 +108,7 @@ internal fun HostModulesScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
     val leave = { page = null }
     when (page) {
         "browser" -> BrowserSettingsPage(inaba, vm.hostId, leave)
-        "desktop" -> DesktopSettingsPage(inaba, vm.hostId, leave)
+        "desktop" -> DesktopSettingsPage(inaba, vm.hostId, vm.host?.os == "linux", leave)
         "devices" -> DevicesSettingsPage(inaba, vm.hostId, leave)
         else -> Screen(stringResource(R.string.modules), onBack = to::back, background = background) { padding ->
             val list = modules
@@ -220,7 +220,7 @@ private fun <T : Any> ModulePage(title: Int, model: ModuleSettings<T>, changed: 
 /** Whether agents may use the host's screen, keeping it awake, and what it can see and do now (DesktopSettingsView). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DesktopSettingsPage(inaba: Inaba, hostId: String, onBack: () -> Unit) {
+private fun DesktopSettingsPage(inaba: Inaba, hostId: String, linux: Boolean, onBack: () -> Unit) {
     val api = remember(inaba, hostId) { inaba.desktop(hostId) }
     val scope = rememberCoroutineScope()
     val model = remember { ModuleSettings<Desktop.DesktopSettings>() }
@@ -236,7 +236,16 @@ private fun DesktopSettingsPage(inaba: Inaba, hostId: String, onBack: () -> Unit
     val shown = draft ?: Desktop.DesktopSettings.getDefaultInstance()
     ModulePage(
         R.string.icon_desktop, model, changed = draft != null && draft != model.value, onBack = onBack, retry = { tries++ },
-        save = { scope.launch { if (model.save { api.saveDesktopSettings(shown).getOrThrow() }) draft = model.value } },
+        save = {
+            scope.launch {
+                val next = shown.toBuilder().setHeadlessSize(shown.headlessSize.trim()).setHeadlessSession(shown.headlessSession.trim()).build()
+                if (model.save { api.saveDesktopSettings(next).getOrThrow() }) {
+                    draft = model.value
+                    // What it shows changes with the desktop it is.
+                    attempt({}) { state = api.getDesktopState(Desktop.GetDesktopStateRequest.getDefaultInstance()).getOrThrow() }
+                }
+            }
+        },
     ) {
         state?.let { s ->
             item { Header(stringResource(R.string.status)) }
@@ -259,6 +268,19 @@ private fun DesktopSettingsPage(inaba: Inaba, hostId: String, onBack: () -> Unit
         gap()
         item { SwitchRow(stringResource(R.string.keep_awake), shown.keepAwake, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setKeepAwake(on).build() } }
         item { Footer(stringResource(R.string.keep_awake_detail)) }
+        // A desktop of the host's own is Linux's alone.
+        if (linux || shown.headless) {
+            gap()
+            item { SwitchRow(stringResource(R.string.desktop_headless), shown.headless, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setHeadless(on).build() } }
+            item { Footer(stringResource(R.string.desktop_headless_detail)) }
+            if (shown.headless) {
+                item { Header(stringResource(R.string.desktop_headless_size)) }
+                item { CodeField(R.string.desktop_headless_size, shown.headlessSize, "1920x1080", ListItemDefaults.segmentedShapes(0, 1)) { draft = shown.toBuilder().setHeadlessSize(it).build() } }
+                item { Header(stringResource(R.string.desktop_headless_session)) }
+                item { CodeField(R.string.desktop_headless_session, shown.headlessSession, "startxfce4", ListItemDefaults.segmentedShapes(0, 1)) { draft = shown.toBuilder().setHeadlessSession(it).build() } }
+                item { Footer(stringResource(R.string.desktop_headless_session_detail)) }
+            }
+        }
     }
 }
 
