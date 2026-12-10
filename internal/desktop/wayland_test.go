@@ -181,6 +181,18 @@ func startSway(t *testing.T, output string) string {
 		if sock := waylandSocket(); sock != "" && len(ipc) > 0 {
 			// For the programs the tests start.
 			t.Setenv("WAYLAND_DISPLAY", filepath.Base(sock))
+			// Answering, which a Sway just started on a loaded runner (CI's, under -race) may take a few seconds to do.
+			for range 20 {
+				w := &wayland{}
+				ds, err := w.Displays(context.Background())
+				if w.s != nil {
+					w.s.c.Close()
+				}
+				if err == nil && len(ds) > 0 {
+					break
+				}
+				time.Sleep(250 * time.Millisecond)
+			}
 			// swaybg draws the picture a moment after.
 			time.Sleep(500 * time.Millisecond)
 			return dir
