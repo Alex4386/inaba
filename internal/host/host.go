@@ -1203,6 +1203,8 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 				ended.Error = "the agent stopped before finishing this turn (" + err.Error() + ")"
 				t.closeSession()
 			}
+		} else {
+			ended.Error = unfinished(stop)
 		}
 		t.op.Lock()
 		defer t.op.Unlock()
@@ -1915,3 +1917,17 @@ func (h *Host) GetAttachment(_ context.Context, req *inabav1.GetAttachmentReques
 func Trusted(ctx context.Context) context.Context { return rpc.Trusted(ctx) }
 
 func may(ctx context.Context, permission string) error { return rpc.May(ctx, permission) }
+
+// unfinished is why a turn the agent ended without finishing its work failed, as one that ended in an error
+// did: it is shown and told as failed, Live Activities and notifications included. "" for a turn that finished.
+func unfinished(stop string) string {
+	switch stop {
+	case "max_tokens":
+		return "the agent reached its output limit before finishing this turn"
+	case "max_turn_requests":
+		return "the agent reached its limit of steps for one turn before finishing it"
+	case "refusal":
+		return "the agent refused to go on with this turn"
+	}
+	return ""
+}

@@ -82,6 +82,10 @@ func (s *fakeSession) Prompt(_ context.Context, p provider.Prompt) (string, erro
 		// The agent refusing the turn; its process lives on.
 		return "", &provider.TurnError{Err: errors.New("refused")}
 	}
+	if stop, ok := strings.CutPrefix(text, "stop:"); ok {
+		// An agent that ended the turn early, with no error.
+		return stop, nil
+	}
 	if name, ok := strings.CutPrefix(text, "title:"); ok {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ThreadTitle{ThreadTitle: &inabav1.ThreadTitle{Title: name}}})
 	}
@@ -254,6 +258,15 @@ func TestLastTurnFailed(t *testing.T) {
 	}
 	if got := turn("ok"); got.LastTurnFailed {
 		t.Fatalf("after a good turn: %v", got)
+	}
+	// Ended early without an error, it failed all the same; a stop asked for did not.
+	for _, stop := range []string{"max_tokens", "max_turn_requests", "refusal"} {
+		if got := turn("stop:" + stop); !got.LastTurnFailed {
+			t.Fatalf("after a turn that ended with %s: %v", stop, got)
+		}
+	}
+	if got := turn("stop:cancelled"); got.LastTurnFailed {
+		t.Fatalf("after a cancelled turn: %v", got)
 	}
 	// Rewinding takes the failed turn back, and the mark with it.
 	turn("fail")
