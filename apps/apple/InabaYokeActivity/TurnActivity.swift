@@ -23,7 +23,9 @@ struct TurnActivity: Widget {
             HStack(alignment: .center, spacing: 14) {
                 Control(turn: turn, attributes: context.attributes, size: 50)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2)
+                    // One line, cut at its end, rather than wrapping the thread's name over the host: a widget is a
+                    // picture, which cannot scroll a long one as the app does.
+                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(1).truncationMode(.tail)
                     Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -48,7 +50,9 @@ struct TurnActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 6) {
                         Ears().frame(width: 16, height: 16).foregroundStyle(.tint)
-                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        // The host's name gives way first, then the title is cut at its end.
+                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.tail)
+                            .layoutPriority(1)
                         Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -117,6 +121,9 @@ private struct Clock: View {
                     .font(.system(size: size, weight: .light, design: .rounded))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
+                    // Past an hour, 1:18:26 is wider than the room: smaller on one line, never broken over three.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .frame(maxWidth: 130, alignment: .trailing)
             } else if turn.state != nil {
                 // The glyph has no line's leading over it, as the timer's digits do: room of its own under the words.
