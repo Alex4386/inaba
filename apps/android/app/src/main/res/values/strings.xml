@@ -655,6 +655,8 @@
     <string name="terminal_n">Terminal %1$d</string>
     <string name="new_terminal">New Terminal</string>
     <string name="terminals">Terminals</string>
+    <string name="no_terminals">No Terminals</string>
+    <string name="no_terminals_detail">Terminals opened on this host show here.</string>
     <string name="exited">Exited</string>
     <string name="use_shell_title">Use the Shell’s Title</string>
     <string name="share_with_agent">Share with Agent…</string>

@@ -13,7 +13,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.SearchOff
+import me.alex4386.inaba.yoke.thread.shown
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import me.alex4386.inaba.yoke.thread.foundProjects
@@ -375,8 +383,14 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     LiveHostTerminals(terminals)
     var renamingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var closingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
+    // Threads or terminals, the tab last picked on this device for every host; threads alone, with no bar, where the
+    // host has no terminals to show.
+    var terminalsPicked by remember { mutableStateOf(store.hostTerminals) }
+    val showTerminals = terminalsPicked && !terminals.off
     val host = vm.host
     val scope = rememberCoroutineScope()
+    // Starts a terminal in the host's home folder and opens it.
+    val newTerminal: () -> Unit = { scope.launch { terminals.open()?.let { to.terminal(it.id) } } }
     val lifecycle = LocalLifecycleOwner.current
     // Asked each time the screen comes to the front and each time the host comes back, then hourly, as the web does
     // (ThreadsList's update task).
@@ -411,6 +425,14 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             Box { HostMenu(vm, sort, { sort = it; store.projectSort = it }, to) }
         },
         fab = {
+            if (showTerminals) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.new_terminal)) },
+                    icon = { Icon(Icons.Outlined.Terminal, null) },
+                    onClick = newTerminal,
+                )
+                return@Screen
+            }
             // Dimmed with no project to start one in, so it is seen that one could be; not while the projects are still
             // being read, which New Thread does for itself.
             val can = projects == null || vm.canStart
@@ -425,12 +447,42 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                 elevation = if (can) FloatingActionButtonDefaults.elevation() else FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
             )
         },
+        bottomBar = {
+            if (!terminals.off) KindBar(showTerminals, terminals.list.count { !it.exited }) { terminalsPicked = it; store.hostTerminals = it }
+        },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-        HostSearchBar(query, searching) { query = it }
+        HostSearchBar(query, searching, if (showTerminals) R.string.terminals else R.string.search_host) { query = it }
         LiveBox(vm) {
             // The room under the last row, so the New Thread button does not sit on it.
             val room = PaddingValues(bottom = 88.dp)
+            // The last list stays: a host that dropped says it is coming back, another failed read says why.
+            val banner = @Composable {
+                if (host?.online == false) {
+                    ReconnectingBanner(host.name, Modifier.align(Alignment.TopCenter))
+                } else if (problem != null) {
+                    ProblemBanner(problem, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+                }
+            }
+            if (showTerminals) {
+                val shown = terminals.list.filter { query.isBlank() || it.shown.contains(query.trim(), ignoreCase = true) }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
+                    if (shown.isEmpty() && query.isNotBlank()) {
+                        item { Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, query.trim())) }
+                    } else if (shown.isEmpty()) {
+                        item {
+                            Unavailable(Icons.Outlined.Terminal, stringResource(R.string.no_terminals), stringResource(R.string.no_terminals_detail)) {
+                                Button(onClick = newTerminal) { Text(stringResource(R.string.new_terminal)) }
+                            }
+                        }
+                    }
+                    items(shown, key = { "terminal:${it.id}" }) { t ->
+                        HostTerminalRow(terminals, t, onOpen = { to.terminal(t.id) }, onRename = { renamingTerminal = t }, onClose = { closingTerminal = t })
+                    }
+                }
+                banner()
+                return@LiveBox
+            }
             if (query.isNotBlank()) {
                 val found = remember(threads, query, vm.providers, projects) { foundThreads(threads.orEmpty(), query, vm::agentName) { vm.project(it)?.name } }
                 val foundIn = remember(projects, query) { foundProjects(projects.orEmpty(), query) }
@@ -501,19 +553,8 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                     item(key = "other") { Header(stringResource(R.string.other_threads)) }
                     items(workspace.other, key = { "thread:${it.id}" }) { row(it, null) }
                 }
-                if (terminals.list.isNotEmpty()) {
-                    item(key = "terminals") { Header(stringResource(R.string.terminals)) }
-                    items(terminals.list, key = { "terminal:${it.id}" }) { t ->
-                        HostTerminalRow(terminals, t, onOpen = { to.terminal(t.id) }, onRename = { renamingTerminal = t }, onClose = { closingTerminal = t })
-                    }
-                }
             }
-            // The last list stays: a host that dropped says it is coming back, another failed read says why.
-            if (host?.online == false) {
-                ReconnectingBanner(host.name, Modifier.align(Alignment.TopCenter))
-            } else if (problem != null) {
-                ProblemBanner(problem, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
-            }
+            banner()
         }
         }
     }
@@ -521,6 +562,30 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     WorkspaceDialogs(vm)
     UpdateDialogs(vm, to)
     HostTerminalDialogs(terminals, renamingTerminal, { renamingTerminal = it }, closingTerminal, { closingTerminal = it })
+}
+
+/**
+ * Threads or the host's own terminals, each listed on its own, in the bar at the foot (ThreadsList.swift's tab bar), as
+ * the first screen has Projects and Recent; Terminals says how many of them run.
+ */
+@Composable
+private fun KindBar(terminals: Boolean, running: Int, onPick: (Boolean) -> Unit) {
+    ShortNavigationBar {
+        ShortNavigationBarItem(
+            selected = !terminals, onClick = { onPick(false) },
+            icon = { Icon(if (terminals) Icons.Outlined.ChatBubbleOutline else Icons.Filled.ChatBubble, null) },
+            label = { Text(stringResource(R.string.threads)) },
+        )
+        ShortNavigationBarItem(
+            selected = terminals, onClick = { onPick(true) },
+            icon = {
+                BadgedBox(badge = { if (running > 0) Badge { Text("$running") } }) {
+                    Icon(if (terminals) Icons.Filled.Terminal else Icons.Outlined.Terminal, null)
+                }
+            },
+            label = { Text(stringResource(R.string.terminals)) },
+        )
+    }
 }
 
 /**

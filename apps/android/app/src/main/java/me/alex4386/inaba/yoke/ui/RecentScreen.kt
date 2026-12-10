@@ -13,7 +13,8 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -66,13 +67,16 @@ import me.alex4386.inaba.yoke.thread.steadyHosts
 /** How many of the quiet threads Recent lists at first, and how many more each Show More adds (RecentList.swift's page). */
 private const val RECENT_PAGE = 30
 
-/** The two ways into the threads, at the foot of the first screen, as the Phone app has Recents beside Contacts. */
+/**
+ * The two ways into the threads, at the foot of the first screen, as the Phone app has Recents beside Contacts: Projects
+ * (the hosts, then a host's projects) and Recent, as the iPhone's tab bar names them (RootView.swift).
+ */
 @Composable
 internal fun HomeBar(recent: Boolean, onRecent: (Boolean) -> Unit) {
     ShortNavigationBar {
         ShortNavigationBarItem(
             selected = !recent, onClick = { onRecent(false) },
-            icon = { Icon(if (recent) Icons.Outlined.Dns else Icons.Filled.Dns, null) }, label = { Text(stringResource(R.string.hosts)) },
+            icon = { Icon(if (recent) Icons.Outlined.Folder else Icons.Filled.Folder, null) }, label = { Text(stringResource(R.string.projects)) },
         )
         ShortNavigationBarItem(
             selected = recent, onClick = { onRecent(true) },

@@ -66,7 +66,7 @@ import me.alex4386.inaba.yoke.thread.matchRange
 /** The search of a host's threads, the messages in them, and its projects: what it finds takes the list's place under it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HostSearchBar(query: String, focus: FocusRequester, onQuery: (String) -> Unit) {
+internal fun HostSearchBar(query: String, focus: FocusRequester, placeholder: Int = R.string.search_host, onQuery: (String) -> Unit) {
     // Never expanded: the results are the screen's own list, as on iOS, rather than a sheet over it.
     DockedSearchBar(
         inputField = {
@@ -74,7 +74,7 @@ internal fun HostSearchBar(query: String, focus: FocusRequester, onQuery: (Strin
                 query = query, onQueryChange = onQuery, onSearch = {}, expanded = false, onExpandedChange = {},
                 // Where a keyboard's Search shortcut puts the typing.
                 modifier = Modifier.focusRequester(focus),
-                placeholder = { Text(stringResource(R.string.search_host), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(stringResource(placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = if (query.isEmpty()) null else { { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.clear)) } } },
             )

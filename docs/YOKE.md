@@ -25,7 +25,11 @@ Inaba Yoke never keeps your password. It makes an API token for the device inste
 
 ## Recent
 
-Besides going host, then project, then thread, you can see every host's threads in one list: **Recent**, at the top of the hosts on iPhone and iPad (as All Inboxes is in Mail), and in the bar at the bottom on Android. Threads that need you come first, then those working, then the rest, newest first. Each says its project and, if you have more than one host, its host. Hosts that are offline, or whose threads can't be read just now (with why), are listed under them. The app opens on whichever of the two you used last.
+Besides going host, then project, then thread, you can see every host's threads in one list: **Recent**. On iPhone and Android it's a tab in the bar at the bottom, beside **Projects** (your hosts, then their projects); on iPad and the Mac it's at the top of the hosts in the sidebar (as All Inboxes is in Mail). Threads that need you come first, then those working, then the rest, newest first. Each says its project and, if you have more than one host, its host. Hosts that are offline, or whose threads can't be read just now (with why), are listed under them. The app opens on whichever of the two you used last, and on iPhone each tab remembers where you were in it.
+
+## Threads and terminals
+
+Once you open a host, the bar at the bottom (on the Mac, a switch at the bottom of the list) switches between its **Threads** and its **Terminals** (the shells running on the host itself), each with its own list and its own button: New Thread or New Terminal. The Terminals tab shows how many of them are running. The app remembers which of the two you used last. If the host's terminal module is off, you just get the threads, with no bar.
 
 ## Privacy
 

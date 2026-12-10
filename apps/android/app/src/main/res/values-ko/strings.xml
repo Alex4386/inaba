@@ -644,6 +644,8 @@
     <string name="terminal_n">터미널 %1$d</string>
     <string name="new_terminal">새 터미널</string>
     <string name="terminals">터미널</string>
+    <string name="no_terminals">터미널 없음</string>
+    <string name="no_terminals_detail">이 호스트에서 연 터미널이 여기에 표시됩니다.</string>
     <string name="exited">종료됨</string>
     <string name="use_shell_title">셸 제목 사용</string>
     <string name="share_with_agent">에이전트와 공유…</string>

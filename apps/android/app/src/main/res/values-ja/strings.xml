@@ -644,6 +644,8 @@
     <string name="terminal_n">ターミナル %1$d</string>
     <string name="new_terminal">新規ターミナル</string>
     <string name="terminals">ターミナル</string>
+    <string name="no_terminals">ターミナルがありません</string>
+    <string name="no_terminals_detail">このホストで開いたターミナルがここに表示されます。</string>
     <string name="exited">終了</string>
     <string name="use_shell_title">シェルのタイトルを使う</string>
     <string name="share_with_agent">エージェントと共有…</string>

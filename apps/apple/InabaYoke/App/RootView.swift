@@ -3,12 +3,17 @@ import SwiftUI
 
 /// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
 /// view collapses by itself. Recent, at the top of the hosts, puts every host's threads in the middle column instead,
-/// as Mail's All Inboxes does; the window opens on it again when it was the last picked on this device. What is
+/// as Mail's All Inboxes does. On iPhone, Recent and Projects (the hosts, then a host's projects) are instead the two
+/// tabs of the tab bar at the foot, each keeping its own place, as the Phone app's tabs do. The window opens on Recent
+/// again when it was the last picked on this device. What is
 /// picked is kept per window, by id, and comes back with it, except on iPhone, where it would open the app on the
 /// thread rather than the list. While a thread is on screen it is marked read.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
+    /// Compact where the split view is one stack: an iPhone, but not a large one turned on its side, whose columns
+    /// stand side by side.
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @EnvironmentObject private var scene: SceneDelegate
     @SceneStorage("host") private var hostID = ""
     @SceneStorage("thread") private var threadID = ""
@@ -22,8 +27,12 @@ struct RootView: View {
     /// Each host's workspace, made once for the window: Recent's rows and the open thread share their host's, so a
     /// thread read or pinned in one shows so in the other.
     @State private var workspaces: [String: HostWorkspace] = [:]
-    /// Recent is in the middle column, in place of a host's threads.
+    /// Recent is in the middle column, in place of a host's threads; on iPhone, Recent's tab is the one picked.
     @State private var recent = false
+    /// On iPhone, where the tab not shown was, its host and thread: the two tabs share the window's one of each.
+    @State private var parked: [Bool: (host: String, thread: String)] = [:]
+    /// Recent's column in front on iPhone, as front is the Projects tab's.
+    @State private var recentFront = NavigationSplitViewColumn.sidebar
     /// Recent was the last picked on this device.
     @AppStorage("recentThreads") private var recentMode = false
     @State private var openProject: String?
@@ -53,70 +62,28 @@ struct RootView: View {
         return pickThread(hostID.isEmpty ? "" : threadID, in: workspace?.threads, hostKnown: known, readSince: readFor == threadID)
     }
 
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
     var body: some View {
-        NavigationSplitView(preferredCompactColumn: $front) {
-            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, recent: $recent, reload: reload)
-                #if !targetEnvironment(macCatalyst)
-                // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { accountMenu }
-                }
-                #endif
-        } content: {
-            Group {
-                if recent {
-                    RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
-                // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
-                } else if let host, let workspace, host.id == workspace.hostID {
-                    ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
-                                openProjectThreads: $openProjectThreads)
-                        .id(workspace.hostID)
-                } else if noHosts {
-                    ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
-                } else {
-                    ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
-                }
-            }
-            // Room for its part of the toolbar, which with the sidebar hidden also holds the window's buttons, the
-            // sidebar's toggle and the title, and which the system does not shrink to the column.
-            .navigationSplitViewColumnWidth(min: 400, ideal: 400)
-        } detail: {
-            Group {
-                if let host, let workspace, host.id == workspace.hostID, case .thread(let thread) = pick {
-                    ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
-                        // Read once it has been on screen a moment, so a stream of events sends one mark.
-                        .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
-                            guard scenePhase == .active else { return }
-                            try? await Task.sleep(for: .seconds(1))
-                            guard !Task.isCancelled else { return }
-                            await workspace.markSeen(thread)
+        Group {
+            if phone {
+                // Projects and Recent in the tab bar at the foot. iPad and the Mac keep Recent as the sidebar's first
+                // row, the form a tab bar takes in a sidebar there.
+                TabView(selection: Binding(get: { recent }, set: pickTab)) {
+                    Tab("Projects", systemImage: "folder", value: false) { split }
+                    Tab("Recent", systemImage: "clock", value: true) {
+                        NavigationSplitView(preferredCompactColumn: $recentFront) {
+                            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
+                                .toolbar {
+                                    ToolbarItem(placement: .topBarTrailing) { accountMenu }
+                                }
+                        } detail: {
+                            detail
                         }
-                } else if pick == .loading, let workspace, !workspace.error.isEmpty {
-                    // Its reads keep failing, and on iPhone the list that would say so is not on screen. They go on
-                    // being tried; Try Again tries at once. With no host read, it is the server that is not reached.
-                    ContentUnavailableView {
-                        if let host, host.id == workspace.hostID, !host.online {
-                            Label("\(host.name) Is Offline", systemImage: "moon.zzz")
-                        } else if let host, host.id == workspace.hostID {
-                            Label("Can't Reach \(host.name)", systemImage: "exclamationmark.triangle")
-                        } else {
-                            Label("Can't Reach the Server", systemImage: "exclamationmark.triangle")
-                        }
-                    } description: {
-                        Text(verbatim: workspace.error)
-                    } actions: {
-                        Button("Try Again") { reload += 1 }
                     }
-                } else if pick == .loading {
-                    // A thread asked for, as a notification's that launched yoke, while what it needs is still read.
-                    ProgressView()
-                } else if pick == .gone {
-                    ContentUnavailableView("Thread Not Found", systemImage: "bubble.left.and.text.bubble.right")
-                } else if !recent, let host, let workspace, host.id == workspace.hostID {
-                    HostHome(host: host, workspace: workspace, threadID: $threadID)
-                } else {
-                    ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
                 }
+            } else {
+                split
             }
         }
         // A host removed from its settings or its row: this window leaves it if it was on it.
@@ -150,10 +117,7 @@ struct RootView: View {
             if !launched {
                 launched = true
                 recent = recentMode
-                if UIDevice.current.userInterfaceIdiom == .phone, link == nil {
-                    (hostID, threadID) = ("", "")
-                    if recent { front = .content }
-                }
+                if phone, link == nil { (hostID, threadID) = ("", "") }
             }
             guard let link else { return }
             scene.opened = nil
@@ -203,6 +167,11 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+        // Back from a thread on iPhone: no longer on it. The split view does not clear the pick itself, as the
+        // threads list is in a tab bar of its own, through which it does not see it.
+        .onChange(of: front) { old, new in
+            if old == .detail, new != .detail { threadID = "" }
+        }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }
         // A window closed lets its seat go at once, as a web tab closing does.
         .onDisappear { if let workspace { Task { await workspace.leave() } } }
@@ -215,6 +184,88 @@ struct RootView: View {
         .sheet(item: Binding(get: { joining.map(Pending.init) }, set: { joining = $0?.value })) { p in
             SheetStack { AcceptInviteView(token: p.value) { h in joining = nil; open(host: h.id, thread: nil) } }
         }
+    }
+
+    /// Hosts, a host's projects and threads, a thread; on iPhone, the Projects tab.
+    private var split: some View {
+        NavigationSplitView(preferredCompactColumn: $front) {
+            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, recent: $recent, reload: reload)
+                #if !targetEnvironment(macCatalyst)
+                // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { accountMenu }
+                }
+                #endif
+        } content: {
+            Group {
+                if recent, !phone {
+                    RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
+                // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
+                } else if let host, let workspace, host.id == workspace.hostID {
+                    // A thread picked comes to the front itself: on iPhone the list is in its own tab bar, through which
+                    // the stack does not see the pick.
+                    ThreadsList(host: host, workspace: workspace, selectedID: Binding(get: { threadID }, set: { id in
+                                    threadID = id
+                                    if !id.isEmpty { front = .detail }
+                                }), reload: reload, openProject: $openProject,
+                                openProjectThreads: $openProjectThreads)
+                        .id(workspace.hostID)
+                } else if noHosts {
+                    ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
+                } else {
+                    ContentUnavailableView("No Host Selected", systemImage: "server.rack", description: Text("Pick a host to see its threads."))
+                }
+            }
+            // Room for its part of the toolbar, which with the sidebar hidden also holds the window's buttons, the
+            // sidebar's toggle and the title, and which the system does not shrink to the column.
+            .navigationSplitViewColumnWidth(min: 400, ideal: 400)
+        } detail: {
+            detail
+        }
+    }
+
+    /// The open thread, or what stands in for it.
+    private var detail: some View {
+        Group {
+            if let host, let workspace, host.id == workspace.hostID, case .thread(let thread) = pick {
+                ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
+                    // Read once it has been on screen a moment, so a stream of events sends one mark.
+                    .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
+                        guard scenePhase == .active else { return }
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled else { return }
+                        await workspace.markSeen(thread)
+                    }
+            } else if pick == .loading, let workspace, !workspace.error.isEmpty {
+                // Its reads keep failing, and on iPhone the list that would say so is not on screen. They go on
+                // being tried; Try Again tries at once. With no host read, it is the server that is not reached.
+                ContentUnavailableView {
+                    if let host, host.id == workspace.hostID, !host.online {
+                        Label("\(host.name) Is Offline", systemImage: "moon.zzz")
+                    } else if let host, host.id == workspace.hostID {
+                        Label("Can't Reach \(host.name)", systemImage: "exclamationmark.triangle")
+                    } else {
+                        Label("Can't Reach the Server", systemImage: "exclamationmark.triangle")
+                    }
+                } description: {
+                    Text(verbatim: workspace.error)
+                } actions: {
+                    Button("Try Again") { reload += 1 }
+                }
+            } else if pick == .loading {
+                // A thread asked for, as a notification's that launched yoke, while what it needs is still read.
+                ProgressView()
+            } else if pick == .gone {
+                ContentUnavailableView("Thread Not Found", systemImage: "bubble.left.and.text.bubble.right")
+            } else if !recent, let host, let workspace, host.id == workspace.hostID {
+                HostHome(host: host, workspace: workspace, threadID: $threadID)
+            } else {
+                ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
+            }
+        }
+        // A thread fills the screen on iPhone, its message box at the foot, as Messages': no tab bar under it. Not
+        // where the columns stand side by side, where it is always on screen and would hide the bar for good.
+        .toolbar(phone && sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
     }
 
     /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
@@ -238,19 +289,42 @@ struct RootView: View {
     }
 
     private func open(host: String, thread: String?, project: String? = nil, projectThreads: Bool = false) {
-        // A thread opens beside Recent; a host or a project is shown in its own list.
-        if thread == nil || project != nil { recent = false }
+        // A thread opens beside Recent, or in Recent's tab; a host or a project is shown in its own list, whose tab
+        // takes the link's place rather than the one it had.
+        if thread == nil || project != nil, recent {
+            if phone { parked[true] = (hostID, threadID) }
+            recent = false
+        }
         if host == hostID {
             if let thread { threadID = thread }
         } else {
             pendingThread = thread
             hostID = host
         }
-        if thread != nil { front = .detail }
+        if thread != nil {
+            if phone, recent { recentFront = .detail } else { front = .detail }
+        } else if phone {
+            // The host's own list, with the project it asks for over it: the Projects tab may still be on its hosts.
+            front = .content
+        }
         reload += 1
         // Once the host's own threads list is up to take it.
         Task { @MainActor in
             if projectThreads { openProjectThreads = project } else { openProject = project }
+        }
+    }
+
+    /// Another tab picked on iPhone: the one left keeps its place, and the one picked takes back its own.
+    private func pickTab(_ toRecent: Bool) {
+        guard toRecent != recent else { return }
+        parked[recent] = (hostID, threadID)
+        let (h, t) = parked[toRecent] ?? ("", "")
+        (recent, recentMode) = (toRecent, toRecent)
+        if h == hostID {
+            threadID = t
+        } else {
+            pendingThread = t.isEmpty ? nil : t
+            hostID = h
         }
     }
 

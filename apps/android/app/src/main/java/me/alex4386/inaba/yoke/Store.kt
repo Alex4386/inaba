@@ -65,6 +65,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("recentThreads", false)
         set(v) = prefs.edit().putBoolean("recentThreads", v).apply()
 
+    /** Whether a host's screen lists its own terminals rather than its threads, as iOS keeps it (hostTerminalsShown). */
+    var hostTerminals: Boolean
+        get() = prefs.getBoolean("hostTerminalsShown", false)
+        set(v) = prefs.edit().putBoolean("hostTerminalsShown", v).apply()
+
     /** The models starred in an agent's list of them: one's own, so they stay on this device, as iOS keeps them (favoriteModels). */
     var favoriteModels: Set<String>
         get() = prefs.getStringSet("favoriteModels", null).orEmpty()

@@ -4,9 +4,12 @@ import SwiftUI
 
 /// A host's projects, each with its threads, then the threads outside any project: read again every few
 /// seconds while the window is up, as the web UI's sidebar is. Searching looks through threads, the
-/// messages in them, and projects.
+/// messages in them, and projects. The host's own terminals are the other tab of a tab bar at the foot, Threads and
+/// Terminals, as Clock's tabs are, while the host has its terminal module on.
 struct ThreadsList: View {
     @Environment(\.scenePhase) private var scenePhase
+    /// Compact where the split view is one stack, as on iPhone, rather than columns side by side.
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Handed to this list's sheets: on the Mac they do not inherit it from here, and opening one crashed the app.
     @Environment(Session.self) private var session
     let host: Inaba_V1_Host
@@ -44,6 +47,11 @@ struct ThreadsList: View {
     @State private var openTerminal: Inaba_V1_HostTerminal?
     @State private var renamingTerminal: Inaba_V1_HostTerminal?
     @State private var closingTerminal: Inaba_V1_HostTerminal?
+    /// Terminals was the tab last picked, on this device, for every host.
+    @AppStorage("hostTerminalsShown") private var terminalsShown = false
+
+    /// Terminals is the tab shown: picked, and the host has them.
+    private var showsTerminals: Bool { terminalsShown && terminals?.off == false }
 
     private var threads: [Inaba_V1_Thread] { workspace.threads ?? [] }
     private var mayManage: Bool { host.may(.manageProjects) }
@@ -51,28 +59,13 @@ struct ThreadsList: View {
     private var canStart: Bool { workspace.canStart }
 
     var body: some View {
-        List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
-            if !query.isEmpty {
-                searchResults
-            } else if let projects = workspace.projects {
-                if projects.isEmpty, workspace.threads != nil, !dismissedWelcome.split(separator: " ").contains(Substring(host.id)) {
-                    WelcomeSections(host: host, workspace: workspace, onAddProject: { addingProject = true }, onProviders: host.may(.hostSettings) ? { hostSettings = true } : nil) {
-                        dismissedWelcome += " \(host.id)"
-                    }
-                }
-                tree(projects)
-            }
-        }
-        .listStyle(.sidebar)
-        .overlay { overlay }
-        .edgeBar(.top) {
-            if !host.online, workspace.threads != nil { ReconnectingBanner(name: host.name) }
-        }
-        .edgeBar(.bottom) {
-            if host.online, workspace.threads != nil, !workspace.error.isEmpty { ProblemBanner(text: workspace.error) }
-        }
+        tabs
+        // Pushed on iPhone, its own bar stands in for the app's Projects and Recent, as in Apple's apps a screen with
+        // its own tabs does; not where the columns stand side by side, as on a large iPhone on its side, where this
+        // list is always on screen and would hide that bar for good.
+        .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .navigationTitle(host.name)
-        .searchable(text: $query, prompt: Text("Threads, Messages and Projects"))
+        .searchable(text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
         .searchFocused($searching)
         .toolbar { toolbar }
         .focusedSceneValue(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
@@ -80,7 +73,7 @@ struct ThreadsList: View {
         .focusedSceneValue(\.hostCommands, HostCommands(
             addProject: mayManage ? { addingProject = true } : nil,
             allProjects: { showProjects() },
-            newTerminal: terminals.flatMap { t in t.off ? nil : { Task { if let n = await t.open() { openTerminal = n } } } },
+            newTerminal: terminals.flatMap { t in t.off ? nil : { newTerminal() } },
             settings: host.may(.hostSettings) ? { hostSettings = true } : nil))
         .refreshable { await workspace.refresh() }
         .task(id: "\(workspace.hostID) \(reload) \(scenePhase != .background)") { await live() }
@@ -151,13 +144,121 @@ struct ThreadsList: View {
             if let p = projectSettings { SheetStack { ProjectSettingsView(host: host, workspace: workspace, project: p) }.environment(session) }
         }
         .navigationDestination(item: $openTerminal) { t in
-            if let terminals { HostTerminalScreen(terminals: terminals, terminal: t) }
+            // The terminal fills the screen on iPhone: no tab bar under it, as under a thread.
+            if let terminals { HostTerminalScreen(terminals: terminals, terminal: t).toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar) }
         }
         .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals, threads: { [workspace] in workspace.threads }),
                                       renaming: $renamingTerminal, closing: $closingTerminal))
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
         })
+    }
+
+    /// Threads and Terminals, each list on its own, switched between at the foot of the column.
+    @ViewBuilder private var tabs: some View {
+        let running = terminals?.list.filter { !$0.exited }.count ?? 0
+        #if targetEnvironment(macCatalyst)
+        // The Mac idiom puts a TabView's tabs in the window's toolbar, at its top: here the two are a control at the
+        // column's foot instead, as the Mac has no tab bar there.
+        Group {
+            if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if terminals?.off == false {
+                Picker("View", selection: $terminalsShown) {
+                    Text("Threads").tag(false)
+                    // How many run, as the tab bar's badge says elsewhere.
+                    (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(8)
+                .background(.bar)
+            }
+        }
+        #else
+        TabView(selection: Binding(get: { showsTerminals }, set: { terminalsShown = $0 })) {
+            Tab("Threads", systemImage: "text.bubble", value: false) {
+                banners(threadsList)
+                    // A host without terminals has the one list, and no bar to switch from it.
+                    .toolbar(terminals?.off == false ? .visible : .hidden, for: .tabBar)
+            }
+            Tab("Terminals", systemImage: "apple.terminal", value: true) { banners(terminalsList) }
+                // How many run, as Phone's Recents tab says how many calls were missed.
+                .badge(running)
+        }
+        // At the foot of the column on iPad too, as on iPhone, rather than floating over its top.
+        .environment(\.horizontalSizeClass, .compact)
+        #endif
+    }
+
+    /// The host's projects and their threads, or what the search found.
+    private var threadsList: some View {
+        List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { selectedID = $0 ?? "" })) {
+            if !query.isEmpty {
+                searchResults
+            } else if let projects = workspace.projects {
+                if projects.isEmpty, workspace.threads != nil, !dismissedWelcome.split(separator: " ").contains(Substring(host.id)) {
+                    WelcomeSections(host: host, workspace: workspace, onAddProject: { addingProject = true }, onProviders: host.may(.hostSettings) ? { hostSettings = true } : nil) {
+                        dismissedWelcome += " \(host.id)"
+                    }
+                }
+                tree(projects)
+            }
+        }
+        .listStyle(.sidebar)
+        .overlay { overlay }
+    }
+
+    /// The host's own terminals, those whose name says what was searched for.
+    private var terminalsList: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let list = (terminals?.list ?? []).filter { q.isEmpty || HostTerminals.name($0).localizedStandardContains(q) }
+        return List {
+            if let terminals {
+                ForEach(list, id: \.id) { t in
+                    Button { openTerminal = t } label: {
+                        Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
+                    }
+                    // Shared with a thread's agent.
+                    .badge(t.hasShare ? Text(Image(systemName: "sparkles")) : nil)
+                    .accessibilityValue(t.exited ? Text("Exited") : t.hasShare ? Text("Shared with an agent") : Text(verbatim: ""))
+                    .contextMenu {
+                        HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .overlay {
+            if !q.isEmpty, list.isEmpty {
+                ContentUnavailableView.search(text: q)
+            } else if list.isEmpty {
+                ContentUnavailableView {
+                    Label("No Terminals", systemImage: "apple.terminal")
+                } description: {
+                    Text("Terminals opened on this host show here.")
+                } actions: {
+                    Button("New Terminal") { newTerminal() }
+                }
+            }
+        }
+    }
+
+    /// Either tab's list, under a host that dropped saying it is coming back, over another failed read saying why.
+    private func banners(_ list: some View) -> some View {
+        list
+            .edgeBar(.top) {
+                if !host.online, workspace.threads != nil { ReconnectingBanner(name: host.name) }
+            }
+            .edgeBar(.bottom) {
+                if host.online, workspace.threads != nil, !workspace.error.isEmpty { ProblemBanner(text: workspace.error) }
+            }
+    }
+
+    /// Starts a terminal in the host's home folder and opens it.
+    private func newTerminal() {
+        Task { if let t = await terminals?.open() { openTerminal = t } }
     }
 
     @ViewBuilder private func tree(_ projects: [Inaba_V1_Project]) -> some View {
@@ -188,21 +289,6 @@ struct ThreadsList: View {
         let floating = threads.filter { !known.contains($0.projectID) && !$0.isArchived }
         if !floating.isEmpty {
             Section("Other Threads") { ForEach(floating, id: \.id) { row($0) } }
-        }
-        if let terminals, !terminals.list.isEmpty {
-            Section("Terminals") {
-                ForEach(terminals.list, id: \.id) { t in
-                    Button { openTerminal = t } label: {
-                        Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
-                    }
-                    // Shared with a thread's agent.
-                    .badge(t.hasShare ? Text(Image(systemName: "sparkles")) : nil)
-                    .accessibilityValue(t.exited ? Text("Exited") : t.hasShare ? Text("Shared with an agent") : Text(verbatim: ""))
-                    .contextMenu {
-                        HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
-                    }
-                }
-            }
         }
     }
 
@@ -304,9 +390,7 @@ struct ThreadsList: View {
                 }
                 Button("All Projects", systemImage: "folder") { showProjects() }
                 if let terminals, !terminals.off {
-                    Button("New Terminal", systemImage: "apple.terminal") {
-                        Task { if let t = await terminals.open() { openTerminal = t } }
-                    }
+                    Button("New Terminal", systemImage: "apple.terminal") { newTerminal() }
                 }
                 // Here, on the host's own screen, and not only in the hosts list's row menu, where few look.
                 if host.may(.hostSettings) {
@@ -316,10 +400,13 @@ struct ThreadsList: View {
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            Button("New Thread", systemImage: "square.and.pencil") { composing = Compose(projectID: nil) }
+            // The tab's own kind: one button, its words changed, so the Mac's toolbar is not given a new one disabled.
+            Button(showsTerminals ? LocalizedStringKey("New Terminal") : "New Thread", systemImage: showsTerminals ? "apple.terminal" : "square.and.pencil") {
+                if showsTerminals { newTerminal() } else { composing = Compose(projectID: nil) }
+            }
                 // Not while the projects are still being read, which its sheet does for itself: on the Mac, AppKit
                 // throws adding a toolbar button to a split view disabled (NSToolbarItemGroupLayoutWrapper).
-                .disabled(workspace.projects != nil && !canStart)
+                .disabled(!showsTerminals && workspace.projects != nil && !canStart)
                 .prominentGlassButton()
         }
     }

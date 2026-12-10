@@ -3,7 +3,7 @@ import InabaUI
 import SwiftUI
 
 /// The server's hosts, those online first, read again every few seconds while the window is up, under Recent, every
-/// host's threads in one list. The last host used opens again, and a lone host opens by itself.
+/// host's threads in one list, on iPad and the Mac. The last host used opens again, and a lone host opens by itself.
 struct HostsList: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -35,7 +35,8 @@ struct HostsList: View {
             if id != nil { recentMode = false }
             pick(id ?? "")
         })) {
-            if hosts?.isEmpty == false {
+            // On iPhone, Recent is a tab of the bar at the foot instead (RootView).
+            if hosts?.isEmpty == false, UIDevice.current.userInterfaceIdiom != .phone {
                 Section {
                     NavigationLink(value: Self.recentTag) { Label("Recent", systemImage: "clock") }
                 }
