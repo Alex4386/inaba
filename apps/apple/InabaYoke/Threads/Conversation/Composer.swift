@@ -299,7 +299,8 @@ struct Composer: View {
             }
         }
         // → on an empty box takes the prediction the placeholder shows, rather than sending it on a stray Return.
-        if press.key == .rightArrow, let first = offered?.first, press.modifiers.isEmpty {
+        // A Mac's arrow keys come with the numeric-pad and function flags set, which are no modifier pressed.
+        if press.key == .rightArrow, let first = offered?.first, press.modifiers.subtracting([.numericPad, .function]).isEmpty {
             conversation.text = first
             return .handled
         }
