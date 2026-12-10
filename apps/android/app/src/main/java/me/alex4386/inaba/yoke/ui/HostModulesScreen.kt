@@ -29,6 +29,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,6 +62,7 @@ import inaba.v1.InstructionsOuterClass.GetInstructionsRequest
 import inaba.v1.InstructionsOuterClass.Instruction
 import inaba.v1.InstructionsOuterClass.Instructions
 import inaba.v1.InstructionsOuterClass.SaveHostInstructionsRequest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -108,7 +110,7 @@ internal fun HostModulesScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
     val leave = { page = null }
     when (page) {
         "browser" -> BrowserSettingsPage(inaba, vm.hostId, leave)
-        "desktop" -> DesktopSettingsPage(inaba, vm.hostId, vm.host?.os == "linux", leave)
+        "desktop" -> DesktopSettingsPage(inaba, vm.hostId, vm.host?.os, leave)
         "devices" -> DevicesSettingsPage(inaba, vm.hostId, leave)
         else -> Screen(stringResource(R.string.modules), onBack = to::back, background = background) { padding ->
             val list = modules
@@ -220,7 +222,7 @@ private fun <T : Any> ModulePage(title: Int, model: ModuleSettings<T>, changed: 
 /** Whether agents may use the host's screen, keeping it awake, and what it can see and do now (DesktopSettingsView). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DesktopSettingsPage(inaba: Inaba, hostId: String, linux: Boolean, onBack: () -> Unit) {
+private fun DesktopSettingsPage(inaba: Inaba, hostId: String, os: String?, onBack: () -> Unit) {
     val api = remember(inaba, hostId) { inaba.desktop(hostId) }
     val scope = rememberCoroutineScope()
     val model = remember { ModuleSettings<Desktop.DesktopSettings>() }
@@ -228,26 +230,43 @@ private fun DesktopSettingsPage(inaba: Inaba, hostId: String, linux: Boolean, on
     // What the switches show; taken from the host once, so what was changed outlives the activity being made again.
     var draft by rememberSaveable(stateSaver = protoSaver { Desktop.DesktopSettings.parseFrom(it) }) { mutableStateOf<Desktop.DesktopSettings?>(null) }
     var tries by remember { mutableIntStateOf(0) }
+    // The Windows desktop helper as a request last said, and whether a request is on its way or was made.
+    var helper by remember { mutableStateOf<Desktop.DesktopHelper?>(null) }
+    var asking by remember { mutableStateOf(false) }
+    var asked by remember { mutableStateOf(false) }
     LaunchedEffect(tries) {
         if (model.load { api.getDesktopSettings(Desktop.GetDesktopSettingsRequest.getDefaultInstance()).getOrThrow() } && draft == null) draft = model.value
         // Without its state the settings still work.
         attempt({}) { state = api.getDesktopState(Desktop.GetDesktopStateRequest.getDefaultInstance()).getOrThrow() }
+    }
+    // The person at the machine answers when they do: read the helper again until the question is gone.
+    val helperAsking = (helper ?: model.value?.helper)?.asking ?: Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_UNSPECIFIED
+    LaunchedEffect(helperAsking) {
+        while (helperAsking != Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_UNSPECIFIED) {
+            delay(3_000)
+            attempt({}) { helper = api.getDesktopSettings(Desktop.GetDesktopSettingsRequest.getDefaultInstance()).getOrThrow().helper }
+        }
     }
     val shown = draft ?: Desktop.DesktopSettings.getDefaultInstance()
     ModulePage(
         R.string.icon_desktop, model, changed = draft != null && draft != model.value, onBack = onBack, retry = { tries++ },
         save = {
             scope.launch {
-                val next = shown.toBuilder().setHeadlessSize(shown.headlessSize.trim()).setHeadlessSession(shown.headlessSession.trim()).build()
+                // The helper is the host's to say, and desktopHelper sent true would ask to install it.
+                val next = shown.toBuilder().setHeadlessSize(shown.headlessSize.trim()).setHeadlessSession(shown.headlessSession.trim())
+                    .setDesktopHelper(false).clearHelper().build()
                 if (model.save { api.saveDesktopSettings(next).getOrThrow() }) {
                     draft = model.value
+                    helper = null
                     // What it shows changes with the desktop it is.
                     attempt({}) { state = api.getDesktopState(Desktop.GetDesktopStateRequest.getDefaultInstance()).getOrThrow() }
                 }
             }
         },
     ) {
-        state?.let { s ->
+        // Shared per project or per thread, the host's own screen is not the desktop threads get: its state would mislead.
+        val saved = model.value
+        state?.takeUnless { saved != null && saved.headless && saved.headlessSharing != Desktop.DesktopSharing.DESKTOP_SHARING_UNSPECIFIED }?.let { s ->
             item { Header(stringResource(R.string.status)) }
             item {
                 Group(buildList<SheetRow> {
@@ -268,20 +287,96 @@ private fun DesktopSettingsPage(inaba: Inaba, hostId: String, linux: Boolean, on
         gap()
         item { SwitchRow(stringResource(R.string.keep_awake), shown.keepAwake, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setKeepAwake(on).build() } }
         item { Footer(stringResource(R.string.keep_awake_detail)) }
-        // A desktop of the host's own is Linux's alone.
-        if (linux || shown.headless) {
+        // The desktop helper is Windows' alone, and installed, updated and removed only at the machine: these ask the person
+        // there. A desktop of the host's own is Linux's.
+        val h = helper ?: saved?.helper ?: Desktop.DesktopHelper.getDefaultInstance()
+        if (os == "windows" || h.state != Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_UNSPECIFIED) {
+            gap()
+            val ours = h.state == Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_STOPPED || h.state == Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_RUNNING
+            val waiting = asking || h.asking != Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_UNSPECIFIED
+            val actions = buildList {
+                if (h.state == Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_NOT_INSTALLED) add(R.string.desktop_helper_install to Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_INSTALL)
+                if (ours && h.update.isNotEmpty()) add(R.string.desktop_helper_update_action to Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_UPDATE)
+                if (ours) add(R.string.desktop_helper_remove to Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_REMOVE)
+            }
+            item {
+                Group(buildList<SheetRow> {
+                    add { shapes -> ValueRow(stringResource(R.string.desktop_helper), shapes) { Plain(helperState(h)) } }
+                    for ((label, action) in actions) {
+                        add { shapes ->
+                            ActionRow(stringResource(label), null, shapes, danger = action == Desktop.DesktopHelperAction.DESKTOP_HELPER_ACTION_REMOVE, enabled = !waiting) {
+                                scope.launch {
+                                    asking = true
+                                    attempt({ model.problem = it }) {
+                                        helper = api.requestDesktopHelper(Desktop.RequestDesktopHelperRequest.newBuilder().setAction(action).build()).getOrThrow()
+                                        asked = true
+                                    }
+                                    asking = false
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+            if (waiting) item { Footer(stringResource(R.string.desktop_helper_asking)) }
+            if (asked) item { Footer(stringResource(R.string.desktop_helper_asked)) }
+            item { Footer(stringResource(R.string.desktop_helper_detail)) }
+        }
+        if (os == "linux" || shown.gnomeDirect) {
+            gap()
+            item { SwitchRow(stringResource(R.string.desktop_gnome_direct), shown.gnomeDirect, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setGnomeDirect(on).build() } }
+            item { Footer(stringResource(R.string.desktop_gnome_direct_detail)) }
+        }
+        if (os == "linux" || shown.headless) {
             gap()
             item { SwitchRow(stringResource(R.string.desktop_headless), shown.headless, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setHeadless(on).build() } }
             item { Footer(stringResource(R.string.desktop_headless_detail)) }
-            if (shown.headless) {
+            // The headless display's size, which a GNOME session with no monitor gets one of too.
+            if (shown.headless || shown.gnomeDirect) {
                 item { Header(stringResource(R.string.desktop_headless_size)) }
                 item { CodeField(R.string.desktop_headless_size, shown.headlessSize, "1920x1080", ListItemDefaults.segmentedShapes(0, 1)) { draft = shown.toBuilder().setHeadlessSize(it).build() } }
+            }
+            if (shown.headless) {
                 item { Header(stringResource(R.string.desktop_headless_session)) }
                 item { CodeField(R.string.desktop_headless_session, shown.headlessSession, "startxfce4", ListItemDefaults.segmentedShapes(0, 1)) { draft = shown.toBuilder().setHeadlessSession(it).build() } }
                 item { Footer(stringResource(R.string.desktop_headless_session_detail)) }
+                item { Header(stringResource(R.string.desktop_sharing)) }
+                item {
+                    Group(buildList<SheetRow> {
+                        for ((choice, label, detail) in listOf(
+                            Triple(Desktop.DesktopSharing.DESKTOP_SHARING_UNSPECIFIED, R.string.desktop_sharing_host, R.string.desktop_sharing_host_detail),
+                            Triple(Desktop.DesktopSharing.DESKTOP_SHARING_PROJECT, R.string.desktop_sharing_project, R.string.desktop_sharing_project_detail),
+                            Triple(Desktop.DesktopSharing.DESKTOP_SHARING_THREAD, R.string.desktop_sharing_thread, R.string.desktop_sharing_thread_detail),
+                        )) {
+                            add { shapes ->
+                                SegmentedListItem(
+                                    selected = shown.headlessSharing == choice, onClick = { draft = shown.toBuilder().setHeadlessSharing(choice).build() }, shapes = shapes,
+                                    leadingContent = { RadioButton(shown.headlessSharing == choice, null) }, supportingContent = { Text(stringResource(detail)) },
+                                ) { Text(stringResource(label)) }
+                            }
+                        }
+                    })
+                }
+                item { Footer(stringResource(R.string.desktop_sharing_detail)) }
             }
         }
     }
+}
+
+/** The desktop helper's state, its version, or the update waiting. */
+@Composable
+private fun helperState(h: Desktop.DesktopHelper): String {
+    if (h.update.isNotEmpty()) return stringResource(R.string.desktop_helper_update, h.version, h.update)
+    val state = stringResource(
+        when (h.state) {
+            Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_NOT_INSTALLED -> R.string.desktop_helper_not_installed
+            Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_STOPPED -> R.string.desktop_helper_stopped
+            Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_RUNNING -> R.string.desktop_helper_running
+            Desktop.DesktopHelperState.DESKTOP_HELPER_STATE_OTHER_USER -> R.string.desktop_helper_other
+            else -> R.string.unknown
+        },
+    )
+    return if (h.version.isEmpty()) state else "$state (${h.version})"
 }
 
 private fun permission(p: Desktop.DesktopPermission): Int = when (p) {

@@ -32,6 +32,15 @@ final class InabaTests: XCTestCase {
         XCTAssertEqual(Inaba(server: URL(string: "https://example.com")!, token: nil).hostURL("h1").absoluteString, "https://example.com/hosts/h1")
         XCTAssertEqual(Inaba(server: URL(string: "https://example.com/inaba/")!, token: nil).hostURL("h1").absoluteString, "https://example.com/inaba/hosts/h1")
     }
+
+    func testAHostsOwnPathIsRelayedUnderV1Hosts() {
+        let root = URL(string: "https://example.com/inaba/")!
+        let host = InabaHost(id: "h1", client: Inaba(server: root, token: nil).client(root), root: root, token: "s3cret")
+        let req = host.request("/v1/device-hub/vendor/serve-emu/ws?device=a%20b&frame-meta=1", socket: true)
+        XCTAssertEqual(req.url?.absoluteString, "wss://example.com/inaba/v1/hosts/h1/device-hub/vendor/serve-emu/ws?device=a%20b&frame-meta=1")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Authorization"), "Bearer s3cret")
+        XCTAssertEqual(host.request("/v1/device-hub/x").url?.absoluteString, "https://example.com/inaba/v1/hosts/h1/device-hub/x")
+    }
 }
 
 final class AppSignInTests: XCTestCase {

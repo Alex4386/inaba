@@ -45,6 +45,10 @@ final class Conversation {
     private(set) var shellModule = false
     /// The host runs the browser module: a browser of the thread's own, beside the conversation.
     private(set) var browserModule = false
+    /// The host runs the desktop module: its screen, or the thread's own headless one, to watch and use.
+    private(set) var desktopModule = false
+    /// The host runs the devices module: its simulators and emulators, to open, watch and use.
+    private(set) var devicesModule = false
     /// Counts the times the agent was just seen using its browser (a browser tool, or an MCP sign-in, which opens there),
     /// for the screen to show it.
     private(set) var agentBrowsed = 0
@@ -141,6 +145,7 @@ final class Conversation {
     var terminals: Inaba_V1_TerminalServiceClient { inaba.host(host.id).terminals }
     var shells: Inaba_V1_ShellServiceClient { inaba.host(host.id).shells }
     var browser: Inaba_V1_BrowserServiceClient { inaba.host(host.id).browser }
+    var hostAPI: InabaHost { inaba.host(host.id) }
     func providerName(_ id: String) -> String {
         providers.first { $0.id == id }.map { $0.shownName } ?? id
     }
@@ -370,6 +375,8 @@ final class Conversation {
             if on("files") != filesModule { filesModule = on("files") }
             if on("shell") != shellModule { shellModule = on("shell") }
             if on("browser") != browserModule { browserModule = on("browser") }
+            if on("desktop") != desktopModule { desktopModule = on("desktop") }
+            if on("devices") != devicesModule { devicesModule = on("devices") }
         }
     }
 

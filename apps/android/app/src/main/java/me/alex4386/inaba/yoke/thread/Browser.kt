@@ -147,6 +147,10 @@ class BrowserSession(
         private set
     var agentCursor by mutableStateOf<Browser.AgentCursor?>(null)
         private set
+
+    /** The pointer's shape where the mouse last went on the page, as a CSS keyword; empty from a host before it. */
+    var shape by mutableStateOf("")
+        private set
     var dialog by mutableStateOf<Browser.PageDialog?>(null)
         private set
     var error by mutableStateOf<String?>(null)
@@ -281,6 +285,7 @@ class BrowserSession(
     private suspend fun take(frame: Browser.PageFrame) {
         control = frame.control
         agentCursor = if (frame.hasAgentCursor()) frame.agentCursor else null
+        shape = frame.cursor
         dialog = if (frame.hasDialog()) frame.dialog else null
         // One without a picture only says who has the browser now.
         if (frame.jpeg.isEmpty) return

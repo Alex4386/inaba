@@ -187,6 +187,14 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     var browserModule by mutableStateOf(false)
         private set
 
+    /** The host runs the desktop module: the thread's desktop, to watch and use. */
+    var desktopModule by mutableStateOf(false)
+        private set
+
+    /** The host runs the devices module: its simulators and emulators, to open, watch and use. */
+    var devicesModule by mutableStateOf(false)
+        private set
+
     /**
      * Counts the times the agent was just seen using its browser (a browser tool, or an MCP sign-in, which opens there),
      * for the screen to show it.
@@ -196,6 +204,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
 
     /** The thread's browser on the host, as its panel shows it and the menu lists its tabs. */
     val browser by lazy { BrowserSession(inaba.browser(hostId), threadId, viewModelScope) { problem = it } }
+
+    /** The thread's desktop on the host, and the host's devices, as their screens show them. */
+    val desktop by lazy { DesktopSession(inaba.desktop(hostId), threadId, viewModelScope) { problem = it } }
+    val devices by lazy { DevicesSession(inaba, hostId, threadId, viewModelScope) { problem = it } }
 
     /**
      * The terminals beside the conversation opened from this app, by shell id ("" the thread's first), oldest first: the
@@ -280,6 +292,8 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
                     filesModule = r.modulesList.any { it.name == "files" && it.enabled }
                     shellModule = r.modulesList.any { it.name == "shell" && it.enabled }
                     browserModule = r.modulesList.any { it.name == "browser" && it.enabled }
+                    desktopModule = r.modulesList.any { it.name == "desktop" && it.enabled }
+                    devicesModule = r.modulesList.any { it.name == "devices" && it.enabled }
                 }
         }
         launch { runCatching { threads.listProviders(Host.ListProvidersRequest.getDefaultInstance()).getOrThrow() }.getOrNull()?.let { providers = it.providersList } }

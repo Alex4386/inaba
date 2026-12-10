@@ -133,6 +133,8 @@ internal sealed interface Panel {
     data object Files : Panel
     data object Info : Panel
     data class Browser(val tab: String) : Panel
+    data object Desktop : Panel
+    data object Devices : Panel
 }
 
 /**
@@ -222,6 +224,9 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     var browser by rememberSaveable { mutableStateOf(false) }
     // It opened by itself this visit, as the agent began to use it: once, so one closed on purpose stays closed.
     var browserShown by rememberSaveable { mutableStateOf(false) }
+    // The thread's desktop and the host's devices, over the conversation as the browser is.
+    var desktop by rememberSaveable { mutableStateOf(false) }
+    var devices by rememberSaveable { mutableStateOf(false) }
     // A side chat's panels open in the screen under it, as iOS's do in its parent's panel.
     val show: (Panel) -> Unit = parent?.panel ?: { p ->
         when (p) {
@@ -233,6 +238,8 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
                 vm.browser.want(p.tab)
                 browser = true
             }
+            Panel.Desktop -> desktop = true
+            Panel.Devices -> devices = true
         }
     }
     val inTerminal = steady?.mode == Host.ThreadMode.THREAD_MODE_TERMINAL
@@ -275,6 +282,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
         if (steady != null) MoreMenu(workspace, steady, vm, to, open, onRename = { renaming = true }, onEnd = { ending = true }, onInfo = { show(Panel.Info) }, onGit = { show(Panel.Git) },
             onFiles = if (vm.filesModule) ({ show(Panel.Files) }) else null,
             onBrowser = if (vm.browserModule) ({ tab -> show(Panel.Browser(tab)) }) else null, onSettings = { settings = true },
+            onDesktop = if (vm.desktopModule) ({ show(Panel.Desktop) }) else null, onDevices = if (vm.devicesModule) ({ show(Panel.Devices) }) else null,
         )
     }
     // A keyboard's Find in Conversation, Next and Previous Match, Ctrl where the iPhone has Command (YokeCommands); the
@@ -285,7 +293,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     Box(
         if (parent != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             when {
-                inTerminal || changes != null || git || files || browser || vm.shownShell != null -> return@onPreviewKeyEvent false
+                inTerminal || changes != null || git || files || browser || desktop || devices || vm.shownShell != null -> return@onPreviewKeyEvent false
                 e.isShortcut(Key.F) -> finding = true
                 finding && e.isShortcut(Key.G) -> vm.findStep(1)
                 finding && e.isShortcut(Key.G, shift = true) -> vm.findStep(-1)
@@ -296,7 +304,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     ) {
     Scaffold(
         // Under the changes, the conversation keeps its place and goes on following, unseen by TalkBack too.
-        modifier = if (changes != null || git || files || browser || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
+        modifier = if (changes != null || git || files || browser || desktop || devices || vm.shownShell != null) Modifier.clearAndSetSemantics {} else Modifier,
         contentWindowInsets = if (parent != null) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             if (finding) {
@@ -395,6 +403,8 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
     if (files) FilesScreen(app, vm) { files = false }
     if (browser) BrowserScreen(app, vm) { browser = false }
+    if (desktop) DesktopScreen(vm) { desktop = false }
+    if (devices) DevicesScreen(vm) { devices = false }
     vm.shownShell?.let { shell -> key(shell) { ShellScreen(app.store, vm, shell) { vm.shownShell = null } } }
     if (vm.confirmingTerminal) {
         AlertDialog(
@@ -505,6 +515,7 @@ internal fun stateText(t: Host.Thread): String = when (val s = t.state) {
 private fun MoreMenu(
     workspace: HostWorkspace, steady: Host.Thread, vm: Conversation, to: HostRoutes, open: (String) -> Unit,
     onRename: () -> Unit, onEnd: () -> Unit, onInfo: () -> Unit, onGit: () -> Unit, onFiles: (() -> Unit)?, onBrowser: ((String) -> Unit)?, onSettings: () -> Unit,
+    onDesktop: (() -> Unit)?, onDevices: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     // Opens at its first page each time.
@@ -517,6 +528,7 @@ private fun MoreMenu(
                 onOpen = { open(it.id) }, onNewThread = { to.newThread(it) },
                 onProjectSettings = if (workspace.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) { p -> to.projectSettings(p.id) } else null,
                 rename = onRename, end = onEnd, conversation = vm, onInfo = onInfo, onGit = onGit, onFiles = onFiles, onBrowser = onBrowser, onSettings = onSettings,
+                onDesktop = onDesktop, onDevices = onDevices,
             )
         }
     }

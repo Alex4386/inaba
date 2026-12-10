@@ -182,6 +182,17 @@ class Inaba(
     fun browser(hostId: String) = BrowserServiceClient(hostClient(hostId))
     fun desktop(hostId: String) = DesktopServiceClient(hostClient(hostId))
     fun devices(hostId: String) = DevicesServiceClient(hostClient(hostId))
+    /**
+     * One of the host's own paths (/v1/...), as the server's relay serves it at /v1/hosts/{id}/...: the device hub's
+     * video and input (the web's HostLink.fetch and socket).
+     * shortcut: always through the relay, as libinaba's direct connection carries no WebSocket; go direct once it does.
+     */
+    private fun relayed(hostId: String, path: String) = "$server/v1/hosts/$hostId/${path.removePrefix("/v1/")}"
+
+    fun hostCall(hostId: String, path: String): okhttp3.Call = streams.newCall(Request.Builder().url(relayed(hostId, path)).build())
+    fun hostSocket(hostId: String, path: String, listener: okhttp3.WebSocketListener): okhttp3.WebSocket =
+        streams.newWebSocket(Request.Builder().url(relayed(hostId, path)).build(), listener)
+
     fun terminals(hostId: String) = TerminalServiceClient(hostClient(hostId))
     fun shells(hostId: String) = ShellServiceClient(hostClient(hostId))
     fun hostTerminals(hostId: String) = HostTerminalServiceClient(hostClient(hostId))

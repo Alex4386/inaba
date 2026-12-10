@@ -43,7 +43,9 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Textsms
 import androidx.compose.material.icons.outlined.Unarchive
@@ -268,6 +270,9 @@ internal fun ThreadMenu(
     /** Opens the thread's browser at a tab, or at a new one for "new". Given only while the host's browser module is on. */
     onBrowser: ((String) -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    /** Open the thread's desktop, and the host's devices; given only while the host's module for each is on. */
+    onDesktop: (() -> Unit)? = null,
+    onDevices: (() -> Unit)? = null,
 ) {
     val copy = rememberCopy()
     val project = workspace.project(thread.projectId)
@@ -296,6 +301,8 @@ internal fun ThreadMenu(
                 if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = then(onFiles))
                 if (conversation.shellModule) Item(stringResource(R.string.terminal), Icons.Outlined.Terminal, more = true) { onPage(MenuPage.Terminal) }
                 if (onBrowser != null) Item(stringResource(R.string.browser), Icons.Outlined.Language, more = true) { onPage(MenuPage.Browser) }
+                if (onDesktop != null) Item(stringResource(R.string.icon_desktop), Icons.Outlined.DesktopWindows, onClick = then(onDesktop))
+                if (onDevices != null) Item(stringResource(R.string.devices), Icons.Outlined.Smartphone, onClick = then(onDevices))
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {

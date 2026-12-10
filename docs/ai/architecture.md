@@ -97,6 +97,7 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   - `play` can also get them through FCM and the push relay, sealed to the device's key.
   - Its business routines are libinaba's yoke subset over JNI (`cmd/libinaba/jni.go`), built by Gradle with Go and the NDK as `libinaba.so` for each ABI.
   - It is built with `-tags yoke,webrtc`, as yoke's is, so its calls to a host go to `internal/peerlink`'s loopback proxy (`Inaba.kt`, `Libinaba.peerBase`): straight to the host when it can, the server's relay otherwise. Without libinaba (unit tests) they go to the server. The proxy trusts for the server what the app does, handed over at launch (`Inaba.trustAsTheDevice`, `Libinaba.peerRoots`): Go reads Android's own roots but not those the person installed nor those the app brings.
+    - The device hub's video and input (`thread/Devices.kt`, `Inaba.hostCall`/`hostSocket`) go to the server's relay alone: the direct connection carries no WebSocket. Its H.264 is decoded with MediaCodec; `DeviceRules` ports the web's `stream.ts`, tested with its cases.
   - Its terminals are native: ConnectBot's termlib (`org.connectbot:termlib`, a Compose component over libvterm through JNI), a dependency from Maven Central.
     - `thread/TerminalSession.kt` holds the emulator and the stream to the host; `ui/TerminalPane.kt` draws it and has the row of keys.
     - A screen's ViewModel keeps its sessions (`TerminalSessions`), so a terminal outlives a rotation and a visit to another screen.

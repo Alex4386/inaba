@@ -126,6 +126,12 @@ struct ThreadMenu: View {
                         }
                     }
                 }
+                if conversation.desktopModule {
+                    Button("Desktop", systemImage: "display") { openPanel(.desktop) }
+                }
+                if conversation.devicesModule {
+                    Button("Devices", systemImage: "iphone") { openPanel(.devices) }
+                }
                 if let seat = workspace.seat, seat.thread == thread.id {
                     // The driver hands it back for someone watching to take.
                     if seat.mine, seat.watched {

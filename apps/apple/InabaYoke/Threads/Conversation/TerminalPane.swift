@@ -1,3 +1,4 @@
+import GameController
 import InabaAPI
 import SwiftTerm
 import SwiftUI
@@ -121,7 +122,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     init(io: TerminalIO, onExit: @escaping () -> Void) {
         (self.io, self.onExit) = (io, onExit)
-        view = SwiftTerm.TerminalView(frame: .zero, font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular))
+        view = KeyboardTerminalView(frame: .zero, font: UIFont.monospacedSystemFont(ofSize: 13, weight: .regular))
         super.init()
         view.terminalDelegate = self
         paint(dark: true)
@@ -261,6 +262,74 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     func hostCurrentDirectoryUpdate(source: SwiftTerm.TerminalView, directory: String?) {}
     func scrolled(source: SwiftTerm.TerminalView, position: Double) {}
     func rangeChanged(source: SwiftTerm.TerminalView, startY: Int, endY: Int) {}
+}
+
+/// SwiftTerm's view, with a hardware keyboard's keys sent as the web's terminal sends them (TerminalKeys) where
+/// SwiftTerm's own differ or lack them: the F keys (its F10 sends F9's, F12 nothing), Page Up and Down (it scrolls its
+/// own screen), and the arrows, Home, End, Delete and Backspace with Shift, Option or Control held. Taken as key
+/// commands, ahead of the system's text editing (Shift with an arrow selecting, Option with Delete deleting a word).
+/// Its row of keys over the keyboard shows only when no hardware keyboard is attached, which has them all.
+final class KeyboardTerminalView: SwiftTerm.TerminalView {
+    private var keyRow: UIView?
+
+    override init(frame: CGRect, font: UIFont?) {
+        super.init(frame: frame, font: font)
+        keyRow = inputAccessoryView
+        showKeyRow()
+        for name in [NSNotification.Name.GCKeyboardDidConnect, .GCKeyboardDidDisconnect] {
+            NotificationCenter.default.addObserver(self, selector: #selector(showKeyRow), name: name, object: nil)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func showKeyRow() {
+        inputAccessoryView = GCKeyboard.coalesced == nil ? keyRow : nil
+        if isFirstResponder { reloadInputViews() }
+    }
+
+    private static let inputs: [(input: String, key: TerminalKeys.Key)] = [
+        (UIKeyCommand.inputUpArrow, .up), (UIKeyCommand.inputDownArrow, .down), (UIKeyCommand.inputLeftArrow, .left),
+        (UIKeyCommand.inputRightArrow, .right), (UIKeyCommand.inputHome, .home), (UIKeyCommand.inputEnd, .end),
+        (UIKeyCommand.inputPageUp, .pageUp), (UIKeyCommand.inputPageDown, .pageDown), (UIKeyCommand.inputDelete, .delete), ("\u{8}", .backspace),
+    ] + [UIKeyCommand.inputF1, UIKeyCommand.inputF2, UIKeyCommand.inputF3, UIKeyCommand.inputF4, UIKeyCommand.inputF5, UIKeyCommand.inputF6,
+         UIKeyCommand.inputF7, UIKeyCommand.inputF8, UIKeyCommand.inputF9, UIKeyCommand.inputF10, UIKeyCommand.inputF11, UIKeyCommand.inputF12]
+        .enumerated().map { (input: $1, key: TerminalKeys.Key.f($0 + 1)) }
+
+    private static let commands: [UIKeyCommand] = KeyboardTerminalView.inputs.flatMap { input, key in
+        (0..<8).compactMap { raw -> UIKeyCommand? in
+            let m = TerminalKeys.Modifiers(rawValue: raw)
+            // Alone, the arrows, Home, End, Delete and Backspace are SwiftTerm's, sent as the web sends them and
+            // repeated while held; Backspace through its text input, which keeps an input method's text in step.
+            if m.isEmpty, !KeyboardTerminalView.takenAlone(key) { return nil }
+            guard TerminalKeys.bytes(key, m, applicationCursor: false) != nil else { return nil }
+            var flags: UIKeyModifierFlags = []
+            if m.contains(.shift) { flags.insert(.shift) }
+            if m.contains(.alt) { flags.insert(.alternate) }
+            if m.contains(.control) { flags.insert(.control) }
+            let command = UIKeyCommand(input: input, modifierFlags: flags, action: #selector(KeyboardTerminalView.pressed(_:)))
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+    }
+
+    private static func takenAlone(_ key: TerminalKeys.Key) -> Bool {
+        if case .f = key { return true }
+        return key == .pageUp || key == .pageDown
+    }
+
+    /// Not while an input method composes: its keys are its own, the arrows picking a candidate.
+    override var keyCommands: [UIKeyCommand]? { markedTextRange == nil ? Self.commands : nil }
+
+    @objc private func pressed(_ command: UIKeyCommand) {
+        guard let key = Self.inputs.first(where: { $0.input == command.input })?.key else { return }
+        let f = command.modifierFlags
+        var m: TerminalKeys.Modifiers = []
+        if f.contains(.shift) { m.insert(.shift) }
+        if f.contains(.alternate) { m.insert(.alt) }
+        if f.contains(.control) { m.insert(.control) }
+        if let bytes = TerminalKeys.bytes(key, m, applicationCursor: getTerminal().applicationCursor) { send(bytes) }
+    }
 }
 
 /// The shell beside a thread's conversation, in a sheet: closing it leaves the shell running on the host, to come

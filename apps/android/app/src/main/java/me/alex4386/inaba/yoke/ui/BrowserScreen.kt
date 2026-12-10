@@ -47,20 +47,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.FilterNone
+import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.KeyboardHide
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,13 +113,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -137,6 +161,7 @@ import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.BrowserRules
 import me.alex4386.inaba.yoke.thread.BrowserSession
 import me.alex4386.inaba.yoke.thread.Conversation
+import me.alex4386.inaba.yoke.thread.DesktopRules
 
 /**
  * The thread's browser on the host, over the conversation: its pages as tabs, the page shown live, and touches, keys
@@ -157,7 +182,7 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
     // An address is being typed, in the top bar.
     var typing by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val catcher = remember { KeyCatcher(context).apply { send = session::send } }
+    val catcher = remember { KeyCatcher(context, R.string.typing_into_page).apply { sink = PageTyping(session) } }
     // The composer under this screen lets go of the keyboard.
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -271,7 +296,7 @@ internal fun BrowserScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) 
 }
 
 /** Where the picture is drawn in its room: fitted, and at the top, as the web's. */
-private fun fitted(image: android.graphics.Bitmap?, room: IntSize): Rect? {
+internal fun fitted(image: android.graphics.Bitmap?, room: IntSize): Rect? {
     if (image == null || image.width < 1 || image.height < 1 || room.width < 1 || room.height < 1) return null
     val s = minOf(room.width.toFloat() / image.width, room.height.toFloat() / image.height)
     return Rect(Offset((room.width - image.width * s) / 2, 0f), androidx.compose.ui.geometry.Size(image.width * s, image.height * s))
@@ -288,8 +313,12 @@ private fun Page(session: BrowserSession, catcher: KeyCatcher) {
     // The agent's mouse, where it last put it on the page, for the watcher to see it act.
     val cursor = session.agentCursor.takeIf { session.agentHas && session.viewportWidth > 0 }
     val at by animateOffsetAsState(cursor?.let { Offset(it.x.toFloat(), it.y.toFloat()) } ?: Offset.Zero, tween(150), label = "cursor")
+    // The agent's mouse in the shape the page gives the pointer there, and a mouse's pointer given it while the person drives.
+    val shape = agentShape(session.shape)?.let { rememberVectorPainter(it) }
+    val hoverType = DesktopRules.pointerType(session.shape)?.takeIf { session.acts }
     Canvas(
         Modifier.fillMaxSize().clipToBounds().semantics { contentDescription = label }
+            .then(hoverType?.let { Modifier.pointerHoverIcon(PointerIcon(it)) } ?: Modifier)
             .pointerInput(session) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -373,24 +402,60 @@ private fun Page(session: BrowserSession, catcher: KeyCatcher) {
         val f = fitted(picture, IntSize(size.width.toInt(), size.height.toInt()))
         if (image == null || f == null) return@Canvas
         drawImage(image, dstOffset = IntOffset(f.left.roundToInt(), 0), dstSize = IntSize(f.width.roundToInt(), f.height.roundToInt()))
-        if (cursor != null) {
-            // An arrow with its tip where the mouse is.
-            val u = 1.dp.toPx()
-            val arrow = Path().apply {
-                moveTo(0f, 0f)
-                lineTo(0f, 17 * u)
-                lineTo(4.5f * u, 13 * u)
-                lineTo(7.5f * u, 20 * u)
-                lineTo(10.5f * u, 18.7f * u)
-                lineTo(7.6f * u, 12 * u)
-                lineTo(13 * u, 12 * u)
-                close()
-            }
-            translate(f.left + at.x / session.viewportWidth.toFloat() * f.width, at.y / session.viewportHeight.toFloat() * f.height) {
-                drawPath(arrow, tint)
-                drawPath(arrow, Color.White, style = Stroke(u))
+        if (cursor != null && session.shape != "none") {
+            val tip = Offset(f.left + at.x / session.viewportWidth.toFloat() * f.width, at.y / session.viewportHeight.toFloat() * f.height)
+            if (shape == null) {
+                agentArrow(tip, tint)
+            } else {
+                // The hand points with its finger; the rest with their middle.
+                val s = 22.dp.toPx()
+                val (ax, ay) = if (session.shape == "pointer") 0.45f to 0.1f else 0.5f to 0.5f
+                translate(tip.x - s * ax, tip.y - s * ay) { with(shape) { draw(Size(s, s), colorFilter = ColorFilter.tint(tint)) } }
             }
         }
+    }
+}
+
+/** The icon the agent's mouse is drawn as for a page's pointer of a CSS keyword: BrowserPanel.tsx's SHAPES. Null for the arrow. */
+private fun agentShape(css: String): ImageVector? = when (css) {
+    "pointer" -> Icons.Outlined.TouchApp
+    "help" -> Icons.AutoMirrored.Outlined.HelpOutline
+    "progress" -> Icons.Outlined.Autorenew
+    "wait" -> Icons.Outlined.HourglassEmpty
+    "text", "vertical-text" -> Icons.Outlined.TextFields
+    "crosshair" -> Icons.Outlined.GpsFixed
+    "cell" -> Icons.Outlined.Add
+    "move", "all-scroll" -> Icons.Outlined.OpenWith
+    "grab" -> Icons.Outlined.BackHand
+    "grabbing" -> Icons.Outlined.PanTool
+    "not-allowed", "no-drop" -> Icons.Outlined.Block
+    "copy" -> Icons.Outlined.ContentCopy
+    "alias" -> Icons.Outlined.Link
+    "context-menu" -> Icons.Outlined.Menu
+    "zoom-in" -> Icons.Outlined.ZoomIn
+    "zoom-out" -> Icons.Outlined.ZoomOut
+    "ew-resize", "e-resize", "w-resize", "col-resize" -> Icons.Outlined.SwapHoriz
+    "ns-resize", "n-resize", "s-resize", "row-resize" -> Icons.Outlined.SwapVert
+    "nwse-resize", "nw-resize", "se-resize", "nesw-resize", "ne-resize", "sw-resize" -> Icons.Outlined.OpenInFull
+    else -> null
+}
+
+/** The agent's mouse: an arrow with its tip at a point, the browser's and the desktop's. */
+internal fun DrawScope.agentArrow(tip: Offset, tint: Color) {
+    val u = 1.dp.toPx()
+    val arrow = Path().apply {
+        moveTo(0f, 0f)
+        lineTo(0f, 17 * u)
+        lineTo(4.5f * u, 13 * u)
+        lineTo(7.5f * u, 20 * u)
+        lineTo(10.5f * u, 18.7f * u)
+        lineTo(7.6f * u, 12 * u)
+        lineTo(13 * u, 12 * u)
+        close()
+    }
+    translate(tip.x, tip.y) {
+        drawPath(arrow, tint)
+        drawPath(arrow, Color.White, style = Stroke(u))
     }
 }
 
@@ -556,12 +621,42 @@ private fun PageMenu(session: BrowserSession, catcher: KeyCatcher, driving: Bool
 
 /** Over the keyboard while it types into the page: this device's clipboard, as the typing field shows no menu for it, and the keyboard put away. */
 @Composable
-private fun TypingBar(catcher: KeyCatcher, modifier: Modifier) {
+internal fun TypingBar(catcher: KeyCatcher, modifier: Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.End) {
             IconButton(onClick = catcher::paste) { Icon(Icons.Outlined.ContentPaste, stringResource(R.string.paste)) }
             IconButton(onClick = catcher::lower) { Icon(Icons.Outlined.KeyboardHide, stringResource(R.string.hide_keyboard)) }
         }
+    }
+}
+
+/** Where a KeyCatcher's typing goes: the browser's page, the desktop, or a device. */
+internal interface Typing {
+    fun text(text: String)
+
+    /** What an input method is composing, for a place that shows it; "" ends it. */
+    fun composition(text: String) {}
+    fun backspace()
+    fun enter()
+
+    /** A keyboard's key that acts rather than types, pressed or let go: whether it was taken. */
+    fun key(keyCode: Int, event: KeyEvent, down: Boolean): Boolean = false
+}
+
+/** Typing into the page: text, the composition it shows, and keys as CDP takes them. */
+private class PageTyping(private val session: BrowserSession) : Typing {
+    /** Keys sent down, so a key's release goes only where its press did. */
+    private val held = HashSet<String>()
+
+    override fun text(text: String) = session.text(text)
+    override fun composition(text: String) = session.send(Browser.BrowserInputRequest.newBuilder().setComposition(text).build())
+    override fun backspace() = BrowserRules.stroke("Backspace", 8).forEach(session::send)
+    override fun enter() = BrowserRules.stroke("Enter", 13, "\r").forEach(session::send)
+    override fun key(keyCode: Int, event: KeyEvent, down: Boolean): Boolean {
+        val key = BrowserRules.pageKey(keyCode, event.isAltPressed, event.isCtrlPressed, event.isMetaPressed, event.isShiftPressed, down) ?: return false
+        if (down) held += key.code else if (!held.remove(key.code)) return false
+        session.send(Browser.BrowserInputRequest.newBuilder().setKey(key).build())
+        return true
     }
 }
 
@@ -572,8 +667,12 @@ private fun TypingBar(catcher: KeyCatcher, modifier: Modifier) {
  * edits what it typed (a correction, or a word taken back into composition) reaches the page as Backspaces and the
  * new text. A view, as Compose's text fields do not say what is being composed.
  */
-private class KeyCatcher(context: Context) : EditText(context) {
-    var send: (Browser.BrowserInputRequest) -> Unit = {}
+internal class KeyCatcher(context: Context, description: Int) : EditText(context) {
+    var sink: Typing = object : Typing {
+        override fun text(text: String) {}
+        override fun backspace() {}
+        override fun enter() {}
+    }
 
     /** It has the keyboard. */
     var focused by mutableStateOf(false)
@@ -582,9 +681,6 @@ private class KeyCatcher(context: Context) : EditText(context) {
     /** The text the page was given from the field, and the composition it shows. */
     private var given = ""
     private var composing = ""
-
-    /** Keys sent down, so a key's release goes only where its press did. */
-    private val down = HashSet<String>()
 
     /** The field is being emptied, which is not typing. */
     private var quiet = false
@@ -599,7 +695,7 @@ private class KeyCatcher(context: Context) : EditText(context) {
         isCursorVisible = false
         isLongClickable = false
         setPadding(0, 0, 0, 0)
-        contentDescription = context.getString(R.string.typing_into_page)
+        contentDescription = context.getString(description)
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -608,7 +704,7 @@ private class KeyCatcher(context: Context) : EditText(context) {
         // Enter is the one acting key that also types, which is what submits a form. The field starts over after it.
         setOnEditorActionListener { _, _, event ->
             if (event == null || event.action == KeyEvent.ACTION_DOWN) {
-                BrowserRules.stroke("Enter", 13, "\r").forEach(send)
+                sink.enter()
                 empty()
             }
             true
@@ -620,7 +716,7 @@ private class KeyCatcher(context: Context) : EditText(context) {
      * ends, and the field starts over, so text typed for one never carries into the next.
      */
     fun raise() {
-        if (composing.isNotEmpty()) send(Browser.BrowserInputRequest.newBuilder().setComposition("").build())
+        if (composing.isNotEmpty()) sink.composition("")
         empty()
         requestFocus()
         keyboard.showSoftInput(this, 0)
@@ -634,7 +730,7 @@ private class KeyCatcher(context: Context) : EditText(context) {
     /** This device's clipboard, as text, as the web's paste. */
     fun paste() {
         val text = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-        if (!text.isNullOrEmpty()) send(Browser.BrowserInputRequest.newBuilder().setText(text).build())
+        if (!text.isNullOrEmpty()) sink.text(text)
     }
 
     private fun empty() {
@@ -647,7 +743,7 @@ private class KeyCatcher(context: Context) : EditText(context) {
         keyboard.restartInput(this)
     }
 
-    private fun backspace() = BrowserRules.stroke("Backspace", 8).forEach(send)
+    private fun backspace() = sink.backspace()
 
     private fun changed() {
         if (quiet) return
@@ -659,18 +755,18 @@ private class KeyCatcher(context: Context) : EditText(context) {
         val (removed, added) = BrowserRules.typed(given, committed)
         if (removed > 0) {
             if (composing.isNotEmpty()) {
-                send(Browser.BrowserInputRequest.newBuilder().setComposition("").build())
+                sink.composition("")
                 composing = ""
             }
             repeat(removed) { backspace() }
         }
         // Text also ends the composition the page shows.
         if (added.isNotEmpty()) {
-            send(Browser.BrowserInputRequest.newBuilder().setText(added).build())
+            sink.text(added)
             composing = ""
         }
         if (marked != composing) {
-            send(Browser.BrowserInputRequest.newBuilder().setComposition(marked).build())
+            sink.composition(marked)
             composing = marked
         }
         given = committed
@@ -716,22 +812,13 @@ private class KeyCatcher(context: Context) : EditText(context) {
                 paste()
                 return true
             }
-            BrowserRules.pageKey(keyCode, event.isAltPressed, event.isCtrlPressed, event.isMetaPressed, event.isShiftPressed, down = true)?.let {
-                down += it.code
-                send(Browser.BrowserInputRequest.newBuilder().setKey(it).build())
-                return true
-            }
+            if (sink.key(keyCode, event, down = true)) return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        BrowserRules.pageKey(keyCode, event.isAltPressed, event.isCtrlPressed, event.isMetaPressed, event.isShiftPressed, down = false)?.let {
-            if (down.remove(it.code)) {
-                send(Browser.BrowserInputRequest.newBuilder().setKey(it).build())
-                return true
-            }
-        }
+        if (sink.key(keyCode, event, down = false)) return true
         return super.onKeyUp(keyCode, event)
     }
 

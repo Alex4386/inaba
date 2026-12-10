@@ -306,6 +306,8 @@ final class BrowserSession {
     @ObservationIgnored var raiseKeyboard: () -> Void = {}
     private(set) var control = Inaba_V1_BrowserControl.unspecified
     private(set) var agentCursor: Inaba_V1_AgentCursor?
+    /// The pointer's shape where the mouse last went on the page, as a CSS keyword; empty from a host before it.
+    private(set) var shape = ""
     private(set) var dialog: Inaba_V1_PageDialog?
     private(set) var error: String?
     /// The picture's stream broke, and is being made again.
@@ -411,6 +413,7 @@ final class BrowserSession {
     private func take(_ frame: Inaba_V1_PageFrame) {
         control = frame.control
         agentCursor = frame.hasAgentCursor ? frame.agentCursor : nil
+        if shape != frame.cursor { shape = frame.cursor }
         dialog = frame.hasDialog ? frame.dialog : nil
         // One without a picture only says who has the browser now.
         guard !frame.jpeg.isEmpty, let picture = UIImage(data: frame.jpeg) else { return }
@@ -522,7 +525,7 @@ private struct PageScreen: UIViewRepresentable {
     func makeUIView(context: Context) -> PageScreenView { PageScreenView(session: session) }
 
     func updateUIView(_ view: PageScreenView, context: Context) {
-        view.show(image: session.image, viewport: session.viewport, cursor: session.agentHas ? session.agentCursor : nil, acts: session.acts)
+        view.show(image: session.image, viewport: session.viewport, cursor: session.agentHas ? session.agentCursor : nil, shape: session.shape, acts: session.acts)
     }
 }
 
@@ -536,7 +539,12 @@ private final class PageScreenView: UIView {
     private let catcher = KeyCatcher()
     private var viewport = CGSize.zero
     private var agentCursor: Inaba_V1_AgentCursor?
+    /// The pointer's shape on the page, the agent's mouse drawn in it and a trackpad's pointer given it where iPadOS has one.
+    private var shape = ""
+    private var pointerInteraction: UIPointerInteraction?
     private var lastHover = Date.distantPast
+    /// Keys sent down, so a key's release goes only where its press did.
+    private var keysDown = Set<String>()
 
     init(session: BrowserSession) {
         self.session = session
@@ -548,7 +556,27 @@ private final class PageScreenView: UIView {
         cursor.tintColor = .tintColor
         cursor.isHidden = true
         addSubview(cursor)
-        catcher.send = { [weak session] in session?.send($0) }
+        catcher.send = { [weak session] typed in
+            switch typed {
+            case .text(let s): session?.send(.text(s))
+            case .composition(let s): session?.send(.composition(s))
+            case .key(let name):
+                // By the Windows key code CDP needs to act on them; Enter also types, which is what submits a form.
+                for type in ["down", "up"] {
+                    var input = Inaba_V1_KeyInput()
+                    (input.type, input.key, input.code, input.keyCode) = (type, name, name, name == "Enter" ? 13 : 8)
+                    if name == "Enter", type == "down" { input.text = "\r" }
+                    session?.send(.key(input))
+                }
+            }
+        }
+        catcher.press = { [weak self] key, down in
+            guard let self, let input = Self.pageKey(key, down: down) else { return false }
+            // A key's release goes only where its press did.
+            if down { self.keysDown.insert(input.code) } else if self.keysDown.remove(input.code) == nil { return false }
+            self.session.send(.key(input))
+            return true
+        }
         session.raiseKeyboard = { [weak self] in self?.raiseKeyboard(at: nil) }
         addSubview(catcher)
 
@@ -561,14 +589,23 @@ private final class PageScreenView: UIView {
         hold.minimumPressDuration = 0.4
         addGestureRecognizer(hold)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
+        let pointing = UIPointerInteraction(delegate: self)
+        addInteraction(pointing)
+        pointerInteraction = pointing
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(image: UIImage?, viewport: CGSize, cursor: Inaba_V1_AgentCursor?, acts: Bool) {
+    func show(image: UIImage?, viewport: CGSize, cursor: Inaba_V1_AgentCursor?, shape: String, acts: Bool) {
         if picture.image !== image { picture.image = image }
         self.viewport = viewport
         agentCursor = cursor
+        if self.shape != shape {
+            self.shape = shape
+            let symbol = PointerShape.symbol(shape)
+            self.cursor.image = UIImage(systemName: symbol.name)
+            pointerInteraction?.invalidate()
+        }
         if !acts, catcher.isFirstResponder { catcher.resignFirstResponder() }
         setNeedsLayout()
     }
@@ -580,9 +617,16 @@ private final class PageScreenView: UIView {
             let s = min(bounds.width / size.width, bounds.height / size.height)
             picture.frame = CGRect(x: (bounds.width - size.width * s) / 2, y: 0, width: size.width * s, height: size.height * s)
         }
-        cursor.isHidden = agentCursor == nil || viewport.width == 0
+        cursor.isHidden = agentCursor == nil || viewport.width == 0 || shape == "none"
         if let c = agentCursor, viewport.width > 0 {
-            UIView.animate(withDuration: 0.15) { self.cursor.center = self.onScreen(CGPoint(x: c.x, y: c.y)) }
+            // The arrow and the hand point with their top left; the rest with their middle.
+            let middle = PointerShape.symbol(shape).middle
+            let size = cursor.intrinsicContentSize
+            cursor.bounds.size = size
+            UIView.animate(withDuration: 0.15) {
+                let at = self.onScreen(CGPoint(x: c.x, y: c.y))
+                self.cursor.center = middle ? at : CGPoint(x: at.x + size.width / 2 - 2, y: at.y + size.height / 2 - 2)
+            }
         }
     }
 
@@ -650,92 +694,6 @@ private final class PageScreenView: UIView {
         lastHover = .now
         session.mouse("moved", at: onPage(g.location(in: self)))
     }
-}
-
-/// Where the keyboard types, as the web's catcher (web/src/modules/browser/ime.ts): typing reaches the page as text,
-/// not keys, so an input method composes here, on this device, and the page shows the composition and takes the
-/// result. What the field holds is compared with what the page was given, so a keyboard that edits what it typed (the
-/// Korean one, joining jamo into a syllable, or a correction) reaches the page as Backspaces and the new text.
-private final class KeyCatcher: UITextField, UITextFieldDelegate {
-    var send: (Inaba_V1_BrowserInputRequest.OneOf_Event) -> Void = { _ in }
-    /// The text the page was given from the field, and the composition it shows.
-    private var given = ""
-    private var composing = ""
-    /// Keys sent down, so a key's release goes only where its press did.
-    private var down = Set<String>()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        (autocorrectionType, autocapitalizationType, spellCheckingType) = (.no, .none, .no)
-        (smartQuotesType, smartDashesType, smartInsertDeleteType) = (.no, .no, .no)
-        (textColor, tintColor, backgroundColor) = (.clear, .clear, .clear)
-        accessibilityLabel = String(localized: "Typing into the page")
-        // iPhone's keyboard has no key of its own to put it away.
-        let bar = UIToolbar()
-        bar.items = [.flexibleSpace(),
-                     UIBarButtonItem(title: String(localized: "Paste"), image: UIImage(systemName: "doc.on.clipboard"),
-                                     primaryAction: UIAction { [weak self] _ in self?.paste(nil) }),
-                     UIBarButtonItem(title: String(localized: "Hide Keyboard"), image: UIImage(systemName: "keyboard.chevron.compact.down"),
-                                                        primaryAction: UIAction { [weak self] _ in self?.resignFirstResponder() })]
-        bar.sizeToFit()
-        inputAccessoryView = bar
-        delegate = self
-        addTarget(self, action: #selector(changed), for: .editingChanged)
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// A tap is a new focus on the page, maybe another field: what this one was composing ends, and the field starts
-    /// over, so text typed for one never carries into the next, as the web's field empties after every input.
-    func reset() {
-        if !composing.isEmpty { send(.composition("")) }
-        // Set, not unmarkText(), which would commit the marked text and send it.
-        (text, given, composing) = ("", "", "")
-    }
-
-    @objc private func changed() {
-        let all = (text ?? "") as NSString
-        var committed = all as String
-        var marked = ""
-        if let range = markedTextRange {
-            let start = offset(from: beginningOfDocument, to: range.start)
-            let end = offset(from: beginningOfDocument, to: range.end)
-            marked = all.substring(with: NSRange(location: start, length: end - start))
-            committed = all.substring(to: start) + all.substring(from: end)
-        }
-        let same = zip(given, committed).prefix { $0 == $1 }.count
-        let removed = given.count - same
-        let added = String(committed.dropFirst(same))
-        if removed > 0 {
-            if !composing.isEmpty { send(.composition("")); composing = "" }
-            for _ in 0..<removed { key("Backspace", code: "Backspace", keyCode: 8) }
-        }
-        // Text also ends the composition the page shows.
-        if !added.isEmpty { send(.text(added)); composing = "" }
-        if marked != composing { send(.composition(marked)); composing = marked }
-        given = committed
-    }
-
-    /// Enter is the one acting key that also types, which is what submits a form. The field starts over after it.
-    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        key("Enter", code: "Enter", keyCode: 13, text: "\r")
-        (text, given, composing) = ("", "", "")
-        return false
-    }
-
-    /// With nothing left in the field, Backspace goes on to the page's own text.
-    override func deleteBackward() {
-        if (text ?? "").isEmpty { key("Backspace", code: "Backspace", keyCode: 8) } else { super.deleteBackward() }
-    }
-
-    /// This device's clipboard, as text, as the web's paste.
-    override func paste(_ sender: Any?) {
-        if let s = UIPasteboard.general.string, !s.isEmpty { send(.text(s)) }
-    }
-
-    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        action == #selector(paste(_:)) ? UIPasteboard.general.hasStrings : super.canPerformAction(action, withSender: sender)
-    }
 
     /// Keys that act without typing, by the Windows key code CDP needs to act on them, as ime.ts's keyCodes.
     private static let acting: [UIKeyboardHIDUsage: (key: String, keyCode: Int32)] = [
@@ -744,53 +702,37 @@ private final class KeyCatcher: UITextField, UITextFieldDelegate {
         .keyboardRightArrow: ("ArrowRight", 39), .keyboardDownArrow: ("ArrowDown", 40), .keyboardDeleteForward: ("Delete", 46),
     ]
     /// Shortcuts headless Chrome only follows as editing commands, as ime.ts's. Paste is not here: it brings this
-    /// device's clipboard, through paste(_:).
+    /// device's clipboard, through the catcher's paste.
     private static let shortcuts: [String: String] = ["a": "selectAll", "c": "copy", "x": "cut", "z": "undo", "y": "redo"]
 
-    /// A hardware keyboard's acting keys and shortcuts, for the page rather than the field; not while an input method
-    /// composes, whose keys are its own.
-    private func pageKey(_ press: UIPress, down: Bool) -> Inaba_V1_KeyInput? {
-        guard markedTextRange == nil, let k = press.key else { return nil }
+    /// A hardware keyboard's acting keys and shortcuts, for the page rather than the field.
+    private static func pageKey(_ k: UIKey, down: Bool) -> Inaba_V1_KeyInput? {
         var input = Inaba_V1_KeyInput()
         let flags = k.modifierFlags
         input.modifiers = (flags.contains(.alternate) ? 1 : 0) | (flags.contains(.control) ? 2 : 0) | (flags.contains(.command) ? 4 : 0) | (flags.contains(.shift) ? 8 : 0)
         input.type = down ? "down" : "up"
-        if let acting = Self.acting[k.keyCode] {
+        if let acting = acting[k.keyCode] {
             (input.key, input.code, input.keyCode) = (acting.key, acting.key, acting.keyCode)
             return input
         }
         let letter = k.charactersIgnoringModifiers.lowercased()
-        guard flags.contains(.command) || flags.contains(.control), let command = Self.shortcuts[letter], let ascii = letter.uppercased().unicodeScalars.first else { return nil }
+        guard flags.contains(.command) || flags.contains(.control), let command = shortcuts[letter], let ascii = letter.uppercased().unicodeScalars.first else { return nil }
         (input.key, input.code, input.keyCode) = (letter, "Key\(letter.uppercased())", Int32(ascii.value))
         if down { input.commands = [command == "undo" && flags.contains(.shift) ? "redo" : command] }
         return input
     }
+}
 
-    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var rest = Set<UIPress>()
-        for press in presses {
-            if let input = pageKey(press, down: true) { down.insert(input.code); send(.key(input)) } else { rest.insert(press) }
-        }
-        if !rest.isEmpty { super.pressesBegan(rest, with: event) }
-    }
-
-    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        var rest = Set<UIPress>()
-        for press in presses {
-            if let input = pageKey(press, down: false), down.remove(input.code) != nil { send(.key(input)) } else { rest.insert(press) }
-        }
-        if !rest.isEmpty { super.pressesEnded(rest, with: event) }
-    }
-
-    override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        pressesEnded(presses, with: event)
-    }
-
-    private func key(_ key: String, code: String, keyCode: Int32, text: String = "") {
-        for type in ["down", "up"] {
-            var input = Inaba_V1_KeyInput()
-            (input.type, input.key, input.code, input.keyCode, input.text) = (type, key, code, keyCode, type == "down" ? text : "")
-            send(.key(input))
+extension PageScreenView: UIPointerInteractionDelegate {
+    /// A trackpad's or mouse's pointer over the page takes the page's shape where iPadOS has one: a beam over text,
+    /// none where the page hides it, the system's own elsewhere.
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        guard session.acts else { return nil }
+        switch shape {
+        case "text": return UIPointerStyle(shape: .verticalBeam(length: 20))
+        case "vertical-text": return UIPointerStyle(shape: .horizontalBeam(length: 20))
+        case "none": return .hidden()
+        default: return nil
         }
     }
 }

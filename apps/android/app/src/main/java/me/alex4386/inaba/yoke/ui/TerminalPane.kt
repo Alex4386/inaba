@@ -3,6 +3,7 @@ package me.alex4386.inaba.yoke.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.text.TextPaint
 import androidx.activity.compose.BackHandler
@@ -67,9 +68,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key as KeyCode
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -97,6 +105,7 @@ import me.alex4386.inaba.yoke.thread.TerminalIO
 import me.alex4386.inaba.yoke.thread.TerminalSession
 import me.alex4386.inaba.yoke.thread.TerminalSessions
 import me.alex4386.inaba.yoke.thread.TerminalTheme
+import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.Terminal
 import org.connectbot.terminal.VTermKey
 
@@ -182,6 +191,22 @@ internal fun TerminalPane(
         clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.let { session.paste(it.toString()) }
         Unit
     }
+    var selection by remember { mutableStateOf<SelectionController?>(null) }
+    // A keyboard's Ctrl+Shift+C and Ctrl+Shift+V copy and paste, as a desktop Linux terminal's; the rest of its keys,
+    // Ctrl and Alt with them, the terminal (libvterm) turns into what a shell expects.
+    val shortcut = { e: androidx.compose.ui.input.key.KeyEvent ->
+        val copy = e.key == KeyCode.C
+        if (!e.isCtrlPressed || !e.isShiftPressed || (!copy && e.key != KeyCode.V)) false else {
+            if (e.type == KeyEventType.KeyDown) {
+                if (!copy) paste()
+                else selection?.takeIf { it.isSelectionActive }?.let { s ->
+                    clipboard.setPrimaryClip(ClipData.newPlainText(null, s.copySelection()))
+                    s.clearSelection()
+                }
+            }
+            true
+        }
+    }
     val (background, text) = Color(palette.background) to Color(palette.foreground)
     Column(modifier.background(background).imePadding()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
@@ -221,6 +246,8 @@ internal fun TerminalPane(
                             if (uri.scheme == "http" || uri.scheme == "https") runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         },
                         onPasteRequest = paste,
+                        onSelectionControllerAvailable = { selection = it },
+                        onInterceptKey = shortcut,
                     )
                 }
             }
@@ -228,9 +255,13 @@ internal fun TerminalPane(
             if (!session.attached) LoadingIndicator(Modifier.align(Alignment.Center), color = text)
         }
         // With the keyboard, as the bar SwiftTerm puts over the iPhone's.
-        if (!watching && WindowInsets.isImeVisible) TerminalKeys(session, paste) { keyboard = false }
+        if (!watching && WindowInsets.isImeVisible && !hardwareKeyboard()) TerminalKeys(session, paste) { keyboard = false }
     }
 }
+
+/** A keyboard is attached (a Bluetooth one, a tablet's or a Chromebook's), whose own keys make a row of them needless. */
+@Composable
+internal fun hardwareKeyboard(): Boolean = LocalConfiguration.current.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
 
 /** The terminals' text, in sp; and the least a driver's screen is shrunk to before it is moved about instead. */
 private const val TEXT_SIZE = 13f
@@ -302,7 +333,7 @@ private fun TerminalKeys(session: TerminalSession, onPaste: () -> Unit, onHide: 
 
 /** One key of the row; on, it is held for the next key, and says so. */
 @Composable
-private fun Key(label: String, on: Boolean? = null, said: String? = null, onClick: () -> Unit) {
+internal fun Key(label: String, on: Boolean? = null, said: String? = null, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         colors = if (on == true) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.textButtonColors(),

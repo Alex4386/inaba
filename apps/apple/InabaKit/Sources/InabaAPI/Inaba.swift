@@ -72,16 +72,17 @@ public struct Inaba: Sendable {
 
     /// One host's services: straight to the host when a direct connection to it is up, through the server otherwise.
     public func host(_ id: String) -> InabaHost {
-        InabaHost(id: id, client: client(directURL(id) ?? hostURL(id)))
+        let root = peerBase() ?? server
+        return InabaHost(id: id, client: client(root.appending(path: "hosts").appending(path: id)), root: root, token: token)
     }
 
-    /// Where libinaba's proxy serves the host (internal/peerlink): it takes the direct connection when there is one
+    /// Where libinaba's proxy serves the hosts (internal/peerlink): it takes the direct connection when there is one
     /// and the relay otherwise, the call the same either way. nil where libinaba is not, as on Apple Watch.
-    func directURL(_ id: String) -> URL? {
+    func peerBase() -> URL? {
         #if canImport(LibinabaYoke)
         _ = Self.networkWatch
         guard let base = try? libinaba(Data(server.absoluteString.utf8), inaba_peer_base) else { return nil }
-        return URL(string: String(decoding: base, as: UTF8.self))?.appending(path: "hosts").appending(path: id)
+        return URL(string: String(decoding: base, as: UTF8.self))
         #else
         return nil
         #endif
@@ -218,6 +219,22 @@ extension Data {
 public struct InabaHost: Sendable {
     public let id: String
     let client: ProtocolClient
+    /// The server, or libinaba's proxy for it, and the token calls are signed in by: for the host's own paths.
+    let root: URL
+    let token: String?
+
+    /// A request to one of the host's own paths (/v1/..., with its query), as the web's HostLink.fetch: the relay
+    /// serves the host's /v1/x at /v1/hosts/{id}/x, and libinaba's proxy takes it over the direct connection when
+    /// there is one. A ws or wss address for a WebSocket.
+    public func request(_ path: String, socket: Bool = false) -> URLRequest {
+        let rest = path.hasPrefix("/v1/") ? String(path.dropFirst(4)) : String(path.drop { $0 == "/" })
+        var base = root.absoluteString
+        if base.hasSuffix("/") { base.removeLast() }
+        if socket { base = base.replacingOccurrences(of: #"^http"#, with: "ws", options: .regularExpression) }
+        var req = URLRequest(url: URL(string: "\(base)/v1/hosts/\(id)/\(rest)")!)
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return req
+    }
 
     public var threads: Inaba_V1_ThreadServiceClient { .init(client: client) }
     public var projects: Inaba_V1_ProjectServiceClient { .init(client: client) }

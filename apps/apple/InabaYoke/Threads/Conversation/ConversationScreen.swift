@@ -11,6 +11,10 @@ enum Panel: Hashable {
     case info
     /// The thread's browser on the host.
     case browser
+    /// The thread's desktop on the host: the host's screen, or the headless one the thread shares.
+    case desktop
+    /// The host's simulators and emulators.
+    case devices
     /// A side chat: a fork made by /side, followed beside the thread it came from. Its title says which.
     case side(Inaba_V1_Thread)
 }
@@ -422,6 +426,13 @@ struct ConversationScreen: View {
             BrowserPane(browser: conversation.browser, threadID: conversation.id, driving: drives == true, report: conversation.report,
                         tab: conversation.browserTab, picked: { conversation.browserTab = nil }, pages: { if $0 != conversation.browserPages { conversation.browserPages = $0 } })
                 // Whose the thread is, over the page as over the conversation: without it nothing said why taps did nothing.
+                .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
+        // Until presence says who drives, they watch, as the browser does.
+        case .desktop:
+            DesktopPane(host: conversation.hostAPI, threadID: conversation.id, driving: drives == true, report: conversation.report)
+                .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
+        case .devices:
+            DevicesPane(host: conversation.hostAPI, threadID: conversation.id, driving: drives == true, report: conversation.report)
                 .safeAreaInset(edge: .top) { if let seat, !seat.mine { watchingBanner(seat) } }
         case .side(let fork):
             ThreadView(host: host, workspace: conversation.workspace, thread: fork, onOpen: conversation.open, onEnded: { panel = nil },
