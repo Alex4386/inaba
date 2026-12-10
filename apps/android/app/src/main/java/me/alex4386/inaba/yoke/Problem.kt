@@ -35,7 +35,9 @@ object Problem {
         if (under is UnknownServiceException) return Kind.NEEDS_HTTPS
         if (under != null) return if (online) Kind.UNREACHABLE else Kind.OFFLINE
         return when ((e as? ConnectException)?.code) {
-            Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED -> Kind.UNREACHABLE
+            // A host's calls go through libinaba's proxy (internal/peerlink), which answers a failed connection with a bare 502:
+            // no IOException under it, so whether the device has a network says which it is.
+            Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED -> if (online) Kind.UNREACHABLE else Kind.OFFLINE
             // The server's own words are for API clients; to the person, the sign-in is what ended.
             Code.UNAUTHENTICATED -> Kind.SIGNED_OUT
             else -> null
