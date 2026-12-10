@@ -69,6 +69,11 @@ function textToPath(font, text, x, y, fontSize, letterSpacingEm = 0) {
   return parts.join(" ");
 }
 
+const unescapeXML = (s) =>
+  s.replace(/&(quot|apos|lt|gt|amp|#\d+|#x[0-9a-f]+);/gi, (_, e) =>
+    e[0] === "#" ? String.fromCodePoint(Number(e[1].toLowerCase() === "x" ? "0" + e.slice(1) : e.slice(1)))
+      : { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[e.toLowerCase()]);
+
 function parseCopyGroup(copyInner) {
   const items = [];
   const textRegex = /<text class="([^"]+)" x="([^"]+)" y="([^"]+)">([\s\S]*?)<\/text>/g;
@@ -79,12 +84,12 @@ function parseCopyGroup(copyInner) {
       let currentY = Number(y);
       for (const [, tspanX, dy, text] of tspans) {
         currentY += Number(dy);
-        items.push({ className, x: Number(tspanX), y: currentY, text });
+        items.push({ className, x: Number(tspanX), y: currentY, text: unescapeXML(text) });
       }
       continue;
     }
     const plain = inner.replace(/\s+/g, " ").trim();
-    items.push({ className, x: Number(x), y: Number(y), text: plain });
+    items.push({ className, x: Number(x), y: Number(y), text: unescapeXML(plain) });
   }
   return items;
 }
