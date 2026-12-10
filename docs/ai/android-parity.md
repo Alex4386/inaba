@@ -43,7 +43,7 @@ Missed by the first reader:
   - With every project put away the list says No Threads with a button to All Projects, where the iPhone's is empty.
   - The update alert tapped away, neither Ignore nor Update, is asked again the next time the list comes to the front.
   - A thread reads as read once it was on screen a second (`ConversationScreen`, `HostWorkspace.noteSeen`), not at the tap.
-  - An instruction is written in a text field that colours Markdown as `thread/Highlight.kt` reads it (headings, quotes, list marks, code, bold, a link's address), not the files' editor, which still has no colouring.
+  - An instruction is written in a text field that colours Markdown as `thread/Highlight.kt` reads it (headings, quotes, list marks, code, bold, a link's address), not the files' editor.
   - Never tried on a device: the full swipe, the shortcuts and the rows at large text sizes compile and are unchecked.
 
 Said wrong by the second reader:
@@ -76,7 +76,9 @@ Missed by the first reader:
 
 ## Files, Git, terminals
 
-- [S, partial] Non-text files: a picture opens in the page with zoom (`ui/FilesScreen.kt`, whole through the raw route when over 1 MiB); PDFs, video, audio and office documents show their name and size with Open, which hands them to another app (FileProvider, ACTION_VIEW; the share sheet when none takes it), where the iPhone previews them inside the page with Quick Look. Needs: PdfRenderer for PDFs in the page, if that matters.
+- Non-text files, where they differ from the iPhone's Quick Look on purpose, or fall short (`ui/FilePreviews.kt`):
+  - Pictures, PDFs, video and sound show in the page by the platform's own decoders and player: a still picture with the part on screen decoded again at full detail when zoomed (not for a photo stored turned by EXIF), a GIF or WebP playing (Android 9 and later), a PDF's pages by PdfRenderer (drawn at 1.5 times the width, so the finest print blurs past that zoom), video and sound by VideoView with the system's MediaController.
+  - Over 1 MiB they come whole through the raw route, up to 32 MiB; a larger one, and office documents and archives, which Android has no previewer for, show their name and size with Open (another app, or the share sheet when none takes it).
 
 Said wrong by the second reader:
 
@@ -93,7 +95,11 @@ Missed by the first reader:
   - A terminal is kept by its screen's ViewModel: a rotation leaves it attached, and one left for another screen keeps what it drew. Its stream stops 3 seconds after its screen goes or the app leaves the front; on return it attaches again, and the replay of the recent output takes the place of what was drawn (scrollback older than the host's replay is lost then).
   - A program's query answered during that replay is answered again, as on the web and the iPhone.
   - Never run on a device or an emulator: it compiles and its unit tests pass, but the keyboard (composing input above all), selection, the watcher's forced size and its drag, the status bar's icons over a dark terminal in a light app are unchecked.
-- File viewer accessibility: Android's read-only code view is read line by line ('Line N: …') and its editor is the system's text field. Unlike the iPhone's, the editor has no colouring and no Find, and Find works only while reading; the viewer colours the languages `thread/Highlight.kt` knows, up to 200,000 characters. (Diff lines read 'Added, line N: …' when wrapped or side by side; unwrapped, where a hunk is one text scrolling sideways, TalkBack reads it whole.)
+- The file screen, what Android's differs in:
+  - Find has Match Case and Match Whole Word (`FileText.finds`), not the rest of the iPhone system find bar's options.
+  - Edit opens the editor at the viewer's first line, its cursor on the search's line when that is on screen; Cancel brings the viewer to where the editor was. The search's mark is not drawn while editing, as on the iPhone.
+  - Keys: Ctrl-S saves, Ctrl-F, Ctrl-G and Ctrl-Shift-G find, Ctrl-Shift-F searches from the top folder, and the Commit sheet's message takes Ctrl-Return (Commit) and Ctrl-Shift-Return (Commit & Push).
+- File viewer accessibility: Android's read-only code view is read line by line ('Line N: …') and its editor is the system's text field, coloured, with the cursor's line marked and Find with Replace and Replace All over it. Both colour the languages `thread/Highlight.kt` knows, up to 200,000 characters, as the diff does; the editor's colours catch up a moment after typing stops. (Diff lines read 'Added, line N: …' when wrapped or side by side; unwrapped, where a hunk is one text scrolling sideways, TalkBack reads it whole.)
 
 ## Host settings and admin
 

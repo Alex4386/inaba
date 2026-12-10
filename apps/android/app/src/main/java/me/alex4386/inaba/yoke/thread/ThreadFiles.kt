@@ -48,7 +48,6 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     var caseSensitive by mutableStateOf(false)
     var wholeWord by mutableStateOf(false)
     var regex by mutableStateOf(false)
-    val filtered get() = caseSensitive || wholeWord || regex
 
     /**
      * What a search found, each half as its call answers: names come at once, lines can take seconds. Kept, so coming

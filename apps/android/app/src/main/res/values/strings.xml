@@ -1180,4 +1180,9 @@
     <string name="device_name">Inaba Yoke on %1$s, %2$s</string>
     <string name="get_notifications_here">Get Notifications on This Device</string>
     <string name="push_sealed_detail">Sealed on the server so only this device can read them; the relay and Google carry them unread.</string>
+    <string name="find_options">Find Options</string>
+    <string name="replace">Replace</string>
+    <string name="replace_all">Replace All</string>
+    <string name="replace_with">Replace with</string>
+    <string name="page_of">Page %1$d of %2$d</string>
 </resources>

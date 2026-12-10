@@ -90,4 +90,38 @@ object FileText {
 
     /** The files opened lately without a path deleted or renamed, and what was under it. */
     fun forgotten(recents: List<String>, path: String): List<String> = recents.filterNot { it == path || it.startsWith("$path/") }
+
+    /**
+     * Where Find finds a query in a file, apart and in order, with the options the iPhone's find bar offers (UIFindInteraction
+     * over Runestone in FilePreviews.swift, the system's own, so no Swift here to mirror): by default case and accents are
+     * ignored as Find in Conversation ignores them (ThreadText.matches); Match Case compares the letters as they are; Match
+     * Whole Word keeps only what no letter, digit or _ touches on either side.
+     */
+    fun finds(text: String, query: String, matchCase: Boolean = false, wholeWord: Boolean = false): List<IntRange> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val all = if (!matchCase) ThreadText.matches(q, text) else buildList {
+            var from = 0
+            while (true) {
+                val i = text.indexOf(q, from)
+                if (i < 0) break
+                add(i until i + q.length)
+                from = i + q.length
+            }
+        }
+        if (!wholeWord) return all
+        fun word(i: Int) = i in text.indices && (text[i].isLetterOrDigit() || text[i] == '_')
+        return all.filter { !word(it.first - 1) && !word(it.last + 1) }
+    }
+
+    /** A text with each of the ranges found in it (apart and in order, as finds gives them) replaced by the same text. */
+    fun replaced(text: String, found: List<IntRange>, with: String): String = buildString {
+        var at = 0
+        for (r in found) {
+            append(text, at, r.first)
+            append(with)
+            at = r.last + 1
+        }
+        append(text, at, text.length)
+    }
 }

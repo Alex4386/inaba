@@ -278,13 +278,14 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
         )
     }
     // A keyboard's Find in Conversation, Next and Previous Match, Ctrl where the iPhone has Command (YokeCommands); the
-    // open thread's only, as on iOS, and not in a terminal, whose Ctrl-F and Ctrl-G are its program's.
+    // open thread's only, as on iOS, and not in a terminal, whose Ctrl-F and Ctrl-G are its program's, nor under a panel,
+    // as Files has its own.
     val keys = remember { FocusRequester() }
     if (parent == null) LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
     Box(
         if (parent != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             when {
-                inTerminal -> return@onPreviewKeyEvent false
+                inTerminal || changes != null || git || files || browser || vm.shownShell != null -> return@onPreviewKeyEvent false
                 e.isShortcut(Key.F) -> finding = true
                 finding && e.isShortcut(Key.G) -> vm.findStep(1)
                 finding && e.isShortcut(Key.G, shift = true) -> vm.findStep(-1)

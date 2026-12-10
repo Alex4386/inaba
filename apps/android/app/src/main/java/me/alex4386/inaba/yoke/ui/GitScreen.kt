@@ -71,6 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -275,14 +277,21 @@ private fun GitSheet(title: String, repo: GitRepo, onDismiss: () -> Unit, conten
 internal fun CommitSheet(repo: GitRepo, onDismiss: () -> Unit) {
     var message by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val ready = message.isNotBlank() && repo.busy == null
     GitSheet(stringResource(R.string.commit), repo, onDismiss) {
         OutlinedTextField(
-            message, { message = it }, Modifier.fillMaxWidth().padding(top = 16.dp).focusRequester(focus),
+            message, { message = it },
+            // Ctrl-Return commits and Ctrl-Shift-Return commits and pushes, where the iPhone has Command.
+            Modifier.fillMaxWidth().padding(top = 16.dp).focusRequester(focus).onPreviewKeyEvent { e ->
+                val push = e.isShortcut(Key.Enter, shift = true) || e.isShortcut(Key.NumPadEnter, shift = true)
+                if (!push && !e.isShortcut(Key.Enter) && !e.isShortcut(Key.NumPadEnter)) return@onPreviewKeyEvent false
+                if (ready) repo.commit(message, push = push, done = onDismiss)
+                true
+            },
             label = { Text(stringResource(R.string.commit_message)) }, minLines = 3, maxLines = 10,
         )
         LaunchedEffect(Unit) { focus.requestFocus() }
         repo.status?.let { Footer(stringResource(R.string.commits_all_files, it.filesCount)) }
-        val ready = message.isNotBlank() && repo.busy == null
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalButton(onClick = { repo.commit(message, push = true, done = onDismiss) }, enabled = ready) {
                 if (repo.busy == GitRepo.Action.CommitPush) Spinner() else Text(stringResource(R.string.commit_and_push))

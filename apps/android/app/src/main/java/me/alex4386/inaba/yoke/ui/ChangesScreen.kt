@@ -722,14 +722,15 @@ private class Coloured(val old: Map<Int, AnnotatedString>, val new: Map<Int, Ann
 /**
  * A file's lines coloured by its language (DiffBody.colour). Each side is coloured as one text, so a line keeps the
  * comment or string a line above it on that side opened; null when neither side could be coloured.
- * shortcut: a side longer than Highlight.LIMIT, or in a language Highlight does not read, shows plain.
+ * shortcut: a side longer than 200,000 characters, or in a language Highlight does not read, shows plain.
  */
 private fun colour(file: DiffFile, dark: Boolean): Coloured? {
     val language = file.path.substringAfterLast('/').substringAfterLast('.', "")
     if (language.isEmpty()) return null
     val lines = file.hunks.flatMap { it.lines }.filter { it.kind != DiffLine.Kind.Note }
     fun side(numbered: List<Pair<Int, String>>): Map<Int, AnnotatedString> {
-        val all = coloured(numbered.joinToString("\n") { it.second }, language, dark)
+        // As far as the iPhone colours a side (Highlighting.swift), as this runs off the main thread.
+        val all = coloured(numbered.joinToString("\n") { it.second }, language, dark, limit = 200_000)
         if (all.spanStyles.isEmpty()) return emptyMap()
         var at = 0
         return buildMap {

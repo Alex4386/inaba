@@ -1,6 +1,24 @@
 package me.alex4386.inaba.yoke.ui
 
 import android.content.ClipData
+import android.graphics.drawable.Drawable
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
@@ -100,7 +118,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -154,7 +171,6 @@ import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.FileText
 import me.alex4386.inaba.yoke.thread.Highlight
 import me.alex4386.inaba.yoke.thread.ThreadFiles
-import me.alex4386.inaba.yoke.thread.ThreadText
 import java.io.File
 
 // A thread's folder: browse, search, view and edit files. More › Files, over the conversation as the changes are.
@@ -179,8 +195,8 @@ private fun iconOf(name: String): ImageVector = mimeOf(name).let {
     }
 }
 
-/** The largest picture fetched to be shown here; a larger one is for another app, as what is no picture is. */
-private const val SHOWN_IMAGE_MAX = 32L shl 20
+/** The largest picture, PDF, video or sound fetched to be shown here; a larger one is for another app, as the rest is. */
+private const val SHOWN_MAX = 32L shl 20
 
 /** Where a file of the folder is kept here while another app is lent it. */
 private fun lent(context: Context, path: String) = File(context.cacheDir, "shared/${path.substringAfterLast('/')}")
@@ -270,7 +286,15 @@ private fun FolderScreen(files: ThreadFiles, path: String, readOnly: Boolean, on
         files.query = ""
     }
     BackHandler(searching, closeSearch)
+    // A keyboard's Search in Files, Ctrl-Shift-F where the iPhone has Command-Shift-F (FilesView); the top folder's, where search is.
+    val keys = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
     Scaffold(
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            if (!root || !e.isShortcut(Key.F, shift = true)) return@onPreviewKeyEvent false
+            files.searching = true
+            true
+        }.focusRequester(keys).focusTarget(),
         topBar = {
             if (searching) Column {
                 TopAppBar(
@@ -402,22 +426,34 @@ private fun FolderScreen(files: ThreadFiles, path: String, readOnly: Boolean, on
  */
 @Composable
 private fun SearchOptions(files: ThreadFiles) {
+    val options = listOf(
+        stringResource(R.string.match_case) to files.caseSensitive,
+        stringResource(R.string.match_whole_word) to files.wholeWord,
+        stringResource(R.string.use_regex) to files.regex,
+    )
+    Options(stringResource(R.string.search_options), options) { i ->
+        when (i) {
+            0 -> files.caseSensitive = !files.caseSensitive
+            1 -> files.wholeWord = !files.wholeWord
+            else -> files.regex = !files.regex
+        }
+    }
+}
+
+/** A menu of options each on or off, behind a filter's symbol tinted and dotted while any is on; onToggle gets which. */
+@Composable
+private fun Options(label: String, options: List<Pair<String, Boolean>>, onToggle: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val on = listOfNotNull(
-        stringResource(R.string.match_case).takeIf { files.caseSensitive },
-        stringResource(R.string.match_whole_word).takeIf { files.wholeWord },
-        stringResource(R.string.use_regex).takeIf { files.regex },
-    ).joinToString(", ")
+    val any = options.any { it.second }
+    val on = options.filter { it.second }.joinToString(", ") { it.first }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { if (on.isNotEmpty()) stateDescription = on }) {
-            BadgedBox(badge = { if (files.filtered) Badge() }) {
-                Icon(Icons.Outlined.FilterList, stringResource(R.string.search_options), tint = if (files.filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            BadgedBox(badge = { if (any) Badge() }) {
+                Icon(Icons.Outlined.FilterList, label, tint = if (any) MaterialTheme.colorScheme.primary else LocalContentColor.current)
             }
         }
         DropdownMenu(open, { open = false }) {
-            Checked(stringResource(R.string.match_case), files.caseSensitive) { files.caseSensitive = !files.caseSensitive }
-            Checked(stringResource(R.string.match_whole_word), files.wholeWord) { files.wholeWord = !files.wholeWord }
-            Checked(stringResource(R.string.use_regex), files.regex) { files.regex = !files.regex }
+            options.forEachIndexed { i, (name, checked) -> Checked(name, checked) { onToggle(i) } }
         }
     }
 }
@@ -610,6 +646,19 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     var findIndex by remember { mutableIntStateOf(0) }
     var findTotal by remember { mutableIntStateOf(0) }
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
+    // A picture that moves, and what else shows in the page with all of it here (FilePreviews.kt).
+    var moving by remember { mutableStateOf<Drawable?>(null) }
+    var media by remember { mutableStateOf<Media?>(null) }
+    // Find's options, and what Replace puts in while editing (the system's find bar on the iPhone).
+    var matchCase by remember { mutableStateOf(false) }
+    var wholeWord by remember { mutableStateOf(false) }
+    var replacement by remember { mutableStateOf("") }
+    // The viewer's place, kept while editing so Cancel comes back to where the editor was; the line the editor starts
+    // at, and the one its cursor starts on: one view reads and edits on the iPhone, so Edit keeps the place there.
+    val list = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    var centred by rememberSaveable { mutableStateOf(false) }
+    var editAt by rememberSaveable { mutableStateOf(0 to 0) }
+    var editTop by rememberSaveable { mutableIntStateOf(0) }
     // Whether all of what is not text is here yet (in `shared`), and whether it is on its way.
     var whole by remember { mutableStateOf(false) }
     var fetching by remember { mutableStateOf(false) }
@@ -627,19 +676,26 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         val mime = f.mimeType
         val isText = mime.startsWith("text/") || listOf("json", "xml", "javascript", "yaml", "toml").any { it in mime }
         var picture: ImageBitmap? = null
+        var moves: Drawable? = null
         var here = false
+        val kind = if (isText) null else mediaOf(mime, mimeOf(name))
         if (!isText) {
-            // ReadFile stops at 1 MiB, where a picture would show broken: the rest of one comes by the raw route. Anything
-            // else that large, a video or an archive of gigabytes, is not fetched to be looked at: Open and Share ask for it.
-            val shows = mime.startsWith("image/") && f.size <= SHOWN_IMAGE_MAX
+            // ReadFile stops at 1 MiB, where a picture or a PDF would show broken: the rest of one comes by the raw route.
+            // Anything larger, a long video or an archive of gigabytes, is not fetched to be looked at: Open and Share ask for it.
+            val shows = kind != null && f.size <= SHOWN_MAX
             if (!f.truncated) withContext(Dispatchers.IO) {
                 shared.parentFile?.mkdirs()
                 shared.writeBytes(f.data.toByteArray())
             } else if (shows) files.download(path, shared)
             here = !f.truncated || shows
-            if (shows) picture = withContext(Dispatchers.Default) { decodeImage(shared.readBytes(), 2048)?.asImageBitmap() }
+            if (shows && kind == Media.Picture) {
+                moves = withContext(Dispatchers.IO) { animated(shared, mimeOf(name, mime)) }
+                if (moves == null) picture = withContext(Dispatchers.Default) { decodeImage(shared.readBytes(), 2048)?.asImageBitmap() }
+            }
         }
         image = picture
+        moving = moves
+        media = if (here && kind != null && kind != Media.Picture && f.size <= SHOWN_MAX) kind else null
         whole = here
         file = f
         error = ""
@@ -699,6 +755,33 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         }
     }
 
+    // Editing begins where the viewer is: at its first line, the cursor on the search's line when it is in view (FileView).
+    fun edit() {
+        val first = list.firstVisibleItemIndex
+        val mark = page.line?.minus(1)
+        val cursor = mark?.takeIf { m -> code && list.layoutInfo.visibleItemsInfo.any { it.index == m } } ?: first
+        editAt = (if (code) first else 0) to (if (code) cursor else 0)
+        editTop = editAt.first
+        draft = text
+    }
+    // Back from editing, the viewer is where the editor was.
+    val editing = draft != null
+    LaunchedEffect(editing) { if (!editing && editTop > 0) list.requestScrollToItem(editTop) }
+
+    // Find while editing: where the draft has what is looked for, to step through and replace.
+    val editHits by produceState(emptyList<IntRange>(), draft, find, matchCase, wholeWord, finding) {
+        val d = draft
+        value = if (!finding || d == null || find.isBlank()) emptyList() else withContext(Dispatchers.Default) { FileText.finds(d, find, matchCase, wholeWord) }
+    }
+    LaunchedEffect(editHits, editing) { if (editing) findTotal = editHits.size }
+    // Found again at the moment, so a Replace never goes by matches a replace before it moved.
+    fun replace(all: Boolean) {
+        val d = draft ?: return
+        val hits = FileText.finds(d, find, matchCase, wholeWord)
+        if (all) draft = FileText.replaced(d, hits, replacement)
+        else hits.getOrNull(findIndex.coerceAtMost(hits.size - 1))?.let { draft = d.replaceRange(it, replacement) }
+    }
+
     val cancel = { if (dirty) discarding = true else draft = null }
     val closeFind = {
         finding = false
@@ -707,10 +790,44 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     // While editing, Back is the way out of the edit; it asks before losing what was typed.
     BackHandler(draft != null, cancel)
     BackHandler(finding, closeFind)
+    val step = { by: Int -> if (findTotal > 0) findIndex = (findIndex + by + findTotal) % findTotal }
+    // A keyboard's Save, Find and Find Next / Previous, Ctrl where the iPhone has Command (FileView, CodeTextView).
+    val keys = remember { FocusRequester() }
+    // Back to the screen once Find and the editor are gone, so the keys still reach here.
+    LaunchedEffect(finding, editing) { if (!finding && !editing) runCatching { keys.requestFocus() } }
     Scaffold(
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            when {
+                e.isShortcut(Key.S) -> if (draft != null && !readOnly) save()
+                e.isShortcut(Key.F) && code -> finding = true
+                finding && e.isShortcut(Key.G) -> step(1)
+                finding && e.isShortcut(Key.G, shift = true) -> step(-1)
+                else -> return@onPreviewKeyEvent false
+            }
+            true
+        }.focusRequester(keys).focusTarget(),
         topBar = {
-            if (finding) {
-                FindBar(find, { find = it; findIndex = 0 }, stringResource(R.string.find), findIndex, findTotal, { by -> if (findTotal > 0) findIndex = (findIndex + by + findTotal) % findTotal }, closeFind)
+            if (finding) Column {
+                FindBar(find, { find = it; findIndex = 0 }, stringResource(R.string.find), findIndex, findTotal, step, closeFind) {
+                    // While editing, Save stays beside Find, as the iPhone's toolbar stays over its find bar.
+                    if (draft != null) {
+                        if (saving) CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                        else TextButton(onClick = ::save, enabled = dirty) { Text(stringResource(R.string.save)) }
+                    }
+                    Options(
+                        stringResource(R.string.find_options),
+                        listOf(stringResource(R.string.match_case) to matchCase, stringResource(R.string.match_whole_word) to wholeWord),
+                    ) { i -> if (i == 0) matchCase = !matchCase else wholeWord = !wholeWord; findIndex = 0 }
+                }
+                // Replace, on the text being edited only.
+                if (draft != null) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        replacement, { replacement = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text(stringResource(R.string.replace_with)) },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                    )
+                    TextButton(onClick = { replace(all = false) }, enabled = editHits.isNotEmpty()) { Text(stringResource(R.string.replace)) }
+                    TextButton(onClick = { replace(all = true) }, enabled = editHits.isNotEmpty()) { Text(stringResource(R.string.replace_all)) }
+                }
             } else TopAppBar(
                 title = { Text(name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
                 navigationIcon = {
@@ -721,7 +838,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                     // Not what is cut at 1 MiB: saving it would cut the file.
                     if (text != null && !readOnly && file?.truncated == false) {
                         when {
-                            draft == null -> TextButton(onClick = { draft = text }) { Text(stringResource(R.string.edit)) }
+                            draft == null -> TextButton(onClick = ::edit) { Text(stringResource(R.string.edit)) }
                             saving -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
                             else -> TextButton(onClick = ::save, enabled = dirty) { Text(stringResource(R.string.save)) }
                         }
@@ -730,10 +847,9 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                     Box {
                         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(open, { open = false }) {
-                            if (code && draft == null) {
-                                Item(stringResource(R.string.find), Icons.Outlined.Search) { open = false; finding = true }
-                                Checked(stringResource(R.string.wrap_lines), files.wrap) { open = false; files.wrap = !files.wrap }
-                            }
+                            if (code) Item(stringResource(R.string.find), Icons.Outlined.Search) { open = false; finding = true }
+                            // The editor's lines are never wrapped.
+                            if (code && draft == null) Checked(stringResource(R.string.wrap_lines), files.wrap) { open = false; files.wrap = !files.wrap }
                             Item(stringResource(R.string.copy_path), Icons.Outlined.ContentCopy) { open = false; copy(path) }
                             if (file != null) Item(stringResource(R.string.share), Icons.Outlined.Share) { open = false; share() }
                             if (!readOnly) {
@@ -767,20 +883,33 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val editing = draft
                 val picture = image
+                val moves = moving
                 when {
                     error.isNotEmpty() -> Unavailable(Icons.Outlined.WarningAmber, stringResource(R.string.cant_open_file), error) {
                         Button(onClick = { coroutines.launch { load() } }) { Text(stringResource(R.string.try_again)) }
                     }
                     f == null -> LoadingIndicator()
-                    shown != null && editing != null -> CodeEditor(editing) { draft = it }
-                    shown != null && code -> CodeView(shown, path, page.line, files.wrap, if (finding) find else "", findIndex) { findTotal = it }
+                    shown != null && editing != null -> CodeEditor(
+                        editing, { draft = it }, path, editAt, { editTop = it },
+                        if (finding) editHits else emptyList(), findIndex.coerceAtMost(editHits.size - 1),
+                    )
+                    shown != null && code -> CodeView(
+                        shown, path, page.line, page.line.takeUnless { centred }, { centred = true }, list, files.wrap,
+                        if (finding) find else "", matchCase, wholeWord, findIndex,
+                    ) { findTotal = it }
                     shown != null && preview == FileText.Preview.Markdown -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         // A link to another file of the folder opens it here; any other goes to the browser.
                         SelectionContainer { Markdown(shown, onLink = { link -> FileText.resolve(link, path)?.let { files.open(it); true } ?: false }) }
                     }
                     shown != null -> TablePreview(remember(shown) { FileText.table(shown, if (preview == FileText.Preview.Tsv) '\t' else ',') })
-                    picture != null -> ZoomableImage(picture, name, Modifier.fillMaxSize().clipToBounds())
-                    // Android has no Quick Look: what is neither text nor a picture goes to an app that reads it, or to the share sheet when none does.
+                    moves != null -> AnimatedPicture(moves, name)
+                    picture != null -> SharpImage(picture, shared, name)
+                    media == Media.Pdf -> PdfPreview(shared)
+                    media == Media.Video || media == Media.Audio -> MediaPreview(shared, audio = media == Media.Audio) {
+                        Unavailable(iconOf(name), name, Formatter.formatShortFileSize(context, f.size))
+                    }
+                    // What the platform has no previewer for (office documents, archives), or what is too large to fetch,
+                    // goes to an app that reads it, or to the share sheet when none does.
                     else -> Unavailable(iconOf(name), name, Formatter.formatShortFileSize(context, f.size)) {
                         Button(enabled = !fetching, onClick = {
                             val mime = mimeOf(name, f.mimeType)
@@ -890,7 +1019,10 @@ private fun colouredLines(code: String, lines: List<AnnotatedString>, language: 
  * is cut; Wrap Lines shows it whole. A file with longer lines than that is not one to read on a phone.
  */
 @Composable
-private fun CodeView(text: String, path: String, mark: Int?, wrap: Boolean, find: String, findIndex: Int, onFound: (Int) -> Unit) {
+private fun CodeView(
+    text: String, path: String, mark: Int?, centre: Int?, onCentred: () -> Unit, list: LazyListState, wrap: Boolean,
+    find: String, matchCase: Boolean, wholeWord: Boolean, findIndex: Int, onFound: (Int) -> Unit,
+) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val shown = remember(text) { text.replace("\r\n", "\n").replace("\t", "    ") }
     val plain = remember(shown) { shown.split('\n').map(::AnnotatedString) }
@@ -899,15 +1031,14 @@ private fun CodeView(text: String, path: String, mark: Int?, wrap: Boolean, find
         withContext(Dispatchers.Default) { colouredLines(shown, plain, path.substringAfterLast('/').substringAfterLast('.', ""), dark) }?.let { value = it }
     }
     // Each match as its line and its place in it, in reading order.
-    val hits by produceState(emptyList<Pair<Int, IntRange>>(), plain, find) {
+    val hits by produceState(emptyList<Pair<Int, IntRange>>(), plain, find, matchCase, wholeWord) {
         value = if (find.isBlank()) emptyList() else withContext(Dispatchers.Default) {
-            plain.flatMapIndexed { i, line -> ThreadText.matches(find.trim(), line.text).map { i to it } }
+            plain.flatMapIndexed { i, line -> FileText.finds(line.text, find, matchCase, wholeWord).map { i to it } }
         }
     }
     LaunchedEffect(hits) { onFound(hits.size) }
     val byLine = remember(hits) { hits.withIndex().groupBy { it.value.first } }
 
-    val list = rememberLazyListState()
     val sideways = rememberScrollState()
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -921,10 +1052,12 @@ private fun CodeView(text: String, path: String, mark: Int?, wrap: Boolean, find
         val height = constraints.maxHeight
         // The number's column and its padding, the widest line, and a little room after it.
         val width = with(density) { ((digits + 4 + widest).toLong() * cell).coerceIn(viewport.toLong(), 60_000L).toInt().toDp() }
-        if (mark != null && mark in 1..lines.size) LaunchedEffect(mark) {
+        // Once: coming back from editing keeps the place the editor had.
+        if (centre != null && centre in 1..lines.size) LaunchedEffect(centre) {
             // After the first layout, so there are lines to scroll to.
             snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > 0 }
-            list.scrollToItem(mark - 1, -height / 3)
+            list.scrollToItem(centre - 1, -height / 3)
+            onCentred()
         }
         LaunchedEffect(findIndex, hits) {
             val (line, range) = hits.getOrNull(findIndex) ?: return@LaunchedEffect
@@ -968,23 +1101,99 @@ private fun CodeView(text: String, path: String, mark: Int?, wrap: Boolean, find
 }
 
 /**
- * A text file being changed: the same letters and line numbers as it is read in, lines never wrapped, nothing
- * corrected or capitalised for the person.
- * shortcut: the system's text field, which lays the whole text out again on each key and has no colouring; slow on a
- * file near the 1 MiB that is read. Take a code editor view if people edit large files here.
+ * A text file being changed: the same letters, line numbers and colours as it is read in, lines never wrapped, nothing
+ * corrected or capitalised for the person; the line the cursor is on marked across the text and its number, and what
+ * Find finds marked, the one stepped to selected (CodeView in FilePreviews.swift, Runestone, while editable). It opens
+ * at the line `at` gives first, its cursor on the line it gives second, and tells onTop the line at its top.
+ * shortcut: the system's text field, which lays the whole text out again on each key, slow on a file near the 1 MiB
+ * that is read; the colours are worked out again a moment after typing stops, so they lag behind what was just typed.
+ * Take a code editor view if people edit large files here.
  */
 @Composable
-private fun CodeEditor(draft: String, onChange: (String) -> Unit) {
+private fun CodeEditor(
+    draft: String, onChange: (String) -> Unit, path: String, at: Pair<Int, Int>, onTop: (Int) -> Unit, hits: List<IntRange>, current: Int,
+) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    fun lineStart(n: Int): Int {
+        var i = 0
+        repeat(n) { i = draft.indexOf('\n', i) + 1; if (i == 0) return draft.length }
+        return i
+    }
+    var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(lineStart(at.second)))) }
+    // Text changed from outside (Replace) is taken in, the cursor kept where it can be; counted, so the match then
+    // stepped to is selected, where one moved by typing is not, which would pull the cursor away.
+    var outside by remember { mutableIntStateOf(0) }
+    if (field.text != draft) {
+        field = TextFieldValue(draft, TextRange(minOf(field.selection.min, draft.length)))
+        outside++
+    }
+    val spans by produceState<List<Highlight.Span>?>(null, draft, dark) {
+        // Once typing rests, as each key would colour the whole text again.
+        if (value != null) delay(150)
+        value = withContext(Dispatchers.Default) { Highlight.spans(draft, path.substringAfterLast('/').substringAfterLast('.', ""), limit = 200_000) }
+    }
+    val transformation = remember(spans, hits, current, dark) {
+        VisualTransformation { t ->
+            val n = t.length
+            TransformedText(
+                buildAnnotatedString {
+                    append(t)
+                    // Coloured for the text a moment ago: what lies past its end now is left out.
+                    spans?.forEach { if (it.start < n) addStyle(SpanStyle(color = codeColor(it.kind, dark)), it.start, minOf(it.end, n)) }
+                    hits.forEachIndexed { i, h ->
+                        if (h.last < n) addStyle(SpanStyle(background = if (i == current) Orange.copy(alpha = 0.6f) else Color.Yellow.copy(alpha = 0.45f)), h.first, h.last + 1)
+                    }
+                },
+                OffsetMapping.Identity,
+            )
+        }
+    }
     val count = remember(draft) { draft.count { it == '\n' } + 1 }
     val numbers = remember(count) { (1..count).joinToString("\n") }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Text(numbers, style = CodeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.padding(horizontal = 8.dp).clearAndSetSemantics {})
-            BasicTextField(
-                draft, onChange, textStyle = CodeStyle.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(end = 16.dp),
-            )
+    val vertical = rememberScrollState()
+    val sideways = rememberScrollState()
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val focus = remember { FocusRequester() }
+    val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val height = constraints.maxHeight
+        val width = constraints.maxWidth
+        LaunchedEffect(Unit) {
+            val l = snapshotFlow { layout }.filterNotNull().first()
+            vertical.scrollTo(l.getLineTop(at.first.coerceIn(0, l.lineCount - 1)).toInt())
+            runCatching { focus.requestFocus() }
+            snapshotFlow { layout?.getLineForVerticalPosition(vertical.value.toFloat()) }.collect { it?.let(onTop) }
+        }
+        // The match stepped to is selected and brought into view.
+        val hit = hits.getOrNull(current)
+        LaunchedEffect(current, hits.isEmpty(), outside) {
+            val h = hit ?: return@LaunchedEffect
+            field = field.copy(selection = TextRange(h.first, h.last + 1))
+            val l = layout ?: return@LaunchedEffect
+            val line = l.getLineForOffset(h.first.coerceAtMost(l.layoutInput.text.length))
+            val (top, bottom) = l.getLineTop(line) to l.getLineBottom(line)
+            if (top < vertical.value || bottom > vertical.value + height) vertical.animateScrollTo(maxOf(0, (top - height / 3).toInt()))
+            val x = l.getHorizontalPosition(h.first.coerceAtMost(l.layoutInput.text.length), true)
+            if (x < sideways.value || x > sideways.value + width * 2 / 3) sideways.animateScrollTo(maxOf(0, (x - width / 2).toInt()))
+        }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                Modifier.fillMaxSize().verticalScroll(vertical).drawBehind {
+                    // The cursor's line, behind its number and its text (Runestone's line selection).
+                    val l = layout ?: return@drawBehind
+                    val line = l.getLineForOffset(field.selection.start.coerceAtMost(l.layoutInput.text.length))
+                    drawRect(lineColor, Offset(0f, l.getLineTop(line)), Size(size.width, l.getLineBottom(line) - l.getLineTop(line)))
+                },
+            ) {
+                Text(numbers, style = CodeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.padding(horizontal = 8.dp).clearAndSetSemantics {})
+                BasicTextField(
+                    field, { v -> field = v; if (v.text != draft) onChange(v.text) },
+                    textStyle = CodeStyle.copy(color = MaterialTheme.colorScheme.onSurface), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                    visualTransformation = transformation, onTextLayout = { layout = it },
+                    modifier = Modifier.weight(1f).horizontalScroll(sideways).padding(end = 16.dp).focusRequester(focus),
+                )
+            }
         }
     }
 }

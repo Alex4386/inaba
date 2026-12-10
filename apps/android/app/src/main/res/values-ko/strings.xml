@@ -1165,4 +1165,9 @@
     <string name="device_name">Inaba Yoke (%1$s, %2$s)</string>
     <string name="get_notifications_here">이 기기에서 알림 받기</string>
     <string name="push_sealed_detail">서버에서 이 기기만 읽을 수 있게 암호화되어, 릴레이와 Google은 내용을 보지 못한 채 전달합니다.</string>
+    <string name="find_options">찾기 옵션</string>
+    <string name="replace">바꾸기</string>
+    <string name="replace_all">모두 바꾸기</string>
+    <string name="replace_with">바꿀 내용</string>
+    <string name="page_of">%2$d페이지 중 %1$d페이지</string>
 </resources>

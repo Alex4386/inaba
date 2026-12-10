@@ -44,4 +44,21 @@ class FileTextTest {
         assertEquals(listOf("b"), FileText.forgotten(listOf("a", "a/x", "b"), "a"))
         assertEquals(listOf("ab"), FileText.forgotten(listOf("ab"), "a"))
     }
+
+    @Test
+    fun findHonoursCaseAndWholeWords() {
+        val text = "Café cafe CAFE cafeteria _cafe"
+        assertEquals(listOf(0..3, 5..8, 10..13, 15..18, 26..29), FileText.finds(text, "cafe"))
+        assertEquals(listOf(5..8, 15..18, 26..29), FileText.finds(text, "cafe", matchCase = true))
+        assertEquals(listOf(0..3, 5..8, 10..13), FileText.finds(text, "cafe", wholeWord = true))
+        assertEquals(listOf(5..8), FileText.finds(text, "cafe", matchCase = true, wholeWord = true))
+        assertEquals(emptyList<IntRange>(), FileText.finds(text, "  "))
+    }
+
+    @Test
+    fun replaceAllKeepsWhatIsBetween() {
+        val text = "a.b.c"
+        assertEquals("a::b::c", FileText.replaced(text, FileText.finds(text, "."), "::"))
+        assertEquals(text, FileText.replaced(text, emptyList(), "x"))
+    }
 }

@@ -381,6 +381,23 @@ object Highlight {
         "FROM RUN CMD LABEL MAINTAINER EXPOSE ENV ADD COPY ENTRYPOINT VOLUME USER WORKDIR ARG ONBUILD STOPSIGNAL HEALTHCHECK SHELL AS",
         "", line = listOf("#"), block = emptyList(), types = false, sigils = "$",
     )
+    private val elixir = Words(
+        "after alias and case catch cond def defdelegate defexception defguard defimpl defmacro defmodule defp defprotocol defstruct do " +
+            "else end fn for if import in not or quote raise receive require rescue try unless unquote use when with",
+        "true false nil", line = listOf("#"), block = emptyList(), long = listOf("\"\"\""), sigils = "@:",
+    )
+    // Not ': it ends names (x') far more often than it quotes a character.
+    private val haskell = Words(
+        "case class data default deriving do else foreign forall if import in infix infixl infixr instance let module newtype of " +
+            "qualified then type where",
+        "True False Nothing", line = listOf("--"), block = listOf("{-" to "-}"), quotes = "\"",
+    )
+    private val zig = Words(
+        "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum " +
+            "errdefer error export extern fn for if inline linksection noalias noinline nosuspend opaque or orelse packed pub resume " +
+            "return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while",
+        "true false null undefined", block = emptyList(), sigils = "@",
+    )
     private val make = Words("ifeq ifneq ifdef ifndef else endif include define endef export", "", line = listOf("#"), block = emptyList(), types = false, sigils = "$")
 
     /** By the names a fence gives a language, as highlight.js's aliases. */
@@ -409,6 +426,9 @@ object Highlight {
         add(scala, "scala")
         add(perl, "perl", "pl", "pm")
         add(r, "r")
+        add(elixir, "elixir", "ex", "exs")
+        add(haskell, "haskell", "hs")
+        add(zig, "zig")
         add(powershell, "powershell", "ps", "ps1", "pwsh")
         add(proto, "protobuf", "proto")
         add(docker, "dockerfile", "docker")

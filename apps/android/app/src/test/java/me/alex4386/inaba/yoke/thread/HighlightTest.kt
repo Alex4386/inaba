@@ -57,4 +57,10 @@ class HighlightTest {
         val spans = Highlight.spans(code, "kotlin")!!
         assertTrue(spans.zipWithNext().all { (a, b) -> a.end <= b.start })
     }
+
+    @Test fun elixirHaskellAndZig() {
+        assertEquals(Highlight.Kind.Keyword, read("defmodule A do\nend", "ex").first().second)
+        assertEquals("-- c" to Highlight.Kind.Comment, read("f x' = x -- c", "hs").last())
+        assertEquals("@import" to Highlight.Kind.Literal, read("const s = @import(\"std\");", "zig")[1])
+    }
 }

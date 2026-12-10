@@ -20,7 +20,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,14 +75,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -377,35 +380,51 @@ internal fun ImageViewer(a: Host.Attachment, onDismiss: () -> Unit) {
 /** An image fitted to its place: pinched or double-tapped to zoom, and dragged about no further than its edge. */
 @Composable
 internal fun ZoomableImage(image: ImageBitmap, name: String, modifier: Modifier = Modifier) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    Image(
-        image, name, contentScale = ContentScale.Fit,
-        modifier = modifier
-            .onSizeChanged { size = it }
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = {
-                    scale = if (scale > 1f) 1f else 2.5f
-                    offset = Offset.Zero
-                })
-            }
-            .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 8f)
-                    // Dragged no further than its edge.
-                    val (x, y) = size.width * (scale - 1) / 2 to size.height * (scale - 1) / 2
-                    offset = Offset((offset.x + pan.x).coerceIn(-x, x), (offset.y + pan.y).coerceIn(-y, y))
-                }
-            }
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offset.x
-                translationY = offset.y
-            },
-    )
+    Image(image, name, contentScale = ContentScale.Fit, modifier = modifier.zoomable(remember { Zoom() }))
 }
+
+/** How far something shown is zoomed and moved, for zoomable. */
+internal class Zoom {
+    var scale by mutableFloatStateOf(1f)
+    var offset by mutableStateOf(Offset.Zero)
+}
+
+/**
+ * Pinched or double-tapped to zoom, up to 8 times, and dragged about no further than its edge while zoomed. One finger
+ * at the size it fits is left to what is under it, so a list zoomed this way still scrolls; zoomed, a drag up or down
+ * past the edge goes to onOverflowY (as a distance in the unzoomed content), for a list to scroll by.
+ */
+internal fun Modifier.zoomable(zoom: Zoom, onOverflowY: ((Float) -> Unit)? = null): Modifier = this
+    .pointerInput(zoom) {
+        detectTapGestures(onDoubleTap = {
+            zoom.scale = if (zoom.scale > 1f) 1f else 2.5f
+            zoom.offset = Offset.Zero
+        })
+    }
+    .pointerInput(zoom) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                // Before what is under it, which would take two fingers' drag for a scroll of its own.
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } > 1 || zoom.scale > 1f) {
+                    zoom.scale = (zoom.scale * event.calculateZoom()).coerceIn(1f, 8f)
+                    val pan = event.calculatePan()
+                    val (x, y) = size.width * (zoom.scale - 1) / 2 to size.height * (zoom.scale - 1) / 2
+                    val wantY = zoom.offset.y + pan.y
+                    zoom.offset = Offset((zoom.offset.x + pan.x).coerceIn(-x, x), wantY.coerceIn(-y, y))
+                    onOverflowY?.invoke((wantY - zoom.offset.y) / zoom.scale)
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+    .graphicsLayer {
+        scaleX = zoom.scale
+        scaleY = zoom.scale
+        translationX = zoom.offset.x
+        translationY = zoom.offset.y
+    }
 
 /** Hands an image to the system's share sheet, as a file the app lends for that. */
 private suspend fun share(context: Context, a: Host.Attachment, name: String) {
