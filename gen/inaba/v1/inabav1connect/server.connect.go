@@ -23,6 +23,10 @@ const (
 	PresenceServiceName = "inaba.v1.PresenceService"
 	// NotificationServiceName is the fully-qualified name of the NotificationService service.
 	NotificationServiceName = "inaba.v1.NotificationService"
+	// AgentReachServiceName is the fully-qualified name of the AgentReachService service.
+	AgentReachServiceName = "inaba.v1.AgentReachService"
+	// AgentLinkServiceName is the fully-qualified name of the AgentLinkService service.
+	AgentLinkServiceName = "inaba.v1.AgentLinkService"
 )
 
 // These constants are the procedure names of the RPCs defined in this package. They're exposed at
@@ -236,6 +240,21 @@ const (
 	// NotificationServiceTestChannelProcedure is the procedure name of the NotificationService's
 	// TestChannel RPC.
 	NotificationServiceTestChannelProcedure = "/inaba.v1.NotificationService/TestChannel"
+	// AgentReachServiceGetAgentReachProcedure is the procedure name of the AgentReachService's
+	// GetAgentReach RPC.
+	AgentReachServiceGetAgentReachProcedure = "/inaba.v1.AgentReachService/GetAgentReach"
+	// AgentReachServiceSetAgentReachProcedure is the procedure name of the AgentReachService's
+	// SetAgentReach RPC.
+	AgentReachServiceSetAgentReachProcedure = "/inaba.v1.AgentReachService/SetAgentReach"
+	// AgentLinkServiceReachableProcedure is the procedure name of the AgentLinkService's Reachable RPC.
+	AgentLinkServiceReachableProcedure = "/inaba.v1.AgentLinkService/Reachable"
+	// AgentLinkServiceCheckReachProcedure is the procedure name of the AgentLinkService's CheckReach
+	// RPC.
+	AgentLinkServiceCheckReachProcedure = "/inaba.v1.AgentLinkService/CheckReach"
+	// AgentLinkServiceReachActProcedure is the procedure name of the AgentLinkService's ReachAct RPC.
+	AgentLinkServiceReachActProcedure = "/inaba.v1.AgentLinkService/ReachAct"
+	// AgentLinkServiceReachReadProcedure is the procedure name of the AgentLinkService's ReachRead RPC.
+	AgentLinkServiceReachReadProcedure = "/inaba.v1.AgentLinkService/ReachRead"
 )
 
 var (
@@ -3428,6 +3447,294 @@ func (h notificationServiceHandler) testChannel(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.TestChannel(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+var (
+	agentReachServiceGetAgentReachSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentReachService").Methods().ByName("GetAgentReach"),
+			Procedure:  AgentReachServiceGetAgentReachProcedure,
+		}
+	})
+	agentReachServiceSetAgentReachSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentReachService").Methods().ByName("SetAgentReach"),
+			Procedure:  AgentReachServiceSetAgentReachProcedure,
+		}
+	})
+)
+
+// AgentReachServiceClient is a client for the inaba.v1.AgentReachService service.
+type AgentReachServiceClient interface {
+	// A host's access lists, at every level. Anyone who can use the host may see them.
+	GetAgentReach(context.Context, *v1.GetAgentReachRequest) (*v1.AgentReaches, error)
+	// Sets or clears one level: the host's needs host-settings on it, a project's needs projects, a thread's
+	// needs its seat (the caller drives it, no one does, or they may take seats). Whoever sets it is who the
+	// agents act as on the hosts it names, which must be hosts they can use themselves.
+	SetAgentReach(context.Context, *v1.SetAgentReachRequest) (*v1.AgentReaches, error)
+}
+
+// NewAgentReachServiceClient constructs a client for the inaba.v1.AgentReachService service.
+// Multiple service clients may share a single connect.Client.
+func NewAgentReachServiceClient(client *connect.Client) AgentReachServiceClient {
+	return &agentReachServiceClient{client: client}
+}
+
+// AgentReachServiceHandler is an implementation of the inaba.v1.AgentReachService service.
+type AgentReachServiceHandler interface {
+	// A host's access lists, at every level. Anyone who can use the host may see them.
+	GetAgentReach(context.Context, *v1.GetAgentReachRequest) (*v1.AgentReaches, error)
+	// Sets or clears one level: the host's needs host-settings on it, a project's needs projects, a thread's
+	// needs its seat (the caller drives it, no one does, or they may take seats). Whoever sets it is who the
+	// agents act as on the hosts it names, which must be hosts they can use themselves.
+	SetAgentReach(context.Context, *v1.SetAgentReachRequest) (*v1.AgentReaches, error)
+}
+
+// RegisterAgentReachServiceHandler registers svc as the inaba.v1.AgentReachService implementation
+// on server.
+func RegisterAgentReachServiceHandler(server *connect.Server, svc AgentReachServiceHandler) {
+	adapter := agentReachServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: agentReachServiceGetAgentReachSpec(), Handler: adapter.getAgentReach},
+		connect.Method{Spec: agentReachServiceSetAgentReachSpec(), Handler: adapter.setAgentReach},
+	)
+}
+
+// UnimplementedAgentReachServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedAgentReachServiceHandler struct{}
+
+func (UnimplementedAgentReachServiceHandler) GetAgentReach(context.Context, *v1.GetAgentReachRequest) (*v1.AgentReaches, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentReachService.GetAgentReach is not implemented")
+}
+
+func (UnimplementedAgentReachServiceHandler) SetAgentReach(context.Context, *v1.SetAgentReachRequest) (*v1.AgentReaches, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentReachService.SetAgentReach is not implemented")
+}
+
+type agentReachServiceClient struct {
+	client *connect.Client
+}
+
+func (c *agentReachServiceClient) GetAgentReach(ctx context.Context, req *v1.GetAgentReachRequest) (*v1.AgentReaches, error) {
+	var res v1.AgentReaches
+	if err := c.client.CallUnary(ctx, agentReachServiceGetAgentReachSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentReachServiceClient) SetAgentReach(ctx context.Context, req *v1.SetAgentReachRequest) (*v1.AgentReaches, error) {
+	var res v1.AgentReaches
+	if err := c.client.CallUnary(ctx, agentReachServiceSetAgentReachSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type agentReachServiceHandler struct{ svc AgentReachServiceHandler }
+
+func (h agentReachServiceHandler) getAgentReach(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAgentReachRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAgentReach(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentReachServiceHandler) setAgentReach(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetAgentReachRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetAgentReach(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+var (
+	agentLinkServiceReachableSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentLinkService").Methods().ByName("Reachable"),
+			Procedure:  AgentLinkServiceReachableProcedure,
+		}
+	})
+	agentLinkServiceCheckReachSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentLinkService").Methods().ByName("CheckReach"),
+			Procedure:  AgentLinkServiceCheckReachProcedure,
+		}
+	})
+	agentLinkServiceReachActSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentLinkService").Methods().ByName("ReachAct"),
+			Procedure:  AgentLinkServiceReachActProcedure,
+		}
+	})
+	agentLinkServiceReachReadSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AgentLinkService").Methods().ByName("ReachRead"),
+			Procedure:  AgentLinkServiceReachReadProcedure,
+		}
+	})
+)
+
+// AgentLinkServiceClient is a client for the inaba.v1.AgentLinkService service.
+type AgentLinkServiceClient interface {
+	// Hosts and projects the thread may reach, or one host's threads it may reach.
+	Reachable(context.Context, *v1.ReachableRequest) (*v1.ReachableResponse, error)
+	// Whether the thread may act on a target, and whether it may without asking; refused with the reason.
+	CheckReach(context.Context, *v1.CheckReachRequest) (*v1.CheckReachResponse, error)
+	// Sends a message to a thread, or starts one, there.
+	ReachAct(context.Context, *v1.ReachActRequest) (*v1.ReachActResponse, error)
+	// A thread there, and its events when asked.
+	ReachRead(context.Context, *v1.ReachReadRequest) (*v1.ReachReadResponse, error)
+}
+
+// NewAgentLinkServiceClient constructs a client for the inaba.v1.AgentLinkService service. Multiple
+// service clients may share a single connect.Client.
+func NewAgentLinkServiceClient(client *connect.Client) AgentLinkServiceClient {
+	return &agentLinkServiceClient{client: client}
+}
+
+// AgentLinkServiceHandler is an implementation of the inaba.v1.AgentLinkService service.
+type AgentLinkServiceHandler interface {
+	// Hosts and projects the thread may reach, or one host's threads it may reach.
+	Reachable(context.Context, *v1.ReachableRequest) (*v1.ReachableResponse, error)
+	// Whether the thread may act on a target, and whether it may without asking; refused with the reason.
+	CheckReach(context.Context, *v1.CheckReachRequest) (*v1.CheckReachResponse, error)
+	// Sends a message to a thread, or starts one, there.
+	ReachAct(context.Context, *v1.ReachActRequest) (*v1.ReachActResponse, error)
+	// A thread there, and its events when asked.
+	ReachRead(context.Context, *v1.ReachReadRequest) (*v1.ReachReadResponse, error)
+}
+
+// RegisterAgentLinkServiceHandler registers svc as the inaba.v1.AgentLinkService implementation on
+// server.
+func RegisterAgentLinkServiceHandler(server *connect.Server, svc AgentLinkServiceHandler) {
+	adapter := agentLinkServiceHandler{svc: svc}
+	server.Register(
+		connect.Method{Spec: agentLinkServiceReachableSpec(), Handler: adapter.reachable},
+		connect.Method{Spec: agentLinkServiceCheckReachSpec(), Handler: adapter.checkReach},
+		connect.Method{Spec: agentLinkServiceReachActSpec(), Handler: adapter.reachAct},
+		connect.Method{Spec: agentLinkServiceReachReadSpec(), Handler: adapter.reachRead},
+	)
+}
+
+// UnimplementedAgentLinkServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedAgentLinkServiceHandler struct{}
+
+func (UnimplementedAgentLinkServiceHandler) Reachable(context.Context, *v1.ReachableRequest) (*v1.ReachableResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentLinkService.Reachable is not implemented")
+}
+
+func (UnimplementedAgentLinkServiceHandler) CheckReach(context.Context, *v1.CheckReachRequest) (*v1.CheckReachResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentLinkService.CheckReach is not implemented")
+}
+
+func (UnimplementedAgentLinkServiceHandler) ReachAct(context.Context, *v1.ReachActRequest) (*v1.ReachActResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentLinkService.ReachAct is not implemented")
+}
+
+func (UnimplementedAgentLinkServiceHandler) ReachRead(context.Context, *v1.ReachReadRequest) (*v1.ReachReadResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AgentLinkService.ReachRead is not implemented")
+}
+
+type agentLinkServiceClient struct {
+	client *connect.Client
+}
+
+func (c *agentLinkServiceClient) Reachable(ctx context.Context, req *v1.ReachableRequest) (*v1.ReachableResponse, error) {
+	var res v1.ReachableResponse
+	if err := c.client.CallUnary(ctx, agentLinkServiceReachableSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentLinkServiceClient) CheckReach(ctx context.Context, req *v1.CheckReachRequest) (*v1.CheckReachResponse, error) {
+	var res v1.CheckReachResponse
+	if err := c.client.CallUnary(ctx, agentLinkServiceCheckReachSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentLinkServiceClient) ReachAct(ctx context.Context, req *v1.ReachActRequest) (*v1.ReachActResponse, error) {
+	var res v1.ReachActResponse
+	if err := c.client.CallUnary(ctx, agentLinkServiceReachActSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *agentLinkServiceClient) ReachRead(ctx context.Context, req *v1.ReachReadRequest) (*v1.ReachReadResponse, error) {
+	var res v1.ReachReadResponse
+	if err := c.client.CallUnary(ctx, agentLinkServiceReachReadSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+type agentLinkServiceHandler struct{ svc AgentLinkServiceHandler }
+
+func (h agentLinkServiceHandler) reachable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReachableRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Reachable(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentLinkServiceHandler) checkReach(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckReachRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckReach(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentLinkServiceHandler) reachAct(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReachActRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReachAct(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h agentLinkServiceHandler) reachRead(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReachReadRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReachRead(ctx, &req)
 	if err != nil {
 		return err
 	}

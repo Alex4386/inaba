@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Warning
@@ -449,6 +450,7 @@ internal fun ProjectSettingsScreen(store: Store, inaba: Inaba, workspace: HostWo
         "tools" -> ToolsPage(inaba, workspace, edits, toolModules, leave)
         "instructions" -> InstructionsPage(inaba, workspace.hostId, project.id, leave)
         "browser" -> BrowserPage(inaba, workspace.hostId, project.id, leave)
+        "reach" -> ReachPage(inaba, workspace.hostId, project.id, leave)
         else -> Screen(project.name, onBack = to::back, background = background) { padding ->
             LazyColumn(
                 Modifier.padding(padding).fillMaxSize().imePadding(),
@@ -505,6 +507,7 @@ internal fun ProjectSettingsScreen(store: Store, inaba: Inaba, workspace: HostWo
                     if (toolModules.isNotEmpty()) add { shapes -> ActionRow(stringResource(R.string.agent_tools), Icons.Outlined.Build, shapes, more = true) { page = "tools" } }
                     if (runs("instructions")) add { shapes -> ActionRow(stringResource(R.string.instructions), Icons.Outlined.FormatQuote, shapes, more = true) { page = "instructions" } }
                     if (runs("browser") && maySeeHost) add { shapes -> ActionRow(stringResource(R.string.browser), Icons.Outlined.Language, shapes, more = true) { page = "browser" } }
+                    if (runs("agent-tools")) add { shapes -> ActionRow(stringResource(R.string.reach_title), Icons.Outlined.Hub, shapes, more = true) { page = "reach" } }
                 })
                 gap()
                 item {

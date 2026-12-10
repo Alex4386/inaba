@@ -55,6 +55,7 @@ struct ModulesView: View {
         case "devices": AnyView(DevicesSettingsView(host: host))
         case "mcp": AnyView(McpServersView(host: host))
         case "instructions": AnyView(InstructionsView(host: host))
+        case "agent-tools": AnyView(Form { ReachSection(host: host) }.navigationTitle("Reach Other Threads"))
         default: nil
         }
     }

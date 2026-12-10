@@ -82,7 +82,7 @@ private fun LazyListScope.gap() = item { Spacer(Modifier.height(16.dp)) }
 internal fun <T : MessageLite> protoSaver(parse: (ByteArray) -> T) = Saver<T?, ByteArray>({ it?.toByteArray() }, { parse(it) })
 
 /** The modules whose Settings row leads to a page here, and those that lead to a route of their own. */
-private val MODULE_PAGES = setOf("browser", "desktop", "devices")
+private val MODULE_PAGES = setOf("browser", "desktop", "devices", "agent-tools")
 private val MODULE_ROUTES = setOf("mcp", "instructions")
 
 /** A host's optional parts, turned on and off while it runs, and the settings of those that have their own (ModulesView). */
@@ -112,6 +112,7 @@ internal fun HostModulesScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
         "browser" -> BrowserSettingsPage(inaba, vm.hostId, leave)
         "desktop" -> DesktopSettingsPage(inaba, vm.hostId, vm.host?.os, leave)
         "devices" -> DevicesSettingsPage(inaba, vm.hostId, leave)
+        "agent-tools" -> ReachPage(inaba, vm.hostId, "", leave)
         else -> Screen(stringResource(R.string.modules), onBack = to::back, background = background) { padding ->
             val list = modules
             if (list == null) {

@@ -127,7 +127,7 @@ func upgradeChannel(req *inabav1.UpgradeHostRequest, now string) (string, error)
 // GetSystemInfo answers SystemService: what the machine is and how busy it is. What
 // cannot be read on this system is left at zero rather than failing the rest.
 func (h *Host) GetSystemInfo(ctx context.Context, _ *inabav1.GetSystemInfoRequest) (*inabav1.SystemInfo, error) {
-	info := &inabav1.SystemInfo{Arch: runtime.GOARCH, InabaVersion: version.String(), UpdateChannel: selfupdate.ChannelOf(version.String())}
+	info := &inabav1.SystemInfo{Arch: runtime.GOARCH, InabaVersion: version.String(), UpdateChannel: selfupdate.ChannelOf(version.String()), TakesAgentFrom: true}
 	if hi, err := psHost.InfoWithContext(ctx); err == nil {
 		info.Hostname, info.Kernel, info.UptimeSeconds = hi.Hostname, hi.KernelVersion, hi.Uptime
 		info.Platform = hi.Platform + " " + hi.PlatformVersion

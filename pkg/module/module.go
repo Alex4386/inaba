@@ -64,6 +64,20 @@ func Provide(constructor any) fx.Option {
 	return fx.Provide(fx.Annotate(constructor, fx.ResultTags(`group:"contributions"`)))
 }
 
+type agentFromKey struct{}
+
+// WithAgentFrom is ctx for a Threads.StartTurn whose message passes on what another thread's agent sent: the
+// message keeps from, as one inaba-server relays keeps its rpc.AgentFromHeader, so its hops are not lost.
+func WithAgentFrom(ctx context.Context, from *inabav1.AgentFrom) context.Context {
+	return context.WithValue(ctx, agentFromKey{}, from)
+}
+
+// AgentFromOf is what WithAgentFrom put in ctx, nil for none.
+func AgentFromOf(ctx context.Context) *inabav1.AgentFrom {
+	from, _ := ctx.Value(agentFromKey{}).(*inabav1.AgentFrom)
+	return from
+}
+
 // Threads is what a module may do with the host's sessions. Calls are checked like
 // the API's: pass a context from Trusted to act on the host's own authority.
 type Threads interface {
@@ -88,6 +102,18 @@ type Threads interface {
 	// another thread's agent's) has no one behind it and holds none; nor does a thread sent none since
 	// the host started.
 	AskerMay(threadID, permission string) bool
+	// GetTranscript is the thread's conversation as a record to send to another thread, and what to tell the agent
+	// it goes to (sentNote); NoteSent says in the thread where it went.
+	GetTranscript(context.Context, *inabav1.GetTranscriptRequest) (*inabav1.GetTranscriptResponse, error)
+	NoteSent(context.Context, *inabav1.NoteSentRequest) (*inabav1.Thread, error)
+	// Ask puts a question of inaba's own to the thread's people as a permission request, which they answer as
+	// they answer the agent's, and returns the option they picked and the account that picked it ("" for none,
+	// as the control socket). It waits until ctx ends, and then withdraws the question, as cancelled, with
+	// ctx's error. req's request_id is set here.
+	Ask(ctx context.Context, threadID string, req *inabav1.PermissionRequest) (option, by string, err error)
+	// SentFrom is where the message the thread's running turn is on came from, when another thread's agent sent
+	// it through inaba; nil for a person's or a module's.
+	SentFrom(threadID string) *inabav1.AgentFrom
 	// ReloadTools starts the thread's agent again on its session once its running turn ends (at once
 	// when idle), so it takes up the MCP servers the modules give it by then; the conversation goes on.
 	ReloadTools(threadID string)
@@ -103,8 +129,12 @@ type Browser interface {
 }
 
 // Server is the inaba-server the host is signed in to, as it was given, and the host's id there; empty
-// for a host that does not know them (a static token, --listen only).
-type Server struct{ URL, HostID string }
+// for a host that does not know them (a static token, --listen only). Client calls it as the host, with the
+// host's own token (for AgentLinkService); nil where the host has none.
+type Server struct {
+	URL, HostID string
+	Client      *http.Client
+}
 
 // AutomationLabel marks a thread an automation started, with the automation's id; the
 // host reads it to tell automation threads apart in alerts.

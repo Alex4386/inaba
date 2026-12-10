@@ -57,6 +57,34 @@
         }
       }
     },
+    "%@ (This Host)": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（このホスト）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (이 호스트)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（本主机）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（此主機）"
+          }
+        }
+      }
+    },
     "%@ Is Connected": {
       "localizations": {
         "ja": {
@@ -2237,6 +2265,146 @@
           "stringUnit": {
             "state": "translated",
             "value": "登入 %@ 後，瀏覽器會前往 127.0.0.1 上一個無法載入的頁面。從網址列複製該頁面的完整位址，貼到這裡。"
+          }
+        }
+      }
+    },
+    "Agents go ahead without asking. They still reach only what is chosen here, and a message passes through at most three agents.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントは確認せずに進めます。それでもここで選んだ所にしか届かず、メッセージが通るエージェントは三つまでです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 묻지 않고 진행합니다. 그래도 여기서 고른 곳에만 닿고, 메시지는 최대 세 에이전트까지만 거칩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体不经询问直接进行。它们仍只能访问这里所选的地方，一条消息最多经过三个智能体。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理不經詢問直接進行。它們仍只能存取這裡所選的地方，一則訊息最多經過三個代理。"
+          }
+        }
+      }
+    },
+    "Agents here will act as you on these hosts.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここのエージェントは、これらのホストであなたとして動きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여기의 에이전트가 이 호스트들에서 나로서 행동합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里的智能体将在这些主机上以你的身份行事。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這裡的代理將在這些主機上以你的身分行事。"
+          }
+        }
+      }
+    },
+    "Allow Once": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一度だけ許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번 허용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许一次"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許一次"
+          }
+        }
+      }
+    },
+    "Allow There for This Thread": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスレッドではそこを常に許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 스레드에서 그곳은 항상 허용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此线程中始终允许该处"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此對話串中一律允許該處"
+          }
+        }
+      }
+    },
+    "Any Host I Can Use": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分が使えるすべてのホスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내가 쓸 수 있는 모든 호스트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我能使用的任何主机"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我能使用的任何主機"
           }
         }
       }
@@ -4443,6 +4611,34 @@
         }
       }
     },
+    "Auto Mode": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動モード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동 모드"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动模式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動模式"
+          }
+        }
+      }
+    },
     "Automations": {
       "localizations": {
         "ja": {
@@ -5111,6 +5307,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "請在伺服器網站的「設定」>「個人資料」中更改密碼、兩步驟驗證和通行密鑰。"
+          }
+        }
+      }
+    },
+    "Chosen Hosts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだホスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "고른 호스트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选主机"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所選主機"
           }
         }
       }
@@ -9623,6 +9847,34 @@
         }
       }
     },
+    "Every host you can use, now and later, with all their projects.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今もこれからも使えるすべてのホストと、そのすべてのプロジェクト。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금과 앞으로 쓸 수 있는 모든 호스트와 그 모든 프로젝트."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你现在和以后能使用的所有主机，及其所有项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你現在和以後能使用的所有主機，及其所有專案。"
+          }
+        }
+      }
+    },
     "Every Hour": {
       "localizations": {
         "ja": {
@@ -10827,6 +11079,34 @@
         }
       }
     },
+    "Follow the Host's or Project's": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホストかプロジェクトの設定に従う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "호스트나 프로젝트 설정 따르기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遵循主机或项目的设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遵循主機或專案的設定"
+          }
+        }
+      }
+    },
     "For 1 Hour": {
       "localizations": {
         "ja": {
@@ -10939,6 +11219,34 @@
         }
       }
     },
+    "For every thread on this host, unless its project or the thread itself says otherwise.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトやスレッドで別に決めない限り、このホストのすべてのスレッドに適用されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트나 스레드가 따로 정하지 않으면 이 호스트의 모든 스레드에 적용됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适用于本主机的所有线程，除非其项目或线程本身另有设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用於此主機的所有對話串，除非其專案或對話串本身另有設定。"
+          }
+        }
+      }
+    },
     "Forward": {
       "localizations": {
         "ja": {
@@ -10963,6 +11271,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一頁"
+          }
+        }
+      }
+    },
+    "From %@ on %@, for %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の%1$@から、%3$@さんに代わって"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@의 %1$@에서, %3$@ 님 대신 보냄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自%2$@上的%1$@，代表%3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來自%2$@上的%1$@，代表%3$@"
           }
         }
       }
@@ -11191,6 +11527,34 @@
         }
       }
     },
+    "Lets agents use inaba's tools to message other threads, start threads and hand their work over, on this host or others. The person in the thread is asked each time, unless auto mode is on. Agents act as whoever saves this, on the hosts chosen here: anyone who can run a thread here, and any agent running here, uses that access.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが inaba のツールで、このホストやほかのホストのスレッドにメッセージを送り、スレッドを始め、作業を引き継げるようにします。自動モードでなければ、毎回スレッドの人に先に確認します。エージェントはここで選んだホストで、この設定を保存した人として動きます。ここでスレッドを動かせる人や、ここで動くエージェントは誰でも、そのアクセスを使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 inaba의 도구로 이 호스트나 다른 호스트의 스레드에 메시지를 보내고, 스레드를 시작하고, 작업을 넘길 수 있게 합니다. 자동 모드가 아니면 매번 스레드의 사람에게 먼저 묻습니다. 에이전트는 여기서 고른 호스트에서 이 설정을 저장한 사람으로서 행동합니다: 여기서 스레드를 돌릴 수 있는 누구나, 그리고 여기서 도는 모든 에이전트가 그 권한을 씁니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让智能体用 inaba 的工具向本主机或其他主机上的线程发送消息、开始线程并交接工作。除非开启自动模式，每次都会先询问线程中的人。智能体在这里选择的主机上以保存此设置的人的身份行事：任何能在这里运行线程的人，以及在这里运行的任何智能体，都会使用这份访问权限。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓代理用 inaba 的工具向此主機或其他主機上的對話串傳送訊息、開始對話串並交接工作。除非開啟自動模式，每次都會先詢問對話串中的人。代理在這裡選擇的主機上以儲存此設定的人的身分行事：任何能在這裡執行對話串的人，以及在這裡執行的任何代理，都會使用這份存取權。"
+          }
+        }
+      }
+    },
     "Local network" : {
       "localizations" : {
         "ja" : {
@@ -11327,6 +11691,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "新增標籤頁"
+          }
+        }
+      }
+    },
+    "No longer reached, as whoever set this cannot use them now: %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定した人が使えなくなったため届きません：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정한 사람이 더 이상 쓸 수 없어 닿지 않음: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置者已无法使用，因此不再访问：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定者已無法使用，因此不再存取：%@"
           }
         }
       }
@@ -11499,6 +11891,34 @@
         }
       }
     },
+    "Nothing": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "なし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "없음"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無"
+          }
+        }
+      }
+    },
     "Only for a server that cannot register inaba by itself, when signing in asks for one. Every thread on this host uses the one sign-in.": {
       "localizations": {
         "ja": {
@@ -11551,6 +11971,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "選填"
+          }
+        }
+      }
+    },
+    "Overrides the setting it would otherwise follow.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本来従う設定を上書きします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원래 따르던 설정을 덮어씁니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆盖它原本遵循的设置。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆寫它原本遵循的設定。"
           }
         }
       }
@@ -11695,6 +12143,34 @@
         }
       }
     },
+    "Reach Other Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのスレッドへのアクセス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 스레드에 닿기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问其他线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存取其他對話串"
+          }
+        }
+      }
+    },
     "Reply": {
       "localizations": {
         "ja": {
@@ -11775,6 +12251,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "已匯入在其他地方對代理工作階段的倒轉。代理程式會在該工作階段中繼續。"
+          }
+        }
+      }
+    },
+    "Set by %@: agents here act as them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんが設定：ここのエージェントはこの人として動きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 님이 설정함: 여기의 에이전트는 이분으로서 행동합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由%@设置：这里的智能体以其身份行事。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由%@設定：這裡的代理以其身分行事。"
           }
         }
       }
@@ -12251,6 +12755,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "終端機 %lld"
+          }
+        }
+      }
+    },
+    "The agent asks to hand its work over to %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@へ作業を引き継ごうとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@(으)로 작업을 넘기려 합니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体请求将工作交给%2$@上的%1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理請求將工作交給%2$@上的%1$@"
+          }
+        }
+      }
+    },
+    "The agent asks to hand its work over to a new thread in %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@の新しいスレッドへ作業を引き継ごうとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@에 새 스레드를 만들어 작업을 넘기려 합니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体请求将工作交给%2$@上%1$@中的新线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理請求將工作交給%2$@上%1$@中的新對話串"
+          }
+        }
+      }
+    },
+    "The agent asks to send a message to %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@へメッセージを送ろうとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@(으)로 메시지를 보내려 합니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体请求向%2$@上的%1$@发送消息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理請求向%2$@上的%1$@傳送訊息"
+          }
+        }
+      }
+    },
+    "The agent asks to start a thread in %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@でスレッドを始めようとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@에서 스레드를 시작하려 합니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体请求在%2$@上的%1$@中开始一个线程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代理請求在%2$@上的%1$@中開始一個對話串"
           }
         }
       }
@@ -32787,6 +33403,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的帳號無法在此主機上加入專案。請讓其擁有者加入一個。"
+          }
+        }
+      }
+    },
+    "Your agent handed its work to %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%@へ作業を引き継ぎました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %@(으)로 작업을 넘김"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的智能体已将工作交给%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的代理已將工作交給%@"
+          }
+        }
+      }
+    },
+    "Your agent handed its work to %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@へ作業を引き継ぎました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@(으)로 작업을 넘김"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的智能体已将工作交给%2$@上的%1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的代理已將工作交給%2$@上的%1$@"
+          }
+        }
+      }
+    },
+    "Your agent sent a message to %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%@へメッセージを送りました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %@(으)로 메시지를 보냄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的智能体已向%@发送消息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的代理已向%@傳送訊息"
+          }
+        }
+      }
+    },
+    "Your agent sent a message to %@ on %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エージェントが%2$@の%1$@へメッセージを送りました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이전트가 %2$@의 %1$@(으)로 메시지를 보냄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的智能体已向%2$@上的%1$@发送消息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的代理已向%2$@上的%1$@傳送訊息"
           }
         }
       }

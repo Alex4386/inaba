@@ -20,6 +20,7 @@ import com.connectrpc.extensions.GoogleJavaLiteProtobufStrategy
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import inaba.v1.AdminServiceClient
+import inaba.v1.AgentReachServiceClient
 import inaba.v1.AuthServiceClient
 import inaba.v1.AutomationServiceClient
 import inaba.v1.BrowserServiceClient
@@ -108,6 +109,9 @@ class Inaba(
     val admin by lazy { AdminServiceClient(root) }
     val notifications by lazy { NotificationServiceClient(root) }
     val presence by lazy { PresenceServiceClient(root) }
+
+    /** Where a host's agents may reach through inaba's agent tools; kept on the server. */
+    val agentReach by lazy { AgentReachServiceClient(root) }
 
     /** What the server serves at a path under its own address, such as a person's picture (/v1/avatars/{id}?v=…); null when it could not be had. */
     suspend fun bytes(path: String): ByteArray? = withContext(Dispatchers.IO) {

@@ -1473,3 +1473,170 @@ message DeleteChannelResponse {}
 message TestChannelRequest {
   string id = 1;
 }
+
+// Where a host's threads' agents may reach through inaba's agent tools beyond what they reach on their own
+// (their own threads and project): other threads, on this host or other hosts, to send them a message, start
+// one, hand work over or read them. Kept on inaba-server, which checks every such act. Set for the host, a
+// project of it, or a thread; a thread's overrides its project's, which overrides the host's. Nothing is
+// reached until someone sets it.
+service AgentReachService {
+  // A host's access lists, at every level. Anyone who can use the host may see them.
+  rpc GetAgentReach(GetAgentReachRequest) returns (AgentReaches) {
+    option (google.api.http) = {get: "/v1/agent-reach/{host_id}"};
+  }
+  // Sets or clears one level: the host's needs host-settings on it, a project's needs projects, a thread's
+  // needs its seat (the caller drives it, no one does, or they may take seats). Whoever sets it is who the
+  // agents act as on the hosts it names, which must be hosts they can use themselves.
+  rpc SetAgentReach(SetAgentReachRequest) returns (AgentReaches) {
+    option (google.api.http) = {
+      put: "/v1/agent-reach/{host_id}"
+      body: "*"
+    };
+  }
+}
+
+// One level's access list.
+message AgentReach {
+  // The account that set it, whom the agents act as. Set by the server.
+  string set_by = 1;
+  string set_by_name = 2;
+  // Every host set_by can use, now and later.
+  bool any_host = 3;
+  // The hosts it reaches, when not any_host. None reaches nothing, overriding the level below.
+  repeated ReachTarget targets = 4;
+  // Acts go without asking the person in the thread first. Never past the list or the limits.
+  bool auto = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  // Hosts among targets set_by can no longer use, which it no longer reaches. Set by the server.
+  repeated string lost_hosts = 7;
+}
+
+message ReachTarget {
+  string host_id = 1;
+  // The projects of the host it reaches; empty for all of them, and threads outside any.
+  repeated string project_ids = 2;
+}
+
+message AgentReaches {
+  // The host's own, for threads with nothing narrower.
+  AgentReach host = 1;
+  // By project id.
+  map<string, AgentReach> projects = 2;
+  // By thread id.
+  map<string, AgentReach> threads = 3;
+}
+
+message GetAgentReachRequest {
+  string host_id = 1;
+}
+
+message SetAgentReachRequest {
+  string host_id = 1;
+  // At most one of these: neither sets the host's own.
+  string project_id = 2;
+  string thread_id = 3;
+  // Unset clears the level, so it follows the one below again.
+  AgentReach reach = 4;
+}
+
+// What a host's agent tools ask inaba-server, with the host's own token: the calling host is the token's.
+// Each call names the thread acting; the server checks it against that thread's access list (AgentReachService),
+// and acts on the target host as the list's set_by, with no permissions.
+service AgentLinkService {
+  // Hosts and projects the thread may reach, or one host's threads it may reach.
+  rpc Reachable(ReachableRequest) returns (ReachableResponse);
+  // Whether the thread may act on a target, and whether it may without asking; refused with the reason.
+  rpc CheckReach(CheckReachRequest) returns (CheckReachResponse);
+  // Sends a message to a thread, or starts one, there.
+  rpc ReachAct(ReachActRequest) returns (ReachActResponse);
+  // A thread there, and its events when asked.
+  rpc ReachRead(ReachReadRequest) returns (ReachReadResponse);
+}
+
+// The thread acting, on the calling host.
+message ReachFrom {
+  string thread_id = 1;
+  string project_id = 2;
+  string thread_title = 3;
+  // As AgentFrom.hops of the message its running turn is on: 0 for a person's.
+  uint32 hops = 4;
+}
+
+// A thread, or a project to start one in, somewhere.
+message ReachTargetRef {
+  string host_id = 1;
+  string thread_id = 2;
+  string project_id = 3;
+}
+
+message ReachPlace {
+  string host_id = 1;
+  string host_name = 2;
+  // The calling host itself.
+  bool this = 3;
+  // Projects it may reach there, by id and name only.
+  repeated Project projects = 4;
+}
+
+message ReachableRequest {
+  ReachFrom from = 1;
+  // Set, the threads of this host it may reach, in project_id when set.
+  string host_id = 2;
+  string project_id = 3;
+}
+message ReachableResponse {
+  // Online hosts it may reach, when no host_id was given.
+  repeated ReachPlace places = 1;
+  repeated Thread threads = 2;
+}
+
+message CheckReachRequest {
+  ReachFrom from = 1;
+  // send or create.
+  string act = 2;
+  ReachTargetRef target = 3;
+}
+message CheckReachResponse {
+  // The access list in force has auto mode on.
+  bool auto = 1;
+  string host_name = 2;
+  string thread_title = 3;
+  string project_name = 4;
+  // The target thread's project, for send.
+  string project_id = 5;
+}
+
+message ReachActRequest {
+  ReachFrom from = 1;
+  // send or create.
+  string act = 2;
+  ReachTargetRef target = 3;
+  string text = 4;
+  repeated Attachment attachments = 5;
+  // The conversation is attached, to take the work over.
+  bool hand_over = 6;
+  // For create: as CreateThreadRequest's.
+  string provider = 7;
+  string title = 8;
+  bool worktree = 9;
+  string language = 10;
+  // Who said yes in the thread, as the calling host says; empty for auto mode. For the log only.
+  string approved_by = 11;
+}
+message ReachActResponse {
+  string host_id = 1;
+  string host_name = 2;
+  Thread thread = 3;
+  // The thread was busy; the message waits its turn.
+  bool queued = 4;
+}
+
+message ReachReadRequest {
+  ReachFrom from = 1;
+  ReachTargetRef target = 2;
+  bool events = 3;
+}
+message ReachReadResponse {
+  Thread thread = 1;
+  repeated Event events = 2;
+}

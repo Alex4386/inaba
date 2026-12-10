@@ -85,6 +85,9 @@ type Host struct {
 	found foundUpdate
 	// checking is held through an automatic check, so two never both decide it is time.
 	checking sync.Mutex
+	// asks are the questions inaba itself has open in threads (Ask), by thread and request id, each taking its answer.
+	asksMu sync.Mutex
+	asks   map[askKey]chan [2]string
 }
 
 // ProviderInfo is how a provider is presented, from the host's config.
@@ -207,6 +210,8 @@ type thread struct {
 	askers map[string]func(permission string) bool
 	// reload is set, under mu, while the session waits for its turn to end to be started again (ReloadTools).
 	reload bool
+	// from is where the message the running turn is on came from, when another thread's agent sent it (SentFrom); under mu.
+	from *inabav1.AgentFrom
 
 	mu      sync.Mutex
 	meta    *inabav1.Thread
@@ -1076,8 +1081,12 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 		return nil, err
 	}
 	h.bringBack(meta)
-	asker := askedBy(ctx)
-	msg := &inabav1.UserMessage{Text: req.Text, Attachments: req.Attachments}
+	asker, from := askedBy(ctx), agentFrom(ctx)
+	if from != nil {
+		// Another thread's agent's words: nothing here is asked by anyone who holds a permission.
+		asker = nil
+	}
+	msg := &inabav1.UserMessage{Text: req.Text, Attachments: req.Attachments, From: from}
 	busy := meta.Status != inabav1.ThreadStatus_THREAD_STATUS_IDLE
 	if !busy && len(meta.Queue) == 0 {
 		t.mu.Lock()
@@ -1087,7 +1096,7 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 	}
 
 	// A turn is running, or older messages are still waiting: this one takes its place in line.
-	queued := &inabav1.QueuedMessage{Id: randomID(), Text: req.Text, Attachments: req.Attachments}
+	queued := &inabav1.QueuedMessage{Id: randomID(), Text: req.Text, Attachments: req.Attachments, From: from}
 	t.mu.Lock()
 	if req.Interrupt && busy {
 		t.meta.Queue = append([]*inabav1.QueuedMessage{queued}, t.meta.Queue...)
@@ -1129,6 +1138,9 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 		sess, _ = t.structured()
 	}
 	prompt := t.prompt(msg)
+	t.mu.Lock()
+	t.from = msg.From
+	t.mu.Unlock()
 	user := &inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: msg}}
 	t.emit(user)
 	t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
@@ -1198,7 +1210,7 @@ func (t *thread) runNext() {
 	if next == nil {
 		return
 	}
-	msg := &inabav1.UserMessage{Text: next.Text, Attachments: next.Attachments, Resume: next.Resume}
+	msg := &inabav1.UserMessage{Text: next.Text, Attachments: next.Attachments, Resume: next.Resume, From: next.From}
 	if err := t.runTurn(context.Background(), msg); err != nil {
 		t.mu.Lock()
 		closing := t.closing
@@ -1411,7 +1423,7 @@ func (h *Host) EditQueued(ctx context.Context, req *inabav1.EditQueuedRequest) (
 	q.Attachments = attachments
 	q.Text = req.Text
 	// Edited, it is the person's own message, and runs with their permissions, not the first sender's.
-	q.Resume = false
+	q.Resume, q.From = false, nil
 	if t.askers == nil {
 		t.askers = map[string]func(string) bool{}
 	}
@@ -1538,6 +1550,10 @@ func (h *Host) ResumeQueue(_ context.Context, req *inabav1.ResumeQueueRequest) (
 }
 
 func (h *Host) Respond(ctx context.Context, req *inabav1.RespondRequest) (*inabav1.RespondResponse, error) {
+	// A question inaba itself asked, rather than the agent.
+	if user, _ := rpc.Caller(ctx); h.answer(req.ThreadId, req.RequestId, req.OptionId, user) {
+		return &inabav1.RespondResponse{}, nil
+	}
 	sess, err := h.session(req.ThreadId)
 	if err != nil {
 		return nil, err

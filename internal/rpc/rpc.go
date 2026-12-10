@@ -41,6 +41,12 @@ const (
 	TokenExpiresHeader = "X-Inaba-Token-Expires"
 )
 
+// AgentFromHeader is how inaba-server tells a host that a message comes from another thread's agent, through
+// the agent tools' reach (AgentLinkService): an inaba.v1.AgentFrom, marshaled and base64-encoded. The server sets
+// it on the calls it makes for those tools and deletes it from every request it relays; a host takes it only
+// from the server, never from a direct connection.
+const AgentFromHeader = "X-Inaba-Agent-From"
+
 // HookTokenHeader is how inaba-server passes a webhook caller's Bearer token on to the
 // host, whose relay drops Authorization. The server replaces whatever the caller sent.
 const HookTokenHeader = "X-Inaba-Hook-Token"

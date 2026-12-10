@@ -104,6 +104,14 @@ struct ProjectSettingsView: View {
                         Label("Instructions", systemImage: "text.quote")
                     }
                 }
+                if runs("agent-tools") {
+                    NavigationLink {
+                        Form { ReachSection(host: host, projectID: project.id) }
+                            .navigationTitle("Reach Other Threads")
+                    } label: {
+                        Label("Reach Other Threads", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+                }
                 if runs("browser"), host.may(.hostSettings) {
                     NavigationLink {
                         Form { ProjectBrowserSection(host: host, projectID: project.id) }

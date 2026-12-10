@@ -19,6 +19,7 @@ import { type Instruction, InstructionService, type Instructions, ProjectInstruc
 import { type McpServer, McpService } from "@/gen/inaba/v1/mcp_pb";
 import { ProjectBrowser } from "@/modules/browser/BrowserSettingsPanel";
 import { InstructionList } from "@/modules/instructions/InstructionsPanel";
+import { ReachEditor } from "@/modules/agenttools/ReachEditor";
 import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -159,6 +160,8 @@ function ProjectDetail({ hostId, project, onChanged, onBack }: { hostId: string;
         </TabsContent>
         <TabsContent value="tools" className="grid gap-4">
           <AgentTools hostId={hostId} projectId={project.id} modules={toolModules} tools={pending.tools ?? project.tools ?? create(ProjectToolsSchema, {})} onSet={(tools) => void update({ tools })} />
+          <h3 className="px-1 text-sm font-semibold">{t("reach.title")}</h3>
+          <ReachEditor hostId={hostId} level={{ projectId: project.id }} />
         </TabsContent>
         <TabsContent value="instructions" className="grid gap-4">
           <ProjectInstructions hostId={hostId} projectId={project.id} />

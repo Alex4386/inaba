@@ -189,7 +189,7 @@ fun ItemRow(item: Host.ThreadLogItem, vm: Conversation, key: String, inWorkLog: 
             StepRow(if (notice.severity == "error") Icons.Outlined.ErrorOutline else if (notice.severity == "warning") Icons.Outlined.WarningAmber else Icons.Outlined.Info, tint) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(plain(notice.title)) }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(plain(sentByAgent(notice.sentTo) ?: notice.title)) }
                         if (notice.description.isNotEmpty()) append(plain(" " + notice.description))
                     },
                 )
@@ -350,6 +350,14 @@ private fun UserBubble(user: Host.ThreadLogItem.User, vm: Conversation) {
                         contentDescription = said
                         stateDescription = time
                     })
+                }
+                // Another thread's agent sent it, through inaba, on someone's behalf.
+                if (user.hasFrom()) {
+                    val f = user.from
+                    Text(
+                        stringResource(R.string.reach_from, f.threadTitle.ifEmpty { stringResource(R.string.new_thread) }, f.hostName.ifEmpty { f.hostId }, f.userName.ifEmpty { f.userId }),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -786,11 +794,15 @@ private fun PermissionCard(p: Host.ThreadLogItem.Permission, vm: Conversation) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.PanTool, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.agent_asks_to, p.title), style = MaterialTheme.typography.bodyMedium)
+                Text(if (p.hasReach()) reachTitle(p.reach) else stringResource(R.string.agent_asks_to, p.title), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (p.hasReach() && p.reach.textPreview.isNotEmpty()) {
+                // Whole: the person allows what they read.
+                Text(p.reach.textPreview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
                 !open -> Text(
-                    p.optionsList.find { it.id == p.answer }?.name ?: stringResource(R.string.cancelled_lower),
+                    p.optionsList.find { it.id == p.answer }?.let { optionName(it, p) } ?: stringResource(R.string.cancelled_lower),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 p.optionsCount <= 2 -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -801,7 +813,7 @@ private fun PermissionCard(p: Host.ThreadLogItem.Permission, vm: Conversation) {
                                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
                             }
-                            Text(o.name)
+                            Text(optionName(o, p))
                         }
                         if (o.kind.startsWith("allow")) Button({ answer(o.id) }, enabled = enabled) { label() }
                         else OutlinedButton({ answer(o.id) }, enabled = enabled) { label() }
@@ -813,15 +825,49 @@ private fun PermissionCard(p: Host.ThreadLogItem.Permission, vm: Conversation) {
     }
     if (choosing) {
         ModalBottomSheet(onDismissRequest = { choosing = false }) {
-            Text(stringResource(R.string.agent_asks_to, p.title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text(if (p.hasReach()) reachTitle(p.reach) else stringResource(R.string.agent_asks_to, p.title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             p.optionsList.forEach { o ->
                 ListItem(onClick = {
                     choosing = false
                     answer(o.id)
-                }) { Text(o.name, color = if (o.kind.startsWith("reject")) MaterialTheme.colorScheme.error else Color.Unspecified) }
+                }) { Text(optionName(o, p), color = if (o.kind.startsWith("reject")) MaterialTheme.colorScheme.error else Color.Unspecified) }
             }
             Spacer(Modifier.navigationBarsPadding().padding(bottom = 16.dp))
         }
+    }
+}
+
+/** inaba's own question whether its agent tools may reach another thread, in the reader's words (reachTitle in Thread.tsx). */
+@Composable
+private fun reachTitle(r: Host.ReachAsk): String {
+    val host = r.hostName.ifEmpty { r.hostId }
+    val thread = r.threadTitle.ifEmpty { stringResource(R.string.new_thread) }
+    return when (r.act) {
+        "create" -> stringResource(R.string.reach_ask_create, r.projectName, host)
+        "hand_over" -> if (r.threadId.isNotEmpty()) stringResource(R.string.reach_ask_hand_over, thread, host) else stringResource(R.string.reach_ask_hand_over_new, r.projectName, host)
+        else -> stringResource(R.string.reach_ask_send, thread, host)
+    }
+}
+
+/** A permission option's name: for inaba's own questions, in the reader's words by its kind. */
+@Composable
+private fun optionName(o: Host.PermissionRequest.Option, p: Host.ThreadLogItem.Permission): String = if (!p.hasReach()) o.name else when (o.kind) {
+    "allow_once" -> stringResource(R.string.reach_allow_once)
+    "allow_always" -> stringResource(R.string.reach_allow_always)
+    "reject_once" -> stringResource(R.string.reach_deny)
+    else -> o.name
+}
+
+/** Where the thread's agent sent something, in the reader's words; null for one a person sent, which says it in its title. */
+@Composable
+private fun sentByAgent(to: Host.SentTo): String? {
+    if (!to.byAgent) return null
+    val thread = to.threadTitle.ifEmpty { stringResource(R.string.new_thread) }
+    return when {
+        to.messageOnly && to.hostName.isNotEmpty() -> stringResource(R.string.reach_messaged_on, thread, to.hostName)
+        to.messageOnly -> stringResource(R.string.reach_messaged, thread)
+        to.hostName.isNotEmpty() -> stringResource(R.string.reach_handed_on, thread, to.hostName)
+        else -> stringResource(R.string.reach_handed, thread)
     }
 }
 

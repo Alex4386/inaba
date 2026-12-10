@@ -68,6 +68,8 @@ public struct Inaba: Sendable {
     public var presence: Inaba_V1_PresenceServiceClient { .init(client: client(server)) }
     public var notifications: Inaba_V1_NotificationServiceClient { .init(client: client(server)) }
     public var admin: Inaba_V1_AdminServiceClient { .init(client: client(server)) }
+    /// Where a host's agents may reach through inaba's agent tools; kept on the server.
+    public var agentReach: Inaba_V1_AgentReachServiceClient { .init(client: client(server)) }
 
     /// One host's services: straight to the host when a direct connection to it is up, through the server otherwise.
     public func host(_ id: String) -> InabaHost {

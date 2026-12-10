@@ -113,7 +113,7 @@ import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
-import type { SentTo } from "@/gen/inaba/v1/host_pb";
+import type { AgentFrom, PermissionRequest_Option, ReachAsk, SentTo } from "@/gen/inaba/v1/host_pb";
 import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
@@ -2437,8 +2437,13 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
 /** Where the thread's conversation was sent, in the reader's words, with the way there. */
 function SentNote({ to }: { to: SentTo }) {
   const { t } = useI18n();
-  // The thread's name goes where the language puts it.
-  const [before, after = ""] = t(to.hostName ? "send.notedOn" : "send.noted", { thread: "\u0000", host: to.hostName }).split("\u0000");
+  // The thread's name goes where the language puts it. One the agent sent says so, and whether it was only a message.
+  const key = to.byAgent
+    ? to.messageOnly
+      ? to.hostName ? "send.agentMessagedOn" : "send.agentMessaged"
+      : to.hostName ? "send.agentNotedOn" : "send.agentNoted"
+    : to.hostName ? "send.notedOn" : "send.noted";
+  const [before, after = ""] = t(key, { thread: "\u0000", host: to.hostName }).split("\u0000");
   return (
     <span className="font-medium">
       {before}
@@ -2448,6 +2453,38 @@ function SentNote({ to }: { to: SentTo }) {
       {after}
     </span>
   );
+}
+
+/** Where a message another thread's agent sent came from, and on whose behalf, with the way there. */
+function FromNote({ from }: { from: AgentFrom }) {
+  const { t } = useI18n();
+  const [before, after = ""] = t("reach.from", { thread: "\u0000", host: from.hostName || from.hostId, user: from.userName || from.userId }).split("\u0000");
+  return (
+    <span className="text-muted-foreground text-xs">
+      {before}
+      <Link href={`/hosts/${from.hostId}/threads/${from.threadId}`} className="underline underline-offset-2">
+        {from.threadTitle || t("thread.new")}
+      </Link>
+      {after}
+    </span>
+  );
+}
+
+/** inaba's own question whether its agent tools may reach another thread, in the reader's words. */
+function reachTitle(t: ReturnType<typeof useI18n>["t"], r: ReachAsk) {
+  const at = { thread: r.threadTitle || t("thread.new"), project: r.projectName, host: r.hostName || r.hostId };
+  if (r.act === "create") return t("reach.askCreate", at);
+  if (r.act === "hand_over") return t(r.threadId ? "reach.askHandOver" : "reach.askHandOverNew", at);
+  return t("reach.askSend", at);
+}
+
+/** A permission option's name: for inaba's own questions, in the reader's words by its kind. */
+function optionName(t: ReturnType<typeof useI18n>["t"], o: PermissionRequest_Option, reach?: ReachAsk) {
+  if (!reach) return o.name;
+  if (o.kind === "allow_once") return t("reach.allowOnce");
+  if (o.kind === "allow_always") return t("reach.allowAlways");
+  if (o.kind === "reject_once") return t("reach.deny");
+  return o.name;
 }
 
 function Row({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }) {
@@ -2543,6 +2580,7 @@ const ItemView = memo(function ItemView({
             </div>
           )}
           {item.text && <div className="bg-muted rounded-2xl px-3.5 py-2 wrap-anywhere whitespace-pre-wrap">{item.text}</div>}
+          {item.from && <FromNote from={item.from} />}
           <MessageActions text={item.text} at={item.at} onRewind={onRewind && (() => onRewind(item))} />
         </div>
       );
@@ -2592,9 +2630,10 @@ const ItemView = memo(function ItemView({
     case "permission":
       return (
         <Row icon={<ShieldQuestionIcon />} className={item.answer ? undefined : "text-foreground"}>
-          <span className="wrap-anywhere">{t("chat.asks", { title: item.title })}</span>
+          <span className="wrap-anywhere">{item.reach ? reachTitle(t, item.reach) : t("chat.asks", { title: item.title })}</span>
+          {item.reach?.textPreview && <span className="text-muted-foreground block max-h-60 overflow-y-auto text-xs wrap-anywhere whitespace-pre-wrap">{item.reach.textPreview}</span>}
           {item.answer ? (
-            <span className="ml-2 text-xs">· {item.options.find((o) => o.id === item.answer)?.name ?? t("chat.cancelled")}</span>
+            <span className="ml-2 text-xs">· {(() => { const o = item.options.find((o) => o.id === item.answer); return o ? optionName(t, o, item.reach) : t("chat.cancelled"); })()}</span>
           ) : (
             <div className="flex flex-wrap gap-1.5 py-1.5">
               {item.options.map((o) => (
@@ -2609,7 +2648,7 @@ const ItemView = memo(function ItemView({
                   }}
                 >
                   {chosen === o.id && <Spinner data-icon="inline-start" />}
-                  {o.name}
+                  {optionName(t, o, item.reach)}
                 </Button>
               ))}
             </div>

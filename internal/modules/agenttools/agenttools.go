@@ -18,6 +18,7 @@ import (
 	"go.uber.org/fx"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/module"
@@ -28,10 +29,11 @@ import (
 var Module = module.Module{
 	Name:        "agent-tools",
 	Title:       "Tools for agents",
-	Description: "Lets each thread's agent hand work to new threads, follow them and read their answers, and send its people a notification, through an MCP server of inaba's.",
+	Description: "Lets each thread's agent hand work to new threads, follow them and read their answers, and send its people a notification, through an MCP server of inaba's. Where its settings allow, agents also reach threads in other projects and on other hosts, asking first.",
 	Default:     true,
 	Option: fx.Options(
 		fx.Provide(newService),
+		fx.Invoke(func(s *service, server module.Server) { s.link, s.hostID = linkTo(server), server.HostID }),
 		module.Provide((*service).contribution),
 		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StartStopHook(s.start, s.stop)) }),
 	),
@@ -53,6 +55,10 @@ const (
 type service struct {
 	threads module.Threads
 	tools   *threadmcp.Server
+	// link is inaba-server's AgentLinkService, for reaching past the thread's own; nil without a server.
+	link inabav1connect.AgentLinkServiceClient
+	// hostID is this host's id at the server.
+	hostID string
 }
 
 func newService(threads module.Threads) *service {
@@ -85,13 +91,16 @@ func (s *service) endpoint(threadID string) string { return s.tools.URL(threadID
 
 // serverFor is the MCP server for one call, acting for the thread in its path.
 func (s *service) serverFor(r *http.Request) *mcp.Server {
-	t := &tools{threads: s.threads, me: r.PathValue("thread")}
+	t := &tools{threads: s.threads, me: r.PathValue("thread"), link: s.link, hostID: s.hostID}
 	server := mcp.NewServer(&mcp.Implementation{Name: "inaba", Version: "1"}, nil)
-	mcp.AddTool(server, &mcp.Tool{Name: "list_threads", Description: "List the inaba threads in your project, with what each is doing. Yours is marked."}, t.list)
-	mcp.AddTool(server, &mcp.Tool{Name: "start_thread", Description: "Start a new inaba thread and give it a task. It works on its own, in parallel with you; follow it with wait_for_thread. It runs in your project, in your folder unless given a worktree of its own."}, t.start)
-	mcp.AddTool(server, &mcp.Tool{Name: "send_message", Description: "Send a message to a thread you started. If it is busy, the message waits its turn."}, t.send)
-	mcp.AddTool(server, &mcp.Tool{Name: "wait_for_thread", Description: "Wait until a thread finishes its turn or asks a question, then get its answer. If it is still working when the wait ends, call again."}, t.wait)
-	mcp.AddTool(server, &mcp.Tool{Name: "read_thread", Description: "Read a thread's latest turns: what it was asked and what it answered."}, t.read)
+	mcp.AddTool(server, &mcp.Tool{Name: "list_threads", Description: "List the inaba threads in your project, with what each is doing. Yours is marked. " +
+		"With places, also the hosts and projects you may reach beyond it; with host or project, the threads there you may reach."}, t.list)
+	mcp.AddTool(server, &mcp.Tool{Name: "start_thread", Description: "Start a new inaba thread and give it a task. It works on its own, in parallel with you; follow it with wait_for_thread. It runs in your project, in your folder unless given a worktree of its own. " +
+		"Given a host or another project, it starts there, if you may reach it, once your people allow it; with conversation, it takes your work over with this conversation's record."}, t.start)
+	mcp.AddTool(server, &mcp.Tool{Name: "send_message", Description: "Send a message to a thread you started. If it is busy, the message waits its turn. " +
+		"Any other thread you may reach (in your project, another one, or on another host) gets it once your people allow it; with conversation, this conversation's record goes along, to hand the work over."}, t.send)
+	mcp.AddTool(server, &mcp.Tool{Name: "wait_for_thread", Description: "Wait until a thread finishes its turn or asks a question, then get its answer. If it is still working when the wait ends, call again. Give host for a thread on another host."}, t.wait)
+	mcp.AddTool(server, &mcp.Tool{Name: "read_thread", Description: "Read a thread's latest turns: what it was asked and what it answered. Give host for a thread on another host."}, t.read)
 	mcp.AddTool(server, &mcp.Tool{Name: "stop_thread", Description: "Stop the turn a thread you started is running."}, t.stop)
 	mcp.AddTool(server, &mcp.Tool{Name: "notify_user", Description: "Send your people a notification on their phones and other devices, and their chat channels, while you keep working; tapping it opens this thread. Use it sparingly: for a progress report on long work, a result they are waiting for, or when something needs their attention but not an answer right now. To ask something you need answered before you go on, ask in the conversation instead. They are told anyway when your turn ends, so do not notify only to say you are done."}, t.notify)
 	return server
@@ -101,6 +110,8 @@ func (s *service) serverFor(r *http.Request) *mcp.Server {
 type tools struct {
 	threads module.Threads
 	me      string
+	link    inabav1connect.AgentLinkServiceClient
+	hostID  string
 }
 
 func trusted() context.Context { return rpc.Trusted(context.Background()) }
@@ -146,6 +157,7 @@ type thread struct {
 	Provider string `json:"provider"`
 	Yours    bool   `json:"yours,omitempty" jsonschema:"you started it"`
 	You      bool   `json:"you,omitempty" jsonschema:"this is your own thread"`
+	HostID   string `json:"host_id,omitempty" jsonschema:"the host it is on, when not yours"`
 }
 
 func (t *tools) describe(th *inabav1.Thread) thread {
@@ -153,12 +165,17 @@ func (t *tools) describe(th *inabav1.Thread) thread {
 	return thread{ID: th.Id, Title: th.Title, Status: status, Provider: th.Provider, Yours: th.Labels[parentLabel] == t.me, You: th.Id == t.me}
 }
 
-type listIn struct{}
+type listIn struct {
+	Host    string `json:"host,omitempty" jsonschema:"a host's id: list the threads there you may reach"`
+	Project string `json:"project,omitempty" jsonschema:"a project's id: list the threads in it you may reach"`
+	Places  bool   `json:"places,omitempty" jsonschema:"also list the hosts and projects you may reach beyond your own"`
+}
 type listOut struct {
 	Threads []thread `json:"threads"`
+	Places  []place  `json:"places,omitempty"`
 }
 
-func (t *tools) list(_ context.Context, _ *mcp.CallToolRequest, _ listIn) (*mcp.CallToolResult, listOut, error) {
+func (t *tools) list(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, listOut, error) {
 	me, _, err := t.get("")
 	if err != nil {
 		return nil, listOut{}, err
@@ -173,26 +190,36 @@ func (t *tools) list(_ context.Context, _ *mcp.CallToolRequest, _ listIn) (*mcp.
 			out.Threads = append(out.Threads, t.describe(th))
 		}
 	}
+	if in.Places || !t.here(in.Host) || in.Project != "" && in.Project != me.ProjectId {
+		return t.listReach(ctx, me, in, out)
+	}
 	return nil, out, nil
 }
 
 type startIn struct {
-	Message  string `json:"message" jsonschema:"the task: what the new thread should do, with everything it needs to know"`
-	Title    string `json:"title,omitempty" jsonschema:"a short name for the thread"`
-	Provider string `json:"provider,omitempty" jsonschema:"the agent to run it; yours when left out"`
-	Worktree bool   `json:"worktree,omitempty" jsonschema:"give it a git worktree and branch of its own, so its changes stay apart from yours"`
+	Message      string `json:"message" jsonschema:"the task: what the new thread should do, with everything it needs to know"`
+	Title        string `json:"title,omitempty" jsonschema:"a short name for the thread"`
+	Provider     string `json:"provider,omitempty" jsonschema:"the agent to run it; yours when left out"`
+	Worktree     bool   `json:"worktree,omitempty" jsonschema:"give it a git worktree and branch of its own, so its changes stay apart from yours"`
+	Host         string `json:"host,omitempty" jsonschema:"a host's id, to start it there; yours when left out"`
+	Project      string `json:"project,omitempty" jsonschema:"a project's id, to start it there; yours when left out"`
+	Conversation bool   `json:"conversation,omitempty" jsonschema:"hand your work over: this conversation's record goes along with the message"`
 }
 type startOut struct {
-	ID string `json:"id"`
+	ID     string `json:"id"`
+	HostID string `json:"host_id,omitempty" jsonschema:"the host it is on, when not yours"`
 }
 
-func (t *tools) start(_ context.Context, _ *mcp.CallToolRequest, in startIn) (*mcp.CallToolResult, startOut, error) {
+func (t *tools) start(ctx context.Context, _ *mcp.CallToolRequest, in startIn) (*mcp.CallToolResult, startOut, error) {
 	me, _, err := t.get("")
 	if err != nil {
 		return nil, startOut{}, err
 	}
 	if strings.TrimSpace(in.Message) == "" {
 		return nil, startOut{}, errors.New("give the thread a message: its task")
+	}
+	if !t.here(in.Host) || in.Project != "" && in.Project != me.ProjectId {
+		return t.startThere(ctx, me, in)
 	}
 	depth, _ := strconv.Atoi(me.Labels[depthLabel])
 	if depth+1 > maxDepth {
@@ -228,28 +255,60 @@ func (t *tools) start(_ context.Context, _ *mcp.CallToolRequest, in startIn) (*m
 	}
 	_ = t.threads.SetLabel(th.Id, parentLabel, me.Id)
 	_ = t.threads.SetLabel(th.Id, depthLabel, strconv.Itoa(depth+1))
-	if _, err := t.threads.StartTurn(trusted(), &inabav1.StartTurnRequest{ThreadId: th.Id, Text: in.Message}); err != nil {
+	turn := &inabav1.StartTurnRequest{ThreadId: th.Id, Text: in.Message}
+	if in.Conversation {
+		if turn.Text, turn.Attachments, err = t.handOver(in.Message); err != nil {
+			return nil, startOut{}, err
+		}
+	}
+	if _, err := t.threads.StartTurn(t.passOn(me, in.Conversation), turn); err != nil {
 		return nil, startOut{}, errors.New(message(err))
+	}
+	if in.Conversation {
+		t.noteSent(&inabav1.SentTo{ThreadId: th.Id, ThreadTitle: th.Title})
 	}
 	return nil, startOut{ID: th.Id}, nil
 }
 
 type sendIn struct {
-	ID      string `json:"id" jsonschema:"the thread's id"`
-	Message string `json:"message"`
+	ID           string `json:"id" jsonschema:"the thread's id"`
+	Message      string `json:"message"`
+	Host         string `json:"host,omitempty" jsonschema:"the host the thread is on; yours when left out"`
+	Conversation bool   `json:"conversation,omitempty" jsonschema:"hand your work over: this conversation's record goes along with the message"`
 }
 type sendOut struct {
-	Queued bool `json:"queued" jsonschema:"the thread was busy; the message runs after what it is doing"`
+	Queued bool   `json:"queued" jsonschema:"the thread was busy; the message runs after what it is doing"`
+	HostID string `json:"host_id,omitempty" jsonschema:"the host it is on, when not yours"`
 }
 
-func (t *tools) send(_ context.Context, _ *mcp.CallToolRequest, in sendIn) (*mcp.CallToolResult, sendOut, error) {
+func (t *tools) send(ctx context.Context, _ *mcp.CallToolRequest, in sendIn) (*mcp.CallToolResult, sendOut, error) {
+	if !t.here(in.Host) {
+		return t.sendThere(ctx, in)
+	}
 	th, err := t.mine(in.ID)
+	if err != nil {
+		// Not one it started: another it may reach goes by its access list, through the server.
+		if t.link != nil {
+			return t.sendThere(ctx, in)
+		}
+		return nil, sendOut{}, err
+	}
+	turn := &inabav1.StartTurnRequest{ThreadId: th.Id, Text: in.Message}
+	if in.Conversation {
+		if turn.Text, turn.Attachments, err = t.handOver(in.Message); err != nil {
+			return nil, sendOut{}, err
+		}
+	}
+	me, _, err := t.get("")
 	if err != nil {
 		return nil, sendOut{}, err
 	}
-	res, err := t.threads.StartTurn(trusted(), &inabav1.StartTurnRequest{ThreadId: th.Id, Text: in.Message})
+	res, err := t.threads.StartTurn(t.passOn(me, in.Conversation), turn)
 	if err != nil {
 		return nil, sendOut{}, errors.New(message(err))
+	}
+	if in.Conversation {
+		t.noteSent(&inabav1.SentTo{ThreadId: th.Id, ThreadTitle: th.Title})
 	}
 	return nil, sendOut{Queued: res.QueuedId != ""}, nil
 }
@@ -257,6 +316,7 @@ func (t *tools) send(_ context.Context, _ *mcp.CallToolRequest, in sendIn) (*mcp
 type waitIn struct {
 	ID      string `json:"id" jsonschema:"the thread's id"`
 	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait at most; 120 when left out, 600 at most"`
+	Host    string `json:"host,omitempty" jsonschema:"the host the thread is on; yours when left out"`
 }
 type waitOut struct {
 	thread
@@ -268,12 +328,18 @@ type waitOut struct {
 }
 
 func (t *tools) wait(ctx context.Context, _ *mcp.CallToolRequest, in waitIn) (*mcp.CallToolResult, waitOut, error) {
-	if _, _, err := t.get(in.ID); err != nil {
-		return nil, waitOut{}, err
-	}
 	limit := defaultWait
 	if in.Seconds > 0 {
 		limit = min(time.Duration(in.Seconds)*time.Second, maxWait)
+	}
+	if !t.here(in.Host) {
+		return t.waitThere(ctx, in, limit)
+	}
+	if _, _, err := t.get(in.ID); err != nil {
+		if t.link != nil {
+			return t.waitThere(ctx, in, limit)
+		}
+		return nil, waitOut{}, err
 	}
 	deadline := time.Now().Add(limit)
 	for {
@@ -282,16 +348,8 @@ func (t *tools) wait(ctx context.Context, _ *mcp.CallToolRequest, in waitIn) (*m
 			return nil, waitOut{}, errors.New(message(err))
 		}
 		if th.Status != inabav1.ThreadStatus_THREAD_STATUS_RUNNING || time.Now().After(deadline) {
-			out := waitOut{thread: t.describe(th)}
-			turns, err := t.turns(in.ID, 1)
-			if err == nil && len(turns) > 0 {
-				last := turns[len(turns)-1]
-				out.Question, out.Error = last.Question, last.Error
-				if th.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
-					out.Answer = last.Answer
-				}
-			}
-			return nil, out, nil
+			turns, _ := t.turns(in.ID, 1)
+			return nil, t.waited(th, turns), nil
 		}
 		select {
 		case <-ctx.Done():
@@ -299,6 +357,19 @@ func (t *tools) wait(ctx context.Context, _ *mcp.CallToolRequest, in waitIn) (*m
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
+}
+
+// waited is what wait_for_thread answers for a thread and its last turn.
+func (t *tools) waited(th *inabav1.Thread, turns []turn) waitOut {
+	out := waitOut{thread: t.describe(th)}
+	if len(turns) > 0 {
+		last := turns[len(turns)-1]
+		out.Question, out.Error = last.Question, last.Error
+		if th.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
+			out.Answer = last.Answer
+		}
+	}
+	return out
 }
 
 type turn struct {
@@ -311,13 +382,20 @@ type turn struct {
 type readIn struct {
 	ID    string `json:"id" jsonschema:"the thread's id"`
 	Turns int    `json:"turns,omitempty" jsonschema:"how many of the latest turns; 1 when left out"`
+	Host  string `json:"host,omitempty" jsonschema:"the host the thread is on; yours when left out"`
 }
 type readOut struct {
 	Turns []turn `json:"turns"`
 }
 
-func (t *tools) read(_ context.Context, _ *mcp.CallToolRequest, in readIn) (*mcp.CallToolResult, readOut, error) {
+func (t *tools) read(ctx context.Context, _ *mcp.CallToolRequest, in readIn) (*mcp.CallToolResult, readOut, error) {
+	if !t.here(in.Host) {
+		return t.readThere(ctx, in)
+	}
 	if _, _, err := t.get(in.ID); err != nil {
+		if t.link != nil {
+			return t.readThere(ctx, in)
+		}
 		return nil, readOut{}, err
 	}
 	turns, err := t.turns(in.ID, max(1, min(in.Turns, 20)))
@@ -334,9 +412,14 @@ func (t *tools) turns(id string, n int) ([]turn, error) {
 	if err != nil {
 		return nil, errors.New(message(err))
 	}
+	return turnsOf(evs.Events, n), nil
+}
+
+// turnsOf folds a thread's events into its latest n turns.
+func turnsOf(events []*inabav1.Event, n int) []turn {
 	var out []turn
 	open := map[string]bool{}
-	for _, e := range evs.Events {
+	for _, e := range events {
 		switch p := e.Payload.(type) {
 		case *inabav1.Event_UserMessage:
 			out = append(out, turn{Asked: p.UserMessage.Text})
@@ -365,7 +448,7 @@ func (t *tools) turns(id string, n int) ([]turn, error) {
 			}
 		}
 	}
-	return out[max(0, len(out)-n):], nil
+	return out[max(0, len(out)-n):]
 }
 
 type stopIn struct {

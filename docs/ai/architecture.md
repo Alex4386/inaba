@@ -90,6 +90,12 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   on the host cannot load it, and the person pastes the address it ended at
   (`CompleteMcpServerSignIn`). A session takes up MCP servers when it opens;
   `Threads.ReloadTools` starts it again on its conversation after the running turn.
+- **Agents reaching other threads**: the `inaba` tools reach past their thread's children and project through
+  inaba-server's `AgentLinkService` (`internal/server/agentreach.go`), which the host calls over HTTPS with its own
+  token (`module.Server.Client`, `hostrun.asHost`). The server checks the access list (`agent_reach`, edited through
+  `AgentReachService` at the host, project and thread levels), then calls the target host over its tunnel as the
+  list's grantor with no permissions and `X-Inaba-Agent-From`. Asking the person is `Threads.Ask`, a permission
+  request of the host's own that `Respond` answers.
 - **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
   (`gen/`, `web/src/gen`, `apps/apple/InabaKit/Sources/*/Generated`, OpenAPI) comes from `make gen`.
 - **The Apple apps** are one Xcode project, `apps/apple/Inaba.xcodeproj`: the Mac app,

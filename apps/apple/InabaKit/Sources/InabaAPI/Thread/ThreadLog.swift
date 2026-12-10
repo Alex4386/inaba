@@ -36,8 +36,9 @@ public struct ThreadLog: Equatable, Sendable {
         case error(text: String, at: Date)
         /// One of the agent's plans for the turn, as it last stood. id is empty for an agent that keeps one plan.
         case plan(Plan)
-        /// Something the agent wants noticed, such as a limit coming up.
-        case notice(severity: String, title: String, description: String)
+        /// Something the agent wants noticed, such as a limit coming up. sentTo is set where the thread's conversation,
+        /// or its agent's message, was sent.
+        case notice(severity: String, title: String, description: String, sentTo: Inaba_V1_SentTo?)
         /// The agent compacting its context, by itself or on /compact.
         case compaction(Compaction)
         /// A line of the UI's own.
@@ -60,6 +61,8 @@ public struct ThreadLog: Equatable, Sendable {
         public var at: Date
         public var seq: UInt64
         public var attachments: [Inaba_V1_Attachment]
+        /// Set on a message another thread's agent sent through inaba.
+        public var from: Inaba_V1_AgentFrom? = nil
     }
 
     public struct Compaction: Equatable, Sendable {
@@ -111,6 +114,8 @@ public struct ThreadLog: Equatable, Sendable {
         public var title: String
         public var options: [Inaba_V1_PermissionRequest.Option]
         public var answer: String?
+        /// Set on inaba's own question, whether its agent tools may reach another thread.
+        public var reach: Inaba_V1_ReachAsk? = nil
     }
 
     /// A form the agent asks the person to fill in; answer is accept, decline or cancelled. url is set for one that
@@ -190,12 +195,12 @@ extension ThreadLog.Item {
     /// An item as the host sent it; times it did not have are now, as the host leaves them unset.
     init(_ p: Inaba_V1_ThreadLogItem) {
         switch p.kind {
-        case .user(let u): self = .user(.init(text: u.text, at: date(u.hasAt, u.at), seq: u.seq, attachments: u.attachments))
+        case .user(let u): self = .user(.init(text: u.text, at: date(u.hasAt, u.at), seq: u.seq, attachments: u.attachments, from: u.hasFrom ? u.from : nil))
         case .assistant(let t): self = .assistant(text: t.text, at: date(t.hasAt, t.at), seq: t.seq)
         case .thought(let t): self = .thought(text: t.text, at: date(t.hasAt, t.at))
         case .error(let t): self = .error(text: t.text, at: date(t.hasAt, t.at))
         case .plan(let x): self = .plan(.init(id: x.id, entries: x.entries, markdown: x.hasMarkdown ? x.markdown : nil))
-        case .notice(let n): self = .notice(severity: n.severity, title: n.title, description: n.description_p)
+        case .notice(let n): self = .notice(severity: n.severity, title: n.title, description: n.description_p, sentTo: n.hasSentTo ? n.sentTo : nil)
         case .compaction(let c): self = .compaction(.init(id: c.id, status: c.status, summary: c.summary, error: c.error))
         case .note(let n):
             switch n.kind {
@@ -211,7 +216,8 @@ extension ThreadLog.Item {
         case .tool(let t):
             self = .tool(.init(id: t.id, title: t.title, kind: t.kind, status: t.status, input: t.input, output: t.output, agents: t.agents,
                                images: t.images, imagesSeq: t.imagesSeq))
-        case .permission(let x): self = .permission(.init(requestID: x.requestID, title: x.title, options: x.options, answer: x.hasAnswer ? x.answer : nil))
+        case .permission(let x):
+            self = .permission(.init(requestID: x.requestID, title: x.title, options: x.options, answer: x.hasAnswer ? x.answer : nil, reach: x.hasReach ? x.reach : nil))
         case .form(let f):
             self = .form(.init(requestID: f.requestID, message: f.message, url: f.hasURL ? f.url : nil, answer: f.hasAnswer ? f.answer : nil,
                                fields: f.fields.map(FormSchema.Field.init), pairs: f.pairs))

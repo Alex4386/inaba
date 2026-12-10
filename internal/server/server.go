@@ -159,6 +159,8 @@ type Server struct {
 	// calls are the signed-in requests under way, so ending a sign-in ends them too.
 	callsMu sync.Mutex
 	calls   map[*openCall]struct{}
+	// reachActs paces what agents do through AgentLinkService.
+	reachActs reachLimits
 }
 
 // link is a connected host.
@@ -223,6 +225,8 @@ func (s *Server) Handler() (http.Handler, error) {
 	inabav1connect.RegisterPresenceServiceHandler(rpcServer, s)
 	inabav1connect.RegisterAdminServiceHandler(rpcServer, admin{s})
 	inabav1connect.RegisterNotificationServiceHandler(rpcServer, notifications{s: s})
+	inabav1connect.RegisterAgentReachServiceHandler(rpcServer, agentReach{s})
+	inabav1connect.RegisterAgentLinkServiceHandler(rpcServer, agentLink{s})
 	// The REST mapping claims "/" on its mux, so the API gets a mux of its own.
 	api := http.NewServeMux()
 	if err := rpc.Mount(api, rpcServer); err != nil {
@@ -448,6 +452,16 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			return
 		}
 		secret, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		// Hosts call the agent link with their own token, which stands for the host and is taken only here.
+		if strings.HasPrefix(p, "/"+inabav1connect.AgentLinkServiceName+"/") {
+			t, err := s.store.LookupToken(secret)
+			if !bearer || err != nil || (t.Kind != store.KindHost && t.Kind != store.KindHostAccess) {
+				writeError(w, http.StatusUnauthorized, "unauthenticated", "a host calls this with its own token")
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), hostKey{}, t.Owner)))
+			return
+		}
 		if !bearer {
 			if c, err := r.Cookie(sessionCookie); err == nil {
 				secret = c.Value
@@ -916,6 +930,8 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 			// The host trusts the server's check; the user's credentials stay here.
 			pr.Out.Header.Del("Cookie")
 			pr.Out.Header.Del("Authorization")
+			// Only the server's own calls for agents (AgentLinkService) say a message comes from one.
+			pr.Out.Header.Del(rpc.AgentFromHeader)
 			// The host enforces these. Set, never passed through, so a caller cannot claim more.
 			// A webhook call has no account behind it, and so no permissions.
 			var granted []string

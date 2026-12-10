@@ -202,6 +202,8 @@ message QueuedMessage {
   repeated Attachment attachments = 3;
   // As UserMessage.resume.
   bool resume = 4;
+  // As UserMessage.from.
+  AgentFrom from = 5;
 }
 
 // A folder on the host that threads are grouped under.
@@ -328,6 +330,26 @@ message UserMessage {
   string message_id = 4;
   // Written by inaba, not a person: it carries on a turn the host's restart cut short.
   bool resume = 3;
+  // Sent by another thread's agent through inaba (its send_message or start_thread tools), not by a person
+  // here; unset for a person's message.
+  AgentFrom from = 5;
+}
+
+// Where a message another thread's agent sent came from, as inaba-server vouched for it: the server sets it
+// on the calls it relays for agent tools (rpc.AgentFromHeader), and a host takes it only from the server.
+message AgentFrom {
+  string host_id = 1;
+  string host_name = 2;
+  string thread_id = 3;
+  string thread_title = 4;
+  // The account the message was sent as: whoever set the access list that let the agent reach here.
+  string user_id = 5;
+  string user_name = 6;
+  // How many agents it passed through: 1 for one sent by an agent working on a person's message, one more
+  // for each agent's message relayed on. inaba-server refuses a relay past its limit.
+  uint32 hops = 7;
+  // It hands the sending thread's work over: the conversation's record is attached.
+  bool hand_over = 8;
 }
 
 // The agent's plan for the turn, whole each time it changes.
@@ -481,6 +503,26 @@ message PermissionRequest {
   string title = 2;
   repeated Option options = 3;
   google.protobuf.Value raw = 4;
+  // Asked by inaba itself, not the agent: its agent tools want to reach another thread. A client says it in
+  // its own words from this and the options' kinds; title and the options' names say it in English.
+  ReachAsk reach = 5;
+}
+
+// What an agent asks to do in another thread, through inaba's agent tools.
+message ReachAsk {
+  // send (a message to a thread there), create (a new thread there) or hand_over (either, with this
+  // thread's conversation attached).
+  string act = 1;
+  string host_id = 2;
+  string host_name = 3;
+  // The project the new thread goes in, for create.
+  string project_name = 4;
+  // The thread the message goes to, for send.
+  string thread_title = 5;
+  // What it would send, whole (the record a hand-over attaches aside), for the person to read before they allow it.
+  string text_preview = 6;
+  // The thread it goes to, for send; empty for create.
+  string thread_id = 7;
 }
 
 message PermissionResolved {
@@ -878,6 +920,8 @@ message GetTranscriptResponse {
   string note = 2;
   // The conversation was too long to send whole: its earliest turns are left out.
   bool truncated = 3;
+  // The name to attach it under, which note names; empty from a host before this field.
+  string file_name = 4;
 }
 
 // Where a thread's conversation was sent.
@@ -886,6 +930,11 @@ message SentTo {
   string host_name = 2;
   string thread_id = 3;
   string thread_title = 4;
+  // The thread's agent sent it, with inaba's agent tools, rather than a person; for a message without the
+  // conversation too.
+  bool by_agent = 5;
+  // Only a message was sent, not the conversation.
+  bool message_only = 6;
 }
 message NoteSentRequest {
   string thread_id = 1;
@@ -1092,6 +1141,8 @@ message ThreadLogItem {
     uint64 seq = 3;
     // Without their bytes: GetAttachment has them, by seq and place.
     repeated Attachment attachments = 4;
+    // As UserMessage.from: another thread's agent sent it.
+    AgentFrom from = 5;
   }
   // The agent's text, its thinking, or an error. seq, the event that began it, only on the agent's text.
   message Text {
@@ -1147,6 +1198,8 @@ message ThreadLogItem {
     repeated PermissionRequest.Option options = 3;
     // The option picked, or cancelled; unset while it waits.
     optional string answer = 4;
+    // As PermissionRequest.reach.
+    ReachAsk reach = 5;
   }
   // A form the agent asks the person to fill in.
   message Form {
@@ -1965,6 +2018,9 @@ message SystemInfo {
   // The update channel that version came from, as UpgradeHostRequest names it; the host
   // reads its own version, so no client has to know how.
   string update_channel = 19;
+  // It keeps where a message another thread's agent sent came from (UserMessage.from). inaba-server lets agents
+  // reach the host only then: an older one would keep their messages as the account's own, a person's.
+  bool takes_agent_from = 20;
 }
 
 // What the host's agents have used, from the events the host keeps. Anyone who can use

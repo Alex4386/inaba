@@ -101,6 +101,8 @@ func (p *peers) Connect(ctx context.Context, req *inabav1.ConnectRequest) (*inab
 		}
 		r.Header.Set(rpc.PermissionsHeader, permissions)
 		r.Header.Set(rpc.UserHeader, user)
+		// Only inaba-server says a message comes from another thread's agent, and not over a direct connection.
+		r.Header.Del(rpc.AgentFromHeader)
 		// So a connection opened over this one ends with the same sign-in.
 		r.Header.Set(rpc.TokenHeader, token)
 		r.Header.Set(rpc.TokenExpiresHeader, expires)

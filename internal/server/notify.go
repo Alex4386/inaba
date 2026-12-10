@@ -223,6 +223,9 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		if err := s.store.DropSnoozes(hostID, "thread", al.ThreadId); err != nil {
 			slog.Warn("could not drop a deleted thread's snoozes", "host", hostID, "thread", al.ThreadId, "error", err)
 		}
+		if err := s.store.DeleteAgentReach(hostID, reachScope("", al.ThreadId)); err != nil {
+			slog.Warn("could not drop a deleted thread's access list", "host", hostID, "thread", al.ThreadId, "error", err)
+		}
 		return
 	}
 	users, err := s.store.UsersOf(hostID)

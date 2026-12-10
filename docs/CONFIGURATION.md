@@ -212,3 +212,16 @@ oidc:
   client_id: inaba
   name: Example SSO
 ```
+
+## Agents reaching other threads
+
+The agent tools module (on by default) lets a thread's agent start threads in its own project, follow them and
+read them. To let agents also message threads in other projects or on your other hosts, start threads there and
+hand work over, open **Settings → Modules → Tools for agents → Settings** on a host, a project's settings, or a
+thread's settings. Nothing is reached until you choose hosts there; a thread's choice overrides its project's, which
+overrides the host's.
+
+The agents act as you, the person who saved it, on the hosts you chose, with none of your permissions there: anyone
+who can run a thread at that level, and any agent running there, uses that access. Each message or new thread is
+asked of the person in the thread first, unless you turn on auto mode; reading other threads is not asked. This needs
+the server and the hosts at this version or later.

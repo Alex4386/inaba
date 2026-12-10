@@ -176,7 +176,7 @@ func (x TextDelta_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TextDelta_Kind.Descriptor instead.
 func (TextDelta_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{26, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{27, 0}
 }
 
 type ThreadLogItem_Note_Kind int32
@@ -240,7 +240,7 @@ func (x ThreadLogItem_Note_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ThreadLogItem_Note_Kind.Descriptor instead.
 func (ThreadLogItem_Note_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 2, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 2, 0}
 }
 
 type Provider struct {
@@ -1140,7 +1140,9 @@ type QueuedMessage struct {
 	Text        string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	Attachments []*Attachment          `protobuf:"bytes,3,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	// As UserMessage.resume.
-	Resume        bool `protobuf:"varint,4,opt,name=resume,proto3" json:"resume,omitempty"`
+	Resume bool `protobuf:"varint,4,opt,name=resume,proto3" json:"resume,omitempty"`
+	// As UserMessage.from.
+	From          *AgentFrom `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1201,6 +1203,13 @@ func (x *QueuedMessage) GetResume() bool {
 		return x.Resume
 	}
 	return false
+}
+
+func (x *QueuedMessage) GetFrom() *AgentFrom {
+	if x != nil {
+		return x.From
+	}
+	return nil
 }
 
 // A folder on the host that threads are grouped under.
@@ -2218,7 +2227,10 @@ type UserMessage struct {
 	// The agent's own id for the message, where it gave one: on a message brought in from its session.
 	MessageId string `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Written by inaba, not a person: it carries on a turn the host's restart cut short.
-	Resume        bool `protobuf:"varint,3,opt,name=resume,proto3" json:"resume,omitempty"`
+	Resume bool `protobuf:"varint,3,opt,name=resume,proto3" json:"resume,omitempty"`
+	// Sent by another thread's agent through inaba (its send_message or start_thread tools), not by a person
+	// here; unset for a person's message.
+	From          *AgentFrom `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2281,6 +2293,119 @@ func (x *UserMessage) GetResume() bool {
 	return false
 }
 
+func (x *UserMessage) GetFrom() *AgentFrom {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+// Where a message another thread's agent sent came from, as inaba-server vouched for it: the server sets it
+// on the calls it relays for agent tools (rpc.AgentFromHeader), and a host takes it only from the server.
+type AgentFrom struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	HostId      string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	HostName    string                 `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ThreadTitle string                 `protobuf:"bytes,4,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
+	// The account the message was sent as: whoever set the access list that let the agent reach here.
+	UserId   string `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserName string `protobuf:"bytes,6,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
+	// How many agents it passed through: 1 for one sent by an agent working on a person's message, one more
+	// for each agent's message relayed on. inaba-server refuses a relay past its limit.
+	Hops uint32 `protobuf:"varint,7,opt,name=hops,proto3" json:"hops,omitempty"`
+	// It hands the sending thread's work over: the conversation's record is attached.
+	HandOver      bool `protobuf:"varint,8,opt,name=hand_over,json=handOver,proto3" json:"hand_over,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentFrom) Reset() {
+	*x = AgentFrom{}
+	mi := &file_inaba_v1_host_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentFrom) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentFrom) ProtoMessage() {}
+
+func (x *AgentFrom) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_host_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentFrom.ProtoReflect.Descriptor instead.
+func (*AgentFrom) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *AgentFrom) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetHostName() string {
+	if x != nil {
+		return x.HostName
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetThreadTitle() string {
+	if x != nil {
+		return x.ThreadTitle
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetUserName() string {
+	if x != nil {
+		return x.UserName
+	}
+	return ""
+}
+
+func (x *AgentFrom) GetHops() uint32 {
+	if x != nil {
+		return x.Hops
+	}
+	return 0
+}
+
+func (x *AgentFrom) GetHandOver() bool {
+	if x != nil {
+		return x.HandOver
+	}
+	return false
+}
+
 // The agent's plan for the turn, whole each time it changes.
 type Plan struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -2298,7 +2423,7 @@ type Plan struct {
 
 func (x *Plan) Reset() {
 	*x = Plan{}
-	mi := &file_inaba_v1_host_proto_msgTypes[20]
+	mi := &file_inaba_v1_host_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2310,7 +2435,7 @@ func (x *Plan) String() string {
 func (*Plan) ProtoMessage() {}
 
 func (x *Plan) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[20]
+	mi := &file_inaba_v1_host_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2323,7 +2448,7 @@ func (x *Plan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plan.ProtoReflect.Descriptor instead.
 func (*Plan) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{20}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Plan) GetEntries() []*Plan_Entry {
@@ -2373,7 +2498,7 @@ type Notice struct {
 
 func (x *Notice) Reset() {
 	*x = Notice{}
-	mi := &file_inaba_v1_host_proto_msgTypes[21]
+	mi := &file_inaba_v1_host_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2385,7 +2510,7 @@ func (x *Notice) String() string {
 func (*Notice) ProtoMessage() {}
 
 func (x *Notice) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[21]
+	mi := &file_inaba_v1_host_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2398,7 +2523,7 @@ func (x *Notice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notice.ProtoReflect.Descriptor instead.
 func (*Notice) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{21}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Notice) GetSeverity() string {
@@ -2446,7 +2571,7 @@ type PromptSuggestions struct {
 
 func (x *PromptSuggestions) Reset() {
 	*x = PromptSuggestions{}
-	mi := &file_inaba_v1_host_proto_msgTypes[22]
+	mi := &file_inaba_v1_host_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2458,7 +2583,7 @@ func (x *PromptSuggestions) String() string {
 func (*PromptSuggestions) ProtoMessage() {}
 
 func (x *PromptSuggestions) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[22]
+	mi := &file_inaba_v1_host_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2471,7 +2596,7 @@ func (x *PromptSuggestions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromptSuggestions.ProtoReflect.Descriptor instead.
 func (*PromptSuggestions) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{22}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PromptSuggestions) GetSuggestions() []string {
@@ -2490,7 +2615,7 @@ type CommandsChanged struct {
 
 func (x *CommandsChanged) Reset() {
 	*x = CommandsChanged{}
-	mi := &file_inaba_v1_host_proto_msgTypes[23]
+	mi := &file_inaba_v1_host_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2502,7 +2627,7 @@ func (x *CommandsChanged) String() string {
 func (*CommandsChanged) ProtoMessage() {}
 
 func (x *CommandsChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[23]
+	mi := &file_inaba_v1_host_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2515,7 +2640,7 @@ func (x *CommandsChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandsChanged.ProtoReflect.Descriptor instead.
 func (*CommandsChanged) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{23}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CommandsChanged) GetCommands() []*Command {
@@ -2534,7 +2659,7 @@ type UsageChanged struct {
 
 func (x *UsageChanged) Reset() {
 	*x = UsageChanged{}
-	mi := &file_inaba_v1_host_proto_msgTypes[24]
+	mi := &file_inaba_v1_host_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2546,7 +2671,7 @@ func (x *UsageChanged) String() string {
 func (*UsageChanged) ProtoMessage() {}
 
 func (x *UsageChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[24]
+	mi := &file_inaba_v1_host_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2559,7 +2684,7 @@ func (x *UsageChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageChanged.ProtoReflect.Descriptor instead.
 func (*UsageChanged) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{24}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UsageChanged) GetUsage() *Usage {
@@ -2583,7 +2708,7 @@ type Rewound struct {
 
 func (x *Rewound) Reset() {
 	*x = Rewound{}
-	mi := &file_inaba_v1_host_proto_msgTypes[25]
+	mi := &file_inaba_v1_host_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2595,7 +2720,7 @@ func (x *Rewound) String() string {
 func (*Rewound) ProtoMessage() {}
 
 func (x *Rewound) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[25]
+	mi := &file_inaba_v1_host_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2608,7 +2733,7 @@ func (x *Rewound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rewound.ProtoReflect.Descriptor instead.
 func (*Rewound) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{25}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Rewound) GetToSeq() uint64 {
@@ -2638,7 +2763,7 @@ type TextDelta struct {
 
 func (x *TextDelta) Reset() {
 	*x = TextDelta{}
-	mi := &file_inaba_v1_host_proto_msgTypes[26]
+	mi := &file_inaba_v1_host_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2650,7 +2775,7 @@ func (x *TextDelta) String() string {
 func (*TextDelta) ProtoMessage() {}
 
 func (x *TextDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[26]
+	mi := &file_inaba_v1_host_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2663,7 +2788,7 @@ func (x *TextDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextDelta.ProtoReflect.Descriptor instead.
 func (*TextDelta) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{26}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *TextDelta) GetKind() TextDelta_Kind {
@@ -2717,7 +2842,7 @@ type ToolCall struct {
 
 func (x *ToolCall) Reset() {
 	*x = ToolCall{}
-	mi := &file_inaba_v1_host_proto_msgTypes[27]
+	mi := &file_inaba_v1_host_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2729,7 +2854,7 @@ func (x *ToolCall) String() string {
 func (*ToolCall) ProtoMessage() {}
 
 func (x *ToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[27]
+	mi := &file_inaba_v1_host_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2742,7 +2867,7 @@ func (x *ToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
 func (*ToolCall) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{27}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ToolCall) GetId() string {
@@ -2843,7 +2968,7 @@ type WorkflowAgent struct {
 
 func (x *WorkflowAgent) Reset() {
 	*x = WorkflowAgent{}
-	mi := &file_inaba_v1_host_proto_msgTypes[28]
+	mi := &file_inaba_v1_host_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2855,7 +2980,7 @@ func (x *WorkflowAgent) String() string {
 func (*WorkflowAgent) ProtoMessage() {}
 
 func (x *WorkflowAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[28]
+	mi := &file_inaba_v1_host_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2868,7 +2993,7 @@ func (x *WorkflowAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowAgent.ProtoReflect.Descriptor instead.
 func (*WorkflowAgent) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{28}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *WorkflowAgent) GetId() string {
@@ -2966,7 +3091,7 @@ type WorkflowStep struct {
 
 func (x *WorkflowStep) Reset() {
 	*x = WorkflowStep{}
-	mi := &file_inaba_v1_host_proto_msgTypes[29]
+	mi := &file_inaba_v1_host_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2978,7 +3103,7 @@ func (x *WorkflowStep) String() string {
 func (*WorkflowStep) ProtoMessage() {}
 
 func (x *WorkflowStep) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[29]
+	mi := &file_inaba_v1_host_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2991,7 +3116,7 @@ func (x *WorkflowStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowStep.ProtoReflect.Descriptor instead.
 func (*WorkflowStep) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{29}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WorkflowStep) GetKind() string {
@@ -3048,7 +3173,7 @@ type GetWorkflowAgentRequest struct {
 
 func (x *GetWorkflowAgentRequest) Reset() {
 	*x = GetWorkflowAgentRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[30]
+	mi := &file_inaba_v1_host_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3060,7 +3185,7 @@ func (x *GetWorkflowAgentRequest) String() string {
 func (*GetWorkflowAgentRequest) ProtoMessage() {}
 
 func (x *GetWorkflowAgentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[30]
+	mi := &file_inaba_v1_host_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3073,7 +3198,7 @@ func (x *GetWorkflowAgentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowAgentRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkflowAgentRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{30}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetWorkflowAgentRequest) GetThreadId() string {
@@ -3106,7 +3231,7 @@ type GetWorkflowAgentResponse struct {
 
 func (x *GetWorkflowAgentResponse) Reset() {
 	*x = GetWorkflowAgentResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[31]
+	mi := &file_inaba_v1_host_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3118,7 +3243,7 @@ func (x *GetWorkflowAgentResponse) String() string {
 func (*GetWorkflowAgentResponse) ProtoMessage() {}
 
 func (x *GetWorkflowAgentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[31]
+	mi := &file_inaba_v1_host_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3131,7 +3256,7 @@ func (x *GetWorkflowAgentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowAgentResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkflowAgentResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{31}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetWorkflowAgentResponse) GetSteps() []*WorkflowStep {
@@ -3142,18 +3267,21 @@ func (x *GetWorkflowAgentResponse) GetSteps() []*WorkflowStep {
 }
 
 type PermissionRequest struct {
-	state         protoimpl.MessageState      `protogen:"open.v1"`
-	RequestId     string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Title         string                      `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Options       []*PermissionRequest_Option `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
-	Raw           *structpb.Value             `protobuf:"bytes,4,opt,name=raw,proto3" json:"raw,omitempty"`
+	state     protoimpl.MessageState      `protogen:"open.v1"`
+	RequestId string                      `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Title     string                      `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Options   []*PermissionRequest_Option `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
+	Raw       *structpb.Value             `protobuf:"bytes,4,opt,name=raw,proto3" json:"raw,omitempty"`
+	// Asked by inaba itself, not the agent: its agent tools want to reach another thread. A client says it in
+	// its own words from this and the options' kinds; title and the options' names say it in English.
+	Reach         *ReachAsk `protobuf:"bytes,5,opt,name=reach,proto3" json:"reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PermissionRequest) Reset() {
 	*x = PermissionRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[32]
+	mi := &file_inaba_v1_host_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3293,7 @@ func (x *PermissionRequest) String() string {
 func (*PermissionRequest) ProtoMessage() {}
 
 func (x *PermissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[32]
+	mi := &file_inaba_v1_host_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3306,7 @@ func (x *PermissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionRequest.ProtoReflect.Descriptor instead.
 func (*PermissionRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{32}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PermissionRequest) GetRequestId() string {
@@ -3209,6 +3337,112 @@ func (x *PermissionRequest) GetRaw() *structpb.Value {
 	return nil
 }
 
+func (x *PermissionRequest) GetReach() *ReachAsk {
+	if x != nil {
+		return x.Reach
+	}
+	return nil
+}
+
+// What an agent asks to do in another thread, through inaba's agent tools.
+type ReachAsk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// send (a message to a thread there), create (a new thread there) or hand_over (either, with this
+	// thread's conversation attached).
+	Act      string `protobuf:"bytes,1,opt,name=act,proto3" json:"act,omitempty"`
+	HostId   string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	HostName string `protobuf:"bytes,3,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	// The project the new thread goes in, for create.
+	ProjectName string `protobuf:"bytes,4,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// The thread the message goes to, for send.
+	ThreadTitle string `protobuf:"bytes,5,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
+	// What it would send, whole (the record a hand-over attaches aside), for the person to read before they allow it.
+	TextPreview string `protobuf:"bytes,6,opt,name=text_preview,json=textPreview,proto3" json:"text_preview,omitempty"`
+	// The thread it goes to, for send; empty for create.
+	ThreadId      string `protobuf:"bytes,7,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReachAsk) Reset() {
+	*x = ReachAsk{}
+	mi := &file_inaba_v1_host_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReachAsk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReachAsk) ProtoMessage() {}
+
+func (x *ReachAsk) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_host_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReachAsk.ProtoReflect.Descriptor instead.
+func (*ReachAsk) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ReachAsk) GetAct() string {
+	if x != nil {
+		return x.Act
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetHostName() string {
+	if x != nil {
+		return x.HostName
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetThreadTitle() string {
+	if x != nil {
+		return x.ThreadTitle
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetTextPreview() string {
+	if x != nil {
+		return x.TextPreview
+	}
+	return ""
+}
+
+func (x *ReachAsk) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
 type PermissionResolved struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	RequestId string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -3222,7 +3456,7 @@ type PermissionResolved struct {
 
 func (x *PermissionResolved) Reset() {
 	*x = PermissionResolved{}
-	mi := &file_inaba_v1_host_proto_msgTypes[33]
+	mi := &file_inaba_v1_host_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3234,7 +3468,7 @@ func (x *PermissionResolved) String() string {
 func (*PermissionResolved) ProtoMessage() {}
 
 func (x *PermissionResolved) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[33]
+	mi := &file_inaba_v1_host_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3247,7 +3481,7 @@ func (x *PermissionResolved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionResolved.ProtoReflect.Descriptor instead.
 func (*PermissionResolved) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{33}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PermissionResolved) GetRequestId() string {
@@ -3292,7 +3526,7 @@ type FormRequest struct {
 
 func (x *FormRequest) Reset() {
 	*x = FormRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[34]
+	mi := &file_inaba_v1_host_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3304,7 +3538,7 @@ func (x *FormRequest) String() string {
 func (*FormRequest) ProtoMessage() {}
 
 func (x *FormRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[34]
+	mi := &file_inaba_v1_host_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3317,7 +3551,7 @@ func (x *FormRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FormRequest.ProtoReflect.Descriptor instead.
 func (*FormRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{34}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *FormRequest) GetRequestId() string {
@@ -3363,7 +3597,7 @@ type TurnStarted struct {
 
 func (x *TurnStarted) Reset() {
 	*x = TurnStarted{}
-	mi := &file_inaba_v1_host_proto_msgTypes[35]
+	mi := &file_inaba_v1_host_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3375,7 +3609,7 @@ func (x *TurnStarted) String() string {
 func (*TurnStarted) ProtoMessage() {}
 
 func (x *TurnStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[35]
+	mi := &file_inaba_v1_host_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3388,7 +3622,7 @@ func (x *TurnStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnStarted.ProtoReflect.Descriptor instead.
 func (*TurnStarted) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{35}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{37}
 }
 
 type TurnEnded struct {
@@ -3409,7 +3643,7 @@ type TurnEnded struct {
 
 func (x *TurnEnded) Reset() {
 	*x = TurnEnded{}
-	mi := &file_inaba_v1_host_proto_msgTypes[36]
+	mi := &file_inaba_v1_host_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3421,7 +3655,7 @@ func (x *TurnEnded) String() string {
 func (*TurnEnded) ProtoMessage() {}
 
 func (x *TurnEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[36]
+	mi := &file_inaba_v1_host_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3434,7 +3668,7 @@ func (x *TurnEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnEnded.ProtoReflect.Descriptor instead.
 func (*TurnEnded) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{36}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *TurnEnded) GetStopReason() string {
@@ -3474,7 +3708,7 @@ type ModeChanged struct {
 
 func (x *ModeChanged) Reset() {
 	*x = ModeChanged{}
-	mi := &file_inaba_v1_host_proto_msgTypes[37]
+	mi := &file_inaba_v1_host_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3486,7 +3720,7 @@ func (x *ModeChanged) String() string {
 func (*ModeChanged) ProtoMessage() {}
 
 func (x *ModeChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[37]
+	mi := &file_inaba_v1_host_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3499,7 +3733,7 @@ func (x *ModeChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModeChanged.ProtoReflect.Descriptor instead.
 func (*ModeChanged) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{37}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ModeChanged) GetMode() ThreadMode {
@@ -3520,7 +3754,7 @@ type RawEvent struct {
 
 func (x *RawEvent) Reset() {
 	*x = RawEvent{}
-	mi := &file_inaba_v1_host_proto_msgTypes[38]
+	mi := &file_inaba_v1_host_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3532,7 +3766,7 @@ func (x *RawEvent) String() string {
 func (*RawEvent) ProtoMessage() {}
 
 func (x *RawEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[38]
+	mi := &file_inaba_v1_host_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3545,7 +3779,7 @@ func (x *RawEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RawEvent.ProtoReflect.Descriptor instead.
 func (*RawEvent) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{38}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RawEvent) GetMethod() string {
@@ -3570,7 +3804,7 @@ type ListProvidersRequest struct {
 
 func (x *ListProvidersRequest) Reset() {
 	*x = ListProvidersRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[39]
+	mi := &file_inaba_v1_host_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3582,7 +3816,7 @@ func (x *ListProvidersRequest) String() string {
 func (*ListProvidersRequest) ProtoMessage() {}
 
 func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[39]
+	mi := &file_inaba_v1_host_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3595,7 +3829,7 @@ func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{39}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{41}
 }
 
 type ListProvidersResponse struct {
@@ -3607,7 +3841,7 @@ type ListProvidersResponse struct {
 
 func (x *ListProvidersResponse) Reset() {
 	*x = ListProvidersResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[40]
+	mi := &file_inaba_v1_host_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3619,7 +3853,7 @@ func (x *ListProvidersResponse) String() string {
 func (*ListProvidersResponse) ProtoMessage() {}
 
 func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[40]
+	mi := &file_inaba_v1_host_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3632,7 +3866,7 @@ func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{40}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListProvidersResponse) GetProviders() []*Provider {
@@ -3669,7 +3903,7 @@ type CreateThreadRequest struct {
 
 func (x *CreateThreadRequest) Reset() {
 	*x = CreateThreadRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[41]
+	mi := &file_inaba_v1_host_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3681,7 +3915,7 @@ func (x *CreateThreadRequest) String() string {
 func (*CreateThreadRequest) ProtoMessage() {}
 
 func (x *CreateThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[41]
+	mi := &file_inaba_v1_host_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3694,7 +3928,7 @@ func (x *CreateThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateThreadRequest.ProtoReflect.Descriptor instead.
 func (*CreateThreadRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{41}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CreateThreadRequest) GetProvider() string {
@@ -3772,7 +4006,7 @@ type ListProviderSessionsRequest struct {
 
 func (x *ListProviderSessionsRequest) Reset() {
 	*x = ListProviderSessionsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[42]
+	mi := &file_inaba_v1_host_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3784,7 +4018,7 @@ func (x *ListProviderSessionsRequest) String() string {
 func (*ListProviderSessionsRequest) ProtoMessage() {}
 
 func (x *ListProviderSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[42]
+	mi := &file_inaba_v1_host_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3797,7 +4031,7 @@ func (x *ListProviderSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListProviderSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{42}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListProviderSessionsRequest) GetProvider() string {
@@ -3830,7 +4064,7 @@ type ListProviderSessionsResponse struct {
 
 func (x *ListProviderSessionsResponse) Reset() {
 	*x = ListProviderSessionsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[43]
+	mi := &file_inaba_v1_host_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3842,7 +4076,7 @@ func (x *ListProviderSessionsResponse) String() string {
 func (*ListProviderSessionsResponse) ProtoMessage() {}
 
 func (x *ListProviderSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[43]
+	mi := &file_inaba_v1_host_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3855,7 +4089,7 @@ func (x *ListProviderSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListProviderSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{43}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListProviderSessionsResponse) GetSessions() []*ProviderSession {
@@ -3880,7 +4114,7 @@ type ProviderSession struct {
 
 func (x *ProviderSession) Reset() {
 	*x = ProviderSession{}
-	mi := &file_inaba_v1_host_proto_msgTypes[44]
+	mi := &file_inaba_v1_host_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3892,7 +4126,7 @@ func (x *ProviderSession) String() string {
 func (*ProviderSession) ProtoMessage() {}
 
 func (x *ProviderSession) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[44]
+	mi := &file_inaba_v1_host_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3905,7 +4139,7 @@ func (x *ProviderSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderSession.ProtoReflect.Descriptor instead.
 func (*ProviderSession) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{44}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ProviderSession) GetId() string {
@@ -3957,7 +4191,7 @@ type Worktree struct {
 
 func (x *Worktree) Reset() {
 	*x = Worktree{}
-	mi := &file_inaba_v1_host_proto_msgTypes[45]
+	mi := &file_inaba_v1_host_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3969,7 +4203,7 @@ func (x *Worktree) String() string {
 func (*Worktree) ProtoMessage() {}
 
 func (x *Worktree) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[45]
+	mi := &file_inaba_v1_host_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3982,7 +4216,7 @@ func (x *Worktree) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Worktree.ProtoReflect.Descriptor instead.
 func (*Worktree) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{45}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *Worktree) GetBranch() string {
@@ -4007,7 +4241,7 @@ type ListThreadsRequest struct {
 
 func (x *ListThreadsRequest) Reset() {
 	*x = ListThreadsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[46]
+	mi := &file_inaba_v1_host_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4019,7 +4253,7 @@ func (x *ListThreadsRequest) String() string {
 func (*ListThreadsRequest) ProtoMessage() {}
 
 func (x *ListThreadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[46]
+	mi := &file_inaba_v1_host_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4032,7 +4266,7 @@ func (x *ListThreadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadsRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{46}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{48}
 }
 
 type ListThreadsResponse struct {
@@ -4044,7 +4278,7 @@ type ListThreadsResponse struct {
 
 func (x *ListThreadsResponse) Reset() {
 	*x = ListThreadsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[47]
+	mi := &file_inaba_v1_host_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4056,7 +4290,7 @@ func (x *ListThreadsResponse) String() string {
 func (*ListThreadsResponse) ProtoMessage() {}
 
 func (x *ListThreadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[47]
+	mi := &file_inaba_v1_host_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4069,7 +4303,7 @@ func (x *ListThreadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadsResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{47}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListThreadsResponse) GetThreads() []*Thread {
@@ -4088,7 +4322,7 @@ type GetThreadRequest struct {
 
 func (x *GetThreadRequest) Reset() {
 	*x = GetThreadRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[48]
+	mi := &file_inaba_v1_host_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4100,7 +4334,7 @@ func (x *GetThreadRequest) String() string {
 func (*GetThreadRequest) ProtoMessage() {}
 
 func (x *GetThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[48]
+	mi := &file_inaba_v1_host_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4113,7 +4347,7 @@ func (x *GetThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetThreadRequest.ProtoReflect.Descriptor instead.
 func (*GetThreadRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{48}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetThreadRequest) GetThreadId() string {
@@ -4134,7 +4368,7 @@ type SearchThreadsRequest struct {
 
 func (x *SearchThreadsRequest) Reset() {
 	*x = SearchThreadsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[49]
+	mi := &file_inaba_v1_host_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4146,7 +4380,7 @@ func (x *SearchThreadsRequest) String() string {
 func (*SearchThreadsRequest) ProtoMessage() {}
 
 func (x *SearchThreadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[49]
+	mi := &file_inaba_v1_host_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4159,7 +4393,7 @@ func (x *SearchThreadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchThreadsRequest.ProtoReflect.Descriptor instead.
 func (*SearchThreadsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{49}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SearchThreadsRequest) GetQuery() string {
@@ -4185,7 +4419,7 @@ type SearchThreadsResponse struct {
 
 func (x *SearchThreadsResponse) Reset() {
 	*x = SearchThreadsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[50]
+	mi := &file_inaba_v1_host_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4197,7 +4431,7 @@ func (x *SearchThreadsResponse) String() string {
 func (*SearchThreadsResponse) ProtoMessage() {}
 
 func (x *SearchThreadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[50]
+	mi := &file_inaba_v1_host_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4210,7 +4444,7 @@ func (x *SearchThreadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchThreadsResponse.ProtoReflect.Descriptor instead.
 func (*SearchThreadsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{50}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SearchThreadsResponse) GetHits() []*SearchHit {
@@ -4240,7 +4474,7 @@ type SearchHit struct {
 
 func (x *SearchHit) Reset() {
 	*x = SearchHit{}
-	mi := &file_inaba_v1_host_proto_msgTypes[51]
+	mi := &file_inaba_v1_host_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4252,7 +4486,7 @@ func (x *SearchHit) String() string {
 func (*SearchHit) ProtoMessage() {}
 
 func (x *SearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[51]
+	mi := &file_inaba_v1_host_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4265,7 +4499,7 @@ func (x *SearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
 func (*SearchHit) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{51}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *SearchHit) GetThreadId() string {
@@ -4338,7 +4572,7 @@ type UpdateThreadRequest struct {
 
 func (x *UpdateThreadRequest) Reset() {
 	*x = UpdateThreadRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[52]
+	mi := &file_inaba_v1_host_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4350,7 +4584,7 @@ func (x *UpdateThreadRequest) String() string {
 func (*UpdateThreadRequest) ProtoMessage() {}
 
 func (x *UpdateThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[52]
+	mi := &file_inaba_v1_host_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4363,7 +4597,7 @@ func (x *UpdateThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateThreadRequest.ProtoReflect.Descriptor instead.
 func (*UpdateThreadRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{52}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UpdateThreadRequest) GetThreadId() string {
@@ -4419,7 +4653,7 @@ type ProviderChanged struct {
 
 func (x *ProviderChanged) Reset() {
 	*x = ProviderChanged{}
-	mi := &file_inaba_v1_host_proto_msgTypes[53]
+	mi := &file_inaba_v1_host_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4431,7 +4665,7 @@ func (x *ProviderChanged) String() string {
 func (*ProviderChanged) ProtoMessage() {}
 
 func (x *ProviderChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[53]
+	mi := &file_inaba_v1_host_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4444,7 +4678,7 @@ func (x *ProviderChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderChanged.ProtoReflect.Descriptor instead.
 func (*ProviderChanged) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{53}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ProviderChanged) GetProvider() string {
@@ -4470,7 +4704,7 @@ type DeleteThreadRequest struct {
 
 func (x *DeleteThreadRequest) Reset() {
 	*x = DeleteThreadRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[54]
+	mi := &file_inaba_v1_host_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4482,7 +4716,7 @@ func (x *DeleteThreadRequest) String() string {
 func (*DeleteThreadRequest) ProtoMessage() {}
 
 func (x *DeleteThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[54]
+	mi := &file_inaba_v1_host_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4495,7 +4729,7 @@ func (x *DeleteThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteThreadRequest.ProtoReflect.Descriptor instead.
 func (*DeleteThreadRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{54}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *DeleteThreadRequest) GetThreadId() string {
@@ -4513,7 +4747,7 @@ type DeleteThreadResponse struct {
 
 func (x *DeleteThreadResponse) Reset() {
 	*x = DeleteThreadResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[55]
+	mi := &file_inaba_v1_host_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4525,7 +4759,7 @@ func (x *DeleteThreadResponse) String() string {
 func (*DeleteThreadResponse) ProtoMessage() {}
 
 func (x *DeleteThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[55]
+	mi := &file_inaba_v1_host_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4538,7 +4772,7 @@ func (x *DeleteThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteThreadResponse.ProtoReflect.Descriptor instead.
 func (*DeleteThreadResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{55}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{57}
 }
 
 type StartTurnRequest struct {
@@ -4554,7 +4788,7 @@ type StartTurnRequest struct {
 
 func (x *StartTurnRequest) Reset() {
 	*x = StartTurnRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[56]
+	mi := &file_inaba_v1_host_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4566,7 +4800,7 @@ func (x *StartTurnRequest) String() string {
 func (*StartTurnRequest) ProtoMessage() {}
 
 func (x *StartTurnRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[56]
+	mi := &file_inaba_v1_host_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4579,7 +4813,7 @@ func (x *StartTurnRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnRequest.ProtoReflect.Descriptor instead.
 func (*StartTurnRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{56}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *StartTurnRequest) GetThreadId() string {
@@ -4619,7 +4853,7 @@ type CatchUpRequest struct {
 
 func (x *CatchUpRequest) Reset() {
 	*x = CatchUpRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[57]
+	mi := &file_inaba_v1_host_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4631,7 +4865,7 @@ func (x *CatchUpRequest) String() string {
 func (*CatchUpRequest) ProtoMessage() {}
 
 func (x *CatchUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[57]
+	mi := &file_inaba_v1_host_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4644,7 +4878,7 @@ func (x *CatchUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatchUpRequest.ProtoReflect.Descriptor instead.
 func (*CatchUpRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{57}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CatchUpRequest) GetThreadId() string {
@@ -4668,7 +4902,7 @@ type RewindRequest struct {
 
 func (x *RewindRequest) Reset() {
 	*x = RewindRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[58]
+	mi := &file_inaba_v1_host_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4680,7 +4914,7 @@ func (x *RewindRequest) String() string {
 func (*RewindRequest) ProtoMessage() {}
 
 func (x *RewindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[58]
+	mi := &file_inaba_v1_host_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4693,7 +4927,7 @@ func (x *RewindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RewindRequest.ProtoReflect.Descriptor instead.
 func (*RewindRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{58}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *RewindRequest) GetThreadId() string {
@@ -4728,7 +4962,7 @@ type RewindResponse struct {
 
 func (x *RewindResponse) Reset() {
 	*x = RewindResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[59]
+	mi := &file_inaba_v1_host_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4740,7 +4974,7 @@ func (x *RewindResponse) String() string {
 func (*RewindResponse) ProtoMessage() {}
 
 func (x *RewindResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[59]
+	mi := &file_inaba_v1_host_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4753,7 +4987,7 @@ func (x *RewindResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RewindResponse.ProtoReflect.Descriptor instead.
 func (*RewindResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{59}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *RewindResponse) GetThread() *Thread {
@@ -4781,7 +5015,7 @@ type SetLayoutRequest struct {
 
 func (x *SetLayoutRequest) Reset() {
 	*x = SetLayoutRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[60]
+	mi := &file_inaba_v1_host_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4793,7 +5027,7 @@ func (x *SetLayoutRequest) String() string {
 func (*SetLayoutRequest) ProtoMessage() {}
 
 func (x *SetLayoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[60]
+	mi := &file_inaba_v1_host_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4806,7 +5040,7 @@ func (x *SetLayoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLayoutRequest.ProtoReflect.Descriptor instead.
 func (*SetLayoutRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{60}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SetLayoutRequest) GetThreadId() string {
@@ -4832,7 +5066,7 @@ type GetTranscriptRequest struct {
 
 func (x *GetTranscriptRequest) Reset() {
 	*x = GetTranscriptRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[61]
+	mi := &file_inaba_v1_host_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4844,7 +5078,7 @@ func (x *GetTranscriptRequest) String() string {
 func (*GetTranscriptRequest) ProtoMessage() {}
 
 func (x *GetTranscriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[61]
+	mi := &file_inaba_v1_host_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4857,7 +5091,7 @@ func (x *GetTranscriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTranscriptRequest.ProtoReflect.Descriptor instead.
 func (*GetTranscriptRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{61}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetTranscriptRequest) GetThreadId() string {
@@ -4875,14 +5109,16 @@ type GetTranscriptResponse struct {
 	// and how to take it.
 	Note string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
 	// The conversation was too long to send whole: its earliest turns are left out.
-	Truncated     bool `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Truncated bool `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// The name to attach it under, which note names; empty from a host before this field.
+	FileName      string `protobuf:"bytes,4,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetTranscriptResponse) Reset() {
 	*x = GetTranscriptResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[62]
+	mi := &file_inaba_v1_host_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4894,7 +5130,7 @@ func (x *GetTranscriptResponse) String() string {
 func (*GetTranscriptResponse) ProtoMessage() {}
 
 func (x *GetTranscriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[62]
+	mi := &file_inaba_v1_host_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4907,7 +5143,7 @@ func (x *GetTranscriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTranscriptResponse.ProtoReflect.Descriptor instead.
 func (*GetTranscriptResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{62}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *GetTranscriptResponse) GetTranscript() string {
@@ -4931,20 +5167,32 @@ func (x *GetTranscriptResponse) GetTruncated() bool {
 	return false
 }
 
+func (x *GetTranscriptResponse) GetFileName() string {
+	if x != nil {
+		return x.FileName
+	}
+	return ""
+}
+
 // Where a thread's conversation was sent.
 type SentTo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HostId        string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
-	HostName      string                 `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
-	ThreadId      string                 `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	ThreadTitle   string                 `protobuf:"bytes,4,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	HostId      string                 `protobuf:"bytes,1,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
+	HostName    string                 `protobuf:"bytes,2,opt,name=host_name,json=hostName,proto3" json:"host_name,omitempty"`
+	ThreadId    string                 `protobuf:"bytes,3,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ThreadTitle string                 `protobuf:"bytes,4,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
+	// The thread's agent sent it, with inaba's agent tools, rather than a person; for a message without the
+	// conversation too.
+	ByAgent bool `protobuf:"varint,5,opt,name=by_agent,json=byAgent,proto3" json:"by_agent,omitempty"`
+	// Only a message was sent, not the conversation.
+	MessageOnly   bool `protobuf:"varint,6,opt,name=message_only,json=messageOnly,proto3" json:"message_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SentTo) Reset() {
 	*x = SentTo{}
-	mi := &file_inaba_v1_host_proto_msgTypes[63]
+	mi := &file_inaba_v1_host_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4956,7 +5204,7 @@ func (x *SentTo) String() string {
 func (*SentTo) ProtoMessage() {}
 
 func (x *SentTo) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[63]
+	mi := &file_inaba_v1_host_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4969,7 +5217,7 @@ func (x *SentTo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SentTo.ProtoReflect.Descriptor instead.
 func (*SentTo) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{63}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SentTo) GetHostId() string {
@@ -5000,6 +5248,20 @@ func (x *SentTo) GetThreadTitle() string {
 	return ""
 }
 
+func (x *SentTo) GetByAgent() bool {
+	if x != nil {
+		return x.ByAgent
+	}
+	return false
+}
+
+func (x *SentTo) GetMessageOnly() bool {
+	if x != nil {
+		return x.MessageOnly
+	}
+	return false
+}
+
 type NoteSentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
@@ -5010,7 +5272,7 @@ type NoteSentRequest struct {
 
 func (x *NoteSentRequest) Reset() {
 	*x = NoteSentRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[64]
+	mi := &file_inaba_v1_host_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5022,7 +5284,7 @@ func (x *NoteSentRequest) String() string {
 func (*NoteSentRequest) ProtoMessage() {}
 
 func (x *NoteSentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[64]
+	mi := &file_inaba_v1_host_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5035,7 +5297,7 @@ func (x *NoteSentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteSentRequest.ProtoReflect.Descriptor instead.
 func (*NoteSentRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{64}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *NoteSentRequest) GetThreadId() string {
@@ -5065,7 +5327,7 @@ type ForkThreadRequest struct {
 
 func (x *ForkThreadRequest) Reset() {
 	*x = ForkThreadRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[65]
+	mi := &file_inaba_v1_host_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5077,7 +5339,7 @@ func (x *ForkThreadRequest) String() string {
 func (*ForkThreadRequest) ProtoMessage() {}
 
 func (x *ForkThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[65]
+	mi := &file_inaba_v1_host_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5090,7 +5352,7 @@ func (x *ForkThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkThreadRequest.ProtoReflect.Descriptor instead.
 func (*ForkThreadRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{65}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ForkThreadRequest) GetThreadId() string {
@@ -5124,7 +5386,7 @@ type StartTurnResponse struct {
 
 func (x *StartTurnResponse) Reset() {
 	*x = StartTurnResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[66]
+	mi := &file_inaba_v1_host_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5136,7 +5398,7 @@ func (x *StartTurnResponse) String() string {
 func (*StartTurnResponse) ProtoMessage() {}
 
 func (x *StartTurnResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[66]
+	mi := &file_inaba_v1_host_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5149,7 +5411,7 @@ func (x *StartTurnResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTurnResponse.ProtoReflect.Descriptor instead.
 func (*StartTurnResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{66}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *StartTurnResponse) GetQueuedId() string {
@@ -5171,7 +5433,7 @@ type SetOptionRequest struct {
 
 func (x *SetOptionRequest) Reset() {
 	*x = SetOptionRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[67]
+	mi := &file_inaba_v1_host_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5183,7 +5445,7 @@ func (x *SetOptionRequest) String() string {
 func (*SetOptionRequest) ProtoMessage() {}
 
 func (x *SetOptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[67]
+	mi := &file_inaba_v1_host_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5196,7 +5458,7 @@ func (x *SetOptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOptionRequest.ProtoReflect.Descriptor instead.
 func (*SetOptionRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{67}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SetOptionRequest) GetThreadId() string {
@@ -5230,7 +5492,7 @@ type CancelQueuedRequest struct {
 
 func (x *CancelQueuedRequest) Reset() {
 	*x = CancelQueuedRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[68]
+	mi := &file_inaba_v1_host_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5242,7 +5504,7 @@ func (x *CancelQueuedRequest) String() string {
 func (*CancelQueuedRequest) ProtoMessage() {}
 
 func (x *CancelQueuedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[68]
+	mi := &file_inaba_v1_host_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5255,7 +5517,7 @@ func (x *CancelQueuedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelQueuedRequest.ProtoReflect.Descriptor instead.
 func (*CancelQueuedRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{68}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CancelQueuedRequest) GetThreadId() string {
@@ -5285,7 +5547,7 @@ type EditQueuedRequest struct {
 
 func (x *EditQueuedRequest) Reset() {
 	*x = EditQueuedRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[69]
+	mi := &file_inaba_v1_host_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5297,7 +5559,7 @@ func (x *EditQueuedRequest) String() string {
 func (*EditQueuedRequest) ProtoMessage() {}
 
 func (x *EditQueuedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[69]
+	mi := &file_inaba_v1_host_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5310,7 +5572,7 @@ func (x *EditQueuedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditQueuedRequest.ProtoReflect.Descriptor instead.
 func (*EditQueuedRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{69}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *EditQueuedRequest) GetThreadId() string {
@@ -5358,7 +5620,7 @@ type QueuedAttachmentsEdit struct {
 
 func (x *QueuedAttachmentsEdit) Reset() {
 	*x = QueuedAttachmentsEdit{}
-	mi := &file_inaba_v1_host_proto_msgTypes[70]
+	mi := &file_inaba_v1_host_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5370,7 +5632,7 @@ func (x *QueuedAttachmentsEdit) String() string {
 func (*QueuedAttachmentsEdit) ProtoMessage() {}
 
 func (x *QueuedAttachmentsEdit) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[70]
+	mi := &file_inaba_v1_host_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5383,7 +5645,7 @@ func (x *QueuedAttachmentsEdit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueuedAttachmentsEdit.ProtoReflect.Descriptor instead.
 func (*QueuedAttachmentsEdit) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{70}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *QueuedAttachmentsEdit) GetKeep() []uint32 {
@@ -5419,7 +5681,7 @@ type MoveQueuedRequest struct {
 
 func (x *MoveQueuedRequest) Reset() {
 	*x = MoveQueuedRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[71]
+	mi := &file_inaba_v1_host_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5431,7 +5693,7 @@ func (x *MoveQueuedRequest) String() string {
 func (*MoveQueuedRequest) ProtoMessage() {}
 
 func (x *MoveQueuedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[71]
+	mi := &file_inaba_v1_host_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5444,7 +5706,7 @@ func (x *MoveQueuedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveQueuedRequest.ProtoReflect.Descriptor instead.
 func (*MoveQueuedRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{71}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *MoveQueuedRequest) GetThreadId() string {
@@ -5478,7 +5740,7 @@ type SendQueuedNowRequest struct {
 
 func (x *SendQueuedNowRequest) Reset() {
 	*x = SendQueuedNowRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[72]
+	mi := &file_inaba_v1_host_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5490,7 +5752,7 @@ func (x *SendQueuedNowRequest) String() string {
 func (*SendQueuedNowRequest) ProtoMessage() {}
 
 func (x *SendQueuedNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[72]
+	mi := &file_inaba_v1_host_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5503,7 +5765,7 @@ func (x *SendQueuedNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendQueuedNowRequest.ProtoReflect.Descriptor instead.
 func (*SendQueuedNowRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{72}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *SendQueuedNowRequest) GetThreadId() string {
@@ -5529,7 +5791,7 @@ type ResumeQueueRequest struct {
 
 func (x *ResumeQueueRequest) Reset() {
 	*x = ResumeQueueRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[73]
+	mi := &file_inaba_v1_host_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5541,7 +5803,7 @@ func (x *ResumeQueueRequest) String() string {
 func (*ResumeQueueRequest) ProtoMessage() {}
 
 func (x *ResumeQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[73]
+	mi := &file_inaba_v1_host_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5554,7 +5816,7 @@ func (x *ResumeQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeQueueRequest.ProtoReflect.Descriptor instead.
 func (*ResumeQueueRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{73}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ResumeQueueRequest) GetThreadId() string {
@@ -5576,7 +5838,7 @@ type InterruptRequest struct {
 
 func (x *InterruptRequest) Reset() {
 	*x = InterruptRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[74]
+	mi := &file_inaba_v1_host_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5588,7 +5850,7 @@ func (x *InterruptRequest) String() string {
 func (*InterruptRequest) ProtoMessage() {}
 
 func (x *InterruptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[74]
+	mi := &file_inaba_v1_host_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5601,7 +5863,7 @@ func (x *InterruptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptRequest.ProtoReflect.Descriptor instead.
 func (*InterruptRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{74}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *InterruptRequest) GetThreadId() string {
@@ -5626,7 +5888,7 @@ type InterruptResponse struct {
 
 func (x *InterruptResponse) Reset() {
 	*x = InterruptResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[75]
+	mi := &file_inaba_v1_host_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5638,7 +5900,7 @@ func (x *InterruptResponse) String() string {
 func (*InterruptResponse) ProtoMessage() {}
 
 func (x *InterruptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[75]
+	mi := &file_inaba_v1_host_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5651,7 +5913,7 @@ func (x *InterruptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterruptResponse.ProtoReflect.Descriptor instead.
 func (*InterruptResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{75}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{77}
 }
 
 type RespondRequest struct {
@@ -5668,7 +5930,7 @@ type RespondRequest struct {
 
 func (x *RespondRequest) Reset() {
 	*x = RespondRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[76]
+	mi := &file_inaba_v1_host_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5680,7 +5942,7 @@ func (x *RespondRequest) String() string {
 func (*RespondRequest) ProtoMessage() {}
 
 func (x *RespondRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[76]
+	mi := &file_inaba_v1_host_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5693,7 +5955,7 @@ func (x *RespondRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondRequest.ProtoReflect.Descriptor instead.
 func (*RespondRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{76}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *RespondRequest) GetThreadId() string {
@@ -5732,7 +5994,7 @@ type RespondResponse struct {
 
 func (x *RespondResponse) Reset() {
 	*x = RespondResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[77]
+	mi := &file_inaba_v1_host_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5744,7 +6006,7 @@ func (x *RespondResponse) String() string {
 func (*RespondResponse) ProtoMessage() {}
 
 func (x *RespondResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[77]
+	mi := &file_inaba_v1_host_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5757,7 +6019,7 @@ func (x *RespondResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondResponse.ProtoReflect.Descriptor instead.
 func (*RespondResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{77}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{79}
 }
 
 type SetModeRequest struct {
@@ -5770,7 +6032,7 @@ type SetModeRequest struct {
 
 func (x *SetModeRequest) Reset() {
 	*x = SetModeRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[78]
+	mi := &file_inaba_v1_host_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5782,7 +6044,7 @@ func (x *SetModeRequest) String() string {
 func (*SetModeRequest) ProtoMessage() {}
 
 func (x *SetModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[78]
+	mi := &file_inaba_v1_host_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5795,7 +6057,7 @@ func (x *SetModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModeRequest.ProtoReflect.Descriptor instead.
 func (*SetModeRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{78}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *SetModeRequest) GetThreadId() string {
@@ -5823,7 +6085,7 @@ type RawRequest struct {
 
 func (x *RawRequest) Reset() {
 	*x = RawRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[79]
+	mi := &file_inaba_v1_host_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5835,7 +6097,7 @@ func (x *RawRequest) String() string {
 func (*RawRequest) ProtoMessage() {}
 
 func (x *RawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[79]
+	mi := &file_inaba_v1_host_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5848,7 +6110,7 @@ func (x *RawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RawRequest.ProtoReflect.Descriptor instead.
 func (*RawRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{79}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *RawRequest) GetThreadId() string {
@@ -5881,7 +6143,7 @@ type RawResponse struct {
 
 func (x *RawResponse) Reset() {
 	*x = RawResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[80]
+	mi := &file_inaba_v1_host_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5893,7 +6155,7 @@ func (x *RawResponse) String() string {
 func (*RawResponse) ProtoMessage() {}
 
 func (x *RawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[80]
+	mi := &file_inaba_v1_host_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5906,7 +6168,7 @@ func (x *RawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RawResponse.ProtoReflect.Descriptor instead.
 func (*RawResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{80}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *RawResponse) GetResult() *structpb.Value {
@@ -5934,7 +6196,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[81]
+	mi := &file_inaba_v1_host_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5946,7 +6208,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[81]
+	mi := &file_inaba_v1_host_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5959,7 +6221,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{81}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ListEventsRequest) GetThreadId() string {
@@ -6006,7 +6268,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[82]
+	mi := &file_inaba_v1_host_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6018,7 +6280,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[82]
+	mi := &file_inaba_v1_host_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6031,7 +6293,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{82}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ListEventsResponse) GetEvents() []*Event {
@@ -6054,7 +6316,7 @@ type GetAttachmentRequest struct {
 
 func (x *GetAttachmentRequest) Reset() {
 	*x = GetAttachmentRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[83]
+	mi := &file_inaba_v1_host_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6066,7 +6328,7 @@ func (x *GetAttachmentRequest) String() string {
 func (*GetAttachmentRequest) ProtoMessage() {}
 
 func (x *GetAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[83]
+	mi := &file_inaba_v1_host_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6079,7 +6341,7 @@ func (x *GetAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*GetAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{83}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *GetAttachmentRequest) GetThreadId() string {
@@ -6119,7 +6381,7 @@ type SubscribeLogRequest struct {
 
 func (x *SubscribeLogRequest) Reset() {
 	*x = SubscribeLogRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[84]
+	mi := &file_inaba_v1_host_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6131,7 +6393,7 @@ func (x *SubscribeLogRequest) String() string {
 func (*SubscribeLogRequest) ProtoMessage() {}
 
 func (x *SubscribeLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[84]
+	mi := &file_inaba_v1_host_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6144,7 +6406,7 @@ func (x *SubscribeLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeLogRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeLogRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{84}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SubscribeLogRequest) GetThreadId() string {
@@ -6188,7 +6450,7 @@ type SubscribeLogResponse struct {
 
 func (x *SubscribeLogResponse) Reset() {
 	*x = SubscribeLogResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[85]
+	mi := &file_inaba_v1_host_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6200,7 +6462,7 @@ func (x *SubscribeLogResponse) String() string {
 func (*SubscribeLogResponse) ProtoMessage() {}
 
 func (x *SubscribeLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[85]
+	mi := &file_inaba_v1_host_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6213,7 +6475,7 @@ func (x *SubscribeLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeLogResponse.ProtoReflect.Descriptor instead.
 func (*SubscribeLogResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{85}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *SubscribeLogResponse) GetLog() *ThreadLogDelta {
@@ -6254,7 +6516,7 @@ type ThreadLogDelta struct {
 
 func (x *ThreadLogDelta) Reset() {
 	*x = ThreadLogDelta{}
-	mi := &file_inaba_v1_host_proto_msgTypes[86]
+	mi := &file_inaba_v1_host_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6266,7 +6528,7 @@ func (x *ThreadLogDelta) String() string {
 func (*ThreadLogDelta) ProtoMessage() {}
 
 func (x *ThreadLogDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[86]
+	mi := &file_inaba_v1_host_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6279,7 +6541,7 @@ func (x *ThreadLogDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogDelta.ProtoReflect.Descriptor instead.
 func (*ThreadLogDelta) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{86}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ThreadLogDelta) GetItemCount() uint32 {
@@ -6354,7 +6616,7 @@ type ThreadLogSuggestions struct {
 
 func (x *ThreadLogSuggestions) Reset() {
 	*x = ThreadLogSuggestions{}
-	mi := &file_inaba_v1_host_proto_msgTypes[87]
+	mi := &file_inaba_v1_host_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6366,7 +6628,7 @@ func (x *ThreadLogSuggestions) String() string {
 func (*ThreadLogSuggestions) ProtoMessage() {}
 
 func (x *ThreadLogSuggestions) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[87]
+	mi := &file_inaba_v1_host_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6379,7 +6641,7 @@ func (x *ThreadLogSuggestions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogSuggestions.ProtoReflect.Descriptor instead.
 func (*ThreadLogSuggestions) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{87}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ThreadLogSuggestions) GetTexts() []string {
@@ -6399,7 +6661,7 @@ type ThreadLogEntry struct {
 
 func (x *ThreadLogEntry) Reset() {
 	*x = ThreadLogEntry{}
-	mi := &file_inaba_v1_host_proto_msgTypes[88]
+	mi := &file_inaba_v1_host_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6411,7 +6673,7 @@ func (x *ThreadLogEntry) String() string {
 func (*ThreadLogEntry) ProtoMessage() {}
 
 func (x *ThreadLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[88]
+	mi := &file_inaba_v1_host_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6424,7 +6686,7 @@ func (x *ThreadLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogEntry.ProtoReflect.Descriptor instead.
 func (*ThreadLogEntry) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{88}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *ThreadLogEntry) GetIndex() uint32 {
@@ -6451,7 +6713,7 @@ type ThreadLogBlockAt struct {
 
 func (x *ThreadLogBlockAt) Reset() {
 	*x = ThreadLogBlockAt{}
-	mi := &file_inaba_v1_host_proto_msgTypes[89]
+	mi := &file_inaba_v1_host_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6463,7 +6725,7 @@ func (x *ThreadLogBlockAt) String() string {
 func (*ThreadLogBlockAt) ProtoMessage() {}
 
 func (x *ThreadLogBlockAt) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[89]
+	mi := &file_inaba_v1_host_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6476,7 +6738,7 @@ func (x *ThreadLogBlockAt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogBlockAt.ProtoReflect.Descriptor instead.
 func (*ThreadLogBlockAt) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{89}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ThreadLogBlockAt) GetIndex() uint32 {
@@ -6513,7 +6775,7 @@ type ThreadLogBlock struct {
 
 func (x *ThreadLogBlock) Reset() {
 	*x = ThreadLogBlock{}
-	mi := &file_inaba_v1_host_proto_msgTypes[90]
+	mi := &file_inaba_v1_host_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6525,7 +6787,7 @@ func (x *ThreadLogBlock) String() string {
 func (*ThreadLogBlock) ProtoMessage() {}
 
 func (x *ThreadLogBlock) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[90]
+	mi := &file_inaba_v1_host_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6538,7 +6800,7 @@ func (x *ThreadLogBlock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogBlock.ProtoReflect.Descriptor instead.
 func (*ThreadLogBlock) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{90}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *ThreadLogBlock) GetKey() string {
@@ -6617,7 +6879,7 @@ type ThreadLogItem struct {
 
 func (x *ThreadLogItem) Reset() {
 	*x = ThreadLogItem{}
-	mi := &file_inaba_v1_host_proto_msgTypes[91]
+	mi := &file_inaba_v1_host_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6629,7 +6891,7 @@ func (x *ThreadLogItem) String() string {
 func (*ThreadLogItem) ProtoMessage() {}
 
 func (x *ThreadLogItem) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[91]
+	mi := &file_inaba_v1_host_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6642,7 +6904,7 @@ func (x *ThreadLogItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *ThreadLogItem) GetKind() isThreadLogItem_Kind {
@@ -6902,7 +7164,7 @@ type FormField struct {
 
 func (x *FormField) Reset() {
 	*x = FormField{}
-	mi := &file_inaba_v1_host_proto_msgTypes[92]
+	mi := &file_inaba_v1_host_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6914,7 +7176,7 @@ func (x *FormField) String() string {
 func (*FormField) ProtoMessage() {}
 
 func (x *FormField) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[92]
+	mi := &file_inaba_v1_host_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6927,7 +7189,7 @@ func (x *FormField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FormField.ProtoReflect.Descriptor instead.
 func (*FormField) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{92}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *FormField) GetKey() string {
@@ -6990,7 +7252,7 @@ type FormChoice struct {
 
 func (x *FormChoice) Reset() {
 	*x = FormChoice{}
-	mi := &file_inaba_v1_host_proto_msgTypes[93]
+	mi := &file_inaba_v1_host_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7002,7 +7264,7 @@ func (x *FormChoice) String() string {
 func (*FormChoice) ProtoMessage() {}
 
 func (x *FormChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[93]
+	mi := &file_inaba_v1_host_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7015,7 +7277,7 @@ func (x *FormChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FormChoice.ProtoReflect.Descriptor instead.
 func (*FormChoice) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *FormChoice) GetValue() string {
@@ -7049,7 +7311,7 @@ type FormPair struct {
 
 func (x *FormPair) Reset() {
 	*x = FormPair{}
-	mi := &file_inaba_v1_host_proto_msgTypes[94]
+	mi := &file_inaba_v1_host_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7061,7 +7323,7 @@ func (x *FormPair) String() string {
 func (*FormPair) ProtoMessage() {}
 
 func (x *FormPair) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[94]
+	mi := &file_inaba_v1_host_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7074,7 +7336,7 @@ func (x *FormPair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FormPair.ProtoReflect.Descriptor instead.
 func (*FormPair) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{94}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *FormPair) GetQuestion() string {
@@ -7104,7 +7366,7 @@ type SubscribeRequest struct {
 
 func (x *SubscribeRequest) Reset() {
 	*x = SubscribeRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[95]
+	mi := &file_inaba_v1_host_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7116,7 +7378,7 @@ func (x *SubscribeRequest) String() string {
 func (*SubscribeRequest) ProtoMessage() {}
 
 func (x *SubscribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[95]
+	mi := &file_inaba_v1_host_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7129,7 +7391,7 @@ func (x *SubscribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{95}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *SubscribeRequest) GetThreadId() string {
@@ -7164,7 +7426,7 @@ type CreateProjectRequest struct {
 
 func (x *CreateProjectRequest) Reset() {
 	*x = CreateProjectRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[96]
+	mi := &file_inaba_v1_host_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7176,7 +7438,7 @@ func (x *CreateProjectRequest) String() string {
 func (*CreateProjectRequest) ProtoMessage() {}
 
 func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[96]
+	mi := &file_inaba_v1_host_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7189,7 +7451,7 @@ func (x *CreateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProjectRequest.ProtoReflect.Descriptor instead.
 func (*CreateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{96}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *CreateProjectRequest) GetName() string {
@@ -7214,7 +7476,7 @@ type ListProjectsRequest struct {
 
 func (x *ListProjectsRequest) Reset() {
 	*x = ListProjectsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[97]
+	mi := &file_inaba_v1_host_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7226,7 +7488,7 @@ func (x *ListProjectsRequest) String() string {
 func (*ListProjectsRequest) ProtoMessage() {}
 
 func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[97]
+	mi := &file_inaba_v1_host_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7239,7 +7501,7 @@ func (x *ListProjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsRequest.ProtoReflect.Descriptor instead.
 func (*ListProjectsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{97}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{99}
 }
 
 type ListProjectsResponse struct {
@@ -7251,7 +7513,7 @@ type ListProjectsResponse struct {
 
 func (x *ListProjectsResponse) Reset() {
 	*x = ListProjectsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[98]
+	mi := &file_inaba_v1_host_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7263,7 +7525,7 @@ func (x *ListProjectsResponse) String() string {
 func (*ListProjectsResponse) ProtoMessage() {}
 
 func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[98]
+	mi := &file_inaba_v1_host_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7276,7 +7538,7 @@ func (x *ListProjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProjectsResponse.ProtoReflect.Descriptor instead.
 func (*ListProjectsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{98}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ListProjectsResponse) GetProjects() []*Project {
@@ -7296,7 +7558,7 @@ type ListDirectoryRequest struct {
 
 func (x *ListDirectoryRequest) Reset() {
 	*x = ListDirectoryRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[99]
+	mi := &file_inaba_v1_host_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7308,7 +7570,7 @@ func (x *ListDirectoryRequest) String() string {
 func (*ListDirectoryRequest) ProtoMessage() {}
 
 func (x *ListDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[99]
+	mi := &file_inaba_v1_host_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7321,7 +7583,7 @@ func (x *ListDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*ListDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{99}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ListDirectoryRequest) GetPath() string {
@@ -7345,7 +7607,7 @@ type ListDirectoryResponse struct {
 
 func (x *ListDirectoryResponse) Reset() {
 	*x = ListDirectoryResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[100]
+	mi := &file_inaba_v1_host_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7357,7 +7619,7 @@ func (x *ListDirectoryResponse) String() string {
 func (*ListDirectoryResponse) ProtoMessage() {}
 
 func (x *ListDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[100]
+	mi := &file_inaba_v1_host_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7370,7 +7632,7 @@ func (x *ListDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*ListDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{100}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ListDirectoryResponse) GetPath() string {
@@ -7410,7 +7672,7 @@ type UpdateProjectRequest struct {
 
 func (x *UpdateProjectRequest) Reset() {
 	*x = UpdateProjectRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[101]
+	mi := &file_inaba_v1_host_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7422,7 +7684,7 @@ func (x *UpdateProjectRequest) String() string {
 func (*UpdateProjectRequest) ProtoMessage() {}
 
 func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[101]
+	mi := &file_inaba_v1_host_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7435,7 +7697,7 @@ func (x *UpdateProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProjectRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProjectRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{101}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *UpdateProjectRequest) GetProjectId() string {
@@ -7496,7 +7758,7 @@ type DeleteProjectRequest struct {
 
 func (x *DeleteProjectRequest) Reset() {
 	*x = DeleteProjectRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[102]
+	mi := &file_inaba_v1_host_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7508,7 +7770,7 @@ func (x *DeleteProjectRequest) String() string {
 func (*DeleteProjectRequest) ProtoMessage() {}
 
 func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[102]
+	mi := &file_inaba_v1_host_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7521,7 +7783,7 @@ func (x *DeleteProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProjectRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{102}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *DeleteProjectRequest) GetProjectId() string {
@@ -7539,7 +7801,7 @@ type DeleteProjectResponse struct {
 
 func (x *DeleteProjectResponse) Reset() {
 	*x = DeleteProjectResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[103]
+	mi := &file_inaba_v1_host_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7551,7 +7813,7 @@ func (x *DeleteProjectResponse) String() string {
 func (*DeleteProjectResponse) ProtoMessage() {}
 
 func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[103]
+	mi := &file_inaba_v1_host_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7564,7 +7826,7 @@ func (x *DeleteProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProjectResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{103}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{105}
 }
 
 type ListBranchesRequest struct {
@@ -7577,7 +7839,7 @@ type ListBranchesRequest struct {
 
 func (x *ListBranchesRequest) Reset() {
 	*x = ListBranchesRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[104]
+	mi := &file_inaba_v1_host_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7589,7 +7851,7 @@ func (x *ListBranchesRequest) String() string {
 func (*ListBranchesRequest) ProtoMessage() {}
 
 func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[104]
+	mi := &file_inaba_v1_host_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7602,7 +7864,7 @@ func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesRequest.ProtoReflect.Descriptor instead.
 func (*ListBranchesRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{104}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ListBranchesRequest) GetProjectId() string {
@@ -7630,7 +7892,7 @@ type ListBranchesResponse struct {
 
 func (x *ListBranchesResponse) Reset() {
 	*x = ListBranchesResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[105]
+	mi := &file_inaba_v1_host_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7642,7 +7904,7 @@ func (x *ListBranchesResponse) String() string {
 func (*ListBranchesResponse) ProtoMessage() {}
 
 func (x *ListBranchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[105]
+	mi := &file_inaba_v1_host_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7655,7 +7917,7 @@ func (x *ListBranchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesResponse.ProtoReflect.Descriptor instead.
 func (*ListBranchesResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{105}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ListBranchesResponse) GetBranches() []string {
@@ -7685,7 +7947,7 @@ type GitCheckoutRequest struct {
 
 func (x *GitCheckoutRequest) Reset() {
 	*x = GitCheckoutRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[106]
+	mi := &file_inaba_v1_host_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7697,7 +7959,7 @@ func (x *GitCheckoutRequest) String() string {
 func (*GitCheckoutRequest) ProtoMessage() {}
 
 func (x *GitCheckoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[106]
+	mi := &file_inaba_v1_host_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7710,7 +7972,7 @@ func (x *GitCheckoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitCheckoutRequest.ProtoReflect.Descriptor instead.
 func (*GitCheckoutRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{106}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *GitCheckoutRequest) GetProjectId() string {
@@ -7752,7 +8014,7 @@ type GitRestoreRequest struct {
 
 func (x *GitRestoreRequest) Reset() {
 	*x = GitRestoreRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[107]
+	mi := &file_inaba_v1_host_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7764,7 +8026,7 @@ func (x *GitRestoreRequest) String() string {
 func (*GitRestoreRequest) ProtoMessage() {}
 
 func (x *GitRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[107]
+	mi := &file_inaba_v1_host_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7777,7 +8039,7 @@ func (x *GitRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitRestoreRequest.ProtoReflect.Descriptor instead.
 func (*GitRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{107}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *GitRestoreRequest) GetThreadId() string {
@@ -7805,7 +8067,7 @@ type GitRestoreResponse struct {
 
 func (x *GitRestoreResponse) Reset() {
 	*x = GitRestoreResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[108]
+	mi := &file_inaba_v1_host_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7817,7 +8079,7 @@ func (x *GitRestoreResponse) String() string {
 func (*GitRestoreResponse) ProtoMessage() {}
 
 func (x *GitRestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[108]
+	mi := &file_inaba_v1_host_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7830,7 +8092,7 @@ func (x *GitRestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitRestoreResponse.ProtoReflect.Descriptor instead.
 func (*GitRestoreResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{108}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *GitRestoreResponse) GetStatus() *GitStatus {
@@ -7857,7 +8119,7 @@ type GitPushRequest struct {
 
 func (x *GitPushRequest) Reset() {
 	*x = GitPushRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[109]
+	mi := &file_inaba_v1_host_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7869,7 +8131,7 @@ func (x *GitPushRequest) String() string {
 func (*GitPushRequest) ProtoMessage() {}
 
 func (x *GitPushRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[109]
+	mi := &file_inaba_v1_host_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7882,7 +8144,7 @@ func (x *GitPushRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitPushRequest.ProtoReflect.Descriptor instead.
 func (*GitPushRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{109}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *GitPushRequest) GetProjectId() string {
@@ -7909,7 +8171,7 @@ type GitFetchRequest struct {
 
 func (x *GitFetchRequest) Reset() {
 	*x = GitFetchRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[110]
+	mi := &file_inaba_v1_host_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7921,7 +8183,7 @@ func (x *GitFetchRequest) String() string {
 func (*GitFetchRequest) ProtoMessage() {}
 
 func (x *GitFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[110]
+	mi := &file_inaba_v1_host_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7934,7 +8196,7 @@ func (x *GitFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitFetchRequest.ProtoReflect.Descriptor instead.
 func (*GitFetchRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{110}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *GitFetchRequest) GetProjectId() string {
@@ -7961,7 +8223,7 @@ type GitPullBranchRequest struct {
 
 func (x *GitPullBranchRequest) Reset() {
 	*x = GitPullBranchRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[111]
+	mi := &file_inaba_v1_host_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7973,7 +8235,7 @@ func (x *GitPullBranchRequest) String() string {
 func (*GitPullBranchRequest) ProtoMessage() {}
 
 func (x *GitPullBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[111]
+	mi := &file_inaba_v1_host_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7986,7 +8248,7 @@ func (x *GitPullBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitPullBranchRequest.ProtoReflect.Descriptor instead.
 func (*GitPullBranchRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{111}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *GitPullBranchRequest) GetProjectId() string {
@@ -8013,7 +8275,7 @@ type GetGitStatusRequest struct {
 
 func (x *GetGitStatusRequest) Reset() {
 	*x = GetGitStatusRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[112]
+	mi := &file_inaba_v1_host_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8025,7 +8287,7 @@ func (x *GetGitStatusRequest) String() string {
 func (*GetGitStatusRequest) ProtoMessage() {}
 
 func (x *GetGitStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[112]
+	mi := &file_inaba_v1_host_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8038,7 +8300,7 @@ func (x *GetGitStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetGitStatusRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{112}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *GetGitStatusRequest) GetProjectId() string {
@@ -8075,7 +8337,7 @@ type GitStatus struct {
 
 func (x *GitStatus) Reset() {
 	*x = GitStatus{}
-	mi := &file_inaba_v1_host_proto_msgTypes[113]
+	mi := &file_inaba_v1_host_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8087,7 +8349,7 @@ func (x *GitStatus) String() string {
 func (*GitStatus) ProtoMessage() {}
 
 func (x *GitStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[113]
+	mi := &file_inaba_v1_host_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8100,7 +8362,7 @@ func (x *GitStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitStatus.ProtoReflect.Descriptor instead.
 func (*GitStatus) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{113}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *GitStatus) GetRepository() bool {
@@ -8177,7 +8439,7 @@ type GetGitDiffRequest struct {
 
 func (x *GetGitDiffRequest) Reset() {
 	*x = GetGitDiffRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[114]
+	mi := &file_inaba_v1_host_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8189,7 +8451,7 @@ func (x *GetGitDiffRequest) String() string {
 func (*GetGitDiffRequest) ProtoMessage() {}
 
 func (x *GetGitDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[114]
+	mi := &file_inaba_v1_host_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8202,7 +8464,7 @@ func (x *GetGitDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetGitDiffRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{114}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *GetGitDiffRequest) GetProjectId() string {
@@ -8264,7 +8526,7 @@ type GetGitDiffResponse struct {
 
 func (x *GetGitDiffResponse) Reset() {
 	*x = GetGitDiffResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[115]
+	mi := &file_inaba_v1_host_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8276,7 +8538,7 @@ func (x *GetGitDiffResponse) String() string {
 func (*GetGitDiffResponse) ProtoMessage() {}
 
 func (x *GetGitDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[115]
+	mi := &file_inaba_v1_host_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8289,7 +8551,7 @@ func (x *GetGitDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetGitDiffResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{115}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *GetGitDiffResponse) GetDiff() string {
@@ -8340,7 +8602,7 @@ type GitCommitRequest struct {
 
 func (x *GitCommitRequest) Reset() {
 	*x = GitCommitRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[116]
+	mi := &file_inaba_v1_host_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8352,7 +8614,7 @@ func (x *GitCommitRequest) String() string {
 func (*GitCommitRequest) ProtoMessage() {}
 
 func (x *GitCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[116]
+	mi := &file_inaba_v1_host_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8365,7 +8627,7 @@ func (x *GitCommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitCommitRequest.ProtoReflect.Descriptor instead.
 func (*GitCommitRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{116}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *GitCommitRequest) GetProjectId() string {
@@ -8412,7 +8674,7 @@ type GitPullRequestRequest struct {
 
 func (x *GitPullRequestRequest) Reset() {
 	*x = GitPullRequestRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[117]
+	mi := &file_inaba_v1_host_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8424,7 +8686,7 @@ func (x *GitPullRequestRequest) String() string {
 func (*GitPullRequestRequest) ProtoMessage() {}
 
 func (x *GitPullRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[117]
+	mi := &file_inaba_v1_host_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8437,7 +8699,7 @@ func (x *GitPullRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitPullRequestRequest.ProtoReflect.Descriptor instead.
 func (*GitPullRequestRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{117}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *GitPullRequestRequest) GetProjectId() string {
@@ -8494,7 +8756,7 @@ type GitPullRequestResponse struct {
 
 func (x *GitPullRequestResponse) Reset() {
 	*x = GitPullRequestResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[118]
+	mi := &file_inaba_v1_host_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8506,7 +8768,7 @@ func (x *GitPullRequestResponse) String() string {
 func (*GitPullRequestResponse) ProtoMessage() {}
 
 func (x *GitPullRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[118]
+	mi := &file_inaba_v1_host_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8519,7 +8781,7 @@ func (x *GitPullRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitPullRequestResponse.ProtoReflect.Descriptor instead.
 func (*GitPullRequestResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{118}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *GitPullRequestResponse) GetUrl() string {
@@ -8554,7 +8816,7 @@ type GitCommitResponse struct {
 
 func (x *GitCommitResponse) Reset() {
 	*x = GitCommitResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[119]
+	mi := &file_inaba_v1_host_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8566,7 +8828,7 @@ func (x *GitCommitResponse) String() string {
 func (*GitCommitResponse) ProtoMessage() {}
 
 func (x *GitCommitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[119]
+	mi := &file_inaba_v1_host_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8579,7 +8841,7 @@ func (x *GitCommitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitCommitResponse.ProtoReflect.Descriptor instead.
 func (*GitCommitResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{119}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *GitCommitResponse) GetOutput() string {
@@ -8612,7 +8874,7 @@ type Module struct {
 
 func (x *Module) Reset() {
 	*x = Module{}
-	mi := &file_inaba_v1_host_proto_msgTypes[120]
+	mi := &file_inaba_v1_host_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8624,7 +8886,7 @@ func (x *Module) String() string {
 func (*Module) ProtoMessage() {}
 
 func (x *Module) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[120]
+	mi := &file_inaba_v1_host_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8637,7 +8899,7 @@ func (x *Module) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Module.ProtoReflect.Descriptor instead.
 func (*Module) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{120}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *Module) GetName() string {
@@ -8690,7 +8952,7 @@ type ListModulesRequest struct {
 
 func (x *ListModulesRequest) Reset() {
 	*x = ListModulesRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[121]
+	mi := &file_inaba_v1_host_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8702,7 +8964,7 @@ func (x *ListModulesRequest) String() string {
 func (*ListModulesRequest) ProtoMessage() {}
 
 func (x *ListModulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[121]
+	mi := &file_inaba_v1_host_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8715,7 +8977,7 @@ func (x *ListModulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModulesRequest.ProtoReflect.Descriptor instead.
 func (*ListModulesRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{121}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{123}
 }
 
 type ListModulesResponse struct {
@@ -8727,7 +8989,7 @@ type ListModulesResponse struct {
 
 func (x *ListModulesResponse) Reset() {
 	*x = ListModulesResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[122]
+	mi := &file_inaba_v1_host_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8739,7 +9001,7 @@ func (x *ListModulesResponse) String() string {
 func (*ListModulesResponse) ProtoMessage() {}
 
 func (x *ListModulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[122]
+	mi := &file_inaba_v1_host_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8752,7 +9014,7 @@ func (x *ListModulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModulesResponse.ProtoReflect.Descriptor instead.
 func (*ListModulesResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{122}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *ListModulesResponse) GetModules() []*Module {
@@ -8772,7 +9034,7 @@ type SetModuleRequest struct {
 
 func (x *SetModuleRequest) Reset() {
 	*x = SetModuleRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[123]
+	mi := &file_inaba_v1_host_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8784,7 +9046,7 @@ func (x *SetModuleRequest) String() string {
 func (*SetModuleRequest) ProtoMessage() {}
 
 func (x *SetModuleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[123]
+	mi := &file_inaba_v1_host_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8797,7 +9059,7 @@ func (x *SetModuleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModuleRequest.ProtoReflect.Descriptor instead.
 func (*SetModuleRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{123}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *SetModuleRequest) GetName() string {
@@ -8822,7 +9084,7 @@ type GetHousekeepingRequest struct {
 
 func (x *GetHousekeepingRequest) Reset() {
 	*x = GetHousekeepingRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[124]
+	mi := &file_inaba_v1_host_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8834,7 +9096,7 @@ func (x *GetHousekeepingRequest) String() string {
 func (*GetHousekeepingRequest) ProtoMessage() {}
 
 func (x *GetHousekeepingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[124]
+	mi := &file_inaba_v1_host_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8847,7 +9109,7 @@ func (x *GetHousekeepingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHousekeepingRequest.ProtoReflect.Descriptor instead.
 func (*GetHousekeepingRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{124}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{126}
 }
 
 type Housekeeping struct {
@@ -8862,7 +9124,7 @@ type Housekeeping struct {
 
 func (x *Housekeeping) Reset() {
 	*x = Housekeeping{}
-	mi := &file_inaba_v1_host_proto_msgTypes[125]
+	mi := &file_inaba_v1_host_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8874,7 +9136,7 @@ func (x *Housekeeping) String() string {
 func (*Housekeeping) ProtoMessage() {}
 
 func (x *Housekeeping) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[125]
+	mi := &file_inaba_v1_host_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8887,7 +9149,7 @@ func (x *Housekeeping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Housekeeping.ProtoReflect.Descriptor instead.
 func (*Housekeeping) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{125}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *Housekeeping) GetDatabaseBytes() uint64 {
@@ -8927,7 +9189,7 @@ type CleanUpRequest struct {
 
 func (x *CleanUpRequest) Reset() {
 	*x = CleanUpRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[126]
+	mi := &file_inaba_v1_host_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8939,7 +9201,7 @@ func (x *CleanUpRequest) String() string {
 func (*CleanUpRequest) ProtoMessage() {}
 
 func (x *CleanUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[126]
+	mi := &file_inaba_v1_host_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8952,7 +9214,7 @@ func (x *CleanUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanUpRequest.ProtoReflect.Descriptor instead.
 func (*CleanUpRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{126}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *CleanUpRequest) GetLeftoverWorktrees() bool {
@@ -8991,7 +9253,7 @@ type GetArchivePolicyRequest struct {
 
 func (x *GetArchivePolicyRequest) Reset() {
 	*x = GetArchivePolicyRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[127]
+	mi := &file_inaba_v1_host_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9003,7 +9265,7 @@ func (x *GetArchivePolicyRequest) String() string {
 func (*GetArchivePolicyRequest) ProtoMessage() {}
 
 func (x *GetArchivePolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[127]
+	mi := &file_inaba_v1_host_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9016,7 +9278,7 @@ func (x *GetArchivePolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchivePolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetArchivePolicyRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{127}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{129}
 }
 
 // A thread nothing happened in for this many days is archived, unless it is pinned or
@@ -9031,7 +9293,7 @@ type ArchivePolicy struct {
 
 func (x *ArchivePolicy) Reset() {
 	*x = ArchivePolicy{}
-	mi := &file_inaba_v1_host_proto_msgTypes[128]
+	mi := &file_inaba_v1_host_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9043,7 +9305,7 @@ func (x *ArchivePolicy) String() string {
 func (*ArchivePolicy) ProtoMessage() {}
 
 func (x *ArchivePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[128]
+	mi := &file_inaba_v1_host_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9056,7 +9318,7 @@ func (x *ArchivePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchivePolicy.ProtoReflect.Descriptor instead.
 func (*ArchivePolicy) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{128}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ArchivePolicy) GetAfterDays() uint32 {
@@ -9077,7 +9339,7 @@ type CleanUpResponse struct {
 
 func (x *CleanUpResponse) Reset() {
 	*x = CleanUpResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[129]
+	mi := &file_inaba_v1_host_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9089,7 +9351,7 @@ func (x *CleanUpResponse) String() string {
 func (*CleanUpResponse) ProtoMessage() {}
 
 func (x *CleanUpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[129]
+	mi := &file_inaba_v1_host_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9102,7 +9364,7 @@ func (x *CleanUpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CleanUpResponse.ProtoReflect.Descriptor instead.
 func (*CleanUpResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{129}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *CleanUpResponse) GetHousekeeping() *Housekeeping {
@@ -9132,7 +9394,7 @@ type AttachRequest struct {
 
 func (x *AttachRequest) Reset() {
 	*x = AttachRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[130]
+	mi := &file_inaba_v1_host_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9144,7 +9406,7 @@ func (x *AttachRequest) String() string {
 func (*AttachRequest) ProtoMessage() {}
 
 func (x *AttachRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[130]
+	mi := &file_inaba_v1_host_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9157,7 +9419,7 @@ func (x *AttachRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachRequest.ProtoReflect.Descriptor instead.
 func (*AttachRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{130}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *AttachRequest) GetThreadId() string {
@@ -9194,7 +9456,7 @@ type TerminalOutput struct {
 
 func (x *TerminalOutput) Reset() {
 	*x = TerminalOutput{}
-	mi := &file_inaba_v1_host_proto_msgTypes[131]
+	mi := &file_inaba_v1_host_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9206,7 +9468,7 @@ func (x *TerminalOutput) String() string {
 func (*TerminalOutput) ProtoMessage() {}
 
 func (x *TerminalOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[131]
+	mi := &file_inaba_v1_host_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9219,7 +9481,7 @@ func (x *TerminalOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalOutput.ProtoReflect.Descriptor instead.
 func (*TerminalOutput) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{131}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *TerminalOutput) GetData() []byte {
@@ -9253,7 +9515,7 @@ type WriteRequest struct {
 
 func (x *WriteRequest) Reset() {
 	*x = WriteRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[132]
+	mi := &file_inaba_v1_host_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9265,7 +9527,7 @@ func (x *WriteRequest) String() string {
 func (*WriteRequest) ProtoMessage() {}
 
 func (x *WriteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[132]
+	mi := &file_inaba_v1_host_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9278,7 +9540,7 @@ func (x *WriteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteRequest.ProtoReflect.Descriptor instead.
 func (*WriteRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{132}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *WriteRequest) GetThreadId() string {
@@ -9303,7 +9565,7 @@ type WriteResponse struct {
 
 func (x *WriteResponse) Reset() {
 	*x = WriteResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[133]
+	mi := &file_inaba_v1_host_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9315,7 +9577,7 @@ func (x *WriteResponse) String() string {
 func (*WriteResponse) ProtoMessage() {}
 
 func (x *WriteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[133]
+	mi := &file_inaba_v1_host_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9328,7 +9590,7 @@ func (x *WriteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteResponse.ProtoReflect.Descriptor instead.
 func (*WriteResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{133}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{135}
 }
 
 type ResizeRequest struct {
@@ -9342,7 +9604,7 @@ type ResizeRequest struct {
 
 func (x *ResizeRequest) Reset() {
 	*x = ResizeRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[134]
+	mi := &file_inaba_v1_host_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9354,7 +9616,7 @@ func (x *ResizeRequest) String() string {
 func (*ResizeRequest) ProtoMessage() {}
 
 func (x *ResizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[134]
+	mi := &file_inaba_v1_host_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9367,7 +9629,7 @@ func (x *ResizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeRequest.ProtoReflect.Descriptor instead.
 func (*ResizeRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{134}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *ResizeRequest) GetThreadId() string {
@@ -9399,7 +9661,7 @@ type ResizeResponse struct {
 
 func (x *ResizeResponse) Reset() {
 	*x = ResizeResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[135]
+	mi := &file_inaba_v1_host_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9411,7 +9673,7 @@ func (x *ResizeResponse) String() string {
 func (*ResizeResponse) ProtoMessage() {}
 
 func (x *ResizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[135]
+	mi := &file_inaba_v1_host_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9424,7 +9686,7 @@ func (x *ResizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeResponse.ProtoReflect.Descriptor instead.
 func (*ResizeResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{135}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{137}
 }
 
 type ConnectRequest struct {
@@ -9437,7 +9699,7 @@ type ConnectRequest struct {
 
 func (x *ConnectRequest) Reset() {
 	*x = ConnectRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[136]
+	mi := &file_inaba_v1_host_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9449,7 +9711,7 @@ func (x *ConnectRequest) String() string {
 func (*ConnectRequest) ProtoMessage() {}
 
 func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[136]
+	mi := &file_inaba_v1_host_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9462,7 +9724,7 @@ func (x *ConnectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectRequest.ProtoReflect.Descriptor instead.
 func (*ConnectRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{136}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *ConnectRequest) GetOfferSdp() string {
@@ -9488,7 +9750,7 @@ type ConnectResponse struct {
 
 func (x *ConnectResponse) Reset() {
 	*x = ConnectResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[137]
+	mi := &file_inaba_v1_host_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9500,7 +9762,7 @@ func (x *ConnectResponse) String() string {
 func (*ConnectResponse) ProtoMessage() {}
 
 func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[137]
+	mi := &file_inaba_v1_host_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9513,7 +9775,7 @@ func (x *ConnectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectResponse.ProtoReflect.Descriptor instead.
 func (*ConnectResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{137}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *ConnectResponse) GetAnswerSdp() string {
@@ -9531,7 +9793,7 @@ type ListAcpAgentsRequest struct {
 
 func (x *ListAcpAgentsRequest) Reset() {
 	*x = ListAcpAgentsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[138]
+	mi := &file_inaba_v1_host_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9543,7 +9805,7 @@ func (x *ListAcpAgentsRequest) String() string {
 func (*ListAcpAgentsRequest) ProtoMessage() {}
 
 func (x *ListAcpAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[138]
+	mi := &file_inaba_v1_host_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9556,7 +9818,7 @@ func (x *ListAcpAgentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAcpAgentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAcpAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{138}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{140}
 }
 
 type ListAcpAgentsResponse struct {
@@ -9568,7 +9830,7 @@ type ListAcpAgentsResponse struct {
 
 func (x *ListAcpAgentsResponse) Reset() {
 	*x = ListAcpAgentsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[139]
+	mi := &file_inaba_v1_host_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9580,7 +9842,7 @@ func (x *ListAcpAgentsResponse) String() string {
 func (*ListAcpAgentsResponse) ProtoMessage() {}
 
 func (x *ListAcpAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[139]
+	mi := &file_inaba_v1_host_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9593,7 +9855,7 @@ func (x *ListAcpAgentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAcpAgentsResponse.ProtoReflect.Descriptor instead.
 func (*ListAcpAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{139}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *ListAcpAgentsResponse) GetAgents() []*AcpAgent {
@@ -9632,7 +9894,7 @@ type AcpAgent struct {
 
 func (x *AcpAgent) Reset() {
 	*x = AcpAgent{}
-	mi := &file_inaba_v1_host_proto_msgTypes[140]
+	mi := &file_inaba_v1_host_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9644,7 +9906,7 @@ func (x *AcpAgent) String() string {
 func (*AcpAgent) ProtoMessage() {}
 
 func (x *AcpAgent) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[140]
+	mi := &file_inaba_v1_host_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9657,7 +9919,7 @@ func (x *AcpAgent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcpAgent.ProtoReflect.Descriptor instead.
 func (*AcpAgent) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{140}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *AcpAgent) GetId() string {
@@ -9779,7 +10041,7 @@ type ProviderConfig struct {
 
 func (x *ProviderConfig) Reset() {
 	*x = ProviderConfig{}
-	mi := &file_inaba_v1_host_proto_msgTypes[141]
+	mi := &file_inaba_v1_host_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9791,7 +10053,7 @@ func (x *ProviderConfig) String() string {
 func (*ProviderConfig) ProtoMessage() {}
 
 func (x *ProviderConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[141]
+	mi := &file_inaba_v1_host_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9804,7 +10066,7 @@ func (x *ProviderConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderConfig.ProtoReflect.Descriptor instead.
 func (*ProviderConfig) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{141}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *ProviderConfig) GetId() string {
@@ -9914,7 +10176,7 @@ type ProviderStatus struct {
 
 func (x *ProviderStatus) Reset() {
 	*x = ProviderStatus{}
-	mi := &file_inaba_v1_host_proto_msgTypes[142]
+	mi := &file_inaba_v1_host_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9926,7 +10188,7 @@ func (x *ProviderStatus) String() string {
 func (*ProviderStatus) ProtoMessage() {}
 
 func (x *ProviderStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[142]
+	mi := &file_inaba_v1_host_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9939,7 +10201,7 @@ func (x *ProviderStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderStatus.ProtoReflect.Descriptor instead.
 func (*ProviderStatus) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{142}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *ProviderStatus) GetOk() bool {
@@ -9985,7 +10247,7 @@ type CheckProvidersRequest struct {
 
 func (x *CheckProvidersRequest) Reset() {
 	*x = CheckProvidersRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[143]
+	mi := &file_inaba_v1_host_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9997,7 +10259,7 @@ func (x *CheckProvidersRequest) String() string {
 func (*CheckProvidersRequest) ProtoMessage() {}
 
 func (x *CheckProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[143]
+	mi := &file_inaba_v1_host_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10010,7 +10272,7 @@ func (x *CheckProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckProvidersRequest.ProtoReflect.Descriptor instead.
 func (*CheckProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{143}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{145}
 }
 
 type ListProviderConfigsRequest struct {
@@ -10021,7 +10283,7 @@ type ListProviderConfigsRequest struct {
 
 func (x *ListProviderConfigsRequest) Reset() {
 	*x = ListProviderConfigsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[144]
+	mi := &file_inaba_v1_host_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10033,7 +10295,7 @@ func (x *ListProviderConfigsRequest) String() string {
 func (*ListProviderConfigsRequest) ProtoMessage() {}
 
 func (x *ListProviderConfigsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[144]
+	mi := &file_inaba_v1_host_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10046,7 +10308,7 @@ func (x *ListProviderConfigsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderConfigsRequest.ProtoReflect.Descriptor instead.
 func (*ListProviderConfigsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{144}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{146}
 }
 
 type ListProviderConfigsResponse struct {
@@ -10060,7 +10322,7 @@ type ListProviderConfigsResponse struct {
 
 func (x *ListProviderConfigsResponse) Reset() {
 	*x = ListProviderConfigsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[145]
+	mi := &file_inaba_v1_host_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10072,7 +10334,7 @@ func (x *ListProviderConfigsResponse) String() string {
 func (*ListProviderConfigsResponse) ProtoMessage() {}
 
 func (x *ListProviderConfigsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[145]
+	mi := &file_inaba_v1_host_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10085,7 +10347,7 @@ func (x *ListProviderConfigsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderConfigsResponse.ProtoReflect.Descriptor instead.
 func (*ListProviderConfigsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{145}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *ListProviderConfigsResponse) GetConfigs() []*ProviderConfig {
@@ -10111,7 +10373,7 @@ type SaveProviderConfigRequest struct {
 
 func (x *SaveProviderConfigRequest) Reset() {
 	*x = SaveProviderConfigRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[146]
+	mi := &file_inaba_v1_host_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10123,7 +10385,7 @@ func (x *SaveProviderConfigRequest) String() string {
 func (*SaveProviderConfigRequest) ProtoMessage() {}
 
 func (x *SaveProviderConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[146]
+	mi := &file_inaba_v1_host_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10136,7 +10398,7 @@ func (x *SaveProviderConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveProviderConfigRequest.ProtoReflect.Descriptor instead.
 func (*SaveProviderConfigRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{146}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *SaveProviderConfigRequest) GetConfig() *ProviderConfig {
@@ -10155,7 +10417,7 @@ type DeleteProviderConfigRequest struct {
 
 func (x *DeleteProviderConfigRequest) Reset() {
 	*x = DeleteProviderConfigRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[147]
+	mi := &file_inaba_v1_host_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10167,7 +10429,7 @@ func (x *DeleteProviderConfigRequest) String() string {
 func (*DeleteProviderConfigRequest) ProtoMessage() {}
 
 func (x *DeleteProviderConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[147]
+	mi := &file_inaba_v1_host_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10180,7 +10442,7 @@ func (x *DeleteProviderConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProviderConfigRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProviderConfigRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{147}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *DeleteProviderConfigRequest) GetId() string {
@@ -10198,7 +10460,7 @@ type DeleteProviderConfigResponse struct {
 
 func (x *DeleteProviderConfigResponse) Reset() {
 	*x = DeleteProviderConfigResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[148]
+	mi := &file_inaba_v1_host_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10210,7 +10472,7 @@ func (x *DeleteProviderConfigResponse) String() string {
 func (*DeleteProviderConfigResponse) ProtoMessage() {}
 
 func (x *DeleteProviderConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[148]
+	mi := &file_inaba_v1_host_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10223,7 +10485,7 @@ func (x *DeleteProviderConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProviderConfigResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProviderConfigResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{148}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{150}
 }
 
 type GetUpdateCheckRequest struct {
@@ -10234,7 +10496,7 @@ type GetUpdateCheckRequest struct {
 
 func (x *GetUpdateCheckRequest) Reset() {
 	*x = GetUpdateCheckRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[149]
+	mi := &file_inaba_v1_host_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10246,7 +10508,7 @@ func (x *GetUpdateCheckRequest) String() string {
 func (*GetUpdateCheckRequest) ProtoMessage() {}
 
 func (x *GetUpdateCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[149]
+	mi := &file_inaba_v1_host_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10259,7 +10521,7 @@ func (x *GetUpdateCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUpdateCheckRequest.ProtoReflect.Descriptor instead.
 func (*GetUpdateCheckRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{149}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{151}
 }
 
 type UpdateCheck struct {
@@ -10286,7 +10548,7 @@ type UpdateCheck struct {
 
 func (x *UpdateCheck) Reset() {
 	*x = UpdateCheck{}
-	mi := &file_inaba_v1_host_proto_msgTypes[150]
+	mi := &file_inaba_v1_host_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10298,7 +10560,7 @@ func (x *UpdateCheck) String() string {
 func (*UpdateCheck) ProtoMessage() {}
 
 func (x *UpdateCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[150]
+	mi := &file_inaba_v1_host_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10311,7 +10573,7 @@ func (x *UpdateCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCheck.ProtoReflect.Descriptor instead.
 func (*UpdateCheck) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{150}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{152}
 }
 
 func (x *UpdateCheck) GetEveryHours() uint32 {
@@ -10379,7 +10641,7 @@ type IgnoreUpdateRequest struct {
 
 func (x *IgnoreUpdateRequest) Reset() {
 	*x = IgnoreUpdateRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[151]
+	mi := &file_inaba_v1_host_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10391,7 +10653,7 @@ func (x *IgnoreUpdateRequest) String() string {
 func (*IgnoreUpdateRequest) ProtoMessage() {}
 
 func (x *IgnoreUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[151]
+	mi := &file_inaba_v1_host_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10404,7 +10666,7 @@ func (x *IgnoreUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IgnoreUpdateRequest.ProtoReflect.Descriptor instead.
 func (*IgnoreUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{151}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *IgnoreUpdateRequest) GetVersion() string {
@@ -10422,7 +10684,7 @@ type GetSystemInfoRequest struct {
 
 func (x *GetSystemInfoRequest) Reset() {
 	*x = GetSystemInfoRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[152]
+	mi := &file_inaba_v1_host_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10434,7 +10696,7 @@ func (x *GetSystemInfoRequest) String() string {
 func (*GetSystemInfoRequest) ProtoMessage() {}
 
 func (x *GetSystemInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[152]
+	mi := &file_inaba_v1_host_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10447,7 +10709,7 @@ func (x *GetSystemInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSystemInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetSystemInfoRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{152}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{154}
 }
 
 type RestartHostRequest struct {
@@ -10458,7 +10720,7 @@ type RestartHostRequest struct {
 
 func (x *RestartHostRequest) Reset() {
 	*x = RestartHostRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[153]
+	mi := &file_inaba_v1_host_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10470,7 +10732,7 @@ func (x *RestartHostRequest) String() string {
 func (*RestartHostRequest) ProtoMessage() {}
 
 func (x *RestartHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[153]
+	mi := &file_inaba_v1_host_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10483,7 +10745,7 @@ func (x *RestartHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartHostRequest.ProtoReflect.Descriptor instead.
 func (*RestartHostRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{153}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{155}
 }
 
 type RestartHostResponse struct {
@@ -10494,7 +10756,7 @@ type RestartHostResponse struct {
 
 func (x *RestartHostResponse) Reset() {
 	*x = RestartHostResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[154]
+	mi := &file_inaba_v1_host_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10506,7 +10768,7 @@ func (x *RestartHostResponse) String() string {
 func (*RestartHostResponse) ProtoMessage() {}
 
 func (x *RestartHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[154]
+	mi := &file_inaba_v1_host_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10519,7 +10781,7 @@ func (x *RestartHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartHostResponse.ProtoReflect.Descriptor instead.
 func (*RestartHostResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{154}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{156}
 }
 
 type UpgradeHostRequest struct {
@@ -10536,7 +10798,7 @@ type UpgradeHostRequest struct {
 
 func (x *UpgradeHostRequest) Reset() {
 	*x = UpgradeHostRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[155]
+	mi := &file_inaba_v1_host_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10548,7 +10810,7 @@ func (x *UpgradeHostRequest) String() string {
 func (*UpgradeHostRequest) ProtoMessage() {}
 
 func (x *UpgradeHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[155]
+	mi := &file_inaba_v1_host_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10561,7 +10823,7 @@ func (x *UpgradeHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeHostRequest.ProtoReflect.Descriptor instead.
 func (*UpgradeHostRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{155}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *UpgradeHostRequest) GetChannel() string {
@@ -10592,7 +10854,7 @@ type UpgradeHostResponse struct {
 
 func (x *UpgradeHostResponse) Reset() {
 	*x = UpgradeHostResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[156]
+	mi := &file_inaba_v1_host_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10604,7 +10866,7 @@ func (x *UpgradeHostResponse) String() string {
 func (*UpgradeHostResponse) ProtoMessage() {}
 
 func (x *UpgradeHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[156]
+	mi := &file_inaba_v1_host_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10617,7 +10879,7 @@ func (x *UpgradeHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpgradeHostResponse.ProtoReflect.Descriptor instead.
 func (*UpgradeHostResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{156}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *UpgradeHostResponse) GetFrom() string {
@@ -10663,7 +10925,7 @@ type CheckUpgradeResponse struct {
 
 func (x *CheckUpgradeResponse) Reset() {
 	*x = CheckUpgradeResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[157]
+	mi := &file_inaba_v1_host_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10675,7 +10937,7 @@ func (x *CheckUpgradeResponse) String() string {
 func (*CheckUpgradeResponse) ProtoMessage() {}
 
 func (x *CheckUpgradeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[157]
+	mi := &file_inaba_v1_host_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10688,7 +10950,7 @@ func (x *CheckUpgradeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckUpgradeResponse.ProtoReflect.Descriptor instead.
 func (*CheckUpgradeResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{157}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *CheckUpgradeResponse) GetCurrent() string {
@@ -10747,13 +11009,16 @@ type SystemInfo struct {
 	// The update channel that version came from, as UpgradeHostRequest names it; the host
 	// reads its own version, so no client has to know how.
 	UpdateChannel string `protobuf:"bytes,19,opt,name=update_channel,json=updateChannel,proto3" json:"update_channel,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// It keeps where a message another thread's agent sent came from (UserMessage.from). inaba-server lets agents
+	// reach the host only then: an older one would keep their messages as the account's own, a person's.
+	TakesAgentFrom bool `protobuf:"varint,20,opt,name=takes_agent_from,json=takesAgentFrom,proto3" json:"takes_agent_from,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SystemInfo) Reset() {
 	*x = SystemInfo{}
-	mi := &file_inaba_v1_host_proto_msgTypes[158]
+	mi := &file_inaba_v1_host_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10765,7 +11030,7 @@ func (x *SystemInfo) String() string {
 func (*SystemInfo) ProtoMessage() {}
 
 func (x *SystemInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[158]
+	mi := &file_inaba_v1_host_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10778,7 +11043,7 @@ func (x *SystemInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfo.ProtoReflect.Descriptor instead.
 func (*SystemInfo) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{158}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *SystemInfo) GetHostname() string {
@@ -10914,6 +11179,13 @@ func (x *SystemInfo) GetUpdateChannel() string {
 	return ""
 }
 
+func (x *SystemInfo) GetTakesAgentFrom() bool {
+	if x != nil {
+		return x.TakesAgentFrom
+	}
+	return false
+}
+
 type GetUsageSummaryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The window to sum over. to defaults to now and from to 30 days before to; a window
@@ -10926,7 +11198,7 @@ type GetUsageSummaryRequest struct {
 
 func (x *GetUsageSummaryRequest) Reset() {
 	*x = GetUsageSummaryRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[159]
+	mi := &file_inaba_v1_host_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10938,7 +11210,7 @@ func (x *GetUsageSummaryRequest) String() string {
 func (*GetUsageSummaryRequest) ProtoMessage() {}
 
 func (x *GetUsageSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[159]
+	mi := &file_inaba_v1_host_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10951,7 +11223,7 @@ func (x *GetUsageSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{159}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *GetUsageSummaryRequest) GetFrom() *timestamppb.Timestamp {
@@ -10988,7 +11260,7 @@ type UsageTotals struct {
 
 func (x *UsageTotals) Reset() {
 	*x = UsageTotals{}
-	mi := &file_inaba_v1_host_proto_msgTypes[160]
+	mi := &file_inaba_v1_host_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11000,7 +11272,7 @@ func (x *UsageTotals) String() string {
 func (*UsageTotals) ProtoMessage() {}
 
 func (x *UsageTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[160]
+	mi := &file_inaba_v1_host_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11013,7 +11285,7 @@ func (x *UsageTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageTotals.ProtoReflect.Descriptor instead.
 func (*UsageTotals) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{160}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *UsageTotals) GetCost() float64 {
@@ -11102,7 +11374,7 @@ type UsageSummary struct {
 
 func (x *UsageSummary) Reset() {
 	*x = UsageSummary{}
-	mi := &file_inaba_v1_host_proto_msgTypes[161]
+	mi := &file_inaba_v1_host_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11114,7 +11386,7 @@ func (x *UsageSummary) String() string {
 func (*UsageSummary) ProtoMessage() {}
 
 func (x *UsageSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[161]
+	mi := &file_inaba_v1_host_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11127,7 +11399,7 @@ func (x *UsageSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageSummary.ProtoReflect.Descriptor instead.
 func (*UsageSummary) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *UsageSummary) GetFrom() *timestamppb.Timestamp {
@@ -11204,7 +11476,7 @@ type WatchAlertsRequest struct {
 
 func (x *WatchAlertsRequest) Reset() {
 	*x = WatchAlertsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[162]
+	mi := &file_inaba_v1_host_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11216,7 +11488,7 @@ func (x *WatchAlertsRequest) String() string {
 func (*WatchAlertsRequest) ProtoMessage() {}
 
 func (x *WatchAlertsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[162]
+	mi := &file_inaba_v1_host_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11229,7 +11501,7 @@ func (x *WatchAlertsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchAlertsRequest.ProtoReflect.Descriptor instead.
 func (*WatchAlertsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{162}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *WatchAlertsRequest) GetEvents() []string {
@@ -11251,7 +11523,7 @@ type SetSeatsRequest struct {
 
 func (x *SetSeatsRequest) Reset() {
 	*x = SetSeatsRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[163]
+	mi := &file_inaba_v1_host_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11263,7 +11535,7 @@ func (x *SetSeatsRequest) String() string {
 func (*SetSeatsRequest) ProtoMessage() {}
 
 func (x *SetSeatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[163]
+	mi := &file_inaba_v1_host_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11276,7 +11548,7 @@ func (x *SetSeatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeatsRequest.ProtoReflect.Descriptor instead.
 func (*SetSeatsRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *SetSeatsRequest) GetDrivers() map[string]string {
@@ -11301,7 +11573,7 @@ type SetSeatsResponse struct {
 
 func (x *SetSeatsResponse) Reset() {
 	*x = SetSeatsResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[164]
+	mi := &file_inaba_v1_host_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11313,7 +11585,7 @@ func (x *SetSeatsResponse) String() string {
 func (*SetSeatsResponse) ProtoMessage() {}
 
 func (x *SetSeatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[164]
+	mi := &file_inaba_v1_host_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11326,7 +11598,7 @@ func (x *SetSeatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeatsResponse.ProtoReflect.Descriptor instead.
 func (*SetSeatsResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{164}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{166}
 }
 
 type EndPeersRequest struct {
@@ -11341,7 +11613,7 @@ type EndPeersRequest struct {
 
 func (x *EndPeersRequest) Reset() {
 	*x = EndPeersRequest{}
-	mi := &file_inaba_v1_host_proto_msgTypes[165]
+	mi := &file_inaba_v1_host_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11353,7 +11625,7 @@ func (x *EndPeersRequest) String() string {
 func (*EndPeersRequest) ProtoMessage() {}
 
 func (x *EndPeersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[165]
+	mi := &file_inaba_v1_host_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11366,7 +11638,7 @@ func (x *EndPeersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndPeersRequest.ProtoReflect.Descriptor instead.
 func (*EndPeersRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{165}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *EndPeersRequest) GetUserId() string {
@@ -11391,7 +11663,7 @@ type EndPeersResponse struct {
 
 func (x *EndPeersResponse) Reset() {
 	*x = EndPeersResponse{}
-	mi := &file_inaba_v1_host_proto_msgTypes[166]
+	mi := &file_inaba_v1_host_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11403,7 +11675,7 @@ func (x *EndPeersResponse) String() string {
 func (*EndPeersResponse) ProtoMessage() {}
 
 func (x *EndPeersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[166]
+	mi := &file_inaba_v1_host_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11416,7 +11688,7 @@ func (x *EndPeersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndPeersResponse.ProtoReflect.Descriptor instead.
 func (*EndPeersResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{166}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{168}
 }
 
 type Alert struct {
@@ -11451,7 +11723,7 @@ type Alert struct {
 
 func (x *Alert) Reset() {
 	*x = Alert{}
-	mi := &file_inaba_v1_host_proto_msgTypes[167]
+	mi := &file_inaba_v1_host_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11463,7 +11735,7 @@ func (x *Alert) String() string {
 func (*Alert) ProtoMessage() {}
 
 func (x *Alert) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[167]
+	mi := &file_inaba_v1_host_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11476,7 +11748,7 @@ func (x *Alert) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Alert.ProtoReflect.Descriptor instead.
 func (*Alert) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{167}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *Alert) GetEvent() string {
@@ -11583,7 +11855,7 @@ type SessionOption_Choice struct {
 
 func (x *SessionOption_Choice) Reset() {
 	*x = SessionOption_Choice{}
-	mi := &file_inaba_v1_host_proto_msgTypes[169]
+	mi := &file_inaba_v1_host_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11595,7 +11867,7 @@ func (x *SessionOption_Choice) String() string {
 func (*SessionOption_Choice) ProtoMessage() {}
 
 func (x *SessionOption_Choice) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[169]
+	mi := &file_inaba_v1_host_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11652,7 +11924,7 @@ type Plan_Entry struct {
 
 func (x *Plan_Entry) Reset() {
 	*x = Plan_Entry{}
-	mi := &file_inaba_v1_host_proto_msgTypes[171]
+	mi := &file_inaba_v1_host_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11664,7 +11936,7 @@ func (x *Plan_Entry) String() string {
 func (*Plan_Entry) ProtoMessage() {}
 
 func (x *Plan_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[171]
+	mi := &file_inaba_v1_host_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11677,7 +11949,7 @@ func (x *Plan_Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plan_Entry.ProtoReflect.Descriptor instead.
 func (*Plan_Entry) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{20, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{21, 0}
 }
 
 func (x *Plan_Entry) GetContent() string {
@@ -11713,7 +11985,7 @@ type PermissionRequest_Option struct {
 
 func (x *PermissionRequest_Option) Reset() {
 	*x = PermissionRequest_Option{}
-	mi := &file_inaba_v1_host_proto_msgTypes[172]
+	mi := &file_inaba_v1_host_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11725,7 +11997,7 @@ func (x *PermissionRequest_Option) String() string {
 func (*PermissionRequest_Option) ProtoMessage() {}
 
 func (x *PermissionRequest_Option) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[172]
+	mi := &file_inaba_v1_host_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11738,7 +12010,7 @@ func (x *PermissionRequest_Option) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionRequest_Option.ProtoReflect.Descriptor instead.
 func (*PermissionRequest_Option) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{32, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{33, 0}
 }
 
 func (x *PermissionRequest_Option) GetId() string {
@@ -11774,7 +12046,7 @@ type ThreadLogBlock_Work struct {
 
 func (x *ThreadLogBlock_Work) Reset() {
 	*x = ThreadLogBlock_Work{}
-	mi := &file_inaba_v1_host_proto_msgTypes[174]
+	mi := &file_inaba_v1_host_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11786,7 +12058,7 @@ func (x *ThreadLogBlock_Work) String() string {
 func (*ThreadLogBlock_Work) ProtoMessage() {}
 
 func (x *ThreadLogBlock_Work) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[174]
+	mi := &file_inaba_v1_host_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11799,7 +12071,7 @@ func (x *ThreadLogBlock_Work) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogBlock_Work.ProtoReflect.Descriptor instead.
 func (*ThreadLogBlock_Work) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{90, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{92, 0}
 }
 
 func (x *ThreadLogBlock_Work) GetTurn() uint32 {
@@ -11822,14 +12094,16 @@ type ThreadLogItem_User struct {
 	At    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
 	Seq   uint64                 `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
 	// Without their bytes: GetAttachment has them, by seq and place.
-	Attachments   []*Attachment `protobuf:"bytes,4,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	Attachments []*Attachment `protobuf:"bytes,4,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	// As UserMessage.from: another thread's agent sent it.
+	From          *AgentFrom `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ThreadLogItem_User) Reset() {
 	*x = ThreadLogItem_User{}
-	mi := &file_inaba_v1_host_proto_msgTypes[175]
+	mi := &file_inaba_v1_host_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11841,7 +12115,7 @@ func (x *ThreadLogItem_User) String() string {
 func (*ThreadLogItem_User) ProtoMessage() {}
 
 func (x *ThreadLogItem_User) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[175]
+	mi := &file_inaba_v1_host_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11854,7 +12128,7 @@ func (x *ThreadLogItem_User) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_User.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_User) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 0}
 }
 
 func (x *ThreadLogItem_User) GetText() string {
@@ -11885,6 +12159,13 @@ func (x *ThreadLogItem_User) GetAttachments() []*Attachment {
 	return nil
 }
 
+func (x *ThreadLogItem_User) GetFrom() *AgentFrom {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
 // The agent's text, its thinking, or an error. seq, the event that began it, only on the agent's text.
 type ThreadLogItem_Text struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -11897,7 +12178,7 @@ type ThreadLogItem_Text struct {
 
 func (x *ThreadLogItem_Text) Reset() {
 	*x = ThreadLogItem_Text{}
-	mi := &file_inaba_v1_host_proto_msgTypes[176]
+	mi := &file_inaba_v1_host_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11909,7 +12190,7 @@ func (x *ThreadLogItem_Text) String() string {
 func (*ThreadLogItem_Text) ProtoMessage() {}
 
 func (x *ThreadLogItem_Text) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[176]
+	mi := &file_inaba_v1_host_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11922,7 +12203,7 @@ func (x *ThreadLogItem_Text) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Text.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Text) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 1}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 1}
 }
 
 func (x *ThreadLogItem_Text) GetText() string {
@@ -11959,7 +12240,7 @@ type ThreadLogItem_Note struct {
 
 func (x *ThreadLogItem_Note) Reset() {
 	*x = ThreadLogItem_Note{}
-	mi := &file_inaba_v1_host_proto_msgTypes[177]
+	mi := &file_inaba_v1_host_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11971,7 +12252,7 @@ func (x *ThreadLogItem_Note) String() string {
 func (*ThreadLogItem_Note) ProtoMessage() {}
 
 func (x *ThreadLogItem_Note) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[177]
+	mi := &file_inaba_v1_host_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11984,7 +12265,7 @@ func (x *ThreadLogItem_Note) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Note.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Note) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 2}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 2}
 }
 
 func (x *ThreadLogItem_Note) GetKind() ThreadLogItem_Note_Kind {
@@ -12027,7 +12308,7 @@ type ThreadLogItem_PlanItem struct {
 
 func (x *ThreadLogItem_PlanItem) Reset() {
 	*x = ThreadLogItem_PlanItem{}
-	mi := &file_inaba_v1_host_proto_msgTypes[178]
+	mi := &file_inaba_v1_host_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12039,7 +12320,7 @@ func (x *ThreadLogItem_PlanItem) String() string {
 func (*ThreadLogItem_PlanItem) ProtoMessage() {}
 
 func (x *ThreadLogItem_PlanItem) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[178]
+	mi := &file_inaba_v1_host_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12052,7 +12333,7 @@ func (x *ThreadLogItem_PlanItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_PlanItem.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_PlanItem) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 3}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 3}
 }
 
 func (x *ThreadLogItem_PlanItem) GetId() string {
@@ -12086,7 +12367,7 @@ type ThreadLogItem_Restarted struct {
 
 func (x *ThreadLogItem_Restarted) Reset() {
 	*x = ThreadLogItem_Restarted{}
-	mi := &file_inaba_v1_host_proto_msgTypes[179]
+	mi := &file_inaba_v1_host_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12098,7 +12379,7 @@ func (x *ThreadLogItem_Restarted) String() string {
 func (*ThreadLogItem_Restarted) ProtoMessage() {}
 
 func (x *ThreadLogItem_Restarted) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[179]
+	mi := &file_inaba_v1_host_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12111,7 +12392,7 @@ func (x *ThreadLogItem_Restarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Restarted.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Restarted) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 4}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 4}
 }
 
 func (x *ThreadLogItem_Restarted) GetAt() *timestamppb.Timestamp {
@@ -12140,7 +12421,7 @@ type ThreadLogItem_Tool struct {
 
 func (x *ThreadLogItem_Tool) Reset() {
 	*x = ThreadLogItem_Tool{}
-	mi := &file_inaba_v1_host_proto_msgTypes[180]
+	mi := &file_inaba_v1_host_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12152,7 +12433,7 @@ func (x *ThreadLogItem_Tool) String() string {
 func (*ThreadLogItem_Tool) ProtoMessage() {}
 
 func (x *ThreadLogItem_Tool) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[180]
+	mi := &file_inaba_v1_host_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12165,7 +12446,7 @@ func (x *ThreadLogItem_Tool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Tool.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Tool) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 5}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 5}
 }
 
 func (x *ThreadLogItem_Tool) GetId() string {
@@ -12237,14 +12518,16 @@ type ThreadLogItem_Permission struct {
 	Title     string                      `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Options   []*PermissionRequest_Option `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
 	// The option picked, or cancelled; unset while it waits.
-	Answer        *string `protobuf:"bytes,4,opt,name=answer,proto3,oneof" json:"answer,omitempty"`
+	Answer *string `protobuf:"bytes,4,opt,name=answer,proto3,oneof" json:"answer,omitempty"`
+	// As PermissionRequest.reach.
+	Reach         *ReachAsk `protobuf:"bytes,5,opt,name=reach,proto3" json:"reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ThreadLogItem_Permission) Reset() {
 	*x = ThreadLogItem_Permission{}
-	mi := &file_inaba_v1_host_proto_msgTypes[181]
+	mi := &file_inaba_v1_host_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12256,7 +12539,7 @@ func (x *ThreadLogItem_Permission) String() string {
 func (*ThreadLogItem_Permission) ProtoMessage() {}
 
 func (x *ThreadLogItem_Permission) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[181]
+	mi := &file_inaba_v1_host_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12269,7 +12552,7 @@ func (x *ThreadLogItem_Permission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Permission.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Permission) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 6}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 6}
 }
 
 func (x *ThreadLogItem_Permission) GetRequestId() string {
@@ -12300,6 +12583,13 @@ func (x *ThreadLogItem_Permission) GetAnswer() string {
 	return ""
 }
 
+func (x *ThreadLogItem_Permission) GetReach() *ReachAsk {
+	if x != nil {
+		return x.Reach
+	}
+	return nil
+}
+
 // A form the agent asks the person to fill in.
 type ThreadLogItem_Form struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
@@ -12324,7 +12614,7 @@ type ThreadLogItem_Form struct {
 
 func (x *ThreadLogItem_Form) Reset() {
 	*x = ThreadLogItem_Form{}
-	mi := &file_inaba_v1_host_proto_msgTypes[182]
+	mi := &file_inaba_v1_host_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12336,7 +12626,7 @@ func (x *ThreadLogItem_Form) String() string {
 func (*ThreadLogItem_Form) ProtoMessage() {}
 
 func (x *ThreadLogItem_Form) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[182]
+	mi := &file_inaba_v1_host_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12349,7 +12639,7 @@ func (x *ThreadLogItem_Form) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Form.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Form) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 7}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 7}
 }
 
 func (x *ThreadLogItem_Form) GetRequestId() string {
@@ -12426,7 +12716,7 @@ type ThreadLogItem_Raw struct {
 
 func (x *ThreadLogItem_Raw) Reset() {
 	*x = ThreadLogItem_Raw{}
-	mi := &file_inaba_v1_host_proto_msgTypes[183]
+	mi := &file_inaba_v1_host_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12438,7 +12728,7 @@ func (x *ThreadLogItem_Raw) String() string {
 func (*ThreadLogItem_Raw) ProtoMessage() {}
 
 func (x *ThreadLogItem_Raw) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[183]
+	mi := &file_inaba_v1_host_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12451,7 +12741,7 @@ func (x *ThreadLogItem_Raw) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Raw.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Raw) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 8}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 8}
 }
 
 func (x *ThreadLogItem_Raw) GetMethod() string {
@@ -12483,7 +12773,7 @@ type ThreadLogItem_Turn struct {
 
 func (x *ThreadLogItem_Turn) Reset() {
 	*x = ThreadLogItem_Turn{}
-	mi := &file_inaba_v1_host_proto_msgTypes[184]
+	mi := &file_inaba_v1_host_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12495,7 +12785,7 @@ func (x *ThreadLogItem_Turn) String() string {
 func (*ThreadLogItem_Turn) ProtoMessage() {}
 
 func (x *ThreadLogItem_Turn) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[184]
+	mi := &file_inaba_v1_host_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12508,7 +12798,7 @@ func (x *ThreadLogItem_Turn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadLogItem_Turn.ProtoReflect.Descriptor instead.
 func (*ThreadLogItem_Turn) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{91, 9}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{93, 9}
 }
 
 func (x *ThreadLogItem_Turn) GetSeq() uint64 {
@@ -12550,7 +12840,7 @@ type ListDirectoryResponse_Entry struct {
 
 func (x *ListDirectoryResponse_Entry) Reset() {
 	*x = ListDirectoryResponse_Entry{}
-	mi := &file_inaba_v1_host_proto_msgTypes[185]
+	mi := &file_inaba_v1_host_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12562,7 +12852,7 @@ func (x *ListDirectoryResponse_Entry) String() string {
 func (*ListDirectoryResponse_Entry) ProtoMessage() {}
 
 func (x *ListDirectoryResponse_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[185]
+	mi := &file_inaba_v1_host_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12575,7 +12865,7 @@ func (x *ListDirectoryResponse_Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDirectoryResponse_Entry.ProtoReflect.Descriptor instead.
 func (*ListDirectoryResponse_Entry) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{100, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{102, 0}
 }
 
 func (x *ListDirectoryResponse_Entry) GetName() string {
@@ -12605,7 +12895,7 @@ type GitStatus_File struct {
 
 func (x *GitStatus_File) Reset() {
 	*x = GitStatus_File{}
-	mi := &file_inaba_v1_host_proto_msgTypes[186]
+	mi := &file_inaba_v1_host_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12617,7 +12907,7 @@ func (x *GitStatus_File) String() string {
 func (*GitStatus_File) ProtoMessage() {}
 
 func (x *GitStatus_File) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[186]
+	mi := &file_inaba_v1_host_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12630,7 +12920,7 @@ func (x *GitStatus_File) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitStatus_File.ProtoReflect.Descriptor instead.
 func (*GitStatus_File) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{113, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{115, 0}
 }
 
 func (x *GitStatus_File) GetPath() string {
@@ -12678,7 +12968,7 @@ type Housekeeping_Worktree struct {
 
 func (x *Housekeeping_Worktree) Reset() {
 	*x = Housekeeping_Worktree{}
-	mi := &file_inaba_v1_host_proto_msgTypes[187]
+	mi := &file_inaba_v1_host_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12690,7 +12980,7 @@ func (x *Housekeeping_Worktree) String() string {
 func (*Housekeeping_Worktree) ProtoMessage() {}
 
 func (x *Housekeeping_Worktree) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[187]
+	mi := &file_inaba_v1_host_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12703,7 +12993,7 @@ func (x *Housekeeping_Worktree) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Housekeeping_Worktree.ProtoReflect.Descriptor instead.
 func (*Housekeeping_Worktree) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{125, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{127, 0}
 }
 
 func (x *Housekeeping_Worktree) GetPath() string {
@@ -12754,7 +13044,7 @@ type Housekeeping_Snapshots struct {
 
 func (x *Housekeeping_Snapshots) Reset() {
 	*x = Housekeeping_Snapshots{}
-	mi := &file_inaba_v1_host_proto_msgTypes[188]
+	mi := &file_inaba_v1_host_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12766,7 +13056,7 @@ func (x *Housekeeping_Snapshots) String() string {
 func (*Housekeeping_Snapshots) ProtoMessage() {}
 
 func (x *Housekeeping_Snapshots) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[188]
+	mi := &file_inaba_v1_host_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12779,7 +13069,7 @@ func (x *Housekeeping_Snapshots) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Housekeeping_Snapshots.ProtoReflect.Descriptor instead.
 func (*Housekeeping_Snapshots) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{125, 1}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{127, 1}
 }
 
 func (x *Housekeeping_Snapshots) GetRepository() string {
@@ -12816,7 +13106,7 @@ type UsageSummary_Day struct {
 
 func (x *UsageSummary_Day) Reset() {
 	*x = UsageSummary_Day{}
-	mi := &file_inaba_v1_host_proto_msgTypes[191]
+	mi := &file_inaba_v1_host_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12828,7 +13118,7 @@ func (x *UsageSummary_Day) String() string {
 func (*UsageSummary_Day) ProtoMessage() {}
 
 func (x *UsageSummary_Day) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[191]
+	mi := &file_inaba_v1_host_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12841,7 +13131,7 @@ func (x *UsageSummary_Day) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageSummary_Day.ProtoReflect.Descriptor instead.
 func (*UsageSummary_Day) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161, 0}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163, 0}
 }
 
 func (x *UsageSummary_Day) GetDate() string {
@@ -12876,7 +13166,7 @@ type UsageSummary_Group struct {
 
 func (x *UsageSummary_Group) Reset() {
 	*x = UsageSummary_Group{}
-	mi := &file_inaba_v1_host_proto_msgTypes[192]
+	mi := &file_inaba_v1_host_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12888,7 +13178,7 @@ func (x *UsageSummary_Group) String() string {
 func (*UsageSummary_Group) ProtoMessage() {}
 
 func (x *UsageSummary_Group) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[192]
+	mi := &file_inaba_v1_host_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12901,7 +13191,7 @@ func (x *UsageSummary_Group) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageSummary_Group.ProtoReflect.Descriptor instead.
 func (*UsageSummary_Group) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161, 1}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163, 1}
 }
 
 func (x *UsageSummary_Group) GetId() string {
@@ -12932,7 +13222,7 @@ type UsageSummary_ThreadUsage struct {
 
 func (x *UsageSummary_ThreadUsage) Reset() {
 	*x = UsageSummary_ThreadUsage{}
-	mi := &file_inaba_v1_host_proto_msgTypes[193]
+	mi := &file_inaba_v1_host_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12944,7 +13234,7 @@ func (x *UsageSummary_ThreadUsage) String() string {
 func (*UsageSummary_ThreadUsage) ProtoMessage() {}
 
 func (x *UsageSummary_ThreadUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[193]
+	mi := &file_inaba_v1_host_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12957,7 +13247,7 @@ func (x *UsageSummary_ThreadUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageSummary_ThreadUsage.ProtoReflect.Descriptor instead.
 func (*UsageSummary_ThreadUsage) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161, 2}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163, 2}
 }
 
 func (x *UsageSummary_ThreadUsage) GetThreadId() string {
@@ -13007,7 +13297,7 @@ type UsageSummary_ProviderLimits struct {
 
 func (x *UsageSummary_ProviderLimits) Reset() {
 	*x = UsageSummary_ProviderLimits{}
-	mi := &file_inaba_v1_host_proto_msgTypes[194]
+	mi := &file_inaba_v1_host_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13019,7 +13309,7 @@ func (x *UsageSummary_ProviderLimits) String() string {
 func (*UsageSummary_ProviderLimits) ProtoMessage() {}
 
 func (x *UsageSummary_ProviderLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_host_proto_msgTypes[194]
+	mi := &file_inaba_v1_host_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13032,7 +13322,7 @@ func (x *UsageSummary_ProviderLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageSummary_ProviderLimits.ProtoReflect.Descriptor instead.
 func (*UsageSummary_ProviderLimits) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_host_proto_rawDescGZIP(), []int{161, 3}
+	return file_inaba_v1_host_proto_rawDescGZIP(), []int{163, 3}
 }
 
 func (x *UsageSummary_ProviderLimits) GetProvider() string {
@@ -13152,12 +13442,13 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x14\n" +
-	"\x05group\x18\x04 \x01(\tR\x05group\"\x83\x01\n" +
+	"\x05group\x18\x04 \x01(\tR\x05group\"\xac\x01\n" +
 	"\rQueuedMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x126\n" +
 	"\vattachments\x18\x03 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x12\x16\n" +
-	"\x06resume\x18\x04 \x01(\bR\x06resume\"\xac\x02\n" +
+	"\x06resume\x18\x04 \x01(\bR\x06resume\x12'\n" +
+	"\x04from\x18\x05 \x01(\v2\x13.inaba.v1.AgentFromR\x04from\"\xac\x02\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -13232,13 +13523,23 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\tadditions\x18\x04 \x01(\rR\tadditions\x12\x1c\n" +
 	"\tdeletions\x18\x05 \x01(\rR\tdeletions\"C\n" +
 	"\x0eOptionsChanged\x121\n" +
-	"\aoptions\x18\x01 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\"\x90\x01\n" +
+	"\aoptions\x18\x01 \x03(\v2\x17.inaba.v1.SessionOptionR\aoptions\"\xb9\x01\n" +
 	"\vUserMessage\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x126\n" +
 	"\vattachments\x18\x02 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x04 \x01(\tR\tmessageId\x12\x16\n" +
-	"\x06resume\x18\x03 \x01(\bR\x06resume\"\xd3\x01\n" +
+	"\x06resume\x18\x03 \x01(\bR\x06resume\x12'\n" +
+	"\x04from\x18\x05 \x01(\v2\x13.inaba.v1.AgentFromR\x04from\"\xe8\x01\n" +
+	"\tAgentFrom\x12\x17\n" +
+	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\thost_name\x18\x02 \x01(\tR\bhostName\x12\x1b\n" +
+	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12!\n" +
+	"\fthread_title\x18\x04 \x01(\tR\vthreadTitle\x12\x17\n" +
+	"\auser_id\x18\x05 \x01(\tR\x06userId\x12\x1b\n" +
+	"\tuser_name\x18\x06 \x01(\tR\buserName\x12\x12\n" +
+	"\x04hops\x18\a \x01(\rR\x04hops\x12\x1b\n" +
+	"\thand_over\x18\b \x01(\bR\bhandOver\"\xd3\x01\n" +
 	"\x04Plan\x12.\n" +
 	"\aentries\x18\x01 \x03(\v2\x14.inaba.v1.Plan.EntryR\aentries\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1a\n" +
@@ -13314,17 +13615,26 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"toolCallId\x12\x19\n" +
 	"\bagent_id\x18\x03 \x01(\tR\aagentId\"H\n" +
 	"\x18GetWorkflowAgentResponse\x12,\n" +
-	"\x05steps\x18\x01 \x03(\v2\x16.inaba.v1.WorkflowStepR\x05steps\"\xf2\x01\n" +
+	"\x05steps\x18\x01 \x03(\v2\x16.inaba.v1.WorkflowStepR\x05steps\"\x9c\x02\n" +
 	"\x11PermissionRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12<\n" +
 	"\aoptions\x18\x03 \x03(\v2\".inaba.v1.PermissionRequest.OptionR\aoptions\x12(\n" +
-	"\x03raw\x18\x04 \x01(\v2\x16.google.protobuf.ValueR\x03raw\x1a@\n" +
+	"\x03raw\x18\x04 \x01(\v2\x16.google.protobuf.ValueR\x03raw\x12(\n" +
+	"\x05reach\x18\x05 \x01(\v2\x12.inaba.v1.ReachAskR\x05reach\x1a@\n" +
 	"\x06Option\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x83\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xd8\x01\n" +
+	"\bReachAsk\x12\x10\n" +
+	"\x03act\x18\x01 \x01(\tR\x03act\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\x12\x1b\n" +
+	"\thost_name\x18\x03 \x01(\tR\bhostName\x12!\n" +
+	"\fproject_name\x18\x04 \x01(\tR\vprojectName\x12!\n" +
+	"\fthread_title\x18\x05 \x01(\tR\vthreadTitle\x12!\n" +
+	"\ftext_preview\x18\x06 \x01(\tR\vtextPreview\x12\x1b\n" +
+	"\tthread_id\x18\a \x01(\tR\bthreadId\"\x83\x01\n" +
 	"\x12PermissionResolved\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1b\n" +
@@ -13439,18 +13749,21 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x16\n" +
 	"\x06layout\x18\x02 \x01(\tR\x06layout\"3\n" +
 	"\x14GetTranscriptRequest\x12\x1b\n" +
-	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"i\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"\x86\x01\n" +
 	"\x15GetTranscriptResponse\x12\x1e\n" +
 	"\n" +
 	"transcript\x18\x01 \x01(\tR\n" +
 	"transcript\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"~\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x12\x1b\n" +
+	"\tfile_name\x18\x04 \x01(\tR\bfileName\"\xbc\x01\n" +
 	"\x06SentTo\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1b\n" +
 	"\thost_name\x18\x02 \x01(\tR\bhostName\x12\x1b\n" +
 	"\tthread_id\x18\x03 \x01(\tR\bthreadId\x12!\n" +
-	"\fthread_title\x18\x04 \x01(\tR\vthreadTitle\"P\n" +
+	"\fthread_title\x18\x04 \x01(\tR\vthreadTitle\x12\x19\n" +
+	"\bby_agent\x18\x05 \x01(\bR\abyAgent\x12!\n" +
+	"\fmessage_only\x18\x06 \x01(\bR\vmessageOnly\"P\n" +
 	"\x0fNoteSentRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12 \n" +
 	"\x02to\x18\x02 \x01(\v2\x10.inaba.v1.SentToR\x02to\"X\n" +
@@ -13554,7 +13867,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x04Work\x12\x12\n" +
 	"\x04turn\x18\x01 \x01(\rR\x04turn\x12\x14\n" +
 	"\x05items\x18\x02 \x03(\rR\x05itemsB\x06\n" +
-	"\x04kind\"\x8a\x14\n" +
+	"\x04kind\"\xdd\x14\n" +
 	"\rThreadLogItem\x122\n" +
 	"\x04user\x18\x01 \x01(\v2\x1c.inaba.v1.ThreadLogItem.UserH\x00R\x04user\x12<\n" +
 	"\tassistant\x18\x02 \x01(\v2\x1c.inaba.v1.ThreadLogItem.TextH\x00R\tassistant\x128\n" +
@@ -13575,12 +13888,13 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x04form\x18\f \x01(\v2\x1c.inaba.v1.ThreadLogItem.FormH\x00R\x04form\x12/\n" +
 	"\x03raw\x18\r \x01(\v2\x1b.inaba.v1.ThreadLogItem.RawH\x00R\x03raw\x121\n" +
 	"\achanges\x18\x0e \x01(\v2\x15.inaba.v1.TurnChangesH\x00R\achanges\x122\n" +
-	"\x04turn\x18\x0f \x01(\v2\x1c.inaba.v1.ThreadLogItem.TurnH\x00R\x04turn\x1a\x90\x01\n" +
+	"\x04turn\x18\x0f \x01(\v2\x1c.inaba.v1.ThreadLogItem.TurnH\x00R\x04turn\x1a\xb9\x01\n" +
 	"\x04User\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x10\n" +
 	"\x03seq\x18\x03 \x01(\x04R\x03seq\x126\n" +
-	"\vattachments\x18\x04 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x1aX\n" +
+	"\vattachments\x18\x04 \x03(\v2\x14.inaba.v1.AttachmentR\vattachments\x12'\n" +
+	"\x04from\x18\x05 \x01(\v2\x13.inaba.v1.AgentFromR\x04from\x1aX\n" +
 	"\x04Text\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x10\n" +
@@ -13615,14 +13929,15 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\x06agents\x18\a \x03(\v2\x17.inaba.v1.WorkflowAgentR\x06agents\x12,\n" +
 	"\x06images\x18\b \x03(\v2\x14.inaba.v1.AttachmentR\x06images\x12\x1d\n" +
 	"\n" +
-	"images_seq\x18\t \x01(\x04R\timagesSeq\x1a\xa7\x01\n" +
+	"images_seq\x18\t \x01(\x04R\timagesSeq\x1a\xd1\x01\n" +
 	"\n" +
 	"Permission\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12<\n" +
 	"\aoptions\x18\x03 \x03(\v2\".inaba.v1.PermissionRequest.OptionR\aoptions\x12\x1b\n" +
-	"\x06answer\x18\x04 \x01(\tH\x00R\x06answer\x88\x01\x01B\t\n" +
+	"\x06answer\x18\x04 \x01(\tH\x00R\x06answer\x88\x01\x01\x12(\n" +
+	"\x05reach\x18\x05 \x01(\v2\x12.inaba.v1.ReachAskR\x05reachB\t\n" +
 	"\a_answer\x1a\xeb\x02\n" +
 	"\x04Form\x12\x1d\n" +
 	"\n" +
@@ -13943,7 +14258,7 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\acurrent\x18\x01 \x01(\tR\acurrent\x12\x16\n" +
 	"\x06latest\x18\x02 \x01(\tR\x06latest\x12\x1c\n" +
 	"\tavailable\x18\x03 \x01(\bR\tavailable\x12\x18\n" +
-	"\achannel\x18\x04 \x01(\tR\achannel\"\xc5\x04\n" +
+	"\achannel\x18\x04 \x01(\tR\achannel\"\xef\x04\n" +
 	"\n" +
 	"SystemInfo\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x1a\n" +
@@ -13968,7 +14283,8 @@ const file_inaba_v1_host_proto_rawDesc = "" +
 	"\athreads\x18\x10 \x01(\x05R\athreads\x12'\n" +
 	"\x0fthreads_running\x18\x11 \x01(\x05R\x0ethreadsRunning\x12#\n" +
 	"\rinaba_version\x18\x12 \x01(\tR\finabaVersion\x12%\n" +
-	"\x0eupdate_channel\x18\x13 \x01(\tR\rupdateChannel\"t\n" +
+	"\x0eupdate_channel\x18\x13 \x01(\tR\rupdateChannel\x12(\n" +
+	"\x10takes_agent_from\x18\x14 \x01(\bR\x0etakesAgentFrom\"t\n" +
 	"\x16GetUsageSummaryRequest\x12.\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\xc1\x02\n" +
@@ -14157,7 +14473,7 @@ func file_inaba_v1_host_proto_rawDescGZIP() []byte {
 }
 
 var file_inaba_v1_host_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_inaba_v1_host_proto_msgTypes = make([]protoimpl.MessageInfo, 196)
+var file_inaba_v1_host_proto_msgTypes = make([]protoimpl.MessageInfo, 198)
 var file_inaba_v1_host_proto_goTypes = []any{
 	(ThreadMode)(0),                      // 0: inaba.v1.ThreadMode
 	(ThreadStatus)(0),                    // 1: inaba.v1.ThreadStatus
@@ -14183,496 +14499,503 @@ var file_inaba_v1_host_proto_goTypes = []any{
 	(*TurnChanges)(nil),                  // 21: inaba.v1.TurnChanges
 	(*OptionsChanged)(nil),               // 22: inaba.v1.OptionsChanged
 	(*UserMessage)(nil),                  // 23: inaba.v1.UserMessage
-	(*Plan)(nil),                         // 24: inaba.v1.Plan
-	(*Notice)(nil),                       // 25: inaba.v1.Notice
-	(*PromptSuggestions)(nil),            // 26: inaba.v1.PromptSuggestions
-	(*CommandsChanged)(nil),              // 27: inaba.v1.CommandsChanged
-	(*UsageChanged)(nil),                 // 28: inaba.v1.UsageChanged
-	(*Rewound)(nil),                      // 29: inaba.v1.Rewound
-	(*TextDelta)(nil),                    // 30: inaba.v1.TextDelta
-	(*ToolCall)(nil),                     // 31: inaba.v1.ToolCall
-	(*WorkflowAgent)(nil),                // 32: inaba.v1.WorkflowAgent
-	(*WorkflowStep)(nil),                 // 33: inaba.v1.WorkflowStep
-	(*GetWorkflowAgentRequest)(nil),      // 34: inaba.v1.GetWorkflowAgentRequest
-	(*GetWorkflowAgentResponse)(nil),     // 35: inaba.v1.GetWorkflowAgentResponse
-	(*PermissionRequest)(nil),            // 36: inaba.v1.PermissionRequest
-	(*PermissionResolved)(nil),           // 37: inaba.v1.PermissionResolved
-	(*FormRequest)(nil),                  // 38: inaba.v1.FormRequest
-	(*TurnStarted)(nil),                  // 39: inaba.v1.TurnStarted
-	(*TurnEnded)(nil),                    // 40: inaba.v1.TurnEnded
-	(*ModeChanged)(nil),                  // 41: inaba.v1.ModeChanged
-	(*RawEvent)(nil),                     // 42: inaba.v1.RawEvent
-	(*ListProvidersRequest)(nil),         // 43: inaba.v1.ListProvidersRequest
-	(*ListProvidersResponse)(nil),        // 44: inaba.v1.ListProvidersResponse
-	(*CreateThreadRequest)(nil),          // 45: inaba.v1.CreateThreadRequest
-	(*ListProviderSessionsRequest)(nil),  // 46: inaba.v1.ListProviderSessionsRequest
-	(*ListProviderSessionsResponse)(nil), // 47: inaba.v1.ListProviderSessionsResponse
-	(*ProviderSession)(nil),              // 48: inaba.v1.ProviderSession
-	(*Worktree)(nil),                     // 49: inaba.v1.Worktree
-	(*ListThreadsRequest)(nil),           // 50: inaba.v1.ListThreadsRequest
-	(*ListThreadsResponse)(nil),          // 51: inaba.v1.ListThreadsResponse
-	(*GetThreadRequest)(nil),             // 52: inaba.v1.GetThreadRequest
-	(*SearchThreadsRequest)(nil),         // 53: inaba.v1.SearchThreadsRequest
-	(*SearchThreadsResponse)(nil),        // 54: inaba.v1.SearchThreadsResponse
-	(*SearchHit)(nil),                    // 55: inaba.v1.SearchHit
-	(*UpdateThreadRequest)(nil),          // 56: inaba.v1.UpdateThreadRequest
-	(*ProviderChanged)(nil),              // 57: inaba.v1.ProviderChanged
-	(*DeleteThreadRequest)(nil),          // 58: inaba.v1.DeleteThreadRequest
-	(*DeleteThreadResponse)(nil),         // 59: inaba.v1.DeleteThreadResponse
-	(*StartTurnRequest)(nil),             // 60: inaba.v1.StartTurnRequest
-	(*CatchUpRequest)(nil),               // 61: inaba.v1.CatchUpRequest
-	(*RewindRequest)(nil),                // 62: inaba.v1.RewindRequest
-	(*RewindResponse)(nil),               // 63: inaba.v1.RewindResponse
-	(*SetLayoutRequest)(nil),             // 64: inaba.v1.SetLayoutRequest
-	(*GetTranscriptRequest)(nil),         // 65: inaba.v1.GetTranscriptRequest
-	(*GetTranscriptResponse)(nil),        // 66: inaba.v1.GetTranscriptResponse
-	(*SentTo)(nil),                       // 67: inaba.v1.SentTo
-	(*NoteSentRequest)(nil),              // 68: inaba.v1.NoteSentRequest
-	(*ForkThreadRequest)(nil),            // 69: inaba.v1.ForkThreadRequest
-	(*StartTurnResponse)(nil),            // 70: inaba.v1.StartTurnResponse
-	(*SetOptionRequest)(nil),             // 71: inaba.v1.SetOptionRequest
-	(*CancelQueuedRequest)(nil),          // 72: inaba.v1.CancelQueuedRequest
-	(*EditQueuedRequest)(nil),            // 73: inaba.v1.EditQueuedRequest
-	(*QueuedAttachmentsEdit)(nil),        // 74: inaba.v1.QueuedAttachmentsEdit
-	(*MoveQueuedRequest)(nil),            // 75: inaba.v1.MoveQueuedRequest
-	(*SendQueuedNowRequest)(nil),         // 76: inaba.v1.SendQueuedNowRequest
-	(*ResumeQueueRequest)(nil),           // 77: inaba.v1.ResumeQueueRequest
-	(*InterruptRequest)(nil),             // 78: inaba.v1.InterruptRequest
-	(*InterruptResponse)(nil),            // 79: inaba.v1.InterruptResponse
-	(*RespondRequest)(nil),               // 80: inaba.v1.RespondRequest
-	(*RespondResponse)(nil),              // 81: inaba.v1.RespondResponse
-	(*SetModeRequest)(nil),               // 82: inaba.v1.SetModeRequest
-	(*RawRequest)(nil),                   // 83: inaba.v1.RawRequest
-	(*RawResponse)(nil),                  // 84: inaba.v1.RawResponse
-	(*ListEventsRequest)(nil),            // 85: inaba.v1.ListEventsRequest
-	(*ListEventsResponse)(nil),           // 86: inaba.v1.ListEventsResponse
-	(*GetAttachmentRequest)(nil),         // 87: inaba.v1.GetAttachmentRequest
-	(*SubscribeLogRequest)(nil),          // 88: inaba.v1.SubscribeLogRequest
-	(*SubscribeLogResponse)(nil),         // 89: inaba.v1.SubscribeLogResponse
-	(*ThreadLogDelta)(nil),               // 90: inaba.v1.ThreadLogDelta
-	(*ThreadLogSuggestions)(nil),         // 91: inaba.v1.ThreadLogSuggestions
-	(*ThreadLogEntry)(nil),               // 92: inaba.v1.ThreadLogEntry
-	(*ThreadLogBlockAt)(nil),             // 93: inaba.v1.ThreadLogBlockAt
-	(*ThreadLogBlock)(nil),               // 94: inaba.v1.ThreadLogBlock
-	(*ThreadLogItem)(nil),                // 95: inaba.v1.ThreadLogItem
-	(*FormField)(nil),                    // 96: inaba.v1.FormField
-	(*FormChoice)(nil),                   // 97: inaba.v1.FormChoice
-	(*FormPair)(nil),                     // 98: inaba.v1.FormPair
-	(*SubscribeRequest)(nil),             // 99: inaba.v1.SubscribeRequest
-	(*CreateProjectRequest)(nil),         // 100: inaba.v1.CreateProjectRequest
-	(*ListProjectsRequest)(nil),          // 101: inaba.v1.ListProjectsRequest
-	(*ListProjectsResponse)(nil),         // 102: inaba.v1.ListProjectsResponse
-	(*ListDirectoryRequest)(nil),         // 103: inaba.v1.ListDirectoryRequest
-	(*ListDirectoryResponse)(nil),        // 104: inaba.v1.ListDirectoryResponse
-	(*UpdateProjectRequest)(nil),         // 105: inaba.v1.UpdateProjectRequest
-	(*DeleteProjectRequest)(nil),         // 106: inaba.v1.DeleteProjectRequest
-	(*DeleteProjectResponse)(nil),        // 107: inaba.v1.DeleteProjectResponse
-	(*ListBranchesRequest)(nil),          // 108: inaba.v1.ListBranchesRequest
-	(*ListBranchesResponse)(nil),         // 109: inaba.v1.ListBranchesResponse
-	(*GitCheckoutRequest)(nil),           // 110: inaba.v1.GitCheckoutRequest
-	(*GitRestoreRequest)(nil),            // 111: inaba.v1.GitRestoreRequest
-	(*GitRestoreResponse)(nil),           // 112: inaba.v1.GitRestoreResponse
-	(*GitPushRequest)(nil),               // 113: inaba.v1.GitPushRequest
-	(*GitFetchRequest)(nil),              // 114: inaba.v1.GitFetchRequest
-	(*GitPullBranchRequest)(nil),         // 115: inaba.v1.GitPullBranchRequest
-	(*GetGitStatusRequest)(nil),          // 116: inaba.v1.GetGitStatusRequest
-	(*GitStatus)(nil),                    // 117: inaba.v1.GitStatus
-	(*GetGitDiffRequest)(nil),            // 118: inaba.v1.GetGitDiffRequest
-	(*GetGitDiffResponse)(nil),           // 119: inaba.v1.GetGitDiffResponse
-	(*GitCommitRequest)(nil),             // 120: inaba.v1.GitCommitRequest
-	(*GitPullRequestRequest)(nil),        // 121: inaba.v1.GitPullRequestRequest
-	(*GitPullRequestResponse)(nil),       // 122: inaba.v1.GitPullRequestResponse
-	(*GitCommitResponse)(nil),            // 123: inaba.v1.GitCommitResponse
-	(*Module)(nil),                       // 124: inaba.v1.Module
-	(*ListModulesRequest)(nil),           // 125: inaba.v1.ListModulesRequest
-	(*ListModulesResponse)(nil),          // 126: inaba.v1.ListModulesResponse
-	(*SetModuleRequest)(nil),             // 127: inaba.v1.SetModuleRequest
-	(*GetHousekeepingRequest)(nil),       // 128: inaba.v1.GetHousekeepingRequest
-	(*Housekeeping)(nil),                 // 129: inaba.v1.Housekeeping
-	(*CleanUpRequest)(nil),               // 130: inaba.v1.CleanUpRequest
-	(*GetArchivePolicyRequest)(nil),      // 131: inaba.v1.GetArchivePolicyRequest
-	(*ArchivePolicy)(nil),                // 132: inaba.v1.ArchivePolicy
-	(*CleanUpResponse)(nil),              // 133: inaba.v1.CleanUpResponse
-	(*AttachRequest)(nil),                // 134: inaba.v1.AttachRequest
-	(*TerminalOutput)(nil),               // 135: inaba.v1.TerminalOutput
-	(*WriteRequest)(nil),                 // 136: inaba.v1.WriteRequest
-	(*WriteResponse)(nil),                // 137: inaba.v1.WriteResponse
-	(*ResizeRequest)(nil),                // 138: inaba.v1.ResizeRequest
-	(*ResizeResponse)(nil),               // 139: inaba.v1.ResizeResponse
-	(*ConnectRequest)(nil),               // 140: inaba.v1.ConnectRequest
-	(*ConnectResponse)(nil),              // 141: inaba.v1.ConnectResponse
-	(*ListAcpAgentsRequest)(nil),         // 142: inaba.v1.ListAcpAgentsRequest
-	(*ListAcpAgentsResponse)(nil),        // 143: inaba.v1.ListAcpAgentsResponse
-	(*AcpAgent)(nil),                     // 144: inaba.v1.AcpAgent
-	(*ProviderConfig)(nil),               // 145: inaba.v1.ProviderConfig
-	(*ProviderStatus)(nil),               // 146: inaba.v1.ProviderStatus
-	(*CheckProvidersRequest)(nil),        // 147: inaba.v1.CheckProvidersRequest
-	(*ListProviderConfigsRequest)(nil),   // 148: inaba.v1.ListProviderConfigsRequest
-	(*ListProviderConfigsResponse)(nil),  // 149: inaba.v1.ListProviderConfigsResponse
-	(*SaveProviderConfigRequest)(nil),    // 150: inaba.v1.SaveProviderConfigRequest
-	(*DeleteProviderConfigRequest)(nil),  // 151: inaba.v1.DeleteProviderConfigRequest
-	(*DeleteProviderConfigResponse)(nil), // 152: inaba.v1.DeleteProviderConfigResponse
-	(*GetUpdateCheckRequest)(nil),        // 153: inaba.v1.GetUpdateCheckRequest
-	(*UpdateCheck)(nil),                  // 154: inaba.v1.UpdateCheck
-	(*IgnoreUpdateRequest)(nil),          // 155: inaba.v1.IgnoreUpdateRequest
-	(*GetSystemInfoRequest)(nil),         // 156: inaba.v1.GetSystemInfoRequest
-	(*RestartHostRequest)(nil),           // 157: inaba.v1.RestartHostRequest
-	(*RestartHostResponse)(nil),          // 158: inaba.v1.RestartHostResponse
-	(*UpgradeHostRequest)(nil),           // 159: inaba.v1.UpgradeHostRequest
-	(*UpgradeHostResponse)(nil),          // 160: inaba.v1.UpgradeHostResponse
-	(*CheckUpgradeResponse)(nil),         // 161: inaba.v1.CheckUpgradeResponse
-	(*SystemInfo)(nil),                   // 162: inaba.v1.SystemInfo
-	(*GetUsageSummaryRequest)(nil),       // 163: inaba.v1.GetUsageSummaryRequest
-	(*UsageTotals)(nil),                  // 164: inaba.v1.UsageTotals
-	(*UsageSummary)(nil),                 // 165: inaba.v1.UsageSummary
-	(*WatchAlertsRequest)(nil),           // 166: inaba.v1.WatchAlertsRequest
-	(*SetSeatsRequest)(nil),              // 167: inaba.v1.SetSeatsRequest
-	(*SetSeatsResponse)(nil),             // 168: inaba.v1.SetSeatsResponse
-	(*EndPeersRequest)(nil),              // 169: inaba.v1.EndPeersRequest
-	(*EndPeersResponse)(nil),             // 170: inaba.v1.EndPeersResponse
-	(*Alert)(nil),                        // 171: inaba.v1.Alert
-	nil,                                  // 172: inaba.v1.Thread.LabelsEntry
-	(*SessionOption_Choice)(nil),         // 173: inaba.v1.SessionOption.Choice
-	nil,                                  // 174: inaba.v1.NewThreadDefaults.OptionsEntry
-	(*Plan_Entry)(nil),                   // 175: inaba.v1.Plan.Entry
-	(*PermissionRequest_Option)(nil),     // 176: inaba.v1.PermissionRequest.Option
-	nil,                                  // 177: inaba.v1.CreateThreadRequest.OptionsEntry
-	(*ThreadLogBlock_Work)(nil),          // 178: inaba.v1.ThreadLogBlock.Work
-	(*ThreadLogItem_User)(nil),           // 179: inaba.v1.ThreadLogItem.User
-	(*ThreadLogItem_Text)(nil),           // 180: inaba.v1.ThreadLogItem.Text
-	(*ThreadLogItem_Note)(nil),           // 181: inaba.v1.ThreadLogItem.Note
-	(*ThreadLogItem_PlanItem)(nil),       // 182: inaba.v1.ThreadLogItem.PlanItem
-	(*ThreadLogItem_Restarted)(nil),      // 183: inaba.v1.ThreadLogItem.Restarted
-	(*ThreadLogItem_Tool)(nil),           // 184: inaba.v1.ThreadLogItem.Tool
-	(*ThreadLogItem_Permission)(nil),     // 185: inaba.v1.ThreadLogItem.Permission
-	(*ThreadLogItem_Form)(nil),           // 186: inaba.v1.ThreadLogItem.Form
-	(*ThreadLogItem_Raw)(nil),            // 187: inaba.v1.ThreadLogItem.Raw
-	(*ThreadLogItem_Turn)(nil),           // 188: inaba.v1.ThreadLogItem.Turn
-	(*ListDirectoryResponse_Entry)(nil),  // 189: inaba.v1.ListDirectoryResponse.Entry
-	(*GitStatus_File)(nil),               // 190: inaba.v1.GitStatus.File
-	(*Housekeeping_Worktree)(nil),        // 191: inaba.v1.Housekeeping.Worktree
-	(*Housekeeping_Snapshots)(nil),       // 192: inaba.v1.Housekeeping.Snapshots
-	nil,                                  // 193: inaba.v1.AcpAgent.EnvEntry
-	nil,                                  // 194: inaba.v1.ProviderConfig.EnvEntry
-	(*UsageSummary_Day)(nil),             // 195: inaba.v1.UsageSummary.Day
-	(*UsageSummary_Group)(nil),           // 196: inaba.v1.UsageSummary.Group
-	(*UsageSummary_ThreadUsage)(nil),     // 197: inaba.v1.UsageSummary.ThreadUsage
-	(*UsageSummary_ProviderLimits)(nil),  // 198: inaba.v1.UsageSummary.ProviderLimits
-	nil,                                  // 199: inaba.v1.SetSeatsRequest.DriversEntry
-	(*timestamppb.Timestamp)(nil),        // 200: google.protobuf.Timestamp
-	(*structpb.Value)(nil),               // 201: google.protobuf.Value
-	(*structpb.Struct)(nil),              // 202: google.protobuf.Struct
+	(*AgentFrom)(nil),                    // 24: inaba.v1.AgentFrom
+	(*Plan)(nil),                         // 25: inaba.v1.Plan
+	(*Notice)(nil),                       // 26: inaba.v1.Notice
+	(*PromptSuggestions)(nil),            // 27: inaba.v1.PromptSuggestions
+	(*CommandsChanged)(nil),              // 28: inaba.v1.CommandsChanged
+	(*UsageChanged)(nil),                 // 29: inaba.v1.UsageChanged
+	(*Rewound)(nil),                      // 30: inaba.v1.Rewound
+	(*TextDelta)(nil),                    // 31: inaba.v1.TextDelta
+	(*ToolCall)(nil),                     // 32: inaba.v1.ToolCall
+	(*WorkflowAgent)(nil),                // 33: inaba.v1.WorkflowAgent
+	(*WorkflowStep)(nil),                 // 34: inaba.v1.WorkflowStep
+	(*GetWorkflowAgentRequest)(nil),      // 35: inaba.v1.GetWorkflowAgentRequest
+	(*GetWorkflowAgentResponse)(nil),     // 36: inaba.v1.GetWorkflowAgentResponse
+	(*PermissionRequest)(nil),            // 37: inaba.v1.PermissionRequest
+	(*ReachAsk)(nil),                     // 38: inaba.v1.ReachAsk
+	(*PermissionResolved)(nil),           // 39: inaba.v1.PermissionResolved
+	(*FormRequest)(nil),                  // 40: inaba.v1.FormRequest
+	(*TurnStarted)(nil),                  // 41: inaba.v1.TurnStarted
+	(*TurnEnded)(nil),                    // 42: inaba.v1.TurnEnded
+	(*ModeChanged)(nil),                  // 43: inaba.v1.ModeChanged
+	(*RawEvent)(nil),                     // 44: inaba.v1.RawEvent
+	(*ListProvidersRequest)(nil),         // 45: inaba.v1.ListProvidersRequest
+	(*ListProvidersResponse)(nil),        // 46: inaba.v1.ListProvidersResponse
+	(*CreateThreadRequest)(nil),          // 47: inaba.v1.CreateThreadRequest
+	(*ListProviderSessionsRequest)(nil),  // 48: inaba.v1.ListProviderSessionsRequest
+	(*ListProviderSessionsResponse)(nil), // 49: inaba.v1.ListProviderSessionsResponse
+	(*ProviderSession)(nil),              // 50: inaba.v1.ProviderSession
+	(*Worktree)(nil),                     // 51: inaba.v1.Worktree
+	(*ListThreadsRequest)(nil),           // 52: inaba.v1.ListThreadsRequest
+	(*ListThreadsResponse)(nil),          // 53: inaba.v1.ListThreadsResponse
+	(*GetThreadRequest)(nil),             // 54: inaba.v1.GetThreadRequest
+	(*SearchThreadsRequest)(nil),         // 55: inaba.v1.SearchThreadsRequest
+	(*SearchThreadsResponse)(nil),        // 56: inaba.v1.SearchThreadsResponse
+	(*SearchHit)(nil),                    // 57: inaba.v1.SearchHit
+	(*UpdateThreadRequest)(nil),          // 58: inaba.v1.UpdateThreadRequest
+	(*ProviderChanged)(nil),              // 59: inaba.v1.ProviderChanged
+	(*DeleteThreadRequest)(nil),          // 60: inaba.v1.DeleteThreadRequest
+	(*DeleteThreadResponse)(nil),         // 61: inaba.v1.DeleteThreadResponse
+	(*StartTurnRequest)(nil),             // 62: inaba.v1.StartTurnRequest
+	(*CatchUpRequest)(nil),               // 63: inaba.v1.CatchUpRequest
+	(*RewindRequest)(nil),                // 64: inaba.v1.RewindRequest
+	(*RewindResponse)(nil),               // 65: inaba.v1.RewindResponse
+	(*SetLayoutRequest)(nil),             // 66: inaba.v1.SetLayoutRequest
+	(*GetTranscriptRequest)(nil),         // 67: inaba.v1.GetTranscriptRequest
+	(*GetTranscriptResponse)(nil),        // 68: inaba.v1.GetTranscriptResponse
+	(*SentTo)(nil),                       // 69: inaba.v1.SentTo
+	(*NoteSentRequest)(nil),              // 70: inaba.v1.NoteSentRequest
+	(*ForkThreadRequest)(nil),            // 71: inaba.v1.ForkThreadRequest
+	(*StartTurnResponse)(nil),            // 72: inaba.v1.StartTurnResponse
+	(*SetOptionRequest)(nil),             // 73: inaba.v1.SetOptionRequest
+	(*CancelQueuedRequest)(nil),          // 74: inaba.v1.CancelQueuedRequest
+	(*EditQueuedRequest)(nil),            // 75: inaba.v1.EditQueuedRequest
+	(*QueuedAttachmentsEdit)(nil),        // 76: inaba.v1.QueuedAttachmentsEdit
+	(*MoveQueuedRequest)(nil),            // 77: inaba.v1.MoveQueuedRequest
+	(*SendQueuedNowRequest)(nil),         // 78: inaba.v1.SendQueuedNowRequest
+	(*ResumeQueueRequest)(nil),           // 79: inaba.v1.ResumeQueueRequest
+	(*InterruptRequest)(nil),             // 80: inaba.v1.InterruptRequest
+	(*InterruptResponse)(nil),            // 81: inaba.v1.InterruptResponse
+	(*RespondRequest)(nil),               // 82: inaba.v1.RespondRequest
+	(*RespondResponse)(nil),              // 83: inaba.v1.RespondResponse
+	(*SetModeRequest)(nil),               // 84: inaba.v1.SetModeRequest
+	(*RawRequest)(nil),                   // 85: inaba.v1.RawRequest
+	(*RawResponse)(nil),                  // 86: inaba.v1.RawResponse
+	(*ListEventsRequest)(nil),            // 87: inaba.v1.ListEventsRequest
+	(*ListEventsResponse)(nil),           // 88: inaba.v1.ListEventsResponse
+	(*GetAttachmentRequest)(nil),         // 89: inaba.v1.GetAttachmentRequest
+	(*SubscribeLogRequest)(nil),          // 90: inaba.v1.SubscribeLogRequest
+	(*SubscribeLogResponse)(nil),         // 91: inaba.v1.SubscribeLogResponse
+	(*ThreadLogDelta)(nil),               // 92: inaba.v1.ThreadLogDelta
+	(*ThreadLogSuggestions)(nil),         // 93: inaba.v1.ThreadLogSuggestions
+	(*ThreadLogEntry)(nil),               // 94: inaba.v1.ThreadLogEntry
+	(*ThreadLogBlockAt)(nil),             // 95: inaba.v1.ThreadLogBlockAt
+	(*ThreadLogBlock)(nil),               // 96: inaba.v1.ThreadLogBlock
+	(*ThreadLogItem)(nil),                // 97: inaba.v1.ThreadLogItem
+	(*FormField)(nil),                    // 98: inaba.v1.FormField
+	(*FormChoice)(nil),                   // 99: inaba.v1.FormChoice
+	(*FormPair)(nil),                     // 100: inaba.v1.FormPair
+	(*SubscribeRequest)(nil),             // 101: inaba.v1.SubscribeRequest
+	(*CreateProjectRequest)(nil),         // 102: inaba.v1.CreateProjectRequest
+	(*ListProjectsRequest)(nil),          // 103: inaba.v1.ListProjectsRequest
+	(*ListProjectsResponse)(nil),         // 104: inaba.v1.ListProjectsResponse
+	(*ListDirectoryRequest)(nil),         // 105: inaba.v1.ListDirectoryRequest
+	(*ListDirectoryResponse)(nil),        // 106: inaba.v1.ListDirectoryResponse
+	(*UpdateProjectRequest)(nil),         // 107: inaba.v1.UpdateProjectRequest
+	(*DeleteProjectRequest)(nil),         // 108: inaba.v1.DeleteProjectRequest
+	(*DeleteProjectResponse)(nil),        // 109: inaba.v1.DeleteProjectResponse
+	(*ListBranchesRequest)(nil),          // 110: inaba.v1.ListBranchesRequest
+	(*ListBranchesResponse)(nil),         // 111: inaba.v1.ListBranchesResponse
+	(*GitCheckoutRequest)(nil),           // 112: inaba.v1.GitCheckoutRequest
+	(*GitRestoreRequest)(nil),            // 113: inaba.v1.GitRestoreRequest
+	(*GitRestoreResponse)(nil),           // 114: inaba.v1.GitRestoreResponse
+	(*GitPushRequest)(nil),               // 115: inaba.v1.GitPushRequest
+	(*GitFetchRequest)(nil),              // 116: inaba.v1.GitFetchRequest
+	(*GitPullBranchRequest)(nil),         // 117: inaba.v1.GitPullBranchRequest
+	(*GetGitStatusRequest)(nil),          // 118: inaba.v1.GetGitStatusRequest
+	(*GitStatus)(nil),                    // 119: inaba.v1.GitStatus
+	(*GetGitDiffRequest)(nil),            // 120: inaba.v1.GetGitDiffRequest
+	(*GetGitDiffResponse)(nil),           // 121: inaba.v1.GetGitDiffResponse
+	(*GitCommitRequest)(nil),             // 122: inaba.v1.GitCommitRequest
+	(*GitPullRequestRequest)(nil),        // 123: inaba.v1.GitPullRequestRequest
+	(*GitPullRequestResponse)(nil),       // 124: inaba.v1.GitPullRequestResponse
+	(*GitCommitResponse)(nil),            // 125: inaba.v1.GitCommitResponse
+	(*Module)(nil),                       // 126: inaba.v1.Module
+	(*ListModulesRequest)(nil),           // 127: inaba.v1.ListModulesRequest
+	(*ListModulesResponse)(nil),          // 128: inaba.v1.ListModulesResponse
+	(*SetModuleRequest)(nil),             // 129: inaba.v1.SetModuleRequest
+	(*GetHousekeepingRequest)(nil),       // 130: inaba.v1.GetHousekeepingRequest
+	(*Housekeeping)(nil),                 // 131: inaba.v1.Housekeeping
+	(*CleanUpRequest)(nil),               // 132: inaba.v1.CleanUpRequest
+	(*GetArchivePolicyRequest)(nil),      // 133: inaba.v1.GetArchivePolicyRequest
+	(*ArchivePolicy)(nil),                // 134: inaba.v1.ArchivePolicy
+	(*CleanUpResponse)(nil),              // 135: inaba.v1.CleanUpResponse
+	(*AttachRequest)(nil),                // 136: inaba.v1.AttachRequest
+	(*TerminalOutput)(nil),               // 137: inaba.v1.TerminalOutput
+	(*WriteRequest)(nil),                 // 138: inaba.v1.WriteRequest
+	(*WriteResponse)(nil),                // 139: inaba.v1.WriteResponse
+	(*ResizeRequest)(nil),                // 140: inaba.v1.ResizeRequest
+	(*ResizeResponse)(nil),               // 141: inaba.v1.ResizeResponse
+	(*ConnectRequest)(nil),               // 142: inaba.v1.ConnectRequest
+	(*ConnectResponse)(nil),              // 143: inaba.v1.ConnectResponse
+	(*ListAcpAgentsRequest)(nil),         // 144: inaba.v1.ListAcpAgentsRequest
+	(*ListAcpAgentsResponse)(nil),        // 145: inaba.v1.ListAcpAgentsResponse
+	(*AcpAgent)(nil),                     // 146: inaba.v1.AcpAgent
+	(*ProviderConfig)(nil),               // 147: inaba.v1.ProviderConfig
+	(*ProviderStatus)(nil),               // 148: inaba.v1.ProviderStatus
+	(*CheckProvidersRequest)(nil),        // 149: inaba.v1.CheckProvidersRequest
+	(*ListProviderConfigsRequest)(nil),   // 150: inaba.v1.ListProviderConfigsRequest
+	(*ListProviderConfigsResponse)(nil),  // 151: inaba.v1.ListProviderConfigsResponse
+	(*SaveProviderConfigRequest)(nil),    // 152: inaba.v1.SaveProviderConfigRequest
+	(*DeleteProviderConfigRequest)(nil),  // 153: inaba.v1.DeleteProviderConfigRequest
+	(*DeleteProviderConfigResponse)(nil), // 154: inaba.v1.DeleteProviderConfigResponse
+	(*GetUpdateCheckRequest)(nil),        // 155: inaba.v1.GetUpdateCheckRequest
+	(*UpdateCheck)(nil),                  // 156: inaba.v1.UpdateCheck
+	(*IgnoreUpdateRequest)(nil),          // 157: inaba.v1.IgnoreUpdateRequest
+	(*GetSystemInfoRequest)(nil),         // 158: inaba.v1.GetSystemInfoRequest
+	(*RestartHostRequest)(nil),           // 159: inaba.v1.RestartHostRequest
+	(*RestartHostResponse)(nil),          // 160: inaba.v1.RestartHostResponse
+	(*UpgradeHostRequest)(nil),           // 161: inaba.v1.UpgradeHostRequest
+	(*UpgradeHostResponse)(nil),          // 162: inaba.v1.UpgradeHostResponse
+	(*CheckUpgradeResponse)(nil),         // 163: inaba.v1.CheckUpgradeResponse
+	(*SystemInfo)(nil),                   // 164: inaba.v1.SystemInfo
+	(*GetUsageSummaryRequest)(nil),       // 165: inaba.v1.GetUsageSummaryRequest
+	(*UsageTotals)(nil),                  // 166: inaba.v1.UsageTotals
+	(*UsageSummary)(nil),                 // 167: inaba.v1.UsageSummary
+	(*WatchAlertsRequest)(nil),           // 168: inaba.v1.WatchAlertsRequest
+	(*SetSeatsRequest)(nil),              // 169: inaba.v1.SetSeatsRequest
+	(*SetSeatsResponse)(nil),             // 170: inaba.v1.SetSeatsResponse
+	(*EndPeersRequest)(nil),              // 171: inaba.v1.EndPeersRequest
+	(*EndPeersResponse)(nil),             // 172: inaba.v1.EndPeersResponse
+	(*Alert)(nil),                        // 173: inaba.v1.Alert
+	nil,                                  // 174: inaba.v1.Thread.LabelsEntry
+	(*SessionOption_Choice)(nil),         // 175: inaba.v1.SessionOption.Choice
+	nil,                                  // 176: inaba.v1.NewThreadDefaults.OptionsEntry
+	(*Plan_Entry)(nil),                   // 177: inaba.v1.Plan.Entry
+	(*PermissionRequest_Option)(nil),     // 178: inaba.v1.PermissionRequest.Option
+	nil,                                  // 179: inaba.v1.CreateThreadRequest.OptionsEntry
+	(*ThreadLogBlock_Work)(nil),          // 180: inaba.v1.ThreadLogBlock.Work
+	(*ThreadLogItem_User)(nil),           // 181: inaba.v1.ThreadLogItem.User
+	(*ThreadLogItem_Text)(nil),           // 182: inaba.v1.ThreadLogItem.Text
+	(*ThreadLogItem_Note)(nil),           // 183: inaba.v1.ThreadLogItem.Note
+	(*ThreadLogItem_PlanItem)(nil),       // 184: inaba.v1.ThreadLogItem.PlanItem
+	(*ThreadLogItem_Restarted)(nil),      // 185: inaba.v1.ThreadLogItem.Restarted
+	(*ThreadLogItem_Tool)(nil),           // 186: inaba.v1.ThreadLogItem.Tool
+	(*ThreadLogItem_Permission)(nil),     // 187: inaba.v1.ThreadLogItem.Permission
+	(*ThreadLogItem_Form)(nil),           // 188: inaba.v1.ThreadLogItem.Form
+	(*ThreadLogItem_Raw)(nil),            // 189: inaba.v1.ThreadLogItem.Raw
+	(*ThreadLogItem_Turn)(nil),           // 190: inaba.v1.ThreadLogItem.Turn
+	(*ListDirectoryResponse_Entry)(nil),  // 191: inaba.v1.ListDirectoryResponse.Entry
+	(*GitStatus_File)(nil),               // 192: inaba.v1.GitStatus.File
+	(*Housekeeping_Worktree)(nil),        // 193: inaba.v1.Housekeeping.Worktree
+	(*Housekeeping_Snapshots)(nil),       // 194: inaba.v1.Housekeeping.Snapshots
+	nil,                                  // 195: inaba.v1.AcpAgent.EnvEntry
+	nil,                                  // 196: inaba.v1.ProviderConfig.EnvEntry
+	(*UsageSummary_Day)(nil),             // 197: inaba.v1.UsageSummary.Day
+	(*UsageSummary_Group)(nil),           // 198: inaba.v1.UsageSummary.Group
+	(*UsageSummary_ThreadUsage)(nil),     // 199: inaba.v1.UsageSummary.ThreadUsage
+	(*UsageSummary_ProviderLimits)(nil),  // 200: inaba.v1.UsageSummary.ProviderLimits
+	nil,                                  // 201: inaba.v1.SetSeatsRequest.DriversEntry
+	(*timestamppb.Timestamp)(nil),        // 202: google.protobuf.Timestamp
+	(*structpb.Value)(nil),               // 203: google.protobuf.Value
+	(*structpb.Struct)(nil),              // 204: google.protobuf.Struct
 }
 var file_inaba_v1_host_proto_depIdxs = []int32{
 	11,  // 0: inaba.v1.Provider.options:type_name -> inaba.v1.SessionOption
 	0,   // 1: inaba.v1.Thread.mode:type_name -> inaba.v1.ThreadMode
 	1,   // 2: inaba.v1.Thread.status:type_name -> inaba.v1.ThreadStatus
-	200, // 3: inaba.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
-	200, // 4: inaba.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
+	202, // 3: inaba.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
+	202, // 4: inaba.v1.Thread.updated_at:type_name -> google.protobuf.Timestamp
 	12,  // 5: inaba.v1.Thread.queue:type_name -> inaba.v1.QueuedMessage
 	11,  // 6: inaba.v1.Thread.options:type_name -> inaba.v1.SessionOption
 	6,   // 7: inaba.v1.Thread.commands:type_name -> inaba.v1.Command
 	7,   // 8: inaba.v1.Thread.usage:type_name -> inaba.v1.Usage
-	172, // 9: inaba.v1.Thread.labels:type_name -> inaba.v1.Thread.LabelsEntry
+	174, // 9: inaba.v1.Thread.labels:type_name -> inaba.v1.Thread.LabelsEntry
 	8,   // 10: inaba.v1.Usage.limits:type_name -> inaba.v1.UsageLimit
-	200, // 11: inaba.v1.UsageLimit.resets_at:type_name -> google.protobuf.Timestamp
-	173, // 12: inaba.v1.SessionOption.choices:type_name -> inaba.v1.SessionOption.Choice
+	202, // 11: inaba.v1.UsageLimit.resets_at:type_name -> google.protobuf.Timestamp
+	175, // 12: inaba.v1.SessionOption.choices:type_name -> inaba.v1.SessionOption.Choice
 	10,  // 13: inaba.v1.QueuedMessage.attachments:type_name -> inaba.v1.Attachment
-	200, // 14: inaba.v1.Project.created_at:type_name -> google.protobuf.Timestamp
-	15,  // 15: inaba.v1.Project.new_thread:type_name -> inaba.v1.NewThreadDefaults
-	14,  // 16: inaba.v1.Project.tools:type_name -> inaba.v1.ProjectTools
-	174, // 17: inaba.v1.NewThreadDefaults.options:type_name -> inaba.v1.NewThreadDefaults.OptionsEntry
-	200, // 18: inaba.v1.Event.time:type_name -> google.protobuf.Timestamp
-	23,  // 19: inaba.v1.Event.user_message:type_name -> inaba.v1.UserMessage
-	30,  // 20: inaba.v1.Event.text_delta:type_name -> inaba.v1.TextDelta
-	31,  // 21: inaba.v1.Event.tool_call:type_name -> inaba.v1.ToolCall
-	36,  // 22: inaba.v1.Event.permission_request:type_name -> inaba.v1.PermissionRequest
-	37,  // 23: inaba.v1.Event.permission_resolved:type_name -> inaba.v1.PermissionResolved
-	39,  // 24: inaba.v1.Event.turn_started:type_name -> inaba.v1.TurnStarted
-	40,  // 25: inaba.v1.Event.turn_ended:type_name -> inaba.v1.TurnEnded
-	41,  // 26: inaba.v1.Event.mode_changed:type_name -> inaba.v1.ModeChanged
-	42,  // 27: inaba.v1.Event.raw:type_name -> inaba.v1.RawEvent
-	22,  // 28: inaba.v1.Event.options_changed:type_name -> inaba.v1.OptionsChanged
-	21,  // 29: inaba.v1.Event.turn_changes:type_name -> inaba.v1.TurnChanges
-	27,  // 30: inaba.v1.Event.commands_changed:type_name -> inaba.v1.CommandsChanged
-	28,  // 31: inaba.v1.Event.usage_changed:type_name -> inaba.v1.UsageChanged
-	29,  // 32: inaba.v1.Event.rewound:type_name -> inaba.v1.Rewound
-	24,  // 33: inaba.v1.Event.plan:type_name -> inaba.v1.Plan
-	20,  // 34: inaba.v1.Event.layout_changed:type_name -> inaba.v1.LayoutChanged
-	19,  // 35: inaba.v1.Event.thread_title:type_name -> inaba.v1.ThreadTitle
-	57,  // 36: inaba.v1.Event.provider_changed:type_name -> inaba.v1.ProviderChanged
-	38,  // 37: inaba.v1.Event.form_request:type_name -> inaba.v1.FormRequest
-	25,  // 38: inaba.v1.Event.notice:type_name -> inaba.v1.Notice
-	26,  // 39: inaba.v1.Event.prompt_suggestions:type_name -> inaba.v1.PromptSuggestions
-	18,  // 40: inaba.v1.Event.compaction:type_name -> inaba.v1.Compaction
-	17,  // 41: inaba.v1.Event.queue_changed:type_name -> inaba.v1.QueueChanged
-	11,  // 42: inaba.v1.OptionsChanged.options:type_name -> inaba.v1.SessionOption
-	10,  // 43: inaba.v1.UserMessage.attachments:type_name -> inaba.v1.Attachment
-	175, // 44: inaba.v1.Plan.entries:type_name -> inaba.v1.Plan.Entry
-	67,  // 45: inaba.v1.Notice.sent_to:type_name -> inaba.v1.SentTo
-	6,   // 46: inaba.v1.CommandsChanged.commands:type_name -> inaba.v1.Command
-	7,   // 47: inaba.v1.UsageChanged.usage:type_name -> inaba.v1.Usage
-	2,   // 48: inaba.v1.TextDelta.kind:type_name -> inaba.v1.TextDelta.Kind
-	201, // 49: inaba.v1.ToolCall.raw:type_name -> google.protobuf.Value
-	32,  // 50: inaba.v1.ToolCall.agents:type_name -> inaba.v1.WorkflowAgent
-	10,  // 51: inaba.v1.ToolCall.images:type_name -> inaba.v1.Attachment
-	200, // 52: inaba.v1.WorkflowAgent.started_at:type_name -> google.protobuf.Timestamp
-	200, // 53: inaba.v1.WorkflowAgent.ended_at:type_name -> google.protobuf.Timestamp
-	33,  // 54: inaba.v1.GetWorkflowAgentResponse.steps:type_name -> inaba.v1.WorkflowStep
-	176, // 55: inaba.v1.PermissionRequest.options:type_name -> inaba.v1.PermissionRequest.Option
-	201, // 56: inaba.v1.PermissionRequest.raw:type_name -> google.protobuf.Value
-	202, // 57: inaba.v1.PermissionResolved.content:type_name -> google.protobuf.Struct
-	202, // 58: inaba.v1.FormRequest.schema:type_name -> google.protobuf.Struct
-	9,   // 59: inaba.v1.TurnEnded.usage:type_name -> inaba.v1.TurnUsage
-	0,   // 60: inaba.v1.ModeChanged.mode:type_name -> inaba.v1.ThreadMode
-	201, // 61: inaba.v1.RawEvent.params:type_name -> google.protobuf.Value
-	4,   // 62: inaba.v1.ListProvidersResponse.providers:type_name -> inaba.v1.Provider
-	0,   // 63: inaba.v1.CreateThreadRequest.mode:type_name -> inaba.v1.ThreadMode
-	177, // 64: inaba.v1.CreateThreadRequest.options:type_name -> inaba.v1.CreateThreadRequest.OptionsEntry
-	49,  // 65: inaba.v1.CreateThreadRequest.worktree:type_name -> inaba.v1.Worktree
-	48,  // 66: inaba.v1.ListProviderSessionsResponse.sessions:type_name -> inaba.v1.ProviderSession
-	200, // 67: inaba.v1.ProviderSession.updated_at:type_name -> google.protobuf.Timestamp
-	5,   // 68: inaba.v1.ListThreadsResponse.threads:type_name -> inaba.v1.Thread
-	55,  // 69: inaba.v1.SearchThreadsResponse.hits:type_name -> inaba.v1.SearchHit
-	200, // 70: inaba.v1.SearchHit.time:type_name -> google.protobuf.Timestamp
-	10,  // 71: inaba.v1.StartTurnRequest.attachments:type_name -> inaba.v1.Attachment
-	5,   // 72: inaba.v1.RewindResponse.thread:type_name -> inaba.v1.Thread
-	23,  // 73: inaba.v1.RewindResponse.message:type_name -> inaba.v1.UserMessage
-	67,  // 74: inaba.v1.NoteSentRequest.to:type_name -> inaba.v1.SentTo
-	74,  // 75: inaba.v1.EditQueuedRequest.attachments:type_name -> inaba.v1.QueuedAttachmentsEdit
-	10,  // 76: inaba.v1.QueuedAttachmentsEdit.add:type_name -> inaba.v1.Attachment
-	202, // 77: inaba.v1.RespondRequest.content:type_name -> google.protobuf.Struct
-	0,   // 78: inaba.v1.SetModeRequest.mode:type_name -> inaba.v1.ThreadMode
-	201, // 79: inaba.v1.RawRequest.params:type_name -> google.protobuf.Value
-	201, // 80: inaba.v1.RawResponse.result:type_name -> google.protobuf.Value
-	16,  // 81: inaba.v1.ListEventsResponse.events:type_name -> inaba.v1.Event
-	90,  // 82: inaba.v1.SubscribeLogResponse.log:type_name -> inaba.v1.ThreadLogDelta
-	5,   // 83: inaba.v1.SubscribeLogResponse.thread:type_name -> inaba.v1.Thread
-	92,  // 84: inaba.v1.ThreadLogDelta.items:type_name -> inaba.v1.ThreadLogEntry
-	93,  // 85: inaba.v1.ThreadLogDelta.blocks:type_name -> inaba.v1.ThreadLogBlockAt
-	91,  // 86: inaba.v1.ThreadLogDelta.suggestions:type_name -> inaba.v1.ThreadLogSuggestions
-	95,  // 87: inaba.v1.ThreadLogEntry.item:type_name -> inaba.v1.ThreadLogItem
-	94,  // 88: inaba.v1.ThreadLogBlockAt.block:type_name -> inaba.v1.ThreadLogBlock
-	178, // 89: inaba.v1.ThreadLogBlock.work:type_name -> inaba.v1.ThreadLogBlock.Work
-	179, // 90: inaba.v1.ThreadLogItem.user:type_name -> inaba.v1.ThreadLogItem.User
-	180, // 91: inaba.v1.ThreadLogItem.assistant:type_name -> inaba.v1.ThreadLogItem.Text
-	180, // 92: inaba.v1.ThreadLogItem.thought:type_name -> inaba.v1.ThreadLogItem.Text
-	180, // 93: inaba.v1.ThreadLogItem.error:type_name -> inaba.v1.ThreadLogItem.Text
-	182, // 94: inaba.v1.ThreadLogItem.plan:type_name -> inaba.v1.ThreadLogItem.PlanItem
-	25,  // 95: inaba.v1.ThreadLogItem.notice:type_name -> inaba.v1.Notice
-	18,  // 96: inaba.v1.ThreadLogItem.compaction:type_name -> inaba.v1.Compaction
-	181, // 97: inaba.v1.ThreadLogItem.note:type_name -> inaba.v1.ThreadLogItem.Note
-	183, // 98: inaba.v1.ThreadLogItem.restarted:type_name -> inaba.v1.ThreadLogItem.Restarted
-	184, // 99: inaba.v1.ThreadLogItem.tool:type_name -> inaba.v1.ThreadLogItem.Tool
-	185, // 100: inaba.v1.ThreadLogItem.permission:type_name -> inaba.v1.ThreadLogItem.Permission
-	186, // 101: inaba.v1.ThreadLogItem.form:type_name -> inaba.v1.ThreadLogItem.Form
-	187, // 102: inaba.v1.ThreadLogItem.raw:type_name -> inaba.v1.ThreadLogItem.Raw
-	21,  // 103: inaba.v1.ThreadLogItem.changes:type_name -> inaba.v1.TurnChanges
-	188, // 104: inaba.v1.ThreadLogItem.turn:type_name -> inaba.v1.ThreadLogItem.Turn
-	97,  // 105: inaba.v1.FormField.choices:type_name -> inaba.v1.FormChoice
-	13,  // 106: inaba.v1.ListProjectsResponse.projects:type_name -> inaba.v1.Project
-	189, // 107: inaba.v1.ListDirectoryResponse.entries:type_name -> inaba.v1.ListDirectoryResponse.Entry
-	15,  // 108: inaba.v1.UpdateProjectRequest.new_thread:type_name -> inaba.v1.NewThreadDefaults
-	14,  // 109: inaba.v1.UpdateProjectRequest.tools:type_name -> inaba.v1.ProjectTools
-	117, // 110: inaba.v1.GitRestoreResponse.status:type_name -> inaba.v1.GitStatus
-	190, // 111: inaba.v1.GitStatus.files:type_name -> inaba.v1.GitStatus.File
-	117, // 112: inaba.v1.GitPullRequestResponse.status:type_name -> inaba.v1.GitStatus
-	117, // 113: inaba.v1.GitCommitResponse.status:type_name -> inaba.v1.GitStatus
-	124, // 114: inaba.v1.ListModulesResponse.modules:type_name -> inaba.v1.Module
-	191, // 115: inaba.v1.Housekeeping.worktrees:type_name -> inaba.v1.Housekeeping.Worktree
-	192, // 116: inaba.v1.Housekeeping.snapshots:type_name -> inaba.v1.Housekeeping.Snapshots
-	129, // 117: inaba.v1.CleanUpResponse.housekeeping:type_name -> inaba.v1.Housekeeping
-	144, // 118: inaba.v1.ListAcpAgentsResponse.agents:type_name -> inaba.v1.AcpAgent
-	193, // 119: inaba.v1.AcpAgent.env:type_name -> inaba.v1.AcpAgent.EnvEntry
-	194, // 120: inaba.v1.ProviderConfig.env:type_name -> inaba.v1.ProviderConfig.EnvEntry
-	146, // 121: inaba.v1.ProviderConfig.status:type_name -> inaba.v1.ProviderStatus
-	173, // 122: inaba.v1.ProviderConfig.models:type_name -> inaba.v1.SessionOption.Choice
-	200, // 123: inaba.v1.ProviderStatus.checked_at:type_name -> google.protobuf.Timestamp
-	145, // 124: inaba.v1.ListProviderConfigsResponse.configs:type_name -> inaba.v1.ProviderConfig
-	145, // 125: inaba.v1.SaveProviderConfigRequest.config:type_name -> inaba.v1.ProviderConfig
-	200, // 126: inaba.v1.UpdateCheck.checked_at:type_name -> google.protobuf.Timestamp
-	200, // 127: inaba.v1.GetUsageSummaryRequest.from:type_name -> google.protobuf.Timestamp
-	200, // 128: inaba.v1.GetUsageSummaryRequest.to:type_name -> google.protobuf.Timestamp
-	200, // 129: inaba.v1.UsageSummary.from:type_name -> google.protobuf.Timestamp
-	200, // 130: inaba.v1.UsageSummary.to:type_name -> google.protobuf.Timestamp
-	164, // 131: inaba.v1.UsageSummary.totals:type_name -> inaba.v1.UsageTotals
-	195, // 132: inaba.v1.UsageSummary.days:type_name -> inaba.v1.UsageSummary.Day
-	196, // 133: inaba.v1.UsageSummary.providers:type_name -> inaba.v1.UsageSummary.Group
-	196, // 134: inaba.v1.UsageSummary.projects:type_name -> inaba.v1.UsageSummary.Group
-	197, // 135: inaba.v1.UsageSummary.top_threads:type_name -> inaba.v1.UsageSummary.ThreadUsage
-	198, // 136: inaba.v1.UsageSummary.limits:type_name -> inaba.v1.UsageSummary.ProviderLimits
-	199, // 137: inaba.v1.SetSeatsRequest.drivers:type_name -> inaba.v1.SetSeatsRequest.DriversEntry
-	200, // 138: inaba.v1.Alert.at:type_name -> google.protobuf.Timestamp
-	200, // 139: inaba.v1.ThreadLogItem.User.at:type_name -> google.protobuf.Timestamp
-	10,  // 140: inaba.v1.ThreadLogItem.User.attachments:type_name -> inaba.v1.Attachment
-	200, // 141: inaba.v1.ThreadLogItem.Text.at:type_name -> google.protobuf.Timestamp
-	3,   // 142: inaba.v1.ThreadLogItem.Note.kind:type_name -> inaba.v1.ThreadLogItem.Note.Kind
-	175, // 143: inaba.v1.ThreadLogItem.PlanItem.entries:type_name -> inaba.v1.Plan.Entry
-	200, // 144: inaba.v1.ThreadLogItem.Restarted.at:type_name -> google.protobuf.Timestamp
-	32,  // 145: inaba.v1.ThreadLogItem.Tool.agents:type_name -> inaba.v1.WorkflowAgent
-	10,  // 146: inaba.v1.ThreadLogItem.Tool.images:type_name -> inaba.v1.Attachment
-	176, // 147: inaba.v1.ThreadLogItem.Permission.options:type_name -> inaba.v1.PermissionRequest.Option
-	202, // 148: inaba.v1.ThreadLogItem.Form.schema:type_name -> google.protobuf.Struct
-	202, // 149: inaba.v1.ThreadLogItem.Form.content:type_name -> google.protobuf.Struct
-	96,  // 150: inaba.v1.ThreadLogItem.Form.fields:type_name -> inaba.v1.FormField
-	98,  // 151: inaba.v1.ThreadLogItem.Form.pairs:type_name -> inaba.v1.FormPair
-	200, // 152: inaba.v1.ThreadLogItem.Turn.started_at:type_name -> google.protobuf.Timestamp
-	200, // 153: inaba.v1.ThreadLogItem.Turn.ended_at:type_name -> google.protobuf.Timestamp
-	164, // 154: inaba.v1.UsageSummary.Day.totals:type_name -> inaba.v1.UsageTotals
-	196, // 155: inaba.v1.UsageSummary.Day.providers:type_name -> inaba.v1.UsageSummary.Group
-	164, // 156: inaba.v1.UsageSummary.Group.totals:type_name -> inaba.v1.UsageTotals
-	164, // 157: inaba.v1.UsageSummary.ThreadUsage.totals:type_name -> inaba.v1.UsageTotals
-	8,   // 158: inaba.v1.UsageSummary.ProviderLimits.limits:type_name -> inaba.v1.UsageLimit
-	200, // 159: inaba.v1.UsageSummary.ProviderLimits.reported_at:type_name -> google.protobuf.Timestamp
-	43,  // 160: inaba.v1.ThreadService.ListProviders:input_type -> inaba.v1.ListProvidersRequest
-	45,  // 161: inaba.v1.ThreadService.CreateThread:input_type -> inaba.v1.CreateThreadRequest
-	46,  // 162: inaba.v1.ThreadService.ListProviderSessions:input_type -> inaba.v1.ListProviderSessionsRequest
-	50,  // 163: inaba.v1.ThreadService.ListThreads:input_type -> inaba.v1.ListThreadsRequest
-	53,  // 164: inaba.v1.ThreadService.SearchThreads:input_type -> inaba.v1.SearchThreadsRequest
-	52,  // 165: inaba.v1.ThreadService.GetThread:input_type -> inaba.v1.GetThreadRequest
-	56,  // 166: inaba.v1.ThreadService.UpdateThread:input_type -> inaba.v1.UpdateThreadRequest
-	58,  // 167: inaba.v1.ThreadService.DeleteThread:input_type -> inaba.v1.DeleteThreadRequest
-	60,  // 168: inaba.v1.ThreadService.StartTurn:input_type -> inaba.v1.StartTurnRequest
-	78,  // 169: inaba.v1.ThreadService.Interrupt:input_type -> inaba.v1.InterruptRequest
-	71,  // 170: inaba.v1.ThreadService.SetOption:input_type -> inaba.v1.SetOptionRequest
-	72,  // 171: inaba.v1.ThreadService.CancelQueued:input_type -> inaba.v1.CancelQueuedRequest
-	73,  // 172: inaba.v1.ThreadService.EditQueued:input_type -> inaba.v1.EditQueuedRequest
-	75,  // 173: inaba.v1.ThreadService.MoveQueued:input_type -> inaba.v1.MoveQueuedRequest
-	76,  // 174: inaba.v1.ThreadService.SendQueuedNow:input_type -> inaba.v1.SendQueuedNowRequest
-	77,  // 175: inaba.v1.ThreadService.ResumeQueue:input_type -> inaba.v1.ResumeQueueRequest
-	80,  // 176: inaba.v1.ThreadService.Respond:input_type -> inaba.v1.RespondRequest
-	82,  // 177: inaba.v1.ThreadService.SetMode:input_type -> inaba.v1.SetModeRequest
-	83,  // 178: inaba.v1.ThreadService.Raw:input_type -> inaba.v1.RawRequest
-	62,  // 179: inaba.v1.ThreadService.Rewind:input_type -> inaba.v1.RewindRequest
-	61,  // 180: inaba.v1.ThreadService.CatchUp:input_type -> inaba.v1.CatchUpRequest
-	64,  // 181: inaba.v1.ThreadService.SetLayout:input_type -> inaba.v1.SetLayoutRequest
-	65,  // 182: inaba.v1.ThreadService.GetTranscript:input_type -> inaba.v1.GetTranscriptRequest
-	68,  // 183: inaba.v1.ThreadService.NoteSent:input_type -> inaba.v1.NoteSentRequest
-	69,  // 184: inaba.v1.ThreadService.ForkThread:input_type -> inaba.v1.ForkThreadRequest
-	85,  // 185: inaba.v1.ThreadService.ListEvents:input_type -> inaba.v1.ListEventsRequest
-	87,  // 186: inaba.v1.ThreadService.GetAttachment:input_type -> inaba.v1.GetAttachmentRequest
-	34,  // 187: inaba.v1.ThreadService.GetWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
-	34,  // 188: inaba.v1.ThreadService.WatchWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
-	99,  // 189: inaba.v1.ThreadService.Subscribe:input_type -> inaba.v1.SubscribeRequest
-	88,  // 190: inaba.v1.ThreadService.SubscribeLog:input_type -> inaba.v1.SubscribeLogRequest
-	100, // 191: inaba.v1.ProjectService.CreateProject:input_type -> inaba.v1.CreateProjectRequest
-	105, // 192: inaba.v1.ProjectService.UpdateProject:input_type -> inaba.v1.UpdateProjectRequest
-	101, // 193: inaba.v1.ProjectService.ListProjects:input_type -> inaba.v1.ListProjectsRequest
-	103, // 194: inaba.v1.ProjectService.ListDirectory:input_type -> inaba.v1.ListDirectoryRequest
-	106, // 195: inaba.v1.ProjectService.DeleteProject:input_type -> inaba.v1.DeleteProjectRequest
-	116, // 196: inaba.v1.GitService.GetStatus:input_type -> inaba.v1.GetGitStatusRequest
-	118, // 197: inaba.v1.GitService.GetDiff:input_type -> inaba.v1.GetGitDiffRequest
-	108, // 198: inaba.v1.GitService.ListBranches:input_type -> inaba.v1.ListBranchesRequest
-	110, // 199: inaba.v1.GitService.Checkout:input_type -> inaba.v1.GitCheckoutRequest
-	111, // 200: inaba.v1.GitService.Restore:input_type -> inaba.v1.GitRestoreRequest
-	113, // 201: inaba.v1.GitService.Push:input_type -> inaba.v1.GitPushRequest
-	114, // 202: inaba.v1.GitService.Fetch:input_type -> inaba.v1.GitFetchRequest
-	115, // 203: inaba.v1.GitService.Pull:input_type -> inaba.v1.GitPullBranchRequest
-	121, // 204: inaba.v1.GitService.CreatePullRequest:input_type -> inaba.v1.GitPullRequestRequest
-	120, // 205: inaba.v1.GitService.Commit:input_type -> inaba.v1.GitCommitRequest
-	125, // 206: inaba.v1.ModuleService.ListModules:input_type -> inaba.v1.ListModulesRequest
-	127, // 207: inaba.v1.ModuleService.SetModule:input_type -> inaba.v1.SetModuleRequest
-	128, // 208: inaba.v1.HousekeepingService.GetHousekeeping:input_type -> inaba.v1.GetHousekeepingRequest
-	131, // 209: inaba.v1.HousekeepingService.GetArchivePolicy:input_type -> inaba.v1.GetArchivePolicyRequest
-	132, // 210: inaba.v1.HousekeepingService.SetArchivePolicy:input_type -> inaba.v1.ArchivePolicy
-	130, // 211: inaba.v1.HousekeepingService.CleanUp:input_type -> inaba.v1.CleanUpRequest
-	134, // 212: inaba.v1.TerminalService.Attach:input_type -> inaba.v1.AttachRequest
-	136, // 213: inaba.v1.TerminalService.Write:input_type -> inaba.v1.WriteRequest
-	138, // 214: inaba.v1.TerminalService.Resize:input_type -> inaba.v1.ResizeRequest
-	140, // 215: inaba.v1.PeerService.Connect:input_type -> inaba.v1.ConnectRequest
-	148, // 216: inaba.v1.ProviderConfigService.ListProviderConfigs:input_type -> inaba.v1.ListProviderConfigsRequest
-	150, // 217: inaba.v1.ProviderConfigService.SaveProviderConfig:input_type -> inaba.v1.SaveProviderConfigRequest
-	151, // 218: inaba.v1.ProviderConfigService.DeleteProviderConfig:input_type -> inaba.v1.DeleteProviderConfigRequest
-	147, // 219: inaba.v1.ProviderConfigService.CheckProviders:input_type -> inaba.v1.CheckProvidersRequest
-	142, // 220: inaba.v1.ProviderConfigService.ListAcpAgents:input_type -> inaba.v1.ListAcpAgentsRequest
-	156, // 221: inaba.v1.SystemService.GetSystemInfo:input_type -> inaba.v1.GetSystemInfoRequest
-	157, // 222: inaba.v1.SystemService.RestartHost:input_type -> inaba.v1.RestartHostRequest
-	159, // 223: inaba.v1.SystemService.UpgradeHost:input_type -> inaba.v1.UpgradeHostRequest
-	159, // 224: inaba.v1.SystemService.CheckUpgrade:input_type -> inaba.v1.UpgradeHostRequest
-	153, // 225: inaba.v1.SystemService.GetUpdateCheck:input_type -> inaba.v1.GetUpdateCheckRequest
-	154, // 226: inaba.v1.SystemService.SetUpdateCheck:input_type -> inaba.v1.UpdateCheck
-	155, // 227: inaba.v1.SystemService.IgnoreUpdate:input_type -> inaba.v1.IgnoreUpdateRequest
-	163, // 228: inaba.v1.UsageService.GetUsageSummary:input_type -> inaba.v1.GetUsageSummaryRequest
-	166, // 229: inaba.v1.AlertService.WatchAlerts:input_type -> inaba.v1.WatchAlertsRequest
-	169, // 230: inaba.v1.AlertService.EndPeers:input_type -> inaba.v1.EndPeersRequest
-	167, // 231: inaba.v1.AlertService.SetSeats:input_type -> inaba.v1.SetSeatsRequest
-	44,  // 232: inaba.v1.ThreadService.ListProviders:output_type -> inaba.v1.ListProvidersResponse
-	5,   // 233: inaba.v1.ThreadService.CreateThread:output_type -> inaba.v1.Thread
-	47,  // 234: inaba.v1.ThreadService.ListProviderSessions:output_type -> inaba.v1.ListProviderSessionsResponse
-	51,  // 235: inaba.v1.ThreadService.ListThreads:output_type -> inaba.v1.ListThreadsResponse
-	54,  // 236: inaba.v1.ThreadService.SearchThreads:output_type -> inaba.v1.SearchThreadsResponse
-	5,   // 237: inaba.v1.ThreadService.GetThread:output_type -> inaba.v1.Thread
-	5,   // 238: inaba.v1.ThreadService.UpdateThread:output_type -> inaba.v1.Thread
-	59,  // 239: inaba.v1.ThreadService.DeleteThread:output_type -> inaba.v1.DeleteThreadResponse
-	70,  // 240: inaba.v1.ThreadService.StartTurn:output_type -> inaba.v1.StartTurnResponse
-	79,  // 241: inaba.v1.ThreadService.Interrupt:output_type -> inaba.v1.InterruptResponse
-	5,   // 242: inaba.v1.ThreadService.SetOption:output_type -> inaba.v1.Thread
-	5,   // 243: inaba.v1.ThreadService.CancelQueued:output_type -> inaba.v1.Thread
-	5,   // 244: inaba.v1.ThreadService.EditQueued:output_type -> inaba.v1.Thread
-	5,   // 245: inaba.v1.ThreadService.MoveQueued:output_type -> inaba.v1.Thread
-	5,   // 246: inaba.v1.ThreadService.SendQueuedNow:output_type -> inaba.v1.Thread
-	5,   // 247: inaba.v1.ThreadService.ResumeQueue:output_type -> inaba.v1.Thread
-	81,  // 248: inaba.v1.ThreadService.Respond:output_type -> inaba.v1.RespondResponse
-	5,   // 249: inaba.v1.ThreadService.SetMode:output_type -> inaba.v1.Thread
-	84,  // 250: inaba.v1.ThreadService.Raw:output_type -> inaba.v1.RawResponse
-	63,  // 251: inaba.v1.ThreadService.Rewind:output_type -> inaba.v1.RewindResponse
-	5,   // 252: inaba.v1.ThreadService.CatchUp:output_type -> inaba.v1.Thread
-	5,   // 253: inaba.v1.ThreadService.SetLayout:output_type -> inaba.v1.Thread
-	66,  // 254: inaba.v1.ThreadService.GetTranscript:output_type -> inaba.v1.GetTranscriptResponse
-	5,   // 255: inaba.v1.ThreadService.NoteSent:output_type -> inaba.v1.Thread
-	5,   // 256: inaba.v1.ThreadService.ForkThread:output_type -> inaba.v1.Thread
-	86,  // 257: inaba.v1.ThreadService.ListEvents:output_type -> inaba.v1.ListEventsResponse
-	10,  // 258: inaba.v1.ThreadService.GetAttachment:output_type -> inaba.v1.Attachment
-	35,  // 259: inaba.v1.ThreadService.GetWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
-	35,  // 260: inaba.v1.ThreadService.WatchWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
-	16,  // 261: inaba.v1.ThreadService.Subscribe:output_type -> inaba.v1.Event
-	89,  // 262: inaba.v1.ThreadService.SubscribeLog:output_type -> inaba.v1.SubscribeLogResponse
-	13,  // 263: inaba.v1.ProjectService.CreateProject:output_type -> inaba.v1.Project
-	13,  // 264: inaba.v1.ProjectService.UpdateProject:output_type -> inaba.v1.Project
-	102, // 265: inaba.v1.ProjectService.ListProjects:output_type -> inaba.v1.ListProjectsResponse
-	104, // 266: inaba.v1.ProjectService.ListDirectory:output_type -> inaba.v1.ListDirectoryResponse
-	107, // 267: inaba.v1.ProjectService.DeleteProject:output_type -> inaba.v1.DeleteProjectResponse
-	117, // 268: inaba.v1.GitService.GetStatus:output_type -> inaba.v1.GitStatus
-	119, // 269: inaba.v1.GitService.GetDiff:output_type -> inaba.v1.GetGitDiffResponse
-	109, // 270: inaba.v1.GitService.ListBranches:output_type -> inaba.v1.ListBranchesResponse
-	117, // 271: inaba.v1.GitService.Checkout:output_type -> inaba.v1.GitStatus
-	112, // 272: inaba.v1.GitService.Restore:output_type -> inaba.v1.GitRestoreResponse
-	123, // 273: inaba.v1.GitService.Push:output_type -> inaba.v1.GitCommitResponse
-	123, // 274: inaba.v1.GitService.Fetch:output_type -> inaba.v1.GitCommitResponse
-	123, // 275: inaba.v1.GitService.Pull:output_type -> inaba.v1.GitCommitResponse
-	122, // 276: inaba.v1.GitService.CreatePullRequest:output_type -> inaba.v1.GitPullRequestResponse
-	123, // 277: inaba.v1.GitService.Commit:output_type -> inaba.v1.GitCommitResponse
-	126, // 278: inaba.v1.ModuleService.ListModules:output_type -> inaba.v1.ListModulesResponse
-	124, // 279: inaba.v1.ModuleService.SetModule:output_type -> inaba.v1.Module
-	129, // 280: inaba.v1.HousekeepingService.GetHousekeeping:output_type -> inaba.v1.Housekeeping
-	132, // 281: inaba.v1.HousekeepingService.GetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
-	132, // 282: inaba.v1.HousekeepingService.SetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
-	133, // 283: inaba.v1.HousekeepingService.CleanUp:output_type -> inaba.v1.CleanUpResponse
-	135, // 284: inaba.v1.TerminalService.Attach:output_type -> inaba.v1.TerminalOutput
-	137, // 285: inaba.v1.TerminalService.Write:output_type -> inaba.v1.WriteResponse
-	139, // 286: inaba.v1.TerminalService.Resize:output_type -> inaba.v1.ResizeResponse
-	141, // 287: inaba.v1.PeerService.Connect:output_type -> inaba.v1.ConnectResponse
-	149, // 288: inaba.v1.ProviderConfigService.ListProviderConfigs:output_type -> inaba.v1.ListProviderConfigsResponse
-	145, // 289: inaba.v1.ProviderConfigService.SaveProviderConfig:output_type -> inaba.v1.ProviderConfig
-	152, // 290: inaba.v1.ProviderConfigService.DeleteProviderConfig:output_type -> inaba.v1.DeleteProviderConfigResponse
-	149, // 291: inaba.v1.ProviderConfigService.CheckProviders:output_type -> inaba.v1.ListProviderConfigsResponse
-	143, // 292: inaba.v1.ProviderConfigService.ListAcpAgents:output_type -> inaba.v1.ListAcpAgentsResponse
-	162, // 293: inaba.v1.SystemService.GetSystemInfo:output_type -> inaba.v1.SystemInfo
-	158, // 294: inaba.v1.SystemService.RestartHost:output_type -> inaba.v1.RestartHostResponse
-	160, // 295: inaba.v1.SystemService.UpgradeHost:output_type -> inaba.v1.UpgradeHostResponse
-	161, // 296: inaba.v1.SystemService.CheckUpgrade:output_type -> inaba.v1.CheckUpgradeResponse
-	154, // 297: inaba.v1.SystemService.GetUpdateCheck:output_type -> inaba.v1.UpdateCheck
-	154, // 298: inaba.v1.SystemService.SetUpdateCheck:output_type -> inaba.v1.UpdateCheck
-	154, // 299: inaba.v1.SystemService.IgnoreUpdate:output_type -> inaba.v1.UpdateCheck
-	165, // 300: inaba.v1.UsageService.GetUsageSummary:output_type -> inaba.v1.UsageSummary
-	171, // 301: inaba.v1.AlertService.WatchAlerts:output_type -> inaba.v1.Alert
-	170, // 302: inaba.v1.AlertService.EndPeers:output_type -> inaba.v1.EndPeersResponse
-	168, // 303: inaba.v1.AlertService.SetSeats:output_type -> inaba.v1.SetSeatsResponse
-	232, // [232:304] is the sub-list for method output_type
-	160, // [160:232] is the sub-list for method input_type
-	160, // [160:160] is the sub-list for extension type_name
-	160, // [160:160] is the sub-list for extension extendee
-	0,   // [0:160] is the sub-list for field type_name
+	24,  // 14: inaba.v1.QueuedMessage.from:type_name -> inaba.v1.AgentFrom
+	202, // 15: inaba.v1.Project.created_at:type_name -> google.protobuf.Timestamp
+	15,  // 16: inaba.v1.Project.new_thread:type_name -> inaba.v1.NewThreadDefaults
+	14,  // 17: inaba.v1.Project.tools:type_name -> inaba.v1.ProjectTools
+	176, // 18: inaba.v1.NewThreadDefaults.options:type_name -> inaba.v1.NewThreadDefaults.OptionsEntry
+	202, // 19: inaba.v1.Event.time:type_name -> google.protobuf.Timestamp
+	23,  // 20: inaba.v1.Event.user_message:type_name -> inaba.v1.UserMessage
+	31,  // 21: inaba.v1.Event.text_delta:type_name -> inaba.v1.TextDelta
+	32,  // 22: inaba.v1.Event.tool_call:type_name -> inaba.v1.ToolCall
+	37,  // 23: inaba.v1.Event.permission_request:type_name -> inaba.v1.PermissionRequest
+	39,  // 24: inaba.v1.Event.permission_resolved:type_name -> inaba.v1.PermissionResolved
+	41,  // 25: inaba.v1.Event.turn_started:type_name -> inaba.v1.TurnStarted
+	42,  // 26: inaba.v1.Event.turn_ended:type_name -> inaba.v1.TurnEnded
+	43,  // 27: inaba.v1.Event.mode_changed:type_name -> inaba.v1.ModeChanged
+	44,  // 28: inaba.v1.Event.raw:type_name -> inaba.v1.RawEvent
+	22,  // 29: inaba.v1.Event.options_changed:type_name -> inaba.v1.OptionsChanged
+	21,  // 30: inaba.v1.Event.turn_changes:type_name -> inaba.v1.TurnChanges
+	28,  // 31: inaba.v1.Event.commands_changed:type_name -> inaba.v1.CommandsChanged
+	29,  // 32: inaba.v1.Event.usage_changed:type_name -> inaba.v1.UsageChanged
+	30,  // 33: inaba.v1.Event.rewound:type_name -> inaba.v1.Rewound
+	25,  // 34: inaba.v1.Event.plan:type_name -> inaba.v1.Plan
+	20,  // 35: inaba.v1.Event.layout_changed:type_name -> inaba.v1.LayoutChanged
+	19,  // 36: inaba.v1.Event.thread_title:type_name -> inaba.v1.ThreadTitle
+	59,  // 37: inaba.v1.Event.provider_changed:type_name -> inaba.v1.ProviderChanged
+	40,  // 38: inaba.v1.Event.form_request:type_name -> inaba.v1.FormRequest
+	26,  // 39: inaba.v1.Event.notice:type_name -> inaba.v1.Notice
+	27,  // 40: inaba.v1.Event.prompt_suggestions:type_name -> inaba.v1.PromptSuggestions
+	18,  // 41: inaba.v1.Event.compaction:type_name -> inaba.v1.Compaction
+	17,  // 42: inaba.v1.Event.queue_changed:type_name -> inaba.v1.QueueChanged
+	11,  // 43: inaba.v1.OptionsChanged.options:type_name -> inaba.v1.SessionOption
+	10,  // 44: inaba.v1.UserMessage.attachments:type_name -> inaba.v1.Attachment
+	24,  // 45: inaba.v1.UserMessage.from:type_name -> inaba.v1.AgentFrom
+	177, // 46: inaba.v1.Plan.entries:type_name -> inaba.v1.Plan.Entry
+	69,  // 47: inaba.v1.Notice.sent_to:type_name -> inaba.v1.SentTo
+	6,   // 48: inaba.v1.CommandsChanged.commands:type_name -> inaba.v1.Command
+	7,   // 49: inaba.v1.UsageChanged.usage:type_name -> inaba.v1.Usage
+	2,   // 50: inaba.v1.TextDelta.kind:type_name -> inaba.v1.TextDelta.Kind
+	203, // 51: inaba.v1.ToolCall.raw:type_name -> google.protobuf.Value
+	33,  // 52: inaba.v1.ToolCall.agents:type_name -> inaba.v1.WorkflowAgent
+	10,  // 53: inaba.v1.ToolCall.images:type_name -> inaba.v1.Attachment
+	202, // 54: inaba.v1.WorkflowAgent.started_at:type_name -> google.protobuf.Timestamp
+	202, // 55: inaba.v1.WorkflowAgent.ended_at:type_name -> google.protobuf.Timestamp
+	34,  // 56: inaba.v1.GetWorkflowAgentResponse.steps:type_name -> inaba.v1.WorkflowStep
+	178, // 57: inaba.v1.PermissionRequest.options:type_name -> inaba.v1.PermissionRequest.Option
+	203, // 58: inaba.v1.PermissionRequest.raw:type_name -> google.protobuf.Value
+	38,  // 59: inaba.v1.PermissionRequest.reach:type_name -> inaba.v1.ReachAsk
+	204, // 60: inaba.v1.PermissionResolved.content:type_name -> google.protobuf.Struct
+	204, // 61: inaba.v1.FormRequest.schema:type_name -> google.protobuf.Struct
+	9,   // 62: inaba.v1.TurnEnded.usage:type_name -> inaba.v1.TurnUsage
+	0,   // 63: inaba.v1.ModeChanged.mode:type_name -> inaba.v1.ThreadMode
+	203, // 64: inaba.v1.RawEvent.params:type_name -> google.protobuf.Value
+	4,   // 65: inaba.v1.ListProvidersResponse.providers:type_name -> inaba.v1.Provider
+	0,   // 66: inaba.v1.CreateThreadRequest.mode:type_name -> inaba.v1.ThreadMode
+	179, // 67: inaba.v1.CreateThreadRequest.options:type_name -> inaba.v1.CreateThreadRequest.OptionsEntry
+	51,  // 68: inaba.v1.CreateThreadRequest.worktree:type_name -> inaba.v1.Worktree
+	50,  // 69: inaba.v1.ListProviderSessionsResponse.sessions:type_name -> inaba.v1.ProviderSession
+	202, // 70: inaba.v1.ProviderSession.updated_at:type_name -> google.protobuf.Timestamp
+	5,   // 71: inaba.v1.ListThreadsResponse.threads:type_name -> inaba.v1.Thread
+	57,  // 72: inaba.v1.SearchThreadsResponse.hits:type_name -> inaba.v1.SearchHit
+	202, // 73: inaba.v1.SearchHit.time:type_name -> google.protobuf.Timestamp
+	10,  // 74: inaba.v1.StartTurnRequest.attachments:type_name -> inaba.v1.Attachment
+	5,   // 75: inaba.v1.RewindResponse.thread:type_name -> inaba.v1.Thread
+	23,  // 76: inaba.v1.RewindResponse.message:type_name -> inaba.v1.UserMessage
+	69,  // 77: inaba.v1.NoteSentRequest.to:type_name -> inaba.v1.SentTo
+	76,  // 78: inaba.v1.EditQueuedRequest.attachments:type_name -> inaba.v1.QueuedAttachmentsEdit
+	10,  // 79: inaba.v1.QueuedAttachmentsEdit.add:type_name -> inaba.v1.Attachment
+	204, // 80: inaba.v1.RespondRequest.content:type_name -> google.protobuf.Struct
+	0,   // 81: inaba.v1.SetModeRequest.mode:type_name -> inaba.v1.ThreadMode
+	203, // 82: inaba.v1.RawRequest.params:type_name -> google.protobuf.Value
+	203, // 83: inaba.v1.RawResponse.result:type_name -> google.protobuf.Value
+	16,  // 84: inaba.v1.ListEventsResponse.events:type_name -> inaba.v1.Event
+	92,  // 85: inaba.v1.SubscribeLogResponse.log:type_name -> inaba.v1.ThreadLogDelta
+	5,   // 86: inaba.v1.SubscribeLogResponse.thread:type_name -> inaba.v1.Thread
+	94,  // 87: inaba.v1.ThreadLogDelta.items:type_name -> inaba.v1.ThreadLogEntry
+	95,  // 88: inaba.v1.ThreadLogDelta.blocks:type_name -> inaba.v1.ThreadLogBlockAt
+	93,  // 89: inaba.v1.ThreadLogDelta.suggestions:type_name -> inaba.v1.ThreadLogSuggestions
+	97,  // 90: inaba.v1.ThreadLogEntry.item:type_name -> inaba.v1.ThreadLogItem
+	96,  // 91: inaba.v1.ThreadLogBlockAt.block:type_name -> inaba.v1.ThreadLogBlock
+	180, // 92: inaba.v1.ThreadLogBlock.work:type_name -> inaba.v1.ThreadLogBlock.Work
+	181, // 93: inaba.v1.ThreadLogItem.user:type_name -> inaba.v1.ThreadLogItem.User
+	182, // 94: inaba.v1.ThreadLogItem.assistant:type_name -> inaba.v1.ThreadLogItem.Text
+	182, // 95: inaba.v1.ThreadLogItem.thought:type_name -> inaba.v1.ThreadLogItem.Text
+	182, // 96: inaba.v1.ThreadLogItem.error:type_name -> inaba.v1.ThreadLogItem.Text
+	184, // 97: inaba.v1.ThreadLogItem.plan:type_name -> inaba.v1.ThreadLogItem.PlanItem
+	26,  // 98: inaba.v1.ThreadLogItem.notice:type_name -> inaba.v1.Notice
+	18,  // 99: inaba.v1.ThreadLogItem.compaction:type_name -> inaba.v1.Compaction
+	183, // 100: inaba.v1.ThreadLogItem.note:type_name -> inaba.v1.ThreadLogItem.Note
+	185, // 101: inaba.v1.ThreadLogItem.restarted:type_name -> inaba.v1.ThreadLogItem.Restarted
+	186, // 102: inaba.v1.ThreadLogItem.tool:type_name -> inaba.v1.ThreadLogItem.Tool
+	187, // 103: inaba.v1.ThreadLogItem.permission:type_name -> inaba.v1.ThreadLogItem.Permission
+	188, // 104: inaba.v1.ThreadLogItem.form:type_name -> inaba.v1.ThreadLogItem.Form
+	189, // 105: inaba.v1.ThreadLogItem.raw:type_name -> inaba.v1.ThreadLogItem.Raw
+	21,  // 106: inaba.v1.ThreadLogItem.changes:type_name -> inaba.v1.TurnChanges
+	190, // 107: inaba.v1.ThreadLogItem.turn:type_name -> inaba.v1.ThreadLogItem.Turn
+	99,  // 108: inaba.v1.FormField.choices:type_name -> inaba.v1.FormChoice
+	13,  // 109: inaba.v1.ListProjectsResponse.projects:type_name -> inaba.v1.Project
+	191, // 110: inaba.v1.ListDirectoryResponse.entries:type_name -> inaba.v1.ListDirectoryResponse.Entry
+	15,  // 111: inaba.v1.UpdateProjectRequest.new_thread:type_name -> inaba.v1.NewThreadDefaults
+	14,  // 112: inaba.v1.UpdateProjectRequest.tools:type_name -> inaba.v1.ProjectTools
+	119, // 113: inaba.v1.GitRestoreResponse.status:type_name -> inaba.v1.GitStatus
+	192, // 114: inaba.v1.GitStatus.files:type_name -> inaba.v1.GitStatus.File
+	119, // 115: inaba.v1.GitPullRequestResponse.status:type_name -> inaba.v1.GitStatus
+	119, // 116: inaba.v1.GitCommitResponse.status:type_name -> inaba.v1.GitStatus
+	126, // 117: inaba.v1.ListModulesResponse.modules:type_name -> inaba.v1.Module
+	193, // 118: inaba.v1.Housekeeping.worktrees:type_name -> inaba.v1.Housekeeping.Worktree
+	194, // 119: inaba.v1.Housekeeping.snapshots:type_name -> inaba.v1.Housekeeping.Snapshots
+	131, // 120: inaba.v1.CleanUpResponse.housekeeping:type_name -> inaba.v1.Housekeeping
+	146, // 121: inaba.v1.ListAcpAgentsResponse.agents:type_name -> inaba.v1.AcpAgent
+	195, // 122: inaba.v1.AcpAgent.env:type_name -> inaba.v1.AcpAgent.EnvEntry
+	196, // 123: inaba.v1.ProviderConfig.env:type_name -> inaba.v1.ProviderConfig.EnvEntry
+	148, // 124: inaba.v1.ProviderConfig.status:type_name -> inaba.v1.ProviderStatus
+	175, // 125: inaba.v1.ProviderConfig.models:type_name -> inaba.v1.SessionOption.Choice
+	202, // 126: inaba.v1.ProviderStatus.checked_at:type_name -> google.protobuf.Timestamp
+	147, // 127: inaba.v1.ListProviderConfigsResponse.configs:type_name -> inaba.v1.ProviderConfig
+	147, // 128: inaba.v1.SaveProviderConfigRequest.config:type_name -> inaba.v1.ProviderConfig
+	202, // 129: inaba.v1.UpdateCheck.checked_at:type_name -> google.protobuf.Timestamp
+	202, // 130: inaba.v1.GetUsageSummaryRequest.from:type_name -> google.protobuf.Timestamp
+	202, // 131: inaba.v1.GetUsageSummaryRequest.to:type_name -> google.protobuf.Timestamp
+	202, // 132: inaba.v1.UsageSummary.from:type_name -> google.protobuf.Timestamp
+	202, // 133: inaba.v1.UsageSummary.to:type_name -> google.protobuf.Timestamp
+	166, // 134: inaba.v1.UsageSummary.totals:type_name -> inaba.v1.UsageTotals
+	197, // 135: inaba.v1.UsageSummary.days:type_name -> inaba.v1.UsageSummary.Day
+	198, // 136: inaba.v1.UsageSummary.providers:type_name -> inaba.v1.UsageSummary.Group
+	198, // 137: inaba.v1.UsageSummary.projects:type_name -> inaba.v1.UsageSummary.Group
+	199, // 138: inaba.v1.UsageSummary.top_threads:type_name -> inaba.v1.UsageSummary.ThreadUsage
+	200, // 139: inaba.v1.UsageSummary.limits:type_name -> inaba.v1.UsageSummary.ProviderLimits
+	201, // 140: inaba.v1.SetSeatsRequest.drivers:type_name -> inaba.v1.SetSeatsRequest.DriversEntry
+	202, // 141: inaba.v1.Alert.at:type_name -> google.protobuf.Timestamp
+	202, // 142: inaba.v1.ThreadLogItem.User.at:type_name -> google.protobuf.Timestamp
+	10,  // 143: inaba.v1.ThreadLogItem.User.attachments:type_name -> inaba.v1.Attachment
+	24,  // 144: inaba.v1.ThreadLogItem.User.from:type_name -> inaba.v1.AgentFrom
+	202, // 145: inaba.v1.ThreadLogItem.Text.at:type_name -> google.protobuf.Timestamp
+	3,   // 146: inaba.v1.ThreadLogItem.Note.kind:type_name -> inaba.v1.ThreadLogItem.Note.Kind
+	177, // 147: inaba.v1.ThreadLogItem.PlanItem.entries:type_name -> inaba.v1.Plan.Entry
+	202, // 148: inaba.v1.ThreadLogItem.Restarted.at:type_name -> google.protobuf.Timestamp
+	33,  // 149: inaba.v1.ThreadLogItem.Tool.agents:type_name -> inaba.v1.WorkflowAgent
+	10,  // 150: inaba.v1.ThreadLogItem.Tool.images:type_name -> inaba.v1.Attachment
+	178, // 151: inaba.v1.ThreadLogItem.Permission.options:type_name -> inaba.v1.PermissionRequest.Option
+	38,  // 152: inaba.v1.ThreadLogItem.Permission.reach:type_name -> inaba.v1.ReachAsk
+	204, // 153: inaba.v1.ThreadLogItem.Form.schema:type_name -> google.protobuf.Struct
+	204, // 154: inaba.v1.ThreadLogItem.Form.content:type_name -> google.protobuf.Struct
+	98,  // 155: inaba.v1.ThreadLogItem.Form.fields:type_name -> inaba.v1.FormField
+	100, // 156: inaba.v1.ThreadLogItem.Form.pairs:type_name -> inaba.v1.FormPair
+	202, // 157: inaba.v1.ThreadLogItem.Turn.started_at:type_name -> google.protobuf.Timestamp
+	202, // 158: inaba.v1.ThreadLogItem.Turn.ended_at:type_name -> google.protobuf.Timestamp
+	166, // 159: inaba.v1.UsageSummary.Day.totals:type_name -> inaba.v1.UsageTotals
+	198, // 160: inaba.v1.UsageSummary.Day.providers:type_name -> inaba.v1.UsageSummary.Group
+	166, // 161: inaba.v1.UsageSummary.Group.totals:type_name -> inaba.v1.UsageTotals
+	166, // 162: inaba.v1.UsageSummary.ThreadUsage.totals:type_name -> inaba.v1.UsageTotals
+	8,   // 163: inaba.v1.UsageSummary.ProviderLimits.limits:type_name -> inaba.v1.UsageLimit
+	202, // 164: inaba.v1.UsageSummary.ProviderLimits.reported_at:type_name -> google.protobuf.Timestamp
+	45,  // 165: inaba.v1.ThreadService.ListProviders:input_type -> inaba.v1.ListProvidersRequest
+	47,  // 166: inaba.v1.ThreadService.CreateThread:input_type -> inaba.v1.CreateThreadRequest
+	48,  // 167: inaba.v1.ThreadService.ListProviderSessions:input_type -> inaba.v1.ListProviderSessionsRequest
+	52,  // 168: inaba.v1.ThreadService.ListThreads:input_type -> inaba.v1.ListThreadsRequest
+	55,  // 169: inaba.v1.ThreadService.SearchThreads:input_type -> inaba.v1.SearchThreadsRequest
+	54,  // 170: inaba.v1.ThreadService.GetThread:input_type -> inaba.v1.GetThreadRequest
+	58,  // 171: inaba.v1.ThreadService.UpdateThread:input_type -> inaba.v1.UpdateThreadRequest
+	60,  // 172: inaba.v1.ThreadService.DeleteThread:input_type -> inaba.v1.DeleteThreadRequest
+	62,  // 173: inaba.v1.ThreadService.StartTurn:input_type -> inaba.v1.StartTurnRequest
+	80,  // 174: inaba.v1.ThreadService.Interrupt:input_type -> inaba.v1.InterruptRequest
+	73,  // 175: inaba.v1.ThreadService.SetOption:input_type -> inaba.v1.SetOptionRequest
+	74,  // 176: inaba.v1.ThreadService.CancelQueued:input_type -> inaba.v1.CancelQueuedRequest
+	75,  // 177: inaba.v1.ThreadService.EditQueued:input_type -> inaba.v1.EditQueuedRequest
+	77,  // 178: inaba.v1.ThreadService.MoveQueued:input_type -> inaba.v1.MoveQueuedRequest
+	78,  // 179: inaba.v1.ThreadService.SendQueuedNow:input_type -> inaba.v1.SendQueuedNowRequest
+	79,  // 180: inaba.v1.ThreadService.ResumeQueue:input_type -> inaba.v1.ResumeQueueRequest
+	82,  // 181: inaba.v1.ThreadService.Respond:input_type -> inaba.v1.RespondRequest
+	84,  // 182: inaba.v1.ThreadService.SetMode:input_type -> inaba.v1.SetModeRequest
+	85,  // 183: inaba.v1.ThreadService.Raw:input_type -> inaba.v1.RawRequest
+	64,  // 184: inaba.v1.ThreadService.Rewind:input_type -> inaba.v1.RewindRequest
+	63,  // 185: inaba.v1.ThreadService.CatchUp:input_type -> inaba.v1.CatchUpRequest
+	66,  // 186: inaba.v1.ThreadService.SetLayout:input_type -> inaba.v1.SetLayoutRequest
+	67,  // 187: inaba.v1.ThreadService.GetTranscript:input_type -> inaba.v1.GetTranscriptRequest
+	70,  // 188: inaba.v1.ThreadService.NoteSent:input_type -> inaba.v1.NoteSentRequest
+	71,  // 189: inaba.v1.ThreadService.ForkThread:input_type -> inaba.v1.ForkThreadRequest
+	87,  // 190: inaba.v1.ThreadService.ListEvents:input_type -> inaba.v1.ListEventsRequest
+	89,  // 191: inaba.v1.ThreadService.GetAttachment:input_type -> inaba.v1.GetAttachmentRequest
+	35,  // 192: inaba.v1.ThreadService.GetWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
+	35,  // 193: inaba.v1.ThreadService.WatchWorkflowAgent:input_type -> inaba.v1.GetWorkflowAgentRequest
+	101, // 194: inaba.v1.ThreadService.Subscribe:input_type -> inaba.v1.SubscribeRequest
+	90,  // 195: inaba.v1.ThreadService.SubscribeLog:input_type -> inaba.v1.SubscribeLogRequest
+	102, // 196: inaba.v1.ProjectService.CreateProject:input_type -> inaba.v1.CreateProjectRequest
+	107, // 197: inaba.v1.ProjectService.UpdateProject:input_type -> inaba.v1.UpdateProjectRequest
+	103, // 198: inaba.v1.ProjectService.ListProjects:input_type -> inaba.v1.ListProjectsRequest
+	105, // 199: inaba.v1.ProjectService.ListDirectory:input_type -> inaba.v1.ListDirectoryRequest
+	108, // 200: inaba.v1.ProjectService.DeleteProject:input_type -> inaba.v1.DeleteProjectRequest
+	118, // 201: inaba.v1.GitService.GetStatus:input_type -> inaba.v1.GetGitStatusRequest
+	120, // 202: inaba.v1.GitService.GetDiff:input_type -> inaba.v1.GetGitDiffRequest
+	110, // 203: inaba.v1.GitService.ListBranches:input_type -> inaba.v1.ListBranchesRequest
+	112, // 204: inaba.v1.GitService.Checkout:input_type -> inaba.v1.GitCheckoutRequest
+	113, // 205: inaba.v1.GitService.Restore:input_type -> inaba.v1.GitRestoreRequest
+	115, // 206: inaba.v1.GitService.Push:input_type -> inaba.v1.GitPushRequest
+	116, // 207: inaba.v1.GitService.Fetch:input_type -> inaba.v1.GitFetchRequest
+	117, // 208: inaba.v1.GitService.Pull:input_type -> inaba.v1.GitPullBranchRequest
+	123, // 209: inaba.v1.GitService.CreatePullRequest:input_type -> inaba.v1.GitPullRequestRequest
+	122, // 210: inaba.v1.GitService.Commit:input_type -> inaba.v1.GitCommitRequest
+	127, // 211: inaba.v1.ModuleService.ListModules:input_type -> inaba.v1.ListModulesRequest
+	129, // 212: inaba.v1.ModuleService.SetModule:input_type -> inaba.v1.SetModuleRequest
+	130, // 213: inaba.v1.HousekeepingService.GetHousekeeping:input_type -> inaba.v1.GetHousekeepingRequest
+	133, // 214: inaba.v1.HousekeepingService.GetArchivePolicy:input_type -> inaba.v1.GetArchivePolicyRequest
+	134, // 215: inaba.v1.HousekeepingService.SetArchivePolicy:input_type -> inaba.v1.ArchivePolicy
+	132, // 216: inaba.v1.HousekeepingService.CleanUp:input_type -> inaba.v1.CleanUpRequest
+	136, // 217: inaba.v1.TerminalService.Attach:input_type -> inaba.v1.AttachRequest
+	138, // 218: inaba.v1.TerminalService.Write:input_type -> inaba.v1.WriteRequest
+	140, // 219: inaba.v1.TerminalService.Resize:input_type -> inaba.v1.ResizeRequest
+	142, // 220: inaba.v1.PeerService.Connect:input_type -> inaba.v1.ConnectRequest
+	150, // 221: inaba.v1.ProviderConfigService.ListProviderConfigs:input_type -> inaba.v1.ListProviderConfigsRequest
+	152, // 222: inaba.v1.ProviderConfigService.SaveProviderConfig:input_type -> inaba.v1.SaveProviderConfigRequest
+	153, // 223: inaba.v1.ProviderConfigService.DeleteProviderConfig:input_type -> inaba.v1.DeleteProviderConfigRequest
+	149, // 224: inaba.v1.ProviderConfigService.CheckProviders:input_type -> inaba.v1.CheckProvidersRequest
+	144, // 225: inaba.v1.ProviderConfigService.ListAcpAgents:input_type -> inaba.v1.ListAcpAgentsRequest
+	158, // 226: inaba.v1.SystemService.GetSystemInfo:input_type -> inaba.v1.GetSystemInfoRequest
+	159, // 227: inaba.v1.SystemService.RestartHost:input_type -> inaba.v1.RestartHostRequest
+	161, // 228: inaba.v1.SystemService.UpgradeHost:input_type -> inaba.v1.UpgradeHostRequest
+	161, // 229: inaba.v1.SystemService.CheckUpgrade:input_type -> inaba.v1.UpgradeHostRequest
+	155, // 230: inaba.v1.SystemService.GetUpdateCheck:input_type -> inaba.v1.GetUpdateCheckRequest
+	156, // 231: inaba.v1.SystemService.SetUpdateCheck:input_type -> inaba.v1.UpdateCheck
+	157, // 232: inaba.v1.SystemService.IgnoreUpdate:input_type -> inaba.v1.IgnoreUpdateRequest
+	165, // 233: inaba.v1.UsageService.GetUsageSummary:input_type -> inaba.v1.GetUsageSummaryRequest
+	168, // 234: inaba.v1.AlertService.WatchAlerts:input_type -> inaba.v1.WatchAlertsRequest
+	171, // 235: inaba.v1.AlertService.EndPeers:input_type -> inaba.v1.EndPeersRequest
+	169, // 236: inaba.v1.AlertService.SetSeats:input_type -> inaba.v1.SetSeatsRequest
+	46,  // 237: inaba.v1.ThreadService.ListProviders:output_type -> inaba.v1.ListProvidersResponse
+	5,   // 238: inaba.v1.ThreadService.CreateThread:output_type -> inaba.v1.Thread
+	49,  // 239: inaba.v1.ThreadService.ListProviderSessions:output_type -> inaba.v1.ListProviderSessionsResponse
+	53,  // 240: inaba.v1.ThreadService.ListThreads:output_type -> inaba.v1.ListThreadsResponse
+	56,  // 241: inaba.v1.ThreadService.SearchThreads:output_type -> inaba.v1.SearchThreadsResponse
+	5,   // 242: inaba.v1.ThreadService.GetThread:output_type -> inaba.v1.Thread
+	5,   // 243: inaba.v1.ThreadService.UpdateThread:output_type -> inaba.v1.Thread
+	61,  // 244: inaba.v1.ThreadService.DeleteThread:output_type -> inaba.v1.DeleteThreadResponse
+	72,  // 245: inaba.v1.ThreadService.StartTurn:output_type -> inaba.v1.StartTurnResponse
+	81,  // 246: inaba.v1.ThreadService.Interrupt:output_type -> inaba.v1.InterruptResponse
+	5,   // 247: inaba.v1.ThreadService.SetOption:output_type -> inaba.v1.Thread
+	5,   // 248: inaba.v1.ThreadService.CancelQueued:output_type -> inaba.v1.Thread
+	5,   // 249: inaba.v1.ThreadService.EditQueued:output_type -> inaba.v1.Thread
+	5,   // 250: inaba.v1.ThreadService.MoveQueued:output_type -> inaba.v1.Thread
+	5,   // 251: inaba.v1.ThreadService.SendQueuedNow:output_type -> inaba.v1.Thread
+	5,   // 252: inaba.v1.ThreadService.ResumeQueue:output_type -> inaba.v1.Thread
+	83,  // 253: inaba.v1.ThreadService.Respond:output_type -> inaba.v1.RespondResponse
+	5,   // 254: inaba.v1.ThreadService.SetMode:output_type -> inaba.v1.Thread
+	86,  // 255: inaba.v1.ThreadService.Raw:output_type -> inaba.v1.RawResponse
+	65,  // 256: inaba.v1.ThreadService.Rewind:output_type -> inaba.v1.RewindResponse
+	5,   // 257: inaba.v1.ThreadService.CatchUp:output_type -> inaba.v1.Thread
+	5,   // 258: inaba.v1.ThreadService.SetLayout:output_type -> inaba.v1.Thread
+	68,  // 259: inaba.v1.ThreadService.GetTranscript:output_type -> inaba.v1.GetTranscriptResponse
+	5,   // 260: inaba.v1.ThreadService.NoteSent:output_type -> inaba.v1.Thread
+	5,   // 261: inaba.v1.ThreadService.ForkThread:output_type -> inaba.v1.Thread
+	88,  // 262: inaba.v1.ThreadService.ListEvents:output_type -> inaba.v1.ListEventsResponse
+	10,  // 263: inaba.v1.ThreadService.GetAttachment:output_type -> inaba.v1.Attachment
+	36,  // 264: inaba.v1.ThreadService.GetWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
+	36,  // 265: inaba.v1.ThreadService.WatchWorkflowAgent:output_type -> inaba.v1.GetWorkflowAgentResponse
+	16,  // 266: inaba.v1.ThreadService.Subscribe:output_type -> inaba.v1.Event
+	91,  // 267: inaba.v1.ThreadService.SubscribeLog:output_type -> inaba.v1.SubscribeLogResponse
+	13,  // 268: inaba.v1.ProjectService.CreateProject:output_type -> inaba.v1.Project
+	13,  // 269: inaba.v1.ProjectService.UpdateProject:output_type -> inaba.v1.Project
+	104, // 270: inaba.v1.ProjectService.ListProjects:output_type -> inaba.v1.ListProjectsResponse
+	106, // 271: inaba.v1.ProjectService.ListDirectory:output_type -> inaba.v1.ListDirectoryResponse
+	109, // 272: inaba.v1.ProjectService.DeleteProject:output_type -> inaba.v1.DeleteProjectResponse
+	119, // 273: inaba.v1.GitService.GetStatus:output_type -> inaba.v1.GitStatus
+	121, // 274: inaba.v1.GitService.GetDiff:output_type -> inaba.v1.GetGitDiffResponse
+	111, // 275: inaba.v1.GitService.ListBranches:output_type -> inaba.v1.ListBranchesResponse
+	119, // 276: inaba.v1.GitService.Checkout:output_type -> inaba.v1.GitStatus
+	114, // 277: inaba.v1.GitService.Restore:output_type -> inaba.v1.GitRestoreResponse
+	125, // 278: inaba.v1.GitService.Push:output_type -> inaba.v1.GitCommitResponse
+	125, // 279: inaba.v1.GitService.Fetch:output_type -> inaba.v1.GitCommitResponse
+	125, // 280: inaba.v1.GitService.Pull:output_type -> inaba.v1.GitCommitResponse
+	124, // 281: inaba.v1.GitService.CreatePullRequest:output_type -> inaba.v1.GitPullRequestResponse
+	125, // 282: inaba.v1.GitService.Commit:output_type -> inaba.v1.GitCommitResponse
+	128, // 283: inaba.v1.ModuleService.ListModules:output_type -> inaba.v1.ListModulesResponse
+	126, // 284: inaba.v1.ModuleService.SetModule:output_type -> inaba.v1.Module
+	131, // 285: inaba.v1.HousekeepingService.GetHousekeeping:output_type -> inaba.v1.Housekeeping
+	134, // 286: inaba.v1.HousekeepingService.GetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
+	134, // 287: inaba.v1.HousekeepingService.SetArchivePolicy:output_type -> inaba.v1.ArchivePolicy
+	135, // 288: inaba.v1.HousekeepingService.CleanUp:output_type -> inaba.v1.CleanUpResponse
+	137, // 289: inaba.v1.TerminalService.Attach:output_type -> inaba.v1.TerminalOutput
+	139, // 290: inaba.v1.TerminalService.Write:output_type -> inaba.v1.WriteResponse
+	141, // 291: inaba.v1.TerminalService.Resize:output_type -> inaba.v1.ResizeResponse
+	143, // 292: inaba.v1.PeerService.Connect:output_type -> inaba.v1.ConnectResponse
+	151, // 293: inaba.v1.ProviderConfigService.ListProviderConfigs:output_type -> inaba.v1.ListProviderConfigsResponse
+	147, // 294: inaba.v1.ProviderConfigService.SaveProviderConfig:output_type -> inaba.v1.ProviderConfig
+	154, // 295: inaba.v1.ProviderConfigService.DeleteProviderConfig:output_type -> inaba.v1.DeleteProviderConfigResponse
+	151, // 296: inaba.v1.ProviderConfigService.CheckProviders:output_type -> inaba.v1.ListProviderConfigsResponse
+	145, // 297: inaba.v1.ProviderConfigService.ListAcpAgents:output_type -> inaba.v1.ListAcpAgentsResponse
+	164, // 298: inaba.v1.SystemService.GetSystemInfo:output_type -> inaba.v1.SystemInfo
+	160, // 299: inaba.v1.SystemService.RestartHost:output_type -> inaba.v1.RestartHostResponse
+	162, // 300: inaba.v1.SystemService.UpgradeHost:output_type -> inaba.v1.UpgradeHostResponse
+	163, // 301: inaba.v1.SystemService.CheckUpgrade:output_type -> inaba.v1.CheckUpgradeResponse
+	156, // 302: inaba.v1.SystemService.GetUpdateCheck:output_type -> inaba.v1.UpdateCheck
+	156, // 303: inaba.v1.SystemService.SetUpdateCheck:output_type -> inaba.v1.UpdateCheck
+	156, // 304: inaba.v1.SystemService.IgnoreUpdate:output_type -> inaba.v1.UpdateCheck
+	167, // 305: inaba.v1.UsageService.GetUsageSummary:output_type -> inaba.v1.UsageSummary
+	173, // 306: inaba.v1.AlertService.WatchAlerts:output_type -> inaba.v1.Alert
+	172, // 307: inaba.v1.AlertService.EndPeers:output_type -> inaba.v1.EndPeersResponse
+	170, // 308: inaba.v1.AlertService.SetSeats:output_type -> inaba.v1.SetSeatsResponse
+	237, // [237:309] is the sub-list for method output_type
+	165, // [165:237] is the sub-list for method input_type
+	165, // [165:165] is the sub-list for extension type_name
+	165, // [165:165] is the sub-list for extension extendee
+	0,   // [0:165] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_host_proto_init() }
@@ -14706,13 +15029,13 @@ func file_inaba_v1_host_proto_init() {
 		(*Event_Compaction)(nil),
 		(*Event_QueueChanged)(nil),
 	}
-	file_inaba_v1_host_proto_msgTypes[27].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[52].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[90].OneofWrappers = []any{
+	file_inaba_v1_host_proto_msgTypes[28].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[54].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[92].OneofWrappers = []any{
 		(*ThreadLogBlock_Item)(nil),
 		(*ThreadLogBlock_Work_)(nil),
 	}
-	file_inaba_v1_host_proto_msgTypes[91].OneofWrappers = []any{
+	file_inaba_v1_host_proto_msgTypes[93].OneofWrappers = []any{
 		(*ThreadLogItem_User_)(nil),
 		(*ThreadLogItem_Assistant)(nil),
 		(*ThreadLogItem_Thought)(nil),
@@ -14729,19 +15052,19 @@ func file_inaba_v1_host_proto_init() {
 		(*ThreadLogItem_Changes)(nil),
 		(*ThreadLogItem_Turn_)(nil),
 	}
-	file_inaba_v1_host_proto_msgTypes[92].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[93].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[101].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[178].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[181].OneofWrappers = []any{}
-	file_inaba_v1_host_proto_msgTypes[182].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[94].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[95].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[103].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[180].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[183].OneofWrappers = []any{}
+	file_inaba_v1_host_proto_msgTypes[184].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_host_proto_rawDesc), len(file_inaba_v1_host_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   196,
+			NumMessages:   198,
 			NumExtensions: 0,
 			NumServices:   11,
 		},

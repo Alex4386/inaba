@@ -145,7 +145,7 @@ func Run(ctx context.Context, o Options) error {
 	}
 	// A host on a static token does not know its id at the server.
 	if serverURL != "" && hostID != "" {
-		h.SetServer(module.Server{URL: strings.TrimSuffix(serverURL, "/"), HostID: hostID})
+		h.SetServer(module.Server{URL: strings.TrimSuffix(serverURL, "/"), HostID: hostID, Client: &http.Client{Transport: asHost{tokens}}})
 	}
 	mods, err := modules.Start(h, modules.Builtin)
 	if err != nil {
@@ -217,6 +217,7 @@ func localOnly(listen string, handler http.Handler) (http.Handler, error) {
 		// With no server to say who is calling, local development gets every permission.
 		r.Header.Set(rpc.PermissionsHeader, strings.Join(append(slices.Clone(rpc.HostPermissions), rpc.PermRestart), ","))
 		r.Header.Set(rpc.UserHeader, "")
+		r.Header.Del(rpc.AgentFromHeader)
 		handler.ServeHTTP(w, r)
 	})
 	return http.NewCrossOriginProtection().Handler(open), nil

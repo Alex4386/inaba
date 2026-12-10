@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { CopyIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
+import { CopyIcon, InfoIcon, NetworkIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { HostLink } from "@/api";
 import { Picker } from "@/components/picker";
@@ -11,8 +11,9 @@ import { copyText } from "@/lib/clipboard";
 import { showError } from "@/lib/errors";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
 import { quoted } from "@/lib/utils";
+import { ReachEditor } from "@/modules/agenttools/ReachEditor";
 
-export type ThreadSection = "general" | "session";
+export type ThreadSection = "general" | "session" | "reach";
 
 /** A value to read and copy: an id, a folder, a command. */
 function Copyable({ value }: { value: string }) {
@@ -71,6 +72,7 @@ export function ThreadSettingsDialog({
       sections={[
         ["general", t("threadSettings.general"), <SlidersHorizontalIcon />],
         ["session", t("threadSettings.session"), <InfoIcon />],
+        ["reach", t("reach.title"), <NetworkIcon />],
       ]}
       section={section}
       onSection={onSection}
@@ -95,6 +97,9 @@ export function ThreadSettingsDialog({
               />
             </Row>
           </Card>
+        ) : current === "reach" ? (
+          // Held to the seat, as any change to the thread; the server checks it too.
+          <ReachEditor hostId={link.hostId} level={{ threadId: thread.id }} disabled={!driving} />
         ) : (
           <Card>
             <Row title={t("threadSettings.provider")} description={t(thread.mode === ThreadMode.TERMINAL ? "threadSettings.inTerminal" : "threadSettings.inChat")}>

@@ -84,6 +84,9 @@ service that runs strangers' code. Everything below follows from that.
   access use the screen as soon as they ask, until the person at the machine stops it from GNOME's sharing indicator:
   then only a person opening the desktop in inaba starts it again.
 - An agent may start and read other threads of its own project.
+- An agent may reach threads past its own project, on its host or others, where an access list allows it (agent
+  tools' reach, below). Whoever saves a list lends their access to everyone who can run a thread at that level, and
+  to every agent running there, prompt injection included; the editor says so. That is the grant, not a hole.
 
 **People on one host share it**
 
@@ -151,8 +154,62 @@ is decided.
   asked again.
 - Lending something that is the user's own, such as their GitHub sign-in for a nightly update, is
   asked each time.
+- An agent's act through its tools' reach (a message, a new thread, a hand-over elsewhere) lends a person's access,
+  so it is asked in the thread as a permission prompt, unless auto mode is on for that access list. Reads are not.
 - Otherwise a confirmation is only for ending other people's work (a restart ends running turns)
   or losing data. Not "for safety".
+
+## Agents reaching other threads
+
+The agent tools (`internal/modules/agenttools`, the `inaba` MCP server) reach past their thread's own children and
+project only through inaba-server's `AgentLinkService`. Chosen on purpose:
+
+- **The access lists live on the server** (table `agent_reach`, edited through `AgentReachService`), not on the host.
+  The server is the one party a calling host cannot forge: anyone with host A's shell can rewrite A's database, so a
+  list kept on A would let any member of A reach any host. `owner_takes_seats` is the precedent for a host setting
+  kept on the server.
+- **What the server cannot check, the calling host says**: which thread acts (so which level's list), its hops, and
+  who allowed it (`approved_by`, the host's word in the log). Agents run as the host's user and can read its token,
+  so anything with A's shell, an agent included, can use any list kept for A, skip its prompt and its hop count.
+  What holds against that is the server's: only hosts and projects some list for A names, as its grantor, within the
+  rate limits. A narrower level or a prompt is a guard for agents that follow the tools, not a boundary.
+- **Levels resolve** as the thread's, else its project's, else the host's, else nothing. Nothing is the default:
+  reach is opt-in, and no host gains any on update. A level with no hosts is an explicit nothing; clearing a level
+  lets it follow the one below.
+- **An act runs as the account that set the list in force (`set_by`)**, not the latest sender or the thread's owner.
+  The latest sender is reported by host A, forgeable by A's members, absent for automations and agents, and changes
+  mid-work; a seat holder goes when they go quiet. The grantor is recorded by the server, consented explicitly
+  ("agents here act as you on these hosts"), and stays while the agent works. Their places are checked on every call.
+- **Relayed calls carry the grantor's account and no permissions.** The target host keeps its seat rule against that
+  account, and nothing needing a permission goes through. `AskerMay` is false there for these messages on every host
+  version, old ones included, so A's agent text never picks up the grantor's host-settings on B.
+- **A grant never exceeds its grantor**: only hosts they can use, at levels they may edit (host-settings for the
+  host's, projects for a project's, the seat rule for a thread's).
+- **Today's scope stays local and unchanged**: own children, own project, own host, no prompt. Everything wider goes
+  through the server, same-host acts included, so they are checked, limited and logged in one place.
+- **The tools are extended, not duplicated**: optional `host`, `project`, `places`, and `conversation` (a hand-over:
+  the record attached as a person's send does) on `start_thread` and `send_message`. No new tool.
+- **Each act is an inaba-raised permission prompt** in the calling thread (`Threads.Ask`), with ACP option kinds
+  `allow_once`, `allow_always` (for that target in that thread, kept as the thread's `reach-allowed` label) and
+  `reject_once`, answered with the existing `Respond`, held to the seat, and pushing `input.needed` as any prompt.
+  `PermissionRequest.reach` lets clients word it; `title` stays the English fallback.
+- **Auto mode** is a flag on a list, off by default. It skips the prompt only, never the list or the limits.
+- **A prompt nobody answers** is withdrawn when the tool call ends or after 10 minutes (`maxWait`), and the agent is
+  told no one answered.
+- **Loops**: no thread targets itself; hops rise by one per relayed message, reset on a person's, at most
+  `rules.MaxReachHops`. A message an agent passes on to a thread of its own here (local `start_thread`,
+  `send_message`) while it works on another agent's keeps that `from`, a hop on (`module.WithAgentFrom`), so local
+  threads do not start the count over; at most 10 acts per thread per 10 minutes and 60 per grantor per hour;
+  remote reads once every `rules.ReachReadEvery`. The server enforces all of them.
+- **Reading** another thread needs the list, not a prompt: it changes nothing, and agents poll.
+- **The host calls the server** with its own token (`module.Server.Client`), on a service that takes only host tokens
+  and takes the calling host from the token. An old server answers 404, which the tools report as "update it".
+- **Provenance**: the server sets `X-Inaba-Agent-From` on its own relayed acts and strips it from everything else;
+  hosts drop it from direct connections and the local listener. The target keeps it as `UserMessage.from` and tells
+  its agent the message is not from a person. A host older than that would keep it as the grantor's own, so the
+  server acts only on hosts whose `SystemInfo.takes_agent_from` says they keep it.
+- **Audit** is the notes in both threads and one server log line per act or refusal. A stored audit table is a
+  shortcut, for when history is needed.
 
 ## Other
 

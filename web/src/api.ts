@@ -10,7 +10,7 @@ import { FileService } from "./gen/inaba/v1/files_pb";
 import { ShellService } from "./gen/inaba/v1/shell_pb";
 import { HostTerminalService } from "./gen/inaba/v1/terminal_pb";
 import { GitService, HousekeepingService, ModuleService, PeerService, ProjectService, TerminalService, ThreadService } from "./gen/inaba/v1/host_pb";
-import { AdminService, AuthService, HostService, NotificationService, PresenceService } from "./gen/inaba/v1/server_pb";
+import { AdminService, AgentReachService, AuthService, HostService, NotificationService, PresenceService } from "./gen/inaba/v1/server_pb";
 import { sessionInterceptor } from "./lib/session";
 
 const interceptors = [sessionInterceptor];
@@ -20,6 +20,8 @@ export const hosts = createClient(HostService, serverTransport);
 export const admin = createClient(AdminService, serverTransport);
 export const notifications = createClient(NotificationService, serverTransport);
 export const presence = createClient(PresenceService, serverTransport);
+/** Where a host's agents may reach through inaba's agent tools; kept on the server. */
+export const agentReach = createClient(AgentReachService, serverTransport);
 
 /** A service of any host, through the server's relay: the admin panel and host settings reach hosts other than the one in use. */
 export const onHost = <T extends DescService>(hostId: string, service: T) =>

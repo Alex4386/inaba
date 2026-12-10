@@ -108,7 +108,7 @@ func (l *Log) fold(e *inabav1.Event) {
 		if m.Resume {
 			l.add(&item{Kind: &inabav1.ThreadLogItem_Restarted_{Restarted: &inabav1.ThreadLogItem_Restarted{At: at}}})
 		} else {
-			l.add(&item{Kind: &inabav1.ThreadLogItem_User_{User: &inabav1.ThreadLogItem_User{Text: m.Text, At: at, Seq: e.Seq, Attachments: m.Attachments}}})
+			l.add(&item{Kind: &inabav1.ThreadLogItem_User_{User: &inabav1.ThreadLogItem_User{Text: m.Text, At: at, Seq: e.Seq, Attachments: m.Attachments, From: m.From}}})
 		}
 	case *inabav1.Event_Rewound:
 		r := p.Rewound
@@ -195,7 +195,7 @@ func (l *Log) fold(e *inabav1.Event) {
 		}
 	case *inabav1.Event_PermissionRequest:
 		r := p.PermissionRequest
-		l.add(&item{Kind: &inabav1.ThreadLogItem_Permission_{Permission: &inabav1.ThreadLogItem_Permission{RequestId: r.RequestId, Title: r.Title, Options: r.Options}}})
+		l.add(&item{Kind: &inabav1.ThreadLogItem_Permission_{Permission: &inabav1.ThreadLogItem_Permission{RequestId: r.RequestId, Title: r.Title, Options: r.Options, Reach: r.Reach}}})
 	case *inabav1.Event_FormRequest:
 		r := p.FormRequest
 		f := &inabav1.ThreadLogItem_Form{RequestId: r.RequestId, Message: r.Message, Schema: r.Schema, Fields: Fields(r.Schema)}

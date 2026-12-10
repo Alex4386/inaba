@@ -58,6 +58,8 @@ struct ThreadSettingsView: View {
                         LabeledContent("Started") { Text(thread.createdAt.date, format: .dateTime) }
                     }
                 }
+                // Held to the seat, as any change to the thread; the server checks it too.
+                ReachSection(host: conversation.host, threadID: thread.id, disabled: watching)
             }
             .navigationTitle("Thread Settings")
             .navigationBarTitleDisplayMode(.inline)

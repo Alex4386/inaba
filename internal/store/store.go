@@ -223,7 +223,7 @@ type Store struct {
 }
 
 func Open(path string) (*Store, error) {
-	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{}, &TokenIP{}, &Setting{})
+	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{}, &TokenIP{}, &Setting{}, &AgentReach{})
 	if err != nil {
 		return nil, err
 	}
@@ -746,6 +746,9 @@ func (s *Store) DeleteHost(id string) error {
 			return ErrNotFound
 		}
 		if err := deleteHostUserRows(tx, "host_id = ?", id); err != nil {
+			return err
+		}
+		if err := tx.Where("host_id = ?", id).Delete(&AgentReach{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("kind IN ? AND owner = ?", hostKinds, id).Delete(&Token{}).Error

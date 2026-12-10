@@ -223,5 +223,8 @@ internal fun ThreadSettingsSheet(vm: Conversation, thread: Host.Thread, onDismis
                 }
             }
         })
+        // Held to the seat, as any change to the thread; the server checks it too.
+        Header(stringResource(R.string.reach_title))
+        ReachSection(vm.inaba, vm.hostId, threadId = thread.id, enabled = !vm.watching)
     }
 }

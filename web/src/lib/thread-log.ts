@@ -1,11 +1,12 @@
 // A thread's conversation as the host folds it (ThreadService.SubscribeLog): the deltas it streams,
 // applied to the copy on screen, and its items in the shape the thread view draws.
 import { timestampMs, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { type Attachment, type FormField, type FormPair, type Plan_Entry, type PermissionRequest_Option, type SentTo, type ThreadLogBlock, type ThreadLogDelta, type ThreadLogItem, ThreadLogItem_Note_Kind, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
+import { type AgentFrom, type Attachment, type FormField, type FormPair, type Plan_Entry, type PermissionRequest_Option, type ReachAsk, type SentTo, type ThreadLogBlock, type ThreadLogDelta, type ThreadLogItem, ThreadLogItem_Note_Kind, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
 import type { MessageKey } from "@/lib/i18n";
 
 export type Item =
-  | { type: "user"; text: string; at: number; seq: bigint; attachments: Attachment[] }
+  // from is set on a message another thread's agent sent through inaba.
+  | { type: "user"; text: string; at: number; seq: bigint; attachments: Attachment[]; from?: AgentFrom }
   | { type: "assistant"; text: string; at: number; seq: bigint }
   | { type: "thought" | "error"; text: string; at: number }
   // One of the agent's plans for the turn, as it last stood: its checklist, a subagent's, or the
@@ -23,7 +24,8 @@ export type Item =
   // agents are those of a background workflow the call started, such as an ultracode run. images are
   // those the tool gave back, and imagesSeq the event that carried them, which GetAttachment reads them from.
   | { type: "tool"; id: string; title: string; kind: string; status: string; input: string; output: string; agents: WorkflowAgent[]; images: Attachment[]; imagesSeq: bigint }
-  | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string }
+  // reach is set on inaba's own question, whether its agent tools may reach another thread.
+  | { type: "permission"; requestId: string; title: string; options: PermissionRequest_Option[]; answer?: string; reach?: ReachAsk }
   /** A form the agent asks the person to fill in, such as its questions; answer is accept, decline or cancelled, and pairs what was answered. */
   | { type: "form"; requestId: string; message: string; fields: FormField[]; pairs: FormPair[]; url?: string; answer?: string }
   | { type: "raw"; method: string; json: string }
@@ -52,7 +54,7 @@ const notes: Record<ThreadLogItem_Note_Kind, MessageKey | undefined> = {
 export function itemOf({ kind: k }: ThreadLogItem): Item {
   switch (k.case) {
     case "user":
-      return { type: "user", text: k.value.text, at: ms(k.value.at), seq: k.value.seq, attachments: k.value.attachments };
+      return { type: "user", text: k.value.text, at: ms(k.value.at), seq: k.value.seq, attachments: k.value.attachments, from: k.value.from };
     case "assistant":
       return { type: "assistant", text: k.value.text, at: ms(k.value.at), seq: k.value.seq };
     case "thought":
@@ -75,7 +77,7 @@ export function itemOf({ kind: k }: ThreadLogItem): Item {
     case "tool":
       return { type: "tool", id: k.value.id, title: k.value.title, kind: k.value.kind, status: k.value.status, input: k.value.input, output: k.value.output, agents: k.value.agents, images: k.value.images, imagesSeq: k.value.imagesSeq };
     case "permission":
-      return { type: "permission", requestId: k.value.requestId, title: k.value.title, options: k.value.options, answer: k.value.answer };
+      return { type: "permission", requestId: k.value.requestId, title: k.value.title, options: k.value.options, answer: k.value.answer, reach: k.value.reach };
     case "form":
       return { type: "form", requestId: k.value.requestId, message: k.value.message, fields: k.value.fields, pairs: k.value.pairs, url: k.value.url, answer: k.value.answer };
     case "raw":

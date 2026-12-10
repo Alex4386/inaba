@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -100,12 +101,16 @@ func PollLogin(ctx context.Context, server, deviceCode, dataPath string) (*inaba
 // accessTokens trades the saved refresh token for access tokens, a new one shortly
 // before the last expires.
 type accessTokens struct {
+	// mu keeps the link and the host's own calls to the server (asHost) from buying two at once.
+	mu      sync.Mutex
 	creds   *Credentials
 	token   string
 	expires time.Time
 }
 
 func (a *accessTokens) get(ctx context.Context) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if a.token != "" && time.Until(a.expires) > 5*time.Minute {
 		return a.token, nil
 	}
@@ -122,6 +127,8 @@ func (a *accessTokens) get(ctx context.Context) (string, error) {
 
 // forget drops the access token the server refused, so the next get buys another.
 func (a *accessTokens) forget() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	a.token = ""
 	return true
 }
@@ -131,6 +138,19 @@ type staticToken string
 
 func (t staticToken) get(context.Context) (string, error) { return string(t), nil }
 func (staticToken) forget() bool                          { return false }
+
+// asHost sends a request to the server with the host's own token, for the calls a host makes there itself.
+type asHost struct{ tokens tokenSource }
+
+func (a asHost) RoundTrip(r *http.Request) (*http.Response, error) {
+	token, err := a.tokens.get(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+token)
+	return http.DefaultTransport.RoundTrip(r)
+}
 
 // tokenSource is what a host connects with: a static token, or access tokens bought with its sign-in.
 type tokenSource interface {

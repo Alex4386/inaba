@@ -23,10 +23,10 @@ struct ItemRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
-        case .notice(let severity, let title, let description):
+        case .notice(let severity, let title, let description, let sentTo):
             StepRow(symbol: severity == "error" ? "exclamationmark.circle" : severity == "warning" ? "exclamationmark.triangle" : "info.circle",
                     tint: severity == "error" ? .red : severity == "warning" ? .orange : .secondary) {
-                Text(verbatim: title).bold() + Text(verbatim: description.isEmpty ? "" : " " + description)
+                (sentTo.flatMap(sentByAgent) ?? Text(verbatim: title)).bold() + Text(verbatim: description.isEmpty ? "" : " " + description)
             }
         case .compaction(let c): CompactionRow(compaction: c)
         case .tool(let t): ToolRow(tool: t)
@@ -44,6 +44,19 @@ struct ItemRow: View {
         case .turn, .unknown:
             EmptyView()
         }
+    }
+}
+
+/// Where the thread's agent sent something, in the reader's words; nil for one a person sent, which says it in its
+/// title (sentByAgent in ConversationRows.kt, SentNote in Thread.tsx).
+private func sentByAgent(_ to: Inaba_V1_SentTo) -> Text? {
+    guard to.byAgent else { return nil }
+    let thread = to.threadTitle.isEmpty ? String(localized: "New Thread") : to.threadTitle
+    switch (to.messageOnly, to.hostName.isEmpty) {
+    case (true, false): return Text("Your agent sent a message to \(thread) on \(to.hostName)")
+    case (true, true): return Text("Your agent sent a message to \(thread)")
+    case (false, false): return Text("Your agent handed its work to \(thread) on \(to.hostName)")
+    case (false, true): return Text("Your agent handed its work to \(thread)")
     }
 }
 
@@ -115,6 +128,12 @@ struct UserBubble: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 18))
+            }
+            // Another thread's agent sent it, through inaba, on someone's behalf.
+            if let f = user.from {
+                Text("From \(f.threadTitle.isEmpty ? String(localized: "New Thread") : f.threadTitle) on \(f.hostName.isEmpty ? f.hostID : f.hostName), for \(f.userName.isEmpty ? f.userID : f.userName)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -310,13 +329,17 @@ struct PermissionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
-                Text("The agent asks to: \(permission.title)")
+                title
             } icon: {
                 Image(systemName: "hand.raised")
             }
             .font(.subheadline)
+            if let preview = permission.reach?.textPreview, !preview.isEmpty {
+                // Whole: the person allows what they read.
+                Text(verbatim: preview).font(.caption).foregroundStyle(.secondary)
+            }
             if let answer = permission.answer {
-                Text(verbatim: permission.options.first { $0.id == answer }?.name ?? String(localized: "cancelled"))
+                Text(verbatim: permission.options.first { $0.id == answer }.map { name($0) } ?? String(localized: "cancelled"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if permission.options.count <= 2 {
@@ -329,9 +352,9 @@ struct PermissionCard: View {
                 Button("Answer…") { choosing = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(chosen != nil || watching)
-                    .confirmationDialog(Text("The agent asks to: \(permission.title)"), isPresented: $choosing, titleVisibility: .visible) {
+                    .confirmationDialog(title, isPresented: $choosing, titleVisibility: .visible) {
                         ForEach(permission.options, id: \.id) { o in
-                            Button(o.name, role: o.kind.hasPrefix("reject") ? .destructive : nil) { answer(o.id) }
+                            Button(name(o), role: o.kind.hasPrefix("reject") ? .destructive : nil) { answer(o.id) }
                         }
                     }
             }
@@ -344,12 +367,36 @@ struct PermissionCard: View {
     @ViewBuilder private func button(_ o: Inaba_V1_PermissionRequest.Option) -> some View {
         let label = HStack(spacing: 6) {
             if chosen == o.id { ProgressView().controlSize(.small) }
-            Text(verbatim: o.name)
+            Text(verbatim: name(o))
         }
         if o.kind.hasPrefix("allow") {
             Button { answer(o.id) } label: { label }.buttonStyle(.borderedProminent).disabled(chosen != nil || watching)
         } else {
             Button { answer(o.id) } label: { label }.buttonStyle(.bordered).disabled(chosen != nil || watching)
+        }
+    }
+
+    /// What is asked: inaba's own questions about reaching another thread in the reader's words (reachTitle in Thread.tsx).
+    private var title: Text {
+        guard let r = permission.reach else { return Text("The agent asks to: \(permission.title)") }
+        let host = r.hostName.isEmpty ? r.hostID : r.hostName
+        let thread = r.threadTitle.isEmpty ? String(localized: "New Thread") : r.threadTitle
+        switch r.act {
+        case "create": return Text("The agent asks to start a thread in \(r.projectName) on \(host)")
+        case "hand_over" where r.threadID.isEmpty: return Text("The agent asks to hand its work over to a new thread in \(r.projectName) on \(host)")
+        case "hand_over": return Text("The agent asks to hand its work over to \(thread) on \(host)")
+        default: return Text("The agent asks to send a message to \(thread) on \(host)")
+        }
+    }
+
+    /// An option's name: for inaba's own questions, in the reader's words by its kind.
+    private func name(_ o: Inaba_V1_PermissionRequest.Option) -> String {
+        guard permission.reach != nil else { return o.name }
+        switch o.kind {
+        case "allow_once": return String(localized: "Allow Once")
+        case "allow_always": return String(localized: "Allow There for This Thread")
+        case "reject_once": return String(localized: "Deny")
+        default: return o.name
         }
     }
 

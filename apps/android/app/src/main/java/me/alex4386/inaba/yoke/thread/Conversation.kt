@@ -43,7 +43,7 @@ import me.alex4386.inaba.yoke.notify.LiveUpdates
  */
 class Conversation(private val app: YokeApp, private val workspace: HostWorkspace, val threadId: String, val clientId: String) : ViewModel() {
     val hostId = workspace.hostId
-    private val inaba = app.inaba.value!!
+    internal val inaba = app.inaba.value!!
     private val threads get() = inaba.threads(hostId)
 
     /**

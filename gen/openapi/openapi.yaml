@@ -32,6 +32,64 @@ paths:
                   description: The id of the host, from GET /v1/hosts.
                   schema:
                     type: string
+    /v1/agent-reach/{host_id}:
+        get:
+            tags:
+                - AgentReachService
+            description: A host's access lists, at every level. Anyone who can use the host may see them.
+            operationId: AgentReachService_GetAgentReach
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AgentReaches'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - AgentReachService
+            description: |-
+                Sets or clears one level: the host's needs host-settings on it, a project's needs projects, a thread's
+                 needs its seat (the caller drives it, no one does, or they may take seats). Whoever sets it is who the
+                 agents act as on the hosts it names, which must be hosts they can use themselves.
+            operationId: AgentReachService_SetAgentReach
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetAgentReachRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AgentReaches'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/app-logins:
         post:
             tags:
@@ -6648,6 +6706,79 @@ components:
                     description: |-
                         One of the agents most people want, listed first. It is listed even when the registry cannot
                          be reached, with a command of inaba's own.
+        AgentFrom:
+            type: object
+            properties:
+                host_id:
+                    type: string
+                host_name:
+                    type: string
+                thread_id:
+                    type: string
+                thread_title:
+                    type: string
+                user_id:
+                    type: string
+                    description: 'The account the message was sent as: whoever set the access list that let the agent reach here.'
+                user_name:
+                    type: string
+                hops:
+                    type: integer
+                    description: |-
+                        How many agents it passed through: 1 for one sent by an agent working on a person's message, one more
+                         for each agent's message relayed on. inaba-server refuses a relay past its limit.
+                    format: uint32
+                hand_over:
+                    type: boolean
+                    description: 'It hands the sending thread''s work over: the conversation''s record is attached.'
+            description: |-
+                Where a message another thread's agent sent came from, as inaba-server vouched for it: the server sets it
+                 on the calls it relays for agent tools (rpc.AgentFromHeader), and a host takes it only from the server.
+        AgentReach:
+            type: object
+            properties:
+                set_by:
+                    type: string
+                    description: The account that set it, whom the agents act as. Set by the server.
+                set_by_name:
+                    type: string
+                any_host:
+                    type: boolean
+                    description: Every host set_by can use, now and later.
+                targets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ReachTarget'
+                    description: The hosts it reaches, when not any_host. None reaches nothing, overriding the level below.
+                auto:
+                    type: boolean
+                    description: Acts go without asking the person in the thread first. Never past the list or the limits.
+                updated_at:
+                    type: string
+                    format: date-time
+                lost_hosts:
+                    type: array
+                    items:
+                        type: string
+                    description: Hosts among targets set_by can no longer use, which it no longer reaches. Set by the server.
+            description: One level's access list.
+        AgentReaches:
+            type: object
+            properties:
+                host:
+                    allOf:
+                        - $ref: '#/components/schemas/AgentReach'
+                    description: The host's own, for threads with nothing narrower.
+                projects:
+                    type: object
+                    additionalProperties:
+                        $ref: '#/components/schemas/AgentReach'
+                    description: By project id.
+                threads:
+                    type: object
+                    additionalProperties:
+                        $ref: '#/components/schemas/AgentReach'
+                    description: By thread id.
         AgentTouch:
             type: object
             properties:
@@ -8040,6 +8171,9 @@ components:
                 truncated:
                     type: boolean
                     description: 'The conversation was too long to send whole: its earliest turns are left out.'
+                file_name:
+                    type: string
+                    description: The name to attach it under, which note names; empty from a host before this field.
         GetWorkflowAgentResponse:
             type: object
             properties:
@@ -9235,6 +9369,12 @@ components:
                         $ref: '#/components/schemas/PermissionRequest_Option'
                 raw:
                     $ref: '#/components/schemas/GoogleProtobufValue'
+                reach:
+                    allOf:
+                        - $ref: '#/components/schemas/ReachAsk'
+                    description: |-
+                        Asked by inaba itself, not the agent: its agent tools want to reach another thread. A client says it in
+                         its own words from this and the options' kinds; title and the options' names say it in English.
         PermissionRequest_Option:
             type: object
             properties:
@@ -9605,6 +9745,10 @@ components:
                 resume:
                     type: boolean
                     description: As UserMessage.resume.
+                from:
+                    allOf:
+                        - $ref: '#/components/schemas/AgentFrom'
+                    description: As UserMessage.from.
         RawEvent:
             type: object
             properties:
@@ -9627,6 +9771,41 @@ components:
             properties:
                 result:
                     $ref: '#/components/schemas/GoogleProtobufValue'
+        ReachAsk:
+            type: object
+            properties:
+                act:
+                    type: string
+                    description: |-
+                        send (a message to a thread there), create (a new thread there) or hand_over (either, with this
+                         thread's conversation attached).
+                host_id:
+                    type: string
+                host_name:
+                    type: string
+                project_name:
+                    type: string
+                    description: The project the new thread goes in, for create.
+                thread_title:
+                    type: string
+                    description: The thread the message goes to, for send.
+                text_preview:
+                    type: string
+                    description: What it would send, whole (the record a hand-over attaches aside), for the person to read before they allow it.
+                thread_id:
+                    type: string
+                    description: The thread it goes to, for send; empty for create.
+            description: What an agent asks to do in another thread, through inaba's agent tools.
+        ReachTarget:
+            type: object
+            properties:
+                host_id:
+                    type: string
+                project_ids:
+                    type: array
+                    items:
+                        type: string
+                    description: The projects of the host it reaches; empty for all of them, and threads outside any.
         ReadFileResponse:
             type: object
             properties:
@@ -9933,6 +10112,14 @@ components:
                     type: string
                 thread_title:
                     type: string
+                by_agent:
+                    type: boolean
+                    description: |-
+                        The thread's agent sent it, with inaba's agent tools, rather than a person; for a message without the
+                         conversation too.
+                message_only:
+                    type: boolean
+                    description: Only a message was sent, not the conversation.
             description: Where a thread's conversation was sent.
         ServerHousekeeping:
             type: object
@@ -9999,6 +10186,20 @@ components:
                     items:
                         type: integer
                         format: enum
+        SetAgentReachRequest:
+            type: object
+            properties:
+                host_id:
+                    type: string
+                project_id:
+                    type: string
+                    description: 'At most one of these: neither sets the host''s own.'
+                thread_id:
+                    type: string
+                reach:
+                    allOf:
+                        - $ref: '#/components/schemas/AgentReach'
+                    description: Unset clears the level, so it follows the one below again.
         SetBrowserControlRequest:
             type: object
             properties:
@@ -10327,6 +10528,11 @@ components:
                     description: |-
                         The update channel that version came from, as UpgradeHostRequest names it; the host
                          reads its own version, so no client has to know how.
+                takes_agent_from:
+                    type: boolean
+                    description: |-
+                        It keeps where a message another thread's agent sent came from (UserMessage.from). inaba-server lets agents
+                         reach the host only then: an older one would keep their messages as the account's own, a person's.
         TelegramChannel:
             type: object
             properties:
@@ -10988,6 +11194,12 @@ components:
                 resume:
                     type: boolean
                     description: 'Written by inaba, not a person: it carries on a turn the host''s restart cut short.'
+                from:
+                    allOf:
+                        - $ref: '#/components/schemas/AgentFrom'
+                    description: |-
+                        Sent by another thread's agent through inaba (its send_message or start_thread tools), not by a person
+                         here; unset for a person's message.
         WebhookChannel:
             type: object
             properties:
@@ -11122,6 +11334,13 @@ tags:
       description: |-
         Administration of the server's accounts, for administrators. The server's local
          control socket serves it too, to whoever can open the socket.
+    - name: AgentReachService
+      description: |-
+        Where a host's threads' agents may reach through inaba's agent tools beyond what they reach on their own
+         (their own threads and project): other threads, on this host or other hosts, to send them a message, start
+         one, hand work over or read them. Kept on inaba-server, which checks every such act. Set for the host, a
+         project of it, or a thread; a thread's overrides its project's, which overrides the host's. Nothing is
+         reached until someone sets it.
     - name: AuthService
     - name: AutomationService
       description: |-

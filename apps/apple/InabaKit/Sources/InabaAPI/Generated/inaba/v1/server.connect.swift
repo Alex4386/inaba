@@ -941,3 +941,107 @@ public final class Inaba_V1_NotificationServiceClient: Inaba_V1_NotificationServ
         }
     }
 }
+
+/// Where a host's threads' agents may reach through inaba's agent tools beyond what they reach on their own
+/// (their own threads and project): other threads, on this host or other hosts, to send them a message, start
+/// one, hand work over or read them. Kept on inaba-server, which checks every such act. Set for the host, a
+/// project of it, or a thread; a thread's overrides its project's, which overrides the host's. Nothing is
+/// reached until someone sets it.
+public protocol Inaba_V1_AgentReachServiceClientInterface: Sendable {
+
+    /// A host's access lists, at every level. Anyone who can use the host may see them.
+    @available(iOS 13, *)
+    func `getAgentReach`(request: Inaba_V1_GetAgentReachRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AgentReaches>
+
+    /// Sets or clears one level: the host's needs host-settings on it, a project's needs projects, a thread's
+    /// needs its seat (the caller drives it, no one does, or they may take seats). Whoever sets it is who the
+    /// agents act as on the hosts it names, which must be hosts they can use themselves.
+    @available(iOS 13, *)
+    func `setAgentReach`(request: Inaba_V1_SetAgentReachRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AgentReaches>
+}
+
+/// Concrete implementation of `Inaba_V1_AgentReachServiceClientInterface`.
+public final class Inaba_V1_AgentReachServiceClient: Inaba_V1_AgentReachServiceClientInterface, Sendable {
+    private let client: Connect.ProtocolClientInterface
+
+    public init(client: Connect.ProtocolClientInterface) {
+        self.client = client
+    }
+
+    @available(iOS 13, *)
+    public func `getAgentReach`(request: Inaba_V1_GetAgentReachRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AgentReaches> {
+        return await self.client.unary(path: "/inaba.v1.AgentReachService/GetAgentReach", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setAgentReach`(request: Inaba_V1_SetAgentReachRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AgentReaches> {
+        return await self.client.unary(path: "/inaba.v1.AgentReachService/SetAgentReach", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    public enum Metadata {
+        public enum Methods {
+            public static let getAgentReach = Connect.MethodSpec(name: "GetAgentReach", service: "inaba.v1.AgentReachService", type: .unary)
+            public static let setAgentReach = Connect.MethodSpec(name: "SetAgentReach", service: "inaba.v1.AgentReachService", type: .unary)
+        }
+    }
+}
+
+/// What a host's agent tools ask inaba-server, with the host's own token: the calling host is the token's.
+/// Each call names the thread acting; the server checks it against that thread's access list (AgentReachService),
+/// and acts on the target host as the list's set_by, with no permissions.
+public protocol Inaba_V1_AgentLinkServiceClientInterface: Sendable {
+
+    /// Hosts and projects the thread may reach, or one host's threads it may reach.
+    @available(iOS 13, *)
+    func `reachable`(request: Inaba_V1_ReachableRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ReachableResponse>
+
+    /// Whether the thread may act on a target, and whether it may without asking; refused with the reason.
+    @available(iOS 13, *)
+    func `checkReach`(request: Inaba_V1_CheckReachRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CheckReachResponse>
+
+    /// Sends a message to a thread, or starts one, there.
+    @available(iOS 13, *)
+    func `reachAct`(request: Inaba_V1_ReachActRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ReachActResponse>
+
+    /// A thread there, and its events when asked.
+    @available(iOS 13, *)
+    func `reachRead`(request: Inaba_V1_ReachReadRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ReachReadResponse>
+}
+
+/// Concrete implementation of `Inaba_V1_AgentLinkServiceClientInterface`.
+public final class Inaba_V1_AgentLinkServiceClient: Inaba_V1_AgentLinkServiceClientInterface, Sendable {
+    private let client: Connect.ProtocolClientInterface
+
+    public init(client: Connect.ProtocolClientInterface) {
+        self.client = client
+    }
+
+    @available(iOS 13, *)
+    public func `reachable`(request: Inaba_V1_ReachableRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ReachableResponse> {
+        return await self.client.unary(path: "/inaba.v1.AgentLinkService/Reachable", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `checkReach`(request: Inaba_V1_CheckReachRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CheckReachResponse> {
+        return await self.client.unary(path: "/inaba.v1.AgentLinkService/CheckReach", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `reachAct`(request: Inaba_V1_ReachActRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ReachActResponse> {
+        return await self.client.unary(path: "/inaba.v1.AgentLinkService/ReachAct", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `reachRead`(request: Inaba_V1_ReachReadRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ReachReadResponse> {
+        return await self.client.unary(path: "/inaba.v1.AgentLinkService/ReachRead", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    public enum Metadata {
+        public enum Methods {
+            public static let reachable = Connect.MethodSpec(name: "Reachable", service: "inaba.v1.AgentLinkService", type: .unary)
+            public static let checkReach = Connect.MethodSpec(name: "CheckReach", service: "inaba.v1.AgentLinkService", type: .unary)
+            public static let reachAct = Connect.MethodSpec(name: "ReachAct", service: "inaba.v1.AgentLinkService", type: .unary)
+            public static let reachRead = Connect.MethodSpec(name: "ReachRead", service: "inaba.v1.AgentLinkService", type: .unary)
+        }
+    }
+}
