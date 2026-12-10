@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/Alex4386/inaba/internal/control"
 	"github.com/Alex4386/inaba/internal/prompt"
@@ -47,6 +48,8 @@ type Spec struct {
 	Ready func() error
 	// Notes are said after it starts with args, such as where to look next.
 	Notes func(args []string) []string
+	// DesktopHelper is whether Windows' desktop helper is this program's, for uninstall --full to remove.
+	DesktopHelper bool
 }
 
 // label is its launchd label.
@@ -77,14 +80,14 @@ See docs/EZMODE.md.`,
 	return cmd
 }
 
-// logFileFlag is what the Windows task passes Sub its log with.
-const logFileFlag = "log-file"
+// LogFileFlagName is what the Windows task passes Sub its log with.
+const LogFileFlagName = "log-file"
 
 // LogFileFlag gives Sub the --log-file the Windows task passes it. Call what it returns
 // first in Sub's RunE: it sends the log to that file, when one was given.
 func LogFileFlag(cmd *cobra.Command) func() error {
 	var path string
-	cmd.Flags().StringVar(&path, logFileFlag, "", "append the log to this file instead of writing it to the terminal, for where there is none to see it")
+	cmd.Flags().StringVar(&path, LogFileFlagName, "", "append the log to this file instead of writing it to the terminal, for where there is none to see it")
 	return func() error {
 		if path == "" {
 			return nil
@@ -189,12 +192,16 @@ in the settings file.`,
 }
 
 func uninstallCommand(spec func() Spec) *cobra.Command {
-	var yes bool
+	var yes, full bool
 	cmd := &cobra.Command{
 		Use:   "uninstall",
 		Short: "Stop it, and stop it starting by itself",
 		Long: `Stops what ezmode install set up and removes that setup. Settings and data stay;
-run it in a terminal, or ezmode install again.`,
+run it in a terminal, or ezmode install again.
+
+On Windows, the host's desktop helper is a service of its own, installed with an
+administrator's consent: --full removes it too (Windows asks for an administrator), and
+without it you are asked. --full never removes settings, the sign-in, projects or threads.`,
 		Args: cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			s := spec()
@@ -203,31 +210,57 @@ run it in a terminal, or ezmode install again.`,
 			}
 			if !installed(s) {
 				fmt.Printf("ezmode has not set %s up here, so there is nothing to remove.\n", s.Noun)
-				return nil
-			}
-			w := what(s)
-			if control.Dial(s.Socket) != nil && !yes {
-				if err := prompt.Confirm(fmt.Sprintf("Stop %s and remove %s? Anything it is doing ends.", s.Noun, w),
-					"this stops it; pass --yes to go ahead without being asked",
-					"not removed"); err != nil {
+			} else {
+				w := what(s)
+				if control.Dial(s.Socket) != nil && !yes {
+					if err := prompt.Confirm(fmt.Sprintf("Stop %s and remove %s? Anything it is doing ends.", s.Noun, w),
+						"this stops it; pass --yes to go ahead without being asked",
+						"not removed"); err != nil {
+						return err
+					}
+				}
+				if err := stop(s); err != nil {
 					return err
 				}
+				if err := remove(s); err != nil {
+					return err
+				}
+				fmt.Printf("Removed %s.\n", w)
+				if !wait(s, false, 15*time.Second) {
+					fmt.Printf("%s still answers here; it may have been started some other way.\n", upper(s.Noun))
+				}
 			}
-			if err := stop(s); err != nil {
-				return err
-			}
-			if err := remove(s); err != nil {
-				return err
-			}
-			fmt.Printf("Removed %s.\n", w)
-			if !wait(s, false, 15*time.Second) {
-				fmt.Printf("%s still answers here; it may have been started some other way.\n", upper(s.Noun))
+			if s.DesktopHelper && helperHere() {
+				removeDesktopHelper(s, full, !yes && term.IsTerminal(int(os.Stdin.Fd())))
 			}
 			return nil
 		},
 	}
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before stopping it")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask before stopping it (nor about the desktop helper, which then stays unless --full)")
+	cmd.Flags().BoolVar(&full, "full", false, "on Windows, remove the desktop helper too (Windows asks for an administrator); settings and data still stay")
 	return cmd
+}
+
+// removeDesktopHelper removes Windows' desktop helper, installed for this user, when full or the person says so; else
+// says how to later. Removing it needs an administrator, whom Windows asks for.
+func removeDesktopHelper(s Spec, full, interactive bool) {
+	later := s.Name + " ezmode uninstall --full"
+	if !full {
+		if !interactive {
+			fmt.Printf("The desktop helper (a Windows service) stays; %s removes it.\n", later)
+			return
+		}
+		if prompt.Confirm("Remove the desktop helper too? It is a Windows service of its own; Windows asks for an administrator.", "", "") != nil {
+			fmt.Printf("The desktop helper stays; %s removes it.\n", later)
+			return
+		}
+	}
+	fmt.Println("Removing the desktop helper: Windows asks for an administrator now.")
+	if err := removeHelper(); err != nil {
+		fmt.Printf("The desktop helper was not removed: %v.\nRemove it later with %s.\n", err, later)
+		return
+	}
+	fmt.Println("Removed the desktop helper.")
 }
 
 // argsFor is the program's arguments: sub, with the settings flags given here, as

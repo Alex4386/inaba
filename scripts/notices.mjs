@@ -47,7 +47,7 @@ function noticesIn(dir) {
 
 // The binaries by default; libinaba, with cgo and the tags an app builds it with, for the apps.
 const binaries = [["linux", "amd64"], ["linux", "arm64"], ["darwin", "arm64"], ["windows", "amd64"], ["windows", "arm64"]].map(([GOOS, GOARCH]) => ({ GOOS, GOARCH, CGO_ENABLED: "0" }));
-function goModules(builds = binaries, pkgs = ["./cmd/inaba", "./cmd/inaba-server"]) {
+function goModules(builds = binaries, pkgs = ["./cmd/inaba", "./cmd/inaba-server", "./cmd/inaba-desktop-helper"]) {
   const found = new Map();
   for (const { tags, ...env } of builds) {
     const out = execFileSync("go", ["list", "-deps", ...(tags ? ["-tags", tags] : []), "-f", "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}|{{.Dir}}", ...pkgs], {

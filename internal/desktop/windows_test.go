@@ -44,3 +44,14 @@ func TestTheScreenIsCopied(t *testing.T) {
 		t.Fatalf("display %v, frame %dx%d with %d bytes", ds[0], f.Width, f.Height, len(f.Data))
 	}
 }
+
+// A pointer drawn on black and on white is unblended to its straight alpha: opaque, half see-through, clear, and an
+// inverting pixel as black.
+func TestUnblend(t *testing.T) {
+	black := []byte{10, 20, 30, 0, 64, 64, 64, 0, 0, 0, 0, 0, 255, 255, 255, 0}
+	white := []byte{10, 20, 30, 0, 191, 191, 191, 0, 255, 255, 255, 0, 0, 0, 0, 0}
+	want := []byte{30, 20, 10, 255, 127, 127, 127, 128, 0, 0, 0, 0, 0, 0, 0, 255}
+	if got := unblend(black, white); string(got) != string(want) {
+		t.Fatalf("unblend = %v, want %v", got, want)
+	}
+}

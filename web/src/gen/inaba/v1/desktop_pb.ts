@@ -16,12 +16,20 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/desktop.proto.
  */
 export const file_inaba_v1_desktop: GenFile = /*@__PURE__*/
-  fileDesc("ChZpbmFiYS92MS9kZXNrdG9wLnByb3RvEghpbmFiYS52MSIaChhXYXRjaERlc2t0b3BTdGF0ZVJlcXVlc3QiGAoWR2V0RGVza3RvcFN0YXRlUmVxdWVzdCLIAgoMRGVza3RvcFN0YXRlEhAKCHJldmlzaW9uGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoCBIOCgZkZXRhaWwYAyABKAkSKgoIZGlzcGxheXMYBCADKAsyGC5pbmFiYS52MS5EZXNrdG9wRGlzcGxheRIxCgtwZXJtaXNzaW9ucxgFIAEoCzIcLmluYWJhLnYxLkRlc2t0b3BQZXJtaXNzaW9ucxIpCgdjb250cm9sGAYgASgOMhguaW5hYmEudjEuRGVza3RvcENvbnRyb2wSFwoPYWdlbnRfdGhyZWFkX2lkGAcgASgJEi8KDWFnZW50X3BvaW50ZXIYCCABKAsyGC5pbmFiYS52MS5EZXNrdG9wUG9pbnRlchIvCghjYXB0dXJlcxgJIAMoCzIdLmluYWJhLnYxLkRlc2t0b3BDYXB0dXJlU3RhdHMiVwoORGVza3RvcFBvaW50ZXISEgoKZGlzcGxheV9pZBgBIAEoDRIJCgF4GAIgASgBEgkKAXkYAyABKAESDgoGYWN0aW9uGAQgASgJEgsKA3NlcRgFIAEoBCKlAQoTRGVza3RvcENhcHR1cmVTdGF0cxISCgpkaXNwbGF5X2lkGAEgASgNEg8KB3ZpZXdlcnMYAiABKA0SEQoJZnJhbWVzX2luGAMgASgEEhIKCmZyYW1lc19vdXQYBCABKAQSEAoIYnl0ZXNfaW4YBSABKAQSDQoFd2lkdGgYBiABKA0SDgoGaGVpZ2h0GAcgASgNEhEKCWVuY29kZV9tcxgIIAEoASJAChdTZW5kRGVza3RvcElucHV0UmVxdWVzdBIlCgVpbnB1dBgBIAEoCzIWLmluYWJhLnYxLkRlc2t0b3BJbnB1dCIaChhTZW5kRGVza3RvcElucHV0UmVzcG9uc2UiRQoYU2V0RGVza3RvcENvbnRyb2xSZXF1ZXN0EikKB2NvbnRyb2wYASABKA4yGC5pbmFiYS52MS5EZXNrdG9wQ29udHJvbCIbChlHZXREZXNrdG9wU2V0dGluZ3NSZXF1ZXN0In4KD0Rlc2t0b3BTZXR0aW5ncxIUCgxhZ2VudF9hY2Nlc3MYASABKAgSEgoKa2VlcF9hd2FrZRgCIAEoCBIQCghoZWFkbGVzcxgDIAEoCBIVCg1oZWFkbGVzc19zaXplGAQgASgJEhgKEGhlYWRsZXNzX3Nlc3Npb24YBSABKAkifwoORGVza3RvcERpc3BsYXkSCgoCaWQYASABKA0SDAoEbmFtZRgCIAEoCRINCgV3aWR0aBgDIAEoDRIOCgZoZWlnaHQYBCABKA0SDQoFc2NhbGUYBSABKAESCQoBeBgGIAEoBRIJCgF5GAcgASgFEg8KB3ByaW1hcnkYCCABKAgiPQoPRGVza3RvcERpc3BsYXlzEioKCGRpc3BsYXlzGAEgAygLMhguaW5hYmEudjEuRGVza3RvcERpc3BsYXkifAoSRGVza3RvcFBlcm1pc3Npb25zEiwKB2NhcHR1cmUYASABKA4yGy5pbmFiYS52MS5EZXNrdG9wUGVybWlzc2lvbhIqCgVpbnB1dBgCIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BQZXJtaXNzaW9uEgwKBGhpbnQYAyABKAkiowEKDERlc2t0b3BGcmFtZRISCgpkaXNwbGF5X2lkGAEgASgNEg0KBXdpZHRoGAIgASgNEg4KBmhlaWdodBgDIAEoDRIOCgZzdHJpZGUYBCABKA0SLAoGZm9ybWF0GAUgASgOMhwuaW5hYmEudjEuRGVza3RvcFBpeGVsRm9ybWF0EgwKBGRhdGEYBiABKAwSFAoMdGltZXN0YW1wX25zGAcgASgEImYKE0Rlc2t0b3BDYXB0dXJlU3RhcnQSEgoKZGlzcGxheV9pZBgBIAEoDRIPCgdtYXhfZnBzGAIgASgNEhUKDW1heF9kaW1lbnNpb24YAyABKA0SEwoLc2hvd19jdXJzb3IYBCABKAgiKAoSRGVza3RvcENhcHR1cmVTdG9wEhIKCmRpc3BsYXlfaWQYASABKA0iPgoRRGVza3RvcFNjcmVlbnNob3QSEgoKZGlzcGxheV9pZBgBIAEoDRIVCg1tYXhfZGltZW5zaW9uGAIgASgNIpkCCgxEZXNrdG9wSW5wdXQSEgoKZGlzcGxheV9pZBgBIAEoDRIlCgRtb3ZlGAIgASgLMhUuaW5hYmEudjEuRGVza3RvcE1vdmVIABInCgVjbGljaxgDIAEoCzIWLmluYWJhLnYxLkRlc2t0b3BDbGlja0gAEiUKBGRyYWcYBCABKAsyFS5pbmFiYS52MS5EZXNrdG9wRHJhZ0gAEiMKA2tleRgFIAEoCzIULmluYWJhLnYxLkRlc2t0b3BLZXlIABIlCgR0eXBlGAYgASgLMhUuaW5hYmEudjEuRGVza3RvcFR5cGVIABIpCgZzY3JvbGwYByABKAsyFy5pbmFiYS52MS5EZXNrdG9wU2Nyb2xsSABCBwoFZXZlbnQiIwoLRGVza3RvcE1vdmUSCQoBeBgBIAEoARIJCgF5GAIgASgBIm8KDERlc2t0b3BDbGljaxIJCgF4GAEgASgBEgkKAXkYAiABKAESJwoGYnV0dG9uGAMgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbhINCgVjb3VudBgEIAEoDRIRCgltb2RpZmllcnMYBSADKAkicgoLRGVza3RvcERyYWcSDgoGZnJvbV94GAEgASgBEg4KBmZyb21feRgCIAEoARIMCgR0b194GAMgASgBEgwKBHRvX3kYBCABKAESJwoGYnV0dG9uGAUgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbiKVAQoKRGVza3RvcEtleRILCgNrZXkYASABKAkSEQoJbW9kaWZpZXJzGAIgAygJEisKBmFjdGlvbhgDIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BLZXkuQWN0aW9uIjoKBkFjdGlvbhIQCgxBQ1RJT05fUFJFU1MQABIPCgtBQ1RJT05fRE9XThABEg0KCUFDVElPTl9VUBACIhsKC0Rlc2t0b3BUeXBlEgwKBHRleHQYASABKAkiPQoNRGVza3RvcFNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAESCgoCZHgYAyABKAESCgoCZHkYBCABKAEqZgoORGVza3RvcENvbnRyb2wSHwobREVTS1RPUF9DT05UUk9MX1VOU1BFQ0lGSUVEEAASGQoVREVTS1RPUF9DT05UUk9MX0FHRU5UEAESGAoUREVTS1RPUF9DT05UUk9MX1VTRVIQAip2ChFEZXNrdG9wUGVybWlzc2lvbhIiCh5ERVNLVE9QX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIeChpERVNLVE9QX1BFUk1JU1NJT05fR1JBTlRFRBABEh0KGURFU0tUT1BfUEVSTUlTU0lPTl9ERU5JRUQQAiqWAQoSRGVza3RvcFBpeGVsRm9ybWF0EiQKIERFU0tUT1BfUElYRUxfRk9STUFUX1VOU1BFQ0lGSUVEEAASHQoZREVTS1RPUF9QSVhFTF9GT1JNQVRfQkdSQRABEh0KGURFU0tUT1BfUElYRUxfRk9STUFUX0pQRUcQAhIcChhERVNLVE9QX1BJWEVMX0ZPUk1BVF9QTkcQAyp9Cg1EZXNrdG9wQnV0dG9uEh4KGkRFU0tUT1BfQlVUVE9OX1VOU1BFQ0lGSUVEEAASFwoTREVTS1RPUF9CVVRUT05fTEVGVBABEhgKFERFU0tUT1BfQlVUVE9OX1JJR0hUEAISGQoVREVTS1RPUF9CVVRUT05fTUlERExFEAMy2gUKDkRlc2t0b3BTZXJ2aWNlEkcKDFdhdGNoRGlzcGxheRIdLmluYWJhLnYxLkRlc2t0b3BDYXB0dXJlU3RhcnQaFi5pbmFiYS52MS5EZXNrdG9wRnJhbWUwARJRChFXYXRjaERlc2t0b3BTdGF0ZRIiLmluYWJhLnYxLldhdGNoRGVza3RvcFN0YXRlUmVxdWVzdBoWLmluYWJhLnYxLkRlc2t0b3BTdGF0ZTABEmAKD0dldERlc2t0b3BTdGF0ZRIgLmluYWJhLnYxLkdldERlc2t0b3BTdGF0ZVJlcXVlc3QaFi5pbmFiYS52MS5EZXNrdG9wU3RhdGUiE4LT5JMCDRILL3YxL2Rlc2t0b3ASdwoQU2VuZERlc2t0b3BJbnB1dBIhLmluYWJhLnYxLlNlbmREZXNrdG9wSW5wdXRSZXF1ZXN0GiIuaW5hYmEudjEuU2VuZERlc2t0b3BJbnB1dFJlc3BvbnNlIhyC0+STAhY6ASoiES92MS9kZXNrdG9wL2lucHV0Em8KEVNldERlc2t0b3BDb250cm9sEiIuaW5hYmEudjEuU2V0RGVza3RvcENvbnRyb2xSZXF1ZXN0GhYuaW5hYmEudjEuRGVza3RvcFN0YXRlIh6C0+STAhg6ASoiEy92MS9kZXNrdG9wL2NvbnRyb2wScgoSR2V0RGVza3RvcFNldHRpbmdzEiMuaW5hYmEudjEuR2V0RGVza3RvcFNldHRpbmdzUmVxdWVzdBoZLmluYWJhLnYxLkRlc2t0b3BTZXR0aW5ncyIcgtPkkwIWEhQvdjEvZGVza3RvcC9zZXR0aW5ncxJsChNTYXZlRGVza3RvcFNldHRpbmdzEhkuaW5hYmEudjEuRGVza3RvcFNldHRpbmdzGhkuaW5hYmEudjEuRGVza3RvcFNldHRpbmdzIh+C0+STAhk6ASoaFC92MS9kZXNrdG9wL3NldHRpbmdzQo0BCgxjb20uaW5hYmEudjFCDERlc2t0b3BQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations]);
+  fileDesc("ChZpbmFiYS92MS9kZXNrdG9wLnByb3RvEghpbmFiYS52MSItChhXYXRjaERlc2t0b3BTdGF0ZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIisKFkdldERlc2t0b3BTdGF0ZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIsgCCgxEZXNrdG9wU3RhdGUSEAoIcmV2aXNpb24YASABKAQSEQoJYXZhaWxhYmxlGAIgASgIEg4KBmRldGFpbBgDIAEoCRIqCghkaXNwbGF5cxgEIAMoCzIYLmluYWJhLnYxLkRlc2t0b3BEaXNwbGF5EjEKC3Blcm1pc3Npb25zGAUgASgLMhwuaW5hYmEudjEuRGVza3RvcFBlcm1pc3Npb25zEikKB2NvbnRyb2wYBiABKA4yGC5pbmFiYS52MS5EZXNrdG9wQ29udHJvbBIXCg9hZ2VudF90aHJlYWRfaWQYByABKAkSLwoNYWdlbnRfcG9pbnRlchgIIAEoCzIYLmluYWJhLnYxLkRlc2t0b3BQb2ludGVyEi8KCGNhcHR1cmVzGAkgAygLMh0uaW5hYmEudjEuRGVza3RvcENhcHR1cmVTdGF0cyK8AQoORGVza3RvcFBvaW50ZXISEgoKZGlzcGxheV9pZBgBIAEoDRIJCgF4GAIgASgBEgkKAXkYAyABKAESDgoGYWN0aW9uGAQgASgJEgsKA3NlcRgFIAEoBBIOCgZkZXRhaWwYBiABKAkSJQoGcmVnaW9uGAcgASgLMhUuaW5hYmEudjEuRGVza3RvcFJlY3QSDgoGZnJvbV94GAggASgBEg4KBmZyb21feRgJIAEoARIMCgRoZWxkGAogASgIIkIKC0Rlc2t0b3BSZWN0EgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEipQEKE0Rlc2t0b3BDYXB0dXJlU3RhdHMSEgoKZGlzcGxheV9pZBgBIAEoDRIPCgd2aWV3ZXJzGAIgASgNEhEKCWZyYW1lc19pbhgDIAEoBBISCgpmcmFtZXNfb3V0GAQgASgEEhAKCGJ5dGVzX2luGAUgASgEEg0KBXdpZHRoGAYgASgNEg4KBmhlaWdodBgHIAEoDRIRCgllbmNvZGVfbXMYCCABKAEiUwoXU2VuZERlc2t0b3BJbnB1dFJlcXVlc3QSJQoFaW5wdXQYASABKAsyFi5pbmFiYS52MS5EZXNrdG9wSW5wdXQSEQoJdGhyZWFkX2lkGAIgASgJIhoKGFNlbmREZXNrdG9wSW5wdXRSZXNwb25zZSJYChhTZXREZXNrdG9wQ29udHJvbFJlcXVlc3QSKQoHY29udHJvbBgBIAEoDjIYLmluYWJhLnYxLkRlc2t0b3BDb250cm9sEhEKCXRocmVhZF9pZBgCIAEoCSIbChlHZXREZXNrdG9wU2V0dGluZ3NSZXF1ZXN0IokCCg9EZXNrdG9wU2V0dGluZ3MSFAoMYWdlbnRfYWNjZXNzGAEgASgIEhIKCmtlZXBfYXdha2UYAiABKAgSEAoIaGVhZGxlc3MYAyABKAgSFQoNaGVhZGxlc3Nfc2l6ZRgEIAEoCRIYChBoZWFkbGVzc19zZXNzaW9uGAUgASgJEjIKEGhlYWRsZXNzX3NoYXJpbmcYBiABKA4yGC5pbmFiYS52MS5EZXNrdG9wU2hhcmluZxIWCg5kZXNrdG9wX2hlbHBlchgHIAEoCBIUCgxnbm9tZV9kaXJlY3QYCCABKAgSJwoGaGVscGVyGAkgASgLMhcuaW5hYmEudjEuRGVza3RvcEhlbHBlciKMAQoNRGVza3RvcEhlbHBlchIrCgVzdGF0ZRgBIAEoDjIcLmluYWJhLnYxLkRlc2t0b3BIZWxwZXJTdGF0ZRIPCgd2ZXJzaW9uGAIgASgJEg4KBnVwZGF0ZRgDIAEoCRItCgZhc2tpbmcYBCABKA4yHS5pbmFiYS52MS5EZXNrdG9wSGVscGVyQWN0aW9uIkwKG1JlcXVlc3REZXNrdG9wSGVscGVyUmVxdWVzdBItCgZhY3Rpb24YASABKA4yHS5pbmFiYS52MS5EZXNrdG9wSGVscGVyQWN0aW9uIn8KDkRlc2t0b3BEaXNwbGF5EgoKAmlkGAEgASgNEgwKBG5hbWUYAiABKAkSDQoFd2lkdGgYAyABKA0SDgoGaGVpZ2h0GAQgASgNEg0KBXNjYWxlGAUgASgBEgkKAXgYBiABKAUSCQoBeRgHIAEoBRIPCgdwcmltYXJ5GAggASgIIj0KD0Rlc2t0b3BEaXNwbGF5cxIqCghkaXNwbGF5cxgBIAMoCzIYLmluYWJhLnYxLkRlc2t0b3BEaXNwbGF5InwKEkRlc2t0b3BQZXJtaXNzaW9ucxIsCgdjYXB0dXJlGAEgASgOMhsuaW5hYmEudjEuRGVza3RvcFBlcm1pc3Npb24SKgoFaW5wdXQYAiABKA4yGy5pbmFiYS52MS5EZXNrdG9wUGVybWlzc2lvbhIMCgRoaW50GAMgASgJIswBCgxEZXNrdG9wRnJhbWUSEgoKZGlzcGxheV9pZBgBIAEoDRINCgV3aWR0aBgCIAEoDRIOCgZoZWlnaHQYAyABKA0SDgoGc3RyaWRlGAQgASgNEiwKBmZvcm1hdBgFIAEoDjIcLmluYWJhLnYxLkRlc2t0b3BQaXhlbEZvcm1hdBIMCgRkYXRhGAYgASgMEhQKDHRpbWVzdGFtcF9ucxgHIAEoBBInCgZjdXJzb3IYCCABKAsyFy5pbmFiYS52MS5EZXNrdG9wQ3Vyc29yIoABCg1EZXNrdG9wQ3Vyc29yEg4KBnNlcmlhbBgBIAEoBBINCgVpbWFnZRgCIAEoDBINCgVob3RfeBgDIAEoDRINCgVob3RfeRgEIAEoDRILCgNjc3MYBSABKAkSCQoBeBgGIAEoARIJCgF5GAcgASgBEg8KB3Zpc2libGUYCCABKAgijwEKE0Rlc2t0b3BDYXB0dXJlU3RhcnQSEgoKZGlzcGxheV9pZBgBIAEoDRIPCgdtYXhfZnBzGAIgASgNEhUKDW1heF9kaW1lbnNpb24YAyABKA0SEwoLc2hvd19jdXJzb3IYBCABKAgSEQoJdGhyZWFkX2lkGAUgASgJEhQKDGN1cnNvcl9hcGFydBgGIAEoCCIoChJEZXNrdG9wQ2FwdHVyZVN0b3ASEgoKZGlzcGxheV9pZBgBIAEoDSI+ChFEZXNrdG9wU2NyZWVuc2hvdBISCgpkaXNwbGF5X2lkGAEgASgNEhUKDW1heF9kaW1lbnNpb24YAiABKA0imQIKDERlc2t0b3BJbnB1dBISCgpkaXNwbGF5X2lkGAEgASgNEiUKBG1vdmUYAiABKAsyFS5pbmFiYS52MS5EZXNrdG9wTW92ZUgAEicKBWNsaWNrGAMgASgLMhYuaW5hYmEudjEuRGVza3RvcENsaWNrSAASJQoEZHJhZxgEIAEoCzIVLmluYWJhLnYxLkRlc2t0b3BEcmFnSAASIwoDa2V5GAUgASgLMhQuaW5hYmEudjEuRGVza3RvcEtleUgAEiUKBHR5cGUYBiABKAsyFS5pbmFiYS52MS5EZXNrdG9wVHlwZUgAEikKBnNjcm9sbBgHIAEoCzIXLmluYWJhLnYxLkRlc2t0b3BTY3JvbGxIAEIHCgVldmVudCIjCgtEZXNrdG9wTW92ZRIJCgF4GAEgASgBEgkKAXkYAiABKAEinAEKDERlc2t0b3BDbGljaxIJCgF4GAEgASgBEgkKAXkYAiABKAESJwoGYnV0dG9uGAMgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbhINCgVjb3VudBgEIAEoDRIRCgltb2RpZmllcnMYBSADKAkSKwoGYWN0aW9uGAYgASgOMhsuaW5hYmEudjEuRGVza3RvcEtleS5BY3Rpb24icgoLRGVza3RvcERyYWcSDgoGZnJvbV94GAEgASgBEg4KBmZyb21feRgCIAEoARIMCgR0b194GAMgASgBEgwKBHRvX3kYBCABKAESJwoGYnV0dG9uGAUgASgOMhcuaW5hYmEudjEuRGVza3RvcEJ1dHRvbiKVAQoKRGVza3RvcEtleRILCgNrZXkYASABKAkSEQoJbW9kaWZpZXJzGAIgAygJEisKBmFjdGlvbhgDIAEoDjIbLmluYWJhLnYxLkRlc2t0b3BLZXkuQWN0aW9uIjoKBkFjdGlvbhIQCgxBQ1RJT05fUFJFU1MQABIPCgtBQ1RJT05fRE9XThABEg0KCUFDVElPTl9VUBACIhsKC0Rlc2t0b3BUeXBlEgwKBHRleHQYASABKAkiPQoNRGVza3RvcFNjcm9sbBIJCgF4GAEgASgBEgkKAXkYAiABKAESCgoCZHgYAyABKAESCgoCZHkYBCABKAEqZgoORGVza3RvcENvbnRyb2wSHwobREVTS1RPUF9DT05UUk9MX1VOU1BFQ0lGSUVEEAASGQoVREVTS1RPUF9DT05UUk9MX0FHRU5UEAESGAoUREVTS1RPUF9DT05UUk9MX1VTRVIQAipqCg5EZXNrdG9wU2hhcmluZxIfChtERVNLVE9QX1NIQVJJTkdfVU5TUEVDSUZJRUQQABIbChdERVNLVE9QX1NIQVJJTkdfUFJPSkVDVBABEhoKFkRFU0tUT1BfU0hBUklOR19USFJFQUQQAirLAQoSRGVza3RvcEhlbHBlclN0YXRlEiQKIERFU0tUT1BfSEVMUEVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASJgoiREVTS1RPUF9IRUxQRVJfU1RBVEVfTk9UX0lOU1RBTExFRBABEiAKHERFU0tUT1BfSEVMUEVSX1NUQVRFX1NUT1BQRUQQAhIgChxERVNLVE9QX0hFTFBFUl9TVEFURV9SVU5OSU5HEAMSIwofREVTS1RPUF9IRUxQRVJfU1RBVEVfT1RIRVJfVVNFUhAEKqMBChNEZXNrdG9wSGVscGVyQWN0aW9uEiUKIURFU0tUT1BfSEVMUEVSX0FDVElPTl9VTlNQRUNJRklFRBAAEiEKHURFU0tUT1BfSEVMUEVSX0FDVElPTl9JTlNUQUxMEAESIAocREVTS1RPUF9IRUxQRVJfQUNUSU9OX1VQREFURRACEiAKHERFU0tUT1BfSEVMUEVSX0FDVElPTl9SRU1PVkUQAyp2ChFEZXNrdG9wUGVybWlzc2lvbhIiCh5ERVNLVE9QX1BFUk1JU1NJT05fVU5TUEVDSUZJRUQQABIeChpERVNLVE9QX1BFUk1JU1NJT05fR1JBTlRFRBABEh0KGURFU0tUT1BfUEVSTUlTU0lPTl9ERU5JRUQQAiqWAQoSRGVza3RvcFBpeGVsRm9ybWF0EiQKIERFU0tUT1BfUElYRUxfRk9STUFUX1VOU1BFQ0lGSUVEEAASHQoZREVTS1RPUF9QSVhFTF9GT1JNQVRfQkdSQRABEh0KGURFU0tUT1BfUElYRUxfRk9STUFUX0pQRUcQAhIcChhERVNLVE9QX1BJWEVMX0ZPUk1BVF9QTkcQAyp9Cg1EZXNrdG9wQnV0dG9uEh4KGkRFU0tUT1BfQlVUVE9OX1VOU1BFQ0lGSUVEEAASFwoTREVTS1RPUF9CVVRUT05fTEVGVBABEhgKFERFU0tUT1BfQlVUVE9OX1JJR0hUEAISGQoVREVTS1RPUF9CVVRUT05fTUlERExFEAMy0QYKDkRlc2t0b3BTZXJ2aWNlEkcKDFdhdGNoRGlzcGxheRIdLmluYWJhLnYxLkRlc2t0b3BDYXB0dXJlU3RhcnQaFi5pbmFiYS52MS5EZXNrdG9wRnJhbWUwARJRChFXYXRjaERlc2t0b3BTdGF0ZRIiLmluYWJhLnYxLldhdGNoRGVza3RvcFN0YXRlUmVxdWVzdBoWLmluYWJhLnYxLkRlc2t0b3BTdGF0ZTABEmAKD0dldERlc2t0b3BTdGF0ZRIgLmluYWJhLnYxLkdldERlc2t0b3BTdGF0ZVJlcXVlc3QaFi5pbmFiYS52MS5EZXNrdG9wU3RhdGUiE4LT5JMCDRILL3YxL2Rlc2t0b3ASdwoQU2VuZERlc2t0b3BJbnB1dBIhLmluYWJhLnYxLlNlbmREZXNrdG9wSW5wdXRSZXF1ZXN0GiIuaW5hYmEudjEuU2VuZERlc2t0b3BJbnB1dFJlc3BvbnNlIhyC0+STAhY6ASoiES92MS9kZXNrdG9wL2lucHV0Em8KEVNldERlc2t0b3BDb250cm9sEiIuaW5hYmEudjEuU2V0RGVza3RvcENvbnRyb2xSZXF1ZXN0GhYuaW5hYmEudjEuRGVza3RvcFN0YXRlIh6C0+STAhg6ASoiEy92MS9kZXNrdG9wL2NvbnRyb2wScgoSR2V0RGVza3RvcFNldHRpbmdzEiMuaW5hYmEudjEuR2V0RGVza3RvcFNldHRpbmdzUmVxdWVzdBoZLmluYWJhLnYxLkRlc2t0b3BTZXR0aW5ncyIcgtPkkwIWEhQvdjEvZGVza3RvcC9zZXR0aW5ncxJsChNTYXZlRGVza3RvcFNldHRpbmdzEhkuaW5hYmEudjEuRGVza3RvcFNldHRpbmdzGhkuaW5hYmEudjEuRGVza3RvcFNldHRpbmdzIh+C0+STAhk6ASoaFC92MS9kZXNrdG9wL3NldHRpbmdzEnUKFFJlcXVlc3REZXNrdG9wSGVscGVyEiUuaW5hYmEudjEuUmVxdWVzdERlc2t0b3BIZWxwZXJSZXF1ZXN0GhcuaW5hYmEudjEuRGVza3RvcEhlbHBlciIdgtPkkwIXOgEqIhIvdjEvZGVza3RvcC9oZWxwZXJCjQEKDGNvbS5pbmFiYS52MUIMRGVza3RvcFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
 
 /**
+ * thread_id, here and in the other requests that act on the desktop, says which thread's desktop the caller
+ * means: with a headless desktop shared per project or per thread, each has its own. Empty is the host's desktop,
+ * which is every thread's when it is shared host-wide or is the machine's own screen.
+ *
  * @generated from message inaba.v1.WatchDesktopStateRequest
  */
 export type WatchDesktopStateRequest = Message<"inaba.v1.WatchDesktopStateRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
 };
 
 /**
@@ -35,6 +43,10 @@ export const WatchDesktopStateRequestSchema: GenMessage<WatchDesktopStateRequest
  * @generated from message inaba.v1.GetDesktopStateRequest
  */
 export type GetDesktopStateRequest = Message<"inaba.v1.GetDesktopStateRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
 };
 
 /**
@@ -133,7 +145,10 @@ export type DesktopPointer = Message<"inaba.v1.DesktopPointer"> & {
   y: number;
 
   /**
-   * move, click, drag, scroll, key or type.
+   * What it did, as its tool names it: screenshot, zoom, left_click, right_click, middle_click,
+   * double_click, triple_click, left_click_drag, mouse_move, left_mouse_down, left_mouse_up,
+   * cursor_position, scroll, type, key, hold_key or wait. Those that do not move the pointer
+   * leave x and y where it was.
    *
    * @generated from field: string action = 4;
    */
@@ -145,6 +160,42 @@ export type DesktopPointer = Message<"inaba.v1.DesktopPointer"> & {
    * @generated from field: uint64 seq = 5;
    */
   seq: bigint;
+
+  /**
+   * A few words on the act, for watchers: the keys for key (ctrl+s); the keys and seconds for
+   * hold_key (ctrl+s 2); the direction and wheel clicks for scroll (down 3); the seconds for wait
+   * (1.5); for type only how many characters, never the text, which may be a password (12).
+   * Empty for the rest.
+   *
+   * @generated from field: string detail = 6;
+   */
+  detail: string;
+
+  /**
+   * The region a zoom looked at, in the display's pixels; unset for the rest.
+   *
+   * @generated from field: inaba.v1.DesktopRect region = 7;
+   */
+  region?: DesktopRect;
+
+  /**
+   * Where a left_click_drag started, in the display's pixels; it ended at x and y.
+   *
+   * @generated from field: double from_x = 8;
+   */
+  fromX: number;
+
+  /**
+   * @generated from field: double from_y = 9;
+   */
+  fromY: number;
+
+  /**
+   * Whether the agent holds the left button or keys down now, until it lets go.
+   *
+   * @generated from field: bool held = 10;
+   */
+  held: boolean;
 };
 
 /**
@@ -153,6 +204,40 @@ export type DesktopPointer = Message<"inaba.v1.DesktopPointer"> & {
  */
 export const DesktopPointerSchema: GenMessage<DesktopPointer> = /*@__PURE__*/
   messageDesc(file_inaba_v1_desktop, 3);
+
+/**
+ * A rectangle in a display's pixels.
+ *
+ * @generated from message inaba.v1.DesktopRect
+ */
+export type DesktopRect = Message<"inaba.v1.DesktopRect"> & {
+  /**
+   * @generated from field: double x = 1;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 2;
+   */
+  y: number;
+
+  /**
+   * @generated from field: double width = 3;
+   */
+  width: number;
+
+  /**
+   * @generated from field: double height = 4;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopRect.
+ * Use `create(DesktopRectSchema)` to create a new message.
+ */
+export const DesktopRectSchema: GenMessage<DesktopRect> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 4);
 
 /**
  * @generated from message inaba.v1.DesktopCaptureStats
@@ -212,7 +297,7 @@ export type DesktopCaptureStats = Message<"inaba.v1.DesktopCaptureStats"> & {
  * Use `create(DesktopCaptureStatsSchema)` to create a new message.
  */
 export const DesktopCaptureStatsSchema: GenMessage<DesktopCaptureStats> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 4);
+  messageDesc(file_inaba_v1_desktop, 5);
 
 /**
  * @generated from message inaba.v1.SendDesktopInputRequest
@@ -222,6 +307,13 @@ export type SendDesktopInputRequest = Message<"inaba.v1.SendDesktopInputRequest"
    * @generated from field: inaba.v1.DesktopInput input = 1;
    */
   input?: DesktopInput;
+
+  /**
+   * Whose desktop, as in WatchDesktopStateRequest.
+   *
+   * @generated from field: string thread_id = 2;
+   */
+  threadId: string;
 };
 
 /**
@@ -229,7 +321,7 @@ export type SendDesktopInputRequest = Message<"inaba.v1.SendDesktopInputRequest"
  * Use `create(SendDesktopInputRequestSchema)` to create a new message.
  */
 export const SendDesktopInputRequestSchema: GenMessage<SendDesktopInputRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 5);
+  messageDesc(file_inaba_v1_desktop, 6);
 
 /**
  * @generated from message inaba.v1.SendDesktopInputResponse
@@ -242,7 +334,7 @@ export type SendDesktopInputResponse = Message<"inaba.v1.SendDesktopInputRespons
  * Use `create(SendDesktopInputResponseSchema)` to create a new message.
  */
 export const SendDesktopInputResponseSchema: GenMessage<SendDesktopInputResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 6);
+  messageDesc(file_inaba_v1_desktop, 7);
 
 /**
  * @generated from message inaba.v1.SetDesktopControlRequest
@@ -254,6 +346,13 @@ export type SetDesktopControlRequest = Message<"inaba.v1.SetDesktopControlReques
    * @generated from field: inaba.v1.DesktopControl control = 1;
    */
   control: DesktopControl;
+
+  /**
+   * Whose desktop, as in WatchDesktopStateRequest.
+   *
+   * @generated from field: string thread_id = 2;
+   */
+  threadId: string;
 };
 
 /**
@@ -261,7 +360,7 @@ export type SetDesktopControlRequest = Message<"inaba.v1.SetDesktopControlReques
  * Use `create(SetDesktopControlRequestSchema)` to create a new message.
  */
 export const SetDesktopControlRequestSchema: GenMessage<SetDesktopControlRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 7);
+  messageDesc(file_inaba_v1_desktop, 8);
 
 /**
  * @generated from message inaba.v1.GetDesktopSettingsRequest
@@ -274,7 +373,7 @@ export type GetDesktopSettingsRequest = Message<"inaba.v1.GetDesktopSettingsRequ
  * Use `create(GetDesktopSettingsRequestSchema)` to create a new message.
  */
 export const GetDesktopSettingsRequestSchema: GenMessage<GetDesktopSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 8);
+  messageDesc(file_inaba_v1_desktop, 9);
 
 /**
  * @generated from message inaba.v1.DesktopSettings
@@ -319,6 +418,46 @@ export type DesktopSettings = Message<"inaba.v1.DesktopSettings"> & {
    * @generated from field: string headless_session = 5;
    */
   headlessSession: string;
+
+  /**
+   * Who shares the headless desktop. Per project or per thread, each starts when first used (watched, or an agent
+   * session or shell of a thread starting, which is given its DISPLAY), and ends once unused for a while; the
+   * host's own DISPLAY is left as it was.
+   *
+   * @generated from field: inaba.v1.DesktopSharing headless_sharing = 6;
+   */
+  headlessSharing: DesktopSharing;
+
+  /**
+   * Windows only: whether inaba-desktop-helper is installed for the host's user, which is whether it is in use (see
+   * helper). Derived by the host, never saved, and not to be set by clients, which ask with RequestDesktopHelper. For
+   * clients from before that: true sent while it is not installed asks the person at the machine to install it, as
+   * turning it on did; false is ignored, since a client that does not know this field sends false with every save,
+   * and removing a service run as SYSTEM must be asked for on purpose.
+   *
+   * @generated from field: bool desktop_helper = 7;
+   */
+  desktopHelper: boolean;
+
+  /**
+   * Linux, GNOME only: the desktop is shared through GNOME's own remote desktop API
+   * (org.gnome.Mutter.RemoteDesktop and ScreenCast) instead of its screen-sharing portal, so
+   * GNOME never asks the person at the machine. Any program of the user's may call that API; this
+   * lets inaba do so. It also gives a GNOME session with no monitor (one started headless) a
+   * virtual monitor of headless_size. Off, GNOME asks at the machine once, when a person first
+   * opens the desktop in inaba.
+   *
+   * @generated from field: bool gnome_direct = 8;
+   */
+  gnomeDirect: boolean;
+
+  /**
+   * Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
+   * never saved, and ignored when sent.
+   *
+   * @generated from field: inaba.v1.DesktopHelper helper = 9;
+   */
+  helper?: DesktopHelper;
 };
 
 /**
@@ -326,7 +465,67 @@ export type DesktopSettings = Message<"inaba.v1.DesktopSettings"> & {
  * Use `create(DesktopSettingsSchema)` to create a new message.
  */
 export const DesktopSettingsSchema: GenMessage<DesktopSettings> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 9);
+  messageDesc(file_inaba_v1_desktop, 10);
+
+/**
+ * Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock
+ * screen, UAC's prompt, Ctrl+Alt+Del's screen and windows run as administrator are seen and driven too, and
+ * Ctrl+Alt+Del is sent. Installed, it is in use; there is no other switch. Whoever drives the desktop can then answer
+ * UAC's prompts, which makes them administrator when the person signed in is one.
+ *
+ * @generated from message inaba.v1.DesktopHelper
+ */
+export type DesktopHelper = Message<"inaba.v1.DesktopHelper"> & {
+  /**
+   * @generated from field: inaba.v1.DesktopHelperState state = 1;
+   */
+  state: DesktopHelperState;
+
+  /**
+   * The installed helper's version, when it is installed for the host's user and says.
+   *
+   * @generated from field: string version = 2;
+   */
+  version: string;
+
+  /**
+   * The newer version beside inaba that an update installs (as after inaba updated itself); empty when there is none.
+   *
+   * @generated from field: string update = 3;
+   */
+  update: string;
+
+  /**
+   * The question open at the machine now, asked with RequestDesktopHelper; unspecified when none is.
+   *
+   * @generated from field: inaba.v1.DesktopHelperAction asking = 4;
+   */
+  asking: DesktopHelperAction;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopHelper.
+ * Use `create(DesktopHelperSchema)` to create a new message.
+ */
+export const DesktopHelperSchema: GenMessage<DesktopHelper> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 11);
+
+/**
+ * @generated from message inaba.v1.RequestDesktopHelperRequest
+ */
+export type RequestDesktopHelperRequest = Message<"inaba.v1.RequestDesktopHelperRequest"> & {
+  /**
+   * @generated from field: inaba.v1.DesktopHelperAction action = 1;
+   */
+  action: DesktopHelperAction;
+};
+
+/**
+ * Describes the message inaba.v1.RequestDesktopHelperRequest.
+ * Use `create(RequestDesktopHelperRequestSchema)` to create a new message.
+ */
+export const RequestDesktopHelperRequestSchema: GenMessage<RequestDesktopHelperRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 12);
 
 /**
  * One display of the desktop.
@@ -388,7 +587,7 @@ export type DesktopDisplay = Message<"inaba.v1.DesktopDisplay"> & {
  * Use `create(DesktopDisplaySchema)` to create a new message.
  */
 export const DesktopDisplaySchema: GenMessage<DesktopDisplay> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 10);
+  messageDesc(file_inaba_v1_desktop, 13);
 
 /**
  * @generated from message inaba.v1.DesktopDisplays
@@ -405,7 +604,7 @@ export type DesktopDisplays = Message<"inaba.v1.DesktopDisplays"> & {
  * Use `create(DesktopDisplaysSchema)` to create a new message.
  */
 export const DesktopDisplaysSchema: GenMessage<DesktopDisplays> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 11);
+  messageDesc(file_inaba_v1_desktop, 14);
 
 /**
  * What the provider may do. On macOS these are Screen Recording and Accessibility in Privacy
@@ -441,7 +640,7 @@ export type DesktopPermissions = Message<"inaba.v1.DesktopPermissions"> & {
  * Use `create(DesktopPermissionsSchema)` to create a new message.
  */
 export const DesktopPermissionsSchema: GenMessage<DesktopPermissions> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 12);
+  messageDesc(file_inaba_v1_desktop, 15);
 
 /**
  * One picture of a display. A provider in the host's own process hands frames over without
@@ -489,6 +688,14 @@ export type DesktopFrame = Message<"inaba.v1.DesktopFrame"> & {
    * @generated from field: uint64 timestamp_ns = 7;
    */
   timestampNs: bigint;
+
+  /**
+   * The pointer, for a capture that asked for it apart (DesktopCaptureStart.cursor_apart): with each frame from a
+   * provider, and to a viewer whenever it changes. A frame may carry only this, without data, when only the pointer moved.
+   *
+   * @generated from field: inaba.v1.DesktopCursor cursor = 8;
+   */
+  cursor?: DesktopCursor;
 };
 
 /**
@@ -496,7 +703,77 @@ export type DesktopFrame = Message<"inaba.v1.DesktopFrame"> & {
  * Use `create(DesktopFrameSchema)` to create a new message.
  */
 export const DesktopFrameSchema: GenMessage<DesktopFrame> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 13);
+  messageDesc(file_inaba_v1_desktop, 16);
+
+/**
+ * The pointer, sent apart from the picture so a viewer draws it in its own shape, as VNC's cursor pseudo-encoding and
+ * RDP's pointer updates do.
+ *
+ * @generated from message inaba.v1.DesktopCursor
+ */
+export type DesktopCursor = Message<"inaba.v1.DesktopCursor"> & {
+  /**
+   * Counts up each time the pointer's image changes. The image comes only with a serial not sent before: a provider
+   * sends it once a capture, the host once to each viewer.
+   *
+   * @generated from field: uint64 serial = 1;
+   */
+  serial: bigint;
+
+  /**
+   * The image, PNG with straight alpha, in the display's pixels: drawn at the picture's scale, it is the size it is on
+   * the screen. Empty when this serial's was sent already.
+   *
+   * @generated from field: bytes image = 2;
+   */
+  image: Uint8Array;
+
+  /**
+   * The point of the image that points, in its pixels from its top left.
+   *
+   * @generated from field: uint32 hot_x = 3;
+   */
+  hotX: number;
+
+  /**
+   * @generated from field: uint32 hot_y = 4;
+   */
+  hotY: number;
+
+  /**
+   * The CSS cursor keyword it is (default, text, pointer, wait, progress, crosshair, move, not-allowed, ew-resize, ...)
+   * when the system says it is one of its own; empty for one of an app's, which only the image shows.
+   *
+   * @generated from field: string css = 5;
+   */
+  css: string;
+
+  /**
+   * Where it points, in the display's pixels from its top left.
+   *
+   * @generated from field: double x = 6;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 7;
+   */
+  y: number;
+
+  /**
+   * Whether it is shown on this display: not while it is on another, or hidden.
+   *
+   * @generated from field: bool visible = 8;
+   */
+  visible: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.DesktopCursor.
+ * Use `create(DesktopCursorSchema)` to create a new message.
+ */
+export const DesktopCursorSchema: GenMessage<DesktopCursor> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_desktop, 17);
 
 /**
  * Asks for frames of a display until DesktopCaptureStop.
@@ -529,6 +806,23 @@ export type DesktopCaptureStart = Message<"inaba.v1.DesktopCaptureStart"> & {
    * @generated from field: bool show_cursor = 4;
    */
   showCursor: boolean;
+
+  /**
+   * For WatchDisplay: whose desktop, as in WatchDesktopStateRequest. A provider ignores it.
+   *
+   * @generated from field: string thread_id = 5;
+   */
+  threadId: string;
+
+  /**
+   * The pointer is sent apart, as DesktopFrame.cursor, and not drawn into the picture, so a viewer shows it in its own
+   * shape. One who does not ask (a viewer or provider from before it) gets it drawn in as show_cursor says. As with the
+   * size, a display's viewers share the first one's capture: one who did not ask, watching a capture that sends it
+   * apart, gets it drawn in by the host.
+   *
+   * @generated from field: bool cursor_apart = 6;
+   */
+  cursorApart: boolean;
 };
 
 /**
@@ -536,7 +830,7 @@ export type DesktopCaptureStart = Message<"inaba.v1.DesktopCaptureStart"> & {
  * Use `create(DesktopCaptureStartSchema)` to create a new message.
  */
 export const DesktopCaptureStartSchema: GenMessage<DesktopCaptureStart> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 14);
+  messageDesc(file_inaba_v1_desktop, 18);
 
 /**
  * @generated from message inaba.v1.DesktopCaptureStop
@@ -553,7 +847,7 @@ export type DesktopCaptureStop = Message<"inaba.v1.DesktopCaptureStop"> & {
  * Use `create(DesktopCaptureStopSchema)` to create a new message.
  */
 export const DesktopCaptureStopSchema: GenMessage<DesktopCaptureStop> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 15);
+  messageDesc(file_inaba_v1_desktop, 19);
 
 /**
  * @generated from message inaba.v1.DesktopScreenshot
@@ -577,7 +871,7 @@ export type DesktopScreenshot = Message<"inaba.v1.DesktopScreenshot"> & {
  * Use `create(DesktopScreenshotSchema)` to create a new message.
  */
 export const DesktopScreenshotSchema: GenMessage<DesktopScreenshot> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 16);
+  messageDesc(file_inaba_v1_desktop, 20);
 
 /**
  * One act of input on a display. Positions are in the display's pixels from its top left.
@@ -637,7 +931,7 @@ export type DesktopInput = Message<"inaba.v1.DesktopInput"> & {
  * Use `create(DesktopInputSchema)` to create a new message.
  */
 export const DesktopInputSchema: GenMessage<DesktopInput> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 17);
+  messageDesc(file_inaba_v1_desktop, 21);
 
 /**
  * @generated from message inaba.v1.DesktopMove
@@ -659,7 +953,7 @@ export type DesktopMove = Message<"inaba.v1.DesktopMove"> & {
  * Use `create(DesktopMoveSchema)` to create a new message.
  */
 export const DesktopMoveSchema: GenMessage<DesktopMove> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 18);
+  messageDesc(file_inaba_v1_desktop, 22);
 
 /**
  * Presses and releases a button at a place.
@@ -697,6 +991,14 @@ export type DesktopClick = Message<"inaba.v1.DesktopClick"> & {
    * @generated from field: repeated string modifiers = 5;
    */
   modifiers: string[];
+
+  /**
+   * Down or up alone, for a drag in steps, presses or releases the button where the pointer
+   * is: x, y, count and modifiers are not used. An older host that does not know it clicks.
+   *
+   * @generated from field: inaba.v1.DesktopKey.Action action = 6;
+   */
+  action: DesktopKey_Action;
 };
 
 /**
@@ -704,7 +1006,7 @@ export type DesktopClick = Message<"inaba.v1.DesktopClick"> & {
  * Use `create(DesktopClickSchema)` to create a new message.
  */
 export const DesktopClickSchema: GenMessage<DesktopClick> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 19);
+  messageDesc(file_inaba_v1_desktop, 23);
 
 /**
  * Presses a button at one place and releases it at another.
@@ -743,11 +1045,12 @@ export type DesktopDrag = Message<"inaba.v1.DesktopDrag"> & {
  * Use `create(DesktopDragSchema)` to create a new message.
  */
 export const DesktopDragSchema: GenMessage<DesktopDrag> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 20);
+  messageDesc(file_inaba_v1_desktop, 24);
 
 /**
  * One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
- * Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+ * Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12, or a
+ * modifier itself (Shift, Control, Alt, Meta), to hold it down across other input.
  *
  * @generated from message inaba.v1.DesktopKey
  */
@@ -775,7 +1078,7 @@ export type DesktopKey = Message<"inaba.v1.DesktopKey"> & {
  * Use `create(DesktopKeySchema)` to create a new message.
  */
 export const DesktopKeySchema: GenMessage<DesktopKey> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 21);
+  messageDesc(file_inaba_v1_desktop, 25);
 
 /**
  * @generated from enum inaba.v1.DesktopKey.Action
@@ -803,7 +1106,7 @@ export enum DesktopKey_Action {
  * Describes the enum inaba.v1.DesktopKey.Action.
  */
 export const DesktopKey_ActionSchema: GenEnum<DesktopKey_Action> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 21, 0);
+  enumDesc(file_inaba_v1_desktop, 25, 0);
 
 /**
  * Types text as it is, whatever the keyboard layout.
@@ -822,7 +1125,7 @@ export type DesktopType = Message<"inaba.v1.DesktopType"> & {
  * Use `create(DesktopTypeSchema)` to create a new message.
  */
 export const DesktopTypeSchema: GenMessage<DesktopType> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 22);
+  messageDesc(file_inaba_v1_desktop, 26);
 
 /**
  * Turns the wheel at a place, in lines: positive dy scrolls down, positive dx right.
@@ -856,7 +1159,7 @@ export type DesktopScroll = Message<"inaba.v1.DesktopScroll"> & {
  * Use `create(DesktopScrollSchema)` to create a new message.
  */
 export const DesktopScrollSchema: GenMessage<DesktopScroll> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_desktop, 23);
+  messageDesc(file_inaba_v1_desktop, 27);
 
 /**
  * Who has the desktop.
@@ -891,6 +1194,121 @@ export const DesktopControlSchema: GenEnum<DesktopControl> = /*@__PURE__*/
   enumDesc(file_inaba_v1_desktop, 0);
 
 /**
+ * Who shares a headless desktop.
+ *
+ * @generated from enum inaba.v1.DesktopSharing
+ */
+export enum DesktopSharing {
+  /**
+   * Host-wide: the host has one, every thread's, and the host's own DISPLAY is set to it.
+   *
+   * @generated from enum value: DESKTOP_SHARING_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The threads of a project share one; a thread outside any project has its own.
+   *
+   * @generated from enum value: DESKTOP_SHARING_PROJECT = 1;
+   */
+  PROJECT = 1,
+
+  /**
+   * Each thread has its own, ended with the thread.
+   *
+   * @generated from enum value: DESKTOP_SHARING_THREAD = 2;
+   */
+  THREAD = 2,
+}
+
+/**
+ * Describes the enum inaba.v1.DesktopSharing.
+ */
+export const DesktopSharingSchema: GenEnum<DesktopSharing> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_desktop, 1);
+
+/**
+ * @generated from enum inaba.v1.DesktopHelperState
+ */
+export enum DesktopHelperState {
+  /**
+   * Not a Windows host, or its services could not be asked.
+   *
+   * @generated from enum value: DESKTOP_HELPER_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DESKTOP_HELPER_STATE_NOT_INSTALLED = 1;
+   */
+  NOT_INSTALLED = 1,
+
+  /**
+   * Installed for the host's user and not running: the host starts it while the desktop module runs.
+   *
+   * @generated from enum value: DESKTOP_HELPER_STATE_STOPPED = 2;
+   */
+  STOPPED = 2,
+
+  /**
+   * @generated from enum value: DESKTOP_HELPER_STATE_RUNNING = 3;
+   */
+  RUNNING = 3,
+
+  /**
+   * Installed for another user of the machine, whom alone it serves; nothing is offered for it.
+   *
+   * @generated from enum value: DESKTOP_HELPER_STATE_OTHER_USER = 4;
+   */
+  OTHER_USER = 4,
+}
+
+/**
+ * Describes the enum inaba.v1.DesktopHelperState.
+ */
+export const DesktopHelperStateSchema: GenEnum<DesktopHelperState> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_desktop, 2);
+
+/**
+ * What the person at the machine is asked to allow.
+ *
+ * @generated from enum inaba.v1.DesktopHelperAction
+ */
+export enum DesktopHelperAction {
+  /**
+   * @generated from enum value: DESKTOP_HELPER_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Install it, when it is not installed.
+   *
+   * @generated from enum value: DESKTOP_HELPER_ACTION_INSTALL = 1;
+   */
+  INSTALL = 1,
+
+  /**
+   * Update it to DesktopHelper.update.
+   *
+   * @generated from enum value: DESKTOP_HELPER_ACTION_UPDATE = 2;
+   */
+  UPDATE = 2,
+
+  /**
+   * Remove it, when it is installed for the host's user.
+   *
+   * @generated from enum value: DESKTOP_HELPER_ACTION_REMOVE = 3;
+   */
+  REMOVE = 3,
+}
+
+/**
+ * Describes the enum inaba.v1.DesktopHelperAction.
+ */
+export const DesktopHelperActionSchema: GenEnum<DesktopHelperAction> = /*@__PURE__*/
+  enumDesc(file_inaba_v1_desktop, 3);
+
+/**
  * Whether the provider may do something the system asks its user about.
  *
  * @generated from enum inaba.v1.DesktopPermission
@@ -918,7 +1336,7 @@ export enum DesktopPermission {
  * Describes the enum inaba.v1.DesktopPermission.
  */
 export const DesktopPermissionSchema: GenEnum<DesktopPermission> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 1);
+  enumDesc(file_inaba_v1_desktop, 4);
 
 /**
  * How a frame's bytes are laid out.
@@ -957,7 +1375,7 @@ export enum DesktopPixelFormat {
  * Describes the enum inaba.v1.DesktopPixelFormat.
  */
 export const DesktopPixelFormatSchema: GenEnum<DesktopPixelFormat> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 2);
+  enumDesc(file_inaba_v1_desktop, 5);
 
 /**
  * @generated from enum inaba.v1.DesktopButton
@@ -988,7 +1406,7 @@ export enum DesktopButton {
  * Describes the enum inaba.v1.DesktopButton.
  */
 export const DesktopButtonSchema: GenEnum<DesktopButton> = /*@__PURE__*/
-  enumDesc(file_inaba_v1_desktop, 3);
+  enumDesc(file_inaba_v1_desktop, 6);
 
 /**
  * The desktop module of a host: the machine's own screen, for people to watch and use from
@@ -1063,6 +1481,19 @@ export const DesktopService: GenService<{
     methodKind: "unary";
     input: typeof DesktopSettingsSchema;
     output: typeof DesktopSettingsSchema;
+  },
+  /**
+   * Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+   * notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+   * administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+   * FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+   *
+   * @generated from rpc inaba.v1.DesktopService.RequestDesktopHelper
+   */
+  requestDesktopHelper: {
+    methodKind: "unary";
+    input: typeof RequestDesktopHelperRequestSchema;
+    output: typeof DesktopHelperSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_desktop, 0);

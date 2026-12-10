@@ -3,10 +3,10 @@ package desktop
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -46,13 +46,32 @@ func (f *fake) Screenshot(_ context.Context, req *inabav1.DesktopScreenshot) (*d
 	return frame(1568, 882), nil
 }
 
+// whitePNG is a pointer's image: a white square, big enough to be seen on the fake's small frames.
+var whitePNG = func() []byte {
+	var out bytes.Buffer
+	img := image.NewNRGBA(image.Rect(0, 0, 240, 240))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	_ = png.Encode(&out, img)
+	return out.Bytes()
+}()
+
+// Capture sends the pointer apart when asked, moving a pixel a frame, its image with the first only.
 func (f *fake) Capture(ctx context.Context, req *inabav1.DesktopCaptureStart, sink func(*desk.Frame)) error {
-	for {
+	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-time.After(5 * time.Millisecond):
-			sink(frame(64, 36))
+			fr := frame(64, 36)
+			if req.CursorApart {
+				fr.Cursor = &inabav1.DesktopCursor{Serial: 1, Css: "text", X: float64(n % 1920), Y: 600, Visible: true}
+				if n == 0 {
+					fr.Cursor.Image = whitePNG
+				}
+			}
+			sink(fr)
 		}
 	}
 }
@@ -71,7 +90,7 @@ func newTest(t *testing.T, access bool) (*service, *fake) {
 	t.Cleanup(func() { desk.Register(nil) })
 	life, end := context.WithCancel(context.Background())
 	t.Cleanup(end)
-	s := &service{life: life, end: end, settings: &inabav1.DesktopSettings{AgentAccess: access}, state: &inabav1.DesktopState{}, changed: make(chan struct{}), casts: map[uint32]*cast{}}
+	s := &service{life: life, end: end, settings: &inabav1.DesktopSettings{AgentAccess: access}, host: newScreen(life, end, nil)}
 	if err := s.startAgent(); err != nil {
 		t.Fatal(err)
 	}
@@ -121,73 +140,6 @@ func TestAgentsGetNoDesktopUntilAllowed(t *testing.T) {
 	}
 }
 
-// An agent's positions are in its screenshot's pixels, and land in the display's.
-func TestAgentInputIsScaledFromItsScreenshot(t *testing.T) {
-	s, f := newTest(t, true)
-	cs := dial(t, s, "t1")
-	if res := call(t, cs, "desktop_screenshot", nil); res.IsError || res.Content[1].(*mcp.ImageContent).MIMEType != "image/jpeg" {
-		t.Fatalf("screenshot: %+v", res.Content)
-	}
-	if res := call(t, cs, "desktop_input", map[string]any{"action": "click", "x": 784, "y": 441}); res.IsError {
-		t.Fatalf("click: %+v", res.Content)
-	}
-	click := f.inputs[0].GetClick()
-	if f.inputs[0].DisplayId != 7 || click.X != 1920 || click.Y != 1080 || click.Count != 1 || click.Button != inabav1.DesktopButton_DESKTOP_BUTTON_LEFT {
-		t.Fatalf("click sent: %v", f.inputs[0])
-	}
-	st, _ := s.snapshot()
-	if st.Control != inabav1.DesktopControl_DESKTOP_CONTROL_AGENT || st.AgentThreadId != "t1" || st.AgentPointer.GetX() != 1920 || st.AgentPointer.GetSeq() != 1 {
-		t.Fatalf("state: %v", st)
-	}
-	if res := call(t, cs, "desktop_input", map[string]any{"action": "fly"}); !res.IsError {
-		t.Fatal("an unknown action went through")
-	}
-	// The turn's end gives the desktop back.
-	s.agentDone("t1")
-	if st, _ := s.snapshot(); st.Control != inabav1.DesktopControl_DESKTOP_CONTROL_UNSPECIFIED {
-		t.Fatalf("after the turn: %v", st.Control)
-	}
-}
-
-// While a person has the desktop the agent waits, answers before its client gives up, and
-// acts once it is given back; the person is refused while the agent has it.
-func TestPeopleAndAgentsTakeTurns(t *testing.T) {
-	s, f := newTest(t, true)
-	callBudget = 100 * time.Millisecond
-	t.Cleanup(func() { callBudget = 45 * time.Second })
-	cs := dial(t, s, "t1")
-	if _, err := s.SetDesktopControl(rpc.Trusted(context.Background()), &inabav1.SetDesktopControlRequest{Control: inabav1.DesktopControl_DESKTOP_CONTROL_USER}); err != nil {
-		t.Fatal(err)
-	}
-	res := call(t, cs, "desktop_input", map[string]any{"action": "type", "text": "hi"})
-	var out inputOut
-	_ = json.Unmarshal([]byte(res.Content[0].(*mcp.TextContent).Text), &out)
-	if res.IsError || !out.Waiting || len(f.inputs) != 0 {
-		t.Fatalf("while a person has it: %+v %v", res.Content, f.inputs)
-	}
-	if _, err := s.SetDesktopControl(rpc.Trusted(context.Background()), &inabav1.SetDesktopControlRequest{}); err != nil {
-		t.Fatal(err)
-	}
-	if res := call(t, cs, "desktop_input", map[string]any{"action": "type", "text": "hi"}); res.IsError || len(f.inputs) != 1 {
-		t.Fatalf("once given back: %+v", res.Content)
-	}
-	in := &inabav1.SendDesktopInputRequest{Input: &inabav1.DesktopInput{Event: &inabav1.DesktopInput_Move{Move: &inabav1.DesktopMove{X: 1}}}}
-	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatal("a person acted while the agent had the desktop")
-	}
-	// Given back, it is no one's: a person's input waits for them to take it again.
-	s.agentDone("t1")
-	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatal("a person acted on a desktop given back")
-	}
-	if _, err := s.SetDesktopControl(rpc.Trusted(context.Background()), &inabav1.SetDesktopControlRequest{Control: inabav1.DesktopControl_DESKTOP_CONTROL_USER}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SendDesktopInput(rpc.Trusted(context.Background()), in); err != nil {
-		t.Fatalf("a person who took it: %v", err)
-	}
-}
-
 // Viewers of a display share one capture, which ends with the last.
 func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 	s, _ := newTest(t, true)
@@ -222,7 +174,7 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 		t.Helper()
 		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 			s.mu.Lock()
-			casts := len(s.casts)
+			casts := len(s.host.casts)
 			s.mu.Unlock()
 			if casts == 0 {
 				return
@@ -258,9 +210,9 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 	defer stopA()
 	defer stopB()
 	s.mu.Lock()
-	casts := len(s.casts)
+	casts := len(s.host.casts)
 	s.mu.Unlock()
-	st, _ := s.snapshot()
+	st, _ := s.snapshot(s.host)
 	if casts != 1 || len(st.Captures) != 1 || st.Captures[0].Viewers != 2 || st.Captures[0].FramesOut == 0 {
 		t.Fatalf("casts %d, stats %v", casts, st.Captures)
 	}
@@ -269,10 +221,66 @@ func TestTheStreamIsSharedAndEndsWithItsLastViewer(t *testing.T) {
 	ended()
 }
 
+// The pointer's image is kept from the frame that brought it, a viewer is sent it once a serial, and a frame that
+// changes nothing of the pointer wakes no one.
+func TestThePointerIsSentApartAndItsImageOnce(t *testing.T) {
+	c := &cast{fresh: make(chan struct{})}
+	c.pointer(&inabav1.DesktopCursor{Serial: 1, Image: []byte("png"), X: 1})
+	c.pointer(&inabav1.DesktopCursor{Serial: 1, X: 1})
+	if c.cursorSeq != 1 {
+		t.Fatalf("the same pointer counted as a change: %d", c.cursorSeq)
+	}
+	c.pointer(&inabav1.DesktopCursor{Serial: 1, X: 2})
+	if c.cursorSeq != 2 || string(c.cursor.Image) != "png" {
+		t.Fatalf("a move: seq %d, %v", c.cursorSeq, c.cursor)
+	}
+	if got := pointerFor(c.cursor, 0); string(got.Image) != "png" {
+		t.Fatalf("a viewer without the image was not sent it: %v", got)
+	}
+	if got := pointerFor(c.cursor, 1); len(got.Image) != 0 || got.X != 2 || len(c.cursor.Image) == 0 {
+		t.Fatalf("a viewer with the image: %v, kept %v", got, c.cursor)
+	}
+
+	s, _ := newTest(t, true)
+	server := connect.NewServer()
+	inabav1connect.RegisterDesktopServiceHandler(server, s)
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	client := inabav1connect.NewDesktopServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL)))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	stream, err := client.WatchDisplay(ctx, &inabav1.DesktopCaptureStart{DisplayId: 7, CursorApart: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var images, moves int
+	for moves < 3 {
+		f, err := stream.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Cursor == nil {
+			continue
+		}
+		if len(f.Cursor.Image) > 0 {
+			images++
+		}
+		if f.Cursor.Css != "text" || images != 1 {
+			t.Fatalf("pointer %v after %d images", f.Cursor, images)
+		}
+		moves++
+	}
+	cancel()
+}
+
 func TestNoDesktopSaysWhy(t *testing.T) {
 	s, _ := newTest(t, true)
 	desk.Register(nil)
-	if st := s.describe(context.Background()); st.Available || st.Detail != desk.ErrNone.Error() {
+	if st := s.describe(context.Background(), s.host); st.Available || st.Detail != desk.ErrNone.Error() {
 		t.Fatalf("state: %v", st)
 	}
 }
@@ -331,5 +339,93 @@ func TestKeepAwakeIsHeldWhileOn(t *testing.T) {
 	keepAwake = func() (func(), error) { return nil, fmt.Errorf("no") }
 	if _, err := s.SaveDesktopSettings(ctx, &inabav1.DesktopSettings{KeepAwake: true}); connect.CodeOf(err) != connect.CodeFailedPrecondition || s.settings.KeepAwake {
 		t.Fatalf("an unheld keep awake: %v, saved %v", err, s.settings.KeepAwake)
+	}
+}
+
+// A pointer drawn in for a viewer from before cursor_apart: scaled to the picture, its hot spot where it points, its
+// see-through pixels leaving the picture be.
+func TestDrawPointer(t *testing.T) {
+	look := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	look.Pix = []byte{255, 255, 255, 255, 0, 0, 0, 0}
+	dst := image.NewRGBA(image.Rect(0, 0, 9, 5))
+	drawPointer(dst, look, &inabav1.DesktopCursor{X: 3, Y: 2, HotX: 1, Visible: true}, 2)
+	// At 2x the image is 4 by 2 from (4, 4): its opaque half at x 4 and 5, its second row off the picture.
+	for x := range 9 {
+		want := byte(0)
+		if x == 4 || x == 5 {
+			want = 255
+		}
+		if got := dst.Pix[dst.PixOffset(x, 4)]; got != want {
+			t.Fatalf("x %d: %d, want %d", x, got, want)
+		}
+	}
+}
+
+// A viewer that did not ask for the pointer apart, joining a capture that sends it apart, gets it drawn into its
+// pictures, and no pointer apart.
+func TestMixedViewersGetPictures(t *testing.T) {
+	s, _ := newTest(t, true)
+	server := connect.NewServer()
+	inabav1connect.RegisterDesktopServiceHandler(server, s)
+	mux := http.NewServeMux()
+	if err := rpc.Mount(mux, server); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	client := inabav1connect.NewDesktopServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL)))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	first, err := client.WatchDisplay(ctx, &inabav1.DesktopCaptureStart{DisplayId: 7, CursorApart: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		f, err := first.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(f.Data) > 0 {
+			break
+		}
+	}
+	old, err := client.WatchDisplay(ctx, &inabav1.DesktopCaptureStart{DisplayId: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for pictures := 0; pictures < 3; {
+		f, err := old.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Cursor != nil {
+			t.Fatalf("a pointer apart for a viewer that did not ask: %v", f.Cursor)
+		}
+		if len(f.Data) == 0 {
+			continue
+		}
+		pictures++
+		img, err := jpeg.Decode(bytes.NewReader(f.Data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lit := false
+		for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y && !lit; y++ {
+			for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+				if r, _, _, _ := img.At(x, y).RGBA(); r > 0xc000 {
+					lit = true
+					break
+				}
+			}
+		}
+		if !lit {
+			t.Fatalf("picture %d has no pointer drawn in", pictures)
+		}
+	}
+	s.mu.Lock()
+	casts := len(s.host.casts)
+	s.mu.Unlock()
+	if casts != 1 {
+		t.Fatalf("%d captures for one display", casts)
 	}
 }

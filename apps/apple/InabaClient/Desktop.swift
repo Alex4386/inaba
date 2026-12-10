@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import InabaBridge
@@ -96,6 +97,8 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
     private var wanted: [CGDirectDisplayID: Inaba_V1_DesktopCaptureStart] = [:]
     /// Made here, on the main thread, as the keyboard layout is read there.
     private let layout = KeyLayout()
+    /// The pointer of displays captured with it apart.
+    private let pointers = PointerFollower()
 
     override init() {
         super.init()
@@ -115,6 +118,7 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
             case Int32(INABA_OP_CAPTURE_START): start(call, try Inaba_V1_DesktopCaptureStart(serializedBytes: request))
             case Int32(INABA_OP_CAPTURE_STOP): stop(try Inaba_V1_DesktopCaptureStop(serializedBytes: request).displayID); reply(call)
             case Int32(INABA_OP_INPUT): try input(try Inaba_V1_DesktopInput(serializedBytes: request)); reply(call)
+            case Int32(INABA_OP_POINTER): reply(call, try pointer(try Inaba_V1_DesktopPointer(serializedBytes: request).displayID))
             default: reply(call, error: "no operation \(op)")
             }
         } catch {
@@ -158,12 +162,14 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
             return reply(call)
         }
         lock.withLock { wanted[id] = req }
+        if req.cursorApart { pointers.follow(id) }
         Task {
             do {
                 try await open(req)
                 reply(call)
             } catch {
                 lock.withLock { wanted[id] = nil }
+                pointers.stop(id)
                 reply(call, error: "\(error.localizedDescription)")
             }
         }
@@ -177,7 +183,8 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         (config.width, config.height) = scaled(d, Int(req.maxDimension))
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, min(Int(req.maxFps == 0 ? 30 : req.maxFps), 120))))
-        config.showsCursor = req.showCursor
+        // Apart, the host is handed the pointer by PointerFollower, and viewers draw it in its own shape.
+        config.showsCursor = req.showCursor && !req.cursorApart
         config.queueDepth = 4
         let stream = SCStream(filter: try await filter(for: id), configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -196,6 +203,7 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         wanted[id] = nil
         let stream = streams.removeValue(forKey: id), synthetic = synthetics.removeValue(forKey: id)
         lock.unlock()
+        pointers.stop(id)
         synthetic?.cancel()
         if let stream { Task { try? await stream.stopCapture() } }
     }
@@ -289,6 +297,21 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         return CGPoint(x: d.pointBounds.origin.x + x / d.scale, y: d.pointBounds.origin.y + y / d.scale)
     }
 
+    /// Where the pointer is, in the display's pixels from its top left: the inverse of point.
+    private func pointer(_ display: CGDirectDisplayID) throws -> Data {
+        guard let d = displays().first(where: { $0.id == display }) ?? displays().first(where: { CGDisplayIsMain($0.id) != 0 }) else { throw DesktopError("no display \(display)") }
+        let at = CGEvent(source: nil)?.location ?? .zero
+        var p = Inaba_V1_DesktopPointer()
+        p.displayID = d.id
+        p.x = (at.x - d.pointBounds.origin.x) * d.scale
+        p.y = (at.y - d.pointBounds.origin.y) * d.scale
+        return try p.serializedData()
+    }
+
+    /// Modifiers pressed as keys and not let go yet, as desktop_hold_key does: apps read a key's
+    /// modifiers from its event's flags, not from the keys down, so each key event carries them.
+    private var heldFlags: CGEventFlags = []
+
     private func input(_ req: Inaba_V1_DesktopInput) throws {
         guard AXIsProcessTrusted() else { throw DesktopError("Inaba is not allowed to control the computer: allow it under \(Access.inputPane)") }
         let display = req.displayID
@@ -297,7 +320,9 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         func mouse(_ type: CGEventType, _ at: CGPoint, _ button: CGMouseButton, clicks: Int64 = 1, flags: CGEventFlags = []) {
             let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: at, mouseButton: button)
             e?.setIntegerValueField(.mouseEventClickState, value: clicks)
-            if !flags.isEmpty { e?.flags = flags }
+            // With the modifiers held as keys too, as a drag or scroll with shift held.
+            let all = flags.union(lock.withLock { heldFlags })
+            if !all.isEmpty { e?.flags = all }
             post(e)
         }
         func button(_ b: Inaba_V1_DesktopButton) -> (CGMouseButton, CGEventType, CGEventType, CGEventType) {
@@ -309,7 +334,14 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         switch req.event {
         case .move(let m):
-            mouse(.mouseMoved, try point(display, m.x, m.y), .left)
+            // A move while the left button is held (pressed alone, below) is a drag, which apps see only as one.
+            let held = CGEventSource.buttonState(.combinedSessionState, button: .left)
+            mouse(held ? .leftMouseDragged : .mouseMoved, try point(display, m.x, m.y), .left)
+        case .click(let c) where c.action != .press:
+            // Down or up alone, where the pointer is.
+            let at = CGEvent(source: nil)?.location ?? .zero
+            let (b, down, up, _) = button(c.button)
+            mouse(c.action == .down ? down : up, at, b)
         case .click(let c):
             let at = try point(display, c.x, c.y)
             let (b, down, up, _) = button(c.button)
@@ -336,7 +368,10 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
             type(t.text, src)
         case .scroll(let s):
             mouse(.mouseMoved, try point(display, s.x, s.y), .left)
-            post(CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2, wheel1: Int32(-s.dy), wheel2: Int32(-s.dx), wheel3: 0))
+            let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 2, wheel1: Int32(-s.dy), wheel2: Int32(-s.dx), wheel3: 0)
+            let held = lock.withLock { heldFlags }
+            if !held.isEmpty { e?.flags = held }
+            post(e)
         case nil:
             throw DesktopError("no input given")
         }
@@ -360,8 +395,10 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         "Enter": 0x24, "Return": 0x24, "Tab": 0x30, "Space": 0x31, "Backspace": 0x33, "Escape": 0x35, "Delete": 0x75,
         "ArrowLeft": 0x7B, "ArrowRight": 0x7C, "ArrowDown": 0x7D, "ArrowUp": 0x7E, "Home": 0x73, "End": 0x77, "PageUp": 0x74, "PageDown": 0x79,
         "F1": 0x7A, "F2": 0x78, "F3": 0x63, "F4": 0x76, "F5": 0x60, "F6": 0x61, "F7": 0x62, "F8": 0x64, "F9": 0x65, "F10": 0x6D, "F11": 0x67, "F12": 0x6F,
+        "Shift": 0x38, "Control": 0x3B, "Alt": 0x3A, "Meta": 0x37,
     ]
-    private func key(_ name: String, _ flags: CGEventFlags, action: Inaba_V1_DesktopKey.Action, _ src: CGEventSource?) throws {
+    private func key(_ name: String, _ given: CGEventFlags, action: Inaba_V1_DesktopKey.Action, _ src: CGEventSource?) throws {
+        let flags = given.union(lock.withLock { heldFlags })
         let code: CGKeyCode
         if let c = Self.named[name] { code = c }
         else if name.count == 1, let c = layout.code(Character(name.lowercased()), flags) { code = c }
@@ -369,7 +406,10 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
         else { throw DesktopError("no key \(name)") }
         for down in action == .down ? [true] : action == .up ? [false] : [true, false] {
             let e = CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: down)
-            e?.flags = flags
+            // A modifier pressed as a key carries its own flag while it is down, and on the keys after it.
+            let own = modifiers([name])
+            if !own.isEmpty { lock.withLock { if down { heldFlags.formUnion(own) } else { heldFlags.subtract(own) } } }
+            e?.flags = given.union(lock.withLock { heldFlags })
             e?.post(tap: .cghidEventTap)
         }
     }
@@ -389,6 +429,149 @@ final class Desktop: NSObject, SCStreamOutput, SCStreamDelegate {
             usleep(4_000)
         }
     }
+}
+
+/// The pointer of the displays captured with it apart (cursor_apart), handed to the host with inaba_desktop_cursor as it
+/// changes: ScreenCaptureKit sends a frame only when the picture changes, and with the pointer left out of the picture,
+/// its moves alone would show nothing. Its image is NSCursor.currentSystem's, drawn at the display's scale, and its CSS
+/// keyword the one of the standard cursor it looks like. Read on the main thread, as AppKit's cursors are.
+final class PointerFollower {
+    private struct Followed {
+        let timer: DispatchSourceTimer
+        /// The display, looked up again each second, as its mode may change; ticks counts to that.
+        var display: Display?
+        var ticks = 0
+        /// A hash of the image's pixels and hot spot, to tell when it changes; its serial, PNG and hot spot; the serial
+        /// whose image was sent.
+        var look: Int?
+        var serial: UInt64 = 0, sentSerial: UInt64 = 0
+        var png = Data(), hotX: UInt32 = 0, hotY: UInt32 = 0, css = ""
+        /// What was sent last, without its image, so an unchanged pointer is not sent again.
+        var last: Inaba_V1_DesktopCursor?
+    }
+    private var followed: [CGDirectDisplayID: Followed] = [:]
+    private var serials: UInt64 = 0
+
+    func follow(_ id: CGDirectDisplayID) {
+        DispatchQueue.main.async { [self] in
+            guard followed[id] == nil else { return }
+            let timer = DispatchSource.makeTimerSource(queue: .main)
+            timer.schedule(deadline: .now(), repeating: .milliseconds(33), leeway: .milliseconds(5))
+            timer.setEventHandler { [weak self] in self?.tick(id) }
+            followed[id] = Followed(timer: timer)
+            timer.resume()
+        }
+    }
+
+    func stop(_ id: CGDirectDisplayID) {
+        DispatchQueue.main.async { [self] in followed.removeValue(forKey: id)?.timer.cancel() }
+    }
+
+    private func tick(_ id: CGDirectDisplayID) {
+        guard var f = followed[id] else { return }
+        defer { followed[id] = f }
+        if f.display == nil || f.ticks % 30 == 0 { f.display = displays().first(where: { $0.id == id }) }
+        f.ticks &+= 1
+        guard let d = f.display else { return }
+        let cursor = NSCursor.currentSystem ?? NSCursor.arrow
+        // Hashing the pixels is cheap each tick; the PNG and the keyword are made only when they change.
+        let look = Self.look(cursor)
+        if look != f.look, let drawn = Self.png(cursor, scale: d.scale) {
+            serials += 1
+            (f.look, f.serial, f.png, f.hotX, f.hotY, f.css) = (look, serials, drawn.png, drawn.hotX, drawn.hotY, Self.keyword(cursor))
+        }
+        let at = CGEvent(source: nil)?.location ?? .zero
+        var m = Inaba_V1_DesktopCursor()
+        (m.serial, m.hotX, m.hotY, m.css) = (f.serial, f.hotX, f.hotY, f.css)
+        m.x = (at.x - d.pointBounds.origin.x) * d.scale
+        m.y = (at.y - d.pointBounds.origin.y) * d.scale
+        m.visible = d.pointBounds.contains(at)
+        guard f.serial > 0, m != f.last else { return }
+        f.last = m
+        if f.sentSerial != f.serial { m.image = f.png }
+        if let data = try? m.serializedData() {
+            data.withUnsafeBytes { raw in inaba_desktop_cursor(id, raw.bindMemory(to: UInt8.self).baseAddress, data.count) }
+            f.sentSerial = f.serial
+        }
+    }
+
+    /// A hash of the pointer's hot spot, size and pixels. Data's own hash reads only its first bytes, so the bytes are
+    /// hashed as they are.
+    private static func look(_ cursor: NSCursor) -> Int {
+        var hasher = Hasher()
+        hasher.combine(cursor.hotSpot.x)
+        hasher.combine(cursor.hotSpot.y)
+        hasher.combine(cursor.image.size.width)
+        hasher.combine(cursor.image.size.height)
+        if let pixels = cursor.image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.dataProvider?.data {
+            (pixels as Data).withUnsafeBytes { hasher.combine(bytes: $0) }
+        }
+        return hasher.finalize()
+    }
+
+    /// The pointer's image at the display's scale, PNG, and its hot spot in its pixels.
+    private static func png(_ cursor: NSCursor, scale: Double) -> (png: Data, hotX: UInt32, hotY: UInt32)? {
+        let size = cursor.image.size
+        let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded())
+        guard w > 0, h > 0, w <= 512, h <= 512,
+              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        cursor.image.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let data = rep.representation(using: .png, properties: [:]) else { return nil }
+        // NSCursor's hot spot is in points from the image's top left.
+        return (data, UInt32(max(0, cursor.hotSpot.x * scale)), UInt32(max(0, cursor.hotSpot.y * scale)))
+    }
+
+    /// The CSS keyword of the standard cursor the pointer looks like, or "" for an app's own. currentSystem is a new
+    /// image from the window server's pixels, never the standard cursor's own object or bytes, so the two are compared as
+    /// they look: the hot spot where it is in the image, and the image drawn small, the nearest close enough.
+    private static func keyword(_ cursor: NSCursor) -> String {
+        let size = cursor.image.size
+        guard size.width > 0, size.height > 0 else { return "" }
+        let hot = CGPoint(x: cursor.hotSpot.x / size.width, y: cursor.hotSpot.y / size.height), shape = fingerprint(cursor.image)
+        var best = "", least = Int.max
+        for k in known where abs(k.hot.x - hot.x) < 0.08 && abs(k.hot.y - hot.y) < 0.08 && k.shape.count == shape.count {
+            let diff = zip(k.shape, shape).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+            if diff < least { (best, least) = (k.css, diff) }
+        }
+        // On average within 12 of 255 a channel: the same shape, drawn at another size or smoothed otherwise.
+        return !shape.isEmpty && least < shape.count * 12 ? best : ""
+    }
+
+    /// The image drawn into 16 by 16 pixels, RGBA.
+    private static func fingerprint(_ image: NSImage) -> [UInt8] {
+        let n = 16
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: n, pixelsHigh: n, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: n * 4, bitsPerPixel: 32),
+              let context = NSGraphicsContext(bitmapImageRep: rep)
+        else { return [] }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        image.draw(in: NSRect(x: 0, y: 0, width: n, height: n))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let pixels = rep.bitmapData else { return [] }
+        return Array(UnsafeBufferPointer(start: pixels, count: n * n * 4))
+    }
+
+    /// The standard cursors, as the CSS keyword each is, with their hot spot as a share of their size and how they look.
+    private static let known: [(css: String, hot: CGPoint, shape: [UInt8])] = {
+        let pairs: [(NSCursor, String)] = [
+            (.arrow, "default"), (.iBeam, "text"), (.pointingHand, "pointer"), (.crosshair, "crosshair"), (.openHand, "grab"),
+            (.closedHand, "grabbing"), (.resizeLeftRight, "ew-resize"), (.resizeUpDown, "ns-resize"), (.operationNotAllowed, "not-allowed"),
+            (.contextualMenu, "context-menu"), (.dragCopy, "copy"), (.dragLink, "alias"), (.iBeamCursorForVerticalLayout, "vertical-text"),
+        ]
+        return pairs.compactMap { pair -> (css: String, hot: CGPoint, shape: [UInt8])? in
+            let (cursor, css) = pair
+            let size = cursor.image.size
+            guard size.width > 0, size.height > 0 else { return nil }
+            return (css: css, hot: CGPoint(x: cursor.hotSpot.x / size.width, y: cursor.hotSpot.y / size.height), shape: fingerprint(cursor.image))
+        }
+    }()
 }
 
 /// The key that types each character in the keyboard layout chosen now, so a shortcut such as ⌘Z is

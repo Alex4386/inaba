@@ -111,7 +111,7 @@ type session struct {
 }
 
 func (p *Provider) Open(ctx context.Context, cfg provider.Config, emit provider.Emit) (provider.Session, error) {
-	s, err := p.spawn(cfg.Cwd, emit)
+	s, err := p.spawn(cfg.Cwd, emit, cfg.Env...)
 	if err != nil {
 		return nil, err
 	}
@@ -141,14 +141,15 @@ func (p *Provider) Check(ctx context.Context) (provider.Check, error) {
 	return c, nil
 }
 
-// spawn starts the agent's process in dir, connected but not yet introduced.
-func (p *Provider) spawn(dir string, emit provider.Emit) (*session, error) {
+// spawn starts the agent's process in dir, with env on top of the host's and the provider's, connected but not yet
+// introduced.
+func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*session, error) {
 	if len(p.Command) == 0 {
 		return nil, errors.New("acp: no command configured")
 	}
 	cmd := exec.Command(p.Command[0], p.Command[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), p.Env...)
+	cmd.Env = append(append(os.Environ(), p.Env...), env...)
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

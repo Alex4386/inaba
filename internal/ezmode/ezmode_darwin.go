@@ -143,3 +143,7 @@ func remove(s Spec) error {
 	}
 	return nil
 }
+
+// The desktop helper is a service of its own only on Windows: on Linux it is a file beside inaba, which the host runs.
+func helperHere() bool    { return false }
+func removeHelper() error { return nil }

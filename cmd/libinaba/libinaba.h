@@ -23,6 +23,8 @@ enum {
   INABA_OP_CAPTURE_START = 4, // DesktopCaptureStart; answer nothing, then send frames
   INABA_OP_CAPTURE_STOP = 5,  // DesktopCaptureStop; answer nothing
   INABA_OP_INPUT = 6,         // DesktopInput; answer nothing
+  INABA_OP_POINTER = 7,       // DesktopPointer with the display's id; answer DesktopPointer, where the pointer is in its pixels
+  INABA_OP_SHARE = 8,         // no request; a person asks to share the screen: answer nothing, or an error where nothing is asked
 };
 
 // cgo declares the functions itself, without const, when it builds the library.
@@ -60,6 +62,9 @@ void inaba_desktop_reply(uint64_t call, const uint8_t *data, size_t len, const c
 // Hands over one captured BGRA frame of a display: len bytes at data, rows of stride bytes.
 // The bytes are read before this returns and not kept. timestamp_ns is the capture time.
 void inaba_desktop_frame(uint32_t display_id, const uint8_t *data, size_t len, uint32_t width, uint32_t height, uint32_t stride, uint64_t timestamp_ns);
+// Hands over the pointer of a display being captured with cursor_apart: a serialized DesktopCursor, its image only
+// with a serial new to the capture. Sent whenever it changes, as frames come only when the picture does.
+void inaba_desktop_cursor(uint32_t display_id, const uint8_t *msg, size_t len);
 
 // The browser the host runs when none is set, found as the host finds it; answers its path as
 // UTF-8 (no message), empty when there is none. It does not need the host running.

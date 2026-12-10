@@ -30,10 +30,14 @@ jobs:
       # The server embeds the web UI from internal/webui/dist; its placeholder is enough to build and test.
       - name: build
         run: go build ./...
-      # Under Xvfb, so the X11 desktop is tested on a real display; 24 bits, as Xvfb's default is 8.
+      # Under Xvfb, so the X11 desktop is tested on a real display; 24 bits, as Xvfb's default is 8. With Sway and wev,
+      # the Wayland desktop's tests start a headless Sway of their own; with PipeWire, GStreamer and Mutter,
+      # inaba-desktop-helper's start a session bus and PipeWire of their own (docs/ai/testing-desktop.md).
       - name: test
         run: |
           command -v xvfb-run >/dev/null || sudo apt-get install -y xvfb
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends sway swaybg wev dbus pipewire \
+            pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-plugins-base gstreamer1.0-tools mutter
           xvfb-run -a -s "-screen 0 1280x720x24" go test -race -timeout 10m ./...
 
   windows:

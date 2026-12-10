@@ -44,6 +44,10 @@ type Contribution struct {
 	// its project (nil outside one). The host leaves them all out for a project that goes
 	// without the module's tools. It must be quick: the session waits for it.
 	MCPServers func(thread *inabav1.Thread, project *inabav1.Project) []provider.MCPServer
+	// Env is environment, by name, for the thread's processes: its agent sessions, its agent's CLI in
+	// terminal mode and the shells beside it, on top of the host's own; nil for nothing. It must be quick:
+	// the session waits for it.
+	Env func(thread *inabav1.Thread, project *inabav1.Project) map[string]string
 	// Instructions is what an agent session of the thread is told on top of the agent's own
 	// instructions, for the thread and its project (nil outside one); empty for nothing. It
 	// must be quick: the session waits for it.
@@ -87,6 +91,9 @@ type Threads interface {
 	// ReloadTools starts the thread's agent again on its session once its running turn ends (at once
 	// when idle), so it takes up the MCP servers the modules give it by then; the conversation goes on.
 	ReloadTools(threadID string)
+	// Env is the environment the modules give the thread's processes (Contribution.Env), as NAME=value, for a
+	// module starting one of them.
+	Env(threadID string) []string
 }
 
 // Browser opens pages in a thread's browser, for modules other than the browser module; it fails

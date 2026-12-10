@@ -19,11 +19,11 @@ func TestShrinkAverages(t *testing.T) {
 		0, 0, 0, 0, 100, 40, 8, 0,
 		200, 80, 16, 0, 100, 40, 8, 0,
 	}
-	if got := shrink(src, 2, 2, 1, 1); !bytes.Equal(got, []byte{100, 40, 8, 0xff}) {
+	if got := Resize(src, 2, 2, 1, 1); !bytes.Equal(got, []byte{100, 40, 8, 0xff}) {
 		t.Fatalf("got %v", got)
 	}
 	// 3 to 2 keeps every row and column in some pixel.
-	if got := shrink(make([]byte, 3*3*4), 3, 3, 2, 2); len(got) != 2*2*4 {
+	if got := Resize(make([]byte, 3*3*4), 3, 3, 2, 2); len(got) != 2*2*4 {
 		t.Fatalf("got %d bytes", len(got))
 	}
 }

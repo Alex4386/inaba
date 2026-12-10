@@ -12,9 +12,10 @@ func scaled(w, h, limit int) (int, int) {
 	return max(1, int(math.Round(float64(w)*k))), max(1, int(math.Round(float64(h)*k)))
 }
 
-// shrink scales a BGRA picture of sw by sh, rows packed, down to dw by dh: each pixel the
-// average of those it covers, so text stays readable.
-func shrink(src []byte, sw, sh, dw, dh int) []byte {
+// Resize scales a picture of 4-byte pixels (BGRA or RGBA), sw by sh with rows packed, to dw by
+// dh: shrunk, each pixel is the average of those it covers, so text stays readable; grown, each
+// is the nearest.
+func Resize(src []byte, sw, sh, dw, dh int) []byte {
 	dst := make([]byte, dw*dh*4)
 	for y := range dh {
 		y0 := y * sh / dh

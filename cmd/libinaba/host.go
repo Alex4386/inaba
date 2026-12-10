@@ -18,6 +18,8 @@ import (
 	"sync"
 	"unsafe"
 
+	"google.golang.org/protobuf/proto"
+
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/desktop"
 	"github.com/Alex4386/inaba/internal/embed"
@@ -31,6 +33,8 @@ var (
 	_ = [1]struct{}{}[embed.OpCaptureStart-C.INABA_OP_CAPTURE_START]
 	_ = [1]struct{}{}[embed.OpCaptureStop-C.INABA_OP_CAPTURE_STOP]
 	_ = [1]struct{}{}[embed.OpInput-C.INABA_OP_INPUT]
+	_ = [1]struct{}{}[embed.OpPointer-C.INABA_OP_POINTER]
+	_ = [1]struct{}{}[embed.OpShare-C.INABA_OP_SHARE]
 )
 
 var (
@@ -146,5 +150,14 @@ func inaba_desktop_frame(displayID C.uint32_t, data *C.uint8_t, n C.size_t, widt
 			DisplayID: uint32(displayID), Width: int(width), Height: int(height), Stride: int(stride),
 			Format: inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_BGRA, Data: view(data, n), TimestampNS: uint64(timestampNS),
 		})
+	}
+}
+
+//export inaba_desktop_cursor
+func inaba_desktop_cursor(displayID C.uint32_t, msg *C.uint8_t, n C.size_t) {
+	c := &inabav1.DesktopCursor{}
+	if r := theRemote(); r != nil && proto.Unmarshal(view(msg, n), c) == nil {
+		// A frame of the pointer alone; Unmarshal copied its image out of the app's memory.
+		r.Frame(&desktop.Frame{DisplayID: uint32(displayID), Cursor: c})
 	}
 }

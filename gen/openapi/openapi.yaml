@@ -656,6 +656,11 @@ paths:
             tags:
                 - DesktopService
             operationId: DesktopService_GetDesktopState
+            parameters:
+                - name: thread_id
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -688,6 +693,35 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/DesktopState'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/desktop/helper:
+        post:
+            tags:
+                - DesktopService
+            description: |-
+                Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+                 notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+                 administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+                 FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+            operationId: DesktopService_RequestDesktopHelper
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RequestDesktopHelperRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DesktopHelper'
                 default:
                     description: Default error response
                     content:
@@ -7146,6 +7180,12 @@ components:
                     items:
                         type: string
                     description: Keys held meanwhile, as in DesktopKey.
+                action:
+                    type: integer
+                    description: |-
+                        Down or up alone, for a drag in steps, presses or releases the button where the pointer
+                         is: x, y, count and modifiers are not used. An older host that does not know it clicks.
+                    format: enum
             description: Presses and releases a button at a place.
         DesktopDisplay:
             type: object
@@ -7196,6 +7236,27 @@ components:
                     type: integer
                     format: enum
             description: Presses a button at one place and releases it at another.
+        DesktopHelper:
+            type: object
+            properties:
+                state:
+                    type: integer
+                    format: enum
+                version:
+                    type: string
+                    description: The installed helper's version, when it is installed for the host's user and says.
+                update:
+                    type: string
+                    description: The newer version beside inaba that an update installs (as after inaba updated itself); empty when there is none.
+                asking:
+                    type: integer
+                    description: The question open at the machine now, asked with RequestDesktopHelper; unspecified when none is.
+                    format: enum
+            description: |-
+                Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock
+                 screen, UAC's prompt, Ctrl+Alt+Del's screen and windows run as administrator are seen and driven too, and
+                 Ctrl+Alt+Del is sent. Installed, it is in use; there is no other switch. Whoever drives the desktop can then answer
+                 UAC's prompts, which makes them administrator when the person signed in is one.
         DesktopInput:
             type: object
             properties:
@@ -7230,7 +7291,8 @@ components:
                     format: enum
             description: |-
                 One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
-                 Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+                 Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12, or a
+                 modifier itself (Shift, Control, Alt, Meta), to hold it down across other input.
         DesktopMove:
             type: object
             properties:
@@ -7271,11 +7333,52 @@ components:
                     format: double
                 action:
                     type: string
-                    description: move, click, drag, scroll, key or type.
+                    description: |-
+                        What it did, as its tool names it: screenshot, zoom, left_click, right_click, middle_click,
+                         double_click, triple_click, left_click_drag, mouse_move, left_mouse_down, left_mouse_up,
+                         cursor_position, scroll, type, key, hold_key or wait. Those that do not move the pointer
+                         leave x and y where it was.
                 seq:
                     type: string
                     description: Counts up with each act, so a second at the same place shows too.
+                detail:
+                    type: string
+                    description: |-
+                        A few words on the act, for watchers: the keys for key (ctrl+s); the keys and seconds for
+                         hold_key (ctrl+s 2); the direction and wheel clicks for scroll (down 3); the seconds for wait
+                         (1.5); for type only how many characters, never the text, which may be a password (12).
+                         Empty for the rest.
+                region:
+                    allOf:
+                        - $ref: '#/components/schemas/DesktopRect'
+                    description: The region a zoom looked at, in the display's pixels; unset for the rest.
+                from_x:
+                    type: number
+                    description: Where a left_click_drag started, in the display's pixels; it ended at x and y.
+                    format: double
+                from_y:
+                    type: number
+                    format: double
+                held:
+                    type: boolean
+                    description: Whether the agent holds the left button or keys down now, until it lets go.
             description: A place the agent pointed at, in the display's pixels.
+        DesktopRect:
+            type: object
+            properties:
+                x:
+                    type: number
+                    format: double
+                y:
+                    type: number
+                    format: double
+                width:
+                    type: number
+                    format: double
+                height:
+                    type: number
+                    format: double
+            description: A rectangle in a display's pixels.
         DesktopScroll:
             type: object
             properties:
@@ -7319,6 +7422,36 @@ components:
                     description: |-
                         The command that starts the headless desktop's session, run with sh; empty starts the first
                          of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
+                headless_sharing:
+                    type: integer
+                    description: |-
+                        Who shares the headless desktop. Per project or per thread, each starts when first used (watched, or an agent
+                         session or shell of a thread starting, which is given its DISPLAY), and ends once unused for a while; the
+                         host's own DISPLAY is left as it was.
+                    format: enum
+                desktop_helper:
+                    type: boolean
+                    description: |-
+                        Windows only: whether inaba-desktop-helper is installed for the host's user, which is whether it is in use (see
+                         helper). Derived by the host, never saved, and not to be set by clients, which ask with RequestDesktopHelper. For
+                         clients from before that: true sent while it is not installed asks the person at the machine to install it, as
+                         turning it on did; false is ignored, since a client that does not know this field sends false with every save,
+                         and removing a service run as SYSTEM must be asked for on purpose.
+                gnome_direct:
+                    type: boolean
+                    description: |-
+                        Linux, GNOME only: the desktop is shared through GNOME's own remote desktop API
+                         (org.gnome.Mutter.RemoteDesktop and ScreenCast) instead of its screen-sharing portal, so
+                         GNOME never asks the person at the machine. Any program of the user's may call that API; this
+                         lets inaba do so. It also gives a GNOME session with no monitor (one started headless) a
+                         virtual monitor of headless_size. Off, GNOME asks at the machine once, when a person first
+                         opens the desktop in inaba.
+                helper:
+                    allOf:
+                        - $ref: '#/components/schemas/DesktopHelper'
+                    description: |-
+                        Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
+                         never saved, and ignored when sent.
         DesktopState:
             type: object
             properties:
@@ -9263,6 +9396,12 @@ components:
                     type: string
                 name:
                     type: string
+        RequestDesktopHelperRequest:
+            type: object
+            properties:
+                action:
+                    type: integer
+                    format: enum
         ResizeHostTerminalRequest:
             type: object
             properties:
@@ -9462,6 +9601,9 @@ components:
             properties:
                 input:
                     $ref: '#/components/schemas/DesktopInput'
+                thread_id:
+                    type: string
+                    description: Whose desktop, as in WatchDesktopStateRequest.
         SendDesktopInputResponse:
             type: object
             properties: {}
@@ -9557,6 +9699,9 @@ components:
                     type: integer
                     description: DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
                     format: enum
+                thread_id:
+                    type: string
+                    description: Whose desktop, as in WatchDesktopStateRequest.
         SetDeviceControlRequest:
             type: object
             properties:

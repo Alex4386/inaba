@@ -52,12 +52,21 @@ inaba ezmode uninstall
 
 Stops the host and removes what `install` set up. Your settings, sign-in, projects and threads stay, so `inaba connect` (or another `install`) picks up where you left off. On Linux, lingering stays on, since something else might want it: `loginctl disable-linger` if not.
 
+On Windows, the tray icon goes with the host, since it's part of it. If the desktop helper is installed for you, it asks whether to remove that too; it's a service of its own, in `%ProgramFiles%\Inaba\inaba-desktop-helper` (usually `C:\Program Files\Inaba\inaba-desktop-helper`), so Windows asks for an administrator. Say no (or run it without a terminal, or with `-y`) and it stays; remove it later with
+
+```sh
+inaba ezmode uninstall --full
+```
+
+which removes the desktop helper too, without asking first (Windows still asks for an administrator). `--full` still keeps your settings, sign-in, projects and threads. On Linux there's nothing extra: `inaba-desktop-helper` is just a file beside `inaba`.
+
 ## When it doesn't work
 
 - **"this machine is not signed in"**: `inaba login --server …` first. It can't approve itself.
 - **"a host is already running here"**: you have `inaba connect` open in a terminal somewhere. Close it, then install.
 - **Linux: "no systemd user session here"**: WSL without systemd, a container, or you got here with `su`. Log in properly, or run `inaba connect` under whatever does start your programs.
 - **Linux: lingering didn't turn on**: some systems want an admin for that. `sudo loginctl enable-linger $USER`, once. Until then it runs only while you're logged in.
+- **Linux: the desktop module says "inaba-desktop-helper ... is not running"**: on GNOME, KDE and COSMIC the host shares the screen through `inaba-desktop-helper`, which the release and `install.sh` put beside `inaba`. Put it back there (or run `inaba update`). The first time someone opens the desktop in inaba, the machine asks whether to share it: someone there answers once.
 - **macOS over SSH**: launchd agents live in your login session, and SSH alone doesn't have one. Log in at the Mac once.
 - **Windows: "Access is denied"**: some Windows setups let only administrators add a task that starts at sign-in. Run it once from a terminal opened as administrator; the host still runs as you, not as an administrator.
 - **It started, then didn't**: read its log (see the table). It's usually a `PATH` that doesn't find your agents, or a settings file it didn't like.

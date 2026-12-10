@@ -49,6 +49,9 @@ const (
 	// DesktopServiceSaveDesktopSettingsProcedure is the procedure name of the DesktopService's
 	// SaveDesktopSettings RPC.
 	DesktopServiceSaveDesktopSettingsProcedure = "/inaba.v1.DesktopService/SaveDesktopSettings"
+	// DesktopServiceRequestDesktopHelperProcedure is the procedure name of the DesktopService's
+	// RequestDesktopHelper RPC.
+	DesktopServiceRequestDesktopHelperProcedure = "/inaba.v1.DesktopService/RequestDesktopHelper"
 )
 
 var (
@@ -101,6 +104,13 @@ var (
 			Procedure:  DesktopServiceSaveDesktopSettingsProcedure,
 		}
 	})
+	desktopServiceRequestDesktopHelperSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_desktop_proto.Services().ByName("DesktopService").Methods().ByName("RequestDesktopHelper"),
+			Procedure:  DesktopServiceRequestDesktopHelperProcedure,
+		}
+	})
 )
 
 // DesktopServiceClient is a client for the inaba.v1.DesktopService service.
@@ -119,6 +129,11 @@ type DesktopServiceClient interface {
 	SetDesktopControl(context.Context, *v1.SetDesktopControlRequest) (*v1.DesktopState, error)
 	GetDesktopSettings(context.Context, *v1.GetDesktopSettingsRequest) (*v1.DesktopSettings, error)
 	SaveDesktopSettings(context.Context, *v1.DesktopSettings) (*v1.DesktopSettings, error)
+	// Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+	// notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+	// administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+	// FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+	RequestDesktopHelper(context.Context, *v1.RequestDesktopHelperRequest) (*v1.DesktopHelper, error)
 }
 
 // NewDesktopServiceClient constructs a client for the inaba.v1.DesktopService service. Multiple
@@ -185,6 +200,11 @@ type DesktopServiceHandler interface {
 	SetDesktopControl(context.Context, *v1.SetDesktopControlRequest) (*v1.DesktopState, error)
 	GetDesktopSettings(context.Context, *v1.GetDesktopSettingsRequest) (*v1.DesktopSettings, error)
 	SaveDesktopSettings(context.Context, *v1.DesktopSettings) (*v1.DesktopSettings, error)
+	// Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+	// notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+	// administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+	// FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+	RequestDesktopHelper(context.Context, *v1.RequestDesktopHelperRequest) (*v1.DesktopHelper, error)
 }
 
 // RegisterDesktopServiceHandler registers svc as the inaba.v1.DesktopService implementation on
@@ -199,6 +219,7 @@ func RegisterDesktopServiceHandler(server *connect.Server, svc DesktopServiceHan
 		connect.Method{Spec: desktopServiceSetDesktopControlSpec(), Handler: adapter.setDesktopControl},
 		connect.Method{Spec: desktopServiceGetDesktopSettingsSpec(), Handler: adapter.getDesktopSettings},
 		connect.Method{Spec: desktopServiceSaveDesktopSettingsSpec(), Handler: adapter.saveDesktopSettings},
+		connect.Method{Spec: desktopServiceRequestDesktopHelperSpec(), Handler: adapter.requestDesktopHelper},
 	)
 }
 
@@ -265,6 +286,10 @@ func (UnimplementedDesktopServiceHandler) SaveDesktopSettings(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.DesktopService.SaveDesktopSettings is not implemented")
 }
 
+func (UnimplementedDesktopServiceHandler) RequestDesktopHelper(context.Context, *v1.RequestDesktopHelperRequest) (*v1.DesktopHelper, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.DesktopService.RequestDesktopHelper is not implemented")
+}
+
 type desktopServiceClient struct {
 	client *connect.Client
 }
@@ -320,6 +345,14 @@ func (c *desktopServiceClient) GetDesktopSettings(ctx context.Context, req *v1.G
 func (c *desktopServiceClient) SaveDesktopSettings(ctx context.Context, req *v1.DesktopSettings) (*v1.DesktopSettings, error) {
 	var res v1.DesktopSettings
 	if err := c.client.CallUnary(ctx, desktopServiceSaveDesktopSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *desktopServiceClient) RequestDesktopHelper(ctx context.Context, req *v1.RequestDesktopHelperRequest) (*v1.DesktopHelper, error) {
+	var res v1.DesktopHelper
+	if err := c.client.CallUnary(ctx, desktopServiceRequestDesktopHelperSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -397,6 +430,18 @@ func (h desktopServiceHandler) saveDesktopSettings(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.SaveDesktopSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h desktopServiceHandler) requestDesktopHelper(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RequestDesktopHelperRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RequestDesktopHelper(ctx, &req)
 	if err != nil {
 		return err
 	}

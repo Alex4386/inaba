@@ -101,6 +101,8 @@ func (s *service) open(threadID, shellID string, cols, rows uint16) (*ptyterm.Te
 	if err != nil {
 		return nil, err
 	}
+	// Before the lock: a module may start something for it, as the desktop module a display.
+	env := s.threads.Env(threadID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
@@ -117,7 +119,7 @@ func (s *service) open(threadID, shellID string, cols, rows uint16) (*ptyterm.Te
 		return nil, connect.NewError(connect.CodeResourceExhausted, "a thread has at most "+strconv.Itoa(maxShells)+" shells; close one first")
 	}
 	argv := shell.Provider{}.TerminalCommand("")
-	t, err := ptyterm.Start(argv, th.Cwd, cols, rows)
+	t, err := ptyterm.Start(argv, th.Cwd, cols, rows, env...)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, "could not start "+argv[0]+": "+err.Error())
 	}

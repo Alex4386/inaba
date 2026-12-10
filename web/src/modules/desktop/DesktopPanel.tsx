@@ -1,13 +1,30 @@
-import { BotIcon, CoffeeIcon, HandIcon, KeyboardIcon, MonitorIcon, MousePointer2Icon } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useRef, useState } from "react";
+import {
+  BotIcon,
+  CameraIcon,
+  CoffeeIcon,
+  CrosshairIcon,
+  HandIcon,
+  HourglassIcon,
+  KeyboardIcon,
+  type LucideIcon,
+  MonitorIcon,
+  MouseIcon,
+  MousePointer2Icon,
+  MousePointerClickIcon,
+  MoveIcon,
+  ZoomInIcon,
+} from "lucide-react";
+import { type FormEvent, type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type HostLink } from "@/api";
 import { ReconnectCard, stallGuard, useReconnect } from "@/components/reconnect";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useInSight } from "@/hooks/use-in-sight";
-import { DesktopButton, DesktopControl, DesktopKey_Action, type DesktopSettings, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
+import { DesktopButton, DesktopControl, type DesktopCursor, DesktopKey_Action, type DesktopPointer, type DesktopSettings, type DesktopState } from "@/gen/inaba/v1/desktop_pb";
+import { cursorImageSet, cursorPlan, cursorValue, drawCursor } from "@/lib/cursor";
 import { showError } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n";
+import { type MessageKey, type Translate, useI18n } from "@/lib/i18n";
+import { en } from "@/lib/locales/en";
 
 // Browser key names that are keys rather than text; anything else of one character is typed.
 const namedKeys = new Set(["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)]);
@@ -18,8 +35,40 @@ const CLICK_SLOP = 4;
 // The touch keyboard's field keeps one character, so a backspace on "nothing" still deletes something and is heard.
 const SENTINEL = " ";
 
-/** This machine's own screen: watched as it is, and used with the mouse and keyboard while the panel has focus. */
-export function DesktopPanel({ link, driving = true }: { link: HostLink; driving?: boolean }) {
+// The agent's acts that do not press anything where the pointer is, so it does not ping for them ("move" is an older host's mouse_move).
+const STILL = new Set(["move", "mouse_move", "screenshot", "zoom", "cursor_position", "type", "key", "hold_key", "wait"]);
+const ACT_ICONS: Record<string, LucideIcon> = {
+  screenshot: CameraIcon,
+  zoom: ZoomInIcon,
+  left_click_drag: MoveIcon,
+  mouse_move: MousePointer2Icon,
+  cursor_position: CrosshairIcon,
+  scroll: MouseIcon,
+  type: KeyboardIcon,
+  key: KeyboardIcon,
+  hold_key: KeyboardIcon,
+  wait: HourglassIcon,
+};
+
+/** What the agent is doing, in words, from its pointer's action and detail; undefined for an action this page does not know. */
+function actLabel(t: Translate, p: DesktopPointer): string | undefined {
+  const key = `desktop.act.${p.action}`;
+  if (!(key in en)) return undefined;
+  const words = p.detail.split(" ");
+  // The detail's last word is the seconds for hold_key: the keys before it may hold spaces.
+  const cut = p.detail.lastIndexOf(" ");
+  const direction = `desktop.act.${words[0]}`;
+  return t(key as MessageKey, {
+    direction: direction in en ? t(direction as MessageKey) : words[0],
+    amount: words[1] ?? "",
+    count: p.detail,
+    keys: p.action === "hold_key" ? p.detail.slice(0, cut) : p.detail,
+    seconds: p.action === "hold_key" ? p.detail.slice(cut + 1) : p.detail,
+  });
+}
+
+/** This machine's own screen, or the thread's headless desktop when the host has one per project or thread: watched as it is, and used with the mouse and keyboard while the panel has focus. */
+export function DesktopPanel({ link, threadId, driving = true }: { link: HostLink; threadId: string; driving?: boolean }) {
   const { t } = useI18n();
   // Over the host's own link, as a thread's browser is: a direct connection when there is one.
   const desktop = link.desktop;
@@ -30,7 +79,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
     void (async () => {
       while (!abort.signal.aborted) {
         try {
-          for await (const s of desktop.watchDesktopState({}, { signal: abort.signal })) setState(s);
+          for await (const s of desktop.watchDesktopState({ threadId }, { signal: abort.signal })) setState(s);
         } catch {
           // Retried below.
         }
@@ -38,7 +87,7 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
       }
     })();
     return () => abort.abort();
-  }, [desktop]);
+  }, [desktop, threadId]);
   // The module's settings, for keeping the screen awake from here; left unset where they cannot be read.
   const [settings, setSettings] = useState<DesktopSettings>();
   useEffect(() => {
@@ -54,17 +103,41 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
   const inSight = useInSight(root);
   const shownId = shown?.id;
   const { attempt, dropped, setDropped, reconnect } = useReconnect();
+  // The pointer, sent apart from the picture so it is shown in its own shape, and its image, decoded once a serial;
+  // unset from a host or desktop that draws it into the picture instead.
+  const [remote, setRemote] = useState<DesktopCursor>();
+  const [pointerImage, setPointerImage] = useState<{ serial: bigint; src: string; bitmap: ImageBitmap }>();
   useEffect(() => {
     if (shownId === undefined || !inSight) return;
     const abort = new AbortController();
     let current: string | undefined;
+    let pointerSrc: string | undefined;
+    let pointerSerial: bigint | undefined;
     void (async () => {
       while (!abort.signal.aborted) {
         const guard = stallGuard(abort.signal);
         try {
-          for await (const f of desktop.watchDisplay({ displayId: shownId }, { signal: guard.signal })) {
+          for await (const f of desktop.watchDisplay({ displayId: shownId, threadId, cursorApart: true }, { signal: guard.signal })) {
             guard.heard();
             setDropped(false);
+            const c = f.cursor;
+            if (c) {
+              setRemote(c);
+              if (c.image.length > 0) {
+                pointerSerial = c.serial;
+                const blob = new Blob([c.image as BlobPart], { type: "image/png" });
+                createImageBitmap(blob).then(
+                  (bitmap) => {
+                    // A newer image may have come meanwhile.
+                    if (abort.signal.aborted || pointerSerial !== c.serial) return;
+                    if (pointerSrc) URL.revokeObjectURL(pointerSrc);
+                    pointerSrc = URL.createObjectURL(blob);
+                    setPointerImage({ serial: c.serial, src: pointerSrc, bitmap });
+                  },
+                  () => {},
+                );
+              }
+            }
             // One without a picture only says the stream is alive.
             if (f.data.length === 0) continue;
             const next = URL.createObjectURL(new Blob([f.data as BlobPart], { type: "image/jpeg" }));
@@ -85,17 +158,20 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
     return () => {
       abort.abort();
       if (current) URL.revokeObjectURL(current);
+      if (pointerSrc) URL.revokeObjectURL(pointerSrc);
+      setRemote(undefined);
+      setPointerImage(undefined);
       setImage(undefined);
       setDropped(false);
     };
-  }, [desktop, link, shownId, inSight, attempt, setDropped]);
+  }, [desktop, link, threadId, shownId, inSight, attempt, setDropped]);
 
   const send = (input: { event: SendEvent }) => {
     // Only while it is ours: given back, the desktop is the agents', and the host refuses the rest.
     if (!shown || !driving || state?.control !== DesktopControl.USER) return;
-    desktop.sendDesktopInput({ input: { ...input, displayId: shown.id } }).catch(showError);
+    desktop.sendDesktopInput({ input: { ...input, displayId: shown.id }, threadId }).catch(showError);
   };
-  const setControl = (control: DesktopControl) => desktop.setDesktopControl({ control }).then(setState, showError);
+  const setControl = (control: DesktopControl) => desktop.setDesktopControl({ control, threadId }).then(setState, showError);
 
   // Where the pointer is on the display, in its pixels.
   const img = useRef<HTMLImageElement>(null);
@@ -173,11 +249,33 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
     send({ event: { case: "key", value: { key: e.key, modifiers: modifiers(e), action: DesktopKey_Action.PRESS } } });
   };
 
+  // A mouse over the picture while the person drives it: the picture's own cursor is the desktop's pointer, in its
+  // shape. Otherwise, and for a finger, the pointer is drawn where it is.
+  const [hover, setHover] = useState(false);
+  const overPicture = hover && driving && state?.control === DesktopControl.USER;
+  const shape = remote && pointerImage?.serial === remote.serial ? pointerImage : undefined;
+  const plan =
+    shape && remote && shown && img.current
+      ? cursorPlan(shape.bitmap.width, shape.bitmap.height, remote.hotX, remote.hotY, img.current.clientWidth / shown.width, devicePixelRatio)
+      : undefined;
+  const planKey = plan && `${plan.width}x${plan.height}@${plan.resolution}`;
+  const pictureCursor = useMemo(() => {
+    if (!overPicture || !remote) return undefined;
+    if (!shape || !plan) return remote.css || undefined;
+    return cursorValue(drawCursor(shape.bitmap, plan, cursorImageSet()), plan, remote.css, cursorImageSet());
+    // The image is drawn again only when its serial, size or density changes, not as the pointer moves.
+  }, [overPicture, shape, planKey, plan?.hotX, plan?.hotY, remote?.css, remote === undefined]);
+
   if (!state) return <Spinner className="m-auto" />;
   if (!state.available || !shown) return <p className="text-muted-foreground m-auto max-w-sm p-4 text-center text-sm">{state.detail || t("desktop.none")}</p>;
   const agent = state.control === DesktopControl.AGENT;
   const mine = state.control === DesktopControl.USER;
   const pointer = agent && state.agentPointer?.displayId === shown.id ? state.agentPointer : undefined;
+  const acting = agent && state.agentPointer ? state.agentPointer : undefined;
+  const actWords = acting && actLabel(t, acting);
+  const ActIcon = acting && (ACT_ICONS[acting.action] ?? MousePointerClickIcon);
+  // The desktop's pointer, drawn over the picture where it is, the agent's too while it acts.
+  const drawn = !overPicture && remote?.visible && shape && plan && image && img.current ? { remote, src: shape.src, plan, box: img.current } : undefined;
   return (
     <div ref={setRoot} className="flex h-full min-h-0 flex-col">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b px-2">
@@ -198,6 +296,18 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
             {t("desktop.agentUsing")}
           </span>
         )}
+        {/* What it is doing now, read out politely as each act arrives. */}
+        <span aria-live="polite" className="text-primary flex min-w-0 items-center gap-1 text-xs">
+          {actWords && ActIcon && (
+            <span key={String(acting.seq)} className="flex min-w-0 items-center gap-1">
+              <ActIcon aria-hidden className="size-3.5 shrink-0" />
+              <span className="truncate">{actWords}</span>
+              {acting.held && acting.action !== "hold_key" && acting.action !== "left_mouse_down" && (
+                <span className="text-muted-foreground truncate">· {t("desktop.act.holdingButton")}</span>
+              )}
+            </span>
+          )}
+        </span>
         {settings && (
           <Button
             size="icon-sm"
@@ -246,6 +356,9 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
             tabIndex={0}
             draggable={false}
             className="focus-visible:ring-ring max-h-full max-w-full cursor-default touch-none select-none outline-none focus-visible:ring-2"
+            style={pictureCursor ? { cursor: pictureCursor } : undefined}
+            onPointerEnter={(e) => setHover(e.pointerType !== "touch")}
+            onPointerLeave={() => setHover(false)}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -274,18 +387,61 @@ export function DesktopPanel({ link, driving = true }: { link: HostLink; driving
           />
         )}
         {dropped && <ReconnectCard onReconnect={reconnect} />}
+        {/* The region a zoom looked at and the line of a drag, in the display's pixels, over the picture as it is scaled. */}
+        {pointer && image && img.current && (pointer.region || pointer.action === "left_click_drag") && (
+          <svg
+            aria-hidden
+            className="text-primary pointer-events-none absolute z-10"
+            style={{ left: img.current.offsetLeft, top: img.current.offsetTop, width: img.current.clientWidth, height: img.current.clientHeight }}
+            viewBox={`0 0 ${shown.width} ${shown.height}`}
+            preserveAspectRatio="none"
+          >
+            {pointer.region && (
+              <rect
+                x={pointer.region.x}
+                y={pointer.region.y}
+                width={pointer.region.width}
+                height={pointer.region.height}
+                className="fill-primary/10 stroke-current"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {pointer.action === "left_click_drag" && (
+              <line x1={pointer.fromX} y1={pointer.fromY} x2={pointer.x} y2={pointer.y} className="stroke-current" strokeWidth={2} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+            )}
+          </svg>
+        )}
+        {drawn && (
+          <img
+            aria-hidden
+            alt=""
+            src={drawn.src}
+            draggable={false}
+            className="pointer-events-none absolute z-10 max-w-none"
+            style={{
+              left: drawn.box.offsetLeft + (drawn.remote.x / shown.width) * drawn.box.clientWidth - drawn.plan.hotX,
+              top: drawn.box.offsetTop + (drawn.remote.y / shown.height) * drawn.box.clientHeight - drawn.plan.hotY,
+              width: drawn.plan.width,
+              height: drawn.plan.height,
+            }}
+          />
+        )}
         {/* Where the agent last acted on this display, placed over the picture as the picture is scaled. */}
         {pointer && image && img.current && (
           <div
             aria-hidden
-            className="pointer-events-none absolute z-10 transition-[left,top] duration-150 ease-out"
+            className="pointer-events-none absolute z-10 transition-[left,top] duration-150 ease-out motion-reduce:transition-none"
             style={{
               left: img.current.offsetLeft + (pointer.x / shown.width) * img.current.clientWidth,
               top: img.current.offsetTop + (pointer.y / shown.height) * img.current.clientHeight,
             }}
           >
-            {pointer.action !== "move" && <span key={String(pointer.seq)} className="bg-primary/30 absolute -top-3 -left-3 size-6 animate-ping rounded-full" />}
-            <MousePointer2Icon className="fill-primary text-primary-foreground size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow" />
+            {!STILL.has(pointer.action) && <span key={String(pointer.seq)} className="bg-primary/30 absolute -top-3 -left-3 size-6 rounded-full motion-safe:animate-ping" />}
+            {/* A button or keys held down: a steady ring until let go. */}
+            {pointer.held && <span className="border-primary absolute -top-3 -left-3 size-6 rounded-full border-2" />}
+            {/* The desktop's own pointer, drawn above, is the agent's in its real shape; without it, an arrow stands for it. */}
+            {!drawn && <MousePointer2Icon className="fill-primary text-primary-foreground size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow" />}
           </div>
         )}
       </div>

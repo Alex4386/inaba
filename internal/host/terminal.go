@@ -88,6 +88,9 @@ func (t *thread) startTerminal() error {
 	if te, ok := t.prov.(provider.TerminalEnv); ok {
 		env = te.TerminalEnv()
 	}
+	if t.env != nil {
+		env = append(env, t.env(t.snapshot())...)
+	}
 	// The agent's CLI starts before anyone looks at it; a viewer's Attach gives it their size.
 	started := time.Now()
 	term, err := ptyterm.Start(argv, t.snapshot().Cwd, 0, 0, env...)

@@ -25,6 +25,10 @@ type Frame struct {
 	// returns, so whoever keeps a frame copies it.
 	Data        []byte
 	TimestampNS uint64
+	// Cursor is the pointer, for a capture asked for it apart (CursorApart); a frame may carry it alone, without Data,
+	// when only the pointer moved. Its Image is set only with a serial new to the capture, and is not the provider's
+	// memory: it may be kept.
+	Cursor *inabav1.DesktopCursor
 }
 
 // Desktop is one machine's desktop. Every method may be called from any goroutine.
@@ -37,6 +41,17 @@ type Desktop interface {
 	// capturing fails. One capture runs per display.
 	Capture(ctx context.Context, req *inabav1.DesktopCaptureStart, sink func(*Frame)) error
 	Input(ctx context.Context, in *inabav1.DesktopInput) error
+}
+
+// Pointer is a desktop that tells where the pointer is, in a display's pixels from its top left.
+type Pointer interface {
+	Pointer(ctx context.Context, display uint32) (x, y float64, err error)
+}
+
+// Sharer is a desktop shared only once a person asks for it: the system asks the person at the machine, which only a
+// person's action in inaba may make it do, never an agent's.
+type Sharer interface {
+	Share(ctx context.Context) error
 }
 
 var current atomic.Pointer[Desktop]

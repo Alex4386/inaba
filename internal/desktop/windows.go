@@ -36,17 +36,25 @@ var (
 	getDC                  = user32.NewProc("GetDC")
 	releaseDC              = user32.NewProc("ReleaseDC")
 	getCursorInfo          = user32.NewProc("GetCursorInfo")
+	getCursorPos           = user32.NewProc("GetCursorPos")
 	getIconInfo            = user32.NewProc("GetIconInfo")
+	loadCursor             = user32.NewProc("LoadCursorW")
 	drawIconEx             = user32.NewProc("DrawIconEx")
 	sendInput              = user32.NewProc("SendInput")
 	getSystemMetrics       = user32.NewProc("GetSystemMetrics")
 	vkKeyScan              = user32.NewProc("VkKeyScanW")
+	openInputDesktop       = user32.NewProc("OpenInputDesktop")
+	getThreadDesktop       = user32.NewProc("GetThreadDesktop")
+	setThreadDesktop       = user32.NewProc("SetThreadDesktop")
+	closeDesktop           = user32.NewProc("CloseDesktop")
+	getUserObjectInfo      = user32.NewProc("GetUserObjectInformationW")
 	getDpiForMonitor       = shcore.NewProc("GetDpiForMonitor")
 	createCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
 	createDIBSection       = gdi32.NewProc("CreateDIBSection")
 	selectObject           = gdi32.NewProc("SelectObject")
 	deleteObject           = gdi32.NewProc("DeleteObject")
 	deleteDC               = gdi32.NewProc("DeleteDC")
+	getObject              = gdi32.NewProc("GetObjectW")
 	stretchBlt             = gdi32.NewProc("StretchBlt")
 	setStretchBltMode      = gdi32.NewProc("SetStretchBltMode")
 	setBrushOrgEx          = gdi32.NewProc("SetBrushOrgEx")
@@ -266,32 +274,242 @@ func (g *grabber) cursor(m monitor, k float64) {
 	drawIconEx.Call(g.mem, uintptr(x), uintptr(y), ci.Cursor, 0, 0, 0, 0, 3) // DI_NORMAL
 }
 
-func (gdi) Screenshot(_ context.Context, req *inabav1.DesktopScreenshot) (*Frame, error) {
-	m, err := find(req.DisplayId)
-	if err != nil {
-		return nil, err
+// sysCursors are the system's own pointers by handle, as the CSS keyword each is: GetCursorInfo gives the handle
+// LoadCursor does for each.
+var sysCursors = sync.OnceValue(func() map[uintptr]string {
+	out := map[uintptr]string{}
+	for id, css := range map[uintptr]string{32512: "default", 32513: "text", 32514: "wait", 32515: "crosshair", 32642: "nwse-resize",
+		32643: "nesw-resize", 32644: "ew-resize", 32645: "ns-resize", 32646: "move", 32648: "not-allowed", 32649: "pointer",
+		32650: "progress", 32651: "help"} { // IDC_ARROW, IDC_IBEAM, ...
+		if h, _, _ := loadCursor.Call(0, id); h != 0 {
+			out[h] = css
+		}
 	}
-	g, err := newGrabber()
-	if err != nil {
-		return nil, err
+	return out
+})
+
+// pointerSent is the pointer a capture sent last: its handle, which stands for its image, and that image's serial
+// and hot spot.
+type pointerSent struct {
+	handle     uintptr
+	serial     uint64
+	hotX, hotY uint32
+}
+
+// pointer is the pointer apart from the picture, with its image only when it is not the one sent before; nil when
+// Windows does not say.
+// shortcut: an animated pointer (the busy one) is sent as its first frame.
+func (s *pointerSent) pointer(m monitor) *inabav1.DesktopCursor {
+	ci := cursorInfo{Size: uint32(unsafe.Sizeof(cursorInfo{}))}
+	if r, _, _ := getCursorInfo.Call(uintptr(unsafe.Pointer(&ci))); r == 0 {
+		return nil
 	}
-	defer g.close()
-	f, err := g.grab(m, int(req.MaxDimension), true)
-	if err != nil {
-		return nil, err
+	w, h := m.size()
+	x, y := int(ci.X-m.r.Left), int(ci.Y-m.r.Top)
+	out := &inabav1.DesktopCursor{X: float64(x), Y: float64(y), Visible: ci.Flags&1 != 0 && ci.Cursor != 0 && x >= 0 && y >= 0 && x < w && y < h}
+	if ci.Cursor != 0 && ci.Cursor != s.handle {
+		if img, hx, hy := cursorImage(ci.Cursor); img != nil {
+			s.handle, s.hotX, s.hotY = ci.Cursor, hx, hy
+			s.serial++
+			out.Image = img
+		}
 	}
-	f.Data = append([]byte(nil), f.Data...)
-	return f, nil
+	out.Serial, out.HotX, out.HotY, out.Css = s.serial, s.hotX, s.hotY, sysCursors()[s.handle]
+	return out
+}
+
+type bitmapObject struct {
+	Type, Width, Height, WidthBytes int32
+	Planes, BitsPixel               uint16
+	Bits                            uintptr
+}
+
+// cursorImage is a pointer's image as PNG, and its hot spot. It is drawn twice, on black and on white, as DrawIconEx
+// draws any kind of pointer: what of the background shows through is its alpha.
+func cursorImage(cur uintptr) (img []byte, hotX, hotY uint32) {
+	var ii iconInfo
+	if r, _, _ := getIconInfo.Call(cur, uintptr(unsafe.Pointer(&ii))); r == 0 {
+		return nil, 0, 0
+	}
+	defer func() {
+		for _, b := range []uintptr{ii.Mask, ii.Color} {
+			if b != 0 {
+				deleteObject.Call(b)
+			}
+		}
+	}()
+	var bm bitmapObject
+	b := ii.Color
+	if b == 0 {
+		b = ii.Mask
+	}
+	if r, _, _ := getObject.Call(b, unsafe.Sizeof(bm), uintptr(unsafe.Pointer(&bm))); r == 0 {
+		return nil, 0, 0
+	}
+	w, h := int(bm.Width), int(bm.Height)
+	if ii.Color == 0 {
+		// A monochrome pointer's mask is its AND half over its XOR half.
+		h /= 2
+	}
+	if w <= 0 || h <= 0 || w > 256 || h > 256 {
+		return nil, 0, 0
+	}
+	dc, _, _ := createCompatibleDC.Call(0)
+	if dc == 0 {
+		return nil, 0, 0
+	}
+	defer deleteDC.Call(dc)
+	bi := bitmapInfoHeader{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32}
+	bi.Size = uint32(unsafe.Sizeof(bi))
+	var bits unsafe.Pointer
+	bmp, _, _ := createDIBSection.Call(dc, uintptr(unsafe.Pointer(&bi)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
+	if bmp == 0 {
+		return nil, 0, 0
+	}
+	defer deleteObject.Call(bmp)
+	old, _, _ := selectObject.Call(dc, bmp)
+	defer selectObject.Call(dc, old)
+	pix := unsafe.Slice((*byte)(bits), w*h*4)
+	on := func(bg byte) []byte {
+		for i := range pix {
+			pix[i] = bg
+		}
+		drawIconEx.Call(dc, 0, 0, cur, uintptr(w), uintptr(h), 0, 0, 3) // DI_NORMAL
+		gdiFlush.Call()
+		return append([]byte(nil), pix...)
+	}
+	black, white := on(0), on(255)
+	return cursorPNG(w, h, unblend(black, white)), ii.XHot, ii.YHot
+}
+
+// unblend is the straight-alpha RGBA of a picture drawn on black and on white (BGRA each): a pixel's alpha is how
+// little of the background shows through. One that inverts what is under it, as the old I-beam does, is black.
+func unblend(black, white []byte) []byte {
+	out := make([]byte, len(black))
+	for i := 0; i+3 < len(black); i += 4 {
+		through := int(white[i+1]) - int(black[i+1])
+		if through < 0 {
+			out[i+3] = 255
+			continue
+		}
+		a := 255 - through
+		out[i+3] = byte(a)
+		if a > 0 {
+			for c := range 3 {
+				out[i+c] = byte(min(255, int(black[i+2-c])*255/a))
+			}
+		}
+	}
+	return out
+}
+
+// onInput keeps a locked thread on the desktop taking input, as Chrome Remote Desktop's
+// ScopedThreadDesktop does. A process allowed to open it (inaba-desktop-helper's agent, run as
+// SYSTEM) so sees and drives the lock screen, UAC's prompt and Ctrl+Alt+Del's screen; the host,
+// which is not, cannot open it then and stays where it is.
+type onInput struct{ first, cur uintptr }
+
+func newOnInput() *onInput {
+	first, _, _ := getThreadDesktop.Call(uintptr(windows.GetCurrentThreadId()))
+	return &onInput{first: first}
+}
+
+// deskName is a desktop's name, such as Default or Winlogon.
+func deskName(h uintptr) string {
+	var buf [64]uint16
+	var need uint32
+	getUserObjectInfo.Call(h, 2, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)*2), uintptr(unsafe.Pointer(&need))) // UOI_NAME
+	return windows.UTF16ToString(buf[:])
+}
+
+// follow moves the thread to the desktop taking input when it is another, calling release first:
+// a thread with a DC open on its desktop cannot leave it. It says whether release was called.
+func (t *onInput) follow(release func()) bool {
+	const access = windows.GENERIC_READ | windows.GENERIC_WRITE | windows.GENERIC_EXECUTE
+	h, _, _ := openInputDesktop.Call(0, 0, access)
+	if h == 0 {
+		return false
+	}
+	here := t.cur
+	if here == 0 {
+		here = t.first
+	}
+	if strings.EqualFold(deskName(h), deskName(here)) {
+		closeDesktop.Call(h)
+		return false
+	}
+	if release != nil {
+		release()
+	}
+	if r, _, _ := setThreadDesktop.Call(h); r == 0 {
+		closeDesktop.Call(h)
+		return release != nil
+	}
+	if t.cur != 0 {
+		closeDesktop.Call(t.cur)
+	}
+	t.cur = h
+	return release != nil
+}
+
+// back puts the thread on its first desktop again.
+func (t *onInput) back() {
+	if t.cur != 0 {
+		setThreadDesktop.Call(t.first)
+		closeDesktop.Call(t.cur)
+		t.cur = 0
+	}
+}
+
+// onInputDesktop runs do on a thread on the desktop taking input, and puts the thread back before
+// Go may run others on it.
+func onInputDesktop(do func() error) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	on := newOnInput()
+	defer on.back()
+	on.follow(nil)
+	return do()
+}
+
+func (gdi) Screenshot(_ context.Context, req *inabav1.DesktopScreenshot) (f *Frame, err error) {
+	err = onInputDesktop(func() error {
+		m, err := find(req.DisplayId)
+		if err != nil {
+			return err
+		}
+		g, err := newGrabber()
+		if err != nil {
+			return err
+		}
+		defer g.close()
+		if f, err = g.grab(m, int(req.MaxDimension), true); err != nil {
+			return err
+		}
+		f.Data = append([]byte(nil), f.Data...)
+		return nil
+	})
+	return f, err
 }
 
 func (gdi) Capture(ctx context.Context, req *inabav1.DesktopCaptureStart, sink func(*Frame)) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	g, err := newGrabber()
-	if err != nil {
-		return err
+	// Deferred first, so the grabber is closed before the thread goes back.
+	on := newOnInput()
+	defer on.back()
+	var g *grabber
+	defer func() {
+		if g != nil {
+			g.close()
+		}
+	}()
+	release := func() {
+		if g != nil {
+			g.close()
+			g = nil
+		}
 	}
-	defer g.close()
 	fps := time.Duration(req.MaxFps)
 	if fps == 0 {
 		fps = 30
@@ -299,11 +517,25 @@ func (gdi) Capture(ctx context.Context, req *inabav1.DesktopCaptureStart, sink f
 	tick := time.NewTicker(time.Second / fps)
 	defer tick.Stop()
 	shown := false
+	var sent pointerSent
 	for {
-		m, err := find(req.DisplayId)
+		on.follow(release)
+		var err error
+		if g == nil {
+			if g, err = newGrabber(); err != nil && !shown {
+				return err
+			}
+		}
+		var m monitor
+		if g != nil {
+			m, err = find(req.DisplayId)
+		}
 		if err == nil {
 			var f *Frame
-			if f, err = g.grab(m, int(req.MaxDimension), req.ShowCursor); err == nil {
+			if f, err = g.grab(m, int(req.MaxDimension), req.ShowCursor && !req.CursorApart); err == nil {
+				if req.CursorApart {
+					f.Cursor = sent.pointer(m)
+				}
 				sink(f)
 				shown = true
 			}
@@ -363,9 +595,48 @@ func send(ins ...input) error {
 		return nil
 	}
 	if n, _, err := sendInput.Call(uintptr(len(ins)), uintptr(unsafe.Pointer(&ins[0])), unsafe.Sizeof(ins[0])); int(n) != len(ins) {
-		return fmt.Errorf("Windows took no input: %w", err)
+		return whyRefused(err)
 	}
 	return nil
+}
+
+// whyRefused reads what refused needs: the desktop taking input, and who runs the window in front.
+func whyRefused(err error) error {
+	name := ""
+	if h, _, _ := openInputDesktop.Call(0, 0, 1); h != 0 { // DESKTOP_READOBJECTS
+		name = deskName(h)
+		closeDesktop.Call(h)
+	}
+	var front uint32
+	var pid uint32
+	if w := windows.GetForegroundWindow(); w != 0 {
+		if _, e := windows.GetWindowThreadProcessId(w, &pid); e == nil {
+			if p, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid); e == nil {
+				var t windows.Token
+				if windows.OpenProcessToken(p, windows.TOKEN_QUERY, &t) == nil {
+					front = integrity(t)
+					t.Close()
+				}
+				windows.CloseHandle(p)
+			}
+		}
+	}
+	return refused(name, front, integrity(windows.GetCurrentProcessToken()), err)
+}
+
+// integrity is a token's integrity level, the last part of its mandatory label; 0 when unknown.
+func integrity(t windows.Token) uint32 {
+	var n uint32
+	_ = windows.GetTokenInformation(t, windows.TokenIntegrityLevel, nil, 0, &n)
+	if n == 0 {
+		return 0
+	}
+	b := make([]byte, n)
+	if windows.GetTokenInformation(t, windows.TokenIntegrityLevel, &b[0], n, &n) != nil {
+		return 0
+	}
+	sid := (*windows.Tokenmandatorylabel)(unsafe.Pointer(&b[0])).Label.Sid
+	return sid.SubAuthority(uint32(sid.SubAuthorityCount()) - 1)
 }
 
 // at moves the pointer to a place on a display, in its pixels.
@@ -425,9 +696,14 @@ var named = map[string]struct {
 	"Home": {0x24, true}, "End": {0x23, true}, "PageUp": {0x21, true}, "PageDown": {0x22, true},
 	"F1": {0x70, false}, "F2": {0x71, false}, "F3": {0x72, false}, "F4": {0x73, false}, "F5": {0x74, false}, "F6": {0x75, false},
 	"F7": {0x76, false}, "F8": {0x77, false}, "F9": {0x78, false}, "F10": {0x79, false}, "F11": {0x7A, false}, "F12": {0x7B, false},
+	"Shift": {0x10, false}, "Control": {0x11, false}, "Alt": {0x12, false}, "Meta": {0x5B, false},
 }
 
 func (gdi) Input(_ context.Context, in *inabav1.DesktopInput) error {
+	return onInputDesktop(func() error { return inject(in) })
+}
+
+func inject(in *inabav1.DesktopInput) error {
 	d := in.DisplayId
 	switch e := in.Event.(type) {
 	case *inabav1.DesktopInput_Move:
@@ -438,11 +714,17 @@ func (gdi) Input(_ context.Context, in *inabav1.DesktopInput) error {
 		return send(mv)
 	case *inabav1.DesktopInput_Click:
 		c := e.Click
+		down, up := buttons(c.Button)
+		switch c.Action {
+		case inabav1.DesktopKey_ACTION_DOWN:
+			return send(mouse(0, 0, 0, down))
+		case inabav1.DesktopKey_ACTION_UP:
+			return send(mouse(0, 0, 0, up))
+		}
 		mv, err := at(d, c.X, c.Y)
 		if err != nil {
 			return err
 		}
-		down, up := buttons(c.Button)
 		hold, release := held(c.Modifiers)
 		ins := append([]input{mv}, hold...)
 		for range max(1, c.Count) {
@@ -487,6 +769,22 @@ func (gdi) Input(_ context.Context, in *inabav1.DesktopInput) error {
 		return send(ins...)
 	}
 	return errors.New("no input given")
+}
+
+func (gdi) Pointer(_ context.Context, display uint32) (x, y float64, err error) {
+	err = onInputDesktop(func() error {
+		m, err := find(display)
+		if err != nil {
+			return err
+		}
+		var p struct{ X, Y int32 }
+		if r, _, err := getCursorPos.Call(uintptr(unsafe.Pointer(&p))); r == 0 {
+			return fmt.Errorf("could not read where the pointer is: %w", err)
+		}
+		x, y = float64(p.X-m.r.Left), float64(p.Y-m.r.Top)
+		return nil
+	})
+	return x, y, err
 }
 
 func pressKey(k *inabav1.DesktopKey) error {

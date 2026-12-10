@@ -23,7 +23,51 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
 - **The desktop** (`internal/desktop`, the module in `internal/modules/desktop`) is the machine's own screen: macOS
   through the app the host is linked into, Windows through GDI, Linux over the X protocol (an X11 session, or the
   host's own headless one: with the Headless setting on a Linux host it runs Xvfb and a desktop session in it,
-  `headless_linux.go`, and points DISPLAY at it for what it starts after). Wayland sessions are not seen or driven.
+  `headless_linux.go`, and points DISPLAY at it for what it starts after). A Wayland session is seen and driven over
+  the compositor's own protocols where it offers them, as the wlroots family does (Sway, Hyprland, river, labwc,
+  niri): `wayland.go` and `waylandcapture.go`, over a hand-written Wayland wire client (`internal/desktop/wl`), with
+  ext-image-copy-capture (the pointer sent apart) or wlr-screencopy, wlr-virtual-pointer and virtual-keyboard (a
+  keymap of inaba's own, `xkb.go`); `linux.go` picks it over X11 when the session has a Wayland socket, and only
+  connects to a compositor run by the host's own user. GNOME, KDE and COSMIC offer a program their screen only
+  through xdg-desktop-portal, which asks the person at the machine: there, `inaba-desktop-helper serve` (Linux,
+  `cmd/inaba-desktop-helper/main_linux.go`) serves it, a child of the host's run as the user, which
+  `internal/modules/desktop/helper_linux.go` starts whenever `desk.Portal()` says the session needs it and no host-wide
+  headless desktop stands in. It is `internal/desktop/portal` (RemoteDesktop with ScreenCast over godbus, input by the
+  portal's Notify* calls, or with `DesktopSettings.gnome_direct` GNOME's own org.gnome.Mutter.RemoteDesktop and
+  ScreenCast, which also make a GNOME session with no monitor a virtual one), its frames from PipeWire through
+  `internal/desktophelper/pipewire` (libpipewire-0.3 loaded at run time with purego, the pointer from SPA_META_Cursor;
+  the SPA PODs in `internal/desktop/spa`); only it loads a C library, so inaba stays one static binary. The wire is
+  pipe.go's over a socketpair on fd 3, frames' pixels crossing in sealed memfds; the helper ends when the wire does.
+  Displays are the session's outputs (`desk.Outputs`, read over Wayland, which asks no one); the portal's session
+  starts only when a person opens or drives the desktop in a client (the module calls `desk.Sharer.Share`, op
+  `OpShare`), never for an agent; the portal's restore token, or that the person refused, is kept in
+  `desktop-portal-grant` in the host's data folder. X11, Wayland and the portal share input's order of steps and the
+  keysyms (`keysym.go`, `Drive` for the portal). How to run the tests that need a real compositor:
+  [testing-desktop.md](testing-desktop.md).
+  The headless desktop is shared host-wide by default, or per project or per thread (`DesktopSettings.headless_sharing`):
+  then each project or thread gets its own Xvfb and session, started on first use and stopped once unused for a
+  while (no viewer, no turn, no X client but its session's) or when its thread is deleted
+  (`internal/modules/desktop/headless.go`). Its display number stays held for it, so processes given its DISPLAY
+  never find another's desktop there; the host's DISPLAY is left alone; the thread's processes get theirs through `module.Contribution.Env`, which the host adds to its agent
+  sessions and CLI, and the shell module to its shells (`module.Threads.Env`). Each has its own state, control and
+  captures; the desktop calls and the agent tools name the thread whose desktop they mean (`thread_id`).
+  On Windows, the host's GDI desktop cannot reach secure desktops (lock screen, UAC, Ctrl+Alt+Del) nor windows run as
+  administrator. Once installed (from the tray's Desktop Helper submenu, `internal/tray`, which also puts up the
+  question for `RequestDesktopHelper`; `desktophelper.Query` says its state, version and the staged one's),
+  `inaba-desktop-helper` (`cmd/inaba-desktop-helper`, `internal/desktophelper`, shipped beside inaba.exe and installed
+  to Program Files with UAC consent) runs as a
+  LocalSystem service that keeps an agent, SYSTEM in the console's session, serving `internal/desktop`'s own GDI desktop
+  (which follows the input desktop) over `\\.\pipe\inaba-desktop-helper` (`internal/desktop/pipe.go`, the same
+  ops as libinaba's `Remote`). The module (`internal/modules/desktop/helper*.go`) registers that Remote as the host's
+  desktop while it reaches it, and the GDI one otherwise; a helper that dies soon after it is reached is tried again
+  later and later, at most a minute apart.
+  The pointer goes apart from the picture when a viewer asks (`DesktopCaptureStart.cursor_apart`), as VNC's cursor
+  pseudo-encoding does: providers send a `DesktopCursor` (PNG image once a serial, hot spot, CSS keyword when it is a
+  system cursor, position) with frames, and the Mac app through `inaba_desktop_cursor`; the module's cast keeps the
+  image and sends it to each viewer once a serial (`internal/modules/desktop/cast.go`), and draws it into a picture of
+  their own for viewers that did not ask, when they share a capture that sends it apart. The browser's screencast has no
+  pointer: `internal/modules/browser/shape.go` looks up the CSS cursor where the mouse last went, as a keyword in
+  `PageFrame.cursor`. Clients show it with `web/src/lib/cursor.ts`, `PointerShape.swift` and `DesktopRules.pointerType`.
 - **Modules** (`internal/modules/*`, interface in `pkg/module`) are a host's optional parts:
   browser, devices, desktop, files, terminal, automation, mcp, …; each has its web side in
   `web/src/modules/*`. Each runs in an fx app of its own (`internal/modules/modules.go`), so one

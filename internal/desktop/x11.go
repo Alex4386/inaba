@@ -26,23 +26,13 @@ import (
 // An X11 display's desktop, over the X protocol itself: GetImage for the picture, XTEST for
 // input, RandR for the monitors and XFIXES for the pointer. No cgo or library is needed, so
 // it also serves Xvfb and a VNC server's display.
-// shortcut: Wayland has no such protocol; its sessions need xdg-desktop-portal's ScreenCast and
-// RemoteDesktop with PipeWire, built when a Wayland host asks.
+// A Wayland session is not shown through XWayland, which sees only its X programs: wayland_linux.go drives the
+// wlroots desktops over their own protocols, and linux.go picks between the two.
 // shortcut: GetImage copies each frame through the X socket, about 15 frames a second at 4K;
 // MIT-SHM is the faster way once that is too slow.
 
-func init() {
-	if os.Getenv("DISPLAY") != "" {
-		Register(&x11{})
-	}
-}
-
 // X11 is the desktop of an X display, such as ":7"; "" is the one DISPLAY names.
 func X11(display string) Desktop { return &x11{display: display} }
-
-func (x *x11) wayland() bool {
-	return x.display == "" && (os.Getenv("XDG_SESSION_TYPE") == "wayland" || os.Getenv("WAYLAND_DISPLAY") != "")
-}
 
 type x11 struct {
 	// display is the X display to reach; "" is DISPLAY's.
@@ -158,10 +148,6 @@ func (x *x11) Displays(context.Context) ([]*inabav1.DesktopDisplay, error) {
 
 func (x *x11) Permissions(context.Context) (*inabav1.DesktopPermissions, error) {
 	denied := inabav1.DesktopPermission_DESKTOP_PERMISSION_DENIED
-	if x.wayland() {
-		return &inabav1.DesktopPermissions{Capture: denied, Input: denied,
-			Hint: "This is a Wayland session, which inaba cannot see or drive yet: sign in to an X11 (Xorg) session."}, nil
-	}
 	if _, err := x.open(); err != nil {
 		return &inabav1.DesktopPermissions{Capture: denied, Input: denied, Hint: err.Error()}, nil
 	}
@@ -187,7 +173,7 @@ func (x *x11) grab(c *xgb.Conn, m monitorX, limit int, cursor bool) (*Frame, err
 	}
 	w, h := scaled(m.w, m.h, limit)
 	if w != m.w || h != m.h {
-		data = shrink(data, m.w, m.h, w, h)
+		data = Resize(data, m.w, m.h, w, h)
 	}
 	return &Frame{DisplayID: m.id, Width: w, Height: h, Stride: w * 4, Format: inabav1.DesktopPixelFormat_DESKTOP_PIXEL_FORMAT_BGRA,
 		Data: data, TimestampNS: uint64(time.Now().UnixNano())}, nil
@@ -217,6 +203,61 @@ func (x *x11) drawCursor(c *xgb.Conn, data []byte, m monitorX) {
 	}
 }
 
+// cursor is the pointer apart from the picture, its image only when its serial is not sent's, which it then becomes;
+// nil when the server does not say.
+func (x *x11) cursor(c *xgb.Conn, m monitorX, sent *uint64) *inabav1.DesktopCursor {
+	cur, err := xfixes.GetCursorImageAndName(c).Reply()
+	if err != nil {
+		return nil
+	}
+	px, py := int(cur.X)-m.x, int(cur.Y)-m.y
+	out := &inabav1.DesktopCursor{Serial: uint64(cur.CursorSerial), HotX: uint32(cur.Xhot), HotY: uint32(cur.Yhot), Css: xCursorCSS(cur.Name),
+		X: float64(px), Y: float64(py), Visible: px >= 0 && py >= 0 && px < m.w && py < m.h}
+	if out.Serial != *sent {
+		w, h := int(cur.Width), int(cur.Height)
+		rgba := make([]byte, 0, w*h*4)
+		for _, p := range cur.CursorImage[:min(len(cur.CursorImage), w*h)] {
+			// XFIXES' ARGB is premultiplied; PNG's is not.
+			a, r, g, b := p>>24, p>>16&0xff, p>>8&0xff, p&0xff
+			if a > 0 {
+				r, g, b = min(255, r*255/a), min(255, g*255/a), min(255, b*255/a)
+			}
+			rgba = append(rgba, byte(r), byte(g), byte(b), byte(a))
+		}
+		if out.Image = cursorPNG(w, h, rgba); out.Image != nil {
+			*sent = out.Serial
+		}
+	}
+	return out
+}
+
+// xCursorNames are the X cursor names (the cursor font's, and those themes give the same shapes) that are not CSS
+// keywords themselves, as the CSS keyword each is; a theme's cursor named by its CSS keyword is that keyword.
+var xCursorNames = map[string]string{
+	"left_ptr": "default", "arrow": "default", "top_left_arrow": "default", "left_arrow": "default",
+	"xterm": "text", "ibeam": "text", "hand1": "pointer", "hand2": "pointer", "hand": "pointer", "pointing_hand": "pointer",
+	"watch": "wait", "left_ptr_watch": "progress", "half-busy": "progress", "cross": "crosshair", "tcross": "crosshair",
+	"cross_reverse": "crosshair", "diamond_cross": "crosshair", "fleur": "move", "size_all": "move",
+	"crossed_circle": "not-allowed", "circle": "not-allowed", "forbidden": "not-allowed", "dnd-no-drop": "no-drop",
+	"question_arrow": "help", "whats_this": "help", "left_ptr_help": "help", "openhand": "grab", "closedhand": "grabbing",
+	"dnd-copy": "copy", "dnd-link": "alias", "link": "alias", "dnd-move": "move", "plus": "cell",
+	"sb_h_double_arrow": "ew-resize", "h_double_arrow": "ew-resize", "size_hor": "ew-resize",
+	"sb_v_double_arrow": "ns-resize", "v_double_arrow": "ns-resize", "size_ver": "ns-resize",
+	"size_fdiag": "nwse-resize", "bd_double_arrow": "nwse-resize", "size_bdiag": "nesw-resize", "fd_double_arrow": "nesw-resize",
+	"split_h": "col-resize", "split_v": "row-resize",
+	"top_side": "n-resize", "bottom_side": "s-resize", "right_side": "e-resize", "left_side": "w-resize",
+	"top_left_corner": "nw-resize", "top_right_corner": "ne-resize", "bottom_left_corner": "sw-resize", "bottom_right_corner": "se-resize",
+}
+
+// xCursorCSS is the CSS keyword of an X cursor's name; "" for a name that is none, or none at all (a cursor an app
+// made of its own picture).
+func xCursorCSS(name string) string {
+	if CursorKeywords[name] {
+		return name
+	}
+	return xCursorNames[name]
+}
+
 func (x *x11) Screenshot(_ context.Context, req *inabav1.DesktopScreenshot) (*Frame, error) {
 	c, err := x.open()
 	if err != nil {
@@ -241,13 +282,18 @@ func (x *x11) Capture(ctx context.Context, req *inabav1.DesktopCaptureStart, sin
 	tick := time.NewTicker(time.Second / fps)
 	defer tick.Stop()
 	shown := false
+	// The serial of the pointer's image last sent, so it is sent again only once it changes.
+	var sent uint64
 	for {
 		c, err := x.open()
 		if err == nil {
 			var m monitorX
 			if m, err = x.find(c, req.DisplayId); err == nil {
 				var f *Frame
-				if f, err = x.grab(c, m, int(req.MaxDimension), req.ShowCursor); err == nil {
+				if f, err = x.grab(c, m, int(req.MaxDimension), req.ShowCursor && !req.CursorApart); err == nil {
+					if req.CursorApart && x.fixes {
+						f.Cursor = x.cursor(c, m, &sent)
+					}
 					sink(f)
 					shown = true
 				}
@@ -274,42 +320,6 @@ const (
 	xKeyPress, xKeyRelease, xButtonPress, xButtonRelease, xMotion = 2, 3, 4, 5, 6
 )
 
-// Named keys' keysyms.
-var keysyms = map[string]xproto.Keysym{
-	"Enter": 0xff0d, "Return": 0xff0d, "Tab": 0xff09, "Space": 0x20, "Backspace": 0xff08, "Escape": 0xff1b,
-	"Delete": 0xffff, "Insert": 0xff63, "ArrowLeft": 0xff51, "ArrowUp": 0xff52, "ArrowRight": 0xff53, "ArrowDown": 0xff54,
-	"Home": 0xff50, "End": 0xff57, "PageUp": 0xff55, "PageDown": 0xff56,
-	"F1": 0xffbe, "F2": 0xffbf, "F3": 0xffc0, "F4": 0xffc1, "F5": 0xffc2, "F6": 0xffc3,
-	"F7": 0xffc4, "F8": 0xffc5, "F9": 0xffc6, "F10": 0xffc7, "F11": 0xffc8, "F12": 0xffc9,
-}
-
-func modifierSym(name string) (xproto.Keysym, bool) {
-	switch strings.ToLower(name) {
-	case "shift":
-		return 0xffe1, true
-	case "control", "ctrl":
-		return 0xffe3, true
-	case "alt", "option":
-		return 0xffe9, true
-	case "meta", "command", "cmd", "super", "win":
-		return 0xffeb, true
-	}
-	return 0, false
-}
-
-// keysym is the keysym of a character: Latin-1 as it is, the rest of Unicode above 0x1000000.
-func keysym(r rune) xproto.Keysym {
-	switch {
-	case r == '\n':
-		return 0xff0d
-	case r == '\t':
-		return 0xff09
-	case r >= 0x20 && r <= 0x7e, r >= 0xa0 && r <= 0xff:
-		return xproto.Keysym(r)
-	}
-	return xproto.Keysym(0x01000000 | r)
-}
-
 type inputX struct {
 	*x11
 	c *xgb.Conn
@@ -325,13 +335,31 @@ func (x *x11) Input(_ context.Context, in *inabav1.DesktopInput) error {
 	}
 	x.keys.Lock()
 	defer x.keys.Unlock()
-	if err := (inputX{x, c}).do(in); err != nil {
+	if err := drive(inputX{x, c}, in); err != nil {
 		x.drop(c)
 		return err
 	}
 	// A round trip, so the input is in before the call returns.
 	_, err = xproto.GetInputFocus(c).Reply()
 	return err
+}
+
+func (x *x11) Pointer(_ context.Context, display uint32) (float64, float64, error) {
+	c, err := x.open()
+	if err != nil {
+		return 0, 0, err
+	}
+	m, err := x.find(c, display)
+	if err != nil {
+		x.drop(c)
+		return 0, 0, err
+	}
+	p, err := xproto.QueryPointer(c, x.root).Reply()
+	if err != nil {
+		x.drop(c)
+		return 0, 0, err
+	}
+	return float64(int(p.RootX) - m.x), float64(int(p.RootY) - m.y), nil
 }
 
 func (i inputX) fake(typ, detail byte, rx, ry int) {
@@ -347,7 +375,7 @@ func (i inputX) move(display uint32, x, y float64) error {
 	return nil
 }
 
-func button(b inabav1.DesktopButton) byte {
+func xButton(b inabav1.DesktopButton) byte {
 	switch b {
 	case inabav1.DesktopButton_DESKTOP_BUTTON_MIDDLE:
 		return 2
@@ -357,86 +385,45 @@ func button(b inabav1.DesktopButton) byte {
 	return 1
 }
 
-func (i inputX) do(in *inabav1.DesktopInput) error {
-	d := in.DisplayId
-	switch e := in.Event.(type) {
-	case *inabav1.DesktopInput_Move:
-		return i.move(d, e.Move.X, e.Move.Y)
-	case *inabav1.DesktopInput_Click:
-		c := e.Click
-		if err := i.move(d, c.X, c.Y); err != nil {
-			return err
+func (i inputX) button(b inabav1.DesktopButton, down bool) error {
+	typ := byte(xButtonRelease)
+	if down {
+		typ = xButtonPress
+	}
+	i.fake(typ, xButton(b), 0, 0)
+	return nil
+}
+
+// wheel presses the wheel's buttons: 4 up, 5 down, 6 left, 7 right, a line each.
+func (i inputX) wheel(dx, dy int) error {
+	for _, w := range []struct {
+		n        int
+		neg, pos byte
+	}{{dy, 4, 5}, {dx, 6, 7}} {
+		b := w.pos
+		if w.n < 0 {
+			b = w.neg
 		}
-		release, err := i.hold(c.Modifiers)
-		if err != nil {
-			return err
-		}
-		b := button(c.Button)
-		for range max(1, c.Count) {
+		for range max(w.n, -w.n) {
 			i.fake(xButtonPress, b, 0, 0)
 			i.fake(xButtonRelease, b, 0, 0)
 		}
-		release()
-		return nil
-	case *inabav1.DesktopInput_Drag:
-		g := e.Drag
-		if err := i.move(d, g.FromX, g.FromY); err != nil {
-			return err
-		}
-		b := button(g.Button)
-		i.fake(xButtonPress, b, 0, 0)
-		for k := 1; k <= 10; k++ {
-			t := float64(k) / 10
-			_ = i.move(d, g.FromX+(g.ToX-g.FromX)*t, g.FromY+(g.ToY-g.FromY)*t)
-			_, _ = xproto.GetInputFocus(i.c).Reply()
-			time.Sleep(8 * time.Millisecond)
-		}
-		i.fake(xButtonRelease, b, 0, 0)
-		return nil
-	case *inabav1.DesktopInput_Key:
-		return i.key(e.Key)
-	case *inabav1.DesktopInput_Type:
-		for _, r := range e.Type.Text {
-			if r == '\r' {
-				continue
-			}
-			if err := i.tap(keysym(r), nil, inabav1.DesktopKey_ACTION_PRESS); err != nil {
-				return err
-			}
-		}
-		return nil
-	case *inabav1.DesktopInput_Scroll:
-		s := e.Scroll
-		if err := i.move(d, s.X, s.Y); err != nil {
-			return err
-		}
-		// The wheel is buttons: 4 up, 5 down, 6 left, 7 right, a line each.
-		for _, w := range []struct {
-			n        float64
-			neg, pos byte
-		}{{s.Dy, 4, 5}, {s.Dx, 6, 7}} {
-			b := w.pos
-			if w.n < 0 {
-				b = w.neg
-			}
-			for range int(math.Round(math.Abs(w.n))) {
-				i.fake(xButtonPress, b, 0, 0)
-				i.fake(xButtonRelease, b, 0, 0)
-			}
-		}
-		return nil
 	}
-	return errors.New("no input given")
+	return nil
 }
 
-func (i inputX) key(k *inabav1.DesktopKey) error {
-	if sym, ok := keysyms[k.Key]; ok {
-		return i.tap(sym, k.Modifiers, k.Action)
+func (i inputX) text(syms []uint32) error {
+	for _, sym := range syms {
+		if err := i.tap(sym, nil, inabav1.DesktopKey_ACTION_PRESS); err != nil {
+			return err
+		}
 	}
-	if r := []rune(k.Key); len(r) == 1 {
-		return i.tap(keysym(r[0]), k.Modifiers, k.Action)
-	}
-	return fmt.Errorf("no key %s", k.Key)
+	return nil
+}
+
+func (i inputX) flush() error {
+	_, err := xproto.GetInputFocus(i.c).Reply()
+	return err
 }
 
 // keymap reads the keyboard's mapping once a connection.
@@ -475,23 +462,24 @@ func (i inputX) spare() (xproto.Keycode, bool) {
 }
 
 // hold presses the named modifiers, and gives what lets them go again.
-func (i inputX) hold(names []string) (func(), error) {
+func (i inputX) hold(names []string) (func() error, error) {
 	if err := i.keymap(); err != nil {
 		return nil, err
 	}
 	var held []xproto.Keycode
 	for _, n := range names {
 		if sym, ok := modifierSym(n); ok {
-			if code, _, ok := i.code(sym); ok {
+			if code, _, ok := i.code(xproto.Keysym(sym)); ok {
 				i.fake(xKeyPress, byte(code), 0, 0)
 				held = append(held, code)
 			}
 		}
 	}
-	return func() {
+	return func() error {
 		for _, code := range slices.Backward(held) {
 			i.fake(xKeyRelease, byte(code), 0, 0)
 		}
+		return nil
 	}, nil
 }
 
@@ -499,10 +487,11 @@ func (i inputX) hold(names []string) (func(), error) {
 // press, as xdotool does.
 // shortcut: an app that has not caught up with the lent mapping may see the key it had; a
 // short wait covers most, an input method is the sure way.
-func (i inputX) tap(sym xproto.Keysym, mods []string, action inabav1.DesktopKey_Action) error {
+func (i inputX) tap(key uint32, mods []string, action inabav1.DesktopKey_Action) error {
 	if err := i.keymap(); err != nil {
 		return err
 	}
+	sym := xproto.Keysym(key)
 	code, shift, ok := i.code(sym)
 	lent := false
 	if !ok {

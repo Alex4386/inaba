@@ -19,3 +19,5 @@ func logOf(Spec) string                              { return "" }
 func stop(Spec) error                                { return nil }
 func start(Spec, string, []string) ([]string, error) { return nil, check() }
 func remove(Spec) error                              { return nil }
+func helperHere() bool                               { return false }
+func removeHelper() error                            { return nil }

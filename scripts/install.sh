@@ -167,6 +167,14 @@ had=
 cp "$tmp/inaba_${tag}_${os}_${arch}/inaba" "$bin_dir/.inaba.new"
 chmod 755 "$bin_dir/.inaba.new"
 mv -f "$bin_dir/.inaba.new" "$bin_dir/inaba"
+# Beside it, the desktop helper, which shares a GNOME, KDE or COSMIC screen through its portal (releases from before it
+# have none).
+helper="$tmp/inaba_${tag}_${os}_${arch}/inaba-desktop-helper"
+if [ -e "$helper" ]; then
+	cp "$helper" "$bin_dir/.inaba-desktop-helper.new"
+	chmod 755 "$bin_dir/.inaba-desktop-helper.new"
+	mv -f "$bin_dir/.inaba-desktop-helper.new" "$bin_dir/inaba-desktop-helper"
+fi
 say "Installed inaba $tag in $bin_dir."
 case ":$PATH:" in
 *":$bin_dir:"*) ;;

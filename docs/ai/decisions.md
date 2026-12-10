@@ -33,6 +33,56 @@ service that runs strangers' code. Everything below follows from that.
 - The browser module is on by default, and keeps sites' sign-ins between restarts, so the agent
   works in a real, signed-in browser.
 - Once the devices module is on, agents may use the devices until the owner turns that off.
+- On Windows, inaba-desktop-helper is a service run as SYSTEM whose agent serves the console's desktop to the host
+  (the desktop module's Secure screens and administrator windows). The host stays unprivileged; the helper is a
+  binary of its own holding the desktop and nothing else (no network, no settings, no agents' code). Installed means
+  in use: there is no separate on/off switch, which would be one more state to get wrong. It is installed, updated
+  and removed only with a yes from the person at the machine, to a question the host's tray (internal/tray) puts up
+  there explaining what it is, and then Windows' own consent from an administrator: from the tray's Desktop Helper
+  submenu, from a request in the desktop settings (RequestDesktopHelper; nothing is done from afar), or, for an
+  update, asked once by the tray after inaba updated itself with a newer helper beside it, a No kept for that
+  version. `DesktopSettings.desktop_helper` is only derived from the installed state now; a client sending true while
+  it is not installed asks to install it, and false is ignored, since clients that do not know the field send false.
+  `inaba ezmode uninstall` asks whether to remove it too (`--full` removes it without asking), by the installed copy
+  in Program Files, never the user-writable one. Once installed, whoever drives the desktop, people and agents with
+  desktop access alike, can answer UAC's prompts, so becomes administrator when the person signed in is one, and can
+  use the lock screen and Ctrl+Alt+Del's screen; passwords typed there cross inaba. The questions say so; that is
+  what it is for. Updating it asks an administrator again: a SYSTEM service updating itself from the copy beside
+  inaba.exe, which the user can write, would hand SYSTEM to any process of theirs. What must hold for it: it serves
+  only the user who installed it (their SID is in the service's command line), and only while they are the one at
+  the console; only that user (by token, same session) talks to its pipe; the host talks only to a pipe SYSTEM owns;
+  the user gets only query, start and stop on the service; its folder (%ProgramFiles%\Inaba\inaba-desktop-helper,
+  its own, and the Inaba folder over it) has a protected DACL only administrators and SYSTEM change; and the host
+  stopping the module stops the service. One installed for another user is theirs: nothing is offered for it.
+- On a Wayland session the desktop is shared the way the compositor lets a program of the user's share it. Sway,
+  Hyprland and the rest of the wlroots family offer capture and virtual input to any program of the session, as X11
+  does, and the host uses them with no prompt, which is no more than X11 gives; which way is told by the protocols the
+  compositor offers, never by its name. The host connects only to a compositor run by its own user (checked on the
+  socket), found through its own XDG_RUNTIME_DIR, never a guessed /run/user/<uid>: a host run as root or as another
+  user would otherwise see and drive someone else's session. Its virtual keyboard has a keymap of its own, sent again
+  only between texts, never in the middle of one, so the person's keyboard is not left with it.
+- GNOME, KDE and COSMIC offer a program of the user's their screen only through xdg-desktop-portal's remote desktop,
+  which asks the person at the machine. inaba-desktop-helper, a child of the host's run as the user, uses it, and only
+  a person's action in inaba (opening or driving the desktop in a client) starts it, so only a person can make the
+  system ask: an agent's tool before then fails, saying the desktop has to be shared at the machine first. Refused,
+  the dialog closed unanswered, or sharing stopped at the machine, it asks again only when a person opens the desktop
+  again, and not within a minute (a viewer left open tries again by itself), which is kept across restarts.
+  The portal's restore token (one grant covers screen and input) is kept in the host's data folder, readable by the
+  user alone, so the person is asked once; stopped from the machine's sharing indicator, the token is dropped, and
+  sharing again asks there again: inaba never takes back by itself a screen the person there stopped sharing. It
+  does not ask while logind says the screen is locked (GNOME refuses then, and throws the grant away). The helper
+  names itself to the portal (me.alex4386.inaba, with a hidden .desktop file of that name) so the dialog says inaba
+  and the grant is inaba's where the portal can tell. The token is not a secret from the user's own programs: an
+  agent with a shell could read it and start its own session past inaba's desktop sharing scopes, as it could reach
+  the compositor or GNOME's own API anyway. inaba writes no portal permission store (KDE's kde-authorized
+  pre-authorises every unsandboxed program, not inaba alone) and suggests none. The helper loads libpipewire with
+  purego, apart from the host, so the host stays one static binary.
+- GNOME's own remote desktop API (org.gnome.Mutter.RemoteDesktop and ScreenCast) shares the screen with no dialog,
+  and any program of the user's may call it. The host uses it only when its owner turns on Share GNOME without asking
+  (`gnome_direct`, off by default), whose text says that GNOME then asks no one at the machine; it also gives a GNOME
+  session with no monitor (started headless) a virtual one, which the portal cannot. With it on, agents with desktop
+  access use the screen as soon as they ask, until the person at the machine stops it from GNOME's sharing indicator:
+  then only a person opening the desktop in inaba starts it again.
 - An agent may start and read other threads of its own project.
 
 **People on one host share it**

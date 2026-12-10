@@ -257,17 +257,7 @@ func (h *Host) rebuild() error {
 // sessionExtras is what the running modules give an agent session of the thread: MCP servers,
 // less what its project goes without, and instructions.
 func (h *Host) sessionExtras(thread *inabav1.Thread) ([]provider.MCPServer, string) {
-	h.served.mu.Lock()
-	contributions := h.served.contributions
-	h.served.mu.Unlock()
-	var project *inabav1.Project
-	if id := thread.GetProjectId(); id != "" && h.projects != nil {
-		if p, err := h.projects.Get(id); err != nil {
-			slog.Warn("could not read the thread's project for its tools", "thread", thread.Id, "error", err.Error())
-		} else if p != nil {
-			project = p.message()
-		}
-	}
+	contributions, project := h.contributionsFor(thread)
 	var out []provider.MCPServer
 	var said []string
 	for _, c := range contributions {
@@ -281,6 +271,46 @@ func (h *Host) sessionExtras(thread *inabav1.Thread) ([]provider.MCPServer, stri
 		}
 	}
 	return out, strings.Join(said, "\n\n")
+}
+
+// contributionsFor is what the running modules contribute, and the thread's project (nil outside one).
+func (h *Host) contributionsFor(thread *inabav1.Thread) ([]module.Contribution, *inabav1.Project) {
+	h.served.mu.Lock()
+	contributions := h.served.contributions
+	h.served.mu.Unlock()
+	var project *inabav1.Project
+	if id := thread.GetProjectId(); id != "" && h.projects != nil {
+		if p, err := h.projects.Get(id); err != nil {
+			slog.Warn("could not read the thread's project for its tools", "thread", thread.Id, "error", err.Error())
+		} else if p != nil {
+			project = p.message()
+		}
+	}
+	return contributions, project
+}
+
+// threadEnv is the environment the running modules give the thread's processes, as NAME=value.
+func (h *Host) threadEnv(thread *inabav1.Thread) []string {
+	contributions, project := h.contributionsFor(thread)
+	var env []string
+	for _, c := range contributions {
+		if c.Env == nil {
+			continue
+		}
+		for k, v := range c.Env(thread, project) {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+// Env is module.Threads'.
+func (h *Host) Env(threadID string) []string {
+	t, err := h.thread(threadID)
+	if err != nil {
+		return nil
+	}
+	return h.threadEnv(t.snapshot())
 }
 
 func (h *Host) routes() map[string]http.Handler {

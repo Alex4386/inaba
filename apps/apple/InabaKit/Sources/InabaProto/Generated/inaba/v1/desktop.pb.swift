@@ -64,6 +64,152 @@ public enum Inaba_V1_DesktopControl: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// Who shares a headless desktop.
+public enum Inaba_V1_DesktopSharing: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// Host-wide: the host has one, every thread's, and the host's own DISPLAY is set to it.
+  case unspecified // = 0
+
+  /// The threads of a project share one; a thread outside any project has its own.
+  case project // = 1
+
+  /// Each thread has its own, ended with the thread.
+  case thread // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .project
+    case 2: self = .thread
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .project: return 1
+    case .thread: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_DesktopSharing] = [
+    .unspecified,
+    .project,
+    .thread,
+  ]
+
+}
+
+public enum Inaba_V1_DesktopHelperState: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// Not a Windows host, or its services could not be asked.
+  case unspecified // = 0
+  case notInstalled // = 1
+
+  /// Installed for the host's user and not running: the host starts it while the desktop module runs.
+  case stopped // = 2
+  case running // = 3
+
+  /// Installed for another user of the machine, whom alone it serves; nothing is offered for it.
+  case otherUser // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .notInstalled
+    case 2: self = .stopped
+    case 3: self = .running
+    case 4: self = .otherUser
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .notInstalled: return 1
+    case .stopped: return 2
+    case .running: return 3
+    case .otherUser: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_DesktopHelperState] = [
+    .unspecified,
+    .notInstalled,
+    .stopped,
+    .running,
+    .otherUser,
+  ]
+
+}
+
+/// What the person at the machine is asked to allow.
+public enum Inaba_V1_DesktopHelperAction: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Install it, when it is not installed.
+  case install // = 1
+
+  /// Update it to DesktopHelper.update.
+  case update // = 2
+
+  /// Remove it, when it is installed for the host's user.
+  case remove // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .install
+    case 2: self = .update
+    case 3: self = .remove
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .install: return 1
+    case .update: return 2
+    case .remove: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_DesktopHelperAction] = [
+    .unspecified,
+    .install,
+    .update,
+    .remove,
+  ]
+
+}
+
 /// Whether the provider may do something the system asks its user about.
 public enum Inaba_V1_DesktopPermission: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
@@ -196,10 +342,15 @@ public enum Inaba_V1_DesktopButton: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// thread_id, here and in the other requests that act on the desktop, says which thread's desktop the caller
+/// means: with a headless desktop shared per project or per thread, each has its own. Empty is the host's desktop,
+/// which is every thread's when it is shared host-wide or is the machine's own screen.
 public struct Inaba_V1_WatchDesktopStateRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var threadID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -211,59 +362,81 @@ public struct Inaba_V1_GetDesktopStateRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  public var threadID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 }
 
-public struct Inaba_V1_DesktopState: Sendable {
+public struct Inaba_V1_DesktopState: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   /// Counts up with each change.
-  public var revision: UInt64 = 0
+  public var revision: UInt64 {
+    get {return _storage._revision}
+    set {_uniqueStorage()._revision = newValue}
+  }
 
   /// Whether this host has a desktop at all; detail says why not.
-  public var available: Bool = false
+  public var available: Bool {
+    get {return _storage._available}
+    set {_uniqueStorage()._available = newValue}
+  }
 
-  public var detail: String = String()
+  public var detail: String {
+    get {return _storage._detail}
+    set {_uniqueStorage()._detail = newValue}
+  }
 
-  public var displays: [Inaba_V1_DesktopDisplay] = []
+  public var displays: [Inaba_V1_DesktopDisplay] {
+    get {return _storage._displays}
+    set {_uniqueStorage()._displays = newValue}
+  }
 
   public var permissions: Inaba_V1_DesktopPermissions {
-    get {return _permissions ?? Inaba_V1_DesktopPermissions()}
-    set {_permissions = newValue}
+    get {return _storage._permissions ?? Inaba_V1_DesktopPermissions()}
+    set {_uniqueStorage()._permissions = newValue}
   }
   /// Returns true if `permissions` has been explicitly set.
-  public var hasPermissions: Bool {return self._permissions != nil}
+  public var hasPermissions: Bool {return _storage._permissions != nil}
   /// Clears the value of `permissions`. Subsequent reads from it will return its default value.
-  public mutating func clearPermissions() {self._permissions = nil}
+  public mutating func clearPermissions() {_uniqueStorage()._permissions = nil}
 
-  public var control: Inaba_V1_DesktopControl = .unspecified
+  public var control: Inaba_V1_DesktopControl {
+    get {return _storage._control}
+    set {_uniqueStorage()._control = newValue}
+  }
 
   /// The thread whose agent has it, while one does.
-  public var agentThreadID: String = String()
+  public var agentThreadID: String {
+    get {return _storage._agentThreadID}
+    set {_uniqueStorage()._agentThreadID = newValue}
+  }
 
   /// Where the agent last pointed, for those watching to see; unset before it has.
   public var agentPointer: Inaba_V1_DesktopPointer {
-    get {return _agentPointer ?? Inaba_V1_DesktopPointer()}
-    set {_agentPointer = newValue}
+    get {return _storage._agentPointer ?? Inaba_V1_DesktopPointer()}
+    set {_uniqueStorage()._agentPointer = newValue}
   }
   /// Returns true if `agentPointer` has been explicitly set.
-  public var hasAgentPointer: Bool {return self._agentPointer != nil}
+  public var hasAgentPointer: Bool {return _storage._agentPointer != nil}
   /// Clears the value of `agentPointer`. Subsequent reads from it will return its default value.
-  public mutating func clearAgentPointer() {self._agentPointer = nil}
+  public mutating func clearAgentPointer() {_uniqueStorage()._agentPointer = nil}
 
   /// How capturing is going, for displays being watched.
-  public var captures: [Inaba_V1_DesktopCaptureStats] = []
+  public var captures: [Inaba_V1_DesktopCaptureStats] {
+    get {return _storage._captures}
+    set {_uniqueStorage()._captures = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _permissions: Inaba_V1_DesktopPermissions? = nil
-  fileprivate var _agentPointer: Inaba_V1_DesktopPointer? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 /// A place the agent pointed at, in the display's pixels.
@@ -278,11 +451,59 @@ public struct Inaba_V1_DesktopPointer: Sendable {
 
   public var y: Double = 0
 
-  /// move, click, drag, scroll, key or type.
+  /// What it did, as its tool names it: screenshot, zoom, left_click, right_click, middle_click,
+  /// double_click, triple_click, left_click_drag, mouse_move, left_mouse_down, left_mouse_up,
+  /// cursor_position, scroll, type, key, hold_key or wait. Those that do not move the pointer
+  /// leave x and y where it was.
   public var action: String = String()
 
   /// Counts up with each act, so a second at the same place shows too.
   public var seq: UInt64 = 0
+
+  /// A few words on the act, for watchers: the keys for key (ctrl+s); the keys and seconds for
+  /// hold_key (ctrl+s 2); the direction and wheel clicks for scroll (down 3); the seconds for wait
+  /// (1.5); for type only how many characters, never the text, which may be a password (12).
+  /// Empty for the rest.
+  public var detail: String = String()
+
+  /// The region a zoom looked at, in the display's pixels; unset for the rest.
+  public var region: Inaba_V1_DesktopRect {
+    get {return _region ?? Inaba_V1_DesktopRect()}
+    set {_region = newValue}
+  }
+  /// Returns true if `region` has been explicitly set.
+  public var hasRegion: Bool {return self._region != nil}
+  /// Clears the value of `region`. Subsequent reads from it will return its default value.
+  public mutating func clearRegion() {self._region = nil}
+
+  /// Where a left_click_drag started, in the display's pixels; it ended at x and y.
+  public var fromX: Double = 0
+
+  public var fromY: Double = 0
+
+  /// Whether the agent holds the left button or keys down now, until it lets go.
+  public var held: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _region: Inaba_V1_DesktopRect? = nil
+}
+
+/// A rectangle in a display's pixels.
+public struct Inaba_V1_DesktopRect: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var x: Double = 0
+
+  public var y: Double = 0
+
+  public var width: Double = 0
+
+  public var height: Double = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -333,6 +554,9 @@ public struct Inaba_V1_SendDesktopInputRequest: Sendable {
   /// Clears the value of `input`. Subsequent reads from it will return its default value.
   public mutating func clearInput() {self._input = nil}
 
+  /// Whose desktop, as in WatchDesktopStateRequest.
+  public var threadID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -357,6 +581,9 @@ public struct Inaba_V1_SetDesktopControlRequest: Sendable {
 
   /// DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
   public var control: Inaba_V1_DesktopControl = .unspecified
+
+  /// Whose desktop, as in WatchDesktopStateRequest.
+  public var threadID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -397,6 +624,76 @@ public struct Inaba_V1_DesktopSettings: Sendable {
   /// The command that starts the headless desktop's session, run with sh; empty starts the first
   /// of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
   public var headlessSession: String = String()
+
+  /// Who shares the headless desktop. Per project or per thread, each starts when first used (watched, or an agent
+  /// session or shell of a thread starting, which is given its DISPLAY), and ends once unused for a while; the
+  /// host's own DISPLAY is left as it was.
+  public var headlessSharing: Inaba_V1_DesktopSharing = .unspecified
+
+  /// Windows only: whether inaba-desktop-helper is installed for the host's user, which is whether it is in use (see
+  /// helper). Derived by the host, never saved, and not to be set by clients, which ask with RequestDesktopHelper. For
+  /// clients from before that: true sent while it is not installed asks the person at the machine to install it, as
+  /// turning it on did; false is ignored, since a client that does not know this field sends false with every save,
+  /// and removing a service run as SYSTEM must be asked for on purpose.
+  public var desktopHelper: Bool = false
+
+  /// Linux, GNOME only: the desktop is shared through GNOME's own remote desktop API
+  /// (org.gnome.Mutter.RemoteDesktop and ScreenCast) instead of its screen-sharing portal, so
+  /// GNOME never asks the person at the machine. Any program of the user's may call that API; this
+  /// lets inaba do so. It also gives a GNOME session with no monitor (one started headless) a
+  /// virtual monitor of headless_size. Off, GNOME asks at the machine once, when a person first
+  /// opens the desktop in inaba.
+  public var gnomeDirect: Bool = false
+
+  /// Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
+  /// never saved, and ignored when sent.
+  public var helper: Inaba_V1_DesktopHelper {
+    get {return _helper ?? Inaba_V1_DesktopHelper()}
+    set {_helper = newValue}
+  }
+  /// Returns true if `helper` has been explicitly set.
+  public var hasHelper: Bool {return self._helper != nil}
+  /// Clears the value of `helper`. Subsequent reads from it will return its default value.
+  public mutating func clearHelper() {self._helper = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _helper: Inaba_V1_DesktopHelper? = nil
+}
+
+/// Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock
+/// screen, UAC's prompt, Ctrl+Alt+Del's screen and windows run as administrator are seen and driven too, and
+/// Ctrl+Alt+Del is sent. Installed, it is in use; there is no other switch. Whoever drives the desktop can then answer
+/// UAC's prompts, which makes them administrator when the person signed in is one.
+public struct Inaba_V1_DesktopHelper: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var state: Inaba_V1_DesktopHelperState = .unspecified
+
+  /// The installed helper's version, when it is installed for the host's user and says.
+  public var version: String = String()
+
+  /// The newer version beside inaba that an update installs (as after inaba updated itself); empty when there is none.
+  public var update: String = String()
+
+  /// The question open at the machine now, asked with RequestDesktopHelper; unspecified when none is.
+  public var asking: Inaba_V1_DesktopHelperAction = .unspecified
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_RequestDesktopHelperRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var action: Inaba_V1_DesktopHelperAction = .unspecified
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -491,6 +788,56 @@ public struct Inaba_V1_DesktopFrame: Sendable {
   /// When it was captured, in nanoseconds on the provider's steady clock.
   public var timestampNs: UInt64 = 0
 
+  /// The pointer, for a capture that asked for it apart (DesktopCaptureStart.cursor_apart): with each frame from a
+  /// provider, and to a viewer whenever it changes. A frame may carry only this, without data, when only the pointer moved.
+  public var cursor: Inaba_V1_DesktopCursor {
+    get {return _cursor ?? Inaba_V1_DesktopCursor()}
+    set {_cursor = newValue}
+  }
+  /// Returns true if `cursor` has been explicitly set.
+  public var hasCursor: Bool {return self._cursor != nil}
+  /// Clears the value of `cursor`. Subsequent reads from it will return its default value.
+  public mutating func clearCursor() {self._cursor = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _cursor: Inaba_V1_DesktopCursor? = nil
+}
+
+/// The pointer, sent apart from the picture so a viewer draws it in its own shape, as VNC's cursor pseudo-encoding and
+/// RDP's pointer updates do.
+public struct Inaba_V1_DesktopCursor: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Counts up each time the pointer's image changes. The image comes only with a serial not sent before: a provider
+  /// sends it once a capture, the host once to each viewer.
+  public var serial: UInt64 = 0
+
+  /// The image, PNG with straight alpha, in the display's pixels: drawn at the picture's scale, it is the size it is on
+  /// the screen. Empty when this serial's was sent already.
+  public var image: Data = Data()
+
+  /// The point of the image that points, in its pixels from its top left.
+  public var hotX: UInt32 = 0
+
+  public var hotY: UInt32 = 0
+
+  /// The CSS cursor keyword it is (default, text, pointer, wait, progress, crosshair, move, not-allowed, ew-resize, ...)
+  /// when the system says it is one of its own; empty for one of an app's, which only the image shows.
+  public var css: String = String()
+
+  /// Where it points, in the display's pixels from its top left.
+  public var x: Double = 0
+
+  public var y: Double = 0
+
+  /// Whether it is shown on this display: not while it is on another, or hidden.
+  public var visible: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -512,6 +859,15 @@ public struct Inaba_V1_DesktopCaptureStart: Sendable {
 
   /// Whether the pointer is drawn into the picture.
   public var showCursor: Bool = false
+
+  /// For WatchDisplay: whose desktop, as in WatchDesktopStateRequest. A provider ignores it.
+  public var threadID: String = String()
+
+  /// The pointer is sent apart, as DesktopFrame.cursor, and not drawn into the picture, so a viewer shows it in its own
+  /// shape. One who does not ask (a viewer or provider from before it) gets it drawn in as show_cursor says. As with the
+  /// size, a display's viewers share the first one's capture: one who did not ask, watching a capture that sends it
+  /// apart, gets it drawn in by the host.
+  public var cursorApart: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -651,6 +1007,10 @@ public struct Inaba_V1_DesktopClick: Sendable {
   /// Keys held meanwhile, as in DesktopKey.
   public var modifiers: [String] = []
 
+  /// Down or up alone, for a drag in steps, presses or releases the button where the pointer
+  /// is: x, y, count and modifiers are not used. An older host that does not know it clicks.
+  public var action: Inaba_V1_DesktopKey.Action = .press
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -678,7 +1038,8 @@ public struct Inaba_V1_DesktopDrag: Sendable {
 }
 
 /// One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
-/// Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+/// Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12, or a
+/// modifier itself (Shift, Control, Alt, Meta), to hold it down across other input.
 public struct Inaba_V1_DesktopKey: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -776,6 +1137,18 @@ extension Inaba_V1_DesktopControl: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DESKTOP_CONTROL_UNSPECIFIED\0\u{1}DESKTOP_CONTROL_AGENT\0\u{1}DESKTOP_CONTROL_USER\0")
 }
 
+extension Inaba_V1_DesktopSharing: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DESKTOP_SHARING_UNSPECIFIED\0\u{1}DESKTOP_SHARING_PROJECT\0\u{1}DESKTOP_SHARING_THREAD\0")
+}
+
+extension Inaba_V1_DesktopHelperState: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DESKTOP_HELPER_STATE_UNSPECIFIED\0\u{1}DESKTOP_HELPER_STATE_NOT_INSTALLED\0\u{1}DESKTOP_HELPER_STATE_STOPPED\0\u{1}DESKTOP_HELPER_STATE_RUNNING\0\u{1}DESKTOP_HELPER_STATE_OTHER_USER\0")
+}
+
+extension Inaba_V1_DesktopHelperAction: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DESKTOP_HELPER_ACTION_UNSPECIFIED\0\u{1}DESKTOP_HELPER_ACTION_INSTALL\0\u{1}DESKTOP_HELPER_ACTION_UPDATE\0\u{1}DESKTOP_HELPER_ACTION_REMOVE\0")
+}
+
 extension Inaba_V1_DesktopPermission: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DESKTOP_PERMISSION_UNSPECIFIED\0\u{1}DESKTOP_PERMISSION_GRANTED\0\u{1}DESKTOP_PERMISSION_DENIED\0")
 }
@@ -790,18 +1163,29 @@ extension Inaba_V1_DesktopButton: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_WatchDesktopStateRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".WatchDesktopStateRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_WatchDesktopStateRequest, rhs: Inaba_V1_WatchDesktopStateRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -809,18 +1193,29 @@ extension Inaba_V1_WatchDesktopStateRequest: SwiftProtobuf.Message, SwiftProtobu
 
 extension Inaba_V1_GetDesktopStateRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetDesktopStateRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_GetDesktopStateRequest, rhs: Inaba_V1_GetDesktopStateRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -830,71 +1225,123 @@ extension Inaba_V1_DesktopState: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
   public static let protoMessageName: String = _protobuf_package + ".DesktopState"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}revision\0\u{1}available\0\u{1}detail\0\u{1}displays\0\u{1}permissions\0\u{1}control\0\u{3}agent_thread_id\0\u{3}agent_pointer\0\u{1}captures\0")
 
+  fileprivate class _StorageClass {
+    var _revision: UInt64 = 0
+    var _available: Bool = false
+    var _detail: String = String()
+    var _displays: [Inaba_V1_DesktopDisplay] = []
+    var _permissions: Inaba_V1_DesktopPermissions? = nil
+    var _control: Inaba_V1_DesktopControl = .unspecified
+    var _agentThreadID: String = String()
+    var _agentPointer: Inaba_V1_DesktopPointer? = nil
+    var _captures: [Inaba_V1_DesktopCaptureStats] = []
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _revision = source._revision
+      _available = source._available
+      _detail = source._detail
+      _displays = source._displays
+      _permissions = source._permissions
+      _control = source._control
+      _agentThreadID = source._agentThreadID
+      _agentPointer = source._agentPointer
+      _captures = source._captures
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.revision) }()
-      case 2: try { try decoder.decodeSingularBoolField(value: &self.available) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.detail) }()
-      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.displays) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._permissions) }()
-      case 6: try { try decoder.decodeSingularEnumField(value: &self.control) }()
-      case 7: try { try decoder.decodeSingularStringField(value: &self.agentThreadID) }()
-      case 8: try { try decoder.decodeSingularMessageField(value: &self._agentPointer) }()
-      case 9: try { try decoder.decodeRepeatedMessageField(value: &self.captures) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularUInt64Field(value: &_storage._revision) }()
+        case 2: try { try decoder.decodeSingularBoolField(value: &_storage._available) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._detail) }()
+        case 4: try { try decoder.decodeRepeatedMessageField(value: &_storage._displays) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._permissions) }()
+        case 6: try { try decoder.decodeSingularEnumField(value: &_storage._control) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._agentThreadID) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._agentPointer) }()
+        case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._captures) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if self.revision != 0 {
-      try visitor.visitSingularUInt64Field(value: self.revision, fieldNumber: 1)
-    }
-    if self.available != false {
-      try visitor.visitSingularBoolField(value: self.available, fieldNumber: 2)
-    }
-    if !self.detail.isEmpty {
-      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 3)
-    }
-    if !self.displays.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.displays, fieldNumber: 4)
-    }
-    try { if let v = self._permissions {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
-    if self.control != .unspecified {
-      try visitor.visitSingularEnumField(value: self.control, fieldNumber: 6)
-    }
-    if !self.agentThreadID.isEmpty {
-      try visitor.visitSingularStringField(value: self.agentThreadID, fieldNumber: 7)
-    }
-    try { if let v = self._agentPointer {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
-    } }()
-    if !self.captures.isEmpty {
-      try visitor.visitRepeatedMessageField(value: self.captures, fieldNumber: 9)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if _storage._revision != 0 {
+        try visitor.visitSingularUInt64Field(value: _storage._revision, fieldNumber: 1)
+      }
+      if _storage._available != false {
+        try visitor.visitSingularBoolField(value: _storage._available, fieldNumber: 2)
+      }
+      if !_storage._detail.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._detail, fieldNumber: 3)
+      }
+      if !_storage._displays.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._displays, fieldNumber: 4)
+      }
+      try { if let v = _storage._permissions {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      if _storage._control != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._control, fieldNumber: 6)
+      }
+      if !_storage._agentThreadID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._agentThreadID, fieldNumber: 7)
+      }
+      try { if let v = _storage._agentPointer {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+      if !_storage._captures.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._captures, fieldNumber: 9)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_DesktopState, rhs: Inaba_V1_DesktopState) -> Bool {
-    if lhs.revision != rhs.revision {return false}
-    if lhs.available != rhs.available {return false}
-    if lhs.detail != rhs.detail {return false}
-    if lhs.displays != rhs.displays {return false}
-    if lhs._permissions != rhs._permissions {return false}
-    if lhs.control != rhs.control {return false}
-    if lhs.agentThreadID != rhs.agentThreadID {return false}
-    if lhs._agentPointer != rhs._agentPointer {return false}
-    if lhs.captures != rhs.captures {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._revision != rhs_storage._revision {return false}
+        if _storage._available != rhs_storage._available {return false}
+        if _storage._detail != rhs_storage._detail {return false}
+        if _storage._displays != rhs_storage._displays {return false}
+        if _storage._permissions != rhs_storage._permissions {return false}
+        if _storage._control != rhs_storage._control {return false}
+        if _storage._agentThreadID != rhs_storage._agentThreadID {return false}
+        if _storage._agentPointer != rhs_storage._agentPointer {return false}
+        if _storage._captures != rhs_storage._captures {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -902,7 +1349,7 @@ extension Inaba_V1_DesktopState: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_DesktopPointer: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopPointer"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{1}x\0\u{1}y\0\u{1}action\0\u{1}seq\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{1}x\0\u{1}y\0\u{1}action\0\u{1}seq\0\u{1}detail\0\u{1}region\0\u{3}from_x\0\u{3}from_y\0\u{1}held\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -915,12 +1362,21 @@ extension Inaba_V1_DesktopPointer: SwiftProtobuf.Message, SwiftProtobuf._Message
       case 3: try { try decoder.decodeSingularDoubleField(value: &self.y) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.action) }()
       case 5: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.detail) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._region) }()
+      case 8: try { try decoder.decodeSingularDoubleField(value: &self.fromX) }()
+      case 9: try { try decoder.decodeSingularDoubleField(value: &self.fromY) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.held) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.displayID != 0 {
       try visitor.visitSingularUInt32Field(value: self.displayID, fieldNumber: 1)
     }
@@ -936,6 +1392,21 @@ extension Inaba_V1_DesktopPointer: SwiftProtobuf.Message, SwiftProtobuf._Message
     if self.seq != 0 {
       try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 5)
     }
+    if !self.detail.isEmpty {
+      try visitor.visitSingularStringField(value: self.detail, fieldNumber: 6)
+    }
+    try { if let v = self._region {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    if self.fromX.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.fromX, fieldNumber: 8)
+    }
+    if self.fromY.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.fromY, fieldNumber: 9)
+    }
+    if self.held != false {
+      try visitor.visitSingularBoolField(value: self.held, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -945,6 +1416,56 @@ extension Inaba_V1_DesktopPointer: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.y != rhs.y {return false}
     if lhs.action != rhs.action {return false}
     if lhs.seq != rhs.seq {return false}
+    if lhs.detail != rhs.detail {return false}
+    if lhs._region != rhs._region {return false}
+    if lhs.fromX != rhs.fromX {return false}
+    if lhs.fromY != rhs.fromY {return false}
+    if lhs.held != rhs.held {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_DesktopRect: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DesktopRect"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}x\0\u{1}y\0\u{1}width\0\u{1}height\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularDoubleField(value: &self.x) }()
+      case 2: try { try decoder.decodeSingularDoubleField(value: &self.y) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.width) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.height) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.x.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.x, fieldNumber: 1)
+    }
+    if self.y.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.y, fieldNumber: 2)
+    }
+    if self.width.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.width, fieldNumber: 3)
+    }
+    if self.height.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.height, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_DesktopRect, rhs: Inaba_V1_DesktopRect) -> Bool {
+    if lhs.x != rhs.x {return false}
+    if lhs.y != rhs.y {return false}
+    if lhs.width != rhs.width {return false}
+    if lhs.height != rhs.height {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1017,7 +1538,7 @@ extension Inaba_V1_DesktopCaptureStats: SwiftProtobuf.Message, SwiftProtobuf._Me
 
 extension Inaba_V1_SendDesktopInputRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SendDesktopInputRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}input\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}input\0\u{3}thread_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1026,6 +1547,7 @@ extension Inaba_V1_SendDesktopInputRequest: SwiftProtobuf.Message, SwiftProtobuf
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularMessageField(value: &self._input) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       default: break
       }
     }
@@ -1039,11 +1561,15 @@ extension Inaba_V1_SendDesktopInputRequest: SwiftProtobuf.Message, SwiftProtobuf
     try { if let v = self._input {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
     } }()
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_SendDesktopInputRequest, rhs: Inaba_V1_SendDesktopInputRequest) -> Bool {
     if lhs._input != rhs._input {return false}
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1070,7 +1596,7 @@ extension Inaba_V1_SendDesktopInputResponse: SwiftProtobuf.Message, SwiftProtobu
 
 extension Inaba_V1_SetDesktopControlRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SetDesktopControlRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}control\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}control\0\u{3}thread_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1079,6 +1605,7 @@ extension Inaba_V1_SetDesktopControlRequest: SwiftProtobuf.Message, SwiftProtobu
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularEnumField(value: &self.control) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
       default: break
       }
     }
@@ -1088,11 +1615,15 @@ extension Inaba_V1_SetDesktopControlRequest: SwiftProtobuf.Message, SwiftProtobu
     if self.control != .unspecified {
       try visitor.visitSingularEnumField(value: self.control, fieldNumber: 1)
     }
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_SetDesktopControlRequest, rhs: Inaba_V1_SetDesktopControlRequest) -> Bool {
     if lhs.control != rhs.control {return false}
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1119,7 +1650,7 @@ extension Inaba_V1_GetDesktopSettingsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0\u{1}headless\0\u{3}headless_size\0\u{3}headless_session\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}agent_access\0\u{3}keep_awake\0\u{1}headless\0\u{3}headless_size\0\u{3}headless_session\0\u{3}headless_sharing\0\u{3}desktop_helper\0\u{3}gnome_direct\0\u{1}helper\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1132,12 +1663,20 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 3: try { try decoder.decodeSingularBoolField(value: &self.headless) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.headlessSize) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.headlessSession) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.headlessSharing) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.desktopHelper) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.gnomeDirect) }()
+      case 9: try { try decoder.decodeSingularMessageField(value: &self._helper) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.agentAccess != false {
       try visitor.visitSingularBoolField(value: self.agentAccess, fieldNumber: 1)
     }
@@ -1153,6 +1692,18 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if !self.headlessSession.isEmpty {
       try visitor.visitSingularStringField(value: self.headlessSession, fieldNumber: 5)
     }
+    if self.headlessSharing != .unspecified {
+      try visitor.visitSingularEnumField(value: self.headlessSharing, fieldNumber: 6)
+    }
+    if self.desktopHelper != false {
+      try visitor.visitSingularBoolField(value: self.desktopHelper, fieldNumber: 7)
+    }
+    if self.gnomeDirect != false {
+      try visitor.visitSingularBoolField(value: self.gnomeDirect, fieldNumber: 8)
+    }
+    try { if let v = self._helper {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1162,6 +1713,85 @@ extension Inaba_V1_DesktopSettings: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.headless != rhs.headless {return false}
     if lhs.headlessSize != rhs.headlessSize {return false}
     if lhs.headlessSession != rhs.headlessSession {return false}
+    if lhs.headlessSharing != rhs.headlessSharing {return false}
+    if lhs.desktopHelper != rhs.desktopHelper {return false}
+    if lhs.gnomeDirect != rhs.gnomeDirect {return false}
+    if lhs._helper != rhs._helper {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_DesktopHelper: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DesktopHelper"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}state\0\u{1}version\0\u{1}update\0\u{1}asking\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.state) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.version) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.update) }()
+      case 4: try { try decoder.decodeSingularEnumField(value: &self.asking) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.state != .unspecified {
+      try visitor.visitSingularEnumField(value: self.state, fieldNumber: 1)
+    }
+    if !self.version.isEmpty {
+      try visitor.visitSingularStringField(value: self.version, fieldNumber: 2)
+    }
+    if !self.update.isEmpty {
+      try visitor.visitSingularStringField(value: self.update, fieldNumber: 3)
+    }
+    if self.asking != .unspecified {
+      try visitor.visitSingularEnumField(value: self.asking, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_DesktopHelper, rhs: Inaba_V1_DesktopHelper) -> Bool {
+    if lhs.state != rhs.state {return false}
+    if lhs.version != rhs.version {return false}
+    if lhs.update != rhs.update {return false}
+    if lhs.asking != rhs.asking {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_RequestDesktopHelperRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RequestDesktopHelperRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}action\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.action) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.action != .unspecified {
+      try visitor.visitSingularEnumField(value: self.action, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_RequestDesktopHelperRequest, rhs: Inaba_V1_RequestDesktopHelperRequest) -> Bool {
+    if lhs.action != rhs.action {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1304,7 +1934,7 @@ extension Inaba_V1_DesktopPermissions: SwiftProtobuf.Message, SwiftProtobuf._Mes
 
 extension Inaba_V1_DesktopFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopFrame"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{1}width\0\u{1}height\0\u{1}stride\0\u{1}format\0\u{1}data\0\u{3}timestamp_ns\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{1}width\0\u{1}height\0\u{1}stride\0\u{1}format\0\u{1}data\0\u{3}timestamp_ns\0\u{1}cursor\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1319,12 +1949,17 @@ extension Inaba_V1_DesktopFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 5: try { try decoder.decodeSingularEnumField(value: &self.format) }()
       case 6: try { try decoder.decodeSingularBytesField(value: &self.data) }()
       case 7: try { try decoder.decodeSingularUInt64Field(value: &self.timestampNs) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._cursor) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if self.displayID != 0 {
       try visitor.visitSingularUInt32Field(value: self.displayID, fieldNumber: 1)
     }
@@ -1346,6 +1981,9 @@ extension Inaba_V1_DesktopFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if self.timestampNs != 0 {
       try visitor.visitSingularUInt64Field(value: self.timestampNs, fieldNumber: 7)
     }
+    try { if let v = self._cursor {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1357,6 +1995,72 @@ extension Inaba_V1_DesktopFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.format != rhs.format {return false}
     if lhs.data != rhs.data {return false}
     if lhs.timestampNs != rhs.timestampNs {return false}
+    if lhs._cursor != rhs._cursor {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_DesktopCursor: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DesktopCursor"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}serial\0\u{1}image\0\u{3}hot_x\0\u{3}hot_y\0\u{1}css\0\u{1}x\0\u{1}y\0\u{1}visible\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.serial) }()
+      case 2: try { try decoder.decodeSingularBytesField(value: &self.image) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.hotX) }()
+      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.hotY) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.css) }()
+      case 6: try { try decoder.decodeSingularDoubleField(value: &self.x) }()
+      case 7: try { try decoder.decodeSingularDoubleField(value: &self.y) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.visible) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.serial != 0 {
+      try visitor.visitSingularUInt64Field(value: self.serial, fieldNumber: 1)
+    }
+    if !self.image.isEmpty {
+      try visitor.visitSingularBytesField(value: self.image, fieldNumber: 2)
+    }
+    if self.hotX != 0 {
+      try visitor.visitSingularUInt32Field(value: self.hotX, fieldNumber: 3)
+    }
+    if self.hotY != 0 {
+      try visitor.visitSingularUInt32Field(value: self.hotY, fieldNumber: 4)
+    }
+    if !self.css.isEmpty {
+      try visitor.visitSingularStringField(value: self.css, fieldNumber: 5)
+    }
+    if self.x.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.x, fieldNumber: 6)
+    }
+    if self.y.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.y, fieldNumber: 7)
+    }
+    if self.visible != false {
+      try visitor.visitSingularBoolField(value: self.visible, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_DesktopCursor, rhs: Inaba_V1_DesktopCursor) -> Bool {
+    if lhs.serial != rhs.serial {return false}
+    if lhs.image != rhs.image {return false}
+    if lhs.hotX != rhs.hotX {return false}
+    if lhs.hotY != rhs.hotY {return false}
+    if lhs.css != rhs.css {return false}
+    if lhs.x != rhs.x {return false}
+    if lhs.y != rhs.y {return false}
+    if lhs.visible != rhs.visible {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1364,7 +2068,7 @@ extension Inaba_V1_DesktopFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_DesktopCaptureStart: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopCaptureStart"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{3}max_fps\0\u{3}max_dimension\0\u{3}show_cursor\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}display_id\0\u{3}max_fps\0\u{3}max_dimension\0\u{3}show_cursor\0\u{3}thread_id\0\u{3}cursor_apart\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1376,6 +2080,8 @@ extension Inaba_V1_DesktopCaptureStart: SwiftProtobuf.Message, SwiftProtobuf._Me
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.maxFps) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.maxDimension) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.showCursor) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.cursorApart) }()
       default: break
       }
     }
@@ -1394,6 +2100,12 @@ extension Inaba_V1_DesktopCaptureStart: SwiftProtobuf.Message, SwiftProtobuf._Me
     if self.showCursor != false {
       try visitor.visitSingularBoolField(value: self.showCursor, fieldNumber: 4)
     }
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 5)
+    }
+    if self.cursorApart != false {
+      try visitor.visitSingularBoolField(value: self.cursorApart, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1402,6 +2114,8 @@ extension Inaba_V1_DesktopCaptureStart: SwiftProtobuf.Message, SwiftProtobuf._Me
     if lhs.maxFps != rhs.maxFps {return false}
     if lhs.maxDimension != rhs.maxDimension {return false}
     if lhs.showCursor != rhs.showCursor {return false}
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.cursorApart != rhs.cursorApart {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -1649,7 +2363,7 @@ extension Inaba_V1_DesktopMove: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
 
 extension Inaba_V1_DesktopClick: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DesktopClick"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}x\0\u{1}y\0\u{1}button\0\u{1}count\0\u{1}modifiers\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}x\0\u{1}y\0\u{1}button\0\u{1}count\0\u{1}modifiers\0\u{1}action\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -1662,6 +2376,7 @@ extension Inaba_V1_DesktopClick: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 3: try { try decoder.decodeSingularEnumField(value: &self.button) }()
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.count) }()
       case 5: try { try decoder.decodeRepeatedStringField(value: &self.modifiers) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.action) }()
       default: break
       }
     }
@@ -1683,6 +2398,9 @@ extension Inaba_V1_DesktopClick: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if !self.modifiers.isEmpty {
       try visitor.visitRepeatedStringField(value: self.modifiers, fieldNumber: 5)
     }
+    if self.action != .press {
+      try visitor.visitSingularEnumField(value: self.action, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -1692,6 +2410,7 @@ extension Inaba_V1_DesktopClick: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.button != rhs.button {return false}
     if lhs.count != rhs.count {return false}
     if lhs.modifiers != rhs.modifiers {return false}
+    if lhs.action != rhs.action {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -28,6 +28,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Alex4386/inaba/internal/desktophelper"
 )
 
 // Repo is where builds come from.
@@ -193,7 +195,22 @@ func Put(ctx context.Context, b *Build, t Target) (said string, err error) {
 	case KindContainer:
 		return "", errors.New(t.Refusal())
 	}
-	return Install(ctx, b, "inaba", t.Path)
+	said, err = Install(ctx, b, "inaba", t.Path)
+	if err == nil && (runtime.GOOS == "windows" || runtime.GOOS == "linux") {
+		// Beside inaba. On Windows it is staged there: the service in Program Files takes it only when
+		// an administrator allows it from the desktop settings, never by itself. On Linux the host runs
+		// it from there, as the user, the next time it starts it.
+		// shortcut: the build is downloaded a second time for it; fetch once if updates get slow.
+		name := desktophelper.Name
+		if runtime.GOOS == "windows" {
+			name = desktophelper.Exe
+		}
+		helper := filepath.Join(filepath.Dir(t.Path), name)
+		if _, herr := Install(ctx, b, desktophelper.Name, helper); herr != nil && !errors.Is(herr, errNotInArchive) {
+			said += "\n(" + name + " was not updated: " + herr.Error() + ")"
+		}
+	}
+	return said, err
 }
 
 // release is the part of GitHub's release that matters here.
@@ -439,17 +456,26 @@ func Install(ctx context.Context, b *Build, name, exe string) (said string, err 
 	}
 	said = strings.TrimSpace(string(out))
 	if runtime.GOOS == "windows" {
-		if err := os.Rename(exe, exe+".old"); err != nil {
+		// One not there yet (the desktop helper, new in an update) has nothing to move aside.
+		had := true
+		if err := os.Rename(exe, exe+".old"); errors.Is(err, os.ErrNotExist) {
+			had = false
+		} else if err != nil {
 			return "", err
 		}
 		if err := os.Rename(next.Name(), exe); err != nil {
-			_ = os.Rename(exe+".old", exe)
+			if had {
+				_ = os.Rename(exe+".old", exe)
+			}
 			return "", err
 		}
 		return said, nil
 	}
 	return said, os.Rename(next.Name(), exe)
 }
+
+// errNotInArchive is a program the archive lacks, as releases from before the desktop helper do.
+var errNotInArchive = errors.New("the archive has no")
 
 // The archives hold one folder, inaba_<label>_<os>_<arch>, with the programs in it.
 func inArchive(entry, name string) bool {
@@ -466,7 +492,7 @@ func fromTarGz(r io.Reader, name string, w io.Writer) error {
 	for {
 		h, err := t.Next()
 		if err == io.EOF {
-			return fmt.Errorf("the archive has no %s", name)
+			return fmt.Errorf("%w %s", errNotInArchive, name)
 		}
 		if err != nil {
 			return err
@@ -498,7 +524,7 @@ func fromZip(f *os.File, name string, w io.Writer) error {
 			return err
 		}
 	}
-	return fmt.Errorf("the archive has no %s", name)
+	return fmt.Errorf("%w %s", errNotInArchive, name)
 }
 
 // errNotInPlace is why an app opened where it was downloaded, or on its disk image, is not updated.

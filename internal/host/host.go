@@ -167,6 +167,8 @@ type thread struct {
 	bus *bus
 	// fromModules is what modules give the thread's agent sessions: MCP servers and instructions.
 	fromModules func(*inabav1.Thread) ([]provider.MCPServer, string)
+	// env is the environment modules give the thread's processes, its agent sessions and CLI.
+	env func(*inabav1.Thread) []string
 	// copying is set while a fork copies events in: history, not news.
 	copying bool
 	// background is how many of each background workflow's agents run, and it has in all, by the tool
@@ -546,6 +548,9 @@ func (t *thread) openSession(ctx context.Context) error {
 	if t.fromModules != nil {
 		cfg.MCPServers, cfg.Instructions = t.fromModules(meta)
 	}
+	if t.env != nil {
+		cfg.Env = t.env(meta)
+	}
 	sess, err := t.prov.Open(ctx, cfg, t.emit)
 	if err != nil {
 		return connect.NewError(connect.CodeUnavailable, "could not start "+meta.Provider+": "+err.Error()).WithCause(err)
@@ -706,6 +711,7 @@ func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadReques
 		show:        func(o []*inabav1.SessionOption) []*inabav1.SessionOption { return h.shown(req.Provider, o) },
 		bus:         h.bus,
 		fromModules: h.sessionExtras,
+		env:         h.threadEnv,
 		changed:     make(chan struct{}),
 		// Taking up a session from elsewhere brings its conversation in as it opens.
 		importing: req.NativeSessionId != "",

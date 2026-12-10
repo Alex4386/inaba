@@ -2,18 +2,26 @@ package desktop
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/res"
 )
 
 // Headless is a desktop of the host's own, for a Linux machine with no screen: a virtual X display (Xvfb), with a
-// desktop session in it, which X11 sees and drives as any other. X11, not Wayland: Wayland has no protocol for one
-// program to see and drive the others' windows, which is what this is for.
+// desktop session in it, which X11 sees and drives as any other. X11, not Wayland: a headless Wayland compositor
+// would be one to install (Sway's, which wayland.go drives as it is) or one whose portal asks a person (GNOME's,
+// KDE's), where Xvfb is on every machine. A GNOME session started headless by someone else is driven, given a virtual
+// monitor, through GNOME's own API when the host opts into it (gnome_direct; internal/desktop/portal).
 type Headless struct {
 	// Display is the X display it serves, as ":93", and Desktop that display's desktop.
 	Display string
@@ -26,19 +34,59 @@ type Headless struct {
 // sessions are the desktops tried, lightest last, when none is named.
 var sessions = []string{"startxfce4", "startlxqt", "startlxde", "openbox-session", "icewm-session", "fluxbox", "xfwm4"}
 
-// StartHeadless starts a virtual display of width by height and the session in it: a command, run with sh; or, when
-// "", the first desktop installed of the usual light ones, or none.
-func StartHeadless(width, height int, session string) (*Headless, error) {
+// CanHeadless says why this host cannot run a headless desktop, or nil when it can.
+func CanHeadless() error {
 	if _, err := exec.LookPath("Xvfb"); err != nil {
-		return nil, errors.New("this host has no Xvfb to make a headless display with: install it (apt install xvfb, dnf install xorg-x11-server-Xvfb)")
+		return errors.New("this host has no Xvfb to make a headless display with: install it (apt install xvfb, dnf install xorg-x11-server-Xvfb)")
 	}
-	// Xvfb picks a free display itself and writes its number down this pipe once it serves.
+	return nil
+}
+
+// firstDisplay is where a free display is looked for from, as xvfb-run does: above those a machine's own screens take.
+var firstDisplay = 99
+
+// sessionMark is set in the session's environment, so what it started is told from the programs others started on its
+// display (InUse).
+const sessionMark = "INABA_HEADLESS_SESSION"
+
+// StartHeadless starts a virtual display of width by height and the session in it: a command, run with sh; or, when
+// "", the first desktop installed of the usual light ones, or none. display, as ":93", asks for that display, so one
+// made again is where the programs given its DISPLAY before look; "" or one taken takes the first free one that is not
+// in avoid, the displays held for others whose programs may still look there.
+func StartHeadless(display string, avoid []string, width, height int, session string) (*Headless, error) {
+	if err := CanHeadless(); err != nil {
+		return nil, err
+	}
+	if display != "" {
+		if h, err := startHeadless(display, width, height, session); err == nil {
+			return h, nil
+		}
+	}
+	var err error
+	for n, tries := firstDisplay, 0; n < firstDisplay+1000 && tries < 10; n++ {
+		d := ":" + strconv.Itoa(n)
+		// Xvfb's lock file, which xvfb-run looks for too: a display with one is taken.
+		if _, locked := os.Stat(fmt.Sprintf("/tmp/.X%d-lock", n)); d == display || slices.Contains(avoid, d) || locked == nil {
+			continue
+		}
+		var h *Headless
+		// One taken meanwhile, or by a server that keeps no lock file, fails: the next is tried, a few times.
+		if h, err = startHeadless(d, width, height, session); err == nil {
+			return h, nil
+		}
+		tries++
+	}
+	return nil, cmp.Or(err, errors.New("no free X display to start a headless one on"))
+}
+
+func startHeadless(display string, width, height int, session string) (*Headless, error) {
+	// Xvfb writes the display's number down this pipe once it serves.
 	r, w, err := os.Pipe()
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
-	xvfb := exec.Command("Xvfb", "-displayfd", "3", "-screen", "0", fmt.Sprintf("%dx%dx24", width, height), "-nolisten", "tcp")
+	xvfb := exec.Command("Xvfb", display, "-displayfd", "3", "-screen", "0", fmt.Sprintf("%dx%dx24", width, height), "-nolisten", "tcp")
 	xvfb.ExtraFiles = []*os.File{w}
 	var stderr strings.Builder
 	xvfb.Stderr = &stderr
@@ -80,7 +128,7 @@ func StartHeadless(width, height int, session string) (*Headless, error) {
 		if bus, err := exec.LookPath("dbus-run-session"); err == nil {
 			cmd = exec.Command(bus, "--", "sh", "-c", session)
 		}
-		cmd.Env = append(withoutDisplay(os.Environ()), "DISPLAY="+h.Display)
+		cmd.Env = append(withoutDisplay(os.Environ()), "DISPLAY="+h.Display, sessionMark+"=1")
 		// Its own process group, so stopping takes down all it started.
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		if err := cmd.Start(); err != nil {
@@ -106,6 +154,45 @@ func (h *Headless) Stop() {
 		_ = h.xvfb.Process.Kill()
 		<-h.exited
 	}
+}
+
+// InUse is whether a program other than the session's and this process's is connected to the display: one started
+// with its DISPLAY by a shell or an agent, which stopping the display would kill. Not knowing, it says yes.
+func (h *Headless) InUse() bool {
+	c, err := xgb.NewConnDisplay(h.Display)
+	if err != nil {
+		return true
+	}
+	defer c.Close()
+	if res.Init(c) != nil {
+		return true
+	}
+	clients, err := res.QueryClients(c).Reply()
+	if err != nil {
+		return true
+	}
+	specs := make([]res.ClientIdSpec, len(clients.Clients))
+	for i, cl := range clients.Clients {
+		specs[i] = res.ClientIdSpec{Client: cl.ResourceBase, Mask: res.ClientIdMaskLocalClientPID}
+	}
+	r, err := res.QueryClientIds(c, uint32(len(specs)), specs).Reply()
+	if err != nil {
+		return true
+	}
+	for _, id := range r.Ids {
+		if len(id.Value) == 0 {
+			return true
+		}
+		pid := int(id.Value[0])
+		if pid == os.Getpid() || pid == h.xvfb.Process.Pid {
+			continue
+		}
+		env, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+		if err != nil || !slices.Contains(strings.Split(string(env), "\x00"), sessionMark+"=1") {
+			return true
+		}
+	}
+	return false
 }
 
 // withoutDisplay is env without the display it names, which the session's replaces.

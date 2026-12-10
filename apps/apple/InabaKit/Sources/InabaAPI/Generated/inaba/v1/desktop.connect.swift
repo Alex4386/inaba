@@ -41,6 +41,13 @@ public protocol Inaba_V1_DesktopServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `saveDesktopSettings`(request: Inaba_V1_DesktopSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DesktopSettings>
+
+    /// Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+    /// notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+    /// administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+    /// FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+    @available(iOS 13, *)
+    func `requestDesktopHelper`(request: Inaba_V1_RequestDesktopHelperRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DesktopHelper>
 }
 
 /// Concrete implementation of `Inaba_V1_DesktopServiceClientInterface`.
@@ -86,6 +93,11 @@ public final class Inaba_V1_DesktopServiceClient: Inaba_V1_DesktopServiceClientI
         return await self.client.unary(path: "/inaba.v1.DesktopService/SaveDesktopSettings", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `requestDesktopHelper`(request: Inaba_V1_RequestDesktopHelperRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DesktopHelper> {
+        return await self.client.unary(path: "/inaba.v1.DesktopService/RequestDesktopHelper", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let watchDisplay = Connect.MethodSpec(name: "WatchDisplay", service: "inaba.v1.DesktopService", type: .serverStream)
@@ -95,6 +107,7 @@ public final class Inaba_V1_DesktopServiceClient: Inaba_V1_DesktopServiceClientI
             public static let setDesktopControl = Connect.MethodSpec(name: "SetDesktopControl", service: "inaba.v1.DesktopService", type: .unary)
             public static let getDesktopSettings = Connect.MethodSpec(name: "GetDesktopSettings", service: "inaba.v1.DesktopService", type: .unary)
             public static let saveDesktopSettings = Connect.MethodSpec(name: "SaveDesktopSettings", service: "inaba.v1.DesktopService", type: .unary)
+            public static let requestDesktopHelper = Connect.MethodSpec(name: "RequestDesktopHelper", service: "inaba.v1.DesktopService", type: .unary)
         }
     }
 }

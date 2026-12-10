@@ -10,8 +10,12 @@ type Headless struct {
 	Desktop Desktop
 }
 
-func StartHeadless(int, int, string) (*Headless, error) {
-	return nil, errors.New("a desktop of the host's own is for Linux hosts; this one shows the screen it has")
-}
+var errNoHeadless = errors.New("a desktop of the host's own is for Linux hosts; this one shows the screen it has")
+
+func CanHeadless() error { return errNoHeadless }
+
+func StartHeadless(string, []string, int, int, string) (*Headless, error) { return nil, errNoHeadless }
 
 func (*Headless) Stop() {}
+
+func (*Headless) InUse() bool { return false }

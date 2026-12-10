@@ -44,10 +44,27 @@ service DesktopService {
       body: "*"
     };
   }
+  // Windows: asks the person at the machine to install, update or remove the desktop helper. The host's icon in the
+  // notification area puts the question up there, explaining what the helper is, and after a yes Windows asks for an
+  // administrator: nothing is installed or removed from afar, and the answer comes later, in DesktopSettings.helper.
+  // FAILED_PRECONDITION when the action does not fit the helper as it is, or no one at the machine can be asked.
+  rpc RequestDesktopHelper(RequestDesktopHelperRequest) returns (DesktopHelper) {
+    option (google.api.http) = {
+      post: "/v1/desktop/helper"
+      body: "*"
+    };
+  }
 }
 
-message WatchDesktopStateRequest {}
-message GetDesktopStateRequest {}
+// thread_id, here and in the other requests that act on the desktop, says which thread's desktop the caller
+// means: with a headless desktop shared per project or per thread, each has its own. Empty is the host's desktop,
+// which is every thread's when it is shared host-wide or is the machine's own screen.
+message WatchDesktopStateRequest {
+  string thread_id = 1;
+}
+message GetDesktopStateRequest {
+  string thread_id = 1;
+}
 
 // Who has the desktop.
 enum DesktopControl {
@@ -80,10 +97,33 @@ message DesktopPointer {
   uint32 display_id = 1;
   double x = 2;
   double y = 3;
-  // move, click, drag, scroll, key or type.
+  // What it did, as its tool names it: screenshot, zoom, left_click, right_click, middle_click,
+  // double_click, triple_click, left_click_drag, mouse_move, left_mouse_down, left_mouse_up,
+  // cursor_position, scroll, type, key, hold_key or wait. Those that do not move the pointer
+  // leave x and y where it was.
   string action = 4;
   // Counts up with each act, so a second at the same place shows too.
   uint64 seq = 5;
+  // A few words on the act, for watchers: the keys for key (ctrl+s); the keys and seconds for
+  // hold_key (ctrl+s 2); the direction and wheel clicks for scroll (down 3); the seconds for wait
+  // (1.5); for type only how many characters, never the text, which may be a password (12).
+  // Empty for the rest.
+  string detail = 6;
+  // The region a zoom looked at, in the display's pixels; unset for the rest.
+  DesktopRect region = 7;
+  // Where a left_click_drag started, in the display's pixels; it ended at x and y.
+  double from_x = 8;
+  double from_y = 9;
+  // Whether the agent holds the left button or keys down now, until it lets go.
+  bool held = 10;
+}
+
+// A rectangle in a display's pixels.
+message DesktopRect {
+  double x = 1;
+  double y = 2;
+  double width = 3;
+  double height = 4;
 }
 
 message DesktopCaptureStats {
@@ -103,15 +143,29 @@ message DesktopCaptureStats {
 
 message SendDesktopInputRequest {
   DesktopInput input = 1;
+  // Whose desktop, as in WatchDesktopStateRequest.
+  string thread_id = 2;
 }
 message SendDesktopInputResponse {}
 
 message SetDesktopControlRequest {
   // DESKTOP_CONTROL_USER takes it; UNSPECIFIED gives it back.
   DesktopControl control = 1;
+  // Whose desktop, as in WatchDesktopStateRequest.
+  string thread_id = 2;
 }
 
 message GetDesktopSettingsRequest {}
+
+// Who shares a headless desktop.
+enum DesktopSharing {
+  // Host-wide: the host has one, every thread's, and the host's own DISPLAY is set to it.
+  DESKTOP_SHARING_UNSPECIFIED = 0;
+  // The threads of a project share one; a thread outside any project has its own.
+  DESKTOP_SHARING_PROJECT = 1;
+  // Each thread has its own, ended with the thread.
+  DESKTOP_SHARING_THREAD = 2;
+}
 
 message DesktopSettings {
   // Whether threads' agents get the desktop tools. Off until someone turns it on: an agent
@@ -129,6 +183,66 @@ message DesktopSettings {
   // The command that starts the headless desktop's session, run with sh; empty starts the first
   // of the usual light desktops installed (Xfce, LXQt, LXDE, Openbox, IceWM, Fluxbox), or none.
   string headless_session = 5;
+  // Who shares the headless desktop. Per project or per thread, each starts when first used (watched, or an agent
+  // session or shell of a thread starting, which is given its DISPLAY), and ends once unused for a while; the
+  // host's own DISPLAY is left as it was.
+  DesktopSharing headless_sharing = 6;
+  // Windows only: whether inaba-desktop-helper is installed for the host's user, which is whether it is in use (see
+  // helper). Derived by the host, never saved, and not to be set by clients, which ask with RequestDesktopHelper. For
+  // clients from before that: true sent while it is not installed asks the person at the machine to install it, as
+  // turning it on did; false is ignored, since a client that does not know this field sends false with every save,
+  // and removing a service run as SYSTEM must be asked for on purpose.
+  bool desktop_helper = 7;
+  // Linux, GNOME only: the desktop is shared through GNOME's own remote desktop API
+  // (org.gnome.Mutter.RemoteDesktop and ScreenCast) instead of its screen-sharing portal, so
+  // GNOME never asks the person at the machine. Any program of the user's may call that API; this
+  // lets inaba do so. It also gives a GNOME session with no monitor (one started headless) a
+  // virtual monitor of headless_size. Off, GNOME asks at the machine once, when a person first
+  // opens the desktop in inaba.
+  bool gnome_direct = 8;
+  // Windows only: the desktop helper, as the host finds it each time the settings are read. Filled in by the host,
+  // never saved, and ignored when sent.
+  DesktopHelper helper = 9;
+}
+
+// Windows' desktop helper: inaba-desktop-helper, a service run as SYSTEM in the console's session, so the lock
+// screen, UAC's prompt, Ctrl+Alt+Del's screen and windows run as administrator are seen and driven too, and
+// Ctrl+Alt+Del is sent. Installed, it is in use; there is no other switch. Whoever drives the desktop can then answer
+// UAC's prompts, which makes them administrator when the person signed in is one.
+message DesktopHelper {
+  DesktopHelperState state = 1;
+  // The installed helper's version, when it is installed for the host's user and says.
+  string version = 2;
+  // The newer version beside inaba that an update installs (as after inaba updated itself); empty when there is none.
+  string update = 3;
+  // The question open at the machine now, asked with RequestDesktopHelper; unspecified when none is.
+  DesktopHelperAction asking = 4;
+}
+
+enum DesktopHelperState {
+  // Not a Windows host, or its services could not be asked.
+  DESKTOP_HELPER_STATE_UNSPECIFIED = 0;
+  DESKTOP_HELPER_STATE_NOT_INSTALLED = 1;
+  // Installed for the host's user and not running: the host starts it while the desktop module runs.
+  DESKTOP_HELPER_STATE_STOPPED = 2;
+  DESKTOP_HELPER_STATE_RUNNING = 3;
+  // Installed for another user of the machine, whom alone it serves; nothing is offered for it.
+  DESKTOP_HELPER_STATE_OTHER_USER = 4;
+}
+
+// What the person at the machine is asked to allow.
+enum DesktopHelperAction {
+  DESKTOP_HELPER_ACTION_UNSPECIFIED = 0;
+  // Install it, when it is not installed.
+  DESKTOP_HELPER_ACTION_INSTALL = 1;
+  // Update it to DesktopHelper.update.
+  DESKTOP_HELPER_ACTION_UPDATE = 2;
+  // Remove it, when it is installed for the host's user.
+  DESKTOP_HELPER_ACTION_REMOVE = 3;
+}
+
+message RequestDesktopHelperRequest {
+  DesktopHelperAction action = 1;
 }
 
 // One display of the desktop.
@@ -194,6 +308,31 @@ message DesktopFrame {
   bytes data = 6;
   // When it was captured, in nanoseconds on the provider's steady clock.
   uint64 timestamp_ns = 7;
+  // The pointer, for a capture that asked for it apart (DesktopCaptureStart.cursor_apart): with each frame from a
+  // provider, and to a viewer whenever it changes. A frame may carry only this, without data, when only the pointer moved.
+  DesktopCursor cursor = 8;
+}
+
+// The pointer, sent apart from the picture so a viewer draws it in its own shape, as VNC's cursor pseudo-encoding and
+// RDP's pointer updates do.
+message DesktopCursor {
+  // Counts up each time the pointer's image changes. The image comes only with a serial not sent before: a provider
+  // sends it once a capture, the host once to each viewer.
+  uint64 serial = 1;
+  // The image, PNG with straight alpha, in the display's pixels: drawn at the picture's scale, it is the size it is on
+  // the screen. Empty when this serial's was sent already.
+  bytes image = 2;
+  // The point of the image that points, in its pixels from its top left.
+  uint32 hot_x = 3;
+  uint32 hot_y = 4;
+  // The CSS cursor keyword it is (default, text, pointer, wait, progress, crosshair, move, not-allowed, ew-resize, ...)
+  // when the system says it is one of its own; empty for one of an app's, which only the image shows.
+  string css = 5;
+  // Where it points, in the display's pixels from its top left.
+  double x = 6;
+  double y = 7;
+  // Whether it is shown on this display: not while it is on another, or hidden.
+  bool visible = 8;
 }
 
 // Asks for frames of a display until DesktopCaptureStop.
@@ -205,6 +344,13 @@ message DesktopCaptureStart {
   uint32 max_dimension = 3;
   // Whether the pointer is drawn into the picture.
   bool show_cursor = 4;
+  // For WatchDisplay: whose desktop, as in WatchDesktopStateRequest. A provider ignores it.
+  string thread_id = 5;
+  // The pointer is sent apart, as DesktopFrame.cursor, and not drawn into the picture, so a viewer shows it in its own
+  // shape. One who does not ask (a viewer or provider from before it) gets it drawn in as show_cursor says. As with the
+  // size, a display's viewers share the first one's capture: one who did not ask, watching a capture that sends it
+  // apart, gets it drawn in by the host.
+  bool cursor_apart = 6;
 }
 
 message DesktopCaptureStop {
@@ -252,6 +398,9 @@ message DesktopClick {
   uint32 count = 4;
   // Keys held meanwhile, as in DesktopKey.
   repeated string modifiers = 5;
+  // Down or up alone, for a drag in steps, presses or releases the button where the pointer
+  // is: x, y, count and modifiers are not used. An older host that does not know it clicks.
+  DesktopKey.Action action = 6;
 }
 
 // Presses a button at one place and releases it at another.
@@ -264,7 +413,8 @@ message DesktopDrag {
 }
 
 // One key, by its name: a character such as "a" or "/", or Enter, Tab, Escape, Backspace,
-// Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12.
+// Delete, Space, ArrowUp/Down/Left/Right, Home, End, PageUp, PageDown, F1 to F12, or a
+// modifier itself (Shift, Control, Alt, Meta), to hold it down across other input.
 message DesktopKey {
   string key = 1;
   // Held with it: Shift, Control, Alt, Meta (Command on a Mac, the Windows key elsewhere).

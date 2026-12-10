@@ -70,8 +70,8 @@ func (s *service) serverFor(r *http.Request) *mcp.Server {
 	t := &tools{s: s, thread: r.PathValue("thread")}
 	server := mcp.NewServer(&mcp.Implementation{Name: "desktop", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "desktop_displays", Description: "List this machine's displays and whether its screen can be seen and used. Call first."}, t.displays)
-	mcp.AddTool(server, &mcp.Tool{Name: "desktop_screenshot", Description: "Get a picture of a display of this machine's own desktop. Positions for `desktop_input` are in this picture's pixels."}, t.screenshot)
-	mcp.AddTool(server, &mcp.Tool{Name: "desktop_input", Description: "Act on this machine's desktop: `move`, `click`, `drag`, `scroll` at positions in the pixels of your last `desktop_screenshot` of that display; `key` presses a key by name with modifiers; `type` types text. The user is watching and can take the desktop from you; take a screenshot after acting to see what happened."}, t.input)
+	mcp.AddTool(server, &mcp.Tool{Name: "desktop_screenshot", Description: "Get a picture of a display of this machine's own desktop. Coordinates for the other desktop tools are in this picture's pixels. The user is watching and can take the desktop from you; take a screenshot after acting to see what happened."}, t.screenshot)
+	t.addComputer(server)
 	return server
 }
 
@@ -81,12 +81,17 @@ type tools struct {
 	thread string
 }
 
-// provider is the desktop, once agents may use it.
-func (t *tools) provider() (desk.Desktop, error) {
+// screen is the thread's desktop, once agents may use it.
+func (t *tools) screen(ctx context.Context) (*screen, desk.Desktop, error) {
 	if !t.s.agentAccess() {
-		return nil, errors.New(accessOff)
+		return nil, nil, errors.New(accessOff)
 	}
-	return desk.Current()
+	sc, err := t.s.screenFor(ctx, t.thread)
+	if err != nil {
+		return nil, nil, err
+	}
+	d, err := sc.desktop()
+	return sc, d, err
 }
 
 type displaysIn struct{}
@@ -105,10 +110,11 @@ type displaysOut struct {
 }
 
 func (t *tools) displays(ctx context.Context, _ *mcp.CallToolRequest, _ displaysIn) (*mcp.CallToolResult, displaysOut, error) {
-	if _, err := t.provider(); err != nil {
+	sc, _, err := t.screen(ctx)
+	if err != nil {
 		return nil, displaysOut{}, err
 	}
-	st := t.s.describe(ctx)
+	st := t.s.describe(ctx, sc)
 	if !st.Available {
 		return nil, displaysOut{}, errors.New(st.Detail)
 	}
@@ -150,7 +156,7 @@ type shotOut struct {
 func shotKey(thread string, display uint32) string { return fmt.Sprintf("%s\x00%d", thread, display) }
 
 func (t *tools) screenshot(ctx context.Context, _ *mcp.CallToolRequest, in shotIn) (*mcp.CallToolResult, shotOut, error) {
-	d, err := t.provider()
+	sc, d, err := t.screen(ctx)
 	if err != nil {
 		return nil, shotOut{}, err
 	}
@@ -175,7 +181,7 @@ func (t *tools) screenshot(ctx context.Context, _ *mcp.CallToolRequest, in shotI
 		var rgba image.RGBA
 		toRGBA(&rgba, f)
 		var buf bytes.Buffer
-		if err := jpeg.Encode(&buf, &rgba, &jpeg.Options{Quality: 80}); err != nil {
+		if err := jpeg.Encode(&buf, &rgba, &jpeg.Options{Quality: shotQuality}); err != nil {
 			return nil, shotOut{}, err
 		}
 		data, mime = buf.Bytes(), "image/jpeg"
@@ -184,109 +190,9 @@ func (t *tools) screenshot(ctx context.Context, _ *mcp.CallToolRequest, in shotI
 	t.s.mu.Lock()
 	t.s.agent.shots[shotKey(t.thread, display.Id)] = [2]int{f.Width, f.Height}
 	t.s.mu.Unlock()
+	t.show(ctx, on{sc: sc, d: d, display: display, sx: 1, sy: 1}, nil, &inabav1.DesktopPointer{Action: "screenshot"})
 	return &mcp.CallToolResult{Content: []mcp.Content{
 		&mcp.TextContent{Text: fmt.Sprintf(`{"displayId":%d,"width":%d,"height":%d}`, out.DisplayID, out.Width, out.Height)},
 		&mcp.ImageContent{Data: data, MIMEType: mime},
 	}}, out, nil
-}
-
-type inputIn struct {
-	DisplayID uint32   `json:"displayId,omitempty" jsonschema:"Default: the primary display."`
-	Action    string   `json:"action" jsonschema:"move, click, drag, scroll, key or type"`
-	X         float64  `json:"x,omitempty" jsonschema:"for move, click, scroll; where a drag starts"`
-	Y         float64  `json:"y,omitempty"`
-	ToX       float64  `json:"toX,omitempty" jsonschema:"where a drag ends"`
-	ToY       float64  `json:"toY,omitempty"`
-	Button    string   `json:"button,omitempty" jsonschema:"left (default), right or middle"`
-	Count     uint32   `json:"count,omitempty" jsonschema:"2 for a double click"`
-	Key       string   `json:"key,omitempty" jsonschema:"for key: a character, or Enter, Tab, Escape, Backspace, Delete, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, F1 to F12"`
-	Modifiers []string `json:"modifiers,omitempty" jsonschema:"Shift, Control, Alt, Meta (Command on a Mac)"`
-	Text      string   `json:"text,omitempty" jsonschema:"for type"`
-	DX        float64  `json:"dx,omitempty" jsonschema:"for scroll: lines right"`
-	DY        float64  `json:"dy,omitempty" jsonschema:"for scroll: lines down"`
-}
-type inputOut struct {
-	// Waiting is set when a person has the desktop and the call gave up waiting.
-	Waiting bool   `json:"waiting,omitempty"`
-	Note    string `json:"note,omitempty"`
-}
-
-var buttons = map[string]inabav1.DesktopButton{"": inabav1.DesktopButton_DESKTOP_BUTTON_LEFT, "left": inabav1.DesktopButton_DESKTOP_BUTTON_LEFT, "right": inabav1.DesktopButton_DESKTOP_BUTTON_RIGHT, "middle": inabav1.DesktopButton_DESKTOP_BUTTON_MIDDLE}
-
-// event is the input an agent asked for, its positions scaled from its screenshot's pixels
-// (sx, sy to one) to the display's.
-func event(in inputIn, sx, sy float64) (*inabav1.DesktopInput, error) {
-	button, ok := buttons[in.Button]
-	if !ok {
-		return nil, fmt.Errorf("No button %q: left, right or middle.", in.Button)
-	}
-	x, y := in.X*sx, in.Y*sy
-	out := &inabav1.DesktopInput{}
-	switch in.Action {
-	case "move":
-		out.Event = &inabav1.DesktopInput_Move{Move: &inabav1.DesktopMove{X: x, Y: y}}
-	case "click":
-		out.Event = &inabav1.DesktopInput_Click{Click: &inabav1.DesktopClick{X: x, Y: y, Button: button, Count: max(in.Count, 1), Modifiers: in.Modifiers}}
-	case "drag":
-		out.Event = &inabav1.DesktopInput_Drag{Drag: &inabav1.DesktopDrag{FromX: x, FromY: y, ToX: in.ToX * sx, ToY: in.ToY * sy, Button: button}}
-	case "scroll":
-		out.Event = &inabav1.DesktopInput_Scroll{Scroll: &inabav1.DesktopScroll{X: x, Y: y, Dx: in.DX, Dy: in.DY}}
-	case "key":
-		if in.Key == "" {
-			return nil, errors.New("key needs a key.")
-		}
-		out.Event = &inabav1.DesktopInput_Key{Key: &inabav1.DesktopKey{Key: in.Key, Modifiers: in.Modifiers}}
-	case "type":
-		if in.Text == "" {
-			return nil, errors.New("type needs text.")
-		}
-		out.Event = &inabav1.DesktopInput_Type{Type: &inabav1.DesktopType{Text: in.Text}}
-	default:
-		return nil, fmt.Errorf("No action %q: move, click, drag, scroll, key or type.", in.Action)
-	}
-	return out, nil
-}
-
-func (t *tools) input(ctx context.Context, _ *mcp.CallToolRequest, in inputIn) (*mcp.CallToolResult, inputOut, error) {
-	d, err := t.provider()
-	if err != nil {
-		return nil, inputOut{}, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, callBudget)
-	defer cancel()
-	display, err := t.display(ctx, d, in.DisplayID)
-	if err != nil {
-		return nil, inputOut{}, err
-	}
-	// Positions are in the pixels of the thread's last screenshot, when it has taken one.
-	sx, sy := 1.0, 1.0
-	t.s.mu.Lock()
-	if shot, ok := t.s.agent.shots[shotKey(t.thread, display.Id)]; ok && shot[0] > 0 && shot[1] > 0 {
-		sx, sy = float64(display.Width)/float64(shot[0]), float64(display.Height)/float64(shot[1])
-	}
-	t.s.mu.Unlock()
-	ev, err := event(in, sx, sy)
-	if err != nil {
-		return nil, inputOut{}, err
-	}
-	ev.DisplayId = display.Id
-	// A person who took the desktop keeps it; the call answers before its client gives up.
-	if err := t.s.agentActs(ctx, t.thread); err != nil {
-		return nil, inputOut{Waiting: true, Note: "The user has taken the desktop and has not given it back yet. Nothing was done. Call desktop_input again to keep waiting, or tell the user you are waiting."}, nil
-	}
-	if err := d.Input(ctx, ev); err != nil {
-		return nil, inputOut{}, fmt.Errorf("%s Call desktop_displays to check that the desktop can be used.", err)
-	}
-	if in.Action != "key" && in.Action != "type" {
-		px, py := in.X*sx, in.Y*sy
-		if in.Action == "drag" {
-			px, py = in.ToX*sx, in.ToY*sy
-		}
-		t.s.mu.Lock()
-		t.s.update(func(st *inabav1.DesktopState) {
-			st.AgentPointer = &inabav1.DesktopPointer{DisplayId: display.Id, X: px, Y: py, Action: in.Action, Seq: st.AgentPointer.GetSeq() + 1}
-		})
-		t.s.mu.Unlock()
-	}
-	return nil, inputOut{}, nil
 }

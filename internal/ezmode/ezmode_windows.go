@@ -2,6 +2,7 @@ package ezmode
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/xml"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
+
+	"github.com/Alex4386/inaba/internal/desktophelper"
 )
 
 // On Windows it is a Task Scheduler task started when its user signs in. A console
@@ -59,7 +62,7 @@ func taskText(s Spec, exe string, args []string, account, dir, log string) strin
 		return b.String()
 	}
 	line := []string{"--headless", syscall.EscapeArg(exe)}
-	for _, a := range append(args, "--"+logFileFlag, log) {
+	for _, a := range append(args, "--"+LogFileFlagName, log) {
 		line = append(line, syscall.EscapeArg(a))
 	}
 	conhost := filepath.Join(os.Getenv("SystemRoot"), "System32", "conhost.exe")
@@ -144,3 +147,10 @@ func start(s Spec, exe string, args []string) ([]string, error) {
 }
 
 func remove(s Spec) error { return run("schtasks", "/Delete", "/TN", s.Name, "/F") }
+
+// helperHere is whether the desktop helper is installed for this user.
+func helperHere() bool { return desktophelper.Query().Ours() }
+
+// removeHelper removes the desktop helper through Windows' prompt for an administrator, by its own program in Program
+// Files, which stops its service first.
+func removeHelper() error { return desktophelper.UninstallService(context.Background()) }

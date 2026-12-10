@@ -95,10 +95,27 @@ jobs:
           test "$(go env GOOS)/$(go env GOARCH)" = "$PLATFORM"
           mkdir -p "out/$NAME"
           sh scripts/release-build.sh -o "out/$NAME/" ./cmd/inaba ./cmd/inaba-server
+          # The desktop helper ships beside inaba: Windows' installs it from there when asked; Linux's is run from
+          # there, for GNOME, KDE and COSMIC sessions.
+          if [ "$RUNNER_OS" != macOS ]; then sh scripts/release-build.sh -o "out/$NAME/" ./cmd/inaba-desktop-helper; fi
+          # inaba stays one static binary: the helper alone loads a C library.
+          if [ "$RUNNER_OS" = Linux ]; then
+            for bin in inaba inaba-server; do
+              if readelf -l "out/$NAME/$bin" | grep -q INTERP; then echo "$bin is not static" >&2; exit 1; fi
+            done
+            # Nor do the phones' libinaba take the helper's parts (gopsutil's own purego on iOS is Apple's frameworks).
+            for os in android ios; do
+              if CGO_ENABLED=1 GOOS=$os GOARCH=arm64 go list -deps ./cmd/libinaba | grep -E 'desktop/portal|desktophelper/pipewire|godbus'; then
+                echo "libinaba for $os takes inaba-desktop-helper's parts" >&2; exit 1
+              fi
+            done
+          fi
       - name: run what was built
         run: |
           cd "out/$NAME"
-          for bin in inaba inaba-server; do
+          bins="inaba inaba-server"
+          if [ "$RUNNER_OS" != macOS ]; then bins="$bins inaba-desktop-helper"; fi
+          for bin in $bins; do
             said=$(./$bin --version)
             echo "$said"
             grep -F "$VERSION" <<< "$said" > /dev/null

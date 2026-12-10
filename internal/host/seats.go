@@ -58,6 +58,9 @@ var seated = map[string]bool{
 	inabav1connect.DevicesServiceOpenDeviceProcedure:        true,
 	inabav1connect.DevicesServiceCloseDeviceProcedure:       true,
 	inabav1connect.DevicesServiceSetDeviceControlProcedure:  true,
+	// Acting on a thread's desktop, which with headless desktops shared per project or per thread is its own.
+	inabav1connect.DesktopServiceSendDesktopInputProcedure:  true,
+	inabav1connect.DesktopServiceSetDesktopControlProcedure: true,
 	// An automation aimed at a thread sends to it later, on its own: setting one up is acting on that thread.
 	inabav1connect.AutomationServiceCreateAutomationProcedure: true,
 	inabav1connect.AutomationServiceUpdateAutomationProcedure: true,
