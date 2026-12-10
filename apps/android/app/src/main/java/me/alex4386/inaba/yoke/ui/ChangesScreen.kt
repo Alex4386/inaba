@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.UnfoldLess
@@ -192,6 +193,8 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
     var diff by remember { mutableStateOf<Pair<List<DiffFile>, Boolean>?>(null) }
     var diffError by remember { mutableStateOf("") }
     var folded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    // Large files drawn on asking.
+    var shownLarge by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var refreshes by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
@@ -219,6 +222,7 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
             diff = null
             diffError = ""
             folded = emptySet()
+            shownLarge = emptySet()
         }
     }
     @Composable
@@ -258,7 +262,8 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
     val all = diff?.first.orEmpty()
     val files = remember(all, hideTests) { if (hideTests) all.filterNot { Diff.isTest(it.path) } else all }
     val sideBySide = split && wide
-    val bodies = remember(files, wrap, sideBySide) { files.map { body(it, wrap, sideBySide) } }
+    // A large file's rows wrap, so none is laid out as wide as a line of minified text.
+    val bodies = remember(files, wrap, sideBySide) { files.map { body(it, wrap || it.large, sideBySide) } }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // Each file's lines coloured by its language, as they are done; plain until then.
     val colours = remember(files, dark) { mutableStateMapOf<Int, Coloured>() }
@@ -372,7 +377,14 @@ internal fun ChangesScreen(app: YokeApp, vm: Conversation, from: String, to: Str
                                 stickyHeader(key = "file $i", contentType = "file") {
                                     DiffFileHeader(file, isFolded) { folded = if (isFolded) folded - file.path else folded + file.path }
                                 }
-                                if (!isFolded) {
+                                if (!isFolded && file.large && file.path !in shownLarge) {
+                                    item(key = "large $i") {
+                                        TextButton(onClick = { shownLarge = shownLarge + file.path }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                            Icon(Icons.Outlined.Visibility, null, Modifier.size(18.dp))
+                                            Text(stringResource(R.string.show_large_change), Modifier.padding(start = 8.dp))
+                                        }
+                                    }
+                                } else if (!isFolded) {
                                     val rows = bodies[i]
                                     items(rows.size, contentType = { rows[it]::class }) { DiffRow(rows[it], colours[i], colors, width) }
                                 }
@@ -725,6 +737,8 @@ private class Coloured(val old: Map<Int, AnnotatedString>, val new: Map<Int, Ann
  * shortcut: a side longer than 200,000 characters, or in a language Highlight does not read, shows plain.
  */
 private fun colour(file: DiffFile, dark: Boolean): Coloured? {
+    // A large file stays plain: colouring it all is what it is too big for.
+    if (file.large) return null
     val language = file.path.substringAfterLast('/').substringAfterLast('.', "")
     if (language.isEmpty()) return null
     val lines = file.hunks.flatMap { it.lines }.filter { it.kind != DiffLine.Kind.Note }

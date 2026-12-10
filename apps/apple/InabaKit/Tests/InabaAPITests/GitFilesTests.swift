@@ -47,6 +47,14 @@ final class DiffTests: XCTestCase {
         XCTAssertTrue(files[3].binary)
     }
 
+    func testLargeFilesAreManyLinesOrAVeryLongOne() {
+        XCTAssertFalse(Diff.parse(patch)[0].large)
+        let many = (1...DiffFile.largeLines + 1).map { "+\($0)" }.joined(separator: "\n")
+        XCTAssertTrue(Diff.parse("diff --git a/x b/x\n@@ -0,0 +1,\(DiffFile.largeLines + 1) @@\n\(many)")[0].large)
+        let long = "+" + String(repeating: "a", count: DiffFile.largeLine + 1)
+        XCTAssertTrue(Diff.parse("diff --git a/x b/x\n@@ -0,0 +1 @@\n\(long)")[0].large)
+    }
+
     func testLinesAreNumberedOnTheirSides() {
         let lines = Diff.parse(patch)[0].hunks[0].lines
         XCTAssertEqual(lines[0], DiffLine(kind: .context, old: 10, new: 10, text: "keep"))

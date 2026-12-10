@@ -114,4 +114,11 @@ class DiffTest {
         assertTrue(Diff.isTest("tests/a.py"))
         assertFalse(Diff.isTest("src/latest.go"))
     }
+
+    @Test fun largeFilesAreManyLinesOrAVeryLongOne() {
+        val many = (1..DiffFile.LARGE_LINES + 1).joinToString("\n") { "+$it" }
+        assertTrue(Diff.parse("diff --git a/x b/x\n@@ -0,0 +1,${DiffFile.LARGE_LINES + 1} @@\n$many")[0].large)
+        assertTrue(Diff.parse("diff --git a/x b/x\n@@ -0,0 +1 @@\n+" + "a".repeat(DiffFile.LARGE_LINE + 1))[0].large)
+        assertFalse(Diff.parse("diff --git a/x b/x\n@@ -0,0 +1 @@\n+a")[0].large)
+    }
 }

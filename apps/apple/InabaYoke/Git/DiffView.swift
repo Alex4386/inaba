@@ -114,6 +114,8 @@ struct DiffBody: View {
 
     // Each side is coloured as one text, so a line keeps the comment or string a line above it on that side opened.
     private func colour() async {
+        // A large file stays plain: colouring it all at once is what it is too big for.
+        guard !file.large else { return }
         let file = file, dark = scheme == .dark
         let language = (file.path as NSString).pathExtension
         let all = file.hunks.flatMap(\.lines).filter { $0.kind != .note }

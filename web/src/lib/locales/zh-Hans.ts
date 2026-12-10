@@ -1303,6 +1303,7 @@ export const zhHans: Record<MessageKey, string> = {
   "git.hideTests": "隐藏测试文件",
   "git.copyPath": "复制路径",
   "git.noContext": "此文件过大或为二进制文件，无法展开。",
+  "git.showLarge": "改动很大。显示",
   "git.changedSince": "读取 diff 后此文件已更改。正在重新加载 diff，加载完成后请再次展开。",
   "pr.base": "基础分支",
   "pr.defaultBase": "仓库默认分支",

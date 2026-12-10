@@ -14,6 +14,13 @@ data class DiffFile(
 
     val additions: Int get() = hunks.sumOf { h -> h.lines.count { it.kind == DiffLine.Kind.Added } }
     val deletions: Int get() = hunks.sumOf { h -> h.lines.count { it.kind == DiffLine.Kind.Removed } }
+    /** Too big to draw unasked: thousands of rows, or a line of minified text, hang the screen. */
+    val large: Boolean get() = hunks.sumOf { it.lines.size } > LARGE_LINES || hunks.any { h -> h.lines.any { it.text.length > LARGE_LINE } }
+
+    companion object {
+        const val LARGE_LINES = 1000
+        const val LARGE_LINE = 2000
+    }
 }
 
 data class DiffHunk(

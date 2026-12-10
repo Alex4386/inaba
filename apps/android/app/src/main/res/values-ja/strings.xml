@@ -477,6 +477,7 @@
     <string name="cant_read_changes">変更を読み込めません</string>
     <string name="no_uncommitted_changes">未コミットの変更はありません</string>
     <string name="nothing_to_show">表示するものはありません。</string>
+    <string name="show_large_change">大きな変更です。表示</string>
     <string name="diff_truncated">差分が長すぎてここには表示しきれません。これは冒頭部分です。</string>
     <string name="uncommitted_changes_count">未コミットの変更（%1$d）</string>
     <string name="uncommitted_changes">未コミットの変更</string>

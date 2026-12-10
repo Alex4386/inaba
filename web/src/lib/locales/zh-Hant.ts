@@ -1303,6 +1303,7 @@ export const zhHant: Record<MessageKey, string> = {
   "git.hideTests": "隱藏測試檔案",
   "git.copyPath": "複製路徑",
   "git.noContext": "此檔案過大或為二進位檔，無法展開。",
+  "git.showLarge": "變更很大。顯示",
   "git.changedSince": "讀取差異後檔案已變更。正在重新載入差異，載入完成後請再展開一次。",
   "pr.base": "基準分支",
   "pr.defaultBase": "儲存庫預設分支",

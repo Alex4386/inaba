@@ -1,6 +1,6 @@
 import { type ChangeTypes, type FileDiffMetadata, parsePatchFiles } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
-import { ChevronDownIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, CopyIcon, EyeIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import { LineCounts } from "@/components/changes-panel";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { copyText } from "@/lib/clipboard";
-import { isTestPath } from "@/lib/diff-files";
+import { isLargeDiff, isTestPath } from "@/lib/diff-files";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +76,8 @@ export default function DiffView({
   const all = useMemo(() => parsePatchFiles(patch).flatMap((p) => p.files), [patch]);
   const files = hideTests ? all.filter((f) => !isTestPath(f.name)) : all;
   const [listed, setListed] = useState(true);
+  // Large files drawn on asking.
+  const [shownLarge, setShownLarge] = useState<Set<string>>(new Set());
   const items = useRef(new Map<string, HTMLDivElement>());
   // The whole file is read only when someone expands context, since most diffs are read as they are.
   const loadDiffFiles = useCallback(
@@ -120,8 +122,9 @@ export default function DiffView({
       </Collapsible>
       {files.map((file, i) => {
         const closed = folded.has(file.name);
+        const held = !closed && isLargeDiff(file) && !shownLarge.has(file.name);
         // About 20px a line under a 37px header; only a guess, to keep the scrollbar near right.
-        const height = 37 + (closed ? 0 : 20 * (split ? file.splitLineCount : file.unifiedLineCount));
+        const height = 37 + (closed || held ? 0 : 20 * (split ? file.splitLineCount : file.unifiedLineCount));
         return (
           <div
             key={file.name}
@@ -141,7 +144,7 @@ export default function DiffView({
                   overflow: wrap ? "wrap" : "scroll",
                   themeType: resolvedTheme === "dark" ? "dark" : "light",
                   theme: { dark: "pierre-dark", light: "pierre-light" },
-                  collapsed: closed,
+                  collapsed: closed || held,
                   stickyHeader: true,
                   lineDiffType: "word",
                   // shortcut: a renamed file's before is read at its new path and so comes back empty; renames keep the patch's context only, until GetDiff takes the old path too.
@@ -158,6 +161,12 @@ export default function DiffView({
                   </Button>
                 )}
               />
+              {held && (
+                <Button variant="ghost" size="sm" className="mt-1" onClick={() => setShownLarge((s) => new Set(s).add(file.name))}>
+                  <EyeIcon />
+                  {t("git.showLarge")}
+                </Button>
+              )}
             </Near>
           </div>
         );

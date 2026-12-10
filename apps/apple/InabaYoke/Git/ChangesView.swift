@@ -26,6 +26,8 @@ struct ChangesView: View {
     @State private var diff: (files: [DiffFile], truncated: Bool)?
     @State private var diffError = ""
     @State private var folded: Set<String> = []
+    /// Large files shown on asking.
+    @State private var shownLarge: Set<String> = []
     @State private var committing = false
     @State private var restoring = false
     @State private var naming = false
@@ -61,7 +63,7 @@ struct ChangesView: View {
         .task(id: "\(shownScope) \(ignoreWhitespace) \(refreshes) \(signature)") { await loadDiff() }
         // The inspector keeps this view when another turn's changes are opened in it: show that turn.
         .onChange(of: to) { scope = nil }
-        .onChange(of: shownScope) { (diff, diffError, folded) = (nil, "", []) }
+        .onChange(of: shownScope) { (diff, diffError, folded, shownLarge) = (nil, "", [], []) }
         .onChange(of: ignoreWhitespace) { (diff, diffError) = (nil, "") }
     }
 
@@ -124,7 +126,16 @@ struct ChangesView: View {
                     ForEach(files) { file in
                         Section {
                             if !folded.contains(file.path) {
-                                DiffBody(file: file, split: split && sizeClass == .regular, wrap: wrap)
+                                if file.large, !shownLarge.contains(file.path) {
+                                    Button { shownLarge.insert(file.path) } label: {
+                                        Label("Large change. Show it", systemImage: "eye")
+                                    }
+                                    .font(.footnote)
+                                    .padding()
+                                } else {
+                                    // Wrapped, a large file's rows are built as they scroll near, not all at once.
+                                    DiffBody(file: file, split: split && sizeClass == .regular, wrap: wrap || file.large)
+                                }
                                 Divider()
                             }
                         } header: {

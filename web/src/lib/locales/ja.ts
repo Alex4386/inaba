@@ -1303,6 +1303,7 @@ export const ja: Record<MessageKey, string> = {
   "git.hideTests": "テストファイルを隠す",
   "git.copyPath": "パスをコピー",
   "git.noContext": "ファイルが大きすぎるかバイナリのため、展開できません。",
+  "git.showLarge": "大きな変更です。表示",
   "git.changedSince": "diff の読み込み後にファイルが変更されました。diff を再読み込みしています。読み込みが終わったら、もう一度展開してください。",
   "pr.base": "ベースブランチ",
   "pr.defaultBase": "リポジトリのデフォルト",

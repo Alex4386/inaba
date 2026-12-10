@@ -11863,6 +11863,34 @@
         }
       }
     },
+    "Large change. Show it": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大きな変更です。表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "변경이 큽니다. 보기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改动很大。显示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "變更很大。顯示"
+          }
+        }
+      }
+    },
     "Leave Page": {
       "localizations": {
         "ja": {

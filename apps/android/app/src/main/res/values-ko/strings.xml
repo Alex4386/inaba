@@ -477,6 +477,7 @@
     <string name="cant_read_changes">변경 사항을 읽을 수 없음</string>
     <string name="no_uncommitted_changes">커밋하지 않은 변경 사항 없음</string>
     <string name="nothing_to_show">표시할 것이 없습니다.</string>
+    <string name="show_large_change">변경이 큽니다. 보기</string>
     <string name="diff_truncated">diff가 너무 길어 여기에 모두 표시할 수 없습니다. 앞부분만 표시합니다.</string>
     <string name="uncommitted_changes_count">커밋하지 않은 변경 사항(%1$d)</string>
     <string name="uncommitted_changes">커밋하지 않은 변경 사항</string>

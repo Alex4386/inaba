@@ -1316,6 +1316,7 @@ export const ko: Record<MessageKey, string> = {
   "git.hideTests": "테스트 파일 숨기기",
   "git.copyPath": "경로 복사",
   "git.noContext": "파일이 너무 크거나 바이너리라 펼칠 수 없습니다.",
+  "git.showLarge": "변경이 큽니다. 보기",
   "git.changedSince": "diff를 읽은 뒤 파일이 바뀌었습니다. diff를 다시 불러오는 중이니, 다 불러온 뒤 다시 펼쳐 주세요.",
   "pr.base": "대상 브랜치",
   "pr.defaultBase": "저장소 기본 브랜치",

@@ -23,6 +23,12 @@ public struct DiffFile: Identifiable, Equatable, Sendable {
     }
     public var additions: Int { hunks.reduce(0) { $0 + $1.lines.filter { $0.kind == .added }.count } }
     public var deletions: Int { hunks.reduce(0) { $0 + $1.lines.filter { $0.kind == .removed }.count } }
+    /// Too big to draw unasked: laying out thousands of rows, or a line of minified text, takes the app down.
+    public var large: Bool {
+        hunks.reduce(0) { $0 + $1.lines.count } > Self.largeLines || hunks.contains { $0.lines.contains { $0.text.utf8.count > Self.largeLine } }
+    }
+    public static let largeLines = 1000
+    public static let largeLine = 2000
 }
 
 public struct DiffHunk: Equatable, Sendable {

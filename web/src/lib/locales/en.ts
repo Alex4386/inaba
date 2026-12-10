@@ -1314,6 +1314,7 @@ export const en = {
   "git.hideTests": "Hide test files",
   "git.copyPath": "Copy path",
   "git.noContext": "This file is too large or binary to expand.",
+  "git.showLarge": "Large change. Show it",
   "git.changedSince": "This file changed since the diff was read. Reloading the diff; expand again once it is back.",
   "pr.base": "Base branch",
   "pr.defaultBase": "Repository default",
