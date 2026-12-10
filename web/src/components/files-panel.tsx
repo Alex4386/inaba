@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CaseSensitiveIcon, ChevronRightIcon, CopyIcon, DownloadIcon, FileIcon, FilePlusIcon, FilesIcon, FolderIcon, FolderPlusIcon, MoreHorizontalIcon, PencilIcon, RefreshCwIcon, RegexIcon, SearchIcon, Trash2Icon, WholeWordIcon, XIcon } from "lucide-react";
 import { Fragment, lazy, type ReactNode, type Ref, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useDefaultLayout } from "react-resizable-panels";
+import { useSavedLayout } from "@/hooks/use-saved-layout";
 import { ConfirmDialog } from "@/components/dialogs";
 import type { HostLink } from "@/api";
 import { FilePreview, previewKind } from "@/components/file-preview";
@@ -76,7 +76,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
     return () => ro.disconnect();
   }, []);
   const besideTree = !narrow && !treeHidden;
-  const layout = useDefaultLayout({ id: "inaba-files", panelIds: besideTree ? ["tree", "editor"] : ["editor"] });
+  const layout = useSavedLayout("inaba-files", besideTree ? ["tree", "editor"] : ["editor"]);
 
   const loadFolder = useCallback(
     (path: string) =>

@@ -18,6 +18,9 @@ import {
   Undo2Icon,
   GitBranchIcon,
   XIcon,
+  ArrowRightToLineIcon,
+  type LucideIcon,
+  ListXIcon,
   HandIcon,
   UsersIcon,
   ChevronRightIcon,
@@ -47,7 +50,7 @@ import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { bytes } from "@/components/metrics";
-import { useDefaultLayout } from "react-resizable-panels";
+import { useSavedLayout } from "@/hooks/use-saved-layout";
 import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
@@ -324,8 +327,8 @@ export function ThreadView({
     setPeek((p) => (DOCKS.some((d) => p[d] && !docks[d].open) ? { right: p.right && docks.right.open, bottom: p.bottom && docks.bottom.open } : p));
   }, [docks.right.open, docks.bottom.open]);
   // The sizes the user dragged the docks to, kept across threads and reloads.
-  const rightLayout = useDefaultLayout({ id: "inaba-thread-side", panelIds: shown("right") ? ["main", "side"] : ["main"] });
-  const bottomLayout = useDefaultLayout({ id: "inaba-thread-bottom", panelIds: shown("bottom") ? ["top", "bottom"] : ["top"] });
+  const rightLayout = useSavedLayout("inaba-thread-side", shown("right") ? ["main", "side"] : ["main"]);
+  const bottomLayout = useSavedLayout("inaba-thread-bottom", shown("bottom") ? ["top", "bottom"] : ["top"]);
   // Every provider the host offers, for moving the thread to another between turns.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
   const [confirming, setConfirming] = useState(false);
@@ -617,7 +620,7 @@ export function ThreadView({
         onMove={(from, to) => updateDock(dock, (x) => ({ ...x, tabs: moveTab(x.tabs, from, to) }))}
         onHide={() => toggleDock(dock)}
         onAdopt={(tab) => moveTo(dock, tab)}
-        targets={DOCKS.filter((d) => d !== dock).map((d) => ({ label: t(dockMoveLabel[d]), send: (tab: TabId) => moveTo(d, tab) }))}
+        targets={DOCKS.filter((d) => d !== dock).map((d) => ({ label: t(dockMoveLabel[d]), icon: dockIcon[d], send: (tab: TabId) => moveTo(d, tab) }))}
         onDragging={setDragging}
         draggingTab={dragging}
         locked={!driving}
@@ -1038,6 +1041,7 @@ function messagesOf(events: Event[]): Extract<Item, { type: "user" }>[] {
 }
 type Dock = (typeof DOCKS)[number];
 const dockMoveLabel = { right: "dock.toRight", bottom: "dock.toBottom" } as const;
+const dockIcon: Record<Dock, LucideIcon> = { right: PanelRightIcon, bottom: PanelBottomIcon };
 // Where a closed dock offers to take a tab dragged over the conversation.
 const dropZone: Record<Dock, string> = { right: "inset-y-0 right-0 w-28", bottom: "inset-x-0 bottom-0 h-24" };
 const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
@@ -1115,7 +1119,7 @@ function SidePanel({
   /** Takes in a tab dragged here from another dock. */
   onAdopt: (tab: TabId) => void;
   /** The other docks a tab's right-click menu can send it to. */
-  targets: { label: string; send: (tab: TabId) => void }[];
+  targets: { label: string; icon: LucideIcon; send: (tab: TabId) => void }[];
   /** Says which of this dock's tabs is being dragged, and when the drag ends. */
   onDragging: (tab: TabId | undefined) => void;
   /** The tab being dragged, from any dock. */
@@ -1212,14 +1216,20 @@ function SidePanel({
                   <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
                     {targets.map((target) => (
                       <DropdownMenuItem key={target.label} onClick={() => target.send(tab)}>
+                        <target.icon />
                         {target.label}
                       </DropdownMenuItem>
                     ))}
-                    <DropdownMenuItem onClick={() => onClose(tab)}>{t("palette.close")}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onClose(tab)}>
+                      <XIcon />
+                      {t("palette.close")}
+                    </DropdownMenuItem>
                     <DropdownMenuItem disabled={tabs.length < 2} onClick={() => onCloseTabs(tabs.filter((x) => x !== tab))}>
+                      <ListXIcon />
                       {t("dock.closeOthers")}
                     </DropdownMenuItem>
                     <DropdownMenuItem disabled={tabs.at(-1) === tab} onClick={() => onCloseTabs(tabs.slice(tabs.indexOf(tab) + 1))}>
+                      <ArrowRightToLineIcon />
                       {t("dock.closeRight")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
