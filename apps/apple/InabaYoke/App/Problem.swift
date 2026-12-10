@@ -104,6 +104,16 @@ extension FocusedValues {
     @Entry var threadOptions: (() -> Void)?
 }
 
+extension View {
+    /// A command of the window in front, as focusedSceneValue gives it to the menus and the keyboard; not on iPhone,
+    /// which has no menu bar. Its tab bar draws each tab's screens by themselves, and a closure, never the same
+    /// twice, given from two of them had each draw the other again without end: entering a host hung the app.
+    // shortcut: an iPhone with a keyboard loses these commands' keys (⇧⌘N, ⌘K, ⌘F); values that compare equal would bring them back.
+    @ViewBuilder func windowCommand<T>(_ key: WritableKeyPath<FocusedValues, T?>, _ value: T?) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .phone { self } else { focusedSceneValue(key, value) }
+    }
+}
+
 /// What the Host menu does for the host in front; each left out where it cannot be done there.
 struct HostCommands {
     var addProject: (() -> Void)?

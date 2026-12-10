@@ -265,7 +265,7 @@ struct RootView: View {
         }
         // A thread fills the screen on iPhone, its message box at the foot, as Messages': no tab bar under it. Not
         // where the columns stand side by side, where it is always on screen and would hide the bar for good.
-        .toolbar(phone && sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+        .toolbar(phone && sizeClass == .compact && (recent ? recentFront : front) == .detail ? .hidden : .automatic, for: .tabBar)
     }
 
     /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.

@@ -167,13 +167,13 @@ struct ConversationScreen: View {
                 // The Thread menu follows the main conversation too, as its More menu.
                 if parent == nil {
                     Color.clear
-                        .focusedSceneValue(\.threadMenu) { AnyView(menuBarThreadMenu) }
-                        .focusedSceneValue(\.threadOptions, conversation.steady.mode != .terminal ? { conversation.showingOptions = true } : nil)
+                        .windowCommand(\.threadMenu) { AnyView(menuBarThreadMenu) }
+                        .windowCommand(\.threadOptions, conversation.steady.mode != .terminal ? { conversation.showingOptions = true } : nil)
                 }
                 if parent == nil, conversation.steady.mode != .terminal, codeShown == 0 {
                     Color.clear
-                        .focusedSceneValue(\.findInConversation) { finding = true }
-                        .focusedSceneValue(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
+                        .windowCommand(\.findInConversation) { finding = true }
+                        .windowCommand(\.findStep, finding && conversation.findHits.contains { $0.count > 0 } ? { conversation.findStep($0) } : nil)
                 }
             }
             .onChange(of: scenePhase, initial: true) { was, phase in

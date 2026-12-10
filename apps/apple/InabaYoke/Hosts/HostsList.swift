@@ -90,7 +90,7 @@ struct HostsList: View {
                 Button("Add Host", systemImage: "plus") { adding = true }
             }
         }
-        .focusedSceneValue(\.addHost) { adding = true }
+        .windowCommand(\.addHost) { adding = true }
         .refreshable { await load() }
         // Picked elsewhere (a link, a notification, Add Host): the host it names, as far as the list knows it.
         .onChange(of: selectedID) { _, id in

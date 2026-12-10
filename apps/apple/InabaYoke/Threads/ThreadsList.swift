@@ -68,9 +68,9 @@ struct ThreadsList: View {
         .searchable(text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
         .searchFocused($searching)
         .toolbar { toolbar }
-        .focusedSceneValue(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
-        .focusedSceneValue(\.search) { searching = true }
-        .focusedSceneValue(\.hostCommands, HostCommands(
+        .windowCommand(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
+        .windowCommand(\.search) { searching = true }
+        .windowCommand(\.hostCommands, HostCommands(
             addProject: mayManage ? { addingProject = true } : nil,
             allProjects: { showProjects() },
             newTerminal: terminals.flatMap { t in t.off ? nil : { newTerminal() } },
