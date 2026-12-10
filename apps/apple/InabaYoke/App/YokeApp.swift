@@ -31,5 +31,11 @@ struct YokeApp: App {
             YokeCommands()
             InspectorCommands()
         }
+        // A thread's panel in a window of its own, opened from its toolbar on iPad and the Mac (PaneWindow).
+        WindowGroup(id: "pane", for: PaneLink.self) { $link in
+            if let link, session.inaba != nil {
+                PaneWindow(link: link).environment(session)
+            }
+        }
     }
 }

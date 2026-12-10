@@ -50,6 +50,10 @@ int32_t inaba_attachment_limits(uint8_t **out, size_t *out_len);
 // and bytes, by the host's caps: returns an AttachmentProblem, 0 when it can.
 int32_t inaba_attachment_problem(int64_t size, const uint8_t *mime_type, size_t len, int64_t held_count, int64_t held_bytes);
 
+// The tabs a thread's layout (Thread.layout, UTF-8) says its driver uses in windows of their own
+// (internal/rules.PoppedOut): a PoppedOutTabs, empty for a layout that cannot be read.
+int32_t inaba_layout_popouts(const uint8_t *layout, size_t len, uint8_t **out, size_t *out_len);
+
 // Direct connections to hosts (internal/peerlink), with -tags webrtc, as the app's build has it; built
 // without, as its notification extension's is, there are none: inaba_peer_base fails, and calls go
 // through the server's relay.

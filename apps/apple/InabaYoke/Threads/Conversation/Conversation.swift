@@ -23,6 +23,13 @@ final class Conversation {
     private(set) var steady: Inaba_V1_Thread
     /// The host has been read, not only the list's copy.
     private(set) var fresh = false
+    /// The tabs the thread's driver uses in windows of their own on the web, as its shared layout says: still listed and
+    /// opened here, said to be in the driver's window. Only while someone else holds the seat: a driver who closed their
+    /// browser leaves the layout as it was, their windows gone with it.
+    var poppedOut: [Inaba_V1_PoppedOutTab] {
+        guard let seat = workspace.seat, seat.thread == id, seat.taken, !seat.mine else { return [] }
+        return PoppedOut.of(layout: steady.layout)
+    }
     private(set) var log = ThreadLog()
     private(set) var blocks: [(key: String, block: ThreadLog.Block)] = []
     /// The log's first message, the whole of it, is in.

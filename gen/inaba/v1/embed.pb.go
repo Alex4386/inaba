@@ -808,6 +808,134 @@ func (x *ChannelEvents) GetEvents() []string {
 	return nil
 }
 
+// A tab of a thread's screen that its driver is using in a window of its own, read from the thread's
+// layout (Thread.layout) by internal/rules.PoppedOut, so the apps say so where they list the tab.
+type PoppedOutTab struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The tab's id in the layout, as in "browser-2" or "shell-1".
+	Tab string `protobuf:"bytes,1,opt,name=tab,proto3" json:"tab,omitempty"`
+	// What it shows: "browser", "devices", "files", "changes", "desktop" or "shell".
+	Surface string `protobuf:"bytes,2,opt,name=surface,proto3" json:"surface,omitempty"`
+	// What in particular: a browser tab's page id, a devices tab's device id, a shell tab its own id;
+	// empty for the others.
+	Target string `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	// The window's inner size in CSS pixels, as the driver's browser had it.
+	Width         int32 `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32 `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PoppedOutTab) Reset() {
+	*x = PoppedOutTab{}
+	mi := &file_inaba_v1_embed_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PoppedOutTab) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PoppedOutTab) ProtoMessage() {}
+
+func (x *PoppedOutTab) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_embed_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PoppedOutTab.ProtoReflect.Descriptor instead.
+func (*PoppedOutTab) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *PoppedOutTab) GetTab() string {
+	if x != nil {
+		return x.Tab
+	}
+	return ""
+}
+
+func (x *PoppedOutTab) GetSurface() string {
+	if x != nil {
+		return x.Surface
+	}
+	return ""
+}
+
+func (x *PoppedOutTab) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *PoppedOutTab) GetWidth() int32 {
+	if x != nil {
+		return x.Width
+	}
+	return 0
+}
+
+func (x *PoppedOutTab) GetHeight() int32 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+// inaba_layout_popouts' answer: every popped-out tab, in no particular order.
+type PoppedOutTabs struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tabs          []*PoppedOutTab        `protobuf:"bytes,1,rep,name=tabs,proto3" json:"tabs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PoppedOutTabs) Reset() {
+	*x = PoppedOutTabs{}
+	mi := &file_inaba_v1_embed_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PoppedOutTabs) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PoppedOutTabs) ProtoMessage() {}
+
+func (x *PoppedOutTabs) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_embed_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PoppedOutTabs.ProtoReflect.Descriptor instead.
+func (*PoppedOutTabs) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_embed_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PoppedOutTabs) GetTabs() []*PoppedOutTab {
+	if x != nil {
+		return x.Tabs
+	}
+	return nil
+}
+
 var File_inaba_v1_embed_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_embed_proto_rawDesc = "" +
@@ -869,7 +997,15 @@ const file_inaba_v1_embed_proto_rawDesc = "" +
 	"\x0emax_file_bytes\x18\x03 \x01(\x04R\fmaxFileBytes\x12&\n" +
 	"\x0fmax_total_bytes\x18\x04 \x01(\x04R\rmaxTotalBytes\"'\n" +
 	"\rChannelEvents\x12\x16\n" +
-	"\x06events\x18\x01 \x03(\tR\x06events*\x89\x01\n" +
+	"\x06events\x18\x01 \x03(\tR\x06events\"\x80\x01\n" +
+	"\fPoppedOutTab\x12\x10\n" +
+	"\x03tab\x18\x01 \x01(\tR\x03tab\x12\x18\n" +
+	"\asurface\x18\x02 \x01(\tR\asurface\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12\x14\n" +
+	"\x05width\x18\x04 \x01(\x05R\x05width\x12\x16\n" +
+	"\x06height\x18\x05 \x01(\x05R\x06height\";\n" +
+	"\rPoppedOutTabs\x12*\n" +
+	"\x04tabs\x18\x01 \x03(\v2\x16.inaba.v1.PoppedOutTabR\x04tabs*\x89\x01\n" +
 	"\n" +
 	"EmbedState\x12\x17\n" +
 	"\x13EMBED_STATE_STOPPED\x10\x00\x12\x18\n" +
@@ -900,7 +1036,7 @@ func file_inaba_v1_embed_proto_rawDescGZIP() []byte {
 }
 
 var file_inaba_v1_embed_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_inaba_v1_embed_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_inaba_v1_embed_proto_goTypes = []any{
 	(EmbedState)(0),           // 0: inaba.v1.EmbedState
 	(AttachmentProblem)(0),    // 1: inaba.v1.AttachmentProblem
@@ -913,16 +1049,19 @@ var file_inaba_v1_embed_proto_goTypes = []any{
 	(*EmbedError)(nil),        // 8: inaba.v1.EmbedError
 	(*AttachmentLimits)(nil),  // 9: inaba.v1.AttachmentLimits
 	(*ChannelEvents)(nil),     // 10: inaba.v1.ChannelEvents
-	nil,                       // 11: inaba.v1.EmbedLog.AttrsEntry
+	(*PoppedOutTab)(nil),      // 11: inaba.v1.PoppedOutTab
+	(*PoppedOutTabs)(nil),     // 12: inaba.v1.PoppedOutTabs
+	nil,                       // 13: inaba.v1.EmbedLog.AttrsEntry
 }
 var file_inaba_v1_embed_proto_depIdxs = []int32{
 	0,  // 0: inaba.v1.EmbedStatus.state:type_name -> inaba.v1.EmbedState
-	11, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
-	2,  // [2:2] is the sub-list for method output_type
-	2,  // [2:2] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	13, // 1: inaba.v1.EmbedLog.attrs:type_name -> inaba.v1.EmbedLog.AttrsEntry
+	11, // 2: inaba.v1.PoppedOutTabs.tabs:type_name -> inaba.v1.PoppedOutTab
+	3,  // [3:3] is the sub-list for method output_type
+	3,  // [3:3] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_embed_proto_init() }
@@ -936,7 +1075,7 @@ func file_inaba_v1_embed_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_embed_proto_rawDesc), len(file_inaba_v1_embed_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

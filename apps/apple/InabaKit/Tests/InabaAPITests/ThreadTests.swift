@@ -292,3 +292,17 @@ final class MarkdownBlocksTests: XCTestCase {
         XCTAssertEqual(p.runs.compactMap(\.link).map(\.relativeString), ["docs/a.md"])
     }
 }
+
+// The reading is Go's (internal/rules.PoppedOut, tested there); here, that it reaches the apps through libinaba.
+final class PoppedOutTests: XCTestCase {
+    func testReadsTheLayoutsPopouts() {
+        let tabs = PoppedOut.of(layout: #"{"dock":{},"pages":{"browser-2":"p7"},"popouts":{"browser-2":{"width":800,"height":600}}}"#)
+        XCTAssertEqual(tabs.map(\.tab), ["browser-2"])
+        XCTAssertEqual(tabs.first?.target, "p7")
+        XCTAssertEqual(tabs.first?.width, 800)
+        XCTAssertTrue(tabs.has("browser", target: "p7"))
+        XCTAssertFalse(tabs.has("files"))
+        XCTAssertTrue(PoppedOut.of(layout: #"{"right":{"open":true,"tabs":["shell-1"]}}"#).isEmpty)
+        XCTAssertTrue(PoppedOut.of(layout: "garbage").isEmpty)
+    }
+}

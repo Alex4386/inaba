@@ -64,6 +64,12 @@ seat's rules in `HostWorkspace.swift` (who may take a seat, when a window takes 
 whether its holder is another user), copied from `web/src/Thread.tsx` and
 `web/src/components/presence.tsx`.
 
+On iPad and the Mac a thread's Browser, Files, Changes or Git panel opens in a window of its own
+(Open in New Window in the panel's toolbar, `PaneWindow.swift`, a `WindowGroup(for: PaneLink.self)`).
+That window watches: it takes no seat and changes nothing, as the web's tab window
+(`/hosts/:host/threads/:thread/tabs/:tab`) does. The thread's menu says which tabs the web's driver
+has in a window of their own, read from the thread's layout through libinaba (`PoppedOut`).
+
 ## Direct connections
 
 As the web UI does, yoke reaches a host straight over WebRTC when it can, and through the server's

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -80,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +96,7 @@ import inaba.v1.Server
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import me.alex4386.inaba.yoke.PaneActivity
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.BrowserRules
 import me.alex4386.inaba.yoke.thread.Conversation
@@ -114,7 +117,7 @@ private enum class Swiped { Closed, Leading, Trailing, LeadingFull, TrailingFull
 internal class SwipeAction(val label: Int, val icon: ImageVector, val color: Color, val onColor: Color, val run: () -> Unit)
 
 /** The menu's pages: Android's menus do not nest, so a submenu takes the menu's place, with the way back on top. */
-internal enum class MenuPage { Main, Mute, Project, Thread, Copy, Give, Terminal, Browser }
+internal enum class MenuPage { Main, Mute, Project, Thread, Copy, Give, Terminal, Browser, Window }
 
 /**
  * A thread's row with its actions: swiped from the start, Read or Unread and Pin; from the end, Archive and End (which
@@ -282,6 +285,13 @@ internal fun ThreadMenu(
     val then = { action: () -> Unit -> { onDismiss(); action() } }
     // A change made through the workspace, after which the open thread is read again.
     val change: (Job) -> Unit = { job -> onDismiss(); conversation?.after(job) }
+    // What the driver has in a window of their own on the web stays here to open, and says so.
+    val popped = conversation?.poppedOut.orEmpty()
+    val inWindow = stringResource(R.string.in_owner_window)
+    fun shownIn(surface: String, target: String? = null) = inWindow.takeIf { popped.any { it.surface == surface && (target == null || it.target == target) } }
+    // A window wide enough for another beside it: the panes open in windows of their own (PaneActivity).
+    val context = LocalContext.current
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     when (page) {
         MenuPage.Main -> {
             val pin = stringResource(if (thread.isPinned) R.string.unpin else R.string.pin_to_top)
@@ -297,12 +307,15 @@ internal fun ThreadMenu(
             if (conversation != null) {
                 if (onInfo != null) Item(stringResource(R.string.info), Icons.Outlined.Info, onClick = then(onInfo))
                 // Only in a repository, as the header's badge.
-                if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = then(onGit))
-                if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = then(onFiles))
+                if (onGit != null && conversation.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, supporting = shownIn("changes"), onClick = then(onGit))
+                if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, supporting = shownIn("files"), onClick = then(onFiles))
                 if (conversation.shellModule) Item(stringResource(R.string.terminal), Icons.Outlined.Terminal, more = true) { onPage(MenuPage.Terminal) }
                 if (onBrowser != null) Item(stringResource(R.string.browser), Icons.Outlined.Language, more = true) { onPage(MenuPage.Browser) }
                 if (onDesktop != null) Item(stringResource(R.string.icon_desktop), Icons.Outlined.DesktopWindows, onClick = then(onDesktop))
                 if (onDevices != null) Item(stringResource(R.string.devices), Icons.Outlined.Smartphone, onClick = then(onDevices))
+                if (wide && (onGit != null || onFiles != null || onBrowser != null)) {
+                    Item(stringResource(R.string.open_in_new_window), Icons.AutoMirrored.Outlined.OpenInNew, more = true) { onPage(MenuPage.Window) }
+                }
                 conversation.seat?.let { seat ->
                     // The driver hands it back for someone watching to take.
                     if (seat.mine && seat.watched) {
@@ -382,7 +395,7 @@ internal fun ThreadMenu(
         MenuPage.Terminal -> {
             Back(stringResource(R.string.terminal)) { onPage(MenuPage.Main) }
             conversation?.shellIds?.forEachIndexed { i, id ->
-                Item(stringResource(R.string.terminal_n, i + 1), null, onClick = then { conversation.shownShell = id })
+                Item(stringResource(R.string.terminal_n, i + 1), null, supporting = shownIn("shell", id), onClick = then { conversation.shownShell = id })
             }
             HorizontalDivider()
             Item(stringResource(R.string.new_terminal), Icons.Outlined.Add, onClick = then { conversation?.newShell() })
@@ -391,10 +404,17 @@ internal fun ThreadMenu(
             Back(stringResource(R.string.browser)) { onPage(MenuPage.Main) }
             // Its tabs as its panel last read them, those the agent opened too.
             conversation?.browser?.pages?.forEach { page ->
-                Item(BrowserRules.title(page) ?: stringResource(R.string.untitled), null, onClick = then { onBrowser?.invoke(page.id) })
+                Item(BrowserRules.title(page) ?: stringResource(R.string.untitled), null, supporting = shownIn("browser", page.id), onClick = then { onBrowser?.invoke(page.id) })
             }
             HorizontalDivider()
             Item(stringResource(R.string.new_browser), Icons.Outlined.Add, onClick = then { onBrowser?.invoke("new") })
+        }
+        MenuPage.Window -> {
+            Back(stringResource(R.string.open_in_new_window)) { onPage(MenuPage.Main) }
+            val window = { pane: String -> then { PaneActivity.open(context, workspace.hostId, thread.id, pane) } }
+            if (onGit != null && conversation?.git?.repository == true) Item(stringResource(R.string.git), Icons.AutoMirrored.Outlined.CallSplit, onClick = window("changes"))
+            if (onFiles != null) Item(stringResource(R.string.files), Icons.Outlined.Folder, onClick = window("files"))
+            if (onBrowser != null) Item(stringResource(R.string.browser), Icons.Outlined.Language, onClick = window("browser"))
         }
         MenuPage.Give -> {
             Back(stringResource(R.string.give_control_to)) { onPage(MenuPage.Main) }
@@ -420,10 +440,15 @@ internal fun Control(label: String, icon: ImageVector, enabled: Boolean = true, 
 }
 
 @Composable
-internal fun Item(label: String, icon: ImageVector?, enabled: Boolean = true, danger: Boolean = false, more: Boolean = false, onClick: () -> Unit) {
+internal fun Item(label: String, icon: ImageVector?, enabled: Boolean = true, danger: Boolean = false, more: Boolean = false, supporting: String? = null, onClick: () -> Unit) {
     val red = danger && enabled
     DropdownMenuItem(
-        text = { Text(label, color = if (red) MaterialTheme.colorScheme.error else Color.Unspecified) },
+        text = {
+            Column {
+                Text(label, color = if (red) MaterialTheme.colorScheme.error else Color.Unspecified)
+                if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         onClick = onClick,
         enabled = enabled,
         leadingIcon = icon?.let { { if (red) Icon(it, null, tint = MaterialTheme.colorScheme.error) else Icon(it, null) } },

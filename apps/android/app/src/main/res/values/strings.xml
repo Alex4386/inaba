@@ -1360,4 +1360,6 @@
     <string name="reach_handed_on">Your agent handed its work to %1$s on %2$s</string>
     <string name="reach_messaged">Your agent sent a message to %1$s</string>
     <string name="reach_messaged_on">Your agent sent a message to %1$s on %2$s</string>
+    <string name="in_owner_window">In a window on the driver\'s screen</string>
+    <string name="open_in_new_window">Open in new window</string>
 </resources>

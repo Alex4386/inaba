@@ -135,3 +135,23 @@ enum AttachmentProblem {
   ATTACHMENT_PROBLEM_FILE_TOO_LARGE = 4;
   ATTACHMENT_PROBLEM_TOTAL_TOO_LARGE = 5;
 }
+
+// A tab of a thread's screen that its driver is using in a window of its own, read from the thread's
+// layout (Thread.layout) by internal/rules.PoppedOut, so the apps say so where they list the tab.
+message PoppedOutTab {
+  // The tab's id in the layout, as in "browser-2" or "shell-1".
+  string tab = 1;
+  // What it shows: "browser", "devices", "files", "changes", "desktop" or "shell".
+  string surface = 2;
+  // What in particular: a browser tab's page id, a devices tab's device id, a shell tab its own id;
+  // empty for the others.
+  string target = 3;
+  // The window's inner size in CSS pixels, as the driver's browser had it.
+  int32 width = 4;
+  int32 height = 5;
+}
+
+// inaba_layout_popouts' answer: every popped-out tab, in no particular order.
+message PoppedOutTabs {
+  repeated PoppedOutTab tabs = 1;
+}

@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/embed.proto.
  */
 export const file_inaba_v1_embed: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSLIAQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCBIYChBkZWZhdWx0X2RhdGFfZGlyGAggASgJEhAKCGF0dGFjaGVkGAkgASgIIkMKEUVtYmVkTG9naW5SZXF1ZXN0Eg4KBnNlcnZlchgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGRhdGFfZGlyGAMgASgJInwKCkVtYmVkTG9naW4SGAoQdmVyaWZpY2F0aW9uX3VyaRgBIAEoCRIRCgl1c2VyX2NvZGUYAiABKAkSGAoQaW50ZXJ2YWxfc2Vjb25kcxgDIAEoDRISCgpleHBpcmVzX2F0GAQgASgDEhMKC2RldmljZV9jb2RlGAUgASgJIkYKEEVtYmVkTG9naW5SZXN1bHQSDwoHcGVuZGluZxgBIAEoCBIRCglob3N0X25hbWUYAiABKAkSDgoGc2hhcmVkGAMgASgIIpwBCghFbWJlZExvZxINCgVsZXZlbBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEiwKBWF0dHJzGAMgAygLMh0uaW5hYmEudjEuRW1iZWRMb2cuQXR0cnNFbnRyeRIUCgx0aW1lX3VuaXhfbXMYBCABKAMaLAoKQXR0cnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh0KCkVtYmVkRXJyb3ISDwoHbWVzc2FnZRgBIAEoCSJvChBBdHRhY2htZW50TGltaXRzEhEKCW1heF9jb3VudBgBIAEoDRIXCg9tYXhfaW1hZ2VfYnl0ZXMYAiABKAQSFgoObWF4X2ZpbGVfYnl0ZXMYAyABKAQSFwoPbWF4X3RvdGFsX2J5dGVzGAQgASgEIh8KDUNoYW5uZWxFdmVudHMSDgoGZXZlbnRzGAEgAygJKokBCgpFbWJlZFN0YXRlEhcKE0VNQkVEX1NUQVRFX1NUT1BQRUQQABIYChRFTUJFRF9TVEFURV9TVEFSVElORxABEhcKE0VNQkVEX1NUQVRFX1JVTk5JTkcQAhIWChJFTUJFRF9TVEFURV9GQUlMRUQQAxIXChNFTUJFRF9TVEFURV9SRVNUQVJUEAQq7QEKEUF0dGFjaG1lbnRQcm9ibGVtEiIKHkFUVEFDSE1FTlRfUFJPQkxFTV9VTlNQRUNJRklFRBAAEhwKGEFUVEFDSE1FTlRfUFJPQkxFTV9FTVBUWRABEh8KG0FUVEFDSE1FTlRfUFJPQkxFTV9UT09fTUFOWRACEiYKIkFUVEFDSE1FTlRfUFJPQkxFTV9JTUFHRV9UT09fTEFSR0UQAxIlCiFBVFRBQ0hNRU5UX1BST0JMRU1fRklMRV9UT09fTEFSR0UQBBImCiJBVFRBQ0hNRU5UX1BST0JMRU1fVE9UQUxfVE9PX0xBUkdFEAVCiwEKDGNvbS5pbmFiYS52MUIKRW1iZWRQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM");
+  fileDesc("ChRpbmFiYS92MS9lbWJlZC5wcm90bxIIaW5hYmEudjEijwEKC0VtYmVkQ29uZmlnEg4KBnNlcnZlchgBIAEoCRINCgV0b2tlbhgCIAEoCRIQCghkYXRhX2RpchgDIAEoCRIWCg5zZXR0aW5nc19maWxlcxgEIAMoCRISCgptY3BfYnJpZGdlGAUgAygJEg4KBmxpc3RlbhgGIAEoCRITCgtlbnZpcm9ubWVudBgHIAMoCSLIAQoLRW1iZWRTdGF0dXMSIwoFc3RhdGUYASABKA4yFC5pbmFiYS52MS5FbWJlZFN0YXRlEhEKCWNvbm5lY3RlZBgCIAEoCBINCgVlcnJvchgDIAEoCRIPCgd2ZXJzaW9uGAQgASgJEg4KBnNlcnZlchgFIAEoCRIRCglob3N0X25hbWUYBiABKAkSEgoKc2lnbmVkX291dBgHIAEoCBIYChBkZWZhdWx0X2RhdGFfZGlyGAggASgJEhAKCGF0dGFjaGVkGAkgASgIIkMKEUVtYmVkTG9naW5SZXF1ZXN0Eg4KBnNlcnZlchgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGRhdGFfZGlyGAMgASgJInwKCkVtYmVkTG9naW4SGAoQdmVyaWZpY2F0aW9uX3VyaRgBIAEoCRIRCgl1c2VyX2NvZGUYAiABKAkSGAoQaW50ZXJ2YWxfc2Vjb25kcxgDIAEoDRISCgpleHBpcmVzX2F0GAQgASgDEhMKC2RldmljZV9jb2RlGAUgASgJIkYKEEVtYmVkTG9naW5SZXN1bHQSDwoHcGVuZGluZxgBIAEoCBIRCglob3N0X25hbWUYAiABKAkSDgoGc2hhcmVkGAMgASgIIpwBCghFbWJlZExvZxINCgVsZXZlbBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEiwKBWF0dHJzGAMgAygLMh0uaW5hYmEudjEuRW1iZWRMb2cuQXR0cnNFbnRyeRIUCgx0aW1lX3VuaXhfbXMYBCABKAMaLAoKQXR0cnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIh0KCkVtYmVkRXJyb3ISDwoHbWVzc2FnZRgBIAEoCSJvChBBdHRhY2htZW50TGltaXRzEhEKCW1heF9jb3VudBgBIAEoDRIXCg9tYXhfaW1hZ2VfYnl0ZXMYAiABKAQSFgoObWF4X2ZpbGVfYnl0ZXMYAyABKAQSFwoPbWF4X3RvdGFsX2J5dGVzGAQgASgEIh8KDUNoYW5uZWxFdmVudHMSDgoGZXZlbnRzGAEgAygJIlsKDFBvcHBlZE91dFRhYhILCgN0YWIYASABKAkSDwoHc3VyZmFjZRgCIAEoCRIOCgZ0YXJnZXQYAyABKAkSDQoFd2lkdGgYBCABKAUSDgoGaGVpZ2h0GAUgASgFIjUKDVBvcHBlZE91dFRhYnMSJAoEdGFicxgBIAMoCzIWLmluYWJhLnYxLlBvcHBlZE91dFRhYiqJAQoKRW1iZWRTdGF0ZRIXChNFTUJFRF9TVEFURV9TVE9QUEVEEAASGAoURU1CRURfU1RBVEVfU1RBUlRJTkcQARIXChNFTUJFRF9TVEFURV9SVU5OSU5HEAISFgoSRU1CRURfU1RBVEVfRkFJTEVEEAMSFwoTRU1CRURfU1RBVEVfUkVTVEFSVBAEKu0BChFBdHRhY2htZW50UHJvYmxlbRIiCh5BVFRBQ0hNRU5UX1BST0JMRU1fVU5TUEVDSUZJRUQQABIcChhBVFRBQ0hNRU5UX1BST0JMRU1fRU1QVFkQARIfChtBVFRBQ0hNRU5UX1BST0JMRU1fVE9PX01BTlkQAhImCiJBVFRBQ0hNRU5UX1BST0JMRU1fSU1BR0VfVE9PX0xBUkdFEAMSJQohQVRUQUNITUVOVF9QUk9CTEVNX0ZJTEVfVE9PX0xBUkdFEAQSJgoiQVRUQUNITUVOVF9QUk9CTEVNX1RPVEFMX1RPT19MQVJHRRAFQosBCgxjb20uaW5hYmEudjFCCkVtYmVkUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z");
 
 /**
  * How the host is to run: inaba_start's argument.
@@ -382,6 +382,74 @@ export type ChannelEvents = Message<"inaba.v1.ChannelEvents"> & {
  */
 export const ChannelEventsSchema: GenMessage<ChannelEvents> = /*@__PURE__*/
   messageDesc(file_inaba_v1_embed, 8);
+
+/**
+ * A tab of a thread's screen that its driver is using in a window of its own, read from the thread's
+ * layout (Thread.layout) by internal/rules.PoppedOut, so the apps say so where they list the tab.
+ *
+ * @generated from message inaba.v1.PoppedOutTab
+ */
+export type PoppedOutTab = Message<"inaba.v1.PoppedOutTab"> & {
+  /**
+   * The tab's id in the layout, as in "browser-2" or "shell-1".
+   *
+   * @generated from field: string tab = 1;
+   */
+  tab: string;
+
+  /**
+   * What it shows: "browser", "devices", "files", "changes", "desktop" or "shell".
+   *
+   * @generated from field: string surface = 2;
+   */
+  surface: string;
+
+  /**
+   * What in particular: a browser tab's page id, a devices tab's device id, a shell tab its own id;
+   * empty for the others.
+   *
+   * @generated from field: string target = 3;
+   */
+  target: string;
+
+  /**
+   * The window's inner size in CSS pixels, as the driver's browser had it.
+   *
+   * @generated from field: int32 width = 4;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 5;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message inaba.v1.PoppedOutTab.
+ * Use `create(PoppedOutTabSchema)` to create a new message.
+ */
+export const PoppedOutTabSchema: GenMessage<PoppedOutTab> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_embed, 9);
+
+/**
+ * inaba_layout_popouts' answer: every popped-out tab, in no particular order.
+ *
+ * @generated from message inaba.v1.PoppedOutTabs
+ */
+export type PoppedOutTabs = Message<"inaba.v1.PoppedOutTabs"> & {
+  /**
+   * @generated from field: repeated inaba.v1.PoppedOutTab tabs = 1;
+   */
+  tabs: PoppedOutTab[];
+};
+
+/**
+ * Describes the message inaba.v1.PoppedOutTabs.
+ * Use `create(PoppedOutTabsSchema)` to create a new message.
+ */
+export const PoppedOutTabsSchema: GenMessage<PoppedOutTabs> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_embed, 10);
 
 /**
  * @generated from enum inaba.v1.EmbedState

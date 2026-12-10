@@ -336,6 +336,46 @@ public struct Inaba_V1_ChannelEvents: Sendable {
   public init() {}
 }
 
+/// A tab of a thread's screen that its driver is using in a window of its own, read from the thread's
+/// layout (Thread.layout) by internal/rules.PoppedOut, so the apps say so where they list the tab.
+public struct Inaba_V1_PoppedOutTab: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The tab's id in the layout, as in "browser-2" or "shell-1".
+  public var tab: String = String()
+
+  /// What it shows: "browser", "devices", "files", "changes", "desktop" or "shell".
+  public var surface: String = String()
+
+  /// What in particular: a browser tab's page id, a devices tab's device id, a shell tab its own id;
+  /// empty for the others.
+  public var target: String = String()
+
+  /// The window's inner size in CSS pixels, as the driver's browser had it.
+  public var width: Int32 = 0
+
+  public var height: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// inaba_layout_popouts' answer: every popped-out tab, in no particular order.
+public struct Inaba_V1_PoppedOutTabs: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var tabs: [Inaba_V1_PoppedOutTab] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate let _protobuf_package = "inaba.v1"
@@ -753,6 +793,86 @@ extension Inaba_V1_ChannelEvents: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
   public static func ==(lhs: Inaba_V1_ChannelEvents, rhs: Inaba_V1_ChannelEvents) -> Bool {
     if lhs.events != rhs.events {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_PoppedOutTab: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PoppedOutTab"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}tab\0\u{1}surface\0\u{1}target\0\u{1}width\0\u{1}height\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.tab) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.surface) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.target) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.width) }()
+      case 5: try { try decoder.decodeSingularInt32Field(value: &self.height) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.tab.isEmpty {
+      try visitor.visitSingularStringField(value: self.tab, fieldNumber: 1)
+    }
+    if !self.surface.isEmpty {
+      try visitor.visitSingularStringField(value: self.surface, fieldNumber: 2)
+    }
+    if !self.target.isEmpty {
+      try visitor.visitSingularStringField(value: self.target, fieldNumber: 3)
+    }
+    if self.width != 0 {
+      try visitor.visitSingularInt32Field(value: self.width, fieldNumber: 4)
+    }
+    if self.height != 0 {
+      try visitor.visitSingularInt32Field(value: self.height, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_PoppedOutTab, rhs: Inaba_V1_PoppedOutTab) -> Bool {
+    if lhs.tab != rhs.tab {return false}
+    if lhs.surface != rhs.surface {return false}
+    if lhs.target != rhs.target {return false}
+    if lhs.width != rhs.width {return false}
+    if lhs.height != rhs.height {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_PoppedOutTabs: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PoppedOutTabs"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}tabs\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.tabs) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.tabs.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.tabs, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_PoppedOutTabs, rhs: Inaba_V1_PoppedOutTabs) -> Bool {
+    if lhs.tabs != rhs.tabs {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

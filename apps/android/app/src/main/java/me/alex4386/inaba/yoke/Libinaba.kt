@@ -1,5 +1,7 @@
 package me.alex4386.inaba.yoke
 
+import inaba.v1.Embed
+
 /**
  * libinaba's yoke subset (cmd/libinaba, over JNI in jni.go): the business routines yoke shares with the host,
  * written once in Go. Each throws IllegalArgumentException with Go's message when it fails.
@@ -11,6 +13,12 @@ object Libinaba {
 
     /** A server's address from what was typed (internal/rules.ServerURL). */
     fun serverURL(typed: String): String = String(serverURL(typed.toByteArray()))
+
+    /**
+     * The tabs a thread's layout (Thread.layout) says its driver uses in windows of their own on the web
+     * (internal/rules.PoppedOut): none for a layout that cannot be read.
+     */
+    fun layoutPopouts(layout: String): List<Embed.PoppedOutTab> = Embed.PoppedOutTabs.parseFrom(layoutPopouts(layout.toByteArray())).tabsList
 
     /** Opens a notification the server sealed to this device (internal/pushseal): its JSON. */
     external fun pushOpen(key: ByteArray, sealed: ByteArray): ByteArray
@@ -38,6 +46,7 @@ object Libinaba {
     external fun peerReset()
 
     private external fun serverURL(typed: ByteArray): ByteArray
+    private external fun layoutPopouts(layout: ByteArray): ByteArray
     private external fun peerBase(server: ByteArray): ByteArray
     private external fun peerDirect(host: ByteArray): Boolean
     private external fun peerRoots(pem: ByteArray): ByteArray?

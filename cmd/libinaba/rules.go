@@ -53,3 +53,9 @@ func inaba_attachment_limits(out **C.uint8_t, outLen *C.size_t) C.int32_t {
 func inaba_attachment_problem(size C.int64_t, mimeType *C.uint8_t, n C.size_t, heldCount, heldBytes C.int64_t) C.int32_t {
 	return C.int32_t(rules.AttachmentProblem(int(size), string(view(mimeType, n)), int(heldCount), int(heldBytes)))
 }
+
+//export inaba_layout_popouts
+func inaba_layout_popouts(layout *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := proto.Marshal(&inabav1.PoppedOutTabs{Tabs: rules.PoppedOut(string(view(layout, n)))})
+	return answer(b, err, out, outLen)
+}

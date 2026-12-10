@@ -36,6 +36,8 @@ Releases carry it as `inaba-app_<version>_darwin_universal.dmg`: open it, drag I
 
 Run InabaYoke from Xcode (its notification extension runs `make libinaba-yoke` first, which rebuilds libinaba's yoke subset only when the Go side changed; Go must be installed) with your team set under Signing & Capabilities. `make yoke` builds the subset and checks that Inaba Yoke builds for the Simulator, no team needed. How it behaves and what shipping it takes: [docs/ai/yoke.md](../../docs/ai/yoke.md).
 
+On iPad and the Mac, a thread's Browser, Files, Changes or Git panel has Open in New Window in its toolbar: the panel alone in a window beside the thread, to watch (it changes nothing; the thread's own window keeps control).
+
 ## Tests
 
 `make kit-test` runs InabaKit's tests, after building libinaba's yoke subset they link. Point `INABA_TEST_SERVER`, `INABA_TEST_USER` and `INABA_TEST_PASSWORD` at a throwaway server and it signs in for real too. Throwaway, because it makes API tokens there.

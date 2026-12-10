@@ -29,6 +29,9 @@ import (
 	"crypto/ecdh"
 	"unsafe"
 
+	"google.golang.org/protobuf/proto"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/pushseal"
 	"github.com/Alex4386/inaba/internal/rules"
 )
@@ -64,6 +67,14 @@ func reply(env *C.JNIEnv, b []byte, err error) C.jbyteArray {
 func Java_me_alex4386_inaba_yoke_Libinaba_serverURL(env *C.JNIEnv, _ C.jclass, typed C.jbyteArray) C.jbyteArray {
 	s, err := rules.ServerURL(string(bytesOf(env, typed)))
 	return reply(env, []byte(s), err)
+}
+
+// See inaba_layout_popouts: a PoppedOutTabs.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_layoutPopouts
+func Java_me_alex4386_inaba_yoke_Libinaba_layoutPopouts(env *C.JNIEnv, _ C.jclass, layout C.jbyteArray) C.jbyteArray {
+	b, err := proto.Marshal(&inabav1.PoppedOutTabs{Tabs: rules.PoppedOut(string(bytesOf(env, layout)))})
+	return reply(env, b, err)
 }
 
 // See inaba_push_open.

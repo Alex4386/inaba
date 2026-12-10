@@ -1340,4 +1340,6 @@
     <string name="reach_handed_on">에이전트가 %2$s의 %1$s(으)로 작업을 넘김</string>
     <string name="reach_messaged">에이전트가 %1$s(으)로 메시지를 보냄</string>
     <string name="reach_messaged_on">에이전트가 %2$s의 %1$s(으)로 메시지를 보냄</string>
+    <string name="in_owner_window">제어하는 사람의 화면에서 외부 창으로 사용 중</string>
+    <string name="open_in_new_window">새 창에서 열기</string>
 </resources>

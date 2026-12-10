@@ -50,6 +50,13 @@
             </intent-filter>
         </activity>
 
+        <!-- A thread's browser, files or changes in a window of its own beside the app, on a large screen. -->
+        <activity
+            android:name=".PaneActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".notify.WatchService"
             android:exported="false"

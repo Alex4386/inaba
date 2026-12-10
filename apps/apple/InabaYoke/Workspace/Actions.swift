@@ -89,17 +89,26 @@ struct ThreadMenu: View {
         }
         Section {
             if let conversation {
+                // What the driver has in a window of their own on the web stays here to open, and says so.
+                let popped = conversation.poppedOut
                 Button("Info", systemImage: "info.circle") { openPanel(.info) }
                 if conversation.git?.repository == true {
-                    Button("Git", systemImage: "arrow.triangle.branch") { openPanel(.git) }
+                    Button { openPanel(.git) } label: {
+                        Label { Text("Git"); if popped.has("changes") { Text("In a window on the driver's screen") } } icon: { Image(systemName: "arrow.triangle.branch") }
+                    }
                 }
                 if conversation.filesModule {
-                    Button("Files", systemImage: "folder") { openPanel(.files) }
+                    Button { openPanel(.files) } label: {
+                        Label { Text("Files"); if popped.has("files") { Text("In a window on the driver's screen") } } icon: { Image(systemName: "folder") }
+                    }
                 }
                 if conversation.shellModule {
                     Menu("Terminal", systemImage: "terminal") {
                         ForEach(Array(conversation.shellIDs.enumerated()), id: \.element) { i, id in
-                            Button("Terminal \(i + 1)") { conversation.shownShell = id }
+                            Button { conversation.shownShell = id } label: {
+                                Text("Terminal \(i + 1)")
+                                if popped.has("shell", target: id) { Text("In a window on the driver's screen") }
+                            }
                         }
                         Divider()
                         Button("New Terminal", systemImage: "plus") {
@@ -117,6 +126,7 @@ struct ThreadMenu: View {
                                 openPanel(.browser)
                             } label: {
                                 Text(verbatim: !page.title.isEmpty ? page.title : page.url.isEmpty || page.url == "about:blank" ? String(localized: "Untitled") : page.url)
+                                if popped.has("browser", target: page.id) { Text("In a window on the driver's screen") }
                             }
                         }
                         Divider()

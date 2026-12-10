@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.Problem
 import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
@@ -42,7 +43,8 @@ import me.alex4386.inaba.yoke.notify.LiveUpdates
  * One open thread: the thread and its conversation as the host folds them and streams them (SubscribeLog), and what the
  * person does to it. As Inaba Yoke's Conversation.swift and the web's useThread.
  */
-class Conversation(private val app: YokeApp, private val workspace: HostWorkspace, val threadId: String, val clientId: String) : ViewModel() {
+/** watchOnly: never takes a free seat by itself, as a pane's own window (PaneActivity) and the web's tab window do. */
+class Conversation(private val app: YokeApp, private val workspace: HostWorkspace, val threadId: String, val clientId: String, private val watchOnly: Boolean = false) : ViewModel() {
     val hostId = workspace.hostId
     internal val inaba = app.inaba.value!!
     private val threads get() = inaba.threads(hostId)
@@ -65,6 +67,12 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     val steady by derivedStateOf(structuralEqualityPolicy()) {
         thread?.toBuilder()?.setLastSeq(0)?.setActivitySeq(0)?.setActivity("")?.clearUpdatedAt()?.clearUsage()?.build()
     }
+    /**
+     * The tabs the thread's driver uses in windows of their own on the web, as its shared layout says: still listed and
+     * opened here, said to be in the driver's window. None without libinaba, as in unit tests, and none unless someone
+     * else holds the seat: a driver who closed their browser leaves the layout as it was, their windows gone with it.
+     */
+    val poppedOut by derivedStateOf { steady?.layout?.takeIf { seat?.let { it.taken && !it.mine } == true }?.takeIf { it.isNotEmpty() }?.let { runCatching { Libinaba.layoutPopouts(it) }.getOrNull() }.orEmpty() }
     var log by mutableStateOf(ThreadLog())
         private set
 
@@ -532,7 +540,7 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         val asked = asks
         val req = Server.HeartbeatRequest.newBuilder().setClientId(clientId).setHostId(hostId).setThreadId(threadId).apply { ask?.invoke(this) }.build()
         var r = runCatching { inaba.presence.heartbeat(req).getOrThrow() }.getOrNull() ?: return false
-        if (ask == null && r.driver.isEmpty() && r.clientsCount == 0 && me?.stealth != true) {
+        if (ask == null && !watchOnly && r.driver.isEmpty() && r.clientsCount == 0 && me?.stealth != true) {
             runCatching { inaba.presence.heartbeat(req.toBuilder().setTake(true).build()).getOrThrow() }.getOrNull()?.let { r = it }
         }
         if (asked == asks) {
