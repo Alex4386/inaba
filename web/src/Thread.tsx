@@ -19,7 +19,6 @@ import {
   GitBranchIcon,
   XIcon,
   ArrowRightToLineIcon,
-  type LucideIcon,
   ListXIcon,
   HandIcon,
   UsersIcon,
@@ -50,8 +49,10 @@ import { pageTitle, useHead } from "@/lib/head";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { bytes } from "@/components/metrics";
-import { useSavedLayout } from "@/hooks/use-saved-layout";
-import { createContext, type FormEvent, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DockviewReact, type DockviewApi, type DockviewTheme, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type IWatermarkPanelProps } from "dockview-react";
+import { createPortal } from "react-dom";
+import "dockview-react/dist/styles/dockview.css";
+import { createContext, type FormEvent, memo, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 import { copyText } from "@/lib/clipboard";
@@ -82,7 +83,8 @@ import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, isShellTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
+import { bindTab, isBrowserTool, isDeviceOpenTool, isShellTool, newTabId, type Surface, surfaces, type TabId } from "@/lib/tabs";
+import { CONVERSATION, EDGES, type Edge, foldPopouts, type Layout, MAIN_GROUP, type Popouts, popoutsOf, readLayout, withMain } from "@/lib/dock";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
 import { FilesPanel, rawUrl } from "@/components/files-panel";
@@ -102,12 +104,10 @@ import { FormRequestView } from "@/components/form-request";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PageHeader } from "@/components/page-header";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
@@ -131,6 +131,7 @@ export function ThreadView({
   modules,
   takesSeats = false,
   stealth = false,
+  onlyTab,
 }: {
   link: HostLink;
   /** The host the thread runs on, for the info card. */
@@ -148,6 +149,8 @@ export function ThreadView({
   takesSeats?: boolean;
   /** An administrator in stealth mode: never takes a free seat by itself. */
   stealth?: boolean;
+  /** Shows this tab alone, in a window of its own, watching: never takes the seat, never changes the layout. */
+  onlyTab?: TabId;
 }) {
   const { t } = useI18n();
   const { people, clients, seat, take, release, give, refresh: askSeat } = usePresent();
@@ -187,8 +190,6 @@ export function ThreadView({
     navigate(path, { replace: true });
   }, [search, path, navigate]);
   const [git, setGit] = useState<GitStatus>();
-  // The two docks beside the thread, each with its tabs in the user's order and the one shown.
-  // A tab lives in one dock at a time.
   // The card saying where the thread runs, shown over the conversation's corner.
   const [info, setInfo] = useState(false);
   // The turns that changed files, and the one the changes panel shows; none shows what is not committed.
@@ -196,87 +197,113 @@ export function ThreadView({
   // The background workflows the conversation shows, with their agents, for the card saying where the thread runs.
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [diffScope, setDiffScope] = useState<string>();
-  const [docks, setDocks] = useState<Docks<Dock>>(() => Object.fromEntries(DOCKS.map((d) => [d, { open: false, tabs: [] }])) as unknown as Docks<Dock>);
-  const updateDock = (dock: Dock, change: (d: DockState) => DockState) => setDocks((all) => ({ ...all, [dock]: change(all[dock]) }));
-  // Files tabs with unsaved edits: closing, moving or hiding one unmounts it, so that asks first.
+  // The dock around the conversation: dockview's groups of tabs, which the driver splits, drags between and pops
+  // out into windows of their own, and everyone sees as the driver has it (lib/dock.ts).
+  const dock = useRef<DockviewApi>(undefined);
+  // Every tab in it, from its panels, so each pane is drawn once here and only shown inside the dock.
+  const [tabs, setTabs] = useState<TabId[]>([]);
+  // Whether the docks beside and below the conversation show, for the header's buttons.
+  const [edges, setEdges] = useState<Record<Edge, boolean>>({ right: false, bottom: false });
+  // The tabs the driver uses in windows of their own, as the layout says; a watcher shows them as such.
+  const [popouts, setPopouts] = useState<Popouts>({});
+  // Each tab's place in the page: a node of its own, which the dock's panel only takes in, so a pane is never drawn
+  // again when the dock is laid out anew, a tab is dragged or it goes to a window of its own.
+  const nodes = useRef(new Map<string, HTMLElement>());
+  const nodeOf = (id: string) => {
+    let node = nodes.current.get(id);
+    if (!node) {
+      node = document.createElement("div");
+      node.className = "relative flex h-full min-h-0 min-w-0 flex-col";
+      nodes.current.set(id, node);
+    }
+    return node;
+  };
+  // Bumped at each change to the dock, which the driver sends.
+  const [dockRev, setDockRev] = useState(0);
+  const dockTabs = () => (dock.current?.panels ?? []).map((p) => p.id).filter((id) => id !== CONVERSATION);
+  const groupById = (id: string) => dock.current?.groups.find((g) => g.id === id);
+  // Files tabs with unsaved edits: closing one loses them, so that asks first.
   const unsaved = useRef(new Set<TabId>());
   // The file each files tab shows, to name the tab by it.
   const [fileOf, setFileOf] = useState<Record<TabId, string | undefined>>({});
   // The title of the page each browser tab shows, as its tab's name.
   const [titleOf, setTitleOf] = useState<Record<TabId, string | undefined>>({});
   const [discarding, setDiscarding] = useState<() => void>();
-  const guard = (tabs: TabId[], go: () => void) => {
-    if (!tabs.some((x) => unsaved.current.has(x))) return go();
+  const guard = (list: TabId[], go: () => void) => {
+    if (!list.some((x) => unsaved.current.has(x))) return go();
     setDiscarding(() => () => {
-      for (const x of tabs) unsaved.current.delete(x);
+      for (const x of list) unsaved.current.delete(x);
       go();
     });
   };
-  const toggleDock = (dock: Dock) => guard(docks[dock].open ? docks[dock].tabs : [], () => updateDock(dock, (d) => ({ ...d, open: !d.open })));
-  // Opens a surface in a dock: another terminal, file tree or page each time, and the one diff moved there.
-  // What this browser opens, it shows: on a phone, which keeps its docks hidden, too.
-  const reveal = (dock: Dock) => setPeek((p) => (p[dock] ? p : { ...p, [dock]: true }));
-  const openSurface = (dock: Dock, surface: Surface) => {
-    reveal(dock);
-    setDocks((all) => placeTab(all, dock, newTabId(surface, allTabs(all))));
+  const isMobile = useIsMobile();
+  // A phone has no room beside the conversation: the dock is a sheet over it, shown when asked, in this browser only.
+  const [sheet, setSheet] = useState(false);
+  const reveal = () => isMobile && setSheet(true);
+  // The dock beside or below the conversation, shown, made again where it was if its last tab took it away.
+  const edgeGroup = (e: Edge) => {
+    const api = dock.current!;
+    const g = groupById(e) ?? api.addGroup({ id: e, direction: e === "right" ? "right" : "below" });
+    if (!g.api.isVisible) g.api.setVisible(true);
+    return g;
   };
-  // Takes a tab from whichever dock holds it into this one, keeping what it shows.
-  const moveTo = (dock: Dock, tab: TabId) =>
-    guard(dockOf(docks, tab) === dock ? [] : [tab], () => {
-      reveal(dock);
-      setDocks((all) => placeTab(all, dock, tab));
-    });
+  const toggleDock = (e: Edge) => {
+    const g = groupById(e);
+    if (g?.api.isVisible) g.api.setVisible(false);
+    else if (dock.current) edgeGroup(e);
+  };
+  // A tab already open comes to the front, its group shown.
+  const show = (tab: TabId) => {
+    const panel = dock.current?.getPanel(tab);
+    if (!panel) return false;
+    if (!panel.group.api.isVisible) panel.group.api.setVisible(true);
+    panel.api.setActive();
+    reveal();
+    return true;
+  };
+  // The group a new tab of a surface goes to: the one with that surface's tabs already, else the right dock.
+  const groupFor = (surface: Surface, otherwise: Edge = "right") => dock.current?.panels.find((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface)?.group ?? edgeGroup(otherwise);
+  // Opens a surface: another terminal, file tree or page each time, and the one diff brought to the front.
+  // In a group by its id, or a dock beside or below. What this browser opens, it shows: on a phone too.
+  const openSurface = (where: string, surface: Surface) => {
+    const api = dock.current;
+    if (!api) return;
+    const tab = newTabId(surface, dockTabs());
+    if (show(tab)) return;
+    const group = (EDGES as readonly string[]).includes(where) ? edgeGroup(where as Edge) : groupById(where);
+    api.addPanel({ id: tab, component: "pane", position: { referenceGroup: group ?? edgeGroup("right") } });
+    reveal();
+  };
   // A turn's changes show in the changes panel beside the conversation, opening it if the driver may.
   const showTurn = (turn: TurnScope) => {
     setDiffScope(turn.after);
-    const tab = allTabs(now.current.docks).find((x) => surfaceOf(x) === "changes");
-    if (tab) {
-      const dock = dockOf(now.current.docks, tab);
-      if (dock && now$.current.driving) {
-        reveal(dock);
-        updateDock(dock, (d) => ({ ...d, open: true, active: tab }));
-      }
-    } else if (now$.current.driving) openSurface("right", "changes");
+    if (!now$.current.driving) return;
+    const tab = dockTabs().find((x) => surfaceOf(x) === "changes");
+    if (!tab || !show(tab)) openSurface("right", "changes");
   };
-  // The tab being dragged, so closed docks show where it can be dropped.
-  const [dragging, setDragging] = useState<TabId>();
-  // A tab dropped into another dock leaves its old place before its drag ends, so that end may
-  // never be heard; any drop, or an end heard anywhere, finishes the drag.
-  useEffect(() => {
-    if (!dragging) return;
-    const done = () => setDragging(undefined);
-    window.addEventListener("drop", done);
-    window.addEventListener("dragend", done);
-    return () => {
-      window.removeEventListener("drop", done);
-      window.removeEventListener("dragend", done);
-    };
-  }, [dragging]);
   // The page of the thread's browser each browser tab shows, and the device each devices tab shows, shared with the layout.
   const [pageOf, setPageOf] = useState<Record<TabId, string>>({});
-  // The docks and pages as they are now, for the browser's answers, which come between renders.
-  const now = useRef({ docks, pageOf });
-  now.current = { docks, pageOf };
+  // The pages as they are now, for the browser's answers, which come between renders.
+  const now = useRef({ pageOf });
+  now.current = { pageOf };
   // Every page, and every device the thread has open, has a tab: one the agent opens gets a tab beside the
   // tabs of its kind already open, once no tab of them is still looking for one of its own.
   const showIn = useCallback((surface: "browser" | "devices", ids: string[]) => {
-    const { docks: all, pageOf: bound } = now.current;
-    const kin = allTabs(all).filter((tab) => surfaceOf(tab) === surface);
-    if (kin.length === 0 || kin.some((tab) => !bound[tab])) return;
-    const shown = new Set(kin.map((tab) => bound[tab]));
+    const api = dock.current;
+    const { pageOf: bound } = now.current;
+    const kin = (api?.panels ?? []).filter((p) => p.id !== CONVERSATION && surfaceOf(p.id) === surface);
+    if (!api || kin.length === 0 || kin.some((p) => !bound[p.id])) return;
+    const shown = new Set(kin.map((p) => bound[p.id]));
     const free = ids.filter((id) => !shown.has(id));
     if (free.length === 0) return;
-    const dock = DOCKS.find((d) => all[d].tabs.some((tab) => surfaceOf(tab) === surface)) ?? DOCKS[0];
-    let next = all;
     const ties: Record<TabId, string> = {};
     for (const id of free) {
-      const tab = newTabId(surface, allTabs(next));
+      const tab = newTabId(surface, api.panels.map((p) => p.id));
       ties[tab] = id;
-      next = { ...next, [dock]: { ...next[dock], open: true, tabs: [...next[dock].tabs, tab] } };
+      api.addPanel({ id: tab, component: "pane", position: { referenceGroup: kin[0].group }, inactive: true });
     }
     // Kept here at once too, so the next answer before a render does not add them again.
-    now.current = { docks: next, pageOf: { ...bound, ...ties } };
-    setDocks(next);
+    now.current = { pageOf: { ...bound, ...ties } };
     setPageOf((b) => ({ ...b, ...ties }));
   }, []);
   // An address from the conversation opens in a page of the thread's browser on the host, in a tab of its own
@@ -285,24 +312,24 @@ export function ThreadView({
     link.browser
       .navigate({ threadId, url, newPage: true })
       .then((state) => {
-        const { docks: all, pageOf: bound } = now.current;
-        if (!state.opened) return;
+        const api = dock.current;
+        const { pageOf: bound } = now.current;
+        if (!state.opened || !api) return;
         // A browser panel reading the pages may have given it a tab already, behind the one in front.
-        const had = allTabs(all).find((other) => bound[other] === state.opened);
-        const tab = had ?? newTabId("browser", allTabs(all));
-        const dock = (had ? dockOf(all, had) : undefined) ?? DOCKS.find((d) => all[d].tabs.some((other) => surfaceOf(other) === "browser")) ?? DOCKS[0];
-        const next = placeTab(all, dock, tab);
-        now.current = { docks: next, pageOf: { ...bound, [tab]: state.opened } };
-        reveal(dock);
+        const had = dockTabs().find((other) => bound[other] === state.opened);
+        if (had) return void show(had);
+        const tab = newTabId("browser", dockTabs());
+        now.current = { pageOf: { ...bound, [tab]: state.opened } };
         setPageOf((b) => ({ ...b, [tab]: state.opened }));
-        setDocks(next);
+        api.addPanel({ id: tab, component: "pane", position: { referenceGroup: groupFor("browser") } });
+        reveal();
       })
       .catch(showError);
   };
   // Asked once for all of them when any has unsaved changes, as closing others or those to the right does.
   const closeTabs = (list: TabId[]) => guard(list, () => {
     for (const tab of list) {
-      setDocks((all) => withoutTab(all, tab));
+      dock.current?.getPanel(tab)?.api.close();
       // A browser tab's page closes with it; a device stays open, for the thread's other tabs and its agent.
       const page = pageOf[tab];
       if (page) {
@@ -314,23 +341,17 @@ export function ThreadView({
     }
   });
   const closeTab = (tab: TabId) => closeTabs([tab]);
-  const isMobile = useIsMobile();
-  // A phone has no room for every open dock: it starts with them hidden and shows one when asked,
-  // opening it for everyone only when it drives and the dock is closed.
-  const ownDocks = isMobile;
-  const [peek, setPeek] = useState<Record<Dock, boolean>>({ right: false, bottom: false });
-  const shown = (dock: Dock) => docks[dock].open && (!ownDocks || peek[dock]);
-  const flipDock = (dock: Dock) => {
-    if (!ownDocks) return toggleDock(dock);
-    if (!docks[dock].open) toggleDock(dock);
-    setPeek((p) => ({ ...p, [dock]: !docks[dock].open || !p[dock] }));
+  // A tab in a window of its own, as big as its group is here. The window closing brings it back where it was.
+  const popOut = (tab: TabId) => {
+    const panel = dock.current?.getPanel(tab);
+    if (!panel) return;
+    const box = panel.group.element.getBoundingClientRect();
+    void dock.current!.addPopoutGroup(panel, {
+      popoutUrl: `${import.meta.env.BASE_URL}popout.html`,
+      position: { left: Math.round(window.screenX + box.left), top: Math.round(window.screenY + box.top), width: Math.round(box.width), height: Math.round(box.height) },
+      onDidOpen: ({ window: w }) => mirrorRoot(w),
+    });
   };
-  useEffect(() => {
-    setPeek((p) => (DOCKS.some((d) => p[d] && !docks[d].open) ? { right: p.right && docks.right.open, bottom: p.bottom && docks.bottom.open } : p));
-  }, [docks.right.open, docks.bottom.open]);
-  // The sizes the user dragged the docks to, kept across threads and reloads.
-  const rightLayout = useSavedLayout("inaba-thread-side", shown("right") ? ["main", "side"] : ["main"]);
-  const bottomLayout = useSavedLayout("inaba-thread-bottom", shown("bottom") ? ["top", "bottom"] : ["top"]);
   // Every provider the host offers, for moving the thread to another between turns.
   const [providers, setProviders] = useState<Provider[]>(() => cached(link.hostId, "providers", ProviderSchema) ?? []);
   const [confirming, setConfirming] = useState(false);
@@ -410,51 +431,80 @@ export function ThreadView({
     if (was !== undefined && was !== status) void loadGit();
   }, [loadGit, status]);
 
-  // The docks are the thread's, not this browser's: everyone in it sees the same screen.
+  // The dock is the thread's, not this browser's: everyone in it sees the same screen.
   // The layout last sent or taken, so neither side echoes the other.
   const synced = useRef("");
   const layout = thread?.layout;
-  useEffect(() => {
-    if (!layout || layout === synced.current) return;
-    // The sidebar's copy shows the docks at once; who drives is taken from the host's own.
-    if (fresh) synced.current = layout;
+  // The layout read but not yet laid out, while the dock is still being made.
+  const unplaced = useRef<Layout>(undefined);
+  // The tabs the layout has, for a tab's own window, which has no dock.
+  const [inLayout, setInLayout] = useState<TabId[]>();
+  // Lays a layout out in the dock, its popped-out tabs back in their groups: no browser opens windows from a layout.
+  const place = (l: Layout) => {
+    const api = dock.current;
+    if (!api) return void (unplaced.current = l);
+    unplaced.current = undefined;
     try {
-      const { pages = {}, driver: d, ...saved } = JSON.parse(layout);
-      // Only the known docks are taken, so a key this build does not know is ignored instead of dropping the layout.
-      const shown = Object.fromEntries(DOCKS.map((dock) => [dock, Array.isArray(saved[dock]?.tabs) ? saved[dock] : { open: false, tabs: [] }])) as unknown as Docks<Dock>;
-      // A layout saved when the changes panel could open twice keeps only its first; the driver sends the fix back.
-      setDocks(oneChanges(shown));
-      setPageOf(pages);
-      if (!fresh) return;
-      if (d !== now$.current.driver) {
-        learned.current = performance.now();
-        // Ask at once whatever the layout says: the server decides, and a layout saved by a tab since closed can
-        // name a driver no longer there, or someone took the seat; either way not until the next beat.
-        askSeat();
-      }
-      setDriver(d);
+      api.fromJSON(foldPopouts(l.dock), { reuseExistingPanels: true });
     } catch {
-      // A layout this version cannot read leaves the screen as it is.
+      // A dock this version cannot lay out leaves the screen as it is.
     }
-  }, [layout, fresh]);
-  // Only the driver changes the screen everyone sees; a watcher follows it.
-  const sendLayout = (d: string | undefined) => {
-    const next = JSON.stringify({ ...docks, pages: pageOf, driver: d });
-    synced.current = next;
-    link.threads.setLayout({ threadId, layout: next }).catch(() => {});
+    // A phone shows the conversation apart from the dock.
+    api.getGroup(MAIN_GROUP)?.api.setVisible(!isMobile);
   };
   useEffect(() => {
-    const next = JSON.stringify({ ...docks, pages: pageOf, driver });
+    if (!layout || layout === synced.current) return;
+    // A layout this version cannot read leaves the screen as it is.
+    const l = readLayout(layout);
+    if (!l) return;
+    // The driver's own layout read back late, older than what it has sent since: laying it out would close its windows.
+    if (fresh && now$.current.driving && synced.current && l.driver === CLIENT) return;
+    // The sidebar's copy shows the dock at once; who drives is taken from the host's own.
+    if (fresh) synced.current = layout;
+    place(l);
+    setPageOf(l.pages);
+    setPopouts(l.popouts);
+    setInLayout(Object.keys(l.dock.panels));
+    if (!fresh) return;
+    if (l.driver !== now$.current.driver) {
+      learned.current = performance.now();
+      // Ask at once whatever the layout says: the server decides, and a layout saved by a tab since closed can
+      // name a driver no longer there, or someone took the seat; either way not until the next beat.
+      askSeat();
+    }
+    setDriver(l.driver);
+  }, [layout, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => dock.current?.getGroup(MAIN_GROUP)?.api.setVisible(!isMobile), [isMobile]);
+  // The layout as this browser has it, to send. The conversation's group is always shown in it, whatever a phone does.
+  const layoutNow = (d: string | undefined) => {
+    const api = dock.current;
+    if (!api) return;
+    const laid = withMain(api.toJSON());
+    // Only what lays a panel out: tabs are named here, from what they show, so the host keeps less.
+    laid.panels = Object.fromEntries(Object.entries(laid.panels).map(([id, p]) => [id, { id, contentComponent: p.contentComponent }]));
+    return JSON.stringify({ dock: laid, pages: pageOf, popouts: popoutsOf(laid), driver: d });
+  };
+  // A layout past what the host keeps is refused: said, as everyone else stops following until it is smaller.
+  const saveLayout = (next: string) => link.threads.setLayout({ threadId, layout: next }).catch((e) => ConnectError.from(e).code === Code.InvalidArgument && showError(e));
+  // Only the driver changes the screen everyone sees; a watcher follows it.
+  const sendLayout = (d: string | undefined) => {
+    const next = layoutNow(d);
+    if (!next) return;
+    synced.current = next;
+    void saveLayout(next);
+  };
+  useEffect(() => {
     // Not from what the sidebar last saw either: that layout may be old, or left out, and would undo everyone's.
-    if (next === synced.current || !fresh || !driving) return;
-    // Before the thread's own layout arrives, the empty one in hand is not a change to send.
-    if (!synced.current && !driver && DOCKS.every((d) => !docks[d].open) && allTabs(docks).length === 0) return;
+    if (!fresh || !driving || onlyTab) return;
     const timer = setTimeout(() => {
+      const next = layoutNow(driver);
+      // Before the thread's own layout arrives, the empty one in hand is not a change to send.
+      if (!next || next === synced.current || (!synced.current && !driver && dockTabs().length === 0)) return;
       synced.current = next;
-      link.threads.setLayout({ threadId, layout: next }).catch(() => {});
+      void saveLayout(next);
     }, 200);
     return () => clearTimeout(timer);
-  }, [docks, pageOf, driver, driving, link, threadId, fresh]);
+  }, [dockRev, pageOf, driver, driving, link, threadId, fresh]); // eslint-disable-line react-hooks/exhaustive-deps
   // What the server says goes, unless this browser has heard newer since asking. A driver who left the
   // thread, closed the page or went quiet long enough for presence to forget them (half a minute) holds nothing.
   useEffect(() => {
@@ -462,16 +512,18 @@ export function ThreadView({
   }, [seat]);
   // A free seat goes by itself only to a browser alone on the thread; with others watching, the first to ask gets it.
   // Only once the host has said who drove last, so its layout does not undo the seat just taken.
+  // A tab's own window never takes it: it only shows the tab.
   const loaded = fresh;
   useEffect(() => {
-    if (!stealth && loaded && seat && clients && seat.sentAt >= learned.current && !seat.driver && clients.length === 0) void grab("");
+    if (!stealth && !onlyTab && loaded && seat && clients && seat.sentAt >= learned.current && !seat.driver && clients.length === 0) void grab("");
   }, [loaded, seat, clients, stealth]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving the thread lets the seat go at once for everyone, not at their next beat.
   useEffect(
     () => () => {
       if (!now$.current.driving || !synced.current) return;
       try {
-        const { driver: _, ...rest } = JSON.parse(synced.current);
+        // Its windows close with it: their tabs are back in the dock.
+        const { driver: _, popouts: __, ...rest } = JSON.parse(synced.current);
         link.threads.setLayout({ threadId, layout: JSON.stringify(rest) }).catch(() => {});
       } catch {
         // Nothing readable to change; presence frees the seat soon enough.
@@ -487,7 +539,8 @@ export function ThreadView({
   const followedFrom = useRef(0n);
   followedFrom.current = thread?.lastSeq ?? 0n;
   useEffect(() => {
-    if (!inTerminal) return;
+    // A tab's own window has no conversation either, and follows the layout to say when its tab is gone.
+    if (!inTerminal && !onlyTab) return;
     const abort = new AbortController();
     void (async () => {
       while (!abort.signal.aborted) {
@@ -509,7 +562,7 @@ export function ThreadView({
       }
     })();
     return () => abort.abort();
-  }, [inTerminal, link, threadId, onEvents]);
+  }, [inTerminal, onlyTab, link, threadId, onEvents]);
   // Before the return below, as every hook must be: whether the agent's browser, and a device it opened, have been shown this visit.
   const browserShown = useRef(false);
   const devicesShown = useRef(false);
@@ -576,13 +629,13 @@ export function ThreadView({
             taken={Object.entries(pageOf).flatMap(([t, id]) => (t === tab ? [] : [id]))}
             onBind={(id) => setPageOf((b) => ({ ...b, [tab]: id }))}
             onGone={() => {
-              setDocks((all) => withoutTab(all, tab));
+              dock.current?.getPanel(tab)?.api.close();
               setPageOf(({ [tab]: _, ...rest }) => rest);
             }}
             onPages={(ids) => showIn("browser", ids)}
             onOpened={(id) => {
-              const opened = allTabs(now.current.docks).find((other) => now.current.pageOf[other] === id);
-              if (opened) setDocks((all) => placeTab(all, dockOf(all, opened) ?? dockOf(all, tab) ?? DOCKS[0], opened));
+              const opened = dockTabs().find((other) => now.current.pageOf[other] === id);
+              if (opened) show(opened);
             }}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
             driving={driving}
@@ -594,8 +647,8 @@ export function ThreadView({
             link={link}
             threadId={threadId}
             device={pageOf[tab]}
-            taken={allTabs(docks).flatMap((t) => (t !== tab && surfaceOf(t) === "devices" && pageOf[t] ? [pageOf[t]] : []))}
-            onBind={(id, free) => setPageOf((b) => bindTab(b, tab, id, allTabs(docks).filter((t) => t !== tab && surfaceOf(t) === "devices"), free))}
+            taken={tabs.flatMap((t) => (t !== tab && surfaceOf(t) === "devices" && pageOf[t] ? [pageOf[t]] : []))}
+            onBind={(id, free) => setPageOf((b) => bindTab(b, tab, id, tabs.filter((t) => t !== tab && surfaceOf(t) === "devices"), free))}
             onDevices={(ids) => showIn("devices", ids)}
             onTitle={(title) => setTitleOf((n) => (n[tab] === title ? n : { ...n, [tab]: title }))}
             driving={driving}
@@ -609,34 +662,26 @@ export function ThreadView({
   };
   // A surface whose module was turned off, or a repository that went away, is not offered.
   const available = surfaces.filter((surface) => offered[surface]);
-  const dockPanel = (dock: Dock) => {
-    const d = docks[dock];
-    const tabs = d.tabs.filter((tab) => offered[surfaceOf(tab)]);
-    return (
-      <SidePanel
-        tabs={tabs}
-        active={d.active && tabs.includes(d.active) ? d.active : tabs.at(-1)}
-        available={driving ? available : []}
-        onActive={(tab) => updateDock(dock, (x) => ({ ...x, active: tab }))}
-        onOpen={(surface) => openSurface(dock, surface)}
-        onClose={closeTab}
-        onCloseTabs={closeTabs}
-        onMove={(from, to) => updateDock(dock, (x) => ({ ...x, tabs: moveTab(x.tabs, from, to) }))}
-        onHide={() => toggleDock(dock)}
-        onAdopt={(tab) => moveTo(dock, tab)}
-        targets={DOCKS.filter((d) => d !== dock).map((d) => ({ label: t(dockMoveLabel[d]), icon: dockIcon[d], send: (tab: TabId) => moveTo(d, tab) }))}
-        onDragging={setDragging}
-        draggingTab={dragging}
-        locked={!driving}
-        fileOf={fileOf}
-        titleOf={titleOf}
-      >
-        {pane}
-      </SidePanel>
-    );
+  // What the dock's tabs, headers and empty groups read and do.
+  const dockCtx: DockCtx = {
+    mobile: isMobile,
+    locked: !driving,
+    available: driving ? available : [],
+    nodeOf,
+    fileOf,
+    titleOf,
+    open: openSurface,
+    close: closeTabs,
+    moveTo: (tab, e) => {
+      const panel = dock.current?.getPanel(tab);
+      if (panel) panel.api.moveTo({ group: edgeGroup(e) });
+    },
+    hide: (e) => groupById(e)?.api.setVisible(false),
+    // Not on a phone, which opens a tab for a window anyway.
+    popOut: isMobile ? undefined : popOut,
   };
   // The header's branch button shows the changes, or hides the first changes tab when one is open.
-  const changesTab = allTabs(docks).find((tab) => surfaceOf(tab) === "changes");
+  const changesTab = tabs.find((x) => surfaceOf(x) === "changes");
   const here = people.filter((p) => p.threadId === threadId);
   const other = !!driver && !driving && heldByOther(driver, clients, here);
   // A free seat is anyone's; one's own other tab hands over; someone else's only takesSeats takes.
@@ -664,29 +709,21 @@ export function ThreadView({
   const agentTools = (titles: string[]) => {
     if (!now$.current.driving) return;
     const called = (is: (title: string) => boolean) => titles.some(is);
-    const unshown = (surface: Surface) => modules.has(surface) && !allTabs(now.current.docks).some((tab) => surfaceOf(tab) === surface);
+    const unshown = (surface: Surface) => modules.has(surface) && !dockTabs().some((x) => surfaceOf(x) === surface);
     if (!browserShown.current && modules.has("browser") && called(isBrowserTool)) {
       browserShown.current = true;
-      // One already in a dock comes to the front there: a new one would take a blank page of its own, not the agent's.
-      const tab = allTabs(now.current.docks).find((x) => surfaceOf(x) === "browser");
-      const dock = tab && dockOf(now.current.docks, tab);
-      if (tab && dock) {
-        reveal(dock);
-        updateDock(dock, (d) => ({ ...d, open: true, active: tab }));
-      } else {
-        const { right, bottom } = now.current.docks;
-        openSurface(!right.open && bottom.open ? "bottom" : "right", "browser");
+      // One already in the dock comes to the front there: a new one would take a blank page of its own, not the agent's.
+      const tab = dockTabs().find((x) => surfaceOf(x) === "browser");
+      if (!tab || !show(tab)) {
+        const shown = (e: Edge) => groupById(e)?.api.isVisible;
+        openSurface(!shown("right") && shown("bottom") ? "bottom" : "right", "browser");
       }
     }
     // A shell handed to the agent comes to the front as it uses it, where one is open.
     if (!shellShown.current && called(isShellTool)) {
       shellShown.current = true;
-      const tab = allTabs(now.current.docks).find((x) => surfaceOf(x) === "shell");
-      const dock = tab && dockOf(now.current.docks, tab);
-      if (tab && dock) {
-        reveal(dock);
-        updateDock(dock, (d) => ({ ...d, open: true, active: tab }));
-      }
+      const tab = dockTabs().find((x) => surfaceOf(x) === "shell");
+      if (tab) show(tab);
     }
     // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
     if (!devicesShown.current && unshown("devices") && called(isDeviceOpenTool)) {
@@ -701,22 +738,6 @@ export function ThreadView({
   );
   const main = (
       <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        {/* While a tab is dragged, each closed dock offers a place on the conversation to drop it. */}
-        {dragging &&
-          DOCKS.filter((d) => !docks[d].open || (isMobile && d === "right")).map((d) => (
-            <div
-              key={d}
-              className={cn("border-primary/60 bg-primary/10 text-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 absolute z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-xs font-medium", dropZone[d])}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                moveTo(d, e.dataTransfer.getData(TAB_DRAG) || dragging);
-                setDragging(undefined);
-              }}
-            >
-              {t(dockMoveLabel[d])}
-            </div>
-          ))}
         {info && (
           <WhereCard
             host={host}
@@ -772,12 +793,10 @@ export function ThreadView({
                 aria-label={t("git.changes")}
                 disabled={!driving}
                 onClick={() => {
-                  const dock = changesTab && dockOf(docks, changesTab);
-                  // On a phone a hidden panel's tab is shown first, not closed unseen.
-                  if (dock && !shown(dock)) {
-                    reveal(dock);
-                    updateDock(dock, (d) => ({ ...d, open: true, active: changesTab }));
-                  } else if (changesTab) closeTab(changesTab);
+                  // A hidden tab is shown first, not closed unseen: in a hidden group, behind another, or on a phone with its dock away.
+                  const panel = changesTab ? dock.current?.getPanel(changesTab) : undefined;
+                  if (panel && (!panel.group.api.isVisible || !panel.api.isActive || (isMobile && !sheet))) show(panel.id);
+                  else if (changesTab) closeTab(changesTab);
                   else openSurface("right", "changes");
                 }}
               >
@@ -805,12 +824,12 @@ export function ThreadView({
                 <Button
                   key={dock}
                   size="icon-sm"
-                  variant={shown(dock) ? "secondary" : "ghost"}
-                  aria-pressed={shown(dock)}
+                  variant={edges[dock] ? "secondary" : "ghost"}
+                  aria-pressed={edges[dock]}
                   aria-label={t(`dock.${dock}`)}
                   title={t(`dock.${dock}`)}
-                  disabled={ownDocks ? !docks[dock].open : !driving}
-                  onClick={() => (ownDocks ? setPeek((p) => ({ ...p, [dock]: !p[dock] })) : toggleDock(dock))}
+                  disabled={!driving}
+                  onClick={() => toggleDock(dock)}
                 >
                   <Icon />
                 </Button>
@@ -850,9 +869,13 @@ export function ThreadView({
                     {(["bottom", "right"] as const).map((dock) => (
                       <DropdownMenuCheckboxItem
                         key={dock}
-                        checked={shown(dock)}
-                        disabled={!driving && !docks[dock].open}
-                        onCheckedChange={() => flipDock(dock)}
+                        checked={sheet && edges[dock]}
+                        disabled={!driving && !edges[dock]}
+                        onCheckedChange={() => {
+                          if (sheet && edges[dock]) return setSheet(false);
+                          if (!edges[dock]) edgeGroup(dock);
+                          setSheet(true);
+                        }}
                       >
                         {dock === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
                         {t(`dock.${dock}`)}
@@ -968,76 +991,89 @@ export function ThreadView({
         />
       </div>
   );
-  // The same tree whichever docks are open, so the conversation never remounts and loses its draft.
-  // On a narrow screen the right dock is a sheet over the thread instead.
-  const right = shown("right") && !isMobile;
+  // A tab's own window, opened by someone watching a tab the driver uses in a window of theirs: the tab alone, watched.
+  if (onlyTab)
+    return (
+      <div className="bg-background fixed inset-0 flex flex-col">
+        {inLayout && !inLayout.includes(onlyTab) ? (
+          <p className="text-muted-foreground m-auto p-4 text-center text-sm">{t("dock.tabGone")}</p>
+        ) : inLayout && offered[surfaceOf(onlyTab)] ? (
+          pane(onlyTab)
+        ) : (
+          <Spinner className="text-muted-foreground m-auto" />
+        )}
+      </div>
+    );
+  // One dock around the conversation, whatever is open in it: the conversation and every pane are drawn here once,
+  // into nodes of their own the dock only shows, so none is drawn again and nothing typed is lost.
+  // On a phone the conversation is the page, and the dock a sheet over it.
+  const tabUrl = (tab: TabId) => `${import.meta.env.BASE_URL}hosts/${link.hostId}/threads/${threadId}/tabs/${tab}`;
   return (
-    <ResizablePanelGroup id="inaba-thread-side" orientation="horizontal" className="min-h-0 flex-1" defaultLayout={rightLayout.defaultLayout} onLayoutChanged={rightLayout.onLayoutChanged}>
-      <ResizablePanel id="main" minSize={360}>
-        <ResizablePanelGroup id="inaba-thread-bottom" orientation="vertical" defaultLayout={bottomLayout.defaultLayout} onLayoutChanged={bottomLayout.onLayoutChanged}>
-          <ResizablePanel id="top" minSize={200}>
-            {main}
-          </ResizablePanel>
-          {shown("bottom") && (
-            <>
-              <ResizableHandle withHandle />
-              <ResizablePanel id="bottom" defaultSize="35" minSize={120}>
-                {dockPanel("bottom")}
-              </ResizablePanel>
-            </>
+    <DockContext value={dockCtx}>
+      <div className="flex min-h-0 min-w-0 flex-1">
+        {isMobile && <Mount node={nodeOf(CONVERSATION)} className="flex min-h-0 min-w-0 flex-1" />}
+        <div className={isMobile ? cn("bg-background fixed inset-0 z-40 flex flex-col", !sheet && "hidden") : "flex min-h-0 min-w-0 flex-1 flex-col"}>
+          {isMobile && (
+            <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+              <span className="flex-1 text-sm font-medium">{t("dock.right")}</span>
+              <Button size="icon-sm" variant="ghost" aria-label={t("dock.hide")} title={t("dock.hide")} onClick={() => setSheet(false)}>
+                <XIcon />
+              </Button>
+            </div>
           )}
-        </ResizablePanelGroup>
-      </ResizablePanel>
-      {right && (
-        <>
-          <ResizableHandle withHandle />
-          <ResizablePanel id="side" defaultSize="40" minSize={280}>
-            {dockPanel("right")}
-          </ResizablePanel>
-        </>
+          <DockviewReact
+            className="min-h-0 flex-1"
+            theme={inabaTheme}
+            components={dockParts}
+            defaultTabComponent={DockTab}
+            prefixHeaderActionsComponent={DockAdd}
+            rightHeaderActionsComponent={DockHide}
+            watermarkComponent={DockEmpty}
+            locked={!driving}
+            disableDnd={!driving}
+            popoutUrl={`${import.meta.env.BASE_URL}popout.html`}
+            onReady={({ api }) => {
+              dock.current = api;
+              const tabsNow = () => setTabs(api.panels.map((p) => p.id).filter((id) => id !== CONVERSATION));
+              const changed = () => {
+                setDockRev((n) => n + 1);
+                setEdges({ right: !!api.getGroup("right")?.api.isVisible, bottom: !!api.getGroup("bottom")?.api.isVisible });
+              };
+              api.onDidAddPanel(tabsNow);
+              api.onDidRemovePanel((panel) => {
+                tabsNow();
+                unsaved.current.delete(panel.id);
+              });
+              api.onDidLayoutChange(changed);
+              // The window's size is part of the layout, for those who open the tab in a window of their own.
+              api.onDidPopoutGroupSizeChange(changed);
+              api.onDidOpenPopoutWindowFail(() => toast.error(t("dock.windowBlocked")));
+              place(unplaced.current ?? readLayout("{}")!);
+              changed();
+            }}
+          />
+        </div>
+      </div>
+      {createPortal(main, nodeOf(CONVERSATION))}
+      {tabs.map((tab) =>
+        createPortal(
+          <>
+            {offered[surfaceOf(tab)] && pane(tab)}
+            {/* The driver's own window shows it; everyone else is told, and may open one of their own. A driver gone
+                without saving (the browser closed) leaves its popouts in the layout: with the seat free, they are not. */}
+            {!driving && !!driver && popouts[tab] && <PoppedOut own={!!driver && !other} url={tabUrl(tab)} name={`inaba-${threadId}-${tab}`} size={popouts[tab]} />}
+          </>,
+          nodeOf(tab),
+          tab,
+        ),
       )}
-      <Sheet open={shown("right") && isMobile} onOpenChange={(open) => !open && (ownDocks ? setPeek((p) => ({ ...p, right: false })) : toggleDock("right"))}>
-        <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full sm:max-w-md" showCloseButton={false}>
-          <SheetTitle className="sr-only">{t("dock.right")}</SheetTitle>
-          {isMobile && dockPanel("right")}
-        </SheetContent>
-      </Sheet>
-    </ResizablePanelGroup>
+    </DockContext>
   );
 }
 
-// The docks beside the conversation; each has its place in the layout, and a tab can move between any of them.
-const DOCKS = ["right", "bottom"] as const;
 // Events read at a time going back; a thread opens at its last OPEN, back to where that turn began, so the newest turn shows sooner.
 const PAGE = 1000;
 const OPEN = 300;
-
-/**
- * Slides a strip's tabs ([data-tab]) from where they were to where a new order puts them, and fades in one
- * that joins it, so a reorder or a tab moved between docks is seen to happen. Nothing moves for a reader who
- * asked for less motion.
- */
-function useSlide(strip: RefObject<HTMLElement | null>, order: string) {
-  const was = useRef(new Map<string, number>());
-  useLayoutEffect(() => {
-    const el = strip.current;
-    if (!el) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const now = new Map<string, number>();
-    for (const tab of el.querySelectorAll<HTMLElement>("[data-tab]")) {
-      // offsetLeft, unlike a bounding box, is where it is laid out, not where a running slide shows it.
-      const x = tab.offsetLeft;
-      const before = was.current.get(tab.dataset.tab!);
-      now.set(tab.dataset.tab!, x);
-      if (still) continue;
-      if (before === undefined) {
-        // Not on the strip's first drawing: only a tab that arrives later.
-        if (was.current.size) tab.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "ease-out" });
-      } else if (before !== x) tab.animate([{ transform: `translateX(${before - x}px)` }, { transform: "none" }], { duration: 160, easing: "ease-out" });
-    }
-    was.current = now;
-  }, [strip, order]);
-}
 
 /** What the chat map says of a message of the user's: its text, or what it attached. */
 const exchangeText = (it: Extract<Item, { type: "user" }>) => it.text || it.attachments.map((a) => a.name || a.path).join(", ");
@@ -1055,11 +1091,6 @@ function messagesOf(events: Event[]): Extract<Item, { type: "user" }>[] {
   }
   return out;
 }
-type Dock = (typeof DOCKS)[number];
-const dockMoveLabel = { right: "dock.toRight", bottom: "dock.toBottom" } as const;
-const dockIcon: Record<Dock, LucideIcon> = { right: PanelRightIcon, bottom: PanelBottomIcon };
-// Where a closed dock offers to take a tab dragged over the conversation.
-const dropZone: Record<Dock, string> = { right: "inset-y-0 right-0 w-28", bottom: "inset-x-0 bottom-0 h-24" };
 const surfaceOf = (tab: TabId) => tab.split("-")[0] as Surface;
 // The file tree's first step: the project's name, with the worktree's own folder after it when the thread has one;
 // a thread outside any project, its folder's name.
@@ -1070,8 +1101,6 @@ const fileRoot = (thread: Thread, project?: string) => {
 const tabNumber = (tab: TabId) => tab.split("-")[1];
 const sideTabTitle = { changes: "git.changes", files: "files.title", browser: "browser.title", devices: "devices.title", desktop: "desktop.title", shell: "shell.title" } as const;
 const sideTabIcon = { changes: GitBranchIcon, files: FolderTreeIcon, browser: GlobeIcon, devices: SmartphoneIcon, desktop: MonitorIcon, shell: SquareTerminalIcon };
-// What a dragged tab carries, so the other dock can take it.
-const TAB_DRAG = "application/x-inaba-tab";
 
 /** A terminal in the thread's folder, one of as many as the user opens; it can start again once its shell exits. */
 function ShellPane({ link, threadId, shellId, driving }: { link: HostLink; threadId: string; shellId: string; driving: boolean }) {
@@ -1122,223 +1151,252 @@ function ShellPane({ link, threadId, shellId, driving }: { link: HostLink; threa
 }
 
 
-/** A dock's tabs, in an order the user drags. Each stays mounted once opened, so a terminal or page keeps its state while another tab is shown. Empty, it offers the surfaces to open. */
-function SidePanel({
-  tabs,
-  active,
-  available,
-  onActive,
-  onOpen,
-  onClose,
-  onCloseTabs,
-  onMove,
-  onHide,
-  onAdopt,
-  targets,
-  onDragging,
-  draggingTab,
-  locked,
-  fileOf,
-  titleOf,
-  children,
-}: {
-  tabs: TabId[];
-  active?: TabId;
-  available: Surface[];
-  onActive: (tab: TabId) => void;
-  onOpen: (surface: Surface) => void;
-  onClose: (tab: TabId) => void;
-  /** Closes several at once: the others, or those to the right of one. */
-  onCloseTabs: (tabs: TabId[]) => void;
-  onMove: (from: TabId, to: TabId) => void;
-  onHide: () => void;
-  /** Takes in a tab dragged here from another dock. */
-  onAdopt: (tab: TabId) => void;
-  /** The other docks a tab's right-click menu can send it to. */
-  targets: { label: string; icon: LucideIcon; send: (tab: TabId) => void }[];
-  /** Says which of this dock's tabs is being dragged, and when the drag ends. */
-  onDragging: (tab: TabId | undefined) => void;
-  /** The tab being dragged, from any dock. */
-  draggingTab?: TabId;
+/** What the dock's parts, which dockview draws, read from the thread and do in it. */
+type DockCtx = {
+  mobile: boolean;
   /** Watching someone else drive: the dock shows what they show, and nothing here changes it. */
   locked: boolean;
+  /** The surfaces a group offers to open. */
+  available: Surface[];
+  nodeOf: (id: string) => HTMLElement;
   /** The file a files tab shows, to name it by. */
   fileOf: Record<TabId, string | undefined>;
   /** The page title of each browser tab. */
   titleOf: Record<TabId, string | undefined>;
-  children: (tab: TabId) => ReactNode;
-}) {
+  /** Opens a surface in a group, by its id. */
+  open: (group: string, surface: Surface) => void;
+  close: (tabs: TabId[]) => void;
+  moveTo: (tab: TabId, edge: Edge) => void;
+  hide: (edge: Edge) => void;
+  popOut?: (tab: TabId) => void;
+};
+const DockContext = createContext<DockCtx | undefined>(undefined);
+const useDock = () => useContext(DockContext)!;
+// The dock in the app's own colours, light and dark (index.css).
+const inabaTheme: DockviewTheme = { name: "inaba", className: "dockview-theme-inaba" };
+const dockMoveLabel = { right: "dock.toRight", bottom: "dock.toBottom" } as const;
+
+/** Puts a node of the page here, and leaves it be once this goes: another place may have taken it already. */
+function Mount({ node, className }: { node: HTMLElement; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.appendChild(node);
+    return () => {
+      if (node.parentNode === el) el.removeChild(node);
+    };
+  }, [node]);
+  return <div ref={ref} className={className} />;
+}
+
+/** A panel of the dock: it only shows the node its tab, or the conversation, is drawn in. A phone shows the conversation apart. */
+function DockSlot({ api }: IDockviewPanelProps) {
+  const { nodeOf, mobile } = useDock();
+  if (mobile && api.id === CONVERSATION) return null;
+  return <Mount node={nodeOf(api.id)} className="h-full" />;
+}
+const dockParts = { [CONVERSATION]: DockSlot, pane: DockSlot };
+
+/** A tab in the dock: what it shows, a close button and a right-click menu for the driver. dockview drags it. */
+function DockTab({ api }: IDockviewPanelHeaderProps) {
   const { t } = useI18n();
-  useKeybindings();
-  // A dragged tab of this dock's own is reordered; one from another dock is taken in.
-  const own = draggingTab !== undefined && tabs.includes(draggingTab);
-  // The tab whose right-click menu is open.
-  const [menuFor, setMenuFor] = useState<TabId>();
-  const strip = useRef<HTMLDivElement>(null);
-  useSlide(strip, tabs.join("\n"));
+  const dock = useDock();
+  // Its right-click menu, open.
+  const [menu, setMenu] = useState(false);
+  const tab = api.id;
+  const Icon = sideTabIcon[surfaceOf(tab)] ?? FileIcon;
+  // shortcut: no menu in a popped-out window, as menus open in the main window's page; give them that window's body if it is missed.
+  const inWindow = api.location.type === "popout";
+  const siblings = api.group.panels.map((p) => p.id);
+  const name = dock.fileOf[tab] ?? dock.titleOf[tab];
   return (
-    <Tabs
-      value={active ?? null}
-      // A watcher looks at another tab too, on this screen only: the layout everyone sees is still the driver's to send.
-      onValueChange={(v) => onActive(v as TabId)}
-      className="bg-background h-full min-h-0 gap-0"
-      // A tab dragged from another dock lands anywhere on this one; one of this dock's own is reordered by its neighbours.
-      onDragOver={(e) => {
-        if (!own && e.dataTransfer.types.includes(TAB_DRAG)) e.preventDefault();
+    <div
+      className="relative flex h-full items-center gap-1.5 px-3 text-sm"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        if (!dock.locked && !inWindow) setMenu(true);
       }}
-      onDrop={(e) => {
-        const tab = e.dataTransfer.getData(TAB_DRAG);
-        if (tab && !tabs.includes(tab)) {
+    >
+      <Icon className="size-4 shrink-0" />
+      <DropdownMenu open={menu} onOpenChange={setMenu}>
+        <DropdownMenuTrigger render={<span aria-hidden className="pointer-events-none absolute inset-0" />} />
+        <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
+          {EDGES.filter((e) => api.group.id !== e).map((e) => (
+            <DropdownMenuItem key={e} onClick={() => dock.moveTo(tab, e)}>
+              {e === "bottom" ? <PanelBottomIcon /> : <PanelRightIcon />}
+              {t(dockMoveLabel[e])}
+            </DropdownMenuItem>
+          ))}
+          {dock.popOut && (
+            <DropdownMenuItem onClick={() => dock.popOut!(tab)}>
+              <ExternalLinkIcon />
+              {t("dock.popOut")}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => dock.close([tab])}>
+            <XIcon />
+            {t("palette.close")}
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={siblings.length < 2} onClick={() => dock.close(siblings.filter((x) => x !== tab))}>
+            <ListXIcon />
+            {t("dock.closeOthers")}
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={siblings.at(-1) === tab} onClick={() => dock.close(siblings.slice(siblings.indexOf(tab) + 1))}>
+            <ArrowRightToLineIcon />
+            {t("dock.closeRight")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {name ? (
+        <span className="max-w-40 truncate" title={name}>
+          {dock.fileOf[tab] ? name.split("/").at(-1) : name}
+        </span>
+      ) : (
+        <span className="whitespace-nowrap">
+          {t(sideTabTitle[surfaceOf(tab)])}
+          {tabNumber(tab) && tabNumber(tab) !== "1" && <span className="text-muted-foreground ml-1 tabular-nums">{tabNumber(tab)}</span>}
+        </span>
+      )}
+      {!dock.locked && (
+        <span
+          role="button"
+          tabIndex={-1}
+          aria-label={t("palette.close")}
+          className="hover:bg-muted rounded-sm opacity-60 hover:opacity-100"
+          // Not the start of a drag, nor a click that brings the tab to the front.
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            dock.close([tab]);
+          }}
+        >
+          <XIcon className="size-3.5" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Before a group's tabs, for the driver: a menu of the surfaces to open in it. */
+function DockAdd({ group }: IDockviewHeaderActionsProps) {
+  const { t } = useI18n();
+  const dock = useDock();
+  if (dock.locked || dock.available.length === 0 || group.api.location.type === "popout") return null;
+  return (
+    <div className="flex h-full items-center px-1">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t("dock.add")} title={t("dock.add")} />}>
+          <PlusIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {dock.available.map((surface) => {
+            const Icon = sideTabIcon[surface];
+            return (
+              <DropdownMenuItem key={surface} onClick={() => dock.open(group.id, surface)}>
+                <Icon />
+                {t(sideTabTitle[surface])}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/** After the tabs of the docks beside and below the conversation, for the driver: hides it, its tabs kept. */
+function DockHide({ group }: IDockviewHeaderActionsProps) {
+  const { t } = useI18n();
+  const dock = useDock();
+  const edge = EDGES.find((e) => e === group.id);
+  if (dock.locked || !edge || dock.mobile) return null;
+  return (
+    <div className="flex h-full items-center px-1">
+      <Button size="icon-sm" variant="ghost" aria-label={t("dock.hide")} title={t("dock.hide")} onClick={() => dock.hide(edge)}>
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+/** An empty group: the surfaces to open in it, each with its key. */
+function DockEmpty({ group }: IWatermarkPanelProps) {
+  const { t } = useI18n();
+  const dock = useDock();
+  useKeybindings();
+  if (!group || dock.available.length === 0) return null;
+  return (
+    <div
+      className="flex h-full items-center justify-center outline-none"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        const surface = dock.available.find((x) => matches(e.nativeEvent, `dock.${x}`));
+        if (surface) {
           e.preventDefault();
-          onAdopt(tab);
+          dock.open(group.id, surface);
         }
       }}
     >
-      {/* As tall as the thread's header, so the two lines meet. */}
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger disabled={locked} render={<Button size="icon-sm" variant="ghost" aria-label={t("dock.add")} title={t("dock.add")} />}>
-            <PlusIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {available.map((tab) => {
-              const Icon = sideTabIcon[tab];
-              return (
-                <DropdownMenuItem key={tab} onClick={() => onOpen(tab)}>
-                  <Icon />
-                  {t(sideTabTitle[tab])}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <TabsList
-          ref={strip}
-          variant="line"
-          className="min-w-0 flex-1 justify-start gap-1 overflow-x-auto overflow-y-hidden group-data-horizontal/tabs:h-12"
-        >
-          {tabs.map((tab) => {
-            const Icon = sideTabIcon[surfaceOf(tab)];
-            return (
-              <TabsTrigger
-                key={tab}
-                value={tab}
-                data-tab={tab}
-                // Where the dragged tab will land, held open while it is carried.
-                className={cn("flex-none transition-opacity", draggingTab === tab && "opacity-40")}
-                draggable={!locked}
-                onDragStart={(e) => {
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData(TAB_DRAG, tab);
-                  onDragging(tab);
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  if (!locked) setMenuFor(tab);
-                }}
-                onDragOver={(e) => {
-                  const from = own ? draggingTab : undefined;
-                  if (!from) return;
-                  e.preventDefault();
-                  // Not while it slides out of the way: it would pass back under the pointer and swap again.
-                  if (from !== tab && !e.currentTarget.getAnimations().length) onMove(from, tab);
-                }}
-                onDragEnd={() => onDragging(undefined)}
-              >
-                <Icon />
-                {/* Its right-click menu, hung from the tab itself. */}
-                <DropdownMenu open={menuFor === tab} onOpenChange={(open) => !open && setMenuFor(undefined)}>
-                  <DropdownMenuTrigger render={<span aria-hidden className="pointer-events-none absolute inset-0" />} />
-                  <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-                    {targets.map((target) => (
-                      <DropdownMenuItem key={target.label} onClick={() => target.send(tab)}>
-                        <target.icon />
-                        {target.label}
-                      </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuItem onClick={() => onClose(tab)}>
-                      <XIcon />
-                      {t("palette.close")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={tabs.length < 2} onClick={() => onCloseTabs(tabs.filter((x) => x !== tab))}>
-                      <ListXIcon />
-                      {t("dock.closeOthers")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={tabs.at(-1) === tab} onClick={() => onCloseTabs(tabs.slice(tabs.indexOf(tab) + 1))}>
-                      <ArrowRightToLineIcon />
-                      {t("dock.closeRight")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {fileOf[tab] ? (
-                  <span className="max-w-40 truncate" title={fileOf[tab]}>
-                    {fileOf[tab]!.split("/").at(-1)}
-                  </span>
-                ) : titleOf[tab] ? (
-                  <span className="max-w-40 truncate" title={titleOf[tab]}>
-                    {titleOf[tab]}
-                  </span>
-                ) : (
-                  <>
-                    {t(sideTabTitle[surfaceOf(tab)])}
-                    {tabNumber(tab) && tabNumber(tab) !== "1" && <span className="text-muted-foreground tabular-nums">{tabNumber(tab)}</span>}
-                  </>
-                )}
-                {!locked && <span
-                  role="button"
-                  tabIndex={-1}
-                  aria-label={t("palette.close")}
-                  className="hover:bg-muted rounded-sm opacity-60 hover:opacity-100"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClose(tab);
-                  }}
-                >
-                  <XIcon className="size-3.5" />
-                </span>}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-        <Button size="icon-sm" variant="ghost" disabled={locked} aria-label={t("dock.hide")} title={t("dock.hide")} onClick={onHide}>
-          <XIcon />
-        </Button>
+      <div className="grid w-56 gap-1">
+        <p className="mb-2 text-center text-sm font-medium">{t("dock.openSurface")}</p>
+        {dock.available.map((surface) => {
+          const Icon = sideTabIcon[surface];
+          return (
+            <Button key={surface} variant="ghost" className="justify-start" onClick={() => dock.open(group.id, surface)}>
+              <Icon data-icon="inline-start" />
+              {t(sideTabTitle[surface])}
+              <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-sans text-xs">{formatBinding(bindingOf(`dock.${surface}`))}</kbd>
+            </Button>
+          );
+        })}
       </div>
-      {tabs.length === 0 && (
-        <div
-          className="flex min-h-0 flex-1 items-center justify-center outline-none"
-          tabIndex={0}
-          autoFocus
-          onKeyDown={(e) => {
-            const tab = available.find((x) => matches(e.nativeEvent, `dock.${x}`));
-            if (tab) {
-              e.preventDefault();
-              onOpen(tab);
-            }
-          }}
-        >
-          <div className="grid w-56 gap-1">
-            <p className="mb-2 text-center text-sm font-medium">{t("dock.openSurface")}</p>
-            {available.map((tab) => {
-              const Icon = sideTabIcon[tab];
-              return (
-                <Button key={tab} variant="ghost" className="justify-start" onClick={() => onOpen(tab)}>
-                  <Icon data-icon="inline-start" />
-                  {t(sideTabTitle[tab])}
-                  <kbd className="text-muted-foreground bg-muted ml-auto rounded px-1.5 font-sans text-xs">{formatBinding(bindingOf(`dock.${tab}`))}</kbd>
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {tabs.map((tab) => (
-        <TabsContent key={tab} value={tab} keepMounted className="min-h-0 flex-1 data-[hidden]:hidden">
-          {children(tab)}
-        </TabsContent>
-      ))}
-    </Tabs>
+    </div>
   );
+}
+
+/**
+ * Over a tab the driver uses in a window of their own, for everyone else: says so, and opens the same tab in a window
+ * of one's own, as big as theirs where the browser lets it (it may open a tab instead, or keep the window on screen).
+ */
+function PoppedOut({ own, url, name, size }: { /** The driver is this person, in another tab. */ own: boolean; url: string; name: string; size: { width: number; height: number } }) {
+  const { t } = useI18n();
+  return (
+    <div className="bg-background absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center">
+      <ExternalLinkIcon className="text-muted-foreground size-6" />
+      <p className="text-muted-foreground max-w-xs text-sm">{t(own ? "dock.poppedOwn" : "dock.poppedOther")}</p>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => {
+          const w = window.open(url, name, size.width > 0 && size.height > 0 ? `popup,width=${size.width},height=${size.height}` : "popup");
+          if (!w) return void toast.error(t("dock.windowBlocked"));
+          // Its own page, apart from this one: it signs in and watches on its own.
+          w.opener = null;
+        }}
+      >
+        <ExternalLinkIcon data-icon="inline-start" />
+        {t("dock.openWindow")}
+      </Button>
+    </div>
+  );
+}
+
+/** A popped-out tab's window in the page's theme and font, now and as they change: dockview copies the styles, not these. */
+function mirrorRoot(w: Window) {
+  const copy = () => {
+    const from = document.documentElement;
+    const to = w.document.documentElement;
+    to.className = from.className;
+    to.style.cssText = from.style.cssText;
+    to.lang = from.lang;
+  };
+  // Its own page replaces the blank one it opens on.
+  w.addEventListener("load", copy);
+  copy();
+  const watch = new MutationObserver(copy);
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "lang"] });
+  w.addEventListener("pagehide", () => watch.disconnect());
 }
 
 /**

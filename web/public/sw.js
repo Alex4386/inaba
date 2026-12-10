@@ -32,11 +32,12 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((tabs) => {
       // An open app tab moves to the thread itself, so its state and connection are kept; the
-      // API reference at /ui/docs.html is no app tab.
+      // API reference at /ui/docs.html is no app tab, nor is a thread's tab in a window of its own
+      // (/ui/popout.html, or a thread's /tabs/ address).
       // shortcut: a tab still on the sign-in screen drops the move, as only the workspace listens; have it ack and fall back to openWindow if that bites.
       const tab = tabs.find((c) => {
         const path = new URL(c.url).pathname;
-        return path.startsWith(base) && !path.startsWith(`${base}docs`);
+        return path.startsWith(base) && !path.startsWith(`${base}docs`) && !path.startsWith(`${base}popout`) && !path.includes("/tabs/");
       });
       if (!tab) return self.clients.openWindow(url);
       tab.postMessage({ navigate: url });

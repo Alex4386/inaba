@@ -82,8 +82,13 @@ message Thread {
   // Notes modules keep on the thread, by key, such as "automation": the automation
   // that started it. Set by modules; the host keeps them with the thread.
   map<string, string> labels = 21;
-  // What the thread's screen shows beside the conversation, as the web UI writes it:
-  // its docks and their tabs. Shared, so everyone in the thread sees the same screen.
+  // What the thread's screen shows beside the conversation, as the web UI writes it: JSON with
+  // "dock", its dockview layout (groups, their tabs, sizes); "pages", the page or device each
+  // browser or devices tab shows; "popouts", the tabs the driver uses in windows of their own,
+  // with each window's size; and "driver", the browser driving. Shared, so everyone in the thread
+  // sees the same screen. Only "popouts" and "pages" are for others to read, through
+  // internal/rules.PoppedOut; the rest is the web's own. Older layouts have "right" and "bottom"
+  // docks in place of "dock".
   string layout = 22;
   // Whether someone named the thread; until then the agent's own name for it, when it
   // gives one, replaces the first message as its title.

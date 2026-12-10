@@ -357,6 +357,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // /hosts/:host, and under it threads/:thread, projects/:project or automations; or /admin/:section.
   const [, navigate] = useLocation();
   const [, onThread] = useRoute<{ host: string; thread: string }>("/hosts/:host/threads/:thread");
+  // A tab of a thread alone, in a window of its own: what someone watching opens of a tab the driver popped out.
+  const [, onTab] = useRoute<{ host: string; thread: string; tab: string }>("/hosts/:host/threads/:thread/tabs/:tab");
   const [, onProject] = useRoute<{ host: string; project: string }>("/hosts/:host/projects/:project");
   const [onAutomations, automationsAt] = useRoute<{ host: string }>("/hosts/:host/automations");
   // Every project, and every thread of one: pages for what the sidebar keeps short.
@@ -370,8 +372,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // The host in the address, else the one used last, like a workspace switcher reopens on; that one
   // only if it is in this account's list, as the browser may last have been used by another account.
   const remembered = localStorage.getItem(HOST_KEY);
-  const hostId = onThread?.host ?? onProject?.host ?? automationsAt?.host ?? projectsAt?.host ?? onTerminal?.host ?? onProjectThreads?.host ?? onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
-  const threadId = onThread?.thread;
+  const hostId = onThread?.host ?? onTab?.host ?? onProject?.host ?? automationsAt?.host ?? projectsAt?.host ?? onTerminal?.host ?? onProjectThreads?.host ?? onHost?.host ?? (hostList?.some((h) => h.id === remembered) ? remembered! : undefined);
+  const threadId = onThread?.thread ?? onTab?.thread;
   const automating = onAutomations;
   const administering = onAdmin ? ((adminAt?.section || "overview") as AdminSection) : undefined;
   const [addingHost, setAddingHost] = useState(false);
@@ -487,8 +489,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
     if (!shownHost) return;
     // A host looked into from the admin panel is not the one to reopen on.
     if (hostList?.some((h) => h.id === shownHost)) localStorage.setItem(HOST_KEY, shownHost);
-    if (!onThread && !onProject && !onAutomations && !onProjects && !onTerminal && !onProjectThreads && !onHost && !onAdmin && !onInvite) navigate(`/hosts/${shownHost}`, { replace: true });
-  }, [shownHost, hostList, onThread, onProject, onAutomations, onProjects, onTerminal, onProjectThreads, onHost, onAdmin, onInvite, navigate]);
+    if (!onThread && !onTab && !onProject && !onAutomations && !onProjects && !onTerminal && !onProjectThreads && !onHost && !onAdmin && !onInvite) navigate(`/hosts/${shownHost}`, { replace: true });
+  }, [shownHost, hostList, onThread, onTab, onProject, onAutomations, onProjects, onTerminal, onProjectThreads, onHost, onAdmin, onInvite, navigate]);
   const home = (h = shownHost) => navigate(h ? `/hosts/${h}` : "/");
   const openThread = (id: string) => navigate(paths.thread(shownHost, id));
   const threadSettings = (id: string) => navigate(`${paths.thread(shownHost, id)}?settings`);
@@ -514,8 +516,20 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // A window watching someone's terminal shared with a thread (?watch=thread): the terminal alone, at its owner's size.
   const watching = onTerminal ? (new URLSearchParams(location.search).get("watch") ?? undefined) : undefined;
   // Who else is on this host, and where; this tab says where it is as it goes. A watch window is not at the
-  // terminal as its owner's tabs are, which share its seat.
-  const present = usePresence(host?.id, threadId, draftId, watching ? undefined : onTerminal?.terminal);
+  // terminal as its owner's tabs are, which share its seat. A tab's own window is not on the thread for
+  // presence either: it neither counts as someone there nor takes the seat.
+  const present = usePresence(host?.id, onTab ? undefined : threadId, draftId, watching ? undefined : onTerminal?.terminal);
+
+  if (onTab)
+    return (
+      <PresenceContext.Provider value={present}>
+        {link ? (
+          <ThreadView key={onTab.tab} link={link} host={host} threadId={onTab.thread} onEnded={() => {}} onOpen={() => {}} modules={modulesOn} onlyTab={onTab.tab} />
+        ) : (
+          <Spinner className="text-muted-foreground fixed inset-0 m-auto" />
+        )}
+      </PresenceContext.Provider>
+    );
 
   const selectHost = (next: Host) => home(next.id);
 

@@ -322,8 +322,13 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
     set {_uniqueStorage()._labels = newValue}
   }
 
-  /// What the thread's screen shows beside the conversation, as the web UI writes it:
-  /// its docks and their tabs. Shared, so everyone in the thread sees the same screen.
+  /// What the thread's screen shows beside the conversation, as the web UI writes it: JSON with
+  /// "dock", its dockview layout (groups, their tabs, sizes); "pages", the page or device each
+  /// browser or devices tab shows; "popouts", the tabs the driver uses in windows of their own,
+  /// with each window's size; and "driver", the browser driving. Shared, so everyone in the thread
+  /// sees the same screen. Only "popouts" and "pages" are for others to read, through
+  /// internal/rules.PoppedOut; the rest is the web's own. Older layouts have "right" and "bottom"
+  /// docks in place of "dock".
   public var layout: String {
     get {return _storage._layout}
     set {_uniqueStorage()._layout = newValue}

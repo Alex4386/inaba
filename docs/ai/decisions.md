@@ -120,6 +120,15 @@ service that runs strangers' code. Everything below follows from that.
   including other people's personal hosts; the one exception is a thread someone else drives,
   which its owner takes over only once the host's settings allow it (an administrator always may).
   An administrator in stealth is not shown in presence.
+- A thread's screen layout (which tabs, where, how big) is the driver's and is the same for everyone
+  in it. A tab the driver pops out into a window of their own stays theirs: nobody else's browser
+  opens the driver's windows, and no browser opens a window from a saved layout (popped-out tabs are
+  folded back into the dock when a layout is laid out, the driver's own after a reload too).
+  Everyone else sees that the tab is in the driver's window and may open the same tab in a window of
+  their own (`/hosts/:host/threads/:thread/tabs/:tab`): it only watches, never takes the seat and
+  never changes the layout, whoever opens it (nor does the Android app's pane window, `PaneActivity`).
+  Popouts count only while someone else holds the seat: a driver whose browser closed without saving
+  leaves them in the layout, and with the seat free nobody is told the tab is elsewhere.
 
 **Local and machine-to-machine trust**
 

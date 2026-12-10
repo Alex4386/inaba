@@ -133,3 +133,13 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     mode with no device, the state sent plain on the account's `WatchNotifications` calls as `Notification.live`.
 - **The web UI** (`web/`) is React + TypeScript (Vite, Tailwind, shadcn components in
   `web/src/components/ui`). It is embedded in the binaries (`internal/webui`).
+  - A thread's screen (`web/src/Thread.tsx`) is one [dockview](https://dockview.dev) dock: the conversation is
+    a locked group in the middle, and the docks beside and below it are the groups with ids `right` and `bottom`,
+    which the header's buttons show and hide; the driver drags tabs between groups, splits them and pops one
+    out into a window of its own (dockview's popout group, `web/public/popout.html`). The conversation and each
+    pane are drawn once, into nodes the dock only shows, so nothing is drawn again when the layout changes.
+  - The layout is `Thread.layout`, shared through the host (`SetLayout`, `LayoutChanged`): JSON with `dock`
+    (dockview's `toJSON`), `pages` (each browser or devices tab's page or device), `popouts` (each popped-out
+    tab's window size, derived from `dock`) and `driver`. `web/src/lib/dock.ts` reads it, migrates the
+    `{right, bottom}` docks of before, and folds popped-out tabs back before laying it out. Go and the apps read
+    only `popouts` and `pages`, through `internal/rules.PoppedOut` (libinaba's `inaba_layout_popouts`).

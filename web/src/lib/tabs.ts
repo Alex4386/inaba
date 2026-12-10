@@ -16,24 +16,10 @@ export function newTabId(surface: Surface, open: TabId[]): TabId {
   return `${surface}-${n}`;
 }
 
-/** tabs with from moved to where to is. */
-export function moveTab<T>(tabs: T[], from: T, to: T): T[] {
-  const rest = tabs.filter((x) => x !== from);
-  const at = rest.indexOf(to);
-  // Moving right lands after the target, moving left before it, as the pointer passes it.
-  rest.splice(tabs.indexOf(from) < tabs.indexOf(to) ? at + 1 : at, 0, from);
-  return rest;
-}
-
-/** A dock: whether it shows, its tabs in the user's order, and the one in front. */
+/** A dock of before dockview (lib/dock.ts reads them into groups): whether it shows, its tabs in order, and the one in front. */
 export type DockState = { open: boolean; tabs: TabId[]; active?: TabId };
 /** Every dock by name. A tab lives in one dock at a time. */
 export type Docks<D extends string = string> = Record<D, DockState>;
-
-/** The dock a tab is in, if any. */
-export function dockOf<D extends string>(docks: Docks<D>, tab: TabId): D | undefined {
-  return (Object.keys(docks) as D[]).find((d) => docks[d].tabs.includes(tab));
-}
 
 /** Docks with a tab taken out of whichever holds it. */
 export function withoutTab<D extends string>(docks: Docks<D>, tab: TabId): Docks<D> {
@@ -43,13 +29,6 @@ export function withoutTab<D extends string>(docks: Docks<D>, tab: TabId): Docks
     if (dock.tabs.includes(tab)) next[d] = { ...dock, tabs: dock.tabs.filter((x) => x !== tab), active: dock.active === tab ? undefined : dock.active };
   }
   return next;
-}
-
-/** Docks with a tab placed in one dock, open and in front, and out of every other. */
-export function placeTab<D extends string>(docks: Docks<D>, dock: NoInfer<D>, tab: TabId): Docks<D> {
-  if (docks[dock].tabs.includes(tab)) return { ...docks, [dock]: { ...docks[dock], open: true, active: tab } };
-  const next = withoutTab(docks, tab);
-  return { ...next, [dock]: { open: true, tabs: [...next[dock].tabs, tab], active: tab } };
 }
 
 /** Every tab open in any dock. */
