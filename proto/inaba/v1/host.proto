@@ -1730,6 +1730,35 @@ message TerminalOutput {
   // can draw at the size the driver set.
   uint32 cols = 2;
   uint32 rows = 3;
+  // Whether the terminal is shared with a thread's agent, and who has it: set on the first
+  // message and whenever it changes, unset when nothing changed. A share with no thread_id is
+  // not shared. Only terminals that can be shared (host terminals, a thread's shells) set it.
+  TerminalShare share = 4;
+}
+
+// Who types into a terminal shared with a thread's agent.
+enum TerminalHolder {
+  // No one: the agent takes it when it next types.
+  TERMINAL_HOLDER_UNSPECIFIED = 0;
+  TERMINAL_HOLDER_AGENT = 1;
+  // The person took it back, by typing or on purpose; the agent waits until it is given back.
+  TERMINAL_HOLDER_PERSON = 2;
+}
+
+// A terminal shared with a thread's agent, which reads it, types into it and waits on it
+// through its terminal_* or shell_* tools.
+message TerminalShare {
+  // The thread whose agent it is shared with; empty when not shared.
+  string thread_id = 1;
+  // The thread's title when it was shared, for the banner.
+  string thread_title = 2;
+  TerminalHolder holder = 3;
+  // What the agent last did, as people read it: typed text, keys pressed, what it waits for.
+  string agent_action = 4;
+  // Counts the agent's actions, so a viewer tells a new one from the same one again.
+  uint64 seq = 5;
+  // The account that shared it: a host terminal's owner, or who handed a thread's shell over.
+  string owner_id = 6;
 }
 
 message WriteRequest {

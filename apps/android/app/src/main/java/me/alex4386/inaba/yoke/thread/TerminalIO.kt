@@ -51,21 +51,22 @@ class TerminalIO(
         fun host(inaba: Inaba, hostId: String, id: String): TerminalIO {
             val terminals = inaba.hostTerminals(hostId)
             return TerminalIO(
-                attach = { cols, rows, each -> follow(terminals.attachHostTerminal(emptyMap()), Terminal.AttachHostTerminalRequest.newBuilder().setId(id).setCols(cols).setRows(rows).build(), each) },
+                // Not found ends it: a terminal watched while shared is refused once it no longer is, and that is its end.
+                attach = { cols, rows, each -> follow(terminals.attachHostTerminal(emptyMap()), Terminal.AttachHostTerminalRequest.newBuilder().setId(id).setCols(cols).setRows(rows).build(), each, notFoundEnds = true) },
                 write = { data -> sent { terminals.writeHostTerminal(Terminal.WriteHostTerminalRequest.newBuilder().setId(id).setData(ByteString.copyFrom(data)).build()) } },
                 resize = { cols, rows -> sent { terminals.resizeHostTerminal(Terminal.ResizeHostTerminalRequest.newBuilder().setId(id).setCols(cols).setRows(rows).build()) } },
             )
         }
 
-        /** Sends the attach request and reads the stream until it ends. */
-        private suspend fun <Q> follow(stream: ServerOnlyStreamInterface<Q, Host.TerminalOutput>, request: Q, each: (Host.TerminalOutput) -> Unit): Boolean = try {
+        /** Sends the attach request and reads the stream until it ends; with notFoundEnds, a not found is a clean end. */
+        private suspend fun <Q> follow(stream: ServerOnlyStreamInterface<Q, Host.TerminalOutput>, request: Q, each: (Host.TerminalOutput) -> Unit, notFoundEnds: Boolean = false): Boolean = try {
             stream.sendAndClose(request)
             for (out in stream.responseChannel()) each(out)
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            false
+            notFoundEnds && (e as? ConnectException)?.code == Code.NOT_FOUND
         } finally {
             stream.receiveClose()
         }

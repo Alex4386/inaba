@@ -107,6 +107,49 @@ public enum Inaba_V1_ThreadStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// Who types into a terminal shared with a thread's agent.
+public enum Inaba_V1_TerminalHolder: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+
+  /// No one: the agent takes it when it next types.
+  case unspecified // = 0
+  case agent // = 1
+
+  /// The person took it back, by typing or on purpose; the agent waits until it is given back.
+  case person // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .agent
+    case 2: self = .person
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .agent: return 1
+    case .person: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Inaba_V1_TerminalHolder] = [
+    .unspecified,
+    .agent,
+    .person,
+  ]
+
+}
+
 public struct Inaba_V1_Provider: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -4154,6 +4197,49 @@ public struct Inaba_V1_TerminalOutput: Sendable {
 
   public var rows: UInt32 = 0
 
+  /// Whether the terminal is shared with a thread's agent, and who has it: set on the first
+  /// message and whenever it changes, unset when nothing changed. A share with no thread_id is
+  /// not shared. Only terminals that can be shared (host terminals, a thread's shells) set it.
+  public var share: Inaba_V1_TerminalShare {
+    get {return _share ?? Inaba_V1_TerminalShare()}
+    set {_share = newValue}
+  }
+  /// Returns true if `share` has been explicitly set.
+  public var hasShare: Bool {return self._share != nil}
+  /// Clears the value of `share`. Subsequent reads from it will return its default value.
+  public mutating func clearShare() {self._share = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _share: Inaba_V1_TerminalShare? = nil
+}
+
+/// A terminal shared with a thread's agent, which reads it, types into it and waits on it
+/// through its terminal_* or shell_* tools.
+public struct Inaba_V1_TerminalShare: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The thread whose agent it is shared with; empty when not shared.
+  public var threadID: String = String()
+
+  /// The thread's title when it was shared, for the banner.
+  public var threadTitle: String = String()
+
+  public var holder: Inaba_V1_TerminalHolder = .unspecified
+
+  /// What the agent last did, as people read it: typed text, keys pressed, what it waits for.
+  public var agentAction: String = String()
+
+  /// Counts the agent's actions, so a viewer tells a new one from the same one again.
+  public var seq: UInt64 = 0
+
+  /// The account that shared it: a host terminal's owner, or who handed a thread's shell over.
+  public var ownerID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5158,6 +5244,10 @@ extension Inaba_V1_ThreadMode: SwiftProtobuf._ProtoNameProviding {
 
 extension Inaba_V1_ThreadStatus: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0THREAD_STATUS_UNSPECIFIED\0\u{1}THREAD_STATUS_IDLE\0\u{1}THREAD_STATUS_RUNNING\0\u{1}THREAD_STATUS_WAITING\0")
+}
+
+extension Inaba_V1_TerminalHolder: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0TERMINAL_HOLDER_UNSPECIFIED\0\u{1}TERMINAL_HOLDER_AGENT\0\u{1}TERMINAL_HOLDER_PERSON\0")
 }
 
 extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -12313,7 +12403,7 @@ extension Inaba_V1_AttachRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 extension Inaba_V1_TerminalOutput: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".TerminalOutput"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}data\0\u{1}cols\0\u{1}rows\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}data\0\u{1}cols\0\u{1}rows\0\u{1}share\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -12324,12 +12414,17 @@ extension Inaba_V1_TerminalOutput: SwiftProtobuf.Message, SwiftProtobuf._Message
       case 1: try { try decoder.decodeSingularBytesField(value: &self.data) }()
       case 2: try { try decoder.decodeSingularUInt32Field(value: &self.cols) }()
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.rows) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._share) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.data.isEmpty {
       try visitor.visitSingularBytesField(value: self.data, fieldNumber: 1)
     }
@@ -12339,6 +12434,9 @@ extension Inaba_V1_TerminalOutput: SwiftProtobuf.Message, SwiftProtobuf._Message
     if self.rows != 0 {
       try visitor.visitSingularUInt32Field(value: self.rows, fieldNumber: 3)
     }
+    try { if let v = self._share {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -12346,6 +12444,62 @@ extension Inaba_V1_TerminalOutput: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs.data != rhs.data {return false}
     if lhs.cols != rhs.cols {return false}
     if lhs.rows != rhs.rows {return false}
+    if lhs._share != rhs._share {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_TerminalShare: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".TerminalShare"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0\u{3}thread_title\0\u{1}holder\0\u{3}agent_action\0\u{1}seq\0\u{3}owner_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.threadTitle) }()
+      case 3: try { try decoder.decodeSingularEnumField(value: &self.holder) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.agentAction) }()
+      case 5: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.ownerID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    if !self.threadTitle.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadTitle, fieldNumber: 2)
+    }
+    if self.holder != .unspecified {
+      try visitor.visitSingularEnumField(value: self.holder, fieldNumber: 3)
+    }
+    if !self.agentAction.isEmpty {
+      try visitor.visitSingularStringField(value: self.agentAction, fieldNumber: 4)
+    }
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 5)
+    }
+    if !self.ownerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.ownerID, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_TerminalShare, rhs: Inaba_V1_TerminalShare) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.threadTitle != rhs.threadTitle {return false}
+    if lhs.holder != rhs.holder {return false}
+    if lhs.agentAction != rhs.agentAction {return false}
+    if lhs.seq != rhs.seq {return false}
+    if lhs.ownerID != rhs.ownerID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

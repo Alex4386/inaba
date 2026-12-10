@@ -50,17 +50,37 @@ public struct Inaba_V1_HostTerminal: Sendable {
   /// Set by a person; shown instead of the title while it is set.
   public var name: String = String()
 
+  /// Set while it is shared with a thread's agent.
+  public var share: Inaba_V1_TerminalShare {
+    get {return _share ?? Inaba_V1_TerminalShare()}
+    set {_share = newValue}
+  }
+  /// Returns true if `share` has been explicitly set.
+  public var hasShare: Bool {return self._share != nil}
+  /// Clears the value of `share`. Subsequent reads from it will return its default value.
+  public mutating func clearShare() {self._share = nil}
+
+  /// Its size now, so a watcher opens a window the shape its owner sees.
+  public var cols: UInt32 = 0
+
+  public var rows: UInt32 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _startedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _share: Inaba_V1_TerminalShare? = nil
 }
 
 public struct Inaba_V1_ListHostTerminalsRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  /// Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
+  /// instead of one's own.
+  public var threadID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -200,13 +220,32 @@ public struct Inaba_V1_CloseHostTerminalResponse: Sendable {
   public init() {}
 }
 
+public struct Inaba_V1_ShareHostTerminalRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  /// The thread whose agent gets it; empty stops sharing.
+  public var threadID: String = String()
+
+  /// Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+  /// Sent with no thread_id, which the seat check would hold to that thread's driver.
+  public var hold: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate let _protobuf_package = "inaba.v1"
 
 extension Inaba_V1_HostTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".HostTerminal"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}cwd\0\u{3}started_at\0\u{1}exited\0\u{1}title\0\u{1}name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}cwd\0\u{3}started_at\0\u{1}exited\0\u{1}title\0\u{1}name\0\u{1}share\0\u{1}cols\0\u{1}rows\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -220,6 +259,9 @@ extension Inaba_V1_HostTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 4: try { try decoder.decodeSingularBoolField(value: &self.exited) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.title) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._share) }()
+      case 8: try { try decoder.decodeSingularUInt32Field(value: &self.cols) }()
+      case 9: try { try decoder.decodeSingularUInt32Field(value: &self.rows) }()
       default: break
       }
     }
@@ -248,6 +290,15 @@ extension Inaba_V1_HostTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if !self.name.isEmpty {
       try visitor.visitSingularStringField(value: self.name, fieldNumber: 6)
     }
+    try { if let v = self._share {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    if self.cols != 0 {
+      try visitor.visitSingularUInt32Field(value: self.cols, fieldNumber: 8)
+    }
+    if self.rows != 0 {
+      try visitor.visitSingularUInt32Field(value: self.rows, fieldNumber: 9)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -258,6 +309,9 @@ extension Inaba_V1_HostTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.exited != rhs.exited {return false}
     if lhs.title != rhs.title {return false}
     if lhs.name != rhs.name {return false}
+    if lhs._share != rhs._share {return false}
+    if lhs.cols != rhs.cols {return false}
+    if lhs.rows != rhs.rows {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -265,18 +319,29 @@ extension Inaba_V1_HostTerminal: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
 
 extension Inaba_V1_ListHostTerminalsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListHostTerminalsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_ListHostTerminalsRequest, rhs: Inaba_V1_ListHostTerminalsRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -584,6 +649,46 @@ extension Inaba_V1_CloseHostTerminalResponse: SwiftProtobuf.Message, SwiftProtob
   }
 
   public static func ==(lhs: Inaba_V1_CloseHostTerminalResponse, rhs: Inaba_V1_CloseHostTerminalResponse) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ShareHostTerminalRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ShareHostTerminalRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{3}thread_id\0\u{1}hold\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.hold) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 2)
+    }
+    if self.hold != false {
+      try visitor.visitSingularBoolField(value: self.hold, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ShareHostTerminalRequest, rhs: Inaba_V1_ShareHostTerminalRequest) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.hold != rhs.hold {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

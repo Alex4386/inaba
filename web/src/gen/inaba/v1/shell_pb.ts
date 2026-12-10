@@ -8,7 +8,7 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv1";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
 import { file_google_api_annotations } from "../../google/api/annotations_pb";
-import type { TerminalOutputSchema } from "./host_pb";
+import type { TerminalOutputSchema, TerminalShare } from "./host_pb";
 import { file_inaba_v1_host } from "./host_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/shell.proto.
  */
 export const file_inaba_v1_shell: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9zaGVsbC5wcm90bxIIaW5hYmEudjEiVQoSQXR0YWNoU2hlbGxSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIQCghzaGVsbF9pZBgCIAEoCRIMCgRjb2xzGAMgASgNEgwKBHJvd3MYBCABKA0iRgoRV3JpdGVTaGVsbFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBGRhdGEYAiABKAwSEAoIc2hlbGxfaWQYAyABKAkiFAoSV3JpdGVTaGVsbFJlc3BvbnNlIlUKElJlc2l6ZVNoZWxsUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEY29scxgCIAEoDRIMCgRyb3dzGAMgASgNEhAKCHNoZWxsX2lkGAQgASgJIhUKE1Jlc2l6ZVNoZWxsUmVzcG9uc2UiOAoRQ2xvc2VTaGVsbFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEhAKCHNoZWxsX2lkGAIgASgJIhQKEkNsb3NlU2hlbGxSZXNwb25zZTLEAwoMU2hlbGxTZXJ2aWNlEkcKC0F0dGFjaFNoZWxsEhwuaW5hYmEudjEuQXR0YWNoU2hlbGxSZXF1ZXN0GhguaW5hYmEudjEuVGVybWluYWxPdXRwdXQwARJ3CgpXcml0ZVNoZWxsEhsuaW5hYmEudjEuV3JpdGVTaGVsbFJlcXVlc3QaHC5pbmFiYS52MS5Xcml0ZVNoZWxsUmVzcG9uc2UiLoLT5JMCKDoBKiIjL3YxL3RocmVhZHMve3RocmVhZF9pZH0vc2hlbGwvaW5wdXQSeQoLUmVzaXplU2hlbGwSHC5pbmFiYS52MS5SZXNpemVTaGVsbFJlcXVlc3QaHS5pbmFiYS52MS5SZXNpemVTaGVsbFJlc3BvbnNlIi2C0+STAic6ASoiIi92MS90aHJlYWRzL3t0aHJlYWRfaWR9L3NoZWxsL3NpemUSdwoKQ2xvc2VTaGVsbBIbLmluYWJhLnYxLkNsb3NlU2hlbGxSZXF1ZXN0GhwuaW5hYmEudjEuQ2xvc2VTaGVsbFJlc3BvbnNlIi6C0+STAig6ASoiIy92MS90aHJlYWRzL3t0aHJlYWRfaWR9L3NoZWxsL2Nsb3NlQosBCgxjb20uaW5hYmEudjFCClNoZWxsUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations, file_inaba_v1_host]);
+  fileDesc("ChRpbmFiYS92MS9zaGVsbC5wcm90bxIIaW5hYmEudjEiVQoSQXR0YWNoU2hlbGxSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIQCghzaGVsbF9pZBgCIAEoCRIMCgRjb2xzGAMgASgNEgwKBHJvd3MYBCABKA0iRgoRV3JpdGVTaGVsbFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBGRhdGEYAiABKAwSEAoIc2hlbGxfaWQYAyABKAkiFAoSV3JpdGVTaGVsbFJlc3BvbnNlIlUKElJlc2l6ZVNoZWxsUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEY29scxgCIAEoDRIMCgRyb3dzGAMgASgNEhAKCHNoZWxsX2lkGAQgASgJIhUKE1Jlc2l6ZVNoZWxsUmVzcG9uc2UiOAoRQ2xvc2VTaGVsbFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEhAKCHNoZWxsX2lkGAIgASgJIhQKEkNsb3NlU2hlbGxSZXNwb25zZSJfChFTaGFyZVNoZWxsUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSEAoIc2hlbGxfaWQYAiABKAkSFwoPYWdlbnRfdGhyZWFkX2lkGAMgASgJEgwKBGhvbGQYBCABKAgiPAoSU2hhcmVTaGVsbFJlc3BvbnNlEiYKBXNoYXJlGAEgASgLMhcuaW5hYmEudjEuVGVybWluYWxTaGFyZTK9BAoMU2hlbGxTZXJ2aWNlEkcKC0F0dGFjaFNoZWxsEhwuaW5hYmEudjEuQXR0YWNoU2hlbGxSZXF1ZXN0GhguaW5hYmEudjEuVGVybWluYWxPdXRwdXQwARJ3CgpXcml0ZVNoZWxsEhsuaW5hYmEudjEuV3JpdGVTaGVsbFJlcXVlc3QaHC5pbmFiYS52MS5Xcml0ZVNoZWxsUmVzcG9uc2UiLoLT5JMCKDoBKiIjL3YxL3RocmVhZHMve3RocmVhZF9pZH0vc2hlbGwvaW5wdXQSeQoLUmVzaXplU2hlbGwSHC5pbmFiYS52MS5SZXNpemVTaGVsbFJlcXVlc3QaHS5pbmFiYS52MS5SZXNpemVTaGVsbFJlc3BvbnNlIi2C0+STAic6ASoiIi92MS90aHJlYWRzL3t0aHJlYWRfaWR9L3NoZWxsL3NpemUSdwoKQ2xvc2VTaGVsbBIbLmluYWJhLnYxLkNsb3NlU2hlbGxSZXF1ZXN0GhwuaW5hYmEudjEuQ2xvc2VTaGVsbFJlc3BvbnNlIi6C0+STAig6ASoiIy92MS90aHJlYWRzL3t0aHJlYWRfaWR9L3NoZWxsL2Nsb3NlEncKClNoYXJlU2hlbGwSGy5pbmFiYS52MS5TaGFyZVNoZWxsUmVxdWVzdBocLmluYWJhLnYxLlNoYXJlU2hlbGxSZXNwb25zZSIugtPkkwIoOgEqIiMvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9zaGVsbC9zaGFyZUKLAQoMY29tLmluYWJhLnYxQgpTaGVsbFByb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations, file_inaba_v1_host]);
 
 /**
  * @generated from message inaba.v1.AttachShellRequest
@@ -176,6 +176,59 @@ export const CloseShellResponseSchema: GenMessage<CloseShellResponse> = /*@__PUR
   messageDesc(file_inaba_v1_shell, 6);
 
 /**
+ * @generated from message inaba.v1.ShareShellRequest
+ */
+export type ShareShellRequest = Message<"inaba.v1.ShareShellRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+
+  /**
+   * @generated from field: string shell_id = 2;
+   */
+  shellId: string;
+
+  /**
+   * The thread whose agent gets it; empty stops sharing.
+   *
+   * @generated from field: string agent_thread_id = 3;
+   */
+  agentThreadId: string;
+
+  /**
+   * Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+   *
+   * @generated from field: bool hold = 4;
+   */
+  hold: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.ShareShellRequest.
+ * Use `create(ShareShellRequestSchema)` to create a new message.
+ */
+export const ShareShellRequestSchema: GenMessage<ShareShellRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_shell, 7);
+
+/**
+ * @generated from message inaba.v1.ShareShellResponse
+ */
+export type ShareShellResponse = Message<"inaba.v1.ShareShellResponse"> & {
+  /**
+   * @generated from field: inaba.v1.TerminalShare share = 1;
+   */
+  share?: TerminalShare;
+};
+
+/**
+ * Describes the message inaba.v1.ShareShellResponse.
+ * Use `create(ShareShellResponseSchema)` to create a new message.
+ */
+export const ShareShellResponseSchema: GenMessage<ShareShellResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_shell, 8);
+
+/**
  * Login shells in the thread's folder, beside the conversation, for running commands
  * while the agent works. A thread has as many as the caller names by shell_id, ""
  * being the first; each starts on its first Attach, and again on an Attach after it
@@ -219,6 +272,20 @@ export const ShellService: GenService<{
     methodKind: "unary";
     input: typeof CloseShellRequestSchema;
     output: typeof CloseShellResponseSchema;
+  },
+  /**
+   * Hands a running shell to a thread's agent, its own thread's or another on this host,
+   * which then reads it, types into it and waits on it with its shell_* tools. Only the
+   * shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+   * to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+   * stops sharing.
+   *
+   * @generated from rpc inaba.v1.ShellService.ShareShell
+   */
+  shareShell: {
+    methodKind: "unary";
+    input: typeof ShareShellRequestSchema;
+    output: typeof ShareShellResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_shell, 0);

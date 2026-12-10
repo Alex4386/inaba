@@ -10,8 +10,15 @@ final class HostTerminals {
     /// The terminal module is off, or not known to be on yet: no terminals, and none to open.
     private(set) var off = true
     var problem: String?
+    /// The terminal whose thread to share it with is being picked.
+    var sharing: Inaba_V1_HostTerminal?
+    /// The host's threads, for one to share a terminal with.
+    private let threads: () -> [Inaba_V1_Thread]?
 
-    init(client: Inaba_V1_HostTerminalServiceClient) { self.client = client }
+    init(client: Inaba_V1_HostTerminalServiceClient, threads: @escaping () -> [Inaba_V1_Thread]?) { (self.client, self.threads) = (client, threads) }
+
+    /// The threads a terminal can be shared with.
+    var shareable: [Inaba_V1_Thread] { shareableThreads(threads()) }
 
     /// What a terminal is called: the name someone gave it, else the title its shell set, else its folder.
     static func name(_ t: Inaba_V1_HostTerminal) -> String { !t.name.isEmpty ? t.name : !t.title.isEmpty ? t.title : t.cwd }
@@ -42,6 +49,20 @@ final class HostTerminals {
         await load()
     }
 
+    /// Shares one's terminal with a thread's agent, or gives it back to the agent it is shared with; an empty thread
+    /// stops sharing; hold takes it back. The host holds it to threads one may drive.
+    func share(_ id: String, with thread: String, hold: Bool = false) async {
+        if let error = await client.shareHostTerminal(request: .with { ($0.id, $0.threadID, $0.hold) = (id, thread, hold) }).error { problem = Problem.describe(error) }
+        await load()
+    }
+
+    /// What its owner does to a terminal shared with thread.
+    func shareActions(_ id: String, thread: String) -> TerminalShareActions {
+        TerminalShareActions(hold: { Task { await self.share(id, with: "", hold: true) } },
+                             giveBack: { Task { await self.share(id, with: thread) } },
+                             stop: { Task { await self.share(id, with: "") } })
+    }
+
     func close(_ t: Inaba_V1_HostTerminal) async {
         var req = Inaba_V1_CloseHostTerminalRequest()
         req.id = t.id
@@ -61,6 +82,12 @@ struct HostTerminalMenu: View {
         Button("Rename…", systemImage: "pencil", action: rename)
         if !terminal.name.isEmpty {
             Button("Use the Shell's Title", systemImage: "arrow.uturn.backward") { Task { await terminals.rename(terminal, "") } }
+        }
+        if !terminal.exited {
+            Button("Share with Agent…", systemImage: "sparkles") { terminals.sharing = terminal }
+        }
+        if terminal.hasShare {
+            Button("Stop Sharing", systemImage: "xmark") { Task { await terminals.share(terminal.id, with: "") } }
         }
         Button("Close Terminal", systemImage: "xmark", role: .destructive, action: close)
     }
@@ -94,6 +121,9 @@ struct HostTerminalDialogs: ViewModifier {
                 closing = nil
                 Task { await terminals.close(t); onClosed() }
             }
+            .sheet(isPresented: Binding(get: { terminals.sharing != nil }, set: { if !$0 { terminals.sharing = nil } })) {
+                if let t = terminals.sharing { ShareThreadPicker(threads: terminals.shareable) { thread in Task { await terminals.share(t.id, with: thread) } } }
+            }
             .alert("Something Went Wrong", isPresented: Binding(get: { terminals.problem != nil }, set: { if !$0 { terminals.problem = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -115,7 +145,7 @@ struct HostTerminalScreen: View {
     private var current: Inaba_V1_HostTerminal { terminals.list.first { $0.id == terminal.id } ?? terminal }
 
     var body: some View {
-        TerminalPane(io: .host(terminals.client, terminal.id)) {}
+        TerminalPane(io: .host(terminals.client, terminal.id), onExit: {}, shareActions: { terminals.shareActions(terminal.id, thread: $0.threadID) })
             .navigationTitle(Text(verbatim: HostTerminals.name(current)))
             .navigationBarTitleDisplayMode(.inline)
             // Light on the terminal's dark screen, which the bar floats over.

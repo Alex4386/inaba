@@ -77,10 +77,12 @@ import { equals, type JsonObject } from "@bufbuild/protobuf";
 import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
+import { type ShareActions, ShareBanner, SharedTerminals, ShareWithThreadDialog } from "@/components/terminal-share";
+import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
 import { WhereCard } from "@/components/where-card";
-import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
+import { bindTab, allTabs, dockOf, isBrowserTool, isDeviceOpenTool, isShellTool, type Docks, type DockState, moveTab, newTabId, oneChanges, placeTab, type Surface, surfaces, type TabId, withoutTab } from "@/lib/tabs";
 import { CLIENT, heldByOther, PeopleStack, usePresent, WatchingBanner } from "@/components/presence";
 import type { Host } from "./gen/inaba/v1/server_pb";
 import { FilesPanel, rawUrl } from "@/components/files-panel";
@@ -511,9 +513,11 @@ export function ThreadView({
   // Before the return below, as every hook must be: whether the agent's browser, and a device it opened, have been shown this visit.
   const browserShown = useRef(false);
   const devicesShown = useRef(false);
+  const shellShown = useRef(false);
   useEffect(() => {
     browserShown.current = false;
     devicesShown.current = false;
+    shellShown.current = false;
   }, [threadId]);
   const branches = useBranches(link, threadId, git?.branch, loadGit);
   const readWorkflowAgent = useCallback(
@@ -672,6 +676,16 @@ export function ThreadView({
       } else {
         const { right, bottom } = now.current.docks;
         openSurface(!right.open && bottom.open ? "bottom" : "right", "browser");
+      }
+    }
+    // A shell handed to the agent comes to the front as it uses it, where one is open.
+    if (!shellShown.current && called(isShellTool)) {
+      shellShown.current = true;
+      const tab = allTabs(now.current.docks).find((x) => surfaceOf(x) === "shell");
+      const dock = tab && dockOf(now.current.docks, tab);
+      if (tab && dock) {
+        reveal(dock);
+        updateDock(dock, (d) => ({ ...d, open: true, active: tab }));
       }
     }
     // A device the agent opened shows in the devices tab, as its browser does in the browser tab.
@@ -886,6 +900,8 @@ export function ThreadView({
             </DropdownMenu>
           </div>
         </PageHeader>
+        {/* Host terminals their owners shared with this thread's agent, open in their own windows. */}
+        {modules.has("terminal") && <SharedTerminals link={link} threadId={threadId} />}
         {/* The sidebar's copy is shown, but the host keeps failing to say more. */}
         {!fresh && failures > 1 && loadError && (
           <div className="bg-destructive/10 flex items-center gap-2 border-b px-3 py-1.5 text-sm" role="alert">
@@ -1063,9 +1079,29 @@ function ShellPane({ link, threadId, shellId, driving }: { link: HostLink; threa
   // Counts restarts, so the view attaches to the new process.
   const [run, setRun] = useState(0);
   const [exited, setExited] = useState(false);
+  // Whether it is handed to an agent, as its stream says; unset for a host from before sharing.
+  const [share, setShare] = useState<TerminalShare>();
+  const [picking, setPicking] = useState(false);
+  const shareTo = (req: { agentThreadId?: string; hold?: boolean }) => link.shell.shareShell({ threadId, shellId, ...req }).then((r) => setShare(r.share));
+  const actions: ShareActions = { hold: () => shareTo({ hold: true }), giveBack: () => shareTo({ agentThreadId: share?.threadId || threadId }), stop: () => shareTo({}) };
   return (
     <section className="relative flex h-full min-h-0 flex-col" aria-label={t("shell.title")}>
-      <TerminalView key={run} link={link} threadId={threadId} shell={shellId} driving={driving} onExit={() => setExited(true)} />
+      {/* Only the driver hands the shell over or takes it back; everyone watching sees who has it. */}
+      <ShareBanner hostId={link.hostId} share={share} actions={driving ? actions : undefined} />
+      <TerminalView key={run} link={link} threadId={threadId} shell={shellId} driving={driving} onShare={setShare} onExit={() => (setExited(true), setShare(undefined))} />
+      {driving && share && !share.threadId && !exited && (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button className="absolute right-2 bottom-2 opacity-60 hover:opacity-100 aria-expanded:opacity-100" size="xs" variant="secondary" />}>
+            <BotIcon data-icon="inline-start" />
+            {t("termShare.hand")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
+            <DropdownMenuItem onClick={() => void shareTo({ agentThreadId: threadId }).catch(showError)}>{t("termShare.handHere")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setPicking(true)}>{t("termShare.handElsewhere")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {picking && <ShareWithThreadDialog link={link} except={threadId} onShare={(to) => shareTo({ agentThreadId: to })} onClose={() => setPicking(false)} />}
       {exited && (
         <Button
           className="absolute top-2 right-2"

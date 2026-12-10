@@ -39,6 +39,14 @@ public protocol Inaba_V1_HostTerminalServiceClientInterface: Sendable {
 
     @available(iOS 13, *)
     func `closeHostTerminal`(request: Inaba_V1_CloseHostTerminalRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloseHostTerminalResponse>
+
+    /// Shares one's terminal with a thread's agent on this host, which then reads it, types
+    /// into it and waits on it with its terminal_* tools; that thread's people may watch it.
+    /// Only its owner shares it, and only with a thread they may drive. Sharing with the
+    /// thread it is shared with gives it back to the agent; hold takes it back; an empty
+    /// thread_id stops sharing. Only thread_id is held to the thread's seat.
+    @available(iOS 13, *)
+    func `shareHostTerminal`(request: Inaba_V1_ShareHostTerminalRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_HostTerminal>
 }
 
 /// Concrete implementation of `Inaba_V1_HostTerminalServiceClientInterface`.
@@ -84,6 +92,11 @@ public final class Inaba_V1_HostTerminalServiceClient: Inaba_V1_HostTerminalServ
         return await self.client.unary(path: "/inaba.v1.HostTerminalService/CloseHostTerminal", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `shareHostTerminal`(request: Inaba_V1_ShareHostTerminalRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_HostTerminal> {
+        return await self.client.unary(path: "/inaba.v1.HostTerminalService/ShareHostTerminal", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listHostTerminals = Connect.MethodSpec(name: "ListHostTerminals", service: "inaba.v1.HostTerminalService", type: .unary)
@@ -93,6 +106,7 @@ public final class Inaba_V1_HostTerminalServiceClient: Inaba_V1_HostTerminalServ
             public static let resizeHostTerminal = Connect.MethodSpec(name: "ResizeHostTerminal", service: "inaba.v1.HostTerminalService", type: .unary)
             public static let renameHostTerminal = Connect.MethodSpec(name: "RenameHostTerminal", service: "inaba.v1.HostTerminalService", type: .unary)
             public static let closeHostTerminal = Connect.MethodSpec(name: "CloseHostTerminal", service: "inaba.v1.HostTerminalService", type: .unary)
+            public static let shareHostTerminal = Connect.MethodSpec(name: "ShareHostTerminal", service: "inaba.v1.HostTerminalService", type: .unary)
         }
     }
 }

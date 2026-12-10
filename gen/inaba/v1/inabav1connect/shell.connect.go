@@ -34,6 +34,8 @@ const (
 	ShellServiceResizeShellProcedure = "/inaba.v1.ShellService/ResizeShell"
 	// ShellServiceCloseShellProcedure is the procedure name of the ShellService's CloseShell RPC.
 	ShellServiceCloseShellProcedure = "/inaba.v1.ShellService/CloseShell"
+	// ShellServiceShareShellProcedure is the procedure name of the ShellService's ShareShell RPC.
+	ShellServiceShareShellProcedure = "/inaba.v1.ShellService/ShareShell"
 )
 
 var (
@@ -65,6 +67,13 @@ var (
 			Procedure:  ShellServiceCloseShellProcedure,
 		}
 	})
+	shellServiceShareShellSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_shell_proto.Services().ByName("ShellService").Methods().ByName("ShareShell"),
+			Procedure:  ShellServiceShareShellProcedure,
+		}
+	})
 )
 
 // ShellServiceClient is a client for the inaba.v1.ShellService service.
@@ -75,6 +84,12 @@ type ShellServiceClient interface {
 	ResizeShell(context.Context, *v1.ResizeShellRequest) (*v1.ResizeShellResponse, error)
 	// Ends a shell and its process.
 	CloseShell(context.Context, *v1.CloseShellRequest) (*v1.CloseShellResponse, error)
+	// Hands a running shell to a thread's agent, its own thread's or another on this host,
+	// which then reads it, types into it and waits on it with its shell_* tools. Only the
+	// shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+	// to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+	// stops sharing.
+	ShareShell(context.Context, *v1.ShareShellRequest) (*v1.ShareShellResponse, error)
 }
 
 // NewShellServiceClient constructs a client for the inaba.v1.ShellService service. Multiple service
@@ -111,6 +126,12 @@ type ShellServiceHandler interface {
 	ResizeShell(context.Context, *v1.ResizeShellRequest) (*v1.ResizeShellResponse, error)
 	// Ends a shell and its process.
 	CloseShell(context.Context, *v1.CloseShellRequest) (*v1.CloseShellResponse, error)
+	// Hands a running shell to a thread's agent, its own thread's or another on this host,
+	// which then reads it, types into it and waits on it with its shell_* tools. Only the
+	// shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+	// to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+	// stops sharing.
+	ShareShell(context.Context, *v1.ShareShellRequest) (*v1.ShareShellResponse, error)
 }
 
 // RegisterShellServiceHandler registers svc as the inaba.v1.ShellService implementation on server.
@@ -121,6 +142,7 @@ func RegisterShellServiceHandler(server *connect.Server, svc ShellServiceHandler
 		connect.Method{Spec: shellServiceWriteShellSpec(), Handler: adapter.writeShell},
 		connect.Method{Spec: shellServiceResizeShellSpec(), Handler: adapter.resizeShell},
 		connect.Method{Spec: shellServiceCloseShellSpec(), Handler: adapter.closeShell},
+		connect.Method{Spec: shellServiceShareShellSpec(), Handler: adapter.shareShell},
 	)
 }
 
@@ -158,6 +180,10 @@ func (UnimplementedShellServiceHandler) CloseShell(context.Context, *v1.CloseShe
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ShellService.CloseShell is not implemented")
 }
 
+func (UnimplementedShellServiceHandler) ShareShell(context.Context, *v1.ShareShellRequest) (*v1.ShareShellResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ShellService.ShareShell is not implemented")
+}
+
 type shellServiceClient struct {
 	client *connect.Client
 }
@@ -189,6 +215,14 @@ func (c *shellServiceClient) ResizeShell(ctx context.Context, req *v1.ResizeShel
 func (c *shellServiceClient) CloseShell(ctx context.Context, req *v1.CloseShellRequest) (*v1.CloseShellResponse, error) {
 	var res v1.CloseShellResponse
 	if err := c.client.CallUnary(ctx, shellServiceCloseShellSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shellServiceClient) ShareShell(ctx context.Context, req *v1.ShareShellRequest) (*v1.ShareShellResponse, error) {
+	var res v1.ShareShellResponse
+	if err := c.client.CallUnary(ctx, shellServiceShareShellSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -234,6 +268,18 @@ func (h shellServiceHandler) closeShell(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.CloseShell(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shellServiceHandler) shareShell(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ShareShellRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ShareShell(ctx, &req)
 	if err != nil {
 		return err
 	}

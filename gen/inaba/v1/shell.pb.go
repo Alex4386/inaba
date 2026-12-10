@@ -384,6 +384,120 @@ func (*CloseShellResponse) Descriptor() ([]byte, []int) {
 	return file_inaba_v1_shell_proto_rawDescGZIP(), []int{6}
 }
 
+type ShareShellRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	ShellId  string                 `protobuf:"bytes,2,opt,name=shell_id,json=shellId,proto3" json:"shell_id,omitempty"`
+	// The thread whose agent gets it; empty stops sharing.
+	AgentThreadId string `protobuf:"bytes,3,opt,name=agent_thread_id,json=agentThreadId,proto3" json:"agent_thread_id,omitempty"`
+	// Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+	Hold          bool `protobuf:"varint,4,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareShellRequest) Reset() {
+	*x = ShareShellRequest{}
+	mi := &file_inaba_v1_shell_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareShellRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareShellRequest) ProtoMessage() {}
+
+func (x *ShareShellRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_shell_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareShellRequest.ProtoReflect.Descriptor instead.
+func (*ShareShellRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_shell_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ShareShellRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *ShareShellRequest) GetShellId() string {
+	if x != nil {
+		return x.ShellId
+	}
+	return ""
+}
+
+func (x *ShareShellRequest) GetAgentThreadId() string {
+	if x != nil {
+		return x.AgentThreadId
+	}
+	return ""
+}
+
+func (x *ShareShellRequest) GetHold() bool {
+	if x != nil {
+		return x.Hold
+	}
+	return false
+}
+
+type ShareShellResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Share         *TerminalShare         `protobuf:"bytes,1,opt,name=share,proto3" json:"share,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareShellResponse) Reset() {
+	*x = ShareShellResponse{}
+	mi := &file_inaba_v1_shell_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareShellResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareShellResponse) ProtoMessage() {}
+
+func (x *ShareShellResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_shell_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareShellResponse.ProtoReflect.Descriptor instead.
+func (*ShareShellResponse) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_shell_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ShareShellResponse) GetShare() *TerminalShare {
+	if x != nil {
+		return x.Share
+	}
+	return nil
+}
+
 var File_inaba_v1_shell_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_shell_proto_rawDesc = "" +
@@ -408,14 +522,23 @@ const file_inaba_v1_shell_proto_rawDesc = "" +
 	"\x11CloseShellRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x19\n" +
 	"\bshell_id\x18\x02 \x01(\tR\ashellId\"\x14\n" +
-	"\x12CloseShellResponse2\xc4\x03\n" +
+	"\x12CloseShellResponse\"\x87\x01\n" +
+	"\x11ShareShellRequest\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x19\n" +
+	"\bshell_id\x18\x02 \x01(\tR\ashellId\x12&\n" +
+	"\x0fagent_thread_id\x18\x03 \x01(\tR\ragentThreadId\x12\x12\n" +
+	"\x04hold\x18\x04 \x01(\bR\x04hold\"C\n" +
+	"\x12ShareShellResponse\x12-\n" +
+	"\x05share\x18\x01 \x01(\v2\x17.inaba.v1.TerminalShareR\x05share2\xbd\x04\n" +
 	"\fShellService\x12G\n" +
 	"\vAttachShell\x12\x1c.inaba.v1.AttachShellRequest\x1a\x18.inaba.v1.TerminalOutput0\x01\x12w\n" +
 	"\n" +
 	"WriteShell\x12\x1b.inaba.v1.WriteShellRequest\x1a\x1c.inaba.v1.WriteShellResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/threads/{thread_id}/shell/input\x12y\n" +
 	"\vResizeShell\x12\x1c.inaba.v1.ResizeShellRequest\x1a\x1d.inaba.v1.ResizeShellResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/threads/{thread_id}/shell/size\x12w\n" +
 	"\n" +
-	"CloseShell\x12\x1b.inaba.v1.CloseShellRequest\x1a\x1c.inaba.v1.CloseShellResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/threads/{thread_id}/shell/closeB\x8b\x01\n" +
+	"CloseShell\x12\x1b.inaba.v1.CloseShellRequest\x1a\x1c.inaba.v1.CloseShellResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/threads/{thread_id}/shell/close\x12w\n" +
+	"\n" +
+	"ShareShell\x12\x1b.inaba.v1.ShareShellRequest\x1a\x1c.inaba.v1.ShareShellResponse\".\x82\xd3\xe4\x93\x02(:\x01*\"#/v1/threads/{thread_id}/shell/shareB\x8b\x01\n" +
 	"\fcom.inaba.v1B\n" +
 	"ShellProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
@@ -431,7 +554,7 @@ func file_inaba_v1_shell_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_shell_proto_rawDescData
 }
 
-var file_inaba_v1_shell_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_inaba_v1_shell_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_inaba_v1_shell_proto_goTypes = []any{
 	(*AttachShellRequest)(nil),  // 0: inaba.v1.AttachShellRequest
 	(*WriteShellRequest)(nil),   // 1: inaba.v1.WriteShellRequest
@@ -440,22 +563,28 @@ var file_inaba_v1_shell_proto_goTypes = []any{
 	(*ResizeShellResponse)(nil), // 4: inaba.v1.ResizeShellResponse
 	(*CloseShellRequest)(nil),   // 5: inaba.v1.CloseShellRequest
 	(*CloseShellResponse)(nil),  // 6: inaba.v1.CloseShellResponse
-	(*TerminalOutput)(nil),      // 7: inaba.v1.TerminalOutput
+	(*ShareShellRequest)(nil),   // 7: inaba.v1.ShareShellRequest
+	(*ShareShellResponse)(nil),  // 8: inaba.v1.ShareShellResponse
+	(*TerminalShare)(nil),       // 9: inaba.v1.TerminalShare
+	(*TerminalOutput)(nil),      // 10: inaba.v1.TerminalOutput
 }
 var file_inaba_v1_shell_proto_depIdxs = []int32{
-	0, // 0: inaba.v1.ShellService.AttachShell:input_type -> inaba.v1.AttachShellRequest
-	1, // 1: inaba.v1.ShellService.WriteShell:input_type -> inaba.v1.WriteShellRequest
-	3, // 2: inaba.v1.ShellService.ResizeShell:input_type -> inaba.v1.ResizeShellRequest
-	5, // 3: inaba.v1.ShellService.CloseShell:input_type -> inaba.v1.CloseShellRequest
-	7, // 4: inaba.v1.ShellService.AttachShell:output_type -> inaba.v1.TerminalOutput
-	2, // 5: inaba.v1.ShellService.WriteShell:output_type -> inaba.v1.WriteShellResponse
-	4, // 6: inaba.v1.ShellService.ResizeShell:output_type -> inaba.v1.ResizeShellResponse
-	6, // 7: inaba.v1.ShellService.CloseShell:output_type -> inaba.v1.CloseShellResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	9,  // 0: inaba.v1.ShareShellResponse.share:type_name -> inaba.v1.TerminalShare
+	0,  // 1: inaba.v1.ShellService.AttachShell:input_type -> inaba.v1.AttachShellRequest
+	1,  // 2: inaba.v1.ShellService.WriteShell:input_type -> inaba.v1.WriteShellRequest
+	3,  // 3: inaba.v1.ShellService.ResizeShell:input_type -> inaba.v1.ResizeShellRequest
+	5,  // 4: inaba.v1.ShellService.CloseShell:input_type -> inaba.v1.CloseShellRequest
+	7,  // 5: inaba.v1.ShellService.ShareShell:input_type -> inaba.v1.ShareShellRequest
+	10, // 6: inaba.v1.ShellService.AttachShell:output_type -> inaba.v1.TerminalOutput
+	2,  // 7: inaba.v1.ShellService.WriteShell:output_type -> inaba.v1.WriteShellResponse
+	4,  // 8: inaba.v1.ShellService.ResizeShell:output_type -> inaba.v1.ResizeShellResponse
+	6,  // 9: inaba.v1.ShellService.CloseShell:output_type -> inaba.v1.CloseShellResponse
+	8,  // 10: inaba.v1.ShellService.ShareShell:output_type -> inaba.v1.ShareShellResponse
+	6,  // [6:11] is the sub-list for method output_type
+	1,  // [1:6] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_shell_proto_init() }
@@ -470,7 +599,7 @@ func file_inaba_v1_shell_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_shell_proto_rawDesc), len(file_inaba_v1_shell_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -67,6 +67,8 @@ github.com/google/uuid v1.6.0
 github.com/hashicorp/yamux v0.1.2
   https://pkg.go.dev/github.com/hashicorp/yamux
   MPL-2.0, used unmodified. Its source: https://github.com/hashicorp/yamux
+github.com/hinshun/vt10x v0.0.0-20220301184237-5011da428d02
+  https://pkg.go.dev/github.com/hinshun/vt10x
 github.com/inconshreveable/mousetrap v1.1.0
   https://pkg.go.dev/github.com/inconshreveable/mousetrap
 github.com/jezek/xgb v1.3.1
@@ -1415,6 +1417,8 @@ github.com/google/uuid v1.6.0
 github.com/hashicorp/yamux v0.1.2
   https://pkg.go.dev/github.com/hashicorp/yamux
   MPL-2.0, used unmodified. Its source: https://github.com/hashicorp/yamux
+github.com/hinshun/vt10x v0.0.0-20220301184237-5011da428d02
+  https://pkg.go.dev/github.com/hinshun/vt10x
 github.com/jinzhu/inflection v1.0.0
   https://pkg.go.dev/github.com/jinzhu/inflection
 github.com/jinzhu/now v1.1.5
@@ -3769,6 +3773,29 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
       This Source Code Form is "Incompatible
       With Secondary Licenses", as defined by
       the Mozilla Public License, v. 2.0.
+
+------------------------------------------------------------------------------
+For: github.com/hinshun/vt10x
+
+Copyright (C) 2013 James Gray
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without liitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and thismssion notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ------------------------------------------------------------------------------
 For: github.com/inconshreveable/mousetrap

@@ -23,10 +23,10 @@ import (
 
 func TestATerminalApartFromThreads(t *testing.T) {
 	t.Setenv("SHELL", "/bin/sh")
-	s := newService()
-	t.Cleanup(s.stop)
 	h := host.New()
 	t.Cleanup(h.Close)
+	s := newService(h, h)
+	t.Cleanup(s.stop)
 	if err := h.Contribute([]module.Contribution{{Services: func(server *connect.Server) { inabav1connect.RegisterHostTerminalServiceHandler(server, s) }}}); err != nil {
 		t.Fatal(err)
 	}
@@ -122,10 +122,10 @@ func TestATerminalApartFromThreads(t *testing.T) {
 // trusted call sees and manages every one.
 func TestATerminalIsItsOpeners(t *testing.T) {
 	t.Setenv("SHELL", "/bin/sh")
-	s := newService()
-	t.Cleanup(s.stop)
 	h := host.New()
 	t.Cleanup(h.Close)
+	s := newService(h, h)
+	t.Cleanup(s.stop)
 	if err := h.Contribute([]module.Contribution{{Services: func(server *connect.Server) { inabav1connect.RegisterHostTerminalServiceHandler(server, s) }}}); err != nil {
 		t.Fatal(err)
 	}

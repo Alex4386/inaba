@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import inaba.v1.Host
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -65,6 +66,13 @@ class TerminalSession(
 
     /** The process is gone: what is typed after has nowhere to go. */
     var exited by mutableStateOf(false)
+        private set
+
+    /**
+     * Whether it is shared with a thread's agent, and who has it, as the stream last said: one naming no thread is not
+     * shared; null is a host from before sharing, or a terminal that cannot be shared.
+     */
+    var share by mutableStateOf<Host.TerminalShare?>(null)
         private set
 
     /** Watching, the driver's rows and columns as the output last said them, which the screen is drawn at. */
@@ -219,6 +227,7 @@ class TerminalSession(
             var ended = io.attach(if (watching) 0 else now.first, if (watching) 0 else now.second) { out ->
                 // A chunk already read may still come after the close.
                 if (closed) return@attach
+                if (out.hasShare()) share = out.share
                 // Each attach replays the recent output, which takes the place of what was drawn; that stays until it comes.
                 if (first) write(RESET)
                 first = false
@@ -239,6 +248,8 @@ class TerminalSession(
             if (ended) {
                 attached = true
                 exited = true
+                // Its share ends with it, though the stream may close before saying so.
+                if (share != null) share = Host.TerminalShare.getDefaultInstance()
                 note(exitedText)
                 return
             }

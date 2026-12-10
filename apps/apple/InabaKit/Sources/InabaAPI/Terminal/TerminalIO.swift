@@ -52,7 +52,8 @@ public struct TerminalIO: Sendable {
         TerminalIO(attach: { cols, rows in
             var req = Inaba_V1_AttachHostTerminalRequest()
             (req.id, req.cols, req.rows) = (id, UInt32(cols), UInt32(rows))
-            return try follow(terminals.attachHostTerminal(), req)
+            // Not found ends it: a terminal watched while shared is refused once it no longer is, and that is its end.
+            return try follow(terminals.attachHostTerminal(), req, notFoundEnds: true)
         }, write: { data in
             var req = Inaba_V1_WriteHostTerminalRequest()
             (req.id, req.data) = (id, data)
@@ -64,16 +65,19 @@ public struct TerminalIO: Sendable {
         })
     }
 
-    /// Sends the attach request and reads the stream as chunks, until it ends.
+    /// Sends the attach request and reads the stream as chunks, until it ends; with notFoundEnds, a not found is a
+    /// clean end.
     private static func follow<Request>(_ stream: any ServerOnlyAsyncStreamInterface<Request, Inaba_V1_TerminalOutput>,
-                                        _ req: Request) throws -> (chunks: AsyncStream<Chunk>, cancel: @Sendable () -> Void) {
+                                        _ req: Request, notFoundEnds: Bool = false) throws -> (chunks: AsyncStream<Chunk>, cancel: @Sendable () -> Void) {
         try stream.send(req)
         let chunks = AsyncStream<Chunk> { done in
             Task {
                 for await r in stream.results() {
                     switch r {
                     case .message(let out): done.yield(.output(out))
-                    case .complete(let code, _, _): done.yield(.ended(ok: code == .ok))
+                    case .complete(let code, let error, _):
+                        let notFound = (error as? ConnectError)?.code == .notFound
+                        done.yield(.ended(ok: code == .ok || notFoundEnds && notFound))
                     case .headers: break
                     }
                 }

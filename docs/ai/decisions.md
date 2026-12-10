@@ -105,6 +105,14 @@ service that runs strangers' code. Everything below follows from that.
   pinning and archiving a thread are not edits to its work and stay open to everyone on the host;
   of UpdateThread only its agent and language are held to the seat. (A host terminal is the one
   account's that opened it; everyone can open their own.)
+- A terminal handed to a thread's agent (its owner's host terminal, or a thread's shell by that
+  thread's driver, and only to a thread they may drive) is watched by that thread's people:
+  sharing it with an agent whose output they read anyway is the owner's choice. Only the owner
+  types into, sizes or renames a host terminal; a person typing takes it back from the agent,
+  which waits until it is given back (their terminal emulator answering the program, as to a
+  cursor or colour query, is not typing). A watcher is let in only while it is shared with the
+  thread they were checked against, and their stream ends when it no longer is. The agent gets nothing new: it already runs as the host's
+  user, and the shell it types into is that user's.
 - Taking control of the browser, a device or the desktop takes it from whoever had it, person or
   agent, mid-turn. One person can get in another's way on a shared host; that is sharing, not a
   breach.

@@ -34,6 +34,15 @@ func TestSeatedProceduresNameTheirThread(t *testing.T) {
 	}
 }
 
+// Handing a terminal or a thread's shell to an agent is held to the seat of the thread named; the modules check the rest.
+func TestSharingATerminalIsSeated(t *testing.T) {
+	for _, p := range []string{inabav1connect.HostTerminalServiceShareHostTerminalProcedure, inabav1connect.ShellServiceShareShellProcedure} {
+		if !seated[p] {
+			t.Errorf("anyone may call %s", p)
+		}
+	}
+}
+
 // seatClient serves h's API and returns how to call it as a person, and how to tell it who drives, as the server.
 func seatClient(t *testing.T, h *Host) (transport connect.Transport, as func(user, permissions string) context.Context, tell func(seq uint64, drivers map[string]string)) {
 	t.Helper()

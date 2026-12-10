@@ -95,7 +95,7 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
     private val api get() = inaba.threads(hostId)
 
     /** The host's own terminals, for its list and a terminal's screen. */
-    val terminals = HostTerminals(inaba, hostId, viewModelScope).also { addCloseable(it.sessions) }
+    val terminals = HostTerminals(inaba, hostId, viewModelScope) { threads }.also { addCloseable(it.sessions) }
 
     /** The host as the server lists it, for its name and what the account may do on it; null until read. */
     var host by mutableStateOf<Server.Host?>(null)

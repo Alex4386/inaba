@@ -4038,6 +4038,14 @@ paths:
             tags:
                 - HostTerminalService
             operationId: HostTerminalService_ListHostTerminals
+            parameters:
+                - name: thread_id
+                  in: query
+                  description: |-
+                    Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
+                     instead of one's own.
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -4155,6 +4163,42 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/WriteHostTerminalResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/terminals/{id}/share:
+        post:
+            tags:
+                - HostTerminalService
+            description: |-
+                Shares one's terminal with a thread's agent on this host, which then reads it, types
+                 into it and waits on it with its terminal_* tools; that thread's people may watch it.
+                 Only its owner shares it, and only with a thread they may drive. Sharing with the
+                 thread it is shared with gives it back to the agent; hold takes it back; an empty
+                 thread_id stops sharing. Only thread_id is held to the thread's seat.
+            operationId: HostTerminalService_ShareHostTerminal
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ShareHostTerminalRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HostTerminal'
                 default:
                     description: Default error response
                     content:
@@ -5831,6 +5875,48 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/WriteShellResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/shell/share:
+        post:
+            tags:
+                - ShellService
+            description: |-
+                Hands a running shell to a thread's agent, its own thread's or another on this host,
+                 which then reads it, types into it and waits on it with its shell_* tools. Only the
+                 shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+                 to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+                 stops sharing.
+            operationId: ShellService_ShareShell
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ShareShellRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ShareShellResponse'
                 default:
                     description: Default error response
                     content:
@@ -8556,6 +8642,17 @@ components:
                 name:
                     type: string
                     description: Set by a person; shown instead of the title while it is set.
+                share:
+                    allOf:
+                        - $ref: '#/components/schemas/TerminalShare'
+                    description: Set while it is shared with a thread's agent.
+                cols:
+                    type: integer
+                    description: Its size now, so a watcher opens a window the shape its owner sees.
+                    format: uint32
+                rows:
+                    type: integer
+                    format: uint32
         Housekeeping:
             type: object
             properties:
@@ -10286,6 +10383,37 @@ components:
         SetPasswordResponse:
             type: object
             properties: {}
+        ShareHostTerminalRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                thread_id:
+                    type: string
+                    description: The thread whose agent gets it; empty stops sharing.
+                hold:
+                    type: boolean
+                    description: |-
+                        Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+                         Sent with no thread_id, which the seat check would hold to that thread's driver.
+        ShareShellRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                shell_id:
+                    type: string
+                agent_thread_id:
+                    type: string
+                    description: The thread whose agent gets it; empty stops sharing.
+                hold:
+                    type: boolean
+                    description: 'Takes it back from the agent, keeping it shared: the agent waits until it is given back.'
+        ShareShellResponse:
+            type: object
+            properties:
+                share:
+                    $ref: '#/components/schemas/TerminalShare'
         ShutdownDeviceRequest:
             type: object
             properties:
@@ -10541,6 +10669,30 @@ components:
                     description: From @BotFather; write-only.
                 chat_id:
                     type: string
+        TerminalShare:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                    description: The thread whose agent it is shared with; empty when not shared.
+                thread_title:
+                    type: string
+                    description: The thread's title when it was shared, for the banner.
+                holder:
+                    type: integer
+                    format: enum
+                agent_action:
+                    type: string
+                    description: 'What the agent last did, as people read it: typed text, keys pressed, what it waits for.'
+                seq:
+                    type: string
+                    description: Counts the agent's actions, so a viewer tells a new one from the same one again.
+                owner_id:
+                    type: string
+                    description: 'The account that shared it: a host terminal''s owner, or who handed a thread''s shell over.'
+            description: |-
+                A terminal shared with a thread's agent, which reads it, types into it and waits on it
+                 through its terminal_* or shell_* tools.
         TestChannelRequest:
             type: object
             properties:

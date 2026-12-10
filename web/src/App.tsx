@@ -25,6 +25,7 @@ import { Alert, AlertDescription } from "@/components/reui/alert";
 import { UpdateBanner } from "@/components/update-banner";
 import { AutomationsView } from "./modules/automations/AutomationsView";
 import { HostTerminalPage, TerminalTree } from "./components/terminals";
+import { WatchTerminalPage } from "./components/terminal-share";
 import { AdminNav, AdminPage, type AdminSection } from "@/components/admin-dialog";
 import { SettingsDialog, type SettingsSection } from "@/components/settings-dialog";
 import { ProjectTree } from "@/components/project-tree";
@@ -510,10 +511,23 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   }, [refreshModules]);
 
 
-  // Who else is on this host, and where; this tab says where it is as it goes.
-  const present = usePresence(host?.id, threadId, draftId, onTerminal?.terminal);
+  // A window watching someone's terminal shared with a thread (?watch=thread): the terminal alone, at its owner's size.
+  const watching = onTerminal ? (new URLSearchParams(location.search).get("watch") ?? undefined) : undefined;
+  // Who else is on this host, and where; this tab says where it is as it goes. A watch window is not at the
+  // terminal as its owner's tabs are, which share its seat.
+  const present = usePresence(host?.id, threadId, draftId, watching ? undefined : onTerminal?.terminal);
 
   const selectHost = (next: Host) => home(next.id);
+
+  if (watching && onTerminal && link) {
+    return (
+      <PresenceContext.Provider value={present}>
+        <div className="fixed inset-0 flex flex-col">
+          <WatchTerminalPage link={link} id={onTerminal.terminal} threadId={watching} />
+        </div>
+      </PresenceContext.Provider>
+    );
+  }
 
   return (
     <PresenceContext.Provider value={present}>

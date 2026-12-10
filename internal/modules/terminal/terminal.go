@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.uber.org/fx"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -24,7 +26,10 @@ import (
 	"github.com/Alex4386/inaba/internal/provider/shell"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/termshare"
+	"github.com/Alex4386/inaba/internal/threadmcp"
 	"github.com/Alex4386/inaba/pkg/module"
+	"github.com/Alex4386/inaba/pkg/provider"
 )
 
 // Module is the terminal module, for a host to run.
@@ -36,9 +41,12 @@ var Module = module.Module{
 	Option: fx.Options(
 		fx.Provide(newService),
 		module.Provide(func(s *service) module.Contribution {
-			return module.Contribution{Services: func(server *connect.Server) { inabav1connect.RegisterHostTerminalServiceHandler(server, s) }}
+			return module.Contribution{
+				Services:   func(server *connect.Server) { inabav1connect.RegisterHostTerminalServiceHandler(server, s) },
+				MCPServers: s.mcpFor,
+			}
 		}),
-		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StopHook(s.stop)) }),
+		fx.Invoke(func(lc fx.Lifecycle, s *service) { lc.Append(fx.StartStopHook(s.start, s.stop)) }),
 	),
 }
 
@@ -48,8 +56,15 @@ const maxTerminals = 32
 type entry struct {
 	info *inabav1.HostTerminal
 	term *ptyterm.Terminal
-	// owner is the account that opened it, the only one besides trusted calls to see it.
+	// owner is the account that opened it, the only one besides trusted calls to use it.
 	owner string
+	// share is whether it is shared with a thread's agent, whose people may then watch it.
+	share *termshare.Share
+}
+
+// sharedWith reports whether e is shared with thread now; an exited terminal is not shared.
+func sharedWith(e *entry, thread string) bool {
+	return thread != "" && e.share.Thread() == thread && !e.term.Exited()
 }
 
 // mine reports whether the caller may see and use e.
@@ -60,6 +75,11 @@ func mine(ctx context.Context, e *entry) bool {
 
 type service struct {
 	inabav1connect.UnimplementedHostTerminalServiceHandler
+	threads module.Threads
+	events  module.Events
+	// tools are the terminal_* tools, for the threads terminals are shared with.
+	tools      *threadmcp.Server
+	stopFollow []func()
 
 	mu sync.Mutex
 	// terminals in the order they were opened.
@@ -68,15 +88,73 @@ type service struct {
 	stopped bool
 }
 
-func newService() *service { return &service{} }
+func newService(threads module.Threads, events module.Events) *service {
+	return &service{threads: threads, events: events}
+}
+
+func (s *service) start() error {
+	tools, err := threadmcp.Serve(func(r *http.Request) *mcp.Server {
+		return termshare.Server("terminal", r.PathValue("thread"), s.shared)
+	})
+	if err != nil {
+		return fmt.Errorf("could not open the terminal tools' address: %w", err)
+	}
+	s.tools = tools
+	s.stopFollow = []func(){
+		s.events.Follow(func(e *inabav1.Event) bool { return e.GetTurnEnded() != nil }, func(e module.ThreadEvent) {
+			if !e.Copied {
+				s.each(func(x *entry) { x.share.AgentDone(e.Thread.GetId()) })
+			}
+		}),
+		s.events.OnDelete(func(thread string) { s.each(func(x *entry) { x.share.StopFor(thread) }) }),
+	}
+	return nil
+}
+
+// each calls f with every terminal.
+func (s *service) each(f func(*entry)) {
+	s.mu.Lock()
+	all := append([]*entry(nil), s.terminals...)
+	s.mu.Unlock()
+	for _, e := range all {
+		f(e)
+	}
+}
+
+// shared is what is shared with thread now, for its agent's tools.
+func (s *service) shared(thread string) []termshare.Shared {
+	var out []termshare.Shared
+	s.each(func(e *entry) {
+		if sharedWith(e, thread) {
+			out = append(out, termshare.Shared{ID: e.info.Id, Name: e.info.Name, Cwd: e.info.Cwd, Term: e.term, Share: e.share})
+		}
+	})
+	return out
+}
+
+// mcpFor gives a thread's agent the terminal tools while a terminal is shared with it: they
+// are not in every agent's context for the rare thread that uses them.
+func (s *service) mcpFor(thread *inabav1.Thread, _ *inabav1.Project) []provider.MCPServer {
+	if s.tools == nil || len(s.shared(thread.GetId())) == 0 {
+		return nil
+	}
+	return []provider.MCPServer{{Name: "terminal", URL: s.tools.URL(thread.Id)}}
+}
 
 func (s *service) stop() {
+	for _, stop := range s.stopFollow {
+		stop()
+	}
+	if s.tools != nil {
+		_ = s.tools.Close()
+	}
 	s.mu.Lock()
 	s.stopped = true
 	all := s.terminals
 	s.terminals = nil
 	s.mu.Unlock()
 	for _, e := range all {
+		e.share.Stop()
 		e.term.Close()
 	}
 }
@@ -109,20 +187,38 @@ func (s *service) get(ctx context.Context, id string) (*entry, error) {
 	return nil, connect.NewError(connect.CodeNotFound, "no terminal "+id)
 }
 
-// view is a terminal as callers see it, with whether it has exited and its title now.
+// view is a terminal as callers see it, with whether it has exited, its title, size and share now.
 func view(e *entry) *inabav1.HostTerminal {
-	return &inabav1.HostTerminal{Id: e.info.Id, Cwd: e.info.Cwd, StartedAt: e.info.StartedAt, Exited: e.term.Exited(), Title: e.term.Title(), Name: e.info.Name}
+	_, cols, rows, _ := e.term.Snapshot()
+	v := &inabav1.HostTerminal{Id: e.info.Id, Cwd: e.info.Cwd, StartedAt: e.info.StartedAt, Exited: e.term.Exited(), Title: e.term.Title(), Name: e.info.Name, Cols: uint32(cols), Rows: uint32(rows)}
+	if st, _ := e.share.State(); st.ThreadId != "" && !v.Exited {
+		v.Share = st
+	}
+	return v
 }
 
-func (s *service) ListHostTerminals(ctx context.Context, _ *inabav1.ListHostTerminalsRequest) (*inabav1.ListHostTerminalsResponse, error) {
-	if err := rpc.May(ctx, rpc.PermThreadsAnywhere); err != nil {
+// thread is the thread a call names, as the caller sees it.
+func (s *service) thread(ctx context.Context, id string) (*inabav1.Thread, error) {
+	if s.threads == nil {
+		return nil, connect.NewError(connect.CodeNotFound, "no thread "+id)
+	}
+	return s.threads.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: id})
+}
+
+func (s *service) ListHostTerminals(ctx context.Context, req *inabav1.ListHostTerminalsRequest) (*inabav1.ListHostTerminalsResponse, error) {
+	// The terminals shared with a thread are for its people to watch, as they watch the thread.
+	if req.ThreadId != "" {
+		if _, err := s.thread(ctx, req.ThreadId); err != nil {
+			return nil, err
+		}
+	} else if err := rpc.May(ctx, rpc.PermThreadsAnywhere); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res := &inabav1.ListHostTerminalsResponse{}
 	for _, e := range s.terminals {
-		if mine(ctx, e) {
+		if req.ThreadId != "" && sharedWith(e, req.ThreadId) || req.ThreadId == "" && mine(ctx, e) {
 			res.Terminals = append(res.Terminals, view(e))
 		}
 	}
@@ -162,25 +258,51 @@ func (s *service) OpenHostTerminal(ctx context.Context, req *inabav1.OpenHostTer
 		return nil, connect.NewError(connect.CodeUnavailable, "could not start "+argv[0]+": "+err.Error())
 	}
 	owner, _ := rpc.Caller(ctx)
-	e := &entry{info: &inabav1.HostTerminal{Id: newID(), Cwd: dir, StartedAt: timestamppb.New(time.Now())}, term: t, owner: owner}
+	e := &entry{info: &inabav1.HostTerminal{Id: newID(), Cwd: dir, StartedAt: timestamppb.New(time.Now())}, term: t, owner: owner, share: termshare.New()}
+	e.share.EndWith(t)
 	s.terminals = append(s.terminals, e)
 	return view(e), nil
 }
 
 func (s *service) AttachHostTerminal(ctx context.Context, req *inabav1.AttachHostTerminalRequest, stream inabav1connect.HostTerminalServiceAttachHostTerminalServerStream) error {
-	if err := rpc.May(ctx, rpc.PermThreadsAnywhere); err != nil {
-		return err
-	}
 	e, err := s.get(ctx, req.Id)
+	watch := ""
 	if err != nil {
+		// Someone else's, shared with a thread: its people watch it as it is, while it is shared.
+		if e, watch = s.watched(ctx, req.Id); e == nil {
+			return err
+		}
+	} else if err := rpc.May(ctx, rpc.PermThreadsAnywhere); err != nil {
 		return err
 	}
-	if cols, rows := size(req.Cols, req.Rows); cols > 0 && !e.term.Exited() {
+	if cols, rows := size(req.Cols, req.Rows); cols > 0 && watch == "" && !e.term.Exited() {
 		_ = e.term.Resize(cols, rows)
 	}
-	return e.term.Stream(ctx, func(data []byte, cols, rows uint16) error {
-		return stream.Send(&inabav1.TerminalOutput{Data: data, Cols: uint32(cols), Rows: uint32(rows)})
-	})
+	return termshare.Attach(ctx, e.term, e.share, watch, stream.Send)
+}
+
+// watched is another account's terminal by id, when it is shared with a thread the caller
+// sees, and that thread.
+func (s *service) watched(ctx context.Context, id string) (*entry, string) {
+	s.mu.Lock()
+	var e *entry
+	for _, x := range s.terminals {
+		if x.info.Id == id {
+			e = x
+		}
+	}
+	s.mu.Unlock()
+	if e == nil {
+		return nil, ""
+	}
+	thread := e.share.Thread()
+	if !sharedWith(e, thread) {
+		return nil, ""
+	}
+	if _, err := s.thread(ctx, thread); err != nil {
+		return nil, ""
+	}
+	return e, thread
 }
 
 func (s *service) WriteHostTerminal(ctx context.Context, req *inabav1.WriteHostTerminalRequest) (*inabav1.WriteHostTerminalResponse, error) {
@@ -194,6 +316,7 @@ func (s *service) WriteHostTerminal(ctx context.Context, req *inabav1.WriteHostT
 	if err := e.term.Write(req.Data); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
+	e.share.PersonTyped(req.Data)
 	return &inabav1.WriteHostTerminalResponse{}, nil
 }
 
@@ -249,8 +372,44 @@ func (s *service) CloseHostTerminal(ctx context.Context, req *inabav1.CloseHostT
 	}
 	s.terminals = append(s.terminals[:i:i], s.terminals[i+1:]...)
 	s.mu.Unlock()
+	gone.share.Stop()
 	gone.term.Close()
 	return &inabav1.CloseHostTerminalResponse{}, nil
+}
+
+func (s *service) ShareHostTerminal(ctx context.Context, req *inabav1.ShareHostTerminalRequest) (*inabav1.HostTerminal, error) {
+	if err := rpc.May(ctx, rpc.PermThreadsAnywhere); err != nil {
+		return nil, err
+	}
+	// Only its owner's: another account's is not found, as for every other call.
+	e, err := s.get(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	// Taking one's own terminal back asks no one, whoever drives the thread it is shared with.
+	if req.Hold {
+		e.share.Hold()
+		return view(e), nil
+	}
+	if req.ThreadId == "" {
+		e.share.Stop()
+		return view(e), nil
+	}
+	if e.term.Exited() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "its shell has exited; open another to share")
+	}
+	// The host's seat check has held thread_id to whoever may drive it; the thread must be one
+	// the caller sees on this host.
+	th, err := s.thread(ctx, req.ThreadId)
+	if err != nil {
+		return nil, err
+	}
+	owner, _ := rpc.Caller(ctx)
+	if e.share.Set(th.Id, th.Title, owner) {
+		// Its agent takes up the tools now, or after its turn.
+		s.threads.ReloadTools(th.Id)
+	}
+	return view(e), nil
 }
 
 func newID() string {

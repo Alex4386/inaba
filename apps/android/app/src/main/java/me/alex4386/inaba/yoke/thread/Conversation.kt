@@ -20,6 +20,7 @@ import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
 import inaba.v1.Shell
+import inaba.v1.Terminal
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -257,6 +258,58 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     /** How the thread's own terminal, and a shell beside it, reach their processes. */
     val terminalIO by lazy { TerminalIO.thread(inaba, hostId, threadId) }
     fun shellIO(id: String) = TerminalIO.shell(inaba, hostId, threadId, id)
+
+    /** The host's threads a shell can be handed to: another's agent, or this one's. */
+    val shareable get() = shareable(workspace.threads, except = threadId)
+
+    /**
+     * Hands a shell to a thread's agent (this one's by default), gives it back to the one that has it, takes it back
+     * (hold), or stops sharing it (no thread). Only the driver may; the host says so to anyone else.
+     */
+    fun shareShell(shell: String, agentThread: String = "", hold: Boolean = false): Job = viewModelScope.launch {
+        try {
+            inaba.shells(hostId).shareShell(Shell.ShareShellRequest.newBuilder().setThreadId(threadId).setShellId(shell).setAgentThreadId(agentThread).setHold(hold).build()).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = Problem.describe(e)
+        }
+    }
+
+    /** What the driver does to a shell handed to an agent, whose share is that. */
+    fun shellShareActions(shell: String, share: Host.TerminalShare) = ShareActions(
+        hold = { shareShell(shell, hold = true) },
+        giveBack = { shareShell(shell, share.threadId.ifEmpty { threadId }) },
+        stop = { shareShell(shell) },
+    )
+
+    /**
+     * Host terminals their owners shared with this thread's agent: their own windows, outside the thread, which its
+     * people watch. Read every few seconds while the screen is up (ListHostTerminals by thread_id); none from a host
+     * without the terminal module or from before sharing.
+     */
+    var sharedTerminals by mutableStateOf<List<Terminal.HostTerminal>>(emptyList())
+        private set
+
+    suspend fun loadSharedTerminals() {
+        val got = runCatching { inaba.hostTerminals(hostId).listHostTerminals(Terminal.ListHostTerminalsRequest.newBuilder().setThreadId(threadId).build()).getOrThrow().terminalsList }.getOrDefault(emptyList())
+        if (got != sharedTerminals) sharedTerminals = got
+    }
+
+    /** Watches a host terminal shared with this thread, at its owner's size. */
+    fun watchIO(id: String) = TerminalIO.host(inaba, hostId, id)
+
+    /** Its owner stops sharing their terminal from the thread. */
+    fun stopSharing(term: Terminal.HostTerminal): Job = viewModelScope.launch {
+        try {
+            inaba.hostTerminals(hostId).shareHostTerminal(Terminal.ShareHostTerminalRequest.newBuilder().setId(term.id).build()).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problem = Problem.describe(e)
+        }
+        loadSharedTerminals()
+    }
 
     /** A message on its way; compared by identity, as the same text may be sent twice. */
     class Sending(val text: String, val attachments: List<Host.Attachment>)

@@ -10,7 +10,7 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1
 import { file_google_api_annotations } from "../../google/api/annotations_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { TerminalOutputSchema } from "./host_pb";
+import type { TerminalOutputSchema, TerminalShare } from "./host_pb";
 import { file_inaba_v1_host } from "./host_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/terminal.proto.
  */
 export const file_inaba_v1_terminal: GenFile = /*@__PURE__*/
-  fileDesc("ChdpbmFiYS92MS90ZXJtaW5hbC5wcm90bxIIaW5hYmEudjEihAEKDEhvc3RUZXJtaW5hbBIKCgJpZBgBIAEoCRILCgNjd2QYAiABKAkSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZXhpdGVkGAQgASgIEg0KBXRpdGxlGAUgASgJEgwKBG5hbWUYBiABKAkiGgoYTGlzdEhvc3RUZXJtaW5hbHNSZXF1ZXN0IkYKGUxpc3RIb3N0VGVybWluYWxzUmVzcG9uc2USKQoJdGVybWluYWxzGAEgAygLMhYuaW5hYmEudjEuSG9zdFRlcm1pbmFsIkIKF09wZW5Ib3N0VGVybWluYWxSZXF1ZXN0EgsKA2N3ZBgBIAEoCRIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0iQwoZQXR0YWNoSG9zdFRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0iNAoYV3JpdGVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGRhdGEYAiABKAwiGwoZV3JpdGVIb3N0VGVybWluYWxSZXNwb25zZSJDChlSZXNpemVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGNvbHMYAiABKA0SDAoEcm93cxgDIAEoDSIcChpSZXNpemVIb3N0VGVybWluYWxSZXNwb25zZSI1ChlSZW5hbWVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiJgoYQ2xvc2VIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGUNsb3NlSG9zdFRlcm1pbmFsUmVzcG9uc2UywAYKE0hvc3RUZXJtaW5hbFNlcnZpY2UScwoRTGlzdEhvc3RUZXJtaW5hbHMSIi5pbmFiYS52MS5MaXN0SG9zdFRlcm1pbmFsc1JlcXVlc3QaIy5pbmFiYS52MS5MaXN0SG9zdFRlcm1pbmFsc1Jlc3BvbnNlIhWC0+STAg8SDS92MS90ZXJtaW5hbHMSZwoQT3Blbkhvc3RUZXJtaW5hbBIhLmluYWJhLnYxLk9wZW5Ib3N0VGVybWluYWxSZXF1ZXN0GhYuaW5hYmEudjEuSG9zdFRlcm1pbmFsIhiC0+STAhI6ASoiDS92MS90ZXJtaW5hbHMSVQoSQXR0YWNoSG9zdFRlcm1pbmFsEiMuaW5hYmEudjEuQXR0YWNoSG9zdFRlcm1pbmFsUmVxdWVzdBoYLmluYWJhLnYxLlRlcm1pbmFsT3V0cHV0MAESgQEKEVdyaXRlSG9zdFRlcm1pbmFsEiIuaW5hYmEudjEuV3JpdGVIb3N0VGVybWluYWxSZXF1ZXN0GiMuaW5hYmEudjEuV3JpdGVIb3N0VGVybWluYWxSZXNwb25zZSIjgtPkkwIdOgEqIhgvdjEvdGVybWluYWxzL3tpZH0vaW5wdXQSgwEKElJlc2l6ZUhvc3RUZXJtaW5hbBIjLmluYWJhLnYxLlJlc2l6ZUhvc3RUZXJtaW5hbFJlcXVlc3QaJC5pbmFiYS52MS5SZXNpemVIb3N0VGVybWluYWxSZXNwb25zZSIigtPkkwIcOgEqIhcvdjEvdGVybWluYWxzL3tpZH0vc2l6ZRJwChJSZW5hbWVIb3N0VGVybWluYWwSIy5pbmFiYS52MS5SZW5hbWVIb3N0VGVybWluYWxSZXF1ZXN0GhYuaW5hYmEudjEuSG9zdFRlcm1pbmFsIh2C0+STAhc6ASoyEi92MS90ZXJtaW5hbHMve2lkfRJ4ChFDbG9zZUhvc3RUZXJtaW5hbBIiLmluYWJhLnYxLkNsb3NlSG9zdFRlcm1pbmFsUmVxdWVzdBojLmluYWJhLnYxLkNsb3NlSG9zdFRlcm1pbmFsUmVzcG9uc2UiGoLT5JMCFCoSL3YxL3Rlcm1pbmFscy97aWR9Qo4BCgxjb20uaW5hYmEudjFCDVRlcm1pbmFsUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations, file_google_protobuf_timestamp, file_inaba_v1_host]);
+  fileDesc("ChdpbmFiYS92MS90ZXJtaW5hbC5wcm90bxIIaW5hYmEudjEiyAEKDEhvc3RUZXJtaW5hbBIKCgJpZBgBIAEoCRILCgNjd2QYAiABKAkSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZXhpdGVkGAQgASgIEg0KBXRpdGxlGAUgASgJEgwKBG5hbWUYBiABKAkSJgoFc2hhcmUYByABKAsyFy5pbmFiYS52MS5UZXJtaW5hbFNoYXJlEgwKBGNvbHMYCCABKA0SDAoEcm93cxgJIAEoDSItChhMaXN0SG9zdFRlcm1pbmFsc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJIkYKGUxpc3RIb3N0VGVybWluYWxzUmVzcG9uc2USKQoJdGVybWluYWxzGAEgAygLMhYuaW5hYmEudjEuSG9zdFRlcm1pbmFsIkIKF09wZW5Ib3N0VGVybWluYWxSZXF1ZXN0EgsKA2N3ZBgBIAEoCRIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0iQwoZQXR0YWNoSG9zdFRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0iNAoYV3JpdGVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGRhdGEYAiABKAwiGwoZV3JpdGVIb3N0VGVybWluYWxSZXNwb25zZSJDChlSZXNpemVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGNvbHMYAiABKA0SDAoEcm93cxgDIAEoDSIcChpSZXNpemVIb3N0VGVybWluYWxSZXNwb25zZSI1ChlSZW5hbWVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiJgoYQ2xvc2VIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGUNsb3NlSG9zdFRlcm1pbmFsUmVzcG9uc2UiRwoYU2hhcmVIb3N0VGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIMCgRob2xkGAMgASgIMrYHChNIb3N0VGVybWluYWxTZXJ2aWNlEnMKEUxpc3RIb3N0VGVybWluYWxzEiIuaW5hYmEudjEuTGlzdEhvc3RUZXJtaW5hbHNSZXF1ZXN0GiMuaW5hYmEudjEuTGlzdEhvc3RUZXJtaW5hbHNSZXNwb25zZSIVgtPkkwIPEg0vdjEvdGVybWluYWxzEmcKEE9wZW5Ib3N0VGVybWluYWwSIS5pbmFiYS52MS5PcGVuSG9zdFRlcm1pbmFsUmVxdWVzdBoWLmluYWJhLnYxLkhvc3RUZXJtaW5hbCIYgtPkkwISOgEqIg0vdjEvdGVybWluYWxzElUKEkF0dGFjaEhvc3RUZXJtaW5hbBIjLmluYWJhLnYxLkF0dGFjaEhvc3RUZXJtaW5hbFJlcXVlc3QaGC5pbmFiYS52MS5UZXJtaW5hbE91dHB1dDABEoEBChFXcml0ZUhvc3RUZXJtaW5hbBIiLmluYWJhLnYxLldyaXRlSG9zdFRlcm1pbmFsUmVxdWVzdBojLmluYWJhLnYxLldyaXRlSG9zdFRlcm1pbmFsUmVzcG9uc2UiI4LT5JMCHToBKiIYL3YxL3Rlcm1pbmFscy97aWR9L2lucHV0EoMBChJSZXNpemVIb3N0VGVybWluYWwSIy5pbmFiYS52MS5SZXNpemVIb3N0VGVybWluYWxSZXF1ZXN0GiQuaW5hYmEudjEuUmVzaXplSG9zdFRlcm1pbmFsUmVzcG9uc2UiIoLT5JMCHDoBKiIXL3YxL3Rlcm1pbmFscy97aWR9L3NpemUScAoSUmVuYW1lSG9zdFRlcm1pbmFsEiMuaW5hYmEudjEuUmVuYW1lSG9zdFRlcm1pbmFsUmVxdWVzdBoWLmluYWJhLnYxLkhvc3RUZXJtaW5hbCIdgtPkkwIXOgEqMhIvdjEvdGVybWluYWxzL3tpZH0SeAoRQ2xvc2VIb3N0VGVybWluYWwSIi5pbmFiYS52MS5DbG9zZUhvc3RUZXJtaW5hbFJlcXVlc3QaIy5pbmFiYS52MS5DbG9zZUhvc3RUZXJtaW5hbFJlc3BvbnNlIhqC0+STAhQqEi92MS90ZXJtaW5hbHMve2lkfRJ0ChFTaGFyZUhvc3RUZXJtaW5hbBIiLmluYWJhLnYxLlNoYXJlSG9zdFRlcm1pbmFsUmVxdWVzdBoWLmluYWJhLnYxLkhvc3RUZXJtaW5hbCIjgtPkkwIdOgEqIhgvdjEvdGVybWluYWxzL3tpZH0vc2hhcmVCjgEKDGNvbS5pbmFiYS52MUINVGVybWluYWxQcm90b1ABWi5naXRodWIuY29tL0FsZXg0Mzg2L2luYWJhL2dlbi9pbmFiYS92MTtpbmFiYXYxogIDSVhYqgIISW5hYmEuVjHKAghJbmFiYVxWMeICFEluYWJhXFYxXEdQQk1ldGFkYXRh6gIJSW5hYmE6OlYxYgZwcm90bzM", [file_google_api_annotations, file_google_protobuf_timestamp, file_inaba_v1_host]);
 
 /**
  * @generated from message inaba.v1.HostTerminal
@@ -62,6 +62,25 @@ export type HostTerminal = Message<"inaba.v1.HostTerminal"> & {
    * @generated from field: string name = 6;
    */
   name: string;
+
+  /**
+   * Set while it is shared with a thread's agent.
+   *
+   * @generated from field: inaba.v1.TerminalShare share = 7;
+   */
+  share?: TerminalShare;
+
+  /**
+   * Its size now, so a watcher opens a window the shape its owner sees.
+   *
+   * @generated from field: uint32 cols = 8;
+   */
+  cols: number;
+
+  /**
+   * @generated from field: uint32 rows = 9;
+   */
+  rows: number;
 };
 
 /**
@@ -75,6 +94,13 @@ export const HostTerminalSchema: GenMessage<HostTerminal> = /*@__PURE__*/
  * @generated from message inaba.v1.ListHostTerminalsRequest
  */
 export type ListHostTerminalsRequest = Message<"inaba.v1.ListHostTerminalsRequest"> & {
+  /**
+   * Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
+   * instead of one's own.
+   *
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
 };
 
 /**
@@ -289,6 +315,38 @@ export const CloseHostTerminalResponseSchema: GenMessage<CloseHostTerminalRespon
   messageDesc(file_inaba_v1_terminal, 11);
 
 /**
+ * @generated from message inaba.v1.ShareHostTerminalRequest
+ */
+export type ShareHostTerminalRequest = Message<"inaba.v1.ShareHostTerminalRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The thread whose agent gets it; empty stops sharing.
+   *
+   * @generated from field: string thread_id = 2;
+   */
+  threadId: string;
+
+  /**
+   * Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+   * Sent with no thread_id, which the seat check would hold to that thread's driver.
+   *
+   * @generated from field: bool hold = 3;
+   */
+  hold: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.ShareHostTerminalRequest.
+ * Use `create(ShareHostTerminalRequestSchema)` to create a new message.
+ */
+export const ShareHostTerminalRequestSchema: GenMessage<ShareHostTerminalRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_terminal, 12);
+
+/**
  * Login shells on the host, each in the folder it was opened in. One runs until it is
  * closed, its shell exits, or the host stops; leaving its page does not end it. They
  * need the threads-anywhere permission, as a shell reaches any folder.
@@ -358,6 +416,20 @@ export const HostTerminalService: GenService<{
     methodKind: "unary";
     input: typeof CloseHostTerminalRequestSchema;
     output: typeof CloseHostTerminalResponseSchema;
+  },
+  /**
+   * Shares one's terminal with a thread's agent on this host, which then reads it, types
+   * into it and waits on it with its terminal_* tools; that thread's people may watch it.
+   * Only its owner shares it, and only with a thread they may drive. Sharing with the
+   * thread it is shared with gives it back to the agent; hold takes it back; an empty
+   * thread_id stops sharing. Only thread_id is held to the thread's seat.
+   *
+   * @generated from rpc inaba.v1.HostTerminalService.ShareHostTerminal
+   */
+  shareHostTerminal: {
+    methodKind: "unary";
+    input: typeof ShareHostTerminalRequestSchema;
+    output: typeof HostTerminalSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_terminal, 0);

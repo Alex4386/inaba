@@ -29,6 +29,14 @@ public protocol Inaba_V1_ShellServiceClientInterface: Sendable {
     /// Ends a shell and its process.
     @available(iOS 13, *)
     func `closeShell`(request: Inaba_V1_CloseShellRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloseShellResponse>
+
+    /// Hands a running shell to a thread's agent, its own thread's or another on this host,
+    /// which then reads it, types into it and waits on it with its shell_* tools. Only the
+    /// shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+    /// to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+    /// stops sharing.
+    @available(iOS 13, *)
+    func `shareShell`(request: Inaba_V1_ShareShellRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ShareShellResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_ShellServiceClientInterface`.
@@ -59,12 +67,18 @@ public final class Inaba_V1_ShellServiceClient: Inaba_V1_ShellServiceClientInter
         return await self.client.unary(path: "/inaba.v1.ShellService/CloseShell", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `shareShell`(request: Inaba_V1_ShareShellRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ShareShellResponse> {
+        return await self.client.unary(path: "/inaba.v1.ShellService/ShareShell", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let attachShell = Connect.MethodSpec(name: "AttachShell", service: "inaba.v1.ShellService", type: .serverStream)
             public static let writeShell = Connect.MethodSpec(name: "WriteShell", service: "inaba.v1.ShellService", type: .unary)
             public static let resizeShell = Connect.MethodSpec(name: "ResizeShell", service: "inaba.v1.ShellService", type: .unary)
             public static let closeShell = Connect.MethodSpec(name: "CloseShell", service: "inaba.v1.ShellService", type: .unary)
+            public static let shareShell = Connect.MethodSpec(name: "ShareShell", service: "inaba.v1.ShellService", type: .unary)
         }
     }
 }

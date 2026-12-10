@@ -153,7 +153,7 @@ struct ThreadsList: View {
         .navigationDestination(item: $openTerminal) { t in
             if let terminals { HostTerminalScreen(terminals: terminals, terminal: t) }
         }
-        .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals),
+        .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals, threads: { [workspace] in workspace.threads }),
                                       renaming: $renamingTerminal, closing: $closingTerminal))
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
@@ -195,7 +195,9 @@ struct ThreadsList: View {
                     Button { openTerminal = t } label: {
                         Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
                     }
-                    .accessibilityValue(t.exited ? Text("Exited") : Text(verbatim: ""))
+                    // Shared with a thread's agent.
+                    .badge(t.hasShare ? Text(Image(systemName: "sparkles")) : nil)
+                    .accessibilityValue(t.exited ? Text("Exited") : t.hasShare ? Text("Shared with an agent") : Text(verbatim: ""))
                     .contextMenu {
                         HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
                     }
@@ -325,7 +327,7 @@ struct ThreadsList: View {
     private func live() async {
         guard scenePhase != .background else { return }
         async let account: Void = workspace.refreshAccount()
-        if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals) }
+        if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals, threads: { [workspace] in workspace.threads }) }
         while !Task.isCancelled {
             await workspace.refresh()
             await terminals?.load()

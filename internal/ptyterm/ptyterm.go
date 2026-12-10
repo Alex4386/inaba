@@ -150,6 +150,21 @@ func lastTitle(data []byte) (title string, ok bool, partial []byte) {
 	}
 }
 
+// Snapshot is the recent output, the stream offset of its first byte, and the size now, for
+// reading the screen without attaching.
+func (t *Terminal) Snapshot() (buf []byte, cols, rows uint16, offset int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]byte(nil), t.buf...), t.cols, t.rows, t.base
+}
+
+// Changed is closed when output next comes, the size changes or the process exits.
+func (t *Terminal) Changed() <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.changed
+}
+
 func (t *Terminal) Exited() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()

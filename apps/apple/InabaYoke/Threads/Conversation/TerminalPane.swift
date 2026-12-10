@@ -12,6 +12,10 @@ struct TerminalPane: View {
     /// Someone else drives: the screen follows, and nothing typed or sized goes to the process.
     var watching = false
     let onExit: () -> Void
+    /// Shared with a thread's agent, a banner over it says who has it, with what this gives one who may take it back.
+    var shareActions: ((Inaba_V1_TerminalShare) -> TerminalShareActions?)? = nil
+    /// Hears the share as the stream says it: whether it is shared, and who has it; nil for a host from before sharing.
+    var onShare: ((Inaba_V1_TerminalShare?) -> Void)? = nil
     /// Made once the view is up, not in init: the screen is built again on every change to the thread, and each
     /// session made and thrown away would keep its terminal view alive.
     @State private var session: TerminalSession?
@@ -36,6 +40,10 @@ struct TerminalPane: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(dark ? TerminalSession.background : .white))
+        .safeAreaInset(edge: .top) {
+            if let share = session?.share { TerminalShareBanner(share: share, actions: shareActions?(share)) }
+        }
+        .onChange(of: session?.share) { _, now in onShare?(now) }
         .task {
             let session = session ?? TerminalSession(io: io, onExit: onExit)
             session.watching = watching
@@ -89,6 +97,9 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
 
     @ObservationIgnored let view: SwiftTerm.TerminalView
     private(set) var attached = false
+    /// Whether it is shared with a thread's agent, and who has it, as the stream last said: one naming no thread is not
+    /// shared; nil is a host from before sharing, or a terminal that cannot be shared.
+    private(set) var share: Inaba_V1_TerminalShare?
     @ObservationIgnored private let io: TerminalIO
     @ObservationIgnored private let onExit: () -> Void
 
@@ -168,6 +179,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
                 for await chunk in stream.chunks {
                     switch chunk {
                     case .output(let out):
+                        if out.hasShare, out.share != share { share = out.share }
                         // A watcher draws at the driver's size, as each chunk says it, as the web's does.
                         if watching, out.cols > 0, out.rows > 0 { view.getTerminal().resize(cols: Int(out.cols), rows: Int(out.rows)) }
                         view.feed(byteArray: ArraySlice(out.data))
@@ -190,6 +202,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
             if ended, !watching { ended = await isGone() }
             if ended {
                 (attached, exited) = (true, true)
+                // Its share ends with it, though the stream may close before saying so.
+                if share != nil { share = Inaba_V1_TerminalShare() }
                 view.feed(text: "\r\n\u{1b}[2m[\(String(localized: "The process exited."))]\u{1b}[0m\r\n")
                 onExit()
                 return
@@ -338,15 +352,21 @@ struct ShellSheet: View {
     let io: TerminalIO
     let watching: Bool
     let end: () -> Void
+    /// Hands the shell to a thread's agent; nil where it cannot be.
+    var sharing: Sharing? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
+    /// Whether it is handed to an agent, as its stream says; nil for a host from before sharing.
+    @State private var share: Inaba_V1_TerminalShare?
+    @State private var picking = false
     /// Counts starts, so Restart attaches anew, which starts the shell again.
     @State private var run = 0
     @State private var exited = false
 
     var body: some View {
         NavigationStack {
-            TerminalPane(io: io, watching: watching) { exited = true }
+            TerminalPane(io: io, watching: watching, onExit: { exited = true },
+                         shareActions: { share in watching ? nil : sharing?.actions(share) }, onShare: { share = $0 })
                 .id(run)
                 .navigationTitle("Terminal")
                 .navigationBarTitleDisplayMode(.inline)
@@ -359,6 +379,22 @@ struct ShellSheet: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
+                            // Only the driver hands it over or takes it back, as the host holds it to.
+                            if let sharing, let share, !watching, !exited {
+                                if share.threadID.isEmpty {
+                                    Button("Hand to This Thread's Agent", systemImage: "sparkles") { sharing.call(sharing.thread, false) }
+                                    Button("Hand to Another Thread's Agent…", systemImage: "sparkles") { picking = true }
+                                } else {
+                                    let actions = sharing.actions(share)
+                                    if share.holder == .person {
+                                        Button("Give Back", systemImage: "sparkles", action: actions.giveBack)
+                                    } else {
+                                        Button("Take Back", systemImage: "hand.raised", action: actions.hold)
+                                    }
+                                    Button("Stop Sharing", systemImage: "xmark", action: actions.stop)
+                                }
+                                Divider()
+                            }
                             Button("End Terminal", systemImage: "xmark.circle", role: .destructive) { ending = true }.disabled(watching)
                         } label: {
                             Label("More", systemImage: "ellipsis")
@@ -370,6 +406,21 @@ struct ShellSheet: View {
                 } message: {
                     Text("Its shell and anything still running in it are ended.")
                 }
+                .sheet(isPresented: $picking) {
+                    if let sharing { ShareThreadPicker(threads: sharing.threads) { sharing.call($0, false) } }
+                }
+        }
+    }
+
+    /// How a shell is handed to a thread's agent: the host's call, with the agent's thread (empty stops sharing) and
+    /// whether the person takes it back; the shell's own thread; and the threads it can go to.
+    struct Sharing {
+        let thread: String
+        let threads: [Inaba_V1_Thread]
+        let call: (_ agentThread: String, _ hold: Bool) -> Void
+
+        func actions(_ share: Inaba_V1_TerminalShare) -> TerminalShareActions {
+            TerminalShareActions(hold: { call("", true) }, giveBack: { call(share.threadID.isEmpty ? thread : share.threadID, false) }, stop: { call("", false) })
         }
     }
 }

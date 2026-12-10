@@ -33,6 +33,17 @@ service ShellService {
       body: "*"
     };
   }
+  // Hands a running shell to a thread's agent, its own thread's or another on this host,
+  // which then reads it, types into it and waits on it with its shell_* tools. Only the
+  // shell's thread's driver hands it over, and only to a thread they may drive. Handing it
+  // to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
+  // stops sharing.
+  rpc ShareShell(ShareShellRequest) returns (ShareShellResponse) {
+    option (google.api.http) = {
+      post: "/v1/threads/{thread_id}/shell/share"
+      body: "*"
+    };
+  }
 }
 
 message AttachShellRequest {
@@ -62,3 +73,14 @@ message CloseShellRequest {
   string shell_id = 2;
 }
 message CloseShellResponse {}
+message ShareShellRequest {
+  string thread_id = 1;
+  string shell_id = 2;
+  // The thread whose agent gets it; empty stops sharing.
+  string agent_thread_id = 3;
+  // Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+  bool hold = 4;
+}
+message ShareShellResponse {
+  TerminalShare share = 1;
+}

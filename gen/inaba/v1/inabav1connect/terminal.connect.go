@@ -47,6 +47,9 @@ const (
 	// HostTerminalServiceCloseHostTerminalProcedure is the procedure name of the HostTerminalService's
 	// CloseHostTerminal RPC.
 	HostTerminalServiceCloseHostTerminalProcedure = "/inaba.v1.HostTerminalService/CloseHostTerminal"
+	// HostTerminalServiceShareHostTerminalProcedure is the procedure name of the HostTerminalService's
+	// ShareHostTerminal RPC.
+	HostTerminalServiceShareHostTerminalProcedure = "/inaba.v1.HostTerminalService/ShareHostTerminal"
 )
 
 var (
@@ -99,6 +102,13 @@ var (
 			Procedure:  HostTerminalServiceCloseHostTerminalProcedure,
 		}
 	})
+	hostTerminalServiceShareHostTerminalSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_terminal_proto.Services().ByName("HostTerminalService").Methods().ByName("ShareHostTerminal"),
+			Procedure:  HostTerminalServiceShareHostTerminalProcedure,
+		}
+	})
 )
 
 // HostTerminalServiceClient is a client for the inaba.v1.HostTerminalService service.
@@ -114,6 +124,12 @@ type HostTerminalServiceClient interface {
 	// Names a terminal; an empty name goes back to the title its shell sets.
 	RenameHostTerminal(context.Context, *v1.RenameHostTerminalRequest) (*v1.HostTerminal, error)
 	CloseHostTerminal(context.Context, *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error)
+	// Shares one's terminal with a thread's agent on this host, which then reads it, types
+	// into it and waits on it with its terminal_* tools; that thread's people may watch it.
+	// Only its owner shares it, and only with a thread they may drive. Sharing with the
+	// thread it is shared with gives it back to the agent; hold takes it back; an empty
+	// thread_id stops sharing. Only thread_id is held to the thread's seat.
+	ShareHostTerminal(context.Context, *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error)
 }
 
 // NewHostTerminalServiceClient constructs a client for the inaba.v1.HostTerminalService service.
@@ -156,6 +172,12 @@ type HostTerminalServiceHandler interface {
 	// Names a terminal; an empty name goes back to the title its shell sets.
 	RenameHostTerminal(context.Context, *v1.RenameHostTerminalRequest) (*v1.HostTerminal, error)
 	CloseHostTerminal(context.Context, *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error)
+	// Shares one's terminal with a thread's agent on this host, which then reads it, types
+	// into it and waits on it with its terminal_* tools; that thread's people may watch it.
+	// Only its owner shares it, and only with a thread they may drive. Sharing with the
+	// thread it is shared with gives it back to the agent; hold takes it back; an empty
+	// thread_id stops sharing. Only thread_id is held to the thread's seat.
+	ShareHostTerminal(context.Context, *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error)
 }
 
 // RegisterHostTerminalServiceHandler registers svc as the inaba.v1.HostTerminalService
@@ -170,6 +192,7 @@ func RegisterHostTerminalServiceHandler(server *connect.Server, svc HostTerminal
 		connect.Method{Spec: hostTerminalServiceResizeHostTerminalSpec(), Handler: adapter.resizeHostTerminal},
 		connect.Method{Spec: hostTerminalServiceRenameHostTerminalSpec(), Handler: adapter.renameHostTerminal},
 		connect.Method{Spec: hostTerminalServiceCloseHostTerminalSpec(), Handler: adapter.closeHostTerminal},
+		connect.Method{Spec: hostTerminalServiceShareHostTerminalSpec(), Handler: adapter.shareHostTerminal},
 	)
 }
 
@@ -218,6 +241,10 @@ func (UnimplementedHostTerminalServiceHandler) RenameHostTerminal(context.Contex
 
 func (UnimplementedHostTerminalServiceHandler) CloseHostTerminal(context.Context, *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.HostTerminalService.CloseHostTerminal is not implemented")
+}
+
+func (UnimplementedHostTerminalServiceHandler) ShareHostTerminal(context.Context, *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.HostTerminalService.ShareHostTerminal is not implemented")
 }
 
 type hostTerminalServiceClient struct {
@@ -275,6 +302,14 @@ func (c *hostTerminalServiceClient) RenameHostTerminal(ctx context.Context, req 
 func (c *hostTerminalServiceClient) CloseHostTerminal(ctx context.Context, req *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error) {
 	var res v1.CloseHostTerminalResponse
 	if err := c.client.CallUnary(ctx, hostTerminalServiceCloseHostTerminalSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *hostTerminalServiceClient) ShareHostTerminal(ctx context.Context, req *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error) {
+	var res v1.HostTerminal
+	if err := c.client.CallUnary(ctx, hostTerminalServiceShareHostTerminalSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -356,6 +391,18 @@ func (h hostTerminalServiceHandler) closeHostTerminal(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.CloseHostTerminal(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h hostTerminalServiceHandler) shareHostTerminal(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ShareHostTerminalRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ShareHostTerminal(ctx, &req)
 	if err != nil {
 		return err
 	}

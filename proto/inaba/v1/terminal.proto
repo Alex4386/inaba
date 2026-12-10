@@ -47,6 +47,17 @@ service HostTerminalService {
   rpc CloseHostTerminal(CloseHostTerminalRequest) returns (CloseHostTerminalResponse) {
     option (google.api.http) = {delete: "/v1/terminals/{id}"};
   }
+  // Shares one's terminal with a thread's agent on this host, which then reads it, types
+  // into it and waits on it with its terminal_* tools; that thread's people may watch it.
+  // Only its owner shares it, and only with a thread they may drive. Sharing with the
+  // thread it is shared with gives it back to the agent; hold takes it back; an empty
+  // thread_id stops sharing. Only thread_id is held to the thread's seat.
+  rpc ShareHostTerminal(ShareHostTerminalRequest) returns (HostTerminal) {
+    option (google.api.http) = {
+      post: "/v1/terminals/{id}/share"
+      body: "*"
+    };
+  }
 }
 
 message HostTerminal {
@@ -61,9 +72,18 @@ message HostTerminal {
   string title = 5;
   // Set by a person; shown instead of the title while it is set.
   string name = 6;
+  // Set while it is shared with a thread's agent.
+  TerminalShare share = 7;
+  // Its size now, so a watcher opens a window the shape its owner sees.
+  uint32 cols = 8;
+  uint32 rows = 9;
 }
 
-message ListHostTerminalsRequest {}
+message ListHostTerminalsRequest {
+  // Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
+  // instead of one's own.
+  string thread_id = 1;
+}
 message ListHostTerminalsResponse {
   // Oldest first.
   repeated HostTerminal terminals = 1;
@@ -99,3 +119,11 @@ message CloseHostTerminalRequest {
   string id = 1;
 }
 message CloseHostTerminalResponse {}
+message ShareHostTerminalRequest {
+  string id = 1;
+  // The thread whose agent gets it; empty stops sharing.
+  string thread_id = 2;
+  // Takes it back from the agent, keeping it shared: the agent waits until it is given back.
+  // Sent with no thread_id, which the seat check would hold to that thread's driver.
+  bool hold = 3;
+}

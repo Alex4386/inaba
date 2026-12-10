@@ -3,6 +3,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HostLink } from "./api";
+import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { Spinner } from "@/components/ui/spinner";
 import { inputLine } from "@/modules/browser/input-line";
 import { useI18n } from "@/lib/i18n";
@@ -35,7 +36,7 @@ const joined = (a: Uint8Array, b: Uint8Array) => {
 
 /** How a terminal reaches its process on the host; keep it stable across renders, as a new one attaches again. */
 export type TerminalIO = {
-  attach: (size: { cols: number; rows: number }, signal: AbortSignal) => AsyncIterable<{ data: Uint8Array; cols: number; rows: number }>;
+  attach: (size: { cols: number; rows: number }, signal: AbortSignal) => AsyncIterable<{ data: Uint8Array; cols: number; rows: number; share?: TerminalShare }>;
   write: (data: Uint8Array) => Promise<unknown>;
   resize: (size: { cols: number; rows: number }) => Promise<unknown>;
 };
@@ -44,9 +45,10 @@ export type TerminalIO = {
  * A thread's terminal, or with shell set, the shell of that id beside its conversation; or with io set, any
  * other terminal on the host. The thread's driver sizes it to their screen and types into it; anyone else
  * watches it at the driver's size. While pending, the seat may yet be this tab's: keys typed meanwhile wait, and
- * go once it drives, or are dropped if it only watches.
+ * go once it drives, or are dropped if it only watches. A terminal that can be shared with an agent says whether it
+ * is, and who has it, to onShare: first as it attaches, and on each change.
  */
-export function TerminalView({ link, threadId = "", shell, io, driving = true, pending = false, onExit, onTitle }: { link: HostLink; threadId?: string; shell?: string; io?: TerminalIO; driving?: boolean; pending?: boolean; onExit: () => void; onTitle?: (title: string) => void }) {
+export function TerminalView({ link, threadId = "", shell, io, driving = true, pending = false, onExit, onTitle, onShare }: { link: HostLink; threadId?: string; shell?: string; io?: TerminalIO; driving?: boolean; pending?: boolean; onExit: () => void; onTitle?: (title: string) => void; onShare?: (share: TerminalShare) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const { t } = useI18n();
   // The latest callback and wording, read when the process exits rather than when the terminal was made.
@@ -54,6 +56,8 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
   exit.current = onExit;
   const title = useRef(onTitle);
   title.current = onTitle;
+  const shared = useRef(onShare);
+  shared.current = onShare;
   const exitedText = useRef("");
   exitedText.current = t("thread.exited");
   const notSentText = useRef("");
@@ -182,6 +186,7 @@ export function TerminalView({ link, threadId = "", shell, io, driving = true, p
           // A watcher asks for no size, leaving the driver's.
           const size = drivingRef.current ? { cols: term.cols, rows: term.rows } : { cols: 0, rows: 0 };
           for await (const chunk of to.attach(size, abort.signal)) {
+            if (chunk.share) shared.current?.(chunk.share);
             if (!drivingRef.current && chunk.cols > 0 && chunk.rows > 0) term.resize(chunk.cols, chunk.rows);
             term.write(chunk.data);
             setAttached(true);
