@@ -602,6 +602,9 @@
     <string name="shows_less">表示を減らします</string>
     <string name="shows_all">すべて表示します</string>
     <string name="recent">最近</string>
+    <string name="recent_working">作業中</string>
+    <string name="recent_earlier">以前</string>
+    <string name="show_more">さらに表示</string>
     <string name="empty_folder">空のフォルダ</string>
     <string name="cant_open_the_folder">フォルダを開けません</string>
     <string name="new_file_ellipsis">新規ファイル…</string>

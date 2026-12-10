@@ -54,6 +54,26 @@ class WorkspaceTest {
     }
 
     @Test
+    fun recentIsAsksThenWorkingThenTheLatestOfTheRest() {
+        // The same case as InabaKit's testRecentPutsAsksThenWorkingThenTheLatestOfTheRest.
+        val (a, b) = listOf("a", "b").map { Server.Host.newBuilder().setId(it).build() }
+        val asks = thread("asks", "", 1).toBuilder().setStatus(Host.ThreadStatus.THREAD_STATUS_WAITING).build()
+        val working = thread("working", "", 2).toBuilder().setStatus(Host.ThreadStatus.THREAD_STATUS_RUNNING).build()
+        val waits = thread("waits", "", 3).toBuilder().addWaitingFor("Watch the build").build()
+        val all = listOf(
+            HostThread(a, asks), HostThread(b, working), HostThread(a, waits), HostThread(a, thread("archived", "", 9, "archived")),
+            HostThread(a, thread("old", "", 4)), HostThread(b, thread("same", "", 5)), HostThread(a, thread("same", "", 5)),
+        )
+        val r = RecentThreads.of(all, 1)
+        assertEquals(listOf("a/asks"), r.asks.map { it.id })
+        assertEquals(listOf("a/waits", "b/working"), r.working.map { it.id })
+        // The same moment on two hosts: by host, as the watch has always ordered them.
+        assertEquals(listOf("a/same"), r.earlier.map { it.id })
+        assertEquals(2, r.more)
+        assertEquals(listOf("a/same", "b/same", "a/old"), RecentThreads.of(all, 10).earlier.map { it.id })
+    }
+
+    @Test
     fun aMachineIsNamedAsAPersonWould() {
         assertEquals("macOS · Apple silicon", platformName("darwin", "arm64"))
         assertEquals("Linux · x86-64", platformName("linux", "amd64"))

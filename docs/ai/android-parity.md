@@ -37,6 +37,7 @@ Missed by the first reader:
   - A row swiped most of the way across does the action at its edge (`SwipeActions`): every swiped row of the app, as every one on iOS.
   - A keyboard's shortcuts on a host's list are Ctrl-Shift-N (New Thread), Ctrl-K (Search) and Ctrl-R (Refresh), and Ctrl-Return in New Thread. The iPhone's Host menu (Add Project, All Projects, New Terminal, Host Settings) has no keys: it is the menu bar's, which Android has none of; they are in the More menu.
   - Ctrl-R on the list of hosts and Ctrl-, for Settings, which the iPhone has for the whole window, are not built.
+  - Recent (`ui/RecentScreen.kt`) is a tab of the first screen's bottom bar (a ShortNavigationBar, as the Phone app has Recents), where the iPhone has a row at the top of the hosts; a row opens its thread as a notification does, over the first screen, as Android has no split view yet. Its rows show no one else on the thread: it sends no heartbeat for every host.
   - Names are ordered by `compareNames` and searched by `says`: Kotlin for Swift's localizedStandardCompare and localizedStandardContains, on `java.text` so they are tested off a device.
   - New Thread with no project to start in is dimmed, not gone; a FloatingActionButton has no disabled look of its own.
   - With every project put away the list says No Threads with a button to All Projects, where the iPhone's is empty.

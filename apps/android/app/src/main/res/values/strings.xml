@@ -613,6 +613,9 @@
     <string name="shows_less">Shows less</string>
     <string name="shows_all">Shows all of it</string>
     <string name="recent">Recent</string>
+    <string name="recent_working">Working</string>
+    <string name="recent_earlier">Earlier</string>
+    <string name="show_more">Show More</string>
     <string name="empty_folder">Empty Folder</string>
     <string name="cant_open_the_folder">Can’t Open the Folder</string>
     <string name="new_file_ellipsis">New File…</string>

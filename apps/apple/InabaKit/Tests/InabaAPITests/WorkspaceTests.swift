@@ -64,6 +64,29 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(pinnedFirst(list).map(\.id), ["pin", "a", "b", "old"])
     }
 
+    func testRecentPutsAsksThenWorkingThenTheLatestOfTheRest() {
+        var a = Inaba_V1_Host(), b = Inaba_V1_Host()
+        (a.id, b.id) = ("a", "b")
+        var asks = thread("asks", at: 1)
+        asks.status = .waiting
+        var working = thread("working", at: 2)
+        working.status = .running
+        var waiting = thread("waits", at: 3)
+        waiting.waitingFor = ["Watch the build"]
+        var archived = thread("archived", at: 9)
+        archived.labels["archived"] = "true"
+        let all = [HostThread(host: a, thread: asks), HostThread(host: b, thread: working), HostThread(host: a, thread: waiting),
+                   HostThread(host: a, thread: archived), HostThread(host: a, thread: thread("old", at: 4)),
+                   HostThread(host: b, thread: thread("same", at: 5)), HostThread(host: a, thread: thread("same", at: 5))]
+        let r = RecentThreads(all, limit: 1)
+        XCTAssertEqual(r.asks.map(\.id), ["a/asks"])
+        XCTAssertEqual(r.working.map(\.id), ["a/waits", "b/working"])
+        // The same moment on two hosts: by host, as the watch has always ordered them.
+        XCTAssertEqual(r.earlier.map(\.id), ["a/same"])
+        XCTAssertEqual(r.more, 2)
+        XCTAssertEqual(RecentThreads(all, limit: 10).earlier.map(\.id), ["a/same", "b/same", "a/old"])
+    }
+
     func testProjectsSortPinnedFirst() {
         let ps = [project("x", "Zeta", added: 10), project("y", "alpha", added: 20), project("z", "Mid", added: 1, pinned: true)]
         let ts = [thread("t", project: "x", at: 100)]

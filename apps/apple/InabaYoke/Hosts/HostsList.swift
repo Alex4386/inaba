@@ -2,8 +2,8 @@ import InabaAPI
 import InabaUI
 import SwiftUI
 
-/// The server's hosts, those online first, read again every few seconds while the window is up. The
-/// last host used opens again, and a lone host opens by itself.
+/// The server's hosts, those online first, read again every few seconds while the window is up, under Recent, every
+/// host's threads in one list. The last host used opens again, and a lone host opens by itself.
 struct HostsList: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -12,7 +12,11 @@ struct HostsList: View {
     @Binding var selected: Inaba_V1_Host?
     /// The server has no host for this account, as the last read said.
     @Binding var empty: Bool
+    /// Recent is picked, in place of a host.
+    @Binding var recent: Bool
     let reload: Int
+    /// Which of the two was picked last on this device, for the next launch.
+    @AppStorage("recentThreads") private var recentMode = false
     @State private var hosts: [Inaba_V1_Host]?
     @State private var error = ""
     /// Hosts the last read said were online: one counts as offline only once two reads say so.
@@ -21,21 +25,37 @@ struct HostsList: View {
     @State private var settingsFor: Inaba_V1_Host?
 
     var body: some View {
-        List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { pick($0 ?? "") })) {
-            ForEach(hosts ?? [], id: \.id) { h in
-                NavigationLink(value: h.id) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: h.name)
-                            subtitle(h).font(.caption).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        HostIcon(host: h)
-                    }
+        List(selection: Binding(get: { recent ? Self.recentTag : selectedID.isEmpty ? nil : selectedID }, set: { id in
+            if id == Self.recentTag {
+                (recent, recentMode) = (true, true)
+                return
+            }
+            recent = false
+            // None, as going back to this list on iPhone: what was picked last stays the one to open with.
+            if id != nil { recentMode = false }
+            pick(id ?? "")
+        })) {
+            if hosts?.isEmpty == false {
+                Section {
+                    NavigationLink(value: Self.recentTag) { Label("Recent", systemImage: "clock") }
                 }
-                .accessibilityValue(h.online ? Text("Online") : Text("Offline"))
-                .contextMenu { actions(h) }
-                .swipeActions(edge: .trailing) { actions(h) }
+            }
+            Section {
+                ForEach(hosts ?? [], id: \.id) { h in
+                    NavigationLink(value: h.id) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: h.name)
+                                subtitle(h).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            HostIcon(host: h)
+                        }
+                    }
+                    .accessibilityValue(h.online ? Text("Online") : Text("Offline"))
+                    .contextMenu { actions(h) }
+                    .swipeActions(edge: .trailing) { actions(h) }
+                }
             }
         }
         .overlay {
@@ -101,6 +121,9 @@ struct HostsList: View {
             }
         }
     }
+
+    /// Recent's row in the list's selection: no host has it as its id, which the server makes of hex digits.
+    private static let recentTag = " recent"
 
     @ViewBuilder private func actions(_ h: Inaba_V1_Host) -> some View {
         if h.may(.hostSettings) {

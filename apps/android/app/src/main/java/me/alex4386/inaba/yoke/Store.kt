@@ -60,6 +60,11 @@ class Store(context: Context) {
         get() = runCatching { ProjectSort.valueOf(prefs.getString("projectSort", null)!!) }.getOrDefault(ProjectSort.RECENT)
         set(v) = prefs.edit().putString("projectSort", v.name).apply()
 
+    /** Whether the first screen is Recent, every host's threads in one list, rather than the hosts, as iOS keeps it (recentThreads). */
+    var recentThreads: Boolean
+        get() = prefs.getBoolean("recentThreads", false)
+        set(v) = prefs.edit().putBoolean("recentThreads", v).apply()
+
     /** The models starred in an agent's list of them: one's own, so they stay on this device, as iOS keeps them (favoriteModels). */
     var favoriteModels: Set<String>
         get() = prefs.getStringSet("favoriteModels", null).orEmpty()

@@ -40,6 +40,13 @@ The server is the boss. A yoke keeps nothing on it that the web UI wouldn't.
 - **Layout**: hosts, then a host's threads, then a thread. Three columns when the screen is wide
   (iPad, Mac, tablets, foldables), a stack when it isn't. Each platform dresses it its own way
   (Apple's HIG, Material 3).
+- **Recent**: every online host's threads in one list, as the watch's first page, in place of a host's
+  threads. The grouping and order are `RecentThreads` in InabaKit's `Workspace.swift`, used by the watch
+  and the iPhone, and its Kotlin twin in Android's `thread/ThreadMeta.kt`, tested in both
+  (`WorkspaceTests`, `WorkspaceTest`). On iOS it is a row at the top of the hosts, as Mail's All Inboxes
+  (`Threads/RecentList.swift`); its rows use each host's `HostWorkspace`, which `RootView` now makes once
+  a window and shares with the open thread. On Android it is the first screen's bottom bar
+  (`ui/RecentScreen.kt`). Which one was last picked is kept on the device (`recentThreads`).
 - **Notifications**: when the server forwards them (`push.relay.enable`), through the push relay the
   build names (`YokePushRelay` in Info.plist, `internal/pushrelay`). The relay sees a sealed handle
   and a sealed notification only; the notification extension opens it on the device.

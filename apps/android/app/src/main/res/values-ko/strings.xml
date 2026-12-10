@@ -602,6 +602,9 @@
     <string name="shows_less">간략히 표시합니다</string>
     <string name="shows_all">전체를 표시합니다</string>
     <string name="recent">최근</string>
+    <string name="recent_working">작업 중</string>
+    <string name="recent_earlier">이전</string>
+    <string name="show_more">더 보기</string>
     <string name="empty_folder">빈 폴더</string>
     <string name="cant_open_the_folder">폴더를 열 수 없음</string>
     <string name="new_file_ellipsis">새 파일…</string>

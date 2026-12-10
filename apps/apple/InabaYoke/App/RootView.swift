@@ -2,8 +2,10 @@ import InabaAPI
 import SwiftUI
 
 /// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
-/// view collapses by itself. What is picked is kept per window, by id, and comes back with it, except on iPhone, where
-/// it would open the app on the thread rather than the list. While a thread is on screen it is marked read.
+/// view collapses by itself. Recent, at the top of the hosts, puts every host's threads in the middle column instead,
+/// as Mail's All Inboxes does; the window opens on it again when it was the last picked on this device. What is
+/// picked is kept per window, by id, and comes back with it, except on iPhone, where it would open the app on the
+/// thread rather than the list. While a thread is on screen it is marked read.
 struct RootView: View {
     @Environment(Session.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -17,6 +19,13 @@ struct RootView: View {
     @State private var host: Inaba_V1_Host?
     @State private var noHosts = false
     @State private var workspace: HostWorkspace?
+    /// Each host's workspace, made once for the window: Recent's rows and the open thread share their host's, so a
+    /// thread read or pinned in one shows so in the other.
+    @State private var workspaces: [String: HostWorkspace] = [:]
+    /// Recent is in the middle column, in place of a host's threads.
+    @State private var recent = false
+    /// Recent was the last picked on this device.
+    @AppStorage("recentThreads") private var recentMode = false
     @State private var openProject: String?
     @State private var openProjectThreads: String?
     /// A thread a link opens on another host, picked once that host's change has cleared the one it had.
@@ -46,7 +55,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $front) {
-            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, reload: reload)
+            HostsList(selectedID: $hostID, selected: $host, empty: $noHosts, recent: $recent, reload: reload)
                 #if !targetEnvironment(macCatalyst)
                 // The Mac has Settings… (⌘,) in its app menu; iPhone and iPad have no menu bar always there to hold it.
                 .toolbar {
@@ -55,8 +64,10 @@ struct RootView: View {
                 #endif
         } content: {
             Group {
+                if recent {
+                    RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
                 // Only once the host and its workspace agree: a host picked by a link is the workspace's before the list has read it.
-                if let host, let workspace, host.id == workspace.hostID {
+                } else if let host, let workspace, host.id == workspace.hostID {
                     ThreadsList(host: host, workspace: workspace, selectedID: $threadID, reload: reload, openProject: $openProject,
                                 openProjectThreads: $openProjectThreads)
                         .id(workspace.hostID)
@@ -101,7 +112,7 @@ struct RootView: View {
                     ProgressView()
                 } else if pick == .gone {
                     ContentUnavailableView("Thread Not Found", systemImage: "bubble.left.and.text.bubble.right")
-                } else if let host, let workspace, host.id == workspace.hostID {
+                } else if !recent, let host, let workspace, host.id == workspace.hostID {
                     HostHome(host: host, workspace: workspace, threadID: $threadID)
                 } else {
                     ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
@@ -117,7 +128,10 @@ struct RootView: View {
         .onChange(of: session.user?.id, initial: true) { _, id in
             guard let id, let server = session.inaba?.server.absoluteString else { return }
             let key = "\(server) \(id)"
-            if !userKey.isEmpty, userKey != key { (hostID, threadID) = ("", "") }
+            if !userKey.isEmpty, userKey != key {
+                (hostID, threadID) = ("", "")
+                workspaces = [:]
+            }
             userKey = key
         }
         .onChange(of: hostID, initial: true) { old, new in
@@ -126,7 +140,7 @@ struct RootView: View {
             if let pendingThread { threadID = pendingThread } else if old != new, !old.isEmpty { threadID = "" }
             pendingThread = nil
             readFor = ""
-            workspace = new.isEmpty ? nil : session.inaba.map { HostWorkspace(inaba: $0, hostID: new) }
+            workspace = new.isEmpty ? nil : kept(new)
         }
         // A notification tapped for this window: its host, then its thread, as if picked.
         // Initial too: a notification that launched the app is in before this view is.
@@ -135,7 +149,11 @@ struct RootView: View {
             // set back in the same moment is no change, and its thread would not be picked.
             if !launched {
                 launched = true
-                if UIDevice.current.userInterfaceIdiom == .phone, link == nil { (hostID, threadID) = ("", "") }
+                recent = recentMode
+                if UIDevice.current.userInterfaceIdiom == .phone, link == nil {
+                    (hostID, threadID) = ("", "")
+                    if recent { front = .content }
+                }
             }
             guard let link else { return }
             scene.opened = nil
@@ -210,7 +228,18 @@ struct RootView: View {
         var id: String { value }
     }
 
+    /// The host's workspace for this window, made the first time it is asked for.
+    private func kept(_ id: String) -> HostWorkspace? {
+        if let w = workspaces[id] { return w }
+        guard let inaba = session.inaba else { return nil }
+        let w = HostWorkspace(inaba: inaba, hostID: id)
+        workspaces[id] = w
+        return w
+    }
+
     private func open(host: String, thread: String?, project: String? = nil, projectThreads: Bool = false) {
+        // A thread opens beside Recent; a host or a project is shown in its own list.
+        if thread == nil || project != nil { recent = false }
         if host == hostID {
             if let thread { threadID = thread }
         } else {

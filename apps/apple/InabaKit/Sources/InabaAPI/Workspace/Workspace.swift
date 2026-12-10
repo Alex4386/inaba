@@ -55,6 +55,43 @@ public func pinnedFirst(_ threads: [Inaba_V1_Thread]) -> [Inaba_V1_Thread] {
     threads.filter(\.isPinned) + threads.filter { !$0.isPinned }
 }
 
+/// A thread of one of the account's hosts, in a list of every host's: the watch's and Inaba Yoke's Recent.
+public struct HostThread: Identifiable, Hashable {
+    public let host: Inaba_V1_Host
+    public var thread: Inaba_V1_Thread
+    public var id: String { host.id + "/" + thread.id }
+
+    public init(host: Inaba_V1_Host, thread: Inaba_V1_Thread) {
+        (self.host, self.thread) = (host, thread)
+    }
+}
+
+/// Every host's threads last active first, by host and thread where that was the same moment.
+public func newest(_ threads: [HostThread]) -> [HostThread] {
+    threads.sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
+}
+
+/// Every host's threads in one list, as Recent draws them on the watch, the iPhone and Android (RecentThreads in
+/// ThreadMeta.kt is this in Kotlin: a change to one is a change to the other): those asking for an answer, then those
+/// working, then the rest, each last active first. Archived ones are left out, and of the rest only the latest few:
+/// Recent is for what is going on now.
+public struct RecentThreads: Equatable {
+    public let asks: [HostThread]
+    public let working: [HostThread]
+    public let earlier: [HostThread]
+    /// How many of the rest are past the limit.
+    public let more: Int
+
+    public init(_ threads: [HostThread], limit: Int) {
+        let list = newest(threads).filter { !$0.thread.isArchived }
+        asks = list.filter { $0.thread.status == .waiting }
+        working = list.filter { $0.thread.status != .waiting && $0.thread.isWorking }
+        let rest = list.filter { $0.thread.status != .waiting && !$0.thread.isWorking }
+        earlier = Array(rest.prefix(max(limit, 0)))
+        more = rest.count - earlier.count
+    }
+}
+
 public enum ProjectSort: String, CaseIterable, Sendable {
     case recent, name, created
 }

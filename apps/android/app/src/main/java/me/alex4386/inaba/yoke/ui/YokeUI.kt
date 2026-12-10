@@ -196,11 +196,21 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         }
     }
     NavHost(nav, startDestination = "hosts") {
+        // The hosts, or Recent, every host's threads in one list: whichever was picked last on this device.
         composable("hosts") {
-            HostsScreen(
-                signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") },
-                onAdd = { nav.navigate("addhost") }, onHostSettings = { nav.navigate("hostsettings/${it.id}") },
-            )
+            var recent by remember { mutableStateOf(app.store.recentThreads) }
+            val bar = @Composable { HomeBar(recent) { recent = it; app.store.recentThreads = it } }
+            if (recent) {
+                RecentScreen(
+                    app, signedIn, clientId, bar, onThread = { host, thread -> nav.navigate("thread/${Uri.encode(host)}/${Uri.encode(thread)}") },
+                    onSettings = { nav.navigate("settings") }, onAdd = { nav.navigate("addhost") },
+                )
+            } else {
+                HostsScreen(
+                    signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") },
+                    onAdd = { nav.navigate("addhost") }, onHostSettings = { nav.navigate("hostsettings/${it.id}") }, bar = bar,
+                )
+            }
         }
         composable("addhost") {
             AddHostScreen(signedIn.server, onBack = { nav.popBackStack() }, onManual = { nav.navigate("addhost/manual") }, onInvite = { nav.navigate("addhost/invite") })
@@ -454,6 +464,7 @@ internal fun Screen(
     // Settings' grouped rows are the surface's color, so they sit on a container of their own.
     background: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
     fab: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -461,6 +472,7 @@ internal fun Screen(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         containerColor = background,
         floatingActionButton = fab,
+        bottomBar = bottomBar,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },

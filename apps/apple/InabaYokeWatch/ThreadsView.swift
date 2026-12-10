@@ -1,13 +1,6 @@
 import InabaAPI
 import SwiftUI
 
-/// A thread of one of the account's hosts, as the watch lists it.
-struct WatchThread: Identifiable, Hashable {
-    let host: Inaba_V1_Host
-    var thread: Inaba_V1_Thread
-    var id: String { host.id + "/" + thread.id }
-}
-
 /// An online host and its projects, as the watch lists them.
 struct WatchHost: Hashable {
     let host: Inaba_V1_Host
@@ -26,7 +19,7 @@ private struct ProjectRoute: Hashable {
 struct ThreadsView: View {
     @Environment(WatchSession.self) private var session
     let inaba: Inaba
-    @State private var threads: [WatchThread]?
+    @State private var threads: [HostThread]?
     @State private var hosts: [WatchHost] = []
     @State private var error = ""
     @State private var path = NavigationPath()
@@ -43,13 +36,10 @@ struct ThreadsView: View {
         NavigationStack(path: $path) {
             TabView {
                 List {
-                    let all = threads ?? []
-                    let asks = all.filter { $0.thread.status == .waiting }
-                    let working = all.filter { $0.thread.status != .waiting && $0.thread.isWorking }
-                    let rest = all.filter { $0.thread.status != .waiting && !$0.thread.isWorking }.prefix(Self.recent)
-                    section("Needs you", asks)
-                    section("Working", working)
-                    section(asks.isEmpty && working.isEmpty ? nil : "Earlier", Array(rest))
+                    let recent = RecentThreads(threads ?? [], limit: Self.recent)
+                    section("Needs you", recent.asks)
+                    section("Working", recent.working)
+                    section(recent.asks.isEmpty && recent.working.isEmpty ? nil : "Earlier", recent.earlier)
                 }
                 .overlay { loading(empty: threads?.isEmpty == true) }
                 .navigationTitle("Recent")
@@ -78,7 +68,7 @@ struct ThreadsView: View {
                 }
             }
             .tabViewStyle(.verticalPage)
-            .navigationDestination(for: WatchThread.self) { t in
+            .navigationDestination(for: HostThread.self) { t in
                 ThreadScreen(inaba: inaba, item: t)
             }
             .navigationDestination(for: WatchHost.self) { h in
@@ -124,7 +114,7 @@ struct ThreadsView: View {
         }
     }
 
-    private func threads(of host: String) -> [WatchThread] {
+    private func threads(of host: String) -> [HostThread] {
         (threads ?? []).filter { $0.host.id == host }
     }
 
@@ -172,7 +162,7 @@ struct ThreadsView: View {
         .navigationTitle(Text(verbatim: name))
     }
 
-    @ViewBuilder private func section(_ title: LocalizedStringKey?, _ items: [WatchThread]) -> some View {
+    @ViewBuilder private func section(_ title: LocalizedStringKey?, _ items: [HostThread]) -> some View {
         if !items.isEmpty {
             Section {
                 ForEach(items) { t in
@@ -187,17 +177,17 @@ struct ThreadsView: View {
     private func load() async {
         do {
             let online = try await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.filter(\.online)
-            let found = await withTaskGroup(of: (WatchHost, Result<[WatchThread], Error>).self) { group in
+            let found = await withTaskGroup(of: (WatchHost, Result<[HostThread], Error>).self) { group in
                 for host in online {
                     group.addTask {
                         let api = inaba.host(host.id)
                         async let threads = api.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result
                         async let projects = try? api.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).value().projects
-                        let list = await threads.map { $0.threads.filter { !$0.isArchived }.map { WatchThread(host: host, thread: $0) } }.mapError { $0 as Error }
+                        let list = await threads.map { $0.threads.filter { !$0.isArchived }.map { HostThread(host: host, thread: $0) } }.mapError { $0 as Error }
                         return (WatchHost(host: host, projects: (await projects ?? []).filter { !$0.archived }), list)
                     }
                 }
-                return await group.reduce(into: [(WatchHost, Result<[WatchThread], Error>)]()) { $0.append($1) }
+                return await group.reduce(into: [(WatchHost, Result<[HostThread], Error>)]()) { $0.append($1) }
             }
             // A host whose threads could not be read keeps those it had: none would say it has no threads, as right
             // after a notification opened the app, with the watch's network still waking. With none read at all, it failed.
@@ -208,8 +198,7 @@ struct ThreadsView: View {
             }
             // In the order the server lists them, as the iPhone's host picker.
             hosts = online.compactMap { h in found.first { $0.0.host.id == h.id }?.0 }
-            threads = found.flatMap { h, read in (try? read.get()) ?? before?.filter { $0.host.id == h.host.id } ?? [] }
-                .sorted { ($0.thread.lastActive, $1.id) > ($1.thread.lastActive, $0.id) }
+            threads = newest(found.flatMap { h, read in (try? read.get()) ?? before?.filter { $0.host.id == h.host.id } ?? [] })
             error = ""
         } catch {
             self.error = error.localizedDescription
@@ -227,7 +216,7 @@ struct ThreadsView: View {
             }
             if let h = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value().hosts.first(where: { $0.id == host }),
                let t = try? await inaba.host(host).threads.getThread(request: .with { $0.threadID = thread }).value() {
-                path = NavigationPath([WatchThread(host: h, thread: t)])
+                path = NavigationPath([HostThread(host: h, thread: t)])
                 return
             }
             try? await Task.sleep(for: .seconds(1))
@@ -238,7 +227,7 @@ struct ThreadsView: View {
 /// A host, and how many of its threads ask for an answer or are working.
 private struct HostRow: View {
     let host: Inaba_V1_Host
-    let threads: [WatchThread]
+    let threads: [HostThread]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -251,7 +240,7 @@ private struct HostRow: View {
 /// A project, and how many of its threads ask for an answer or are working.
 private struct ProjectRow: View {
     let name: String
-    let threads: [WatchThread]
+    let threads: [HostThread]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -263,7 +252,7 @@ private struct ProjectRow: View {
 
 /// How many threads ask for an answer, and how many are working, or how many there are when none do either.
 private struct Activity: View {
-    let threads: [WatchThread]
+    let threads: [HostThread]
 
     var body: some View {
         let asks = threads.filter { $0.thread.status == .waiting }.count
@@ -280,7 +269,7 @@ private struct Activity: View {
 
 /// A thread's title, its host unless the list is the host's, and what it is doing.
 struct ThreadRow: View {
-    let item: WatchThread
+    let item: HostThread
     var showsHost = true
 
     var body: some View {

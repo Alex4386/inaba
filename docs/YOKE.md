@@ -23,6 +23,10 @@ It all happens on your server's own sign-in page, in the sheet iOS shows for sig
 
 Inaba Yoke never keeps your password. It makes an API token for the device instead, named like `Inaba Yoke on iPhone, Dec 1, 2026`, and keeps it in the Keychain. You'll find it under Signed-in apps in your profile in the web UI, and signing it out there signs that device out. Signing out in Inaba Yoke revokes it too. Changing your password signs your apps out as well unless you clear **Sign out signed-in apps too**; a password an administrator sets for you always does.
 
+## Recent
+
+Besides going host, then project, then thread, you can see every host's threads in one list: **Recent**, at the top of the hosts on iPhone and iPad (as All Inboxes is in Mail), and in the bar at the bottom on Android. Threads that need you come first, then those working, then the rest, newest first. Each says its project and, if you have more than one host, its host. Hosts that are offline, or whose threads can't be read just now (with why), are listed under them. The app opens on whichever of the two you used last.
+
 ## Privacy
 
 Inaba Yoke collects nothing: no analytics, no ads, no tracking, no account with us. The [privacy policy](./YOKE-PRIVACY.md) says it properly.

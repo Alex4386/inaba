@@ -7,7 +7,7 @@ import WatchKit
 struct ThreadScreen: View {
     @Environment(\.dismiss) private var dismiss
     let inaba: Inaba
-    let item: WatchThread
+    let item: HostThread
     @State private var thread: Inaba_V1_Thread
     @State private var log = ThreadLog()
     @State private var seat: Seat?
@@ -36,7 +36,7 @@ struct ThreadScreen: View {
     /// How many events the log begins with: the last turns, back to where the turn they are in began.
     private static let tail: UInt32 = 60
 
-    init(inaba: Inaba, item: WatchThread) {
+    init(inaba: Inaba, item: HostThread) {
         (self.inaba, self.item) = (inaba, item)
         _thread = State(initialValue: item.thread)
     }

@@ -156,7 +156,10 @@ internal const val HOSTS_EVERY = 5_000L
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onHostSettings: (Server.Host) -> Unit) {
+internal fun HostsScreen(
+    inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit, onHostSettings: (Server.Host) -> Unit,
+    bar: @Composable () -> Unit = {},
+) {
     var hosts by remember { mutableStateOf<List<Server.Host>?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     // Hosts the last read said were online: one counts as offline only once two reads say so.
@@ -190,6 +193,7 @@ internal fun HostsScreen(inaba: Inaba, onHost: (Server.Host) -> Unit, onSettings
             IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, stringResource(R.string.add_host)) }
             IconButton(onClick = onSettings) { Icon(Icons.Outlined.AccountCircle, stringResource(R.string.settings)) }
         },
+        bottomBar = bar,
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = refreshing,

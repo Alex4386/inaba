@@ -181,6 +181,29 @@ data class Workspace(val projects: List<Pair<Host.Project, List<Host.Thread>>>, 
     }
 }
 
+/** A thread of one of the account's hosts, in a list of every host's (HostThread in InabaKit's Workspace.swift). */
+data class HostThread(val host: Server.Host, val thread: Host.Thread) {
+    val id: String get() = host.id + "/" + thread.id
+}
+
+/**
+ * Every host's threads in one list, as Recent draws them on the watch, the iPhone and here: those asking for an answer,
+ * then those working, then the rest, each last active first, by host and thread where that was the same moment. Archived
+ * ones are left out, and of the rest only the latest few, with how many more there are. InabaKit's RecentThreads in
+ * Workspace.swift in Kotlin: a change to one is a change to the other.
+ */
+data class RecentThreads(val asks: List<HostThread>, val working: List<HostThread>, val earlier: List<HostThread>, val more: Int) {
+    companion object {
+        fun of(threads: List<HostThread>, limit: Int): RecentThreads {
+            val list = threads.sortedWith(compareByDescending<HostThread> { it.thread.lastActive }.thenBy { it.id }).filterNot { it.thread.isArchived }
+            val asking = { t: HostThread -> t.thread.status == Host.ThreadStatus.THREAD_STATUS_WAITING }
+            val rest = list.filter { !asking(it) && !it.thread.isWorking }
+            val earlier = rest.take(limit.coerceAtLeast(0))
+            return RecentThreads(list.filter(asking), list.filter { !asking(it) && it.thread.isWorking }, earlier, rest.size - earlier.size)
+        }
+    }
+}
+
 /** What a person calls the machine, not what Go does: "macOS · Apple silicon", not "darwin · arm64" (HostsList.swift's platform). */
 fun platformName(os: String, arch: String): String {
     val name = mapOf("darwin" to "macOS", "linux" to "Linux", "windows" to "Windows", "freebsd" to "FreeBSD")[os] ?: os
