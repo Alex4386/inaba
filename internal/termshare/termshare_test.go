@@ -205,7 +205,7 @@ func TestAttachSendsTheShare(t *testing.T) {
 	got := make(chan *inabav1.TerminalOutput, 64)
 	done := make(chan error, 1)
 	go func() {
-		done <- Attach(ctx, s.Term, s.Share, "t1", func(o *inabav1.TerminalOutput) error { got <- o; return nil })
+		done <- Attach(ctx, s.Term, s.Share, func(o *inabav1.TerminalOutput) error { got <- o; return nil })
 	}()
 	if first := <-got; first.Share.GetThreadId() != "t1" {
 		t.Fatalf("the first message is not the share: %v", first)
@@ -216,21 +216,19 @@ func TestAttachSendsTheShare(t *testing.T) {
 			break
 		}
 	}
-	// A watcher's stream ends with the share.
+	// The stream goes on past the share, saying it ended.
 	s.Share.Stop()
-	select {
-	case <-done:
-	case <-ctx.Done():
-		t.Fatal("a watcher's stream outlived the share")
+	for o := range got {
+		if o.Share != nil && o.Share.GetThreadId() == "" {
+			break
+		}
 	}
-	// Let in while it was shared, and it stopped before the stream began: refused.
-	if err := Attach(ctx, s.Term, s.Share, "t1", func(*inabav1.TerminalOutput) error { return nil }); err == nil {
-		t.Error("a watcher was streamed a terminal no longer shared")
-	}
+	cancel()
+	<-done
 }
 
-// A new thread's agent waits for what comes after it got the terminal, not after the last
-// agent typed.
+// An agent handed the terminal again waits for what comes after it got it back, not after it
+// last typed.
 func TestANewShareWaitsFromNow(t *testing.T) {
 	tt, s := shared(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -241,8 +239,8 @@ func TestANewShareWaitsFromNow(t *testing.T) {
 	if _, out, _ := tt.wait(ctx, nil, waitIn{QuietMs: 300}); !strings.Contains(out.Scrollback+out.Screen, "heard old") {
 		t.Fatalf("no answer: %+v", out)
 	}
-	s.Share.Set("t2", "Other", "alice")
-	tt.thread = "t2"
+	s.Share.Stop()
+	s.Share.Set("t1", "Thread", "alice")
 	if _, out, _ := tt.wait(ctx, nil, waitIn{For: "heard old", TimeoutS: 1}); out.Matched {
 		t.Error("a new share's wait matched what came before it")
 	}

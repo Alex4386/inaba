@@ -39,9 +39,9 @@ type HostTerminal struct {
 	Title string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
 	// Set by a person; shown instead of the title while it is set.
 	Name string `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
-	// Set while it is shared with a thread's agent.
+	// Never set: host terminals are not shared with agents.
 	Share *TerminalShare `protobuf:"bytes,7,opt,name=share,proto3" json:"share,omitempty"`
-	// Its size now, so a watcher opens a window the shape its owner sees.
+	// Never set: they were for watching a host terminal shared with a thread.
 	Cols          uint32 `protobuf:"varint,8,opt,name=cols,proto3" json:"cols,omitempty"`
 	Rows          uint32 `protobuf:"varint,9,opt,name=rows,proto3" json:"rows,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -143,8 +143,8 @@ func (x *HostTerminal) GetRows() uint32 {
 
 type ListHostTerminalsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
-	// instead of one's own.
+	// Once listed the host terminals shared with this thread; none is now, so when set the list
+	// is always empty.
 	ThreadId      string `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -673,11 +673,9 @@ func (*CloseHostTerminalResponse) Descriptor() ([]byte, []int) {
 type ShareHostTerminalRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The thread whose agent gets it; empty stops sharing.
-	ThreadId string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Takes it back from the agent, keeping it shared: the agent waits until it is given back.
-	// Sent with no thread_id, which the seat check would hold to that thread's driver.
-	Hold          bool `protobuf:"varint,3,opt,name=hold,proto3" json:"hold,omitempty"`
+	// Unused: ShareHostTerminal is no longer offered.
+	ThreadId      string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Hold          bool   `protobuf:"varint,3,opt,name=hold,proto3" json:"hold,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

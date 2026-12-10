@@ -124,11 +124,8 @@ type HostTerminalServiceClient interface {
 	// Names a terminal; an empty name goes back to the title its shell sets.
 	RenameHostTerminal(context.Context, *v1.RenameHostTerminalRequest) (*v1.HostTerminal, error)
 	CloseHostTerminal(context.Context, *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error)
-	// Shares one's terminal with a thread's agent on this host, which then reads it, types
-	// into it and waits on it with its terminal_* tools; that thread's people may watch it.
-	// Only its owner shares it, and only with a thread they may drive. Sharing with the
-	// thread it is shared with gives it back to the agent; hold takes it back; an empty
-	// thread_id stops sharing. Only thread_id is held to the thread's seat.
+	// No longer offered: a host terminal is never shared with an agent. Always fails with
+	// Unimplemented; kept so older clients get that answer.
 	ShareHostTerminal(context.Context, *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error)
 }
 
@@ -172,11 +169,8 @@ type HostTerminalServiceHandler interface {
 	// Names a terminal; an empty name goes back to the title its shell sets.
 	RenameHostTerminal(context.Context, *v1.RenameHostTerminalRequest) (*v1.HostTerminal, error)
 	CloseHostTerminal(context.Context, *v1.CloseHostTerminalRequest) (*v1.CloseHostTerminalResponse, error)
-	// Shares one's terminal with a thread's agent on this host, which then reads it, types
-	// into it and waits on it with its terminal_* tools; that thread's people may watch it.
-	// Only its owner shares it, and only with a thread they may drive. Sharing with the
-	// thread it is shared with gives it back to the agent; hold takes it back; an empty
-	// thread_id stops sharing. Only thread_id is held to the thread's seat.
+	// No longer offered: a host terminal is never shared with an agent. Always fails with
+	// Unimplemented; kept so older clients get that answer.
 	ShareHostTerminal(context.Context, *v1.ShareHostTerminalRequest) (*v1.HostTerminal, error)
 }
 

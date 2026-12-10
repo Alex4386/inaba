@@ -190,7 +190,7 @@ export type ShareShellRequest = Message<"inaba.v1.ShareShellRequest"> & {
   shellId: string;
 
   /**
-   * The thread whose agent gets it; empty stops sharing.
+   * thread_id, to hand it to that thread's agent; empty stops sharing.
    *
    * @generated from field: string agent_thread_id = 3;
    */
@@ -274,11 +274,11 @@ export const ShellService: GenService<{
     output: typeof CloseShellResponseSchema;
   },
   /**
-   * Hands a running shell to a thread's agent, its own thread's or another on this host,
-   * which then reads it, types into it and waits on it with its shell_* tools. Only the
-   * shell's thread's driver hands it over, and only to a thread they may drive. Handing it
-   * to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
-   * stops sharing.
+   * Hands a running shell to its own thread's agent, which then reads it, types into it
+   * and waits on it with its shell_* tools. Only the thread's driver hands it over, and
+   * never to another thread's agent: an agent_thread_id other than thread_id is
+   * InvalidArgument. Handing it over again gives it back; hold takes it back; an empty
+   * agent_thread_id stops sharing.
    *
    * @generated from rpc inaba.v1.ShellService.ShareShell
    */

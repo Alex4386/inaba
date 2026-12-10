@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import com.connectrpc.Code
 import com.connectrpc.ConnectException
 import com.connectrpc.getOrThrow
-import inaba.v1.Host
 import inaba.v1.Terminal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +19,7 @@ import me.alex4386.inaba.yoke.Problem
  * opened, renamed and closed from here. A host without the module answers unimplemented, which reads as off.
  * Inaba Yoke's HostTerminals.swift; kept by the host's workspace, whose scope its changes run in, so one outlives the screen that asked.
  */
-class HostTerminals(private val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope, private val threads: () -> List<Host.Thread>?) {
+class HostTerminals(private val inaba: Inaba, private val hostId: String, private val scope: CoroutineScope) {
     private val client get() = inaba.hostTerminals(hostId)
 
     var list by mutableStateOf<List<Terminal.HostTerminal>>(emptyList())
@@ -30,12 +29,6 @@ class HostTerminals(private val inaba: Inaba, private val hostId: String, privat
     var off by mutableStateOf(true)
         private set
     var problem by mutableStateOf<String?>(null)
-
-    /** The terminal whose thread to share it with is being picked. */
-    var sharing by mutableStateOf<Terminal.HostTerminal?>(null)
-
-    /** The host's threads a terminal can be shared with. */
-    val shareable get() = shareable(threads())
 
     fun io(id: String) = TerminalIO.host(inaba, hostId, id)
 
@@ -75,19 +68,6 @@ class HostTerminals(private val inaba: Inaba, private val hostId: String, privat
         sessions.close(t.id)
         client.closeHostTerminal(Terminal.CloseHostTerminalRequest.newBuilder().setId(t.id).build()).getOrThrow()
     }
-
-    /**
-     * Shares one's terminal with a thread's agent, or gives it back to the agent it is shared with; an empty thread stops
-     * sharing. The host holds it to threads one may drive.
-     */
-    fun share(id: String, thread: String): Job = change { client.shareHostTerminal(Terminal.ShareHostTerminalRequest.newBuilder().setId(id).setThreadId(thread).build()).getOrThrow() }
-
-    /** What its owner does to a terminal shared with thread. */
-    fun shareActions(id: String, thread: String) = ShareActions(
-        hold = { change { client.shareHostTerminal(Terminal.ShareHostTerminalRequest.newBuilder().setId(id).setHold(true).build()).getOrThrow() } },
-        giveBack = { share(id, thread) },
-        stop = { share(id, "") },
-    )
 
     private fun change(call: suspend () -> Unit): Job = scope.launch {
         try {

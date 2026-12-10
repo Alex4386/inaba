@@ -103,12 +103,11 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   on the host cannot load it, and the person pastes the address it ended at
   (`CompleteMcpServerSignIn`). A session takes up MCP servers when it opens;
   `Threads.ReloadTools` starts it again on its conversation after the running turn.
-  A host terminal (the terminal module) or a thread's shell (the shell module) handed to a thread's
-  agent gives that thread `terminal_*` or `shell_*` tools (list, read, type, wait) while it is
-  shared: `internal/termshare` holds who has it, renders the screen from `ptyterm`'s replay through
-  vt10x, and adds the share to the terminal's attach stream (`TerminalOutput.share`); a new share
-  reloads the agent's tools. People on the thread see host terminals shared with it through
-  `ListHostTerminals{thread_id}` and watch them read-only.
+  A thread's shell (the shell module) handed to its own thread's agent gives that thread `shell_*`
+  tools (list, read, type, wait) while it is shared: `internal/termshare` holds who has it, renders
+  the screen from `ptyterm`'s replay through vt10x, and adds the share to the shell's attach stream
+  (`TerminalOutput.share`); a new share reloads the agent's tools. Host terminals (the terminal
+  module) are never shared with agents (decisions.md).
 - **Agents reaching other threads**: the `inaba` tools reach past their thread's children and project through
   inaba-server's `AgentLinkService` (`internal/server/agentreach.go`), which the host calls over HTTPS with its own
   token (`module.Server.Client`, `hostrun.asHost`). The server checks the access list (`agent_reach`, edited through

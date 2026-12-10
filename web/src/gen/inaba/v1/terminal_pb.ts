@@ -64,14 +64,14 @@ export type HostTerminal = Message<"inaba.v1.HostTerminal"> & {
   name: string;
 
   /**
-   * Set while it is shared with a thread's agent.
+   * Never set: host terminals are not shared with agents.
    *
    * @generated from field: inaba.v1.TerminalShare share = 7;
    */
   share?: TerminalShare;
 
   /**
-   * Its size now, so a watcher opens a window the shape its owner sees.
+   * Never set: they were for watching a host terminal shared with a thread.
    *
    * @generated from field: uint32 cols = 8;
    */
@@ -95,8 +95,8 @@ export const HostTerminalSchema: GenMessage<HostTerminal> = /*@__PURE__*/
  */
 export type ListHostTerminalsRequest = Message<"inaba.v1.ListHostTerminalsRequest"> & {
   /**
-   * Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
-   * instead of one's own.
+   * Once listed the host terminals shared with this thread; none is now, so when set the list
+   * is always empty.
    *
    * @generated from field: string thread_id = 1;
    */
@@ -324,16 +324,13 @@ export type ShareHostTerminalRequest = Message<"inaba.v1.ShareHostTerminalReques
   id: string;
 
   /**
-   * The thread whose agent gets it; empty stops sharing.
+   * Unused: ShareHostTerminal is no longer offered.
    *
    * @generated from field: string thread_id = 2;
    */
   threadId: string;
 
   /**
-   * Takes it back from the agent, keeping it shared: the agent waits until it is given back.
-   * Sent with no thread_id, which the seat check would hold to that thread's driver.
-   *
    * @generated from field: bool hold = 3;
    */
   hold: boolean;
@@ -418,11 +415,8 @@ export const HostTerminalService: GenService<{
     output: typeof CloseHostTerminalResponseSchema;
   },
   /**
-   * Shares one's terminal with a thread's agent on this host, which then reads it, types
-   * into it and waits on it with its terminal_* tools; that thread's people may watch it.
-   * Only its owner shares it, and only with a thread they may drive. Sharing with the
-   * thread it is shared with gives it back to the agent; hold takes it back; an empty
-   * thread_id stops sharing. Only thread_id is held to the thread's seat.
+   * No longer offered: a host terminal is never shared with an agent. Always fails with
+   * Unimplemented; kept so older clients get that answer.
    *
    * @generated from rpc inaba.v1.HostTerminalService.ShareHostTerminal
    */

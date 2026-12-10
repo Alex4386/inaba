@@ -4407,7 +4407,7 @@ public struct Inaba_V1_TerminalOutput: Sendable {
 
   /// Whether the terminal is shared with a thread's agent, and who has it: set on the first
   /// message and whenever it changes, unset when nothing changed. A share with no thread_id is
-  /// not shared. Only terminals that can be shared (host terminals, a thread's shells) set it.
+  /// not shared. Only a thread's shells set it; host terminals are never shared.
   public var share: Inaba_V1_TerminalShare {
     get {return _share ?? Inaba_V1_TerminalShare()}
     set {_share = newValue}
@@ -4424,14 +4424,14 @@ public struct Inaba_V1_TerminalOutput: Sendable {
   fileprivate var _share: Inaba_V1_TerminalShare? = nil
 }
 
-/// A terminal shared with a thread's agent, which reads it, types into it and waits on it
-/// through its terminal_* or shell_* tools.
+/// A thread's shell shared with that thread's agent, which reads it, types into it and waits
+/// on it through its shell_* tools.
 public struct Inaba_V1_TerminalShare: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// The thread whose agent it is shared with; empty when not shared.
+  /// The thread whose agent it is shared with, the shell's own; empty when not shared.
   public var threadID: String = String()
 
   /// The thread's title when it was shared, for the banner.
@@ -4445,7 +4445,7 @@ public struct Inaba_V1_TerminalShare: Sendable {
   /// Counts the agent's actions, so a viewer tells a new one from the same one again.
   public var seq: UInt64 = 0
 
-  /// The account that shared it: a host terminal's owner, or who handed a thread's shell over.
+  /// The account that handed the shell over.
   public var ownerID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()

@@ -87,8 +87,6 @@ struct ConversationScreen: View {
         content
             .topBanner {
                 if let seat, !seat.mine { watchingBanner(seat) }
-                // Host terminals their owners shared with this thread's agent, open in their own windows; not a side chat's.
-                if parent == nil { SharedTerminalsBanner(conversation: conversation) }
                 // The list's copy is shown, but the host keeps failing to say more.
                 if !conversation.fresh, conversation.failures > 1, let error = conversation.loadError {
                     HStack {
@@ -536,9 +534,9 @@ extension ShellSheet {
             }
         }
 
-        /// Hands the shell to a thread's agent, this one's or another's on the host; what goes wrong is said over the thread.
+        /// Hands the shell to this thread's agent, the only one the host lets have it; what goes wrong is said over the thread.
         private func sharing(_ shell: String) -> ShellSheet.Sharing {
-            ShellSheet.Sharing(thread: conversation.id, threads: shareableThreads(conversation.workspace.threads, except: conversation.id)) { [conversation] agent, hold in
+            ShellSheet.Sharing(thread: conversation.id) { [conversation] agent, hold in
                 Task {
                     let r = await conversation.shells.shareShell(request: .with { ($0.threadID, $0.shellID, $0.agentThreadID, $0.hold) = (conversation.id, shell, agent, hold) })
                     if let error = r.error { conversation.problem = Problem.describe(error) }

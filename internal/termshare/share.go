@@ -1,7 +1,6 @@
-// Package termshare shares a terminal with a thread's agent: who has it, the agent's tools
-// to read it, type into it and wait on it, and the share's state on a terminal's attach
-// stream. The terminal module (host terminals) and the shell module (a thread's shells) each
-// use it for their own terminals.
+// Package termshare shares a thread's shell with that thread's agent: who has it, the agent's
+// tools to read it, type into it and wait on it, and the share's state on the shell's attach
+// stream. Host terminals are never shared (decisions.md).
 package termshare
 
 import (
@@ -9,7 +8,6 @@ import (
 	"regexp"
 	"sync"
 
-	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -74,16 +72,6 @@ func (s *Share) Stop() {
 	defer s.mu.Unlock()
 	if s.state.ThreadId != "" {
 		s.update(func(st *inabav1.TerminalShare) { *st = inabav1.TerminalShare{Seq: st.Seq} })
-	}
-}
-
-// StopFor ends sharing if it is shared with thread, as that thread goes.
-func (s *Share) StopFor(thread string) {
-	s.mu.Lock()
-	mine := s.state.ThreadId == thread
-	s.mu.Unlock()
-	if mine {
-		s.Stop()
 	}
 }
 
@@ -192,10 +180,8 @@ func (s *Share) EndWith(term *ptyterm.Terminal) {
 }
 
 // Attach streams term's output to a viewer with the share's changes, the share with the first
-// output. watch is, for a viewer who may see it only while it is shared with a thread, the
-// thread that let them: the stream is refused unless it is still shared with it, and ends
-// once it no longer is. It is empty for the terminal's own users.
-func Attach(ctx context.Context, term *ptyterm.Terminal, share *Share, watch string, send func(*inabav1.TerminalOutput) error) error {
+// output.
+func Attach(ctx context.Context, term *ptyterm.Terminal, share *Share, send func(*inabav1.TerminalOutput) error) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var mu sync.Mutex
@@ -205,10 +191,6 @@ func Attach(ctx context.Context, term *ptyterm.Terminal, share *Share, watch str
 		return send(out)
 	}
 	st, changed := share.State()
-	watcher := watch != ""
-	if watcher && st.ThreadId != watch {
-		return connect.NewError(connect.CodeNotFound, "this terminal is no longer shared")
-	}
 	sent := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
@@ -226,7 +208,7 @@ func Attach(ctx context.Context, term *ptyterm.Terminal, share *Share, watch str
 			}
 			var now *inabav1.TerminalShare
 			now, changed = share.State()
-			if watcher && now.ThreadId != watch || locked(&inabav1.TerminalOutput{Share: now}) != nil {
+			if locked(&inabav1.TerminalOutput{Share: now}) != nil {
 				cancel()
 				return
 			}

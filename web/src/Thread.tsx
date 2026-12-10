@@ -83,7 +83,7 @@ import { create, equals, type JsonObject } from "@bufbuild/protobuf";
 import { cached, keep } from "@/lib/host-cache";
 import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
-import { type ShareActions, ShareBanner, SharedTerminals, ShareWithThreadDialog } from "@/components/terminal-share";
+import { type ShareActions, ShareBanner } from "@/components/terminal-share";
 import { type BrowserState, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
 import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
@@ -977,8 +977,6 @@ export function ThreadView({
             </DropdownMenu>
           </div>
         </PageHeader>
-        {/* Host terminals their owners shared with this thread's agent, open in their own windows. */}
-        {modules.has("terminal") && <SharedTerminals link={link} threadId={threadId} />}
         {/* The sidebar's copy is shown, but the host keeps failing to say more. */}
         {!fresh && failures > 1 && loadError && (
           <div className="bg-destructive/10 flex items-center gap-2 border-b px-3 py-1.5 text-sm" role="alert">
@@ -1164,27 +1162,20 @@ function ShellPane({ link, threadId, shellId, driving }: { link: HostLink; threa
   const [exited, setExited] = useState(false);
   // Whether it is handed to an agent, as its stream says; unset for a host from before sharing.
   const [share, setShare] = useState<TerminalShare>();
-  const [picking, setPicking] = useState(false);
+  // Only ever to this thread's own agent: the host refuses any other.
   const shareTo = (req: { agentThreadId?: string; hold?: boolean }) => link.shell.shareShell({ threadId, shellId, ...req }).then((r) => setShare(r.share));
-  const actions: ShareActions = { hold: () => shareTo({ hold: true }), giveBack: () => shareTo({ agentThreadId: share?.threadId || threadId }), stop: () => shareTo({}) };
+  const actions: ShareActions = { hold: () => shareTo({ hold: true }), giveBack: () => shareTo({ agentThreadId: threadId }), stop: () => shareTo({}) };
   return (
     <section className="relative flex h-full min-h-0 flex-col" aria-label={t("shell.title")}>
       {/* Only the driver hands the shell over or takes it back; everyone watching sees who has it. */}
-      <ShareBanner hostId={link.hostId} share={share} actions={driving ? actions : undefined} />
+      <ShareBanner share={share} actions={driving ? actions : undefined} />
       <TerminalView key={run} link={link} threadId={threadId} shell={shellId} driving={driving} onShare={setShare} onExit={() => (setExited(true), setShare(undefined))} />
       {driving && share && !share.threadId && !exited && (
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button className="absolute right-2 bottom-2 opacity-60 hover:opacity-100 aria-expanded:opacity-100" size="xs" variant="secondary" />}>
-            <BotIcon data-icon="inline-start" />
-            {t("termShare.hand")}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto whitespace-nowrap">
-            <DropdownMenuItem onClick={() => void shareTo({ agentThreadId: threadId }).catch(showError)}>{t("termShare.handHere")}</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setPicking(true)}>{t("termShare.handElsewhere")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button className="absolute right-2 bottom-2 opacity-60 hover:opacity-100" size="xs" variant="secondary" onClick={() => void shareTo({ agentThreadId: threadId }).catch(showError)}>
+          <BotIcon data-icon="inline-start" />
+          {t("termShare.hand")}
+        </Button>
       )}
-      {picking && <ShareWithThreadDialog link={link} except={threadId} onShare={(to) => shareTo({ agentThreadId: to })} onClose={() => setPicking(false)} />}
       {exited && (
         <Button
           className="absolute top-2 right-2"

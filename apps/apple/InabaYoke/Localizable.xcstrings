@@ -701,34 +701,6 @@
         }
       }
     },
-    "%@'s terminal “%@” is shared with this thread's agent, open in their own window": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@さんが別ウィンドウで使用中のターミナル「%2$@」をこのスレッドのエージェントと共有中"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@님이 별도 창에서 사용 중인 터미널 “%2$@”을(를) 이 스레드의 에이전트와 공유 중"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@在单独窗口中使用的终端“%2$@”已与此对话的智能体共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@在獨立視窗中使用的終端機「%2$@」已與此對話的代理程式共用"
-          }
-        }
-      }
-    },
     "%@, %@ used then": {
       "localizations": {
         "ja": {
@@ -11611,58 +11583,30 @@
         }
       }
     },
-    "Hand to Another Thread's Agent…": {
+    "Hand to Agent": {
       "localizations": {
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "別のスレッドのエージェントに渡す…"
+            "value": "エージェントに渡す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다른 스레드의 에이전트에게 넘기기…"
+            "value": "에이전트에게 넘기기"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交给其他对话的智能体…"
+            "value": "交给智能体"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "交給其他對話的代理程式…"
-          }
-        }
-      }
-    },
-    "Hand to This Thread's Agent": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このスレッドのエージェントに渡す"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 스레드의 에이전트에게 넘기기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交给此对话的智能体"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交給此對話的代理程式"
+            "value": "交給代理程式"
           }
         }
       }
@@ -11803,34 +11747,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在控制者螢幕上的獨立視窗中使用"
-          }
-        }
-      }
-    },
-    "Its agent can read this terminal, type into it and wait for output. You see what it does, and typing takes it back. People on that thread can watch it.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エージェントがこのターミナルを読み取り、入力し、出力を待てるようになります。操作内容は表示され、自分で入力すると取り戻せます。そのスレッドの参加者も閲覧できます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "에이전트가 이 터미널을 읽고, 입력하고, 출력을 기다릴 수 있습니다. 에이전트가 하는 일이 표시되며, 직접 입력하면 다시 가져옵니다. 그 스레드에 있는 사람들도 볼 수 있습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "智能体可以读取此终端、在其中输入并等待输出。它的操作会显示出来，你一输入就会收回。该对话中的其他人也能观看。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "代理程式可以讀取此終端機、在其中輸入並等待輸出。它的操作會顯示出來，你一輸入就會收回。該對話中的其他人也能觀看。"
           }
         }
       }
@@ -12787,62 +12703,6 @@
         }
       }
     },
-    "Share with a Thread's Agent": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "スレッドのエージェントと共有"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "스레드의 에이전트와 공유"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与对话的智能体共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "與對話的代理程式共用"
-          }
-        }
-      }
-    },
-    "Share with Agent…": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エージェントと共有…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "에이전트와 공유…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "与智能体共享…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "與代理程式共用…"
-          }
-        }
-      }
-    },
     "Shared with %@'s agent": {
       "localizations": {
         "ja": {
@@ -12867,34 +12727,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已與%@的代理程式共用"
-          }
-        }
-      }
-    },
-    "Shared with an agent": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エージェントと共有中"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "에이전트와 공유 중"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已与智能体共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已與代理程式共用"
           }
         }
       }
@@ -13315,34 +13147,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "尺寸"
-          }
-        }
-      }
-    },
-    "Someone's terminal “%@” is shared with this thread's agent, open in their own window": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "他のユーザーが別ウィンドウで使用中のターミナル「%@」をこのスレッドのエージェントと共有中"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다른 사용자가 별도 창에서 사용 중인 터미널 “%@”을(를) 이 스레드의 에이전트와 공유 중"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "他人在单独窗口中使用的终端“%@”已与此对话的智能体共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "他人在獨立視窗中使用的終端機「%@」已與此對話的代理程式共用"
           }
         }
       }
@@ -14099,62 +13903,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "頁面畫面（可點擊與輸入）"
-          }
-        }
-      }
-    },
-    "This host has no thread with an agent to share it with.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このホストには共有できるエージェントのスレッドがありません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 호스트에 공유할 수 있는 에이전트 스레드가 없습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此主机上没有可共享的智能体对话。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此主機上沒有可共用的代理程式對話。"
-          }
-        }
-      }
-    },
-    "This terminal is no longer shared with the thread.": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このターミナルはもうスレッドと共有されていません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 터미널은 더 이상 스레드와 공유되지 않습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此终端已不再与该对话共享。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此終端機已不再與該對話共用。"
           }
         }
       }
@@ -16395,34 +16143,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待中：%@…"
-          }
-        }
-      }
-    },
-    "Watch": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一緒に見る"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "같이 보기"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一起看"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一起看"
           }
         }
       }
@@ -35251,34 +34971,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此專案的設定檔"
-          }
-        }
-      }
-    },
-    "Your terminal “%@” is shared with this thread's agent": {
-      "localizations": {
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたのターミナル「%@」をこのスレッドのエージェントと共有中"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 터미널 “%@”을(를) 이 스레드의 에이전트와 공유 중"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的终端“%@”已与此对话的智能体共享"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的終端機「%@」已與此對話的代理程式共用"
           }
         }
       }

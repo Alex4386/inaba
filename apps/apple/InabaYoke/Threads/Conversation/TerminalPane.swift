@@ -352,13 +352,12 @@ struct ShellSheet: View {
     let io: TerminalIO
     let watching: Bool
     let end: () -> Void
-    /// Hands the shell to a thread's agent; nil where it cannot be.
+    /// Hands the shell to its thread's agent; nil where it cannot be.
     var sharing: Sharing? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var ending = false
     /// Whether it is handed to an agent, as its stream says; nil for a host from before sharing.
     @State private var share: Inaba_V1_TerminalShare?
-    @State private var picking = false
     /// Counts starts, so Restart attaches anew, which starts the shell again.
     @State private var run = 0
     @State private var exited = false
@@ -382,8 +381,7 @@ struct ShellSheet: View {
                             // Only the driver hands it over or takes it back, as the host holds it to.
                             if let sharing, let share, !watching, !exited {
                                 if share.threadID.isEmpty {
-                                    Button("Hand to This Thread's Agent", systemImage: "sparkles") { sharing.call(sharing.thread, false) }
-                                    Button("Hand to Another Thread's Agent…", systemImage: "sparkles") { picking = true }
+                                    Button("Hand to Agent", systemImage: "sparkles") { sharing.call(sharing.thread, false) }
                                 } else {
                                     let actions = sharing.actions(share)
                                     if share.holder == .person {
@@ -406,21 +404,17 @@ struct ShellSheet: View {
                 } message: {
                     Text("Its shell and anything still running in it are ended.")
                 }
-                .sheet(isPresented: $picking) {
-                    if let sharing { ShareThreadPicker(threads: sharing.threads) { sharing.call($0, false) } }
-                }
         }
     }
 
-    /// How a shell is handed to a thread's agent: the host's call, with the agent's thread (empty stops sharing) and
-    /// whether the person takes it back; the shell's own thread; and the threads it can go to.
+    /// How a shell is handed to its thread's agent, the only one the host lets have it: the host's call, with the
+    /// agent's thread (empty stops sharing) and whether the person takes it back; and the shell's own thread.
     struct Sharing {
         let thread: String
-        let threads: [Inaba_V1_Thread]
         let call: (_ agentThread: String, _ hold: Bool) -> Void
 
         func actions(_ share: Inaba_V1_TerminalShare) -> TerminalShareActions {
-            TerminalShareActions(hold: { call("", true) }, giveBack: { call(share.threadID.isEmpty ? thread : share.threadID, false) }, stop: { call("", false) })
+            TerminalShareActions(hold: { call("", true) }, giveBack: { call(thread, false) }, stop: { call("", false) })
         }
     }
 }

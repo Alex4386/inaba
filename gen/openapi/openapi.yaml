@@ -4042,8 +4042,8 @@ paths:
                 - name: thread_id
                   in: query
                   description: |-
-                    Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
-                     instead of one's own.
+                    Once listed the host terminals shared with this thread; none is now, so when set the list
+                     is always empty.
                   schema:
                     type: string
             responses:
@@ -4174,11 +4174,8 @@ paths:
             tags:
                 - HostTerminalService
             description: |-
-                Shares one's terminal with a thread's agent on this host, which then reads it, types
-                 into it and waits on it with its terminal_* tools; that thread's people may watch it.
-                 Only its owner shares it, and only with a thread they may drive. Sharing with the
-                 thread it is shared with gives it back to the agent; hold takes it back; an empty
-                 thread_id stops sharing. Only thread_id is held to the thread's seat.
+                No longer offered: a host terminal is never shared with an agent. Always fails with
+                 Unimplemented; kept so older clients get that answer.
             operationId: HostTerminalService_ShareHostTerminal
             parameters:
                 - name: id
@@ -5933,11 +5930,11 @@ paths:
             tags:
                 - ShellService
             description: |-
-                Hands a running shell to a thread's agent, its own thread's or another on this host,
-                 which then reads it, types into it and waits on it with its shell_* tools. Only the
-                 shell's thread's driver hands it over, and only to a thread they may drive. Handing it
-                 to the thread that has it gives it back; hold takes it back; an empty agent_thread_id
-                 stops sharing.
+                Hands a running shell to its own thread's agent, which then reads it, types into it
+                 and waits on it with its shell_* tools. Only the thread's driver hands it over, and
+                 never to another thread's agent: an agent_thread_id other than thread_id is
+                 InvalidArgument. Handing it over again gives it back; hold takes it back; an empty
+                 agent_thread_id stops sharing.
             operationId: ShellService_ShareShell
             parameters:
                 - name: host_id
@@ -8743,10 +8740,10 @@ components:
                 share:
                     allOf:
                         - $ref: '#/components/schemas/TerminalShare'
-                    description: Set while it is shared with a thread's agent.
+                    description: 'Never set: host terminals are not shared with agents.'
                 cols:
                     type: integer
-                    description: Its size now, so a watcher opens a window the shape its owner sees.
+                    description: 'Never set: they were for watching a host terminal shared with a thread.'
                     format: uint32
                 rows:
                     type: integer
@@ -10496,12 +10493,9 @@ components:
                     type: string
                 thread_id:
                     type: string
-                    description: The thread whose agent gets it; empty stops sharing.
+                    description: 'Unused: ShareHostTerminal is no longer offered.'
                 hold:
                     type: boolean
-                    description: |-
-                        Takes it back from the agent, keeping it shared: the agent waits until it is given back.
-                         Sent with no thread_id, which the seat check would hold to that thread's driver.
         ShareShellRequest:
             type: object
             properties:
@@ -10511,7 +10505,7 @@ components:
                     type: string
                 agent_thread_id:
                     type: string
-                    description: The thread whose agent gets it; empty stops sharing.
+                    description: thread_id, to hand it to that thread's agent; empty stops sharing.
                 hold:
                     type: boolean
                     description: 'Takes it back from the agent, keeping it shared: the agent waits until it is given back.'
@@ -10801,7 +10795,7 @@ components:
             properties:
                 thread_id:
                     type: string
-                    description: The thread whose agent it is shared with; empty when not shared.
+                    description: The thread whose agent it is shared with, the shell's own; empty when not shared.
                 thread_title:
                     type: string
                     description: The thread's title when it was shared, for the banner.
@@ -10816,10 +10810,10 @@ components:
                     description: Counts the agent's actions, so a viewer tells a new one from the same one again.
                 owner_id:
                     type: string
-                    description: 'The account that shared it: a host terminal''s owner, or who handed a thread''s shell over.'
+                    description: The account that handed the shell over.
             description: |-
-                A terminal shared with a thread's agent, which reads it, types into it and waits on it
-                 through its terminal_* or shell_* tools.
+                A thread's shell shared with that thread's agent, which reads it, types into it and waits
+                 on it through its shell_* tools.
         TestChannelRequest:
             type: object
             properties:

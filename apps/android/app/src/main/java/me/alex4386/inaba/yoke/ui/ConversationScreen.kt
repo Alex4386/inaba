@@ -378,8 +378,6 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }
-            // Host terminals their owners shared with this thread's agent, open in their own windows; not a side chat's.
-            if (parent == null) SharedTerminals(app.store, vm, to::terminal)
             // The list's copy is shown, but the host keeps failing to say more.
             vm.loadError?.takeIf { !vm.fresh && vm.failures > 1 }?.let { error ->
                 Banner(Icons.Outlined.WarningAmber, error) { TextButton(onClick = vm::retry) { Text(stringResource(R.string.try_again)) } }

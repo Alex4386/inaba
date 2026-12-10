@@ -153,15 +153,15 @@ internal fun terminalBarColors(store: Store): TopAppBarColors {
  * Watched, it is drawn at the driver's size, which may be more than fits: then a drag moves it about (pan).
  * The terminal is kept in sessions under key, so what it drew outlives this screen: closing it there makes the next one.
  * Ends above the keyboard, with a row of the keys a phone's keyboard lacks. Inside a Scaffold, consume its padding first.
- * Shared with a thread's agent, a banner over it says who has it, with what shareActions gives one who may take it back;
- * onShare hears the share as the stream says it.
+ * A thread's shell handed to its agent has a banner over it saying who has it, with shareActions for one who may take it
+ * back; onShare hears the share as the stream says it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun TerminalPane(
     sessions: TerminalSessions<TerminalSession>, key: String, io: () -> TerminalIO,
     store: Store, watching: Boolean, modifier: Modifier = Modifier,
-    shareActions: (Host.TerminalShare) -> ShareActions? = { null }, onShare: (Host.TerminalShare?) -> Unit = {},
+    shareActions: ShareActions? = null, onShare: (Host.TerminalShare?) -> Unit = {},
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -221,7 +221,7 @@ internal fun TerminalPane(
     }
     val (background, text) = Color(palette.background) to Color(palette.foreground)
     Column(modifier.background(background).imePadding()) {
-        ShareBanner(share, share?.let(shareActions))
+        ShareBanner(share, shareActions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
             // Someone else drives: nothing is typed, and the screen is drawn at the driver's size (rows, then columns).
             val driver = session.driver.takeIf { watching }
@@ -370,7 +370,6 @@ internal fun ShellScreen(store: Store, vm: Conversation, shell: String, onClose:
     var exited by remember(shell) { mutableStateOf(false) }
     // Whether it is handed to an agent, as its stream says; null for a host from before sharing.
     var share by remember(shell) { mutableStateOf<Host.TerminalShare?>(null) }
-    var picking by remember { mutableStateOf(false) }
     val watching = vm.watching
     val key = Conversation.shellKey(shell)
     val colors = terminalBarColors(store)
@@ -395,12 +394,11 @@ internal fun ShellScreen(store: Store, vm: Conversation, shell: String, onClose:
                         DropdownMenu(menu, { menu = false }) {
                             // Only the driver hands it over or takes it back, as the host holds it to.
                             share?.takeIf { !watching && !exited }?.let { now ->
-                                val actions = vm.shellShareActions(shell, now)
+                                val actions = vm.shellShareActions(shell)
                                 val then = { action: () -> Unit -> { menu = false; action() } }
-                                if (now.threadId.isEmpty()) {
-                                    Item(stringResource(R.string.hand_to_this_agent), Icons.Outlined.SmartToy, onClick = then { vm.shareShell(shell, vm.threadId) })
-                                    Item(stringResource(R.string.hand_to_other_agent), Icons.Outlined.SmartToy, onClick = then { picking = true })
-                                } else {
+                                // Only to this thread's own agent: a shell is the thread's, and the host refuses another's.
+                                if (now.threadId.isEmpty()) Item(stringResource(R.string.hand_to_agent), Icons.Outlined.SmartToy, onClick = then(actions.giveBack))
+                                else {
                                     if (now.holder == Host.TerminalHolder.TERMINAL_HOLDER_PERSON) Item(stringResource(R.string.give_back), Icons.Outlined.SmartToy, onClick = then(actions.giveBack))
                                     else Item(stringResource(R.string.take_back), Icons.Outlined.BackHand, onClick = then(actions.hold))
                                     Item(stringResource(R.string.stop_sharing), Icons.Outlined.Close, onClick = then(actions.stop))
@@ -418,10 +416,9 @@ internal fun ShellScreen(store: Store, vm: Conversation, shell: String, onClose:
     ) { padding ->
         TerminalPane(
             vm.terminals, key, { vm.shellIO(shell) }, store, watching, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(),
-            shareActions = { if (watching) null else vm.shellShareActions(shell, it) }, onShare = { share = it },
+            shareActions = if (watching) null else vm.shellShareActions(shell), onShare = { share = it },
         ) { exited = true }
     }
-    if (picking) ShareThreadDialog(vm.shareable, onPick = { vm.shareShell(shell, it) }) { picking = false }
     if (ending) {
         AlertDialog(
             onDismissRequest = { ending = false },

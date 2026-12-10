@@ -34,12 +34,10 @@ func TestSeatedProceduresNameTheirThread(t *testing.T) {
 	}
 }
 
-// Handing a terminal or a thread's shell to an agent is held to the seat of the thread named; the modules check the rest.
-func TestSharingATerminalIsSeated(t *testing.T) {
-	for _, p := range []string{inabav1connect.HostTerminalServiceShareHostTerminalProcedure, inabav1connect.ShellServiceShareShellProcedure} {
-		if !seated[p] {
-			t.Errorf("anyone may call %s", p)
-		}
+// Handing a thread's shell to its agent is held to the seat of the thread named; the module checks the rest.
+func TestSharingAShellIsSeated(t *testing.T) {
+	if !seated[inabav1connect.ShellServiceShareShellProcedure] {
+		t.Errorf("anyone may call %s", inabav1connect.ShellServiceShareShellProcedure)
 	}
 }
 

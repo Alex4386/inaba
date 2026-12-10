@@ -21,9 +21,7 @@ var CallBudget = 45 * time.Second
 // Shared is a terminal shared with a thread, as its agent's tools see it.
 type Shared struct {
 	// ID names it to the agent, unique among what is shared with the thread.
-	ID string
-	// Name is what a person called it, or where it is, for the agent to tell them apart.
-	Name  string
+	ID    string
 	Cwd   string
 	Term  *ptyterm.Terminal
 	Share *Share
@@ -84,7 +82,6 @@ func holder(st *inabav1.TerminalShare) string {
 type listIn struct{}
 type listEntry struct {
 	Terminal string `json:"terminal" jsonschema:"its id, for the other tools"`
-	Name     string `json:"name,omitempty"`
 	Title    string `json:"title,omitempty" jsonschema:"the window title its program set"`
 	Cwd      string `json:"cwd,omitempty" jsonschema:"the folder it started in"`
 	Cols     int    `json:"cols"`
@@ -101,7 +98,7 @@ func (t *tools) list(_ context.Context, _ *mcp.CallToolRequest, _ listIn) (*mcp.
 	for _, s := range t.shared(t.thread) {
 		_, cols, rows, _ := s.Term.Snapshot()
 		st, _ := s.Share.State()
-		out.Terminals = append(out.Terminals, listEntry{Terminal: s.ID, Name: s.Name, Title: s.Term.Title(), Cwd: s.Cwd, Cols: int(cols), Rows: int(rows), Exited: s.Term.Exited(), Holder: holder(st)})
+		out.Terminals = append(out.Terminals, listEntry{Terminal: s.ID, Title: s.Term.Title(), Cwd: s.Cwd, Cols: int(cols), Rows: int(rows), Exited: s.Term.Exited(), Holder: holder(st)})
 	}
 	return nil, out, nil
 }

@@ -648,7 +648,6 @@
     <string name="no_terminals_detail">このホストで開いたターミナルがここに表示されます。</string>
     <string name="exited">終了</string>
     <string name="use_shell_title">シェルのタイトルを使う</string>
-    <string name="share_with_agent">エージェントと共有…</string>
     <string name="stop_sharing">共有を停止</string>
     <string name="take_back">取り戻す</string>
     <string name="give_back">返す</string>
@@ -656,17 +655,7 @@
     <string name="shared_with_thread_agent">%1$sのエージェントと共有中</string>
     <string name="you_have_it_back">%1$sのエージェントから取り戻しました</string>
     <string name="this_thread">このスレッド</string>
-    <string name="shared_with_an_agent">エージェントと共有中</string>
-    <string name="share_pick_title">スレッドのエージェントと共有</string>
-    <string name="share_pick_help">エージェントがこのターミナルを読み取り、入力し、出力を待てるようになります。操作内容は表示され、自分で入力すると取り戻せます。そのスレッドの参加者も閲覧できます。</string>
-    <string name="share_no_threads">このホストには共有できるエージェントのスレッドがありません。</string>
-    <string name="hand_to_this_agent">このスレッドのエージェントに渡す</string>
-    <string name="hand_to_other_agent">別のスレッドのエージェントに渡す…</string>
-    <string name="your_terminal_shared">あなたのターミナル「%1$s」をこのスレッドのエージェントと共有中</string>
-    <string name="their_terminal_shared">%1$sさんが別ウィンドウで使用中のターミナル「%2$s」をこのスレッドのエージェントと共有中</string>
-    <string name="someones_terminal_shared">他のユーザーが別ウィンドウで使用中のターミナル「%1$s」をこのスレッドのエージェントと共有中</string>
-    <string name="watch">一緒に見る</string>
-    <string name="no_longer_shared">このターミナルはもうスレッドと共有されていません。</string>
+    <string name="hand_to_agent">エージェントに渡す</string>
     <string name="close_terminal">ターミナルを閉じる</string>
     <string name="rename_terminal">ターミナルを名称変更</string>
     <string name="close_terminal_title">このターミナルを閉じますか？</string>

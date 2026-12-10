@@ -50,7 +50,7 @@ public struct Inaba_V1_HostTerminal: Sendable {
   /// Set by a person; shown instead of the title while it is set.
   public var name: String = String()
 
-  /// Set while it is shared with a thread's agent.
+  /// Never set: host terminals are not shared with agents.
   public var share: Inaba_V1_TerminalShare {
     get {return _share ?? Inaba_V1_TerminalShare()}
     set {_share = newValue}
@@ -60,7 +60,7 @@ public struct Inaba_V1_HostTerminal: Sendable {
   /// Clears the value of `share`. Subsequent reads from it will return its default value.
   public mutating func clearShare() {self._share = nil}
 
-  /// Its size now, so a watcher opens a window the shape its owner sees.
+  /// Never set: they were for watching a host terminal shared with a thread.
   public var cols: UInt32 = 0
 
   public var rows: UInt32 = 0
@@ -78,8 +78,8 @@ public struct Inaba_V1_ListHostTerminalsRequest: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// Lists the terminals shared with this thread, whoever's they are, to anyone on the host,
-  /// instead of one's own.
+  /// Once listed the host terminals shared with this thread; none is now, so when set the list
+  /// is always empty.
   public var threadID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -227,11 +227,9 @@ public struct Inaba_V1_ShareHostTerminalRequest: Sendable {
 
   public var id: String = String()
 
-  /// The thread whose agent gets it; empty stops sharing.
+  /// Unused: ShareHostTerminal is no longer offered.
   public var threadID: String = String()
 
-  /// Takes it back from the agent, keeping it shared: the agent waits until it is given back.
-  /// Sent with no thread_id, which the seat check would hold to that thread's driver.
   public var hold: Bool = false
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()

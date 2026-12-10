@@ -40,11 +40,8 @@ public protocol Inaba_V1_HostTerminalServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `closeHostTerminal`(request: Inaba_V1_CloseHostTerminalRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CloseHostTerminalResponse>
 
-    /// Shares one's terminal with a thread's agent on this host, which then reads it, types
-    /// into it and waits on it with its terminal_* tools; that thread's people may watch it.
-    /// Only its owner shares it, and only with a thread they may drive. Sharing with the
-    /// thread it is shared with gives it back to the agent; hold takes it back; an empty
-    /// thread_id stops sharing. Only thread_id is held to the thread's seat.
+    /// No longer offered: a host terminal is never shared with an agent. Always fails with
+    /// Unimplemented; kept so older clients get that answer.
     @available(iOS 13, *)
     func `shareHostTerminal`(request: Inaba_V1_ShareHostTerminalRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_HostTerminal>
 }

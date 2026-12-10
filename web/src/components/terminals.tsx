@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { pageTitle, useHead } from "@/lib/head";
-import { BotIcon, ChevronRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, SquareTerminalIcon, Trash2Icon, UndoIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { HostLink } from "@/api";
@@ -18,8 +18,6 @@ import { poll } from "@/lib/poll";
 import { cn } from "@/lib/utils";
 import { type TerminalIO, TerminalView } from "@/Terminal";
 import { PageHeader } from "@/components/page-header";
-import { type ShareActions, ShareBanner, ShareWithThreadDialog } from "@/components/terminal-share";
-import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 
 type Listing = { terminals?: HostTerminal[]; error: "off" | string; askedAt: number };
 type Shared = { now: Listing; subs: Set<() => void>; load: () => Promise<void>; stop?: () => void };
@@ -74,12 +72,6 @@ function useTerminals(link: HostLink) {
 /** What a terminal is called: the name someone gave it, else the title its shell set, else its folder. */
 const terminalName = (term: HostTerminal, title = term.title) => term.name || title || term.cwd;
 
-/** What a host terminal's owner does to its share with an agent. */
-export function hostTerminalShare(link: HostLink, id: string, threadId: string, then: () => unknown): ShareActions & { share: (threadId: string) => Promise<unknown> } {
-  const call = (req: { threadId?: string; hold?: boolean }) => link.hostTerminals.shareHostTerminal({ id, ...req }).then(then);
-  return { share: (to) => call({ threadId: to }), hold: () => call({ hold: true }), giveBack: () => call({ threadId }), stop: () => call({}) };
-}
-
 /** Asks before ending a terminal whose shell still runs; an exited one closes at once. */
 function useClose(link: HostLink, onClosed: () => void) {
   const { t } = useI18n();
@@ -108,7 +100,6 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
   const [open, setOpen] = useState(true);
   const [opening, setOpening] = useState(false);
   const [renaming, setRenaming] = useState<HostTerminal>();
-  const [sharing, setSharing] = useState<HostTerminal>();
   const { ask, dialog } = useClose(link, () => void load());
   const rename = (id: string, name: string) => link.hostTerminals.renameHostTerminal({ id, name }).then(() => load());
   if (error === "off") return null;
@@ -150,8 +141,6 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
               >
                 <SquareTerminalIcon />
                 <span className={cn("truncate", term.exited && "text-muted-foreground")}>{terminalName(term)}</span>
-                {/* Shared with a thread's agent. */}
-                {term.share && <BotIcon className="text-muted-foreground ml-auto size-3.5! shrink-0" aria-label={t("termShare.shared")} />}
               </SidebarMenuButton>
               <DropdownMenu>
                 <DropdownMenuTrigger render={<SidebarMenuAction showOnHover className="aria-expanded:bg-muted" />}>
@@ -167,18 +156,6 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
                     <DropdownMenuItem onClick={() => rename(term.id, "").catch(showError)}>
                       <UndoIcon />
                       {t("terminals.useShellTitle")}
-                    </DropdownMenuItem>
-                  )}
-                  {!term.exited && (
-                    <DropdownMenuItem onClick={() => setSharing(term)}>
-                      <BotIcon />
-                      {t("termShare.shareWith")}
-                    </DropdownMenuItem>
-                  )}
-                  {term.share && (
-                    <DropdownMenuItem onClick={() => void hostTerminalShare(link, term.id, "", load).stop().catch(showError)}>
-                      <XIcon />
-                      {t("termShare.stop")}
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
@@ -199,7 +176,6 @@ export function TerminalTree({ link, selected, onOpen }: { link: HostLink; selec
         name={renaming ? terminalName(renaming) : ""}
         onRename={(name) => rename(renaming!.id, name)}
       />
-      {sharing && <ShareWithThreadDialog link={link} onShare={(to) => hostTerminalShare(link, sharing.id, to, load).share(to)} onClose={() => setSharing(undefined)} />}
       {dialog}
     </SidebarGroup>
   );
@@ -249,10 +225,6 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
   const title = term ? terminalName(term, liveTitle || term.title) : liveTitle;
   useHead(pageTitle(title, t("terminals.title")));
   const { ask, dialog } = useClose(link, onClosed);
-  // Whether it is shared with an agent, as its stream says; unset for a host from before sharing.
-  const [share, setShare] = useState<TerminalShare>();
-  const [sharing, setSharing] = useState(false);
-  const shareActions = hostTerminalShare(link, id, share?.threadId ?? "", () => void load());
   const io = useMemo<TerminalIO>(
     () => ({
       attach: (size, signal) => link.hostTerminals.attachHostTerminal({ id, ...size }, { signal }),
@@ -276,12 +248,6 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
           </Badge>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {share && term && !term.exited && (
-            <Button size="sm" variant="ghost" onClick={() => setSharing(true)}>
-              <BotIcon data-icon="inline-start" />
-              {t("termShare.shareWith")}
-            </Button>
-          )}
           {/* Who else has this terminal open. */}
           {term && (
             <Button size="icon-sm" variant="ghost" aria-label={t("terminals.close")} title={t("terminals.close")} disabled={!driving} onClick={() => ask(term)}>
@@ -294,12 +260,8 @@ export function HostTerminalPage({ link, id, onClosed, stealth }: { link: HostLi
       {error === "off" || gone ? (
         <p className="text-muted-foreground p-6 text-sm">{error === "off" ? t("terminals.moduleOff") : t("terminals.notFound")}</p>
       ) : (
-        <>
-          <ShareBanner hostId={link.hostId} share={share} actions={shareActions} />
-          <TerminalView key={id} link={link} io={io} driving={driving} pending={pending} onExit={() => (setShare(undefined), void load())} onTitle={(t) => setLive({ id, title: t })} onShare={setShare} />
-        </>
+        <TerminalView key={id} link={link} io={io} driving={driving} pending={pending} onExit={() => void load()} onTitle={(t) => setLive({ id, title: t })} />
       )}
-      {sharing && <ShareWithThreadDialog link={link} onShare={shareActions.share} onClose={() => setSharing(false)} />}
       {dialog}
     </div>
   );

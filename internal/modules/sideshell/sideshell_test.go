@@ -219,8 +219,8 @@ func TestADrivenThreadsShellIsWatched(t *testing.T) {
 	}
 }
 
-// Only a shell's thread's driver hands it to an agent, and only to a thread they may drive; the agent gets the
-// shell tools then, and loses the shell when either thread goes.
+// Only a shell's thread's driver hands it to an agent, and only to that thread's own agent; the agent gets the
+// shell tools then, and loses the shell when its thread goes.
 func TestHandingAShellToAnAgent(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -235,7 +235,7 @@ func TestHandingAShellToAnAgent(t *testing.T) {
 		th, _ := h.CreateThread(rpc.Trusted(ctx), &inabav1.CreateThreadRequest{Provider: "idle", Cwd: testdir.New(t)})
 		return th
 	}
-	alices, bobs, open, gone := thread(), thread(), thread(), thread()
+	alices, bobs, open := thread(), thread(), thread()
 	alerts := inabav1connect.NewAlertServiceClient(connect.NewClient(transport))
 	if _, err := alerts.SetSeats(ctx, &inabav1.SetSeatsRequest{Seq: 1, Drivers: map[string]string{alices.Id: "alice", bobs.Id: "bob"}}); err != nil {
 		t.Fatal(err)
@@ -251,57 +251,47 @@ func TestHandingAShellToAnAgent(t *testing.T) {
 	hand := func(who context.Context, to string) (*inabav1.ShareShellResponse, error) {
 		return client.ShareShell(who, &inabav1.ShareShellRequest{ThreadId: alices.Id, AgentThreadId: to})
 	}
-	if _, err := hand(as("bob"), bobs.Id); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := hand(as("bob"), alices.Id); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("bob handed alice's thread's shell over: %v", err)
 	}
-	if _, err := hand(alice, bobs.Id); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("alice handed it to the thread bob drives: %v", err)
-	}
-	if _, err := hand(alice, "nope"); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("handed to no thread: %v", err)
-	}
-	if reloaded.count() != 0 || len(s.mcpFor(open, nil)) != 0 {
-		t.Fatal("tools before any share")
-	}
-	if got, err := hand(alice, open.Id); err != nil || got.Share.ThreadId != open.Id || got.Share.OwnerId != "alice" {
-		t.Fatalf("handed to a thread no one drives: %v, %v", got, err)
-	}
-	if reloaded.count() != 1 || len(s.mcpFor(open, nil)) != 1 || len(s.mcpFor(alices, nil)) != 0 {
-		t.Fatalf("after handing over: %d reloads", reloaded.count())
-	}
-	// Beside another thread, the shell is named with its thread.
-	if got := s.shared(open.Id); len(got) != 1 || got[0].ID != alices.Id+"/main" {
-		t.Errorf("shared with the other thread: %+v", got)
-	}
-	// Typing takes it back from the agent; the stream says so.
-	if _, err := client.WriteShell(alice, &inabav1.WriteShellRequest{ThreadId: alices.Id, Data: []byte("\r")}); err != nil {
-		t.Fatal(err)
-	}
-	// Its agent's thread gone, the shell is no longer handed to it.
-	if _, err := hand(alice, gone.Id); err != nil || reloaded.count() != 2 {
-		t.Fatalf("moved to another: %v, %d reloads", err, reloaded.count())
-	}
-	if _, err := h.DeleteThread(rpc.Trusted(ctx), &inabav1.DeleteThreadRequest{ThreadId: gone.Id}); err != nil {
-		t.Fatal(err)
-	}
-	waitFor := func(what string, ok func() bool) {
-		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal(what)
-			}
+	// Never to another thread's agent, whoever drives it.
+	for _, other := range []string{bobs.Id, open.Id} {
+		if _, err := hand(alice, other); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("alice handed it to another thread's agent: %v", err)
 		}
 	}
-	waitFor("the share outlived the agent's thread", func() bool { return len(s.shared(gone.Id)) == 0 })
-	// Its own thread gone, the shell ends and the share with it.
-	if got, err := hand(alice, alices.Id); err != nil || got.Share.ThreadId != alices.Id {
+	if reloaded.count() != 0 || len(s.mcpFor(alices, nil)) != 0 {
+		t.Fatal("tools before any share")
+	}
+	if got, err := hand(alice, alices.Id); err != nil || got.Share.ThreadId != alices.Id || got.Share.OwnerId != "alice" {
 		t.Fatalf("handed to its own thread: %v, %v", got, err)
+	}
+	if reloaded.count() != 1 || len(s.mcpFor(alices, nil)) != 1 || len(s.mcpFor(open, nil)) != 0 || len(s.shared(open.Id)) != 0 {
+		t.Fatalf("after handing over: %d reloads", reloaded.count())
 	}
 	if got := s.shared(alices.Id); len(got) != 1 || got[0].ID != "main" {
 		t.Errorf("shared with its own thread: %+v", got)
 	}
+	// Held, then given back: still its agent's, and no new tools to take up.
+	if got, err := client.ShareShell(alice, &inabav1.ShareShellRequest{ThreadId: alices.Id, Hold: true}); err != nil || got.Share.Holder != inabav1.TerminalHolder_TERMINAL_HOLDER_PERSON {
+		t.Fatalf("held: %v, %v", got, err)
+	}
+	if got, err := hand(alice, alices.Id); err != nil || got.Share.Holder != inabav1.TerminalHolder_TERMINAL_HOLDER_UNSPECIFIED || reloaded.count() != 1 {
+		t.Fatalf("given back: %v, %v, %d reloads", got, err, reloaded.count())
+	}
+	if got, err := hand(alice, ""); err != nil || got.Share.ThreadId != "" || len(s.shared(alices.Id)) != 0 {
+		t.Fatalf("stopped: %v, %v", got, err)
+	}
+	// Its thread gone, the shell ends and the share with it.
+	if _, err := hand(alice, alices.Id); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := h.DeleteThread(rpc.Trusted(ctx), &inabav1.DeleteThreadRequest{ThreadId: alices.Id}); err != nil {
 		t.Fatal(err)
 	}
-	waitFor("the share outlived the shell's thread", func() bool { return len(s.shared(alices.Id)) == 0 })
+	for deadline := time.Now().Add(10 * time.Second); len(s.shared(alices.Id)) != 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the share outlived the shell's thread")
+		}
+	}
 }

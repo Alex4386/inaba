@@ -24,7 +24,7 @@ Fine. I'll make my own and I'll use my own.
 
 ## What does it do?
 
-- **Threads**: chat with an agent, or just use the agent's own TUI. Diffs, files, terminals and a browser sit on the side, and a terminal can be handed to the agent to type in while you watch
+- **Threads**: chat with an agent, or just use the agent's own TUI. Diffs, files, terminals and a browser sit on the side, and a thread's terminal can be handed to its agent to type in while you watch
 - Rewind, fork, queue messages, send a thread to another host, or switch the agent mid-thread without explaining everything all over again. The new one will still say "You're absolutely right!"
 - **Git**: diffs per turn, a worktree per thread, commit, push, pull and PRs. So you can see exactly which turn deleted your tests
 - **Friends**: see who is in the thread, pass the keyboard around, invite people to your machine with a role. Choose your friends wisely, they get a shell

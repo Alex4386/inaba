@@ -9886,7 +9886,7 @@ type TerminalOutput struct {
 	Rows uint32 `protobuf:"varint,3,opt,name=rows,proto3" json:"rows,omitempty"`
 	// Whether the terminal is shared with a thread's agent, and who has it: set on the first
 	// message and whenever it changes, unset when nothing changed. A share with no thread_id is
-	// not shared. Only terminals that can be shared (host terminals, a thread's shells) set it.
+	// not shared. Only a thread's shells set it; host terminals are never shared.
 	Share         *TerminalShare `protobuf:"bytes,4,opt,name=share,proto3" json:"share,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -9950,11 +9950,11 @@ func (x *TerminalOutput) GetShare() *TerminalShare {
 	return nil
 }
 
-// A terminal shared with a thread's agent, which reads it, types into it and waits on it
-// through its terminal_* or shell_* tools.
+// A thread's shell shared with that thread's agent, which reads it, types into it and waits
+// on it through its shell_* tools.
 type TerminalShare struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The thread whose agent it is shared with; empty when not shared.
+	// The thread whose agent it is shared with, the shell's own; empty when not shared.
 	ThreadId string `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The thread's title when it was shared, for the banner.
 	ThreadTitle string         `protobuf:"bytes,2,opt,name=thread_title,json=threadTitle,proto3" json:"thread_title,omitempty"`
@@ -9963,7 +9963,7 @@ type TerminalShare struct {
 	AgentAction string `protobuf:"bytes,4,opt,name=agent_action,json=agentAction,proto3" json:"agent_action,omitempty"`
 	// Counts the agent's actions, so a viewer tells a new one from the same one again.
 	Seq uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
-	// The account that shared it: a host terminal's owner, or who handed a thread's shell over.
+	// The account that handed the shell over.
 	OwnerId       string `protobuf:"bytes,6,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -5551,7 +5551,7 @@ export type TerminalOutput = Message<"inaba.v1.TerminalOutput"> & {
   /**
    * Whether the terminal is shared with a thread's agent, and who has it: set on the first
    * message and whenever it changes, unset when nothing changed. A share with no thread_id is
-   * not shared. Only terminals that can be shared (host terminals, a thread's shells) set it.
+   * not shared. Only a thread's shells set it; host terminals are never shared.
    *
    * @generated from field: inaba.v1.TerminalShare share = 4;
    */
@@ -5566,14 +5566,14 @@ export const TerminalOutputSchema: GenMessage<TerminalOutput> = /*@__PURE__*/
   messageDesc(file_inaba_v1_host, 136);
 
 /**
- * A terminal shared with a thread's agent, which reads it, types into it and waits on it
- * through its terminal_* or shell_* tools.
+ * A thread's shell shared with that thread's agent, which reads it, types into it and waits
+ * on it through its shell_* tools.
  *
  * @generated from message inaba.v1.TerminalShare
  */
 export type TerminalShare = Message<"inaba.v1.TerminalShare"> & {
   /**
-   * The thread whose agent it is shared with; empty when not shared.
+   * The thread whose agent it is shared with, the shell's own; empty when not shared.
    *
    * @generated from field: string thread_id = 1;
    */
@@ -5606,7 +5606,7 @@ export type TerminalShare = Message<"inaba.v1.TerminalShare"> & {
   seq: bigint;
 
   /**
-   * The account that shared it: a host terminal's owner, or who handed a thread's shell over.
+   * The account that handed the shell over.
    *
    * @generated from field: string owner_id = 6;
    */

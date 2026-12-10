@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -80,8 +79,6 @@ internal fun HostTerminalRow(terminals: HostTerminals, terminal: Terminal.HostTe
             onLongClickLabel = stringResource(R.string.more),
             modifier = Modifier.semantics { if (terminal.exited) stateDescription = exited },
             leadingContent = { Icon(Icons.Outlined.Terminal, null) },
-            // Shared with a thread's agent.
-            trailingContent = if (terminal.hasShare()) ({ Icon(Icons.Outlined.SmartToy, stringResource(R.string.shared_with_an_agent)) }) else null,
         ) {
             Text(terminal.shown, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (terminal.exited) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
         }
@@ -97,8 +94,6 @@ internal fun HostTerminalMenu(terminals: HostTerminals, terminal: Terminal.HostT
     if (terminal.name.isNotEmpty()) {
         Item(stringResource(R.string.use_shell_title), Icons.AutoMirrored.Outlined.Undo, onClick = then { terminals.rename(terminal, "") })
     }
-    if (!terminal.exited) Item(stringResource(R.string.share_with_agent), Icons.Outlined.SmartToy, onClick = then { terminals.sharing = terminal })
-    if (terminal.hasShare()) Item(stringResource(R.string.stop_sharing), Icons.Outlined.Close, onClick = then { terminals.share(terminal.id, "") })
     Item(stringResource(R.string.close_terminal), Icons.Outlined.Close, danger = true, onClick = then(close))
 }
 
@@ -140,7 +135,6 @@ internal fun HostTerminalDialogs(
             dismissButton = { TextButton(onClick = { onClosing(null) }) { Text(stringResource(R.string.keep)) } },
         )
     }
-    terminals.sharing?.let { t -> ShareThreadDialog(terminals.shareable, onPick = { terminals.share(t.id, it) }) { terminals.sharing = null } }
     terminals.problem?.let {
         AlertDialog(
             onDismissRequest = { terminals.problem = null },
@@ -187,10 +181,7 @@ internal fun HostTerminalScreen(store: Store, terminals: HostTerminals, id: Stri
             )
         },
     ) { padding ->
-        TerminalPane(
-            terminals.sessions, id, { terminals.io(id) }, store, watching = false, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(),
-            shareActions = { terminals.shareActions(id, it.threadId) },
-        ) {}
+        TerminalPane(terminals.sessions, id, { terminals.io(id) }, store, watching = false, Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {}
     }
     HostTerminalDialogs(terminals, renaming, { renaming = it }, closing, { closing = it }, onClosed = onBack)
 }

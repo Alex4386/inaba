@@ -147,7 +147,7 @@ struct ThreadsList: View {
             // The terminal fills the screen on iPhone: no tab bar under it, as under a thread.
             if let terminals { HostTerminalScreen(terminals: terminals, terminal: t).toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar) }
         }
-        .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals, threads: { [workspace] in workspace.threads }),
+        .modifier(HostTerminalDialogs(terminals: terminals ?? HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals),
                                       renaming: $renamingTerminal, closing: $closingTerminal))
         .modifier(WorkspaceDialogs(workspace: workspace, enabled: !allProjects && projectSettings == nil) { t in
             if t.id == selectedID { selectedID = "" }
@@ -220,9 +220,7 @@ struct ThreadsList: View {
                     Button { openTerminal = t } label: {
                         Label { Text(verbatim: HostTerminals.name(t)).foregroundStyle(t.exited ? .secondary : .primary) } icon: { Image(systemName: "apple.terminal") }
                     }
-                    // Shared with a thread's agent.
-                    .badge(t.hasShare ? Text(Image(systemName: "sparkles")) : nil)
-                    .accessibilityValue(t.exited ? Text("Exited") : t.hasShare ? Text("Shared with an agent") : Text(verbatim: ""))
+                    .accessibilityValue(t.exited ? Text("Exited") : Text(verbatim: ""))
                     .contextMenu {
                         HostTerminalMenu(terminals: terminals, terminal: t, rename: { renamingTerminal = t }, close: { closingTerminal = t })
                     }
@@ -415,7 +413,7 @@ struct ThreadsList: View {
     private func live() async {
         guard scenePhase != .background else { return }
         async let account: Void = workspace.refreshAccount()
-        if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals, threads: { [workspace] in workspace.threads }) }
+        if terminals == nil { terminals = HostTerminals(client: workspace.inaba.host(workspace.hostID).hostTerminals) }
         while !Task.isCancelled {
             await workspace.refresh()
             await terminals?.load()

@@ -388,7 +388,7 @@ type ShareShellRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	ShellId  string                 `protobuf:"bytes,2,opt,name=shell_id,json=shellId,proto3" json:"shell_id,omitempty"`
-	// The thread whose agent gets it; empty stops sharing.
+	// thread_id, to hand it to that thread's agent; empty stops sharing.
 	AgentThreadId string `protobuf:"bytes,3,opt,name=agent_thread_id,json=agentThreadId,proto3" json:"agent_thread_id,omitempty"`
 	// Takes it back from the agent, keeping it shared: the agent waits until it is given back.
 	Hold          bool `protobuf:"varint,4,opt,name=hold,proto3" json:"hold,omitempty"`

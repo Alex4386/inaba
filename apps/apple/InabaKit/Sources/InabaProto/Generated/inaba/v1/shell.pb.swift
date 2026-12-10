@@ -129,7 +129,7 @@ public struct Inaba_V1_ShareShellRequest: Sendable {
 
   public var shellID: String = String()
 
-  /// The thread whose agent gets it; empty stops sharing.
+  /// thread_id, to hand it to that thread's agent; empty stops sharing.
   public var agentThreadID: String = String()
 
   /// Takes it back from the agent, keeping it shared: the agent waits until it is given back.

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"sync"
 
 	"connectrpc.com/connect/v2"
@@ -118,7 +117,6 @@ func (s *service) end(threadID string) {
 		sh.share.Stop()
 		sh.term.Close()
 	}
-	s.each(func(_, _ string, sh *running) { sh.share.StopFor(threadID) })
 }
 
 // each calls f with every shell, by its thread and id.
@@ -140,31 +138,20 @@ func (s *service) each(f func(thread, id string, sh *running)) {
 	}
 }
 
-// toolID names a shell to thread's agent: by its id beside its own thread ("main" for the
-// first), and with its thread's id before it beside another.
-func toolID(agentThread, thread, id string) string {
-	if id == "" {
-		id = "main"
-	}
-	if thread == agentThread {
-		return id
-	}
-	return thread + "/" + id
-}
-
-// shared is what is handed to thread's agent now, for its tools.
+// shared is what of thread's own shells is handed to its agent now, for its tools: a shell
+// goes only to its own thread's agent (decisions.md).
 func (s *service) shared(thread string) []termshare.Shared {
 	var out []termshare.Shared
 	s.each(func(from, id string, sh *running) {
-		if thread == "" || sh.share.Thread() != thread || sh.term.Exited() {
+		if thread == "" || from != thread || sh.share.Thread() != thread || sh.term.Exited() {
 			return
 		}
-		x := termshare.Shared{ID: toolID(thread, from, id), Term: sh.term, Share: sh.share}
-		if th, err := s.threads.GetThread(rpc.Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: from}); err == nil {
+		if id == "" {
+			id = "main"
+		}
+		x := termshare.Shared{ID: id, Term: sh.term, Share: sh.share}
+		if th, err := s.threads.GetThread(rpc.Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: thread}); err == nil {
 			x.Cwd = th.Cwd
-			if from != thread {
-				x.Name = "beside thread " + strings.TrimSpace(th.Title)
-			}
 		}
 		out = append(out, x)
 	})
@@ -270,7 +257,7 @@ func (s *service) AttachShell(ctx context.Context, req *inabav1.AttachShellReque
 	} else if sh, err = s.open(req.ThreadId, req.ShellId, cols, rows); err != nil {
 		return err
 	}
-	return termshare.Attach(ctx, sh.term, sh.share, "", stream.Send)
+	return termshare.Attach(ctx, sh.term, sh.share, stream.Send)
 }
 
 func (s *service) WriteShell(_ context.Context, req *inabav1.WriteShellRequest) (*inabav1.WriteShellResponse, error) {
@@ -300,6 +287,10 @@ func (s *service) ResizeShell(_ context.Context, req *inabav1.ResizeShellRequest
 }
 
 func (s *service) ShareShell(ctx context.Context, req *inabav1.ShareShellRequest) (*inabav1.ShareShellResponse, error) {
+	// A shell goes only to its own thread's agent (decisions.md).
+	if req.AgentThreadId != "" && req.AgentThreadId != req.ThreadId {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a shell is handed only to its own thread's agent")
+	}
 	// The host's seat check has held thread_id, the shell's own thread, to its driver.
 	sh, err := s.running(req.ThreadId, req.ShellId)
 	if err != nil {
@@ -319,10 +310,6 @@ func (s *service) ShareShell(ctx context.Context, req *inabav1.ShareShellRequest
 	}
 	if sh.term.Exited() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "that shell has exited; open it again to hand it over")
-	}
-	// The agent's thread is another seat: the caller must be one who may drive it too.
-	if err := s.threads.MayDrive(ctx, req.AgentThreadId); err != nil {
-		return nil, err
 	}
 	th, err := s.threads.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: req.AgentThreadId})
 	if err != nil {

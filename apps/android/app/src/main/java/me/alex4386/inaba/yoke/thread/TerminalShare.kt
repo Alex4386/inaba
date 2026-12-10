@@ -3,8 +3,8 @@ package me.alex4386.inaba.yoke.thread
 import inaba.v1.Host
 
 /**
- * What a shared terminal's owner does to its share: the host's calls for a host terminal or a thread's shell (the
- * web's ShareActions in terminal-share.tsx, InabaKit's TerminalShareActions).
+ * What a thread's driver does to its shell handed to the thread's agent (the web's ShareActions in terminal-share.tsx,
+ * InabaKit's TerminalShareActions).
  */
 class ShareActions(val hold: () -> Unit, val giveBack: () -> Unit, val stop: () -> Unit)
 
@@ -19,11 +19,3 @@ val Host.TerminalShare?.mode: ShareMode?
         holder == Host.TerminalHolder.TERMINAL_HOLDER_AGENT -> ShareMode.AGENT
         else -> ShareMode.IDLE
     }
-
-/** How many of a host's threads are offered to share with, the latest first, as the web's picker. */
-private const val MAX_SHAREABLE = 50
-
-/** The threads a terminal can be shared with: ones whose agent holds a conversation, as the tools are its; not except. */
-fun shareable(threads: List<Host.Thread>?, except: String? = null): List<Host.Thread> =
-    threads.orEmpty().filter { !it.isArchived && it.mode == Host.ThreadMode.THREAD_MODE_STRUCTURED && it.id != except }
-        .sortedByDescending { it.lastActive }.take(MAX_SHAREABLE)
