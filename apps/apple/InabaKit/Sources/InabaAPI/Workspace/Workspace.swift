@@ -167,3 +167,25 @@ public struct WorkspaceRoute: Equatable, Sendable {
         }
     }
 }
+
+/// What a window shows for the thread it was asked for, by id, as a notification or a link names it before the host
+/// or its threads have been read.
+public enum ThreadPick: Equatable, Sendable {
+    /// None was asked for.
+    case unpicked
+    /// The host or its threads are still being read, or none of those reads began after it was asked for.
+    case loading
+    /// A read that began after it was asked for did not have it: ended, removed, or never this host's.
+    case gone
+    case thread(Inaba_V1_Thread)
+}
+
+/// - parameter hostKnown: the host has been read, which the thread's screen needs as well.
+/// - parameter readSince: a read of the threads that began after this id was asked for has landed, so a new thread
+///   or one a notification names is not taken as gone from a list read before it.
+public func pickThread(_ id: String, in threads: [Inaba_V1_Thread]?, hostKnown: Bool, readSince: Bool) -> ThreadPick {
+    guard !id.isEmpty else { return .unpicked }
+    guard hostKnown, let threads else { return .loading }
+    if let t = threads.first(where: { $0.id == id }) { return .thread(t) }
+    return readSince ? .gone : .loading
+}

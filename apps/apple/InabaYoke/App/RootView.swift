@@ -34,8 +34,15 @@ struct RootView: View {
     /// The column in front where they are stacked, as on iPhone: picking a row moves it, and a link's thread asks for
     /// the thread's, as its row is not in the list to be picked while the list has not been read.
     @State private var front = NavigationSplitViewColumn.sidebar
+    /// The thread a read of the host's threads that began after it was picked looked for: until then, one missing
+    /// from the list is still on its way rather than gone.
+    @State private var readFor = ""
 
-    private var thread: Inaba_V1_Thread? { workspace?.threads?.first { $0.id == threadID } }
+    /// The picked thread, as far as what has been read says.
+    private var pick: ThreadPick {
+        let known = host != nil && host?.id == workspace?.hostID
+        return pickThread(hostID.isEmpty ? "" : threadID, in: workspace?.threads, hostKnown: known, readSince: readFor == threadID)
+    }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $front) {
@@ -64,7 +71,7 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 400, ideal: 400)
         } detail: {
             Group {
-                if let host, let workspace, host.id == workspace.hostID, let thread {
+                if let host, let workspace, host.id == workspace.hostID, case .thread(let thread) = pick {
                     ThreadView(host: host, workspace: workspace, thread: thread, onOpen: { threadID = $0 }, onEnded: { threadID = "" })
                         // Read once it has been on screen a moment, so a stream of events sends one mark.
                         .task(id: "\(thread.id) \(thread.activitySeq) \(scenePhase == .active)") {
@@ -73,6 +80,27 @@ struct RootView: View {
                             guard !Task.isCancelled else { return }
                             await workspace.markSeen(thread)
                         }
+                } else if pick == .loading, let workspace, !workspace.error.isEmpty {
+                    // Its reads keep failing, and on iPhone the list that would say so is not on screen. They go on
+                    // being tried; Try Again tries at once. With no host read, it is the server that is not reached.
+                    ContentUnavailableView {
+                        if let host, host.id == workspace.hostID, !host.online {
+                            Label("\(host.name) Is Offline", systemImage: "moon.zzz")
+                        } else if let host, host.id == workspace.hostID {
+                            Label("Can't Reach \(host.name)", systemImage: "exclamationmark.triangle")
+                        } else {
+                            Label("Can't Reach the Server", systemImage: "exclamationmark.triangle")
+                        }
+                    } description: {
+                        Text(verbatim: workspace.error)
+                    } actions: {
+                        Button("Try Again") { reload += 1 }
+                    }
+                } else if pick == .loading {
+                    // A thread asked for, as a notification's that launched yoke, while what it needs is still read.
+                    ProgressView()
+                } else if pick == .gone {
+                    ContentUnavailableView("Thread Not Found", systemImage: "bubble.left.and.text.bubble.right")
                 } else if let host, let workspace, host.id == workspace.hostID {
                     HostHome(host: host, workspace: workspace, threadID: $threadID)
                 } else {
@@ -97,15 +125,17 @@ struct RootView: View {
             // even with no change seen: a notification that launched yoke picks its host before this first runs.
             if let pendingThread { threadID = pendingThread } else if old != new, !old.isEmpty { threadID = "" }
             pendingThread = nil
+            readFor = ""
             workspace = new.isEmpty ? nil : session.inaba.map { HostWorkspace(inaba: $0, hostID: new) }
         }
         // A notification tapped for this window: its host, then its thread, as if picked.
         // Initial too: a notification that launched the app is in before this view is.
         .onChange(of: scene.opened, initial: true) { _, link in
-            // Here, before a notification's thread is picked, so as not to set that aside too.
+            // Not when a notification's thread is about to be picked: the host it names may be the one set aside, which
+            // set back in the same moment is no change, and its thread would not be picked.
             if !launched {
                 launched = true
-                if UIDevice.current.userInterfaceIdiom == .phone { (hostID, threadID) = ("", "") }
+                if UIDevice.current.userInterfaceIdiom == .phone, link == nil { (hostID, threadID) = ("", "") }
             }
             guard let link else { return }
             scene.opened = nil
@@ -134,18 +164,25 @@ struct RootView: View {
         // The picked host, read here as well as by the list: on iPhone a window restored on a host opens past the
         // list, which is then never on screen to read it, and the host would stay unknown.
         .task(id: "\(hostID) \(reload)") {
-            guard !hostID.isEmpty, host?.id != hostID, let inaba = session.inaba,
-                  let r = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value() else { return }
-            if let found = r.hosts.first(where: { $0.id == hostID }) { host = found } else { hostID = "" }
+            // Until it is read: a first call as yoke launches may fail, and nothing else reads it then.
+            while !hostID.isEmpty, host?.id != hostID, let inaba = session.inaba, !Task.isCancelled {
+                if let r = try? await inaba.hosts.listHosts(request: Inaba_V1_ListHostsRequest()).value(), !Task.isCancelled {
+                    if let found = r.hosts.first(where: { $0.id == hostID }) { host = found } else { hostID = "" }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
         // The picked thread's host, read here as well as by its list of threads: a notification's thread opens past
         // that list on iPhone, which is then never on screen to read them, and the thread would stay unknown.
         .task(id: "\(workspace?.hostID ?? "") \(threadID) \(reload)") {
             guard let workspace, !threadID.isEmpty else { return }
-            // Until they have been read once: a first read as yoke launches may fail.
-            while workspace.threads == nil, !Task.isCancelled {
-                await workspace.refresh()
-                if workspace.threads == nil { try? await Task.sleep(for: .seconds(2)) }
+            let id = threadID
+            if workspace.threads?.contains(where: { $0.id == id }) == true { return readFor = id }
+            // Until a read lands: a first read as yoke launches may fail.
+            while !Task.isCancelled {
+                if await workspace.refresh() { return readFor = id }
+                try? await Task.sleep(for: .seconds(2))
             }
         }
         .task(id: "\(hostID) \(threadID) \(scenePhase)") { await heartbeat() }

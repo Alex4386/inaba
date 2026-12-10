@@ -78,7 +78,9 @@ struct HostHome: View {
 
     var body: some View {
         let recent = Array((workspace.threads ?? []).filter { !$0.isArchived }.prefix(6))
-        if recent.isEmpty {
+        if workspace.threads == nil {
+            ProgressView()
+        } else if recent.isEmpty {
             ContentUnavailableView("No Thread Selected", systemImage: "bubble.left.and.text.bubble.right")
         } else {
             List {

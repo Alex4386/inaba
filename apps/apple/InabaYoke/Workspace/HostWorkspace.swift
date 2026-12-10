@@ -32,6 +32,9 @@ final class HostWorkspace {
     private(set) var forking = false
     /// Counts reads, so one that started before a change and lands after it does not put back the list from before.
     private var reads = 0
+    /// Reads in a row that failed. The first is read again before it is said: a call cut short while the network
+    /// wakes with yoke, or by the direct connections' reset, is not the host being out of reach.
+    private var failures = 0
 
     /// A thread's driver seat, as presence says: the host takes changes to the thread from its driver's account
     /// (any of its tabs and apps) and administrators alone (and the owner, where the host's settings let them).
@@ -141,14 +144,17 @@ final class HostWorkspace {
 
     // MARK: Reading
 
-    /// The threads and projects, unless a later read began meanwhile: that one has what is newer.
-    func refresh() async {
+    /// The threads and projects, unless a later read began meanwhile: that one has what is newer. Answers whether
+    /// this read's threads are the ones now held.
+    @discardableResult func refresh() async -> Bool {
         reads += 1
         let read = reads
         async let t = host.threads.listThreads(request: Inaba_V1_ListThreadsRequest()).result
         async let p = host.projects.listProjects(request: Inaba_V1_ListProjectsRequest()).result
         let (threadsRead, projectsRead) = await (t, p)
-        guard read == reads else { return }
+        // Cancelled, as the window moved on from it: nothing failed.
+        guard read == reads, !Task.isCancelled else { return false }
+        if case .success(let r) = projectsRead, r.projects != projects { projects = r.projects }
         switch threadsRead {
         case .success(let r):
             let list = newest(r.threads)
@@ -156,11 +162,19 @@ final class HostWorkspace {
             LiveActivities.update(hostID: hostID, threads: list)
             // Read again after failing: the server may have restarted meanwhile, forgetting the activities it followed.
             // shortcut: a restart between two reads goes unseen until yoke next comes to the front; a server restart signal would catch it.
-            if !error.isEmpty { LiveActivities.resume() }
-            error = ""
-        case .failure(let e): error = Problem.describe(e)
+            if failures > 0 { LiveActivities.resume() }
+            (failures, error) = (0, "")
+            return true
+        case .failure(let e):
+            failures += 1
+            if failures == 1 {
+                try? await Task.sleep(for: .seconds(1))
+                if read == reads, !Task.isCancelled { return await refresh() }
+                return false
+            }
+            error = Problem.describe(e)
+            return false
         }
-        if case .success(let r) = projectsRead, r.projects != projects { projects = r.projects }
     }
 
     /// The account's marks and snoozes, and the host's agents: read when the window comes back.

@@ -246,6 +246,7 @@ final class Conversation {
             if let older { (req.beforeSeq, req.tail) = (older, Self.olderTail) }
             var whole = true
             var swapping = false
+            var broke: String?
             cancelStream = { swapping = true; stream.cancel() }
             do {
                 try stream.send(req)
@@ -265,18 +266,22 @@ final class Conversation {
                             readOlder(failed: nil)
                             return
                         }
-                        if code != .ok, !swapping { streamError = error.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
+                        // Cancelled, as the screen was left, is no break to tell.
+                        if code != .ok, !swapping, !Task.isCancelled { broke = error.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
                     case .headers:
                         break
                     }
                 }
             } catch {
-                streamError = Problem.describe(error)
+                if !Task.isCancelled { broke = Problem.describe(error) }
             }
             stream.cancel()
             cancelStream = {}
             if swapping { continue }
-            if older != nil { readOlder(failed: streamError ?? String(localized: "The connection to the host was lost.")) }
+            // Said from the second break in a row: the first is opened again at once, as a stream cut while the network
+            // wakes with yoke, or by the direct connections' reset, is not the host being out of reach.
+            if let broke, wait > 1 { streamError = broke }
+            if older != nil { readOlder(failed: broke ?? String(localized: "The connection to the host was lost.")) }
             // Longer while the host is away, as while it restarts.
             try? await Task.sleep(for: .seconds(wait))
             wait = min(wait * 2, 30)

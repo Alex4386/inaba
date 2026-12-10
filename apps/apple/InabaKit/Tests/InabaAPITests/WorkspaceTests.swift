@@ -108,4 +108,18 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(WorkspaceRoute(URL(string: "me.alex4386.inaba://hosts/h2/threads/t2")!)?.thread, "t2")
         XCTAssertNil(WorkspaceRoute(URL(string: "me.alex4386.inaba://auth-callback?code=x")!))
     }
+
+    func testAPickedThreadLoadsUntilAReadSinceSaysItIsGone() {
+        let t = thread("t1", at: 1)
+        XCTAssertEqual(pickThread("", in: [t], hostKnown: true, readSince: true), .unpicked)
+        // A notification's thread before the host, or its threads, are read: a wait, not "No Thread".
+        XCTAssertEqual(pickThread("t1", in: nil, hostKnown: false, readSince: false), .loading)
+        XCTAssertEqual(pickThread("t1", in: [t], hostKnown: false, readSince: true), .loading)
+        XCTAssertEqual(pickThread("t1", in: nil, hostKnown: true, readSince: true), .loading)
+        XCTAssertEqual(pickThread("t1", in: [t], hostKnown: true, readSince: false), .thread(t))
+        // Missing from a list read before it was asked for, as a thread just started: still a wait.
+        XCTAssertEqual(pickThread("t2", in: [t], hostKnown: true, readSince: false), .loading)
+        XCTAssertEqual(pickThread("t2", in: [t], hostKnown: true, readSince: true), .gone)
+        XCTAssertEqual(pickThread("t2", in: [], hostKnown: true, readSince: true), .gone)
+    }
 }

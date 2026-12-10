@@ -113,7 +113,14 @@ public struct Inaba: Sendable {
         // Only the monitor's queue, a serial one, touches it.
         nonisolated(unsafe) var last: String?
         monitor.pathUpdateHandler = { path in
-            let now = "\(path.status) \(path.availableInterfaces.map(\.name))"
+            // The network calls go out on, as Android's default network: not its coming up, nor another appearing beside
+            // it, as cellular's does while the radio wakes with yoke, which would cut the first calls for nothing.
+            // A drop in between is a change though the same interface comes back, as Wi-Fi to another Wi-Fi or cellular
+            // regained with a new address, as Android's new Network is; before any network was seen, it is only coming up.
+            guard path.status == .satisfied, let now = path.availableInterfaces.first?.name else {
+                if last != nil { last = "" }
+                return
+            }
             // The first is the network as it was when watching began.
             if let before = last, before != now { inaba_peer_reset() }
             last = now

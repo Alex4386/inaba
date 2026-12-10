@@ -148,7 +148,8 @@ struct HostsList: View {
             let now = list.first { $0.id == selectedID }
             if now != selected { selected = now }
         case .failure(let e):
-            error = Problem.describe(e)
+            // Cancelled, as the list was read again: nothing failed.
+            if !Task.isCancelled { error = Problem.describe(e) }
         }
     }
 }
