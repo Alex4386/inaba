@@ -192,6 +192,7 @@
     <string name="end_thread">End Thread</string>
     <string name="end_thread_ellipsis">End Thread…</string>
     <string name="end_title">End %1$s?</string>
+    <string name="end_failed">Could not end %1$s: %2$s</string>
     <string name="end_message">Its process is stopped and the thread is removed from this host. Files it changed stay as they are.</string>
     <string name="pin_to_top">Pin to Top</string>
     <string name="keep_it">Keep It</string>
@@ -206,6 +207,7 @@
     <string name="muted_by_project">Muted by Project</string>
     <string name="muted">Muted</string>
     <string name="muted_until">Muted until %1$s</string>
+    <string name="mark_read">Mark as Read</string>
     <string name="mark_unread">Mark as Unread</string>
     <string name="read">Read</string>
     <string name="unread">Unread</string>
@@ -240,6 +242,9 @@
     <string name="too_long_title">Message Too Long</string>
     <string name="too_long">The message is longer than %1$,d characters. Shorten it or attach the text as a file with @.</string>
     <string name="queue_paused">The queue is paused.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="position">Position</string>
     <string name="resume">Resume</string>
     <string name="stop">Stop</string>
     <string name="force_stop">Force Stop</string>

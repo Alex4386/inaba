@@ -79,6 +79,11 @@ class Store(context: Context) {
         get() = prefs.getString("relayDevice", null)
         set(v) = prefs.edit().putString("relayDevice", v).apply()
 
+    /** The name it was registered under first, kept so registering again each time the app comes back does not re-date it (Inaba.device). */
+    var relayLabel: String?
+        get() = prefs.getString("relayLabel", null)
+        set(v) = prefs.edit().putString("relayLabel", v).apply()
+
     /** This device's X25519 private key for notifications sealed to it (play's FCM), made on first use. */
     var pushKey: ByteArray?
         get() = prefs.getString("pushKey", null)?.let { runCatching { open(it) }.getOrNull() }
@@ -98,7 +103,8 @@ class Store(context: Context) {
 
     /** A way for notifications to come was chosen, Off among them: what allowing the system's prompt turns on by itself does not choose over it. */
     var pushChosen: Boolean
-        get() = prefs.getBoolean("pushChosen", false)
+        // An install from before this key picked its way in Settings, which wrote pushMode: that choice stands.
+        get() = prefs.getBoolean("pushChosen", prefs.contains("pushMode"))
         set(v) = prefs.edit().putBoolean("pushChosen", v).apply()
 
     /** The client a reply written into a notification is sent from, apart from any window's (Pusher.replyClient). */
@@ -144,7 +150,7 @@ class Store(context: Context) {
 
     /** With the sign-in goes this device's notification key: one still on its way for the account cannot be opened (Pusher.forget). */
     fun signOut() {
-        prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").remove("pushKey").apply()
+        prefs.edit().remove("server").remove("token").remove("tokenId").remove("relayDevice").remove("relayLabel").remove("pushKey").apply()
     }
 
     private fun key(): SecretKey {

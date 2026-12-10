@@ -1,5 +1,6 @@
 package me.alex4386.inaba.yoke.thread
 
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,10 +15,12 @@ import java.util.Calendar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import me.alex4386.inaba.yoke.Inaba
 import me.alex4386.inaba.yoke.Problem
+import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.notify.LiveUpdates
 
@@ -282,7 +285,17 @@ class HostWorkspace(private val app: YokeApp, private val inaba: Inaba, val host
     fun end(t: Host.Thread) = act {
         reads++
         threads = threads?.filterNot { it.id == t.id }
-        api.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(t.id).build()).getOrThrow()
+        // In the app's scope, as the open thread leaves at once: from a notification this workspace is its screen's
+        // own, cleared as it goes, which would cancel the request; failing then, there is no list to say so but a toast.
+        val mine = viewModelScope
+        app.scope.async {
+            try {
+                api.deleteThread(Host.DeleteThreadRequest.newBuilder().setThreadId(t.id).build()).getOrThrow()
+            } catch (e: Exception) {
+                if (!mine.isActive) Toast.makeText(app, app.getString(R.string.end_failed, t.title.ifEmpty { app.getString(R.string.untitled) }, Problem.describe(e)), Toast.LENGTH_LONG).show()
+                throw e
+            }
+        }.await()
     }
 
     /** A copy through the turn holding seq (the thread's latest event without), as a new thread, handed to made; nothing while another fork is on its way. */

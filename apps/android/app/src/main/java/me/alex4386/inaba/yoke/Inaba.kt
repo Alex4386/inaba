@@ -62,7 +62,7 @@ class Inaba(
     onUnauthenticated: (() -> Unit)? = null,
 ) {
     private val http = OkHttpClient.Builder()
-        .addInterceptor(localOnly)
+        .addInterceptor(localOnly).addNetworkInterceptor(localOnly)
         .apply { if (token != null) addInterceptor { it.proceed(it.request().newBuilder().header("Authorization", "Bearer $token").build()) } }
         .build()
 
@@ -94,7 +94,7 @@ class Inaba(
     )
 
     /** For addresses that are not the server's: it carries no token. */
-    private val strangers by lazy { OkHttpClient.Builder().addInterceptor(localOnly).build() }
+    private val strangers by lazy { OkHttpClient.Builder().addInterceptor(localOnly).addNetworkInterceptor(localOnly).build() }
 
     private val root by lazy { client(server) }
     val auth by lazy { AuthServiceClient(root) }
@@ -193,7 +193,8 @@ class Inaba(
         /**
          * Plain http goes to the local network alone, as iOS lets it (NSAllowsLocalNetworking); anywhere else it is
          * refused before connecting, with the exception the system's own policy would throw, which Problem says as
-         * "This server needs HTTPS".
+         * "This server needs HTTPS". A redirect is followed past application interceptors, so it is also a network
+         * interceptor, which sees each hop: one redirected to plain http elsewhere is refused before anything is sent.
          */
         private val localOnly = okhttp3.Interceptor { chain ->
             val url = chain.request().url

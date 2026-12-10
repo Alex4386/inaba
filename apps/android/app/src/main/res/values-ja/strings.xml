@@ -191,6 +191,7 @@
     <string name="end_thread">スレッドを終了</string>
     <string name="end_thread_ellipsis">スレッドを終了…</string>
     <string name="end_title">%1$sを終了しますか？</string>
+    <string name="end_failed">%1$sを終了できませんでした: %2$s</string>
     <string name="end_message">プロセスが停止し、スレッドはこのホストから削除されます。変更されたファイルはそのまま残ります。</string>
     <string name="pin_to_top">上部にピン留め</string>
     <string name="keep_it">残す</string>
@@ -205,6 +206,7 @@
     <string name="muted_by_project">プロジェクトでミュート中</string>
     <string name="muted">ミュート中</string>
     <string name="muted_until">%1$sまでミュート</string>
+    <string name="mark_read">既読にする</string>
     <string name="mark_unread">未読にする</string>
     <string name="read">既読にする</string>
     <string name="unread">未読</string>
@@ -239,6 +241,9 @@
     <string name="too_long_title">メッセージが長すぎます</string>
     <string name="too_long">メッセージが%1$,d文字を超えています。短くするか、@でテキストをファイルとして添付してください。</string>
     <string name="queue_paused">キューは一時停止中です。</string>
+    <string name="play">再生</string>
+    <string name="pause">一時停止</string>
+    <string name="position">再生位置</string>
     <string name="resume">再開</string>
     <string name="stop">停止</string>
     <string name="force_stop">強制停止</string>

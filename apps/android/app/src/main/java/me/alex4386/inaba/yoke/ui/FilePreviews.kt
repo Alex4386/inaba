@@ -15,9 +15,19 @@ import android.os.ParcelFileDescriptor
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +99,10 @@ internal fun mediaOf(vararg mimes: String): Media? = mimes.firstNotNullOfOrNull 
 /** A picture that moves (a GIF, a WebP, an animated PNG), playing; null for one that does not, or before Android 9. */
 internal fun animated(file: File, mime: String): Drawable? {
     if (Build.VERSION.SDK_INT < 28 || mime !in listOf("image/gif", "image/webp", "image/png", "image/apng", "image/avif", "image/heif")) return null
-    return runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) as? AnimatedImageDrawable }.getOrNull()
+    return runCatching {
+        // Told by the header: a still one is decoded at a pixel and dropped, not at full size, for the sampled path to show.
+        ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) { decoder, info, _ -> if (!info.isAnimated) decoder.setTargetSize(1, 1) } as? AnimatedImageDrawable
+    }.getOrNull()
 }
 
 /** A picture that moves, fitted and playing, pinched to zoom as a still one is. */
@@ -239,36 +252,76 @@ internal fun PdfPreview(file: File) {
 }
 
 /**
- * A video or a sound played by the platform's player, with its controls (play, pause, the position), as Quick Look
- * plays them in the page. A sound shows what it is above its controls, which stay up.
+ * A video or a sound played by the platform's player, with its controls (play, pause, the position) under it in the
+ * page, as Quick Look plays them. Not the framework's MediaController: its own window takes Back to hide itself, and a
+ * sound's, once hidden, could not be had again. A sound shows what it is above its controls.
  */
 @Composable
 internal fun MediaPreview(file: File, audio: Boolean, above: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        if (audio) Box(Modifier.align(Alignment.Center)) { above() }
-        AndroidView(
-            factory = { c ->
-                FrameLayout(c).apply {
-                    val video = VideoView(c)
-                    val size = if (audio) 1 else FrameLayout.LayoutParams.MATCH_PARENT
-                    addView(video, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-                    val controls = MediaController(c)
-                    controls.setAnchorView(this)
-                    video.setMediaController(controls)
-                    // The first frame shows, and the controls, until played as Quick Look waits to be.
-                    video.setOnPreparedListener {
-                        video.seekTo(1)
-                        controls.show(if (audio) 0 else 3000)
-                    }
-                    video.setVideoURI(Uri.fromFile(file))
-                    tag = controls
-                }
-            },
-            onRelease = {
-                (it.tag as? MediaController)?.hide()
-                (it.getChildAt(0) as? VideoView)?.stopPlayback()
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+    var player by remember { mutableStateOf<VideoView?>(null) }
+    var duration by remember { mutableIntStateOf(0) }
+    var position by remember { mutableIntStateOf(0) }
+    var playing by remember { mutableStateOf(false) }
+    // Where the thumb is while dragged, so the player's position does not pull it back.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(player, duration) {
+        val p = player ?: return@LaunchedEffect
+        if (duration <= 0) return@LaunchedEffect
+        while (true) {
+            position = p.currentPosition
+            playing = p.isPlaying
+            delay(250)
+        }
     }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (audio) Box(Modifier.align(Alignment.Center)) { above() }
+            AndroidView(
+                factory = { c ->
+                    FrameLayout(c).apply {
+                        val video = VideoView(c)
+                        val size = if (audio) 1 else FrameLayout.LayoutParams.MATCH_PARENT
+                        addView(video, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
+                        // The first frame shows until played, as Quick Look waits to be.
+                        video.setOnPreparedListener {
+                            video.seekTo(1)
+                            duration = it.duration
+                        }
+                        video.setOnCompletionListener { playing = false }
+                        video.setVideoURI(Uri.fromFile(file))
+                        player = video
+                    }
+                },
+                onRelease = { (it.getChildAt(0) as? VideoView)?.stopPlayback() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = duration > 0, onClick = {
+                val p = player ?: return@IconButton
+                if (p.isPlaying) p.pause() else p.start()
+                playing = p.isPlaying
+            }) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, stringResource(if (playing) R.string.pause else R.string.play))
+            }
+            Text(clock(dragging?.toInt() ?: position), style = MaterialTheme.typography.labelMedium)
+            val label = stringResource(R.string.position)
+            Slider(
+                value = dragging ?: position.toFloat(), valueRange = 0f..duration.coerceAtLeast(1).toFloat(), enabled = duration > 0,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { player?.seekTo(it.toInt()); position = it.toInt() }
+                    dragging = null
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = label },
+            )
+            Text(clock(duration), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** A position in milliseconds as m:ss, or h:mm:ss for an hour or more. */
+private fun clock(ms: Int): String {
+    val s = ms.coerceAtLeast(0) / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }

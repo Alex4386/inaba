@@ -773,7 +773,8 @@ private fun AccountHostsPage(detail: Server.UserDetail, onBack: () -> Unit, onOp
 
 /**
  * A row with a place on a host to pick: an account's on one of the hosts, or a member's on this one. Tapped, the
- * choices, as the iPhone's inline picker; held, the actions not swiped; swiped from the end, the ones that are.
+ * choices, as the iPhone's inline picker; held, all its actions; swiped from the end, those marked to swipe, which are
+ * in the held menu too, for those who do not swipe.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -785,7 +786,7 @@ internal fun AccessRow(
     var menu by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     val shown = picks.find { it.value == role }?.name ?: stringResource(roleLabel(role))
-    val menuActions = actions.filter { !it.swipe }
+    val menuActions = actions
     SwipeActions(emptyList(), actions.filter { it.swipe }.map { SwipeAction(it.label, it.icon, colors.error, colors.onError, it.run) }, shapes.shape) {
         Box {
             SegmentedListItem(

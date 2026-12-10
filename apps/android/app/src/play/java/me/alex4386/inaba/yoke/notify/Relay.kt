@@ -61,7 +61,7 @@ object Relay {
                     .setEndpoint(handle)
                     .setPublicKey(Base64.encodeToString(PushKey.publicKey(app.store), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
                     .setRelayUrl(BuildConfig.PUSH_RELAY)
-                    .setLabel(Inaba.device(app))
+                    .setLabel(app.store.relayLabel ?: Inaba.device(app).also { app.store.relayLabel = it })
                     .build(),
             ).getOrThrow()
             app.store.relayDevice = device.id

@@ -199,7 +199,7 @@ internal fun DevicesScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
         top = {
             item(key = "this device") {
                 ListItem(
-                    onClick = { turn(mode == PushMode.OFF) },
+                    checked = mode != PushMode.OFF, onCheckedChange = { turn(it) },
                     enabled = !turning,
                     trailingContent = { Switch(mode != PushMode.OFF, null, enabled = !turning) },
                 ) { Text(stringResource(R.string.get_notifications_here)) }

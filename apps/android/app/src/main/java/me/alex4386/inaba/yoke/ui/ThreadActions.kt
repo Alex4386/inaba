@@ -321,9 +321,11 @@ internal fun ThreadMenu(
                 byProject -> if (conversation != null) Item(stringResource(R.string.muted_by_project), Icons.Outlined.NotificationsOff, enabled = false) {}
                 else -> Item(stringResource(R.string.mute), Icons.Outlined.NotificationsOff, more = true) { onPage(MenuPage.Mute) }
             }
+            // A row's Read is in its menu as well as its swipe, for those who do not swipe (TalkBack, a keyboard).
+            if (conversation == null && unread) Item(stringResource(R.string.mark_read), Icons.Outlined.MarkEmailRead, onClick = then { workspace.markSeen(thread) })
             if (markUnread) Item(stringResource(R.string.mark_unread), Icons.Outlined.MarkEmailUnread, onClick = then { workspace.markUnread(thread) })
             // Not a second line under the first, in a row's menu with neither.
-            if (own != null || !byProject || conversation != null || markUnread) HorizontalDivider()
+            if (own != null || !byProject || conversation != null || markUnread || unread) HorizontalDivider()
             if (project != null && (onNewThread != null || onProjectSettings != null)) {
                 Item(stringResource(R.string.project), Icons.Outlined.Folder, more = true) { onPage(MenuPage.Project) }
             }

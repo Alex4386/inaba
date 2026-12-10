@@ -191,6 +191,7 @@
     <string name="end_thread">스레드 종료</string>
     <string name="end_thread_ellipsis">스레드 종료…</string>
     <string name="end_title">%1$s을(를) 종료할까요?</string>
+    <string name="end_failed">%1$s을(를) 종료하지 못했습니다: %2$s</string>
     <string name="end_message">프로세스가 중지되고 스레드가 이 호스트에서 삭제됩니다. 변경한 파일은 그대로 남습니다.</string>
     <string name="pin_to_top">맨 위에 고정</string>
     <string name="keep_it">유지</string>
@@ -205,6 +206,7 @@
     <string name="muted_by_project">프로젝트 알림 비활성화됨</string>
     <string name="muted">알림 비활성화됨</string>
     <string name="muted_until">%1$s까지 알림 비활성화됨</string>
+    <string name="mark_read">읽음으로 표시</string>
     <string name="mark_unread">읽지 않음으로 표시</string>
     <string name="read">읽음</string>
     <string name="unread">읽지 않음</string>
@@ -239,6 +241,9 @@
     <string name="too_long_title">메시지가 너무 김</string>
     <string name="too_long">메시지가 %1$,d자를 넘습니다. 줄이거나 @로 텍스트를 파일로 첨부하세요.</string>
     <string name="queue_paused">대기열이 일시 정지되었습니다.</string>
+    <string name="play">재생</string>
+    <string name="pause">일시 정지</string>
+    <string name="position">재생 위치</string>
     <string name="resume">재개</string>
     <string name="stop">중지</string>
     <string name="force_stop">강제 중지</string>
