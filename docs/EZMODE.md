@@ -33,6 +33,28 @@ The easiest thing your OS has, so you don't have to learn it:
 
 It runs **this** `inaba` binary, as you, with the same settings and sign-in `inaba connect` would use. If you passed `--config`, `--data` or `--socket`, those go along too, and so does anything after `--`.
 
+## The Windows tray icon
+
+On Windows the host shows inaba's ears in the notification area while it runs: filled when it is connected to the server, outlined while it connects, faded when the link dropped and it is trying again. Hover for the host's name and state. Its menu has:
+
+- **Open Web UI**: the host's page, in your default browser.
+- **Open Log Folder**: where `inaba.log` is.
+- **Check for Updates**, then **Update now**: the update the web UI offers, followed by a restart. On a nightly build this uses your `gh` sign-in, and the item says so.
+- **Restart**: what `inaba restart` does.
+
+- **Desktop Helper ▸**: everything about the desktop helper, in a submenu of its own (below).
+- **Quit**: stops the host, as Ctrl+C would. The task stays, so it starts again the next time you sign in.
+
+Update now and Restart ask first, since turns that are running on the host end, for everyone using it.
+
+The **Desktop Helper** submenu starts with the helper's state (not installed, installed but not running, running, an update available, or installed for another user of the PC), then what can be done: **Install Desktop Helper…**, **Update Desktop Helper…** or **Uninstall Desktop Helper…**. The desktop helper is a Windows service run as SYSTEM that lets inaba show and drive the lock screen, UAC prompts, the Ctrl+Alt+Del screen and windows run as administrator; whoever drives the desktop from inaba can then answer UAC prompts. Installed, it's in use; there's no separate on/off. Each of these explains that first and asks, and then Windows asks for an administrator. When an update is waiting, the submenu says so in its title, **Desktop Helper — Update Available**.
+
+The same question shows up at the machine when someone asks for it from inaba (Request install, update or removal in the desktop module's settings): nothing is installed or removed from afar. And after inaba updated itself with a newer helper beside it, it asks once whether to update the helper; say No and it won't ask again for that version (the menu still does it).
+
+The menu is in English, Korean or Japanese, after your Windows display language.
+
+The icon is shown only when the host's log goes to a file, as the task runs it; `inaba connect` in a terminal has the terminal for that. Don't want it? Put `no_tray: true` in your [settings file](./CONFIGURATION.md) and restart the host. Without the icon (or in a terminal), the desktop helper's questions still show up at the machine when someone asks from inaba, as boxes of their own; a host run as a Windows service has no one to ask, so the request fails and says so.
+
 ## Things it takes along, and things it doesn't
 
 - **Your shell's `PATH`** (Linux and macOS), so the host finds the same `claude`, `npx` and friends you do. Installed an agent somewhere new? Run `inaba ezmode install` again.

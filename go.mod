@@ -11,6 +11,7 @@ tool (
 require (
 	connectrpc.com/connect/v2 v2.0.0
 	connectrpc.com/vanguard v0.5.0
+	fyne.io/systray v1.12.2
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/coder/acp-go-sdk v0.20.0
 	github.com/coder/websocket v1.8.15

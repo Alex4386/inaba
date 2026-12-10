@@ -116,6 +116,9 @@ such as `https://*.example.com`. `*` sends no frame header at all, letting any p
 | `data` | `--data` | `INABA_DATA` |
 | `socket` | `--socket` | `INABA_SOCKET` |
 | `listen` | `--listen` | `INABA_LISTEN` |
+| `no_tray` | `--no-tray` | `INABA_NO_TRAY` |
+
+`no_tray: true` keeps the host out of the Windows notification area (see [ezmode](./EZMODE.md#the-windows-tray-icon)).
 
 `listen` serves the host's API with every permission and no sign-in, for local
 development; it accepts only a loopback address such as `127.0.0.1:8081`, answers only

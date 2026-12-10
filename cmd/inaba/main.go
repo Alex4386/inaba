@@ -19,6 +19,7 @@ import (
 	"github.com/Alex4386/inaba/internal/hostrun"
 	"github.com/Alex4386/inaba/internal/mcpbridge"
 	"github.com/Alex4386/inaba/internal/modules/browser"
+	"github.com/Alex4386/inaba/internal/tray"
 	"github.com/Alex4386/inaba/internal/version"
 )
 
@@ -68,10 +69,12 @@ type settings struct {
 	Data   string `koanf:"data"`
 	Socket string `koanf:"socket"`
 	Listen string `koanf:"listen"`
+	// NoTray keeps the host out of Windows' notification area.
+	NoTray bool `koanf:"no_tray"`
 }
 
 // flagKeys maps each flag to the setting it overrides.
-var flagKeys = map[string]string{"server": "server", "token": "token", "data": "data", "socket": "socket", "listen": "listen"}
+var flagKeys = map[string]string{"server": "server", "token": "token", "data": "data", "socket": "socket", "listen": "listen", "no-tray": "no_tray"}
 
 var (
 	cfg settings
@@ -144,7 +147,7 @@ func connectCommand() *cobra.Command {
 		Use:   "connect",
 		Short: "Connect this machine to an inaba-server and run its threads",
 		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := logTo(); err != nil {
 				return err
 			}
@@ -160,6 +163,13 @@ func connectCommand() *cobra.Command {
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
+			logFile, _ := cmd.Flags().GetString(ezmode.LogFileFlagName)
+			var hide func()
+			o.Connected, hide = tray.Start(tray.Options{
+				Server: cfg.Server, DataPath: dataPath, Socket: socketPath(),
+				LogFile: logFile, Off: cfg.NoTray, Quit: stop,
+			})
+			defer hide()
 			err := hostrun.Run(ctx, o)
 			if errors.Is(err, hostrun.ErrRestart) {
 				stop()
@@ -173,6 +183,7 @@ func connectCommand() *cobra.Command {
 	f.String("server", "", "inaba-server URL, such as https://inaba.example.com (default: $INABA_SERVER, else the one signed in to)")
 	f.String("token", "", "this host's secret, from `inaba-server host add`; prefer $INABA_TOKEN, since others can see flags; without it, the sign-in from `inaba login` is used")
 	f.String("listen", "", "also serve the API here with every permission and no sign-in, for local development; loopback addresses only, such as 127.0.0.1:8081")
+	f.Bool("no-tray", false, "on Windows, do not show the host in the notification area, where it is shown when its log goes to a file as ezmode runs it")
 	logTo = ezmode.LogFileFlag(cmd)
 	return cmd
 }
