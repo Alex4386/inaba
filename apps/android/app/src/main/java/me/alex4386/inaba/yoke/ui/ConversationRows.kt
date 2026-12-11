@@ -154,6 +154,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import inaba.v1.Files
 import inaba.v1.Host
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -241,6 +242,9 @@ internal val Orange = Color(0xFFE67E00)
 
 /** Opens another thread from inside the conversation: a fork made from an answer. */
 internal val LocalOpenThread = compositionLocalOf<(String) -> Unit> { {} }
+
+/** Opens a file of the host in the Files panel, at a line when given: one an answer links to. */
+internal val LocalOpenFile = compositionLocalOf<((Files.FindFileLinksResponse.Link) -> Unit)?> { null }
 
 /**
  * Whether text here is selected by a long press. Not inside an answer, whose long press is its menu: Select Text there
@@ -428,7 +432,20 @@ private fun Answer(a: Host.ThreadLogItem.Text, vm: Conversation) {
     // When it was said, to TalkBack, as on the person's own message (AnswerView's accessibilityValue).
     val time = DateUtils.formatDateTime(context, ThreadLog.ms(a.at), DateUtils.FORMAT_SHOW_TIME)
     Box(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { menu = true }).semantics { stateDescription = time }) {
-        CompositionLocalProvider(LocalSelectable provides false) { Markdown(a.text) }
+        // The paths that name files, found by the host, once the text has stopped changing a moment.
+        val shown by produceState(vm.linkedFiles(a.text), a.text, vm.filesModule) {
+            value = vm.linkedFiles(a.text)
+            if (value == null) delay(500)
+            vm.linkFiles(a.text)?.let { value = it }
+        }
+        val openFile = LocalOpenFile.current
+        // The host's links name the files it found, by their place in its list, and open in Files.
+        val onLink: (String) -> Boolean = { link ->
+            val found = link.removePrefix(Conversation.FILE_LINK).takeIf { it != link }?.toIntOrNull()?.let { shown?.linksList?.getOrNull(it) }
+            found?.takeIf { openFile != null }?.let { openFile?.invoke(it); true } ?: false
+        }
+        val markdown = shown?.markdown?.takeIf { it.isNotEmpty() } ?: a.text
+        CompositionLocalProvider(LocalSelectable provides false) { Markdown(markdown, onLink = onLink) }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             SaidAt(ThreadLog.ms(a.at))
             MenuAction(R.string.copy, Icons.Outlined.ContentCopy) {

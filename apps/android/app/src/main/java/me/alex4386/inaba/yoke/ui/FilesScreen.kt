@@ -212,8 +212,15 @@ private fun hand(context: Context, file: File, mime: String, view: Boolean) {
 }
 
 @Composable
-internal fun FilesScreen(app: YokeApp, vm: Conversation, onClose: () -> Unit) {
+internal fun FilesScreen(app: YokeApp, vm: Conversation, link: Panel.File? = null, onLinked: () -> Unit = {}, onClose: () -> Unit) {
     val files = viewModel(key = "files") { ThreadFiles(app.inaba.value!!, vm) }
+    // A file an answer links to opens over where the person was.
+    LaunchedEffect(link) {
+        link?.let {
+            onLinked()
+            if (it.link.folder) files.openFolder(it.link.path) else files.open(it.link.path, it.link.line.takeIf { n -> n > 0 })
+        }
+    }
     // Each page keeps its place in its list while another is over it.
     val holder = rememberSaveableStateHolder()
     // The composer under this screen lets go of the keyboard.
@@ -619,13 +626,15 @@ private fun MatchRow(match: Files.GrepFilesResponse.Match) {
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boolean, onBack: () -> Unit) {
+private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, watching: Boolean, onBack: () -> Unit) {
     val path = page.path
     val name = path.substringAfterLast('/')
     val context = LocalContext.current
     val coroutines = rememberCoroutineScope()
     val copy = rememberCopy()
     var file by remember { mutableStateOf<Files.ReadFileResponse?>(null) }
+    // Outside the thread's folder, as the host says, files are only viewed.
+    val readOnly = watching || file?.outside == true
     var error by remember { mutableStateOf("") }
     // The text as last read or saved, the version it is at, and what the editor holds while editing: with the thread's
     // screen, so a rotation in the middle of an edit comes back to it.
@@ -885,6 +894,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                     SegmentedButton(source, { source = true }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.source)) }
                 }
             }
+            if (f?.outside == true) FileBanner(stringResource(R.string.file_outside), MaterialTheme.colorScheme.surfaceContainerHighest)
             if (f != null && f.truncated && shown != null) {
                 FileBanner(stringResource(R.string.file_truncated, Formatter.formatShortFileSize(context, f.size)), MaterialTheme.colorScheme.surfaceContainerHighest)
             }
@@ -912,7 +922,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                     ) { findTotal = it }
                     shown != null && preview == FileText.Preview.Markdown -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                         // A link to another file of the folder opens it here; any other goes to the browser.
-                        SelectionContainer { Markdown(shown, onLink = { link -> FileText.resolve(link, path)?.let { files.open(it); true } ?: false }) }
+                        SelectionContainer { Markdown(shown, onLink = { link -> FileText.resolve(link, path)?.let { files.open(if (path.startsWith("/")) "/$it" else it); true } ?: false }) }
                     }
                     shown != null && preview == FileText.Preview.Svg ->
                         if (f.truncated) Unavailable(Icons.Outlined.WarningAmber, stringResource(R.string.too_large_title), stringResource(R.string.too_large_detail, Formatter.formatShortFileSize(context, f.size)))

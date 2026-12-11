@@ -57,6 +57,7 @@ import com.google.protobuf.MessageLite
 import inaba.v1.Browser
 import inaba.v1.Desktop
 import inaba.v1.Devices
+import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.InstructionsOuterClass.GetInstructionsRequest
 import inaba.v1.InstructionsOuterClass.Instruction
@@ -82,7 +83,7 @@ private fun LazyListScope.gap() = item { Spacer(Modifier.height(16.dp)) }
 internal fun <T : MessageLite> protoSaver(parse: (ByteArray) -> T) = Saver<T?, ByteArray>({ it?.toByteArray() }, { parse(it) })
 
 /** The modules whose Settings row leads to a page here, and those that lead to a route of their own. */
-private val MODULE_PAGES = setOf("browser", "desktop", "devices", "agent-tools")
+private val MODULE_PAGES = setOf("files", "browser", "desktop", "devices", "agent-tools")
 private val MODULE_ROUTES = setOf("mcp", "instructions")
 
 /** A host's optional parts, turned on and off while it runs, and the settings of those that have their own (ModulesView). */
@@ -112,6 +113,7 @@ internal fun HostModulesScreen(inaba: Inaba, vm: HostWorkspace, to: HostRoutes) 
         "browser" -> BrowserSettingsPage(inaba, vm.hostId, leave)
         "desktop" -> DesktopSettingsPage(inaba, vm.hostId, vm.host?.os, leave)
         "devices" -> DevicesSettingsPage(inaba, vm.hostId, leave)
+        "files" -> FilesSettingsPage(inaba, vm.hostId, leave)
         "agent-tools" -> ReachPage(inaba, vm.hostId, "", leave)
         else -> Screen(stringResource(R.string.modules), onBack = to::back, background = background) { padding ->
             val list = modules
@@ -415,6 +417,28 @@ private fun DevicesSettingsPage(inaba: Inaba, hostId: String, onBack: () -> Unit
             CodeField(R.string.android_sdk_folder, shown.androidSdkPath, "/opt/android-sdk", ListItemDefaults.segmentedShapes(0, 1)) { draft = shown.toBuilder().setAndroidSdkPath(it).build() }
         }
         item { Footer(stringResource(R.string.android_sdk_detail)) }
+    }
+}
+
+/** Whether files outside a thread's folder may be viewed (FilesSettingsView). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FilesSettingsPage(inaba: Inaba, hostId: String, onBack: () -> Unit) {
+    val api = remember(inaba, hostId) { inaba.files(hostId) }
+    val scope = rememberCoroutineScope()
+    val model = remember { ModuleSettings<Files.FilesSettings>() }
+    var draft by rememberSaveable(stateSaver = protoSaver { Files.FilesSettings.parseFrom(it) }) { mutableStateOf<Files.FilesSettings?>(null) }
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tries) {
+        if (model.load { api.getFilesSettings(Files.GetFilesSettingsRequest.getDefaultInstance()).getOrThrow() } && draft == null) draft = model.value
+    }
+    val shown = draft ?: Files.FilesSettings.getDefaultInstance()
+    ModulePage(
+        R.string.files, model, changed = draft != null && draft != model.value, onBack = onBack, retry = { tries++ },
+        save = { scope.launch { if (model.save { api.saveFilesSettings(shown).getOrThrow() }) draft = model.value } },
+    ) {
+        item { SwitchRow(stringResource(R.string.files_outside), shown.outside, ListItemDefaults.segmentedShapes(0, 1)) { on -> draft = shown.toBuilder().setOutside(on).build() } }
+        item { Footer(stringResource(R.string.files_outside_detail)) }
     }
 }
 

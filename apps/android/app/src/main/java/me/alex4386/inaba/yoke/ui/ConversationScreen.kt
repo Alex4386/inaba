@@ -112,6 +112,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import inaba.v1.Files
 import inaba.v1.Host
 import inaba.v1.Server
 import kotlinx.coroutines.delay
@@ -134,6 +135,7 @@ internal sealed interface Panel {
     data class Changes(val from: String, val to: String) : Panel
     data object Git : Panel
     data object Files : Panel
+    data class File(val link: Files.FindFileLinksResponse.Link) : Panel
     data object Info : Panel
     data class Browser(val tab: String) : Panel
     data object Desktop : Panel
@@ -227,6 +229,8 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     var git by rememberSaveable { mutableStateOf(false) }
     // The Files panel, over the conversation as they are.
     var files by rememberSaveable { mutableStateOf(false) }
+    // A file an answer links to, for the Files panel to open.
+    var fileLink by remember { mutableStateOf<Panel.File?>(null) }
     // The thread's browser, over the conversation as they are.
     var browser by rememberSaveable { mutableStateOf(false) }
     // It opened by itself this visit, as the agent began to use it: once, so one closed on purpose stays closed.
@@ -240,6 +244,10 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
             is Panel.Changes -> changes = p.from to p.to
             Panel.Git -> git = true
             Panel.Files -> files = true
+            is Panel.File -> {
+                fileLink = p
+                files = true
+            }
             Panel.Info -> info = true
             is Panel.Browser -> {
                 vm.browser.want(p.tab)
@@ -391,6 +399,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
                 CompositionLocalProvider(
                     LocalFind provides if (finding) vm.findQuery else "", LocalOpenThread provides open,
                     LocalOpenChanges provides { from, to -> show(Panel.Changes(from, to)) },
+                    LocalOpenFile provides { show(Panel.File(it)) },
                 ) {
                     Transcript(vm, Modifier.weight(1f))
                 }
@@ -420,7 +429,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
     if (info && steady != null) ThreadInfoSheet(vm, steady, onChanges = { info = false; changes = "" to "" }) { info = false }
     if (git) GitScreen(app, vm, covered = changes != null, onChanges = { changes = "" to "" }) { git = false }
     changes?.let { (from, to) -> ChangesScreen(app, vm, from, to) { changes = null } }
-    if (files) FilesScreen(app, vm) { files = false }
+    if (files) FilesScreen(app, vm, fileLink, { fileLink = null }) { files = false }
     if (browser) BrowserScreen(app, vm) { browser = false }
     if (desktop) DesktopScreen(vm) { desktop = false }
     if (devices) DevicesScreen(vm) { devices = false }

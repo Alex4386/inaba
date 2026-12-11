@@ -639,6 +639,7 @@
     <string name="too_large_title">大きすぎてここでは表示できません</string>
     <string name="too_large_detail">このファイルは%1$sです。ここでは1 MiBまでのファイルしか読み込みません。</string>
     <string name="file_stale">開いてからファイルが変更されました（エージェントによるものかもしれません）。再読み込みすると変更が表示されますが、ここでの編集は失われます。</string>
+    <string name="file_outside">スレッドのフォルダの外 · 表示のみ</string>
     <string name="reload">再読み込み</string>
     <string name="stop_editing_title">変更を保存せずに編集を終了しますか？</string>
     <string name="discard_changes">変更を破棄</string>
@@ -1055,6 +1056,8 @@
     <string name="desktop_sharing_thread_detail">スレッドごとに専用のものを持ち、スレッドが削除されると停止します。</string>
     <string name="devices_agents">エージェントにデバイスの使用を許可</string>
     <string name="devices_agents_detail">スレッドのエージェントが、このホストのシミュレータとエミュレータを一覧表示、起動、スクリーンショット撮影、操作できます。</string>
+    <string name="files_outside">スレッドのフォルダの外のファイルの表示を許可</string>
+    <string name="files_outside_detail">スレッドを使用できる人は誰でも、このホストのユーザーが読めるファイルをフルパスで開いて表示できます。ここからスレッドのフォルダの外が変更されることはありません。</string>
     <string name="android_sdk_folder">Android SDKフォルダ</string>
     <string name="android_sdk_detail">絶対パスです。空欄にするとANDROID_HOMEや一般的な場所から探します。次にデバイスツールが起動したときに反映されます。</string>
     <string name="chrome">Chrome</string>

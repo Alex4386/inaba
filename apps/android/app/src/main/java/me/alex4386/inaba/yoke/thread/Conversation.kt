@@ -783,6 +783,32 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
         }
     }
 
+    /** Answers as the host's FindFileLinks linked the paths in them that name files (as FILE_LINK<n>), by their text. */
+    private val linked = HashMap<String, Files.FindFileLinksResponse.Text>()
+
+    /** The host's inaba is older than FindFileLinks: answers show as they are. */
+    private var linksUnknown = false
+
+    /** An answer as it was linked last, if it has been. */
+    fun linkedFiles(text: String): Files.FindFileLinksResponse.Text? = linked[text]
+
+    /** An answer as the host linked the paths in it that name files; null while the host cannot say, when it is shown as it is. */
+    suspend fun linkFiles(text: String): Files.FindFileLinksResponse.Text? {
+        linked[text]?.let { return it }
+        if (linksUnknown || !filesModule) return null
+        return try {
+            val r = inaba.files(hostId).findFileLinks(Files.FindFileLinksRequest.newBuilder().setThreadId(threadId).addTexts(text).build()).getOrThrow()
+            // A streaming answer leaves a text at each pause: past this many, they are let go, to be asked again if shown.
+            if (linked.size >= 500) linked.clear()
+            (r.textsList.firstOrNull() ?: Files.FindFileLinksResponse.Text.getDefaultInstance()).also { linked[text] = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) linksUnknown = true
+            null
+        }
+    }
+
     /** The folder's files whose path says what was typed after @, best first; null when the host could not be asked. */
     suspend fun searchFiles(query: String): List<String>? =
         runCatching { inaba.files(hostId).searchFiles(Files.SearchFilesRequest.newBuilder().setThreadId(threadId).setQuery(query).build()).getOrThrow().pathsList }.getOrNull()
@@ -993,6 +1019,9 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     }
 
     companion object {
+        /** The scheme of the links the host's FindFileLinks writes, before the link's place in its list. */
+        const val FILE_LINK = "inaba-file:"
+
         /** What the thread's own terminal, and a shell beside it, are kept under in terminals. */
         const val TERMINAL = "thread"
         fun shellKey(id: String) = "shell:$id"

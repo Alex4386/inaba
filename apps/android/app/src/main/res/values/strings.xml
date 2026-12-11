@@ -650,6 +650,7 @@
     <string name="too_large_title">Too Large to Show Here</string>
     <string name="too_large_detail">The file is %1$s; only files up to 1 MiB are read here.</string>
     <string name="file_stale">The file changed since you opened it, perhaps by the agent. Reload it to see the change; your edits here would be lost.</string>
+    <string name="file_outside">Outside the thread’s folder · View only</string>
     <string name="reload">Reload</string>
     <string name="stop_editing_title">Stop editing without saving your changes?</string>
     <string name="discard_changes">Discard Changes</string>
@@ -1071,6 +1072,8 @@
     <string name="desktop_sharing_thread_detail">Every thread has its own, stopped when the thread is deleted.</string>
     <string name="devices_agents">Let Agents Use Devices</string>
     <string name="devices_agents_detail">Threads’ agents can list, open, screenshot and use this host’s simulators and emulators.</string>
+    <string name="files_outside">Allow Viewing Files Outside the Thread’s Folder</string>
+    <string name="files_outside_detail">Anyone who can use a thread can open any file this host’s user can read, by its full path, to view it. Nothing outside the thread’s folder is changed from here.</string>
     <string name="android_sdk_folder">Android SDK Folder</string>
     <string name="android_sdk_detail">An absolute path. Leave empty to find it from ANDROID_HOME or the usual places. Takes effect the next time the device tools start.</string>
     <string name="chrome">Chrome</string>

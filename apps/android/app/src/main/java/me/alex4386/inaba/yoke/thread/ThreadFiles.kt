@@ -110,7 +110,6 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     fun edit(page: Page): Edit = edits.getOrPut(page) { Edit() }
 
     fun open(path: String, line: Int? = null) {
-        recents = FileText.opened(recents, path)
         stack.add(Page(path, file = true, line = line))
     }
 
@@ -130,7 +129,10 @@ class ThreadFiles(private val inaba: Inaba, conversation: Conversation) : ViewMo
     }
 
     suspend fun read(path: String): Files.ReadFileResponse =
-        client.readFile(Files.ReadFileRequest.newBuilder().setThreadId(threadId).setPath(path).build()).getOrThrow()
+        client.readFile(Files.ReadFileRequest.newBuilder().setThreadId(threadId).setPath(path).build()).getOrThrow().also {
+            // The recents are the thread's folder's, as the host says a file is in it.
+            if (!it.outside) recents = FileText.opened(recents, path)
+        }
 
     /** Saves the text over the version it was read at, and answers with the version it now is; refused (ABORTED) when the file changed meanwhile. */
     suspend fun write(path: String, text: String, baseVersion: String): String =

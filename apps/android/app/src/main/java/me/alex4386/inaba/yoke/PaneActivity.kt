@@ -72,7 +72,7 @@ private fun Pane(app: YokeApp, signedIn: Inaba, host: String, thread: String, pa
     LaunchedEffect(vm) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.run() } }
     when (pane) {
         "browser" -> BrowserScreen(app, vm, onClose)
-        "files" -> FilesScreen(app, vm, onClose)
+        "files" -> FilesScreen(app, vm, onClose = onClose)
         else -> ChangesScreen(app, vm, "", "", onClose)
     }
 }
