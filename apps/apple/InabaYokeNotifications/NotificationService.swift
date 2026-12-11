@@ -17,7 +17,10 @@ final class NotificationService: UNNotificationServiceExtension {
             content.title = message.title
             content.body = message.body
             // One stack per thread: the tag is the thread's id, then what happened.
-            if let tag = message.tag { content.threadIdentifier = String(tag.prefix { $0 != "/" }) }
+            if let tag = message.tag {
+                content.threadIdentifier = String(tag.prefix { $0 != "/" })
+                if let picture = Self.picture(event: String(tag.drop { $0 != "/" }.dropFirst())) { content.attachments = [picture] }
+            }
             if let url = message.url {
                 content.userInfo["url"] = url
                 content.categoryIdentifier = PushMessage.threadCategory
@@ -25,6 +28,15 @@ final class NotificationService: UNNotificationServiceExtension {
             content.userInfo.removeValue(forKey: "s")
         }
         contentHandler(content)
+    }
+
+    /// The picture of what happened (finished, failed, a question, the agent's word), from this extension's own
+    /// files (scripts/notification-icons), never the payload. A copy: the system moves an attachment's file away.
+    static func picture(event: String) -> UNNotificationAttachment? {
+        guard let file = Bundle.main.url(forResource: "event-\(event)", withExtension: "png") else { return nil }
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        guard (try? FileManager.default.copyItem(at: file, to: copy)) != nil else { return nil }
+        return try? UNNotificationAttachment(identifier: event, url: copy)
     }
 
     // Out of time: what there is, the stand-in at worst.

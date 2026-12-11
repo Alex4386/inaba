@@ -3,6 +3,7 @@ package me.alex4386.inaba.yoke.notify
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -54,6 +55,15 @@ object Notifier {
         return PendingIntent.getActivity(context, code, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** The picture of a server event, or null for one without. */
+    fun picture(event: String): Int? = when (event) {
+        "turn.ended" -> R.drawable.event_turn_ended
+        "turn.failed" -> R.drawable.event_turn_failed
+        "input.needed" -> R.drawable.event_input_needed
+        "agent.notified" -> R.drawable.event_agent_notified
+        else -> null
+    }
+
     /** tag folds repeats: one with the same tag takes the place of the last. */
     fun show(context: Context, title: String, body: String, tag: String, high: Boolean, thread: Pair<String, String>?) {
         val nm = NotificationManagerCompat.from(context)
@@ -67,6 +77,8 @@ object Notifier {
             .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(open(context, thread, tag.hashCode()))
+        // What happened, as the tag's end names it (thread/turn.failed), as a picture of the app's own (scripts/notification-icons).
+        picture(tag.substringAfter('/', ""))?.let { b.setLargeIcon(BitmapFactory.decodeResource(context.resources, it)) }
         // A thread's notification is answered by writing into it, as Messages' are (Pusher.threadCategory).
         if (thread != null) b.addAction(Reply.action(context, thread.first, thread.second, tag))
         try {
