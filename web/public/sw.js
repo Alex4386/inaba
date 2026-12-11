@@ -4,6 +4,10 @@
 // The UI's base, /ui/: push.ts registers this worker with it as its scope.
 const base = new URL(self.registration.scope).pathname;
 
+// The events there is a picture of (scripts/notification-icons).
+const events = ["turn.ended", "turn.failed", "input.needed", "agent.notified"];
+const event = (tag) => events.find((e) => tag?.endsWith(`/${e}`));
+
 self.addEventListener("push", (event) => {
   let m = {};
   try {
@@ -20,7 +24,10 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(m.tag),
       // A question waits for its answer, so it stays on screen until handled.
       requireInteraction: Boolean(m.high),
-      icon: `${base}favicon.svg`,
+      // What happened, by the event the tag ends in (thread/turn.failed), as the apps show it; the app's icon
+      // for one without. PNGs: a notification does not take an SVG in Chrome. The badge is Android's status bar mark.
+      icon: event(m.tag) ? `${base}notifications/${event(m.tag)}.png` : `${base}icon-192.png`,
+      badge: `${base}badge.png`,
       data: { url: m.url || base },
     }),
   );
