@@ -16,10 +16,22 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   the store and the host. `internal/datachan` is a data channel as a `net.Conn`, for both ends.
   A thread's conversation as the clients show it is folded from its events once, on the host
   (`internal/threadlog`), and streamed to them as what changed by `ThreadService.SubscribeLog`.
-  The agent's background work (Claude Code's background commands and subagents, `internal/provider/acp/background.go`,
-  and its workflows' agents, `workflow.go`) is listed one by one on the host too, as `Thread.background_tasks`
-  (`internal/host/background.go`), with how each stops: Interrupt with `background` ends it all by ending the agent's
-  process, and `StopBackground` stops one by asking the agent to (a `UserMessage.stop_task` turn).
+  ACP is spoken in v2 to an agent that has it (Claude's adapter does) and in v1 to the rest: the provider sends v2's
+  `initialize` itself, and an agent that answers in v1, refuses v2 (a version or request-shape error), cannot read
+  it, exits or says nothing for two minutes is started again in v1, and kept in v1 for the host run once that works;
+  any other error fails that start (`acp.go`'s `connect`). The v2 side is `v2.go` and its hand-written types `v2types.go` (acp-go-sdk is v1 only);
+  updates with v1's shape still go through v1's `onUpdate`. In v2 a turn ends at the session's `idle`, not when
+  `session/prompt` answers; a turn the agent starts itself is emitted by the session as TurnStarted/TurnEnded, which
+  the host runs the queue after (`agentEmit`) and the thread log shows as the agent's own (a TurnStarted with no
+  message before it). `agentEmit` keeps it in order with the host's turn: one started before the host's TurnEnded
+  is out starts right after it, and one open as a message goes in is ended there. A permission answered with no
+  turn open (a background subagent's) leaves the thread idle. Subagents are child sessions, shown as `think` tool calls by the child's session id.
+  The agent's background work (Claude Code's background commands and subagents: in v1 `internal/provider/acp/background.go`,
+  in v2 the `background` list of each state; and its workflows' agents, `workflow.go`) is listed one by one on the host
+  too, as `Thread.background_tasks` (`internal/host/background.go`), with how each stops: Interrupt with `background`
+  ends it all by ending the agent's process, and `StopBackground` stops one through the agent itself in v2
+  (`provider.TaskStopper`: `session/cancel` of a child, `terminal/cancel`, `tool_call/cancel`), or in v1 by asking the
+  agent to (a `UserMessage.stop_task` turn).
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no

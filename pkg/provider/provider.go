@@ -123,6 +123,8 @@ type Image struct {
 // StopCancelled is the stop reason of a turn someone stopped on purpose, as ACP names it.
 const StopCancelled = "cancelled"
 
+// Session is an agent's session. Besides the turns Prompt runs, it may emit TurnStarted and TurnEnded itself, for
+// a turn its agent started on its own, with no message of anyone's, such as to report background work that ended.
 type Session interface {
 	NativeSessionID() string
 	// Prompt runs one turn and returns when it ends, with the agent's stop reason.
@@ -162,6 +164,13 @@ type BackgroundStopper interface {
 	// StopTaskPrompt is what to tell the agent, as a message of its own, to stop the task the call started,
 	// which what describes; "" for a call it knows no task of.
 	StopTaskPrompt(callID, what string) string
+}
+
+// TaskStopper is a Session whose agent stops one of its background tasks itself when asked, at once and
+// with no turn: a command, a subagent or a workflow, by the tool call it shows as. A stopped turn leaves
+// its background work running.
+type TaskStopper interface {
+	StopTask(ctx context.Context, callID string) error
 }
 
 // RawCaller sends a request of the agent's own protocol, for features inaba has no

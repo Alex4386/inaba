@@ -49,6 +49,10 @@ type Provider struct {
 	Env            []string
 	// NoPromptSuggestions leaves the prompt suggestions capability out, so the agent predicts no next prompt.
 	NoPromptSuggestions bool
+
+	mu sync.Mutex
+	// version is the ACP version the agent speaks, learnt at its first start (connect): 0 until then.
+	version int
 }
 
 func (p *Provider) ID() string { return p.Name }
@@ -71,10 +75,14 @@ type session struct {
 	noSuggestions bool
 	cmd           *exec.Cmd
 	group         *proc.Group
-	stdin         io.Closer
+	stdin         io.WriteCloser
 	conn          *sdk.ClientSideConnection
-	emit          provider.Emit
-	id            sdk.SessionId
+	// v2 is the session's ACP v2 side (v2.go), nil for an agent spoken to in v1.
+	v2 *v2state
+	// What the agent said of itself and what it can do, in v1.
+	init1 sdk.InitializeResponse
+	emit  provider.Emit
+	id    sdk.SessionId
 
 	mu sync.Mutex
 	// Loading a session replays its history as updates the event log already holds.
@@ -113,9 +121,16 @@ type session struct {
 }
 
 func (p *Provider) Open(ctx context.Context, cfg provider.Config, emit provider.Emit) (provider.Session, error) {
-	s, err := p.spawn(cfg.Cwd, emit, cfg.Env...)
+	s, err := p.connect(ctx, cfg.Cwd, emit, cfg.Env...)
 	if err != nil {
 		return nil, err
+	}
+	if s.v2 != nil {
+		if err := s.start2(ctx, cfg); err != nil {
+			s.Close()
+			return nil, err
+		}
+		return &session2{s}, nil
 	}
 	if err := s.start(ctx, cfg); err != nil {
 		s.Close()
@@ -127,27 +142,70 @@ func (p *Provider) Open(ctx context.Context, cfg provider.Config, emit provider.
 // Check starts the agent and introduces itself, without opening a session, to learn
 // whether it runs and what it says it is.
 func (p *Provider) Check(ctx context.Context) (provider.Check, error) {
-	s, err := p.spawn(os.TempDir(), func(*inabav1.Event) {})
+	s, err := p.connect(ctx, os.TempDir(), func(*inabav1.Event) {})
 	if err != nil {
 		return provider.Check{}, err
 	}
 	defer s.Close()
-	init, err := s.initialize(ctx)
-	if err != nil {
-		return provider.Check{}, err
+	info := s.init1.AgentInfo
+	if s.v2 != nil {
+		info = s.v2.init.Info
 	}
 	var c provider.Check
-	if init.AgentInfo != nil {
-		c.Name, c.Version = init.AgentInfo.Name, init.AgentInfo.Version
+	if info != nil {
+		c.Name, c.Version = info.Name, info.Version
 	}
 	return c, nil
 }
 
-// spawn starts the agent's process in dir, with env on top of the host's and the provider's, connected but not yet
-// introduced.
-func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*session, error) {
+// connect starts the agent in dir and introduces inaba to it: in ACP v2 when the agent speaks it, in v1
+// otherwise. Which one it speaks is learnt at its first start and kept: an agent without v2 is started
+// again in v1 that once, as it read the v2 introduction and so did not get v1's capabilities. One that fails
+// v2's introduction for another reason fails this start, and is tried in v2 again next time.
+func (p *Provider) connect(ctx context.Context, dir string, emit provider.Emit, env ...string) (*session, error) {
+	p.mu.Lock()
+	version := p.version
+	p.mu.Unlock()
+	if version != 1 {
+		s, out, err := p.spawn(dir, emit, env...)
+		if err != nil {
+			return nil, err
+		}
+		v1, err := s.handshake2(ctx, out)
+		if err == nil {
+			p.setVersion(2)
+			return s, nil
+		}
+		s.Close()
+		if !v1 || ctx.Err() != nil {
+			return nil, fmt.Errorf("acp: initialize: %w", err)
+		}
+	}
+	s, out, err := p.spawn(dir, emit, env...)
+	if err != nil {
+		return nil, err
+	}
+	s.connect1(out)
+	if _, err := s.initialize(ctx); err != nil {
+		s.Close()
+		return nil, err
+	}
+	// It speaks v1, whatever it made of v2's introduction.
+	p.setVersion(1)
+	return s, nil
+}
+
+func (p *Provider) setVersion(v int) {
+	p.mu.Lock()
+	p.version = v
+	p.mu.Unlock()
+}
+
+// spawn starts the agent's process in dir, with env on top of the host's and the provider's, and gives its
+// output, not yet connected.
+func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*session, io.Reader, error) {
 	if len(p.Command) == 0 {
-		return nil, errors.New("acp: no command configured")
+		return nil, nil, errors.New("acp: no command configured")
 	}
 	cmd := exec.Command(p.Command[0], p.Command[1:]...)
 	cmd.Dir = dir
@@ -155,23 +213,27 @@ func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*sessio
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// A group of its own, so Close also reaches children a launcher such as npx spawns.
 	group, err := proc.Start(cmd)
 	if err != nil {
-		return nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
+		return nil, nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
 	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{})}
+	return s, stdout, nil
+}
+
+// connect1 connects the session to the agent's output in ACP v1.
+func (s *session) connect1(stdout io.Reader) {
 	out := s.updatesOut(stdout)
-	s.conn = sdk.NewClientSideConnection(client{s}, stdin, out)
+	s.conn = sdk.NewClientSideConnection(client{s}, s.stdin, out)
 	// The SDK stops reading for good on a line too long for it; the relay must not block writing to it.
 	go func() { <-s.conn.Done(); out.CloseWithError(io.ErrClosedPipe) }()
-	return s, nil
 }
 
 func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error) {
@@ -199,14 +261,12 @@ func (s *session) initialize(ctx context.Context) (sdk.InitializeResponse, error
 	if err != nil {
 		return init, fmt.Errorf("acp: initialize: %w", err)
 	}
+	s.init1 = init
 	return init, nil
 }
 
 func (s *session) start(ctx context.Context, cfg provider.Config) error {
-	init, err := s.initialize(ctx)
-	if err != nil {
-		return err
-	}
+	init := s.init1
 	s.images = init.AgentCapabilities.PromptCapabilities.Image
 	servers := mcpServers(cfg.MCPServers, init.AgentCapabilities.McpCapabilities)
 	// Only to an agent that takes instructions of the client's; others keep their own way.
@@ -259,8 +319,9 @@ func (s *session) start(ctx context.Context, cfg provider.Config) error {
 
 // sessionMeta asks Claude Code to spare its background subagents when a turn is stopped, as it does its
 // commands: stopping the turn then stops only the turn, and stopping the background work too ends the agent's
-// process (the host's Interrupt with background). Its workflows still end with the turn, as the adapter stops
-// them for a client that cannot stop one itself. Other agents ignore what is not theirs in _meta.
+// process (the host's Interrupt with background). In v1 its workflows still end with the turn, as the adapter
+// stops them for a client that cannot stop one itself; v2 has the option on already. Other agents ignore what
+// is not theirs in _meta.
 func sessionMeta() sdk.Meta {
 	return sdk.Meta{"claudeCode": json.RawMessage(`{"options":{"perTaskStopAffordance":true}}`)}
 }
@@ -347,23 +408,28 @@ func sortedKeys(m map[string]string) []string {
 
 // Sessions lists the sessions the agent keeps for cwd, newest first, for a thread to take one up.
 func (p *Provider) Sessions(ctx context.Context, cwd string) ([]provider.NativeSession, error) {
-	s, err := p.spawn(cwd, func(*inabav1.Event) {})
+	s, err := p.connect(ctx, cwd, func(*inabav1.Event) {})
 	if err != nil {
 		return nil, err
 	}
 	defer s.Close()
-	init, err := s.initialize(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if init.AgentCapabilities.SessionCapabilities.List == nil {
+	list := s.conn.ListSessions
+	if s.v2 != nil {
+		// v2's baseline, which any agent with sessions serves.
+		if !has(s.v2.init.Capabilities.Session) {
+			return nil, provider.ErrNoSessionList
+		}
+		list = func(ctx context.Context, req sdk.ListSessionsRequest) (sdk.ListSessionsResponse, error) {
+			return sdk.SendRequest[sdk.ListSessionsResponse](s.v2.conn, ctx, "session/list", req)
+		}
+	} else if s.init1.AgentCapabilities.SessionCapabilities.List == nil {
 		return nil, provider.ErrNoSessionList
 	}
 	var out []provider.NativeSession
 	var cursor *string
 	// shortcut: at most 20 pages; an agent with more sessions in one folder shows its newest.
 	for range 20 {
-		res, err := s.conn.ListSessions(ctx, sdk.ListSessionsRequest{Cwd: &cwd, Cursor: cursor})
+		res, err := list(ctx, sdk.ListSessionsRequest{Cwd: &cwd, Cursor: cursor})
 		if err != nil {
 			return nil, fmt.Errorf("acp: session/list: %w", err)
 		}
@@ -389,16 +455,9 @@ func (p *Provider) Sessions(ctx context.Context, cwd string) ([]provider.NativeS
 func (s *session) NativeSessionID() string { return string(s.id) }
 
 func (s *session) Prompt(ctx context.Context, p provider.Prompt) (string, error) {
-	if len(p.Images) > 0 && !s.images {
-		return "", &provider.TurnError{Err: errors.New("this agent does not take images")}
-	}
-	blocks := []sdk.ContentBlock{sdk.TextBlock(p.Text)}
-	for _, img := range p.Images {
-		blocks = append(blocks, sdk.ImageBlock(base64.StdEncoding.EncodeToString(img.Data), img.MimeType))
-	}
-	// Every agent must take links to files; it reads them with its own tools.
-	for _, f := range p.Files {
-		blocks = append(blocks, sdk.ResourceLinkBlock(filepath.Base(f), fileURI(f)))
+	blocks, err := s.promptBlocks(p)
+	if err != nil {
+		return "", err
 	}
 	res, err := s.conn.Prompt(ctx, sdk.PromptRequest{SessionId: s.id, Prompt: blocks})
 	s.cancelPending()
@@ -410,6 +469,22 @@ func (s *session) Prompt(ctx context.Context, p provider.Prompt) (string, error)
 		return "", &provider.TurnError{Err: err}
 	}
 	return string(res.StopReason), err
+}
+
+// promptBlocks is the person's message as the agent takes it.
+func (s *session) promptBlocks(p provider.Prompt) ([]sdk.ContentBlock, error) {
+	if len(p.Images) > 0 && !s.images {
+		return nil, &provider.TurnError{Err: errors.New("this agent does not take images")}
+	}
+	blocks := []sdk.ContentBlock{sdk.TextBlock(p.Text)}
+	for _, img := range p.Images {
+		blocks = append(blocks, sdk.ImageBlock(base64.StdEncoding.EncodeToString(img.Data), img.MimeType))
+	}
+	// Every agent must take links to files; it reads them with its own tools.
+	for _, f := range p.Files {
+		blocks = append(blocks, sdk.ResourceLinkBlock(filepath.Base(f), fileURI(f)))
+	}
+	return blocks, nil
 }
 
 func (s *session) LastTurnUsage() *inabav1.TurnUsage {
@@ -699,12 +774,17 @@ func (s *session) withdraw(id string) {
 }
 
 func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionRequest) sdk.RequestPermissionResponse {
+	title, _ := req.ToolCall.Title.Value()
+	return s.askPermission(ctx, title, req.Options, rawValue(req))
+}
+
+// askPermission shows the agent's permission request to the person and answers what they picked, or cancelled.
+func (s *session) askPermission(ctx context.Context, title string, options []sdk.PermissionOption, raw *structpb.Value) sdk.RequestPermissionResponse {
 	id, ch := s.await()
 	defer s.withdraw(id)
 
-	title, _ := req.ToolCall.Title.Value()
-	ev := &inabav1.PermissionRequest{RequestId: id, Title: title, Raw: rawValue(req)}
-	for _, o := range req.Options {
+	ev := &inabav1.PermissionRequest{RequestId: id, Title: title, Raw: raw}
+	for _, o := range options {
 		ev.Options = append(ev.Options, &inabav1.PermissionRequest_Option{Id: string(o.OptionId), Name: o.Name, Kind: string(o.Kind)})
 	}
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: ev}})
@@ -716,7 +796,7 @@ func (s *session) onPermission(ctx context.Context, req sdk.RequestPermissionReq
 	case <-ctx.Done():
 	}
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: &inabav1.PermissionResolved{RequestId: id, OptionId: option}}})
-	if option == "" || !slices.ContainsFunc(req.Options, func(o sdk.PermissionOption) bool { return string(o.OptionId) == option }) {
+	if option == "" || !slices.ContainsFunc(options, func(o sdk.PermissionOption) bool { return string(o.OptionId) == option }) {
 		return sdk.RequestPermissionResponse{Outcome: sdk.NewRequestPermissionOutcomeCancelled()}
 	}
 	return sdk.RequestPermissionResponse{Outcome: sdk.NewRequestPermissionOutcomeSelected(sdk.PermissionOptionId(option))}

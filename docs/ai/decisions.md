@@ -203,6 +203,11 @@ is decided.
   workflow stops whole, as its task does. An agent with no such path (Codex) offers only stopping all background
   work, behind a confirmation. A stop is asked once (`BackgroundTask.stop_asked` until its turn is over), and one
   still queued when its work ended, or all background work was stopped, is dropped rather than run.
+  Over ACP v2, which is on the subagents RFD, it is stopped at once instead, with no message: `session/cancel` of
+  the subagent's child session, `terminal/cancel` of a command, `tool_call/cancel` of any other call, a workflow's
+  included; and stopping only the turn leaves workflows running too. There a stop can be asked again, as the agent
+  gives no answer to `session/cancel`. Where the adapter's v2 breaks, putting
+  `CLAUDE_AGENT_ACP_PROTOCOL=v1` in the provider's `env` takes it back to v1 and the message.
 
 ## Agents reaching other threads
 

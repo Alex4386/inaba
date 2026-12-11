@@ -28,6 +28,9 @@ type Log struct {
 	// long thread folds without scans.
 	tools map[string]int
 	turn  int
+	// asked is whether a message of the person's came since the last turn started: a turn started without
+	// one is the agent's own.
+	asked bool
 
 	sent       []*item
 	sentBlocks []*inabav1.ThreadLogBlock
@@ -72,7 +75,8 @@ func (l *Log) add(it *item) int {
 
 // continueTurn gives work the agent does after its turn ended a turn of its own, so it does not
 // fold the ended turn's answer away among its steps.
-// shortcut: the own turn shows as done while the agent still works, as nothing says when it stops.
+// shortcut: the own turn shows as done while the agent still works, as nothing says when it stops; ACP v2
+// agents say so, with a turn of their own (TurnStarted with no message before it).
 func (l *Log) continueTurn(at *timestamppb.Timestamp, seq uint64) {
 	if l.turn < 0 {
 		return
@@ -97,6 +101,8 @@ func (l *Log) fold(e *inabav1.Event) {
 	if l.lastSeq == 0 {
 		l.partial = e.Seq > 1
 		l.firstSeq = e.Seq
+		// What came before a partial log is not known; its first turn is taken as the person's.
+		l.asked = l.partial
 	}
 	l.lastSeq = e.Seq
 	at := e.Time
@@ -105,6 +111,7 @@ func (l *Log) fold(e *inabav1.Event) {
 	case *inabav1.Event_UserMessage:
 		m := p.UserMessage
 		l.suggestions = nil
+		l.asked = true
 		switch {
 		case m.Resume:
 			l.add(&item{Kind: &inabav1.ThreadLogItem_Restarted_{Restarted: &inabav1.ThreadLogItem_Restarted{At: at}}})
@@ -240,7 +247,9 @@ func (l *Log) fold(e *inabav1.Event) {
 			l.items[i] = &item{Kind: &inabav1.ThreadLogItem_Form_{Form: n}}
 		}
 	case *inabav1.Event_TurnStarted:
-		l.turn = l.add(turnItem(&inabav1.ThreadLogItem_Turn{Seq: e.Seq, StartedAt: at}))
+		// The agent's own, as an ACP v2 agent starts to report background work that ended, runs until it ends.
+		l.turn = l.add(turnItem(&inabav1.ThreadLogItem_Turn{Seq: e.Seq, StartedAt: at, Own: !l.asked}))
+		l.asked = false
 	case *inabav1.Event_TurnEnded:
 		if l.turn >= 0 {
 			if t := l.items[l.turn].GetTurn(); t != nil {

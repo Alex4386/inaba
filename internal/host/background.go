@@ -33,7 +33,9 @@ func (t *thread) callStart(e *inabav1.Event) (seq uint64, kind string) {
 // backgroundTasks is every piece of background work the thread's agent runs, one by one, oldest first, with
 // how each is stopped, for Thread.background_tasks. t.mu is held.
 func (t *thread) backgroundTasks() []*inabav1.BackgroundTask {
-	_, alone := t.sess.(provider.BackgroundStopper)
+	_, asks := t.sess.(provider.BackgroundStopper)
+	_, stops := t.sess.(provider.TaskStopper)
+	alone := asks || stops
 	stop := func(s inabav1.BackgroundTask_Stop) inabav1.BackgroundTask_Stop {
 		if !alone {
 			return inabav1.BackgroundTask_STOP_ALL_ONLY
@@ -42,9 +44,13 @@ func (t *thread) backgroundTasks() []*inabav1.BackgroundTask {
 	}
 	var out []*inabav1.BackgroundTask
 	for _, w := range t.waiting {
-		kind := inabav1.BackgroundTask_KIND_SUBAGENT
-		if w.kind == "execute" {
+		// Another kind of call (an ACP v2 agent's Monitor, a hook's task) is neither; clients show it as a command.
+		var kind inabav1.BackgroundTask_Kind
+		switch w.kind {
+		case "execute":
 			kind = inabav1.BackgroundTask_KIND_COMMAND
+		case "think":
+			kind = inabav1.BackgroundTask_KIND_SUBAGENT
 		}
 		out = append(out, &inabav1.BackgroundTask{ToolCallId: w.call, Kind: kind, What: w.what, StartedAt: w.at, CallSeq: w.seq,
 			Stop: stop(inabav1.BackgroundTask_STOP_ALONE)})
@@ -59,13 +65,14 @@ func (t *thread) backgroundTasks() []*inabav1.BackgroundTask {
 				kind = inabav1.BackgroundTask_KIND_COMMAND
 			}
 			// Workflows are Claude Code's alone, and its adapter stops them with the turn for a client that
-			// cannot stop one itself (see the ACP session's sessionMeta).
+			// cannot stop one itself (see the ACP session's sessionMeta); one that can (TaskStopper, ACP v2)
+			// keeps them past a stopped turn.
 			at := a.StartedAt
 			if at == nil {
 				at = c.at
 			}
 			out = append(out, &inabav1.BackgroundTask{ToolCallId: call, AgentId: a.Id, Kind: kind, What: a.Label, Activity: a.Activity,
-				StartedAt: at, CallSeq: c.seq, Stop: stop(inabav1.BackgroundTask_STOP_WORKFLOW), EndsWithTurn: true})
+				StartedAt: at, CallSeq: c.seq, Stop: stop(inabav1.BackgroundTask_STOP_WORKFLOW), EndsWithTurn: !stops})
 		}
 	}
 	// A stop asked of work that has ended is done with; its queued message, if any, is dropped as it comes up.
@@ -94,8 +101,9 @@ func (t *thread) callTitle(id string) string {
 	return ""
 }
 
-// StopBackground asks the thread's agent to stop one piece of its background work, as a message of inaba's
-// own: at once when the thread is idle, next in line when a turn runs, a paused queue or not.
+// StopBackground stops one piece of the thread's agent's background work: through the agent at once when it
+// stops a task itself (TaskStopper), else asking it to, as a message of inaba's own: at once when the thread is
+// idle, next in line when a turn runs, a paused queue or not.
 func (h *Host) StopBackground(ctx context.Context, req *inabav1.StopBackgroundRequest) (*inabav1.StopBackgroundResponse, error) {
 	t, err := h.thread(req.ThreadId)
 	if err != nil {
@@ -121,6 +129,20 @@ func (h *Host) StopBackground(ctx context.Context, req *inabav1.StopBackgroundRe
 	t.mu.Unlock()
 	if i < 0 || t.deleted {
 		return nil, connect.NewError(connect.CodeNotFound, "no background task of tool call "+req.ToolCallId+" is running")
+	}
+	if stopper, ok := sess.(provider.TaskStopper); ok {
+		// Asked again all the same: a stop is cheap, and the agent may have let the last one go unheard (ACP v2's
+		// session/cancel has no answer), which would leave the task stopping for good.
+		t.mu.Lock()
+		t.askStop(req.ToolCallId, "")
+		t.mu.Unlock()
+		if err := stopper.StopTask(ctx, req.ToolCallId); err != nil {
+			t.mu.Lock()
+			delete(t.stopAsked, req.ToolCallId)
+			t.mu.Unlock()
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "the agent could not stop it: "+err.Error())
+		}
+		return &inabav1.StopBackgroundResponse{Asked: true}, nil
 	}
 	stopper, ok := sess.(provider.BackgroundStopper)
 	ask := ""

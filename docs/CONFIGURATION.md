@@ -179,7 +179,13 @@ user config file (created `0600` if missing), and only the entries you edit ther
 its other keys alone; it never rewrites `/etc/inaba` or `--config`, so providers defined
 there keep following those files. Deleting a provider that a lower file defines writes
 `removed: true` for that id to your user file, which hides it; adding it again replaces
-that entry. A settings file holding a
+that entry.
+
+inaba speaks ACP v2 to an agent that offers it, such as Claude's adapter, and v1 to the others. Claude's v2 is
+still a beta and the preset runs its latest adapter; if a new one misbehaves, put
+`"env": {"CLAUDE_AGENT_ACP_PROTOCOL": "v1"}` in the provider to have it speak v1 as before.
+
+A settings file holding a
 secret (`oidc.client_secret`, `token`, `geoip.maxmind.license_key`) must be readable by its owner only (`chmod 600`), or
 inaba refuses to start; on Windows this is not checked. Prefer the environment or a systemd credential for secrets: flags
 show up in `ps`.

@@ -216,6 +216,14 @@ type thread struct {
 	reload bool
 	// from is where the message the running turn is on came from, when another thread's agent sent it (SentFrom); under mu.
 	from *inabav1.AgentFrom
+	// inTurn is whether a turn, the host's or the agent's own, is open in the log; under mu.
+	inTurn bool
+
+	// turnMu keeps the starts and ends of the host's turns (runTurn) and the agent's own (agentEmit) in order.
+	turnMu sync.Mutex
+	// prompting is set from runTurn's message to its TurnEnded; own while a turn the agent started itself is
+	// open; heldOwn is one it started before runTurn's TurnEnded went out, started right after it. Under turnMu.
+	prompting, own, heldOwn bool
 
 	mu      sync.Mutex
 	meta    *inabav1.Thread
@@ -312,12 +320,18 @@ func (t *thread) emit(e *inabav1.Event) {
 	case *inabav1.Event_PermissionResolved:
 		if t.meta.Status == inabav1.ThreadStatus_THREAD_STATUS_WAITING {
 			t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_RUNNING
+			if !t.inTurn {
+				// Asked with no turn open, as an ACP v2 agent's background subagent asks: no TurnEnded comes.
+				t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_IDLE
+			}
 		}
 	case *inabav1.Event_TurnStarted:
+		t.inTurn = true
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_RUNNING
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = false
 	case *inabav1.Event_TurnEnded:
+		t.inTurn = false
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_IDLE
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = p.TurnEnded.Error != ""
@@ -341,6 +355,61 @@ func (t *thread) emit(e *inabav1.Event) {
 	}
 	close(t.changed)
 	t.changed = make(chan struct{})
+}
+
+// agentEmit takes what the agent's session says. A turn it starts and ends itself is the agent's own, with no
+// message: the thread is at work while it runs, what is sent meanwhile queues, and the queue goes on once it ends.
+// It takes no snapshot of the folder, so it shows no changes of its own. One started before the host's turn has
+// ended in the log starts right after it; one ending while the host's turn is open was taken up by it (runTurn).
+func (t *thread) agentEmit(e *inabav1.Event) {
+	switch {
+	case e.GetTurnStarted() != nil:
+		t.turnMu.Lock()
+		defer t.turnMu.Unlock()
+		switch {
+		case t.prompting:
+			t.heldOwn = true
+		case !t.own:
+			t.own = true
+			t.emit(e)
+		}
+	case e.GetTurnEnded() != nil:
+		t.mu.Lock()
+		closing := t.closing
+		t.mu.Unlock()
+		// The host closing ends the agent; the turn stays open in the log, as a turn of the host's does.
+		if closing {
+			return
+		}
+		t.turnMu.Lock()
+		ends := t.own && !t.prompting
+		t.heldOwn = false
+		if ends {
+			t.own = false
+			t.emit(e)
+		}
+		t.turnMu.Unlock()
+		if ends {
+			t.runNextLater()
+		}
+	case e.GetPermissionResolved() != nil:
+		t.emit(e)
+		// Answered with no turn open, the thread is idle again: what queued meanwhile goes on.
+		t.runNextLater()
+	default:
+		t.emit(e)
+	}
+}
+
+// runNextLater runs the queue's next message if the thread is free, once it can take t.op.
+func (t *thread) runNextLater() {
+	go func() {
+		t.op.Lock()
+		defer t.op.Unlock()
+		if !t.deleted {
+			t.runNext()
+		}
+	}()
 }
 
 // activity reports whether an event moves the conversation, as opposed to bookkeeping (layout,
@@ -585,7 +654,7 @@ func (t *thread) openSession(ctx context.Context) error {
 	if t.env != nil {
 		cfg.Env = t.env(meta)
 	}
-	sess, err := t.prov.Open(ctx, cfg, t.emit)
+	sess, err := t.prov.Open(ctx, cfg, t.agentEmit)
 	if err != nil {
 		return connect.NewError(connect.CodeUnavailable, "could not start "+meta.Provider+": "+err.Error()).WithCause(err)
 	}
@@ -1176,8 +1245,17 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 	t.from = msg.From
 	t.mu.Unlock()
 	user := &inabav1.Event{Payload: &inabav1.Event_UserMessage{UserMessage: msg}}
+	t.turnMu.Lock()
+	if t.own {
+		// The agent's own turn, begun after the thread was found idle, takes the message in (ACP v2): it ends
+		// here and the person's begins; the agent's own end of it is dropped (agentEmit).
+		t.own = false
+		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}})
+	}
+	t.prompting = true
 	t.emit(user)
 	t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	t.turnMu.Unlock()
 	// Rewind finds the turn's snapshot by the user message's own number, whatever was emitted around it.
 	meta := t.snapshot()
 	turn := turnRef(meta.Id, user.Seq)
@@ -1222,10 +1300,17 @@ func (t *thread) runTurn(ctx context.Context, msg *inabav1.UserMessage) error {
 		// A stop asked whose turn is over may be asked again, if the agent did not stop it.
 		maps.DeleteFunc(t.stopAsked, func(_, queued string) bool { return queued == "" })
 		t.mu.Unlock()
+		t.turnMu.Lock()
+		t.prompting = false
 		t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: ended}})
 		if changes != nil {
 			t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnChanges{TurnChanges: changes}})
 		}
+		if t.heldOwn {
+			t.heldOwn, t.own = false, true
+			t.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+		}
+		t.turnMu.Unlock()
 		t.reloadAfterTurn()
 		t.runNext()
 	}()

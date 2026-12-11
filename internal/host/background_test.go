@@ -302,3 +302,203 @@ func TestStaleStopIsDropped(t *testing.T) {
 		t.Fatalf("transcript = %s", l)
 	}
 }
+
+// stopperProvider's agent stops one task itself, at once and with no turn, as an ACP v2 agent does.
+type stopperProvider struct{ fakeProvider }
+
+func (stopperProvider) ID() string { return "stopper" }
+func (p stopperProvider) Open(ctx context.Context, cfg provider.Config, emit provider.Emit) (provider.Session, error) {
+	s, err := p.fakeProvider.Open(ctx, cfg, emit)
+	return &stopperSession{fakeSession: s.(*fakeSession)}, err
+}
+
+type stopperSession struct {
+	*fakeSession
+	stopped []string
+	// deaf is an agent that lets a stop go unheard, as one may ACP v2's session/cancel.
+	deaf bool
+}
+
+// StopTask stops the task, which the agent's list then no longer has.
+func (s *stopperSession) StopTask(_ context.Context, callID string) error {
+	s.stopped = append(s.stopped, callID)
+	if s.deaf {
+		return nil
+	}
+	none := ""
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: callID, Background: &none}}})
+	return nil
+}
+
+// An agent that stops a task itself is asked directly: no message is sent or queued, and its workflows go on
+// past a stopped turn.
+func TestStopBackgroundStopsThroughTheAgent(t *testing.T) {
+	h := New(fakeProvider{}, stopperProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, tr := startTasks(t, h, "stopper")
+	got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
+	if l := tasksLine(got); !strings.HasSuffix(l, "wf/a1:KIND_WORKFLOW_AGENT:Find bugs:STOP_WORKFLOW:false") || !strings.Contains(l, "sub/:KIND_SUBAGENT:Review the diff:STOP_ALONE") {
+		t.Fatalf("tasks: %s", l)
+	}
+	before := logLine(t, h, th.Id)
+	res, err := h.StopBackground(ctx, &inabav1.StopBackgroundRequest{ThreadId: th.Id, ToolCallId: "sub"})
+	if err != nil || !res.Asked {
+		t.Fatalf("stop: %v %v", res, err)
+	}
+	after := settle(t, h, th.Id)
+	if logLine(t, h, th.Id) != before || len(after.Queue) != 0 {
+		t.Fatalf("a message went with the stop: %s, queue %d", logLine(t, h, th.Id), len(after.Queue))
+	}
+	if s := tr.sess.(*stopperSession); strings.Join(s.stopped, ",") != "sub" {
+		t.Fatalf("stopped %v", s.stopped)
+	}
+	if strings.Contains(tasksLine(after), "sub/") {
+		t.Fatalf("a stopped task is still listed: %s", tasksLine(after))
+	}
+}
+
+// A turn the agent starts itself keeps the thread at work: a message sent meanwhile queues, and runs once it ends.
+func TestTheAgentsOwnTurnRunsTheQueueAfter(t *testing.T) {
+	h := New(fakeProvider{}, stopperProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, tr := startTasks(t, h, "stopper")
+	s := tr.sess.(*stopperSession)
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "the review is in"}}})
+	res, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "later"})
+	if err != nil || res.QueuedId == "" {
+		t.Fatalf("a message during the agent's own turn ran at once: %v %v", res, err)
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "end_turn"}}})
+	for range 300 {
+		if strings.HasSuffix(logLine(t, h, th.Id), "user:later ended:end_turn") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := logLine(t, h, th.Id); !strings.HasSuffix(got, "user:hi ended:end_turn ended:end_turn user:later ended:end_turn") {
+		t.Fatalf("transcript = %s", got)
+	}
+	// The tasks startTasks makes after its turn are the agent's own work too, folded into a turn of their own.
+	if turns := ownTurns(tr); turns != "[false true true false]" {
+		t.Fatalf("turns, own or not: %v", turns)
+	}
+}
+
+// Prompt "early" has the agent start work of its own as the person's turn ends, before the host says it ended.
+func (s *stopperSession) Prompt(ctx context.Context, p provider.Prompt) (string, error) {
+	if p.Text == "early" {
+		s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+		return "end_turn", nil
+	}
+	return s.fakeSession.Prompt(ctx, p)
+}
+
+// ownTurns is, for each turn in the thread's log, whether it is the agent's own.
+func ownTurns(tr *thread) string {
+	tr.mu.Lock()
+	log := threadlog.New()
+	log.Apply(tr.events)
+	tr.mu.Unlock()
+	var turns []bool
+	for _, it := range log.Items() {
+		if turn := it.GetTurn(); turn != nil {
+			turns = append(turns, turn.Own)
+		}
+	}
+	return fmt.Sprint(turns)
+}
+
+// A stop the agent let go unheard can be asked again; and a call of another kind than a command or a subagent
+// is listed as neither.
+func TestStopThroughTheAgentCanBeAskedAgain(t *testing.T) {
+	h := New(fakeProvider{}, stopperProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, tr := startTasks(t, h, "stopper")
+	s := tr.sess.(*stopperSession)
+	s.deaf = true
+	for range 2 {
+		if res, err := h.StopBackground(ctx, &inabav1.StopBackgroundRequest{ThreadId: th.Id, ToolCallId: "sub"}); err != nil || !res.Asked {
+			t.Fatalf("stop: %v %v", res, err)
+		}
+	}
+	if strings.Join(s.stopped, ",") != "sub,sub" {
+		t.Fatalf("stopped %v", s.stopped)
+	}
+	what := "Watch it"
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "mon", Kind: "other", Title: "Monitor"}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "mon", Background: &what}}})
+	if l := tasksLine(tr.snapshot()); !strings.Contains(l, "mon/:KIND_UNSPECIFIED:Watch it") {
+		t.Fatalf("tasks: %s", l)
+	}
+}
+
+// A background subagent asking with no turn open leaves the thread idle once answered: what was sent meanwhile runs.
+func TestAnsweredWithNoTurnTheThreadIsIdle(t *testing.T) {
+	h := New(fakeProvider{}, stopperProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, tr := startTasks(t, h, "stopper")
+	s := tr.sess.(*stopperSession)
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{RequestId: "p", Title: "Run ls"}}})
+	if res, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "later"}); err != nil || res.QueuedId == "" {
+		t.Fatalf("a message while asked ran at once: %v %v", res, err)
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: &inabav1.PermissionResolved{RequestId: "p", OptionId: "yes"}}})
+	for range 300 {
+		if strings.HasSuffix(logLine(t, h, th.Id), "user:later ended:end_turn") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := logLine(t, h, th.Id); got != "user:hi ended:end_turn user:later ended:end_turn" {
+		t.Fatalf("transcript = %s", got)
+	}
+}
+
+// A turn the agent starts itself before the host's turn has ended in the log starts after it, and keeps the
+// thread at work until it ends; one open as a message goes in ends there, its own late end dropped.
+func TestTheAgentsOwnTurnKeepsItsPlace(t *testing.T) {
+	h := New(fakeProvider{}, stopperProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, tr := startTasks(t, h, "stopper")
+	s := tr.sess.(*stopperSession)
+	if _, err := h.StartTurn(ctx, &inabav1.StartTurnRequest{ThreadId: th.Id, Text: "early"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 300 {
+		if strings.HasSuffix(logLine(t, h, th.Id), "user:early ended:end_turn") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := tr.snapshot(); got.Status != inabav1.ThreadStatus_THREAD_STATUS_RUNNING {
+		t.Fatalf("the agent at work shows %v", got.Status)
+	}
+	if got := ownTurns(tr); got != "[false true false true]" {
+		t.Fatalf("turns, own or not: %v", got)
+	}
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "end_turn"}}})
+	settle(t, h, th.Id)
+
+	// The agent starts a turn of its own just as a message, found idle, goes in.
+	tr.op.Lock()
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	err := tr.runTurn(ctx, &inabav1.UserMessage{Text: "now"})
+	tr.op.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settle(t, h, th.Id)
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{StopReason: "end_turn"}}})
+	if got := logLine(t, h, th.Id); !strings.HasSuffix(got, "user:early ended:end_turn ended:end_turn ended: user:now ended:end_turn") {
+		t.Fatalf("transcript = %s", got)
+	}
+	if got := ownTurns(tr); got != "[false true false true true false]" {
+		t.Fatalf("turns, own or not: %v", got)
+	}
+}

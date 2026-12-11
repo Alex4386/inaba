@@ -334,6 +334,24 @@ func TestWorkAfterATurnEndedGetsATurnOfItsOwn(t *testing.T) {
 	eq(t, strings.Join(kinds(l.Items()), ","), "user,turn,thought,tool,assistant,turn,assistant,tool")
 }
 
+// A turn the agent starts with no message, as an ACP v2 agent does to report work that ended, is its own and
+// runs until it ends; the next with a message is the person's again. A log read from partway takes its first
+// turn as the person's, as what came before it is not known.
+func TestATurnStartedWithNoMessageIsTheAgentsOwnAndRunsUntilItEnds(t *testing.T) {
+	l := fold(cat(events, ev(9, started), ev(10, delta("report"))))
+	items := l.Items()
+	own := items[len(items)-2].GetTurn()
+	eq(t, own.Own, true)
+	eq(t, own.Seq, 9)
+	eq(t, own.EndedAt == nil, true)
+	l.Apply([]*inabav1.Event{ev(11, ended("end_turn", "")), ev(12, user("next")), ev(13, started)})
+	items = l.Items()
+	eq(t, items[len(items)-4].GetTurn().EndedAt != nil, true)
+	eq(t, items[len(items)-1].GetTurn().Own, false)
+	eq(t, fold([]*inabav1.Event{ev(5, started)}).Items()[0].GetTurn().Own, false)
+	eq(t, fold([]*inabav1.Event{ev(1, started)}).Items()[0].GetTurn().Own, true)
+}
+
 func TestRawParamsAreIndentedAsYokeShowsThem(t *testing.T) {
 	params, _ := structpb.NewValue(map[string]any{"b": "x\"y/é\u0001", "a": 1.0, "c": []any{}, "d": map[string]any{}, "e": []any{0.1, true, nil, map[string]any{"z": 1e20}}})
 	items := fold([]*inabav1.Event{ev(1, &inabav1.RawEvent{Method: "m", Params: params}), ev(2, &inabav1.RawEvent{Method: "n"})}).Items()

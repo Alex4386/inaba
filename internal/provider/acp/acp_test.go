@@ -29,8 +29,19 @@ func providerConfig(t *testing.T, resume string) provider.Config {
 
 // The test binary doubles as the agent under test.
 func TestMain(m *testing.M) {
-	if os.Getenv("INABA_FAKE_ACP") == "1" {
+	if f := os.Getenv("INABA_FAKE_SPAWNS"); f != "" {
+		// Each start of the fake agent, counted for the tests of falling back to v1.
+		if out, err := os.OpenFile(f, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			_, _ = out.WriteString("x")
+			out.Close()
+		}
+	}
+	switch os.Getenv("INABA_FAKE_ACP") {
+	case "1":
 		fakeAgent()
+		return
+	case "2":
+		fakeAgent2()
 		return
 	}
 	os.Exit(m.Run())

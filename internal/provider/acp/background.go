@@ -61,8 +61,8 @@ func backgroundTask(meta map[string]json.RawMessage) string {
 // shortcut: the agent stops it in a turn, behind the one running, and not at all when it cannot run (a usage
 // limit). Claude Code's own stop_task reaches a task at once, but the adapter offers it only to a JetBrains AIR
 // client (_session/async_task/stop, commands and workflows), or to one on the subagents RFD
-// (session/cancel on a subagent's child session); both change how the adapter talks to inaba elsewhere. Use
-// one once acp-go-sdk and the host take what comes with it, or ACP gets a way of its own.
+// (session/cancel on a subagent's child session); both change how the adapter talks to inaba elsewhere. Over
+// ACP v2, which is on that RFD, a session stops tasks itself (session2.StopTask); this is for v1.
 func (s *session) StopTaskPrompt(callID, what string) string {
 	s.mu.Lock()
 	task := s.tasks[callID]

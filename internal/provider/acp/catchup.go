@@ -49,6 +49,9 @@ func turns(replay []sdk.SessionUpdate) []turn {
 			t.ids = addID(t.ids, messageID(u.AgentThoughtChunk.MessageId))
 		case u.ToolCall != nil:
 			t.ids = addID(t.ids, string(u.ToolCall.ToolCallId))
+		case u.ToolCallUpdate != nil:
+			// v2 starts a tool call with an update.
+			t.ids = addID(t.ids, string(u.ToolCallUpdate.ToolCallId))
 		}
 	}
 	return out

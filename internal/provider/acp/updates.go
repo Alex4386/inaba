@@ -23,7 +23,7 @@ func (s *session) updatesOut(r io.Reader) *io.PipeReader {
 		br := bufio.NewReader(r)
 		for {
 			line, err := br.ReadBytes('\n')
-			if len(line) > 0 && !(bytes.Contains(line, suggestionsMark) && s.onSuggestions(line)) && !s.onUpdateLine(line) {
+			if len(line) > 0 && !(bytes.Contains(line, suggestionsMark) && s.onSuggestions(line)) && !s.onLine(line) {
 				if _, werr := pw.Write(line); werr != nil {
 					return
 				}
@@ -80,6 +80,15 @@ func (s *session) onSuggestions(line []byte) bool {
 	}
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_PromptSuggestions{PromptSuggestions: ev}})
 	return true
+}
+
+// onLine handles a line of the agent's that is a session update, in the version the session speaks, and
+// reports whether it was one.
+func (s *session) onLine(line []byte) bool {
+	if s.v2 != nil {
+		return s.onLine2(line)
+	}
+	return s.onUpdateLine(line)
 }
 
 // onUpdateLine handles a line of the agent's that is a session update, and reports whether it was one.
