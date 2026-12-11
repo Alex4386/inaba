@@ -120,11 +120,7 @@ struct Composer: View {
                         // ⌘V of an image attaches it. The field pastes only text, and on iPad the Edit menu's Paste takes
                         // ⌘V before a key press is seen: the paste it cannot do comes on to the destination, the key
                         // press only where the menu lets it through.
-                        .pasteDestination(for: Data.self) { _ in
-                            paste(UIPasteboard.general.itemProviders)
-                        } validator: { items in
-                            Self.pastesAttachment ? items : []
-                        }
+                        .attachingPastes { paste(UIPasteboard.general.itemProviders) }
                         .onKeyPress(characters: ["v"], phases: .down) { press in
                             guard press.modifiers == .command, Self.pastesAttachment else { return .ignored }
                             paste(UIPasteboard.general.itemProviders)
@@ -500,7 +496,7 @@ struct Composer: View {
 
     /// Whether ⌘V attaches what is copied rather than pasting text: an image even with text beside it, as a file
     /// copied in the Finder carries its name, and links only with no text to paste.
-    private static var pastesAttachment: Bool {
+    fileprivate static var pastesAttachment: Bool {
         let board = UIPasteboard.general
         return board.hasImages || (board.hasURLs && !board.hasStrings)
     }
@@ -722,5 +718,17 @@ private struct StopDialogs: ViewModifier {
     } message: {
         Text(composer.stopQuestion)
     }
+    }
+}
+
+private extension View {
+    /// The paste the message box cannot do itself, an image's, as a destination: iOS 27's, before which ⌘V's key
+    /// press alone attaches one.
+    @ViewBuilder func attachingPastes(_ paste: @escaping () -> Void) -> some View {
+        if #available(iOS 27.0, macCatalyst 27.0, *) {
+            pasteDestination(for: Data.self) { _ in paste() } validator: { items in Composer.pastesAttachment ? items : [] }
+        } else {
+            self
+        }
     }
 }
