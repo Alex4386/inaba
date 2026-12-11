@@ -27,8 +27,8 @@ const (
 	// Past this many bytes of texts in one request, FindFileLinks finds none.
 	maxLinkedMarkdown = 256 << 10
 	// In a text longer than this, FindFileLinks finds none: parsing some Markdown takes time that grows as its
-	// length squared, half a second at this length.
-	maxLinkedText = 32 << 10
+	// length squared, a second at this length on a slow machine (CI's), and four at twice it.
+	maxLinkedText = 16 << 10
 	maxPathBytes  = 1024
 	// The scheme of the links FindFileLinks writes, before the link's index.
 	linkScheme = "inaba-file:"
@@ -95,6 +95,9 @@ func writtenPath(dest string) (string, int) {
 	switch {
 	case drive.MatchString(dest):
 		// A Windows drive, not a scheme.
+	case len(dest) >= 7 && strings.EqualFold(dest[:7], "file://") && drive.MatchString(dest[7:]):
+		// file://C:/x, as agents write it on Windows: the drive is where a URL's host would be.
+		dest = dest[7:]
 	case len(dest) >= 5 && strings.EqualFold(dest[:5], "file:"):
 		u, err := url.Parse(dest)
 		if err != nil || u.Host != "" && u.Host != "localhost" {

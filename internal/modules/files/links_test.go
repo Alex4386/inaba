@@ -185,3 +185,11 @@ func TestPathLike(t *testing.T) {
 		t.Error("a name alone, in code or with a line")
 	}
 }
+
+func TestWrittenPathWindowsDrives(t *testing.T) {
+	for dest, want := range map[string]string{"file://C:/Users/a.go#L3": "C:/Users/a.go", "file:///C:/a.go": "C:/a.go", `C:\a.go`: `C:\a.go`, "file://host/a.go": ""} {
+		if got, _ := writtenPath(dest); got != want {
+			t.Errorf("%q is %q, not %q", dest, got, want)
+		}
+	}
+}
