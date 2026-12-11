@@ -5,4 +5,4 @@
 # On Windows and Linux, ./cmd/inaba-desktop-helper too, which ships beside inaba. On Linux it loads libpipewire at run
 # time (purego), which links it, and it alone, to the system's C library: inaba itself stays one static binary.
 set -eu
-CGO_ENABLED=0 exec go build -trimpath -ldflags="-s -w -X github.com/Alex4386/inaba/internal/version.version=${VERSION:-}" "$@"
+CGO_ENABLED=0 exec go build -trimpath -ldflags="-s -w -X 'github.com/Alex4386/inaba/internal/version.version=${VERSION:-}'" "$@"
