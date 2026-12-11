@@ -308,6 +308,7 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
         composable("settings/admin/hosts/{host}") { entry -> AdminHostScreen(app, signedIn, entry.arguments?.getString("host").orEmpty(), admin) }
         composable("settings/admin/housekeeping") { HousekeepingScreen(signedIn, admin) }
         composable("settings/admin/geoip") { GeoIpScreen(signedIn, admin) }
+        composable("settings/admin/mcp") { McpEndpointScreen(signedIn, admin) }
     }
     BatteryPrompt(app)
 }

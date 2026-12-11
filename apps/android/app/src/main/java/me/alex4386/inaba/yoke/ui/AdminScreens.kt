@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PersonRemove
@@ -119,7 +120,7 @@ internal class AdminRoutes(private val nav: NavController, private val openHost:
         nav.popBackStack()
     }
 
-    /** One of administration's own lists: overview, accounts, hosts, housekeeping, geoip. */
+    /** One of administration's own lists: overview, accounts, hosts, housekeeping, geoip, mcp. */
     fun page(name: String) = nav.navigate("settings/admin/$name")
     fun account(id: String) = nav.navigate("settings/admin/accounts/${Uri.encode(id)}")
     fun host(id: String) = nav.navigate("settings/admin/hosts/${Uri.encode(id)}")
@@ -213,6 +214,7 @@ internal fun AdministrationScreen(to: AdminRoutes) {
                     { EntryRow(stringResource(R.string.hosts), Icons.Outlined.Dns, it) { to.page("hosts") } },
                     { EntryRow(stringResource(R.string.housekeeping), Icons.Outlined.CleaningServices, it) { to.page("housekeeping") } },
                     { EntryRow(stringResource(R.string.geoip), Icons.Outlined.Place, it) { to.page("geoip") } },
+                    { EntryRow(stringResource(R.string.mcp_connections), Icons.Outlined.Hub, it) { to.page("mcp") } },
                 ))
             }
         }

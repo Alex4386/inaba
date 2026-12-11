@@ -9,6 +9,17 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import me.alex4386.inaba.yoke.thread.SCOPE_ACT
+import me.alex4386.inaba.yoke.thread.SCOPE_READ
+import me.alex4386.inaba.yoke.thread.tokenScopes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -417,11 +428,15 @@ internal fun AppsScreen(inaba: Inaba, onBack: () -> Unit) {
         empty = { Unavailable(Icons.Outlined.Apps, stringResource(R.string.no_apps), stringResource(R.string.no_apps_detail)) },
     ) { list ->
         items(list, key = { it.id }) { a ->
+            // An MCP client's grant: the name it gave itself, said to be its own, where it sends the browser back to, and what it may do.
+            val grant = if (a.clientName.isEmpty()) emptyList() else listOf(
+                stringResource(R.string.mcp_client_claim) + " · " + if (a.redirectHost.isEmpty()) stringResource(R.string.returns_to_device) else stringResource(R.string.returns_to, a.redirectHost),
+                scopesShown(a.scopesList),
+            )
             ActedRow(
-                a.name,
-                listOf(a.device, a.os).filter { it.isNotEmpty() }.joinToString(" · ").let { device ->
-                    listOf(device, signInDetail(a.createdAt, a.hasLastUsedAt(), a.lastUsedAt, placeOf(a.location, a.localNetwork), a.lastIp)).filter { it.isNotEmpty() }.joinToString("\n")
-                },
+                a.clientName.ifEmpty { a.name },
+                (listOf(listOf(a.device, a.os).filter { it.isNotEmpty() }.joinToString(" · ")) + grant +
+                    signInDetail(a.createdAt, a.hasLastUsedAt(), a.lastUsedAt, placeOf(a.location, a.localNetwork), a.lastIp)).filter { it.isNotEmpty() }.joinToString("\n"),
                 // This device signs out from Settings' own Sign Out, as the web UI keeps its own browser's.
                 if (a.current) emptyList() else listOf(RowAction(R.string.sign_out, Icons.AutoMirrored.Outlined.Logout, danger = true) { signingOut = a }),
                 busy = revoking == a.id,
@@ -429,7 +444,7 @@ internal fun AppsScreen(inaba: Inaba, onBack: () -> Unit) {
                 // From its model, or the name it signed in with, as AppsView.symbol does.
                 leading = {
                     val of = a.model + " " + a.name
-                    Icon(if ("iPad" in of) Icons.Outlined.TabletMac else if ("Watch" in of) Icons.Outlined.Watch else if ("Mac" in of) Icons.Outlined.Laptop else Icons.Outlined.Smartphone, null)
+                    Icon(if (a.clientName.isNotEmpty()) Icons.Outlined.Key else if ("iPad" in of) Icons.Outlined.TabletMac else if ("Watch" in of) Icons.Outlined.Watch else if ("Mac" in of) Icons.Outlined.Laptop else Icons.Outlined.Smartphone, null)
                 },
                 trailing = if (a.current) ({ Text(stringResource(R.string.this_device)) }) else null,
             )
@@ -437,7 +452,7 @@ internal fun AppsScreen(inaba: Inaba, onBack: () -> Unit) {
         item { CreditFooter(credit) }
     }
     signingOut?.let { a ->
-        ConfirmDialog(a.name, stringResource(R.string.sign_out_app_detail), stringResource(R.string.sign_out), { signingOut = null }) { revoke(a) }
+        ConfirmDialog(a.clientName.ifEmpty { a.name }, stringResource(if (a.clientName.isEmpty()) R.string.sign_out_app_detail else R.string.revoke_grant_detail), stringResource(R.string.sign_out), { signingOut = null }) { revoke(a) }
     }
     problem?.let { ProblemDialog(stringResource(R.string.something_went_wrong), it) { problem = null } }
 }
@@ -494,7 +509,7 @@ internal fun TokensScreen(app: YokeApp, inaba: Inaba, onBack: () -> Unit) {
     ) { list ->
         items(list, key = { it.id }) { t ->
             ActedRow(
-                t.name, stringResource(R.string.created_at, DateUtils.formatDateTime(context, ThreadLog.ms(t.createdAt), DATE)),
+                t.name, stringResource(R.string.created_at, DateUtils.formatDateTime(context, ThreadLog.ms(t.createdAt), DATE)) + "\n" + scopesShown(t.scopesList),
                 listOf(
                     RowAction(R.string.copy_name, Icons.Outlined.ContentCopy) { copy(t.name) },
                     RowAction(R.string.revoke, Icons.Outlined.Delete, danger = true) { revoking = t },
@@ -536,13 +551,21 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
     var secret by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    // Full access, or a token for MCP clients with the boxes' scopes; the server takes the latter only while MCP connections are on.
+    var forMcp by rememberSaveable { mutableStateOf(false) }
+    var read by rememberSaveable { mutableStateOf(true) }
+    var act by rememberSaveable { mutableStateOf(false) }
+    var mcpOn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mcpOn = runCatching { inaba.auth.getConfig(Server.GetConfigRequest.getDefaultInstance()).getOrThrow().mcpEnabled }.getOrDefault(false) }
+    val scopes = if (forMcp) tokenScopes(read, act) else emptyList()
+    val ready = name.isNotBlank() && (!forMcp || scopes.isNotEmpty())
     val create = {
         val n = name.trim()
-        if (n.isNotEmpty() && !busy) {
+        if (ready && !busy) {
             scope.launch {
                 busy = true
                 try {
-                    secret = inaba.auth.createToken(Server.CreateTokenRequest.newBuilder().setName(n).build()).getOrThrow().secret
+                    secret = inaba.auth.createToken(Server.CreateTokenRequest.newBuilder().setName(n).addAllScopes(scopes).build()).getOrThrow().secret
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -559,14 +582,23 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
         title = { Text(stringResource(R.string.new_token)) },
         text = {
             if (secret.isEmpty()) {
-                OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(stringResource(R.string.name)) },
-                    isError = error.isNotEmpty(),
-                    supportingText = if (error.isEmpty()) null else ({ Text(error) }),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { create() }),
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(stringResource(R.string.name)) },
+                        isError = error.isNotEmpty(),
+                        supportingText = if (error.isEmpty()) null else ({ Text(error) }),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { create() }),
+                    )
+                    PickRow(stringResource(R.string.token_full_access), stringResource(R.string.token_full_access_detail), !forMcp, Role.RadioButton, onClick = { forMcp = false }) { RadioButton(!forMcp, null) }
+                    PickRow(stringResource(R.string.token_for_mcp), stringResource(if (mcpOn) R.string.token_for_mcp_detail else R.string.token_mcp_off), forMcp, Role.RadioButton, enabled = mcpOn || forMcp, onClick = { forMcp = true }) { RadioButton(forMcp, null, enabled = mcpOn || forMcp) }
+                    if (forMcp) {
+                        // Act brings Read: checking Act checks Read, and unchecking Read unchecks Act.
+                        PickRow(stringResource(R.string.scope_read), stringResource(R.string.scope_read_detail), read, Role.Checkbox, onClick = { read = !read; if (!read) act = false }) { Checkbox(read, null) }
+                        PickRow(stringResource(R.string.scope_act), stringResource(R.string.scope_act_detail), act, Role.Checkbox, onClick = { act = !act; if (act) read = true }) { Checkbox(act, null) }
+                    }
+                }
             } else {
                 SecretShown(stringResource(R.string.secret), secret, stringResource(R.string.secret_detail))
             }
@@ -577,12 +609,30 @@ private fun NewTokenDialog(inaba: Inaba, onDone: () -> Unit) {
             } else if (busy) {
                 CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
             } else {
-                TextButton(onClick = { create() }, enabled = name.isNotBlank()) { Text(stringResource(R.string.create)) }
+                TextButton(onClick = { create() }, enabled = ready) { Text(stringResource(R.string.create)) }
             }
         },
         dismissButton = if (secret.isEmpty()) ({ TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } }) else null,
     )
 }
+
+/** A choice in a dialog, a radio button or a box, with what it means under it. */
+@Composable
+private fun PickRow(title: String, detail: String, picked: Boolean, role: Role, enabled: Boolean = true, onClick: () -> Unit, control: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(picked, enabled = enabled, role = role, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        control()
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** What a token or a grant may do, as its scopes say; none is the whole API. */
+@Composable
+internal fun scopesShown(scopes: List<String>): String =
+    if (scopes.isEmpty()) stringResource(R.string.token_full_access)
+    else scopes.map { when (it) { SCOPE_READ -> stringResource(R.string.scope_read); SCOPE_ACT -> stringResource(R.string.scope_act); else -> it } }.joinToString(", ")
 
 /** A secret shown once: selectable, with Copy and Share (SecretSection). */
 @Composable

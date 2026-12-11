@@ -64,3 +64,10 @@ object ChannelEvents {
     /** The events a channel hears, as chosen: none named is all. */
     fun chosen(wire: List<String>): Set<String> = if (wire.isEmpty()) all.toSet() else wire.toSet()
 }
+
+/** The scopes of a token for MCP clients, as CreateTokenRequest in server.proto names them: one with none has the whole API. */
+const val SCOPE_READ = "threads.read"
+const val SCOPE_ACT = "threads.act"
+
+/** The scopes the two boxes ask for, Act with Read, as Act brings it; none when neither is checked. */
+fun tokenScopes(read: Boolean, act: Boolean): List<String> = listOfNotNull(SCOPE_READ.takeIf { read || act }, SCOPE_ACT.takeIf { act })

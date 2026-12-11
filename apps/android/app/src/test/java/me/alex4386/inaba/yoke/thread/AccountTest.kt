@@ -73,4 +73,12 @@ class AccountTest {
         val listed = Regex("""ChannelEvents = \[]string\{([^}]*)}""").find(go)!!.groupValues[1].split(',').map { named.getValue(it.trim()) }
         assertEquals(listed, ChannelEvents.all)
     }
+
+    @Test
+    fun actBringsReadAndNoBoxAsksForNothing() {
+        assertEquals(listOf(SCOPE_READ), tokenScopes(read = true, act = false))
+        assertEquals(listOf(SCOPE_READ, SCOPE_ACT), tokenScopes(read = false, act = true))
+        assertEquals(listOf(SCOPE_READ, SCOPE_ACT), tokenScopes(read = true, act = true))
+        assertEquals(emptyList<String>(), tokenScopes(read = false, act = false))
+    }
 }

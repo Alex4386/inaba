@@ -46,7 +46,7 @@ internal class SignInFacts(
 internal fun factsOf(s: Server.LoginSession) =
     SignInFacts(s.id, s.device.ifEmpty { browserName(s.userAgent) }, s.device, s.os, s.model, s.appVersion, s.createdIp, s.createdAt)
 
-internal fun factsOf(a: Server.SignedInApp) = SignInFacts(a.id, a.name, a.device, a.os, a.model, a.appVersion, a.createdIp, a.createdAt)
+internal fun factsOf(a: Server.SignedInApp) = SignInFacts(a.id, a.clientName.ifEmpty { a.name }, a.device, a.os, a.model, a.appVersion, a.createdIp, a.createdAt)
 
 /** Where an address is, as the server says: its place, or that it is inside a network. */
 @Composable
