@@ -201,20 +201,21 @@ private struct Turn {
     }
 }
 
-/// inaba's mark, the web's rabbit ears (web/src/components/logo.tsx), filled as the app's icon draws them: two
-/// ears and the top half of a head, in its 24-unit box.
+/// inaba's mark (web/src/components/logo.tsx), filled as the app's icon draws it: two ears and a head, in its
+/// 24-unit box, with the banner's face cut out of it.
 private struct Ears: Shape {
     func path(in rect: CGRect) -> Path {
-        var p = Path()
-        for (cx, angle) in [(8.0, -10.0), (16.0, 10.0)] {
-            p.addEllipse(in: CGRect(x: -2.8, y: -7.5, width: 5.6, height: 15),
-                         transform: CGAffineTransform(translationX: cx, y: 10).rotated(by: angle * .pi / 180))
+        let oval = { (cx: CGFloat, cy: CGFloat, rx: CGFloat, ry: CGFloat, angle: CGFloat) in
+            Path(ellipseIn: CGRect(x: -rx, y: -ry, width: rx * 2, height: ry * 2))
+                .applying(CGAffineTransform(translationX: cx, y: cy).rotated(by: angle * .pi / 180))
         }
-        // The head: the top half of an ellipse 14 wide and 9 high, resting on y 21.5.
-        p.addArc(center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false,
-                 transform: CGAffineTransform(translationX: 12, y: 21.5).scaledBy(x: 7, y: 4.5))
-        p.closeSubpath()
+        let rabbit = oval(8.7, 6.8, 2.6, 5.3, -10).union(oval(15.3, 6.8, 2.6, 5.3, 10)).union(oval(12, 16.6, 7.6, 5.4, 0))
+        var nose = Path()
+        nose.addLines([CGPoint(x: 11.4, y: 18.4), CGPoint(x: 12.6, y: 18.4), CGPoint(x: 12, y: 19.1)])
+        nose.closeSubpath()
+        let face = oval(9.4, 16.4, 0.6, 0.85, 0).union(oval(14.6, 16.4, 0.6, 0.85, 0))
+            .union(nose.strokedPath(StrokeStyle(lineWidth: 0.6, lineJoin: .round)).union(nose))
         let s = min(rect.width, rect.height) / 24
-        return p.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: s, y: s))
+        return rabbit.subtracting(face).applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: s, y: s))
     }
 }

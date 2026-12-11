@@ -202,7 +202,7 @@ struct SignInElsewhere: View {
 extension Badge {
     /// The host's badge, as the menu bar and Settings show it.
     init(host st: Inaba_V1_EmbedStatus, size: CGFloat) {
-        self.init(image: .ears(filled: st.connected, size: size * 0.5), on: st.state == .running, tint: st.tint, size: size)
+        self.init(image: .rabbit(filled: st.connected, size: size * 0.5), on: st.state == .running, tint: st.tint, size: size)
     }
 }
 

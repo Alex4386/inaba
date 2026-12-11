@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- inaba's ears and head (web/public/favicon.svg), in the adaptive icon's middle 66dp. -->
+<!-- inaba's rabbit, ears, head and face (web/public/favicon.svg), in the adaptive icon's middle 66dp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
     <group android:translateX="27" android:translateY="27" android:scaleX="2.25" android:scaleY="2.25">
-        <group android:rotation="-10" android:pivotX="8" android:pivotY="10">
+        <group android:rotation="-10" android:pivotX="8.7" android:pivotY="6.8">
             <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
-                android:pathData="M5.2,10a2.8,7.5 0,1 0,5.6 0a2.8,7.5 0,1 0,-5.6 0" />
+                android:pathData="M6.1,6.8a2.6,5.3 0,1 0,5.2 0a2.6,5.3 0,1 0,-5.2 0" />
         </group>
-        <group android:rotation="10" android:pivotX="16" android:pivotY="10">
+        <group android:rotation="10" android:pivotX="15.3" android:pivotY="6.8">
             <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
-                android:pathData="M13.2,10a2.8,7.5 0,1 0,5.6 0a2.8,7.5 0,1 0,-5.6 0" />
+                android:pathData="M12.7,6.8a2.6,5.3 0,1 0,5.2 0a2.6,5.3 0,1 0,-5.2 0" />
         </group>
         <path android:strokeColor="#FF000000" android:strokeWidth="2" android:strokeLineCap="round"
-            android:pathData="M5,21.5a7,4.5 0,0 1,14 0" />
+            android:pathData="M4.4,16.6a7.6,5.4 0,1 0,15.2 0a7.6,5.4 0,1 0,-15.2 0" />
+        <!-- The banner's face: eyes and nose. -->
+        <path android:fillColor="#FF000000"
+            android:pathData="M8.8,16.4a0.6,0.85 0,1 0,1.2 0a0.6,0.85 0,1 0,-1.2 0M14,16.4a0.6,0.85 0,1 0,1.2 0a0.6,0.85 0,1 0,-1.2 0" />
+        <path android:fillColor="#FF000000" android:strokeColor="#FF000000" android:strokeWidth="0.6" android:strokeLineJoin="round"
+            android:pathData="M11.4,18.4h1.2l-0.6,0.7z" />
     </group>
 </vector>
