@@ -145,13 +145,16 @@ fun projectThreads(threads: List<Host.Thread>, projectId: String, filter: String
     return pinnedFirst(newest(threads.filter { it.projectId == projectId && (q.isEmpty() || it.title.says(q)) }))
 }
 
-// Search on a host's list (ThreadsList.swift's found, foundProjects and SearchHitRow's snippet).
+// Search: Recent's, over every host or one (RecentList.swift's), and SearchHitRow's snippet.
 
-/** Threads whose title, agent or project says what was typed, the latest first; archived ones are left out. */
-fun foundThreads(threads: List<Host.Thread>, query: String, agent: (String) -> String, project: (String) -> String?): List<Host.Thread> {
+/**
+ * Threads whose title, agent or project says what was typed, or their host's name where given (Search over every host),
+ * the latest first; archived ones are left out.
+ */
+fun foundThreads(threads: List<Host.Thread>, query: String, agent: (String) -> String, host: String = "", project: (String) -> String?): List<Host.Thread> {
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
-    return newest(threads).filter { t -> !t.isArchived && listOf(t.title, agent(t.provider), project(t.projectId).orEmpty()).any { it.says(q) } }
+    return newest(threads).filter { t -> !t.isArchived && listOf(t.title, agent(t.provider), project(t.projectId).orEmpty(), host).any { it.says(q) } }
 }
 
 /** Projects, not put away, whose name says what was typed: each is offered to start a thread in, so its folder is not searched. */

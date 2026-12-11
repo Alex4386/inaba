@@ -138,6 +138,9 @@ internal class HostRoutes(private val nav: NavController, private val hostId: St
     }
     fun hostSettings() = nav.navigate("hostsettings/$hostId")
 
+    /** The app's Search, looking through this host first (RootView's searchHost). */
+    fun search() = nav.navigate("search?host=${Uri.encode(hostId)}")
+
     /** Host settings at Software Update, as the update alert opens them. */
     fun softwareUpdate() = nav.navigate("hostsettings/$hostId?page=update")
 

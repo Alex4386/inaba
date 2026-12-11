@@ -92,6 +92,9 @@ class WorkspaceTest {
         // By the project's name, the latest first; the archived thread is left out.
         assertEquals(listOf("t5"), ids("gone"))
         assertEquals(emptyList<String>(), ids("  "))
+        // By the host's name, where Search over every host gives it: every thread that is not archived.
+        val onHost = foundThreads(named, "studio", { it }, host = "Mac Studio") { null }
+        assertEquals(named.filterNot { it.isArchived }.size, onHost.size)
 
         val folders = projects.map { it.toBuilder().setCwd("/home/me/src/${it.id}-repo").build() }
         assertEquals(listOf("pin"), foundProjects(folders, "PIN").map { it.id })

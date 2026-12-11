@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
@@ -60,13 +59,13 @@ import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.matchRange
 
-// What a host's screen shows beside its list: the search and what it found, the first-run guide, the banners of a host
+// What a host's screen shows beside its list: the search field and a message it found (Search's), the first-run guide, the banners of a host
 // that dropped or a read that failed, and the update that is there to have (ThreadsList.swift, WelcomeSections.swift).
 
-/** The search of a host's threads, the messages in them, and its projects: what it finds takes the list's place under it. */
+/** The search of the hosts' threads, the messages in them, and their projects: what it finds takes the list's place under it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HostSearchBar(query: String, focus: FocusRequester, placeholder: Int = R.string.search_host, onQuery: (String) -> Unit) {
+internal fun HostSearchBar(query: String, focus: FocusRequester, placeholder: String = stringResource(R.string.search_host), onQuery: (String) -> Unit) {
     // Never expanded: the results are the screen's own list, as on iOS, rather than a sheet over it.
     DockedSearchBar(
         inputField = {
@@ -74,7 +73,7 @@ internal fun HostSearchBar(query: String, focus: FocusRequester, placeholder: In
                 query = query, onQueryChange = onQuery, onSearch = {}, expanded = false, onExpandedChange = {},
                 // Where a keyboard's Search shortcut puts the typing.
                 modifier = Modifier.focusRequester(focus),
-                placeholder = { Text(stringResource(placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = if (query.isEmpty()) null else { { IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.clear)) } } },
             )
@@ -83,36 +82,9 @@ internal fun HostSearchBar(query: String, focus: FocusRequester, placeholder: In
     ) {}
 }
 
-/** What the search found: threads, messages and projects, or that nothing says what was typed (searchResults). */
-internal fun LazyListScope.searchResults(
-    query: String, threads: List<Host.Thread>, hits: List<Host.SearchHit>, projects: List<Host.Project>, all: List<Host.Thread>,
-    row: @Composable (Host.Thread) -> Unit, onHit: (Host.SearchHit) -> Unit, onNewThread: (String) -> Unit,
-) {
-    if (threads.isEmpty() && hits.isEmpty() && projects.isEmpty()) {
-        item { Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, query.trim())) }
-        return
-    }
-    if (threads.isNotEmpty()) {
-        item { Header(stringResource(R.string.threads)) }
-        items(threads, key = { "thread:${it.id}" }) { row(it) }
-    }
-    if (hits.isNotEmpty()) {
-        item { Header(stringResource(R.string.messages)) }
-        items(hits) { hit -> SearchHitRow(hit, all.find { it.id == hit.threadId }) { onHit(hit) } }
-    }
-    if (projects.isNotEmpty()) {
-        item { Header(stringResource(R.string.projects)) }
-        items(projects, key = { "project:${it.id}" }) { p ->
-            ListItem(onClick = { onNewThread(p.id) }, leadingContent = { ProjectIcon(p, 40.dp) }) {
-                Text(stringResource(R.string.new_thread_in, p.name))
-            }
-        }
-    }
-}
-
 /** A message that matched the search: who wrote it, the thread, and the words around the match, the match in bold (SearchHitRow). */
 @Composable
-private fun SearchHitRow(hit: Host.SearchHit, thread: Host.Thread?, onClick: () -> Unit) {
+internal fun SearchHitRow(hit: Host.SearchHit, thread: Host.Thread?, onClick: () -> Unit) {
     val strong = SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     val snippet = remember(hit, strong) {
         buildAnnotatedString {

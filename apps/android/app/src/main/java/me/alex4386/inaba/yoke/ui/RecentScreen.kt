@@ -1,6 +1,24 @@
 package me.alex4386.inaba.yoke.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import inaba.v1.Host
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import me.alex4386.inaba.yoke.thread.foundProjects
+import me.alex4386.inaba.yoke.thread.foundThreads
+import me.alex4386.inaba.yoke.thread.lastActive
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,20 +85,28 @@ import me.alex4386.inaba.yoke.thread.steadyHosts
 /** How many of the quiet threads Recent lists at first, and how many more each Show More adds (RecentList.swift's page). */
 private const val RECENT_PAGE = 30
 
+/** The first screen's tabs, in the iPhone's order (RootView.swift's PhoneTab). */
+internal enum class HomeTab { RECENT, PROJECTS, SEARCH }
+
 /**
- * The two ways into the threads, at the foot of the first screen, as the Phone app has Recents beside Contacts: Projects
- * (the hosts, then a host's projects) and Recent, as the iPhone's tab bar names them (RootView.swift).
+ * The ways into the threads, at the foot of the first screen, as the Phone app has Recents beside Contacts: Recent, Projects
+ * (the hosts, then a host's projects) and Search, as the iPhone's tab bar names them (RootView.swift). Material has no
+ * place apart for Search, so it is the last item.
  */
 @Composable
-internal fun HomeBar(recent: Boolean, onRecent: (Boolean) -> Unit) {
+internal fun HomeBar(tab: HomeTab, onTab: (HomeTab) -> Unit) {
     ShortNavigationBar {
         ShortNavigationBarItem(
-            selected = !recent, onClick = { onRecent(false) },
-            icon = { Icon(if (recent) Icons.Outlined.Folder else Icons.Filled.Folder, null) }, label = { Text(stringResource(R.string.projects)) },
+            selected = tab == HomeTab.RECENT, onClick = { onTab(HomeTab.RECENT) },
+            icon = { Icon(if (tab == HomeTab.RECENT) Icons.Filled.History else Icons.Outlined.History, null) }, label = { Text(stringResource(R.string.recent)) },
         )
         ShortNavigationBarItem(
-            selected = recent, onClick = { onRecent(true) },
-            icon = { Icon(if (recent) Icons.Filled.History else Icons.Outlined.History, null) }, label = { Text(stringResource(R.string.recent)) },
+            selected = tab == HomeTab.PROJECTS, onClick = { onTab(HomeTab.PROJECTS) },
+            icon = { Icon(if (tab == HomeTab.PROJECTS) Icons.Filled.Folder else Icons.Outlined.Folder, null) }, label = { Text(stringResource(R.string.projects)) },
+        )
+        ShortNavigationBarItem(
+            selected = tab == HomeTab.SEARCH, onClick = { onTab(HomeTab.SEARCH) },
+            icon = { Icon(if (tab == HomeTab.SEARCH) Icons.Filled.Search else Icons.Outlined.Search, null) }, label = { Text(stringResource(R.string.search)) },
         )
     }
 }
@@ -89,12 +115,16 @@ internal fun HomeBar(recent: Boolean, onRecent: (Boolean) -> Unit) {
  * Every online host's threads in one list, as the watch's Recent: those asking for an answer, then those working, then
  * the latest of the rest, each saying its project and, with more than one host, its host; the offline hosts under them.
  * Read again every few seconds while it is on screen (RecentList.swift). A row opens its thread as a notification does.
+ *
+ * Searching, it is the Search tab: what was typed finds threads by title, project, host or agent, the messages in them
+ * and projects, of every host, or of [searchHost] alone while it is picked under the field (RecentList's query and scope).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RecentScreen(
     app: YokeApp, inaba: Inaba, clientId: String, bar: @Composable () -> Unit,
     onThread: (host: String, thread: String) -> Unit, onSettings: () -> Unit, onAdd: () -> Unit,
+    searching: Boolean = false, searchHost: String? = null, onProject: (host: String, project: String) -> Unit = { _, _ -> },
 ) {
     var hosts by remember { mutableStateOf<List<Server.Host>?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -141,13 +171,48 @@ internal fun RecentScreen(
             }
         }
     }
+    var query by rememberSaveable { mutableStateOf("") }
+    // The one host searched, as picked from its own screen; "" for every host.
+    var searchScope by rememberSaveable(searchHost) { mutableStateOf(searchHost.orEmpty()) }
+    val q = if (searching) query.trim() else ""
+    val focus = remember { FocusRequester() }
+    // Picking Search puts the typing in its field, as the iPhone's tab does.
+    LaunchedEffect(searching) { if (searching) runCatching { focus.requestFocus() } }
+    // Messages that say what was typed, by host, asked of each searched once typing pauses.
+    var hits by remember { mutableStateOf<Map<String, List<Host.SearchHit>>>(emptyMap()) }
+    val searchedIds = hosts.orEmpty().filter { it.online && (searchScope.isEmpty() || it.id == searchScope) }.map { it.id }
+    LaunchedEffect(q, searchedIds) {
+        if (q.length < 2) {
+            hits = emptyMap()
+            return@LaunchedEffect
+        }
+        delay(200)
+        hits = coroutineScope { searchedIds.map { id -> async { id to workspace(id).search(q).orEmpty() } }.awaitAll().toMap() }
+    }
     val scope = rememberCoroutineScope()
     Screen(
-        stringResource(R.string.recent),
+        stringResource(if (searching) R.string.search else R.string.recent),
         actions = { IconButton(onClick = onSettings) { Icon(Icons.Outlined.AccountCircle, stringResource(R.string.settings)) } },
         bottomBar = bar,
     ) { padding ->
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.padding(padding)) {
+        if (searching) {
+            // Its name once the hosts are read; till then the field says what it does in general, not the host's id.
+            val named = searchHost?.let { id -> hosts?.find { it.id == id }?.name }
+            HostSearchBar(query, focus, named?.let { stringResource(R.string.search_named, it) } ?: stringResource(R.string.search_host)) { query = it }
+            // The host Search was opened from, or every host, picked under the field as the iPhone's scopes are.
+            if (named != null) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+                    val scopes = listOf(searchHost to named, "" to stringResource(R.string.all_hosts))
+                    scopes.forEachIndexed { i, (id, label) ->
+                        SegmentedButton(searchScope == id, { searchScope = id }, SegmentedButtonDefaults.itemShape(i, scopes.size)) {
+                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tries++ }, modifier = Modifier.fillMaxSize()) {
             val list = hosts
             val online = list.orEmpty().filter { it.online }
             // Online, but its threads could not be read: said under the list, with why, as an offline host is.
@@ -170,17 +235,47 @@ internal fun RecentScreen(
                     all.isEmpty() && online.any { workspaces[it.id].let { w -> w == null || w.threads == null && w.error == null } } -> item {
                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
                     }
-                    all.isEmpty() && failing.isEmpty() && list.all { it.online } -> item { Unavailable(Icons.Outlined.Forum, stringResource(R.string.no_threads_title)) }
+                    q.isEmpty() && all.isEmpty() && failing.isEmpty() && list.all { it.online } -> item { Unavailable(Icons.Outlined.Forum, stringResource(R.string.no_threads_title)) }
                 }
                 if (list == null) return@LazyColumn
                 val row = @Composable { t: HostThread ->
                     val w = workspaces.getValue(t.host.id)
-                    val project = w.project(t.thread.projectId)?.name ?: stringResource(R.string.no_project)
+                    val p = w.project(t.thread.projectId)
+                    val project = p?.name ?: stringResource(R.string.no_project)
                     // The host is said only where there is more than one to tell apart.
                     ThreadRow(
                         inaba, w, t.thread, onThread = { onThread(t.host.id, it.id) },
-                        project = if (list.size > 1) "$project · ${t.host.name}" else project, people = false,
+                        project = if (list.size > 1) "$project · ${t.host.name}" else project, projectIcon = p, people = false,
                     )
+                }
+                if (q.isNotEmpty()) {
+                    val searched = online.filter { it.id in searchedIds }
+                    val found = searched.flatMap { h ->
+                        val w = workspaces[h.id] ?: return@flatMap emptyList()
+                        foundThreads(w.threads.orEmpty(), q, w::agentName, host = h.name) { w.project(it)?.name }.map { HostThread(h, it) }
+                    }.sortedByDescending { it.thread.lastActive }
+                    val messages = searched.flatMap { h -> hits[h.id].orEmpty().map { h to it } }
+                    val projects = searched.flatMap { h -> foundProjects(workspaces[h.id]?.projects.orEmpty(), q).map { h to it } }
+                    if (found.isEmpty() && messages.isEmpty() && projects.isEmpty()) {
+                        item { Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, q)) }
+                    }
+                    section("found", R.string.threads, found, row)
+                    if (messages.isNotEmpty()) {
+                        item(key = "messages") { Header(stringResource(R.string.messages)) }
+                        items(messages) { (h, hit) ->
+                            SearchHitRow(hit, workspaces[h.id]?.threads?.find { it.id == hit.threadId }) { onThread(h.id, hit.threadId) }
+                        }
+                    }
+                    if (projects.isNotEmpty()) {
+                        item(key = "projects") { Header(stringResource(R.string.projects)) }
+                        // Each opens its threads in its host's list (RecentList's onOpenProject).
+                        items(projects, key = { (h, p) -> "project:${h.id}/${p.id}" }) { (h, p) ->
+                            ListItem(onClick = { onProject(h.id, p.id) }, leadingContent = { ProjectIcon(p, 40.dp) }) {
+                                Text(if (list.size > 1) "${p.name} · ${h.name}" else p.name)
+                            }
+                        }
+                    }
+                    return@LazyColumn
                 }
                 section("asks", R.string.needs_you, recent.asks, row)
                 section("working", R.string.recent_working, recent.working, row)
@@ -211,6 +306,7 @@ internal fun RecentScreen(
                 }
             }
             if (list != null) problem?.let { ProblemBanner(it, Modifier.align(Alignment.BottomCenter)) }
+        }
         }
     }
     for (w in workspaces.values) WorkspaceDialogs(w)

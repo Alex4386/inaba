@@ -11,6 +11,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import me.alex4386.inaba.yoke.thread.ProjectSort
+import me.alex4386.inaba.yoke.thread.TerminalSort
 import me.alex4386.inaba.yoke.thread.TerminalTheme
 
 /** How notifications reach this device. */
@@ -59,6 +60,11 @@ class Store(context: Context) {
     var projectSort: ProjectSort
         get() = runCatching { ProjectSort.valueOf(prefs.getString("projectSort", null)!!) }.getOrDefault(ProjectSort.RECENT)
         set(v) = prefs.edit().putString("projectSort", v.name).apply()
+
+    /** How every host's terminals are ordered, as iOS keeps it (terminalSort). */
+    var terminalSort: TerminalSort
+        get() = runCatching { TerminalSort.valueOf(prefs.getString("terminalSort", null)!!) }.getOrDefault(TerminalSort.OLDEST)
+        set(v) = prefs.edit().putString("terminalSort", v.name).apply()
 
     /** Whether the first screen is Recent, every host's threads in one list, rather than the hosts, as iOS keeps it (recentThreads). */
     var recentThreads: Boolean

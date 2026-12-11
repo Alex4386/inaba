@@ -166,7 +166,15 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
     // One per window, as iOS keeps one per scene: the driver seat is this window's.
     val clientId = rememberSaveable { UUID.randomUUID().toString() }
     // A host just added or linked to: its threads, over the list of hosts and nothing else.
+    // The first screen's tab, kept by its entry so a screen over it can go back to it on another (Recent, Projects); only
+    // Recent or Projects is kept on this device, not Search, as on iOS.
+    val pickTab = { entry: NavBackStackEntry, tab: HomeTab ->
+        entry.savedStateHandle["tab"] = tab.name
+        if (tab != HomeTab.SEARCH) app.store.recentThreads = tab == HomeTab.RECENT
+    }
+    // A host's own list is the Projects tab's: Back from it goes to the hosts, not to Recent or Search it was opened from.
     val openHost = { host: String ->
+        pickTab(nav.getBackStackEntry("hosts"), HomeTab.PROJECTS)
         nav.popBackStack("hosts", inclusive = false)
         nav.navigate("threads/${Uri.encode(host)}")
     }
@@ -185,7 +193,8 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
                 val host = Uri.encode(link.host)
                 when {
                     // As a notification's does: the thread alone, with the hosts under it.
-                    link.thread != null -> nav.navigate("thread/$host/${Uri.encode(link.thread)}")
+                    // Not a second copy of the thread already on top, which Back would have to leave twice.
+                    link.thread != null -> nav.navigate("thread/$host/${Uri.encode(link.thread)}") { launchSingleTop = true }
                     else -> {
                         openHost(link.host)
                         // A project's threads, or a new thread in it, over its host.
@@ -195,16 +204,29 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             }
         }
     }
+    // Recent or Projects from a screen over the first one: back to it, on that tab.
+    val home = { tab: HomeTab ->
+        pickTab(nav.getBackStackEntry("hosts"), tab)
+        nav.popBackStack("hosts", inclusive = false)
+    }
+    // Recent and Search: every host's threads, or those found, of the host given while it is picked.
+    val recent = @Composable { bar: @Composable () -> Unit, searching: Boolean, searchHost: String? ->
+        RecentScreen(
+            app, signedIn, clientId, bar, onThread = { host, thread -> nav.navigate("thread/${Uri.encode(host)}/${Uri.encode(thread)}") },
+            onSettings = { nav.navigate("settings") }, onAdd = { nav.navigate("addhost") }, searching = searching, searchHost = searchHost,
+            // A project found: its threads over its host's list, as a link to them opens.
+            onProject = { host, project -> openHost(host); HostRoutes(nav, host).projects(project) },
+        )
+    }
     NavHost(nav, startDestination = "hosts") {
-        // The hosts, or Recent, every host's threads in one list: whichever was picked last on this device.
-        composable("hosts") {
-            var recent by remember { mutableStateOf(app.store.recentThreads) }
-            val bar = @Composable { HomeBar(recent) { recent = it; app.store.recentThreads = it } }
-            if (recent) {
-                RecentScreen(
-                    app, signedIn, clientId, bar, onThread = { host, thread -> nav.navigate("thread/${Uri.encode(host)}/${Uri.encode(thread)}") },
-                    onSettings = { nav.navigate("settings") }, onAdd = { nav.navigate("addhost") },
-                )
+        // Recent, every host's threads in one list, or the hosts: whichever was picked last on this device; or Search, over
+        // Recent's threads.
+        composable("hosts") { entry ->
+            val picked by entry.savedStateHandle.getStateFlow("tab", (if (app.store.recentThreads) HomeTab.RECENT else HomeTab.PROJECTS).name).collectAsState()
+            val tab = HomeTab.valueOf(picked)
+            val bar = @Composable { HomeBar(tab) { pickTab(entry, it) } }
+            if (tab != HomeTab.PROJECTS) {
+                recent(bar, tab == HomeTab.SEARCH, null)
             } else {
                 HostsScreen(
                     signedIn, onHost = { nav.navigate("threads/${it.id}") }, onSettings = { nav.navigate("settings") },
@@ -237,7 +259,14 @@ fun YokeUI(app: YokeApp, activity: MainActivity) {
             }
             screen(hostId, viewModel(owner) { HostWorkspace(app, signedIn, hostId, clientId) }, remember(hostId) { HostRoutes(nav, hostId) }, entry)
         }
-        host("threads/{host}") { _, vm, to, _ -> WorkspaceScreen(signedIn, app.store, vm, to) }
+        // Under the app's tabs, on Projects: Search from here looks through this host first (RootView's searchHost).
+        host("threads/{host}") { _, vm, to, _ ->
+            WorkspaceScreen(signedIn, app.store, vm, to) { HomeBar(HomeTab.PROJECTS) { if (it == HomeTab.SEARCH) to.search() else home(it) } }
+        }
+        // Search from a host's screen, over it, so Projects goes back to it.
+        composable("search?host={host}", arguments = listOf(navArgument("host") { type = NavType.StringType; nullable = true })) { entry ->
+            recent(@Composable { HomeBar(HomeTab.SEARCH) { if (it == HomeTab.PROJECTS) nav.popBackStack() else if (it == HomeTab.RECENT) home(it) } }, true, entry.arguments?.getString("host"))
+        }
         host("projects/{host}") { _, vm, to, _ -> ProjectsScreen(vm, to) }
         host("projects/{host}/{project}") { _, vm, to, entry -> ProjectThreadsScreen(signedIn, vm, entry.arguments?.getString("project").orEmpty(), to) }
         // New Thread: its project, when one was picked, is the "project" argument.

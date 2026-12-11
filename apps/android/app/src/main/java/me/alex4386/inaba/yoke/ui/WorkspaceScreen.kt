@@ -13,19 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.outlined.SearchOff
 import me.alex4386.inaba.yoke.thread.shown
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import me.alex4386.inaba.yoke.thread.foundProjects
-import me.alex4386.inaba.yoke.thread.foundThreads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +56,9 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -135,6 +128,7 @@ import me.alex4386.inaba.yoke.R
 import me.alex4386.inaba.yoke.Store
 import me.alex4386.inaba.yoke.thread.HostWorkspace
 import me.alex4386.inaba.yoke.thread.ProjectSort
+import me.alex4386.inaba.yoke.thread.TerminalSort
 import me.alex4386.inaba.yoke.thread.ThreadState
 import me.alex4386.inaba.yoke.thread.Workspace
 import me.alex4386.inaba.yoke.thread.hasFailed
@@ -355,8 +349,9 @@ internal fun picture(url: String): ImageBitmap? {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: HostRoutes) {
+internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: HostRoutes, bar: @Composable () -> Unit) {
     var sort by remember { mutableStateOf(store.projectSort) }
+    var terminalSort by remember { mutableStateOf(store.terminalSort) }
     val toggled = vm.toggled
     val (threads, projects, problem) = Triple(vm.threads, vm.projects, vm.error)
     val mayManage = vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)
@@ -365,26 +360,14 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
     val row = @Composable { t: Host.Thread, project: String? ->
         ThreadRow(inaba, vm, t, open, onNewThread = to::newThread, onProjectSettings = if (mayManage) { p -> to.projectSettings(p.id) } else null, project = project)
     }
-    var query by rememberSaveable { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<Host.SearchHit>>(emptyList()) }
-    // Messages that say what was typed, asked of the host once typing pauses.
-    LaunchedEffect(query) {
-        val q = query.trim()
-        if (q.length < 2) {
-            hits = emptyList()
-            return@LaunchedEffect
-        }
-        delay(200)
-        vm.search(q)?.let { hits = it }
-    }
     var dismissed by remember { mutableStateOf(store.welcomeDismissed) }
     // The host's own terminals, read with the lists; the one being renamed or closed.
     val terminals = vm.terminals
     LiveHostTerminals(terminals)
     var renamingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
     var closingTerminal by remember { mutableStateOf<Terminal.HostTerminal?>(null) }
-    // Threads or terminals, the tab last picked on this device for every host; threads alone, with no bar, where the
-    // host has no terminals to show.
+    // Projects or terminals, the side last picked on this device for every host; projects alone, with no switch, where
+    // the host has no terminals to show.
     var terminalsPicked by remember { mutableStateOf(store.hostTerminals) }
     val showTerminals = terminalsPicked && !terminals.off
     val host = vm.host
@@ -402,16 +385,15 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
             }
         }
     }
-    // A keyboard's shortcuts, Ctrl where the iPhone has Command: New Thread, Search and Refresh (YokeCommands). They
-    // reach here from whatever on the screen has the keys, and from the screen itself while nothing on it does.
+    // A keyboard's shortcuts, Ctrl where the iPhone has Command: New Thread, Search (the app's, of this host) and Refresh
+    // (YokeCommands). They reach here from whatever on the screen has the keys, and from the screen itself while nothing on it does.
     val keys = remember { FocusRequester() }
-    val searching = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
     Box(
         Modifier.onPreviewKeyEvent { e ->
             when {
                 e.isShortcut(Key.N, shift = true) -> if (vm.canStart) to.newThread(null)
-                e.isShortcut(Key.K) -> searching.requestFocus()
+                e.isShortcut(Key.K) -> to.search()
                 e.isShortcut(Key.R) -> scope.launch { vm.refresh() }
                 else -> return@onPreviewKeyEvent false
             }
@@ -422,7 +404,18 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
         vm.host?.name?.ifEmpty { null } ?: stringResource(R.string.threads),
         onBack = to::back,
         actions = {
-            Box { HostMenu(vm, sort, { sort = it; store.projectSort = it }, to) }
+            // The shown list's own order, a button of its own before the menu, as Files' sort is.
+            Box {
+                if (showTerminals) {
+                    val sorts = listOf(TerminalSort.OLDEST to R.string.sort_oldest, TerminalSort.NEWEST to R.string.sort_newest, TerminalSort.NAME to R.string.sort_name)
+                    SortButton(R.string.sort_terminals, sorts, terminalSort) { terminalSort = it; store.terminalSort = it }
+                } else {
+                    val sorts = listOf(ProjectSort.RECENT to R.string.sort_recent, ProjectSort.NAME to R.string.sort_name, ProjectSort.CREATED to R.string.sort_created)
+                    SortButton(R.string.sort_projects, sorts, sort) { sort = it; store.projectSort = it }
+                }
+            }
+            // Nothing in it under Terminals for one who may not change the host's settings: no button then.
+            if (!showTerminals || vm.may(Server.Permission.PERMISSION_HOST_SETTINGS)) Box { HostMenu(vm, showTerminals, to) }
         },
         fab = {
             if (showTerminals) {
@@ -447,12 +440,10 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                 elevation = if (can) FloatingActionButtonDefaults.elevation() else FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
             )
         },
-        bottomBar = {
-            if (!terminals.off) KindBar(showTerminals, terminals.list.count { !it.exited }) { terminalsPicked = it; store.hostTerminals = it }
-        },
+        bottomBar = bar,
     ) { padding ->
         Column(Modifier.padding(padding)) {
-        HostSearchBar(query, searching, if (showTerminals) R.string.terminals else R.string.search_host) { query = it }
+        if (!terminals.off) KindSwitch(showTerminals, terminals.list.count { !it.exited }) { terminalsPicked = it; store.hostTerminals = it }
         LiveBox(vm) {
             // The room under the last row, so the New Thread button does not sit on it.
             val room = PaddingValues(bottom = 88.dp)
@@ -465,11 +456,9 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                 }
             }
             if (showTerminals) {
-                val shown = terminals.list.filter { query.isBlank() || it.shown.contains(query.trim(), ignoreCase = true) }
+                val shown = terminalSort.sorted(terminals.list)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
-                    if (shown.isEmpty() && query.isNotBlank()) {
-                        item { Unavailable(Icons.Outlined.SearchOff, stringResource(R.string.no_results, query.trim())) }
-                    } else if (shown.isEmpty()) {
+                    if (shown.isEmpty()) {
                         item {
                             Unavailable(Icons.Outlined.Terminal, stringResource(R.string.no_terminals), stringResource(R.string.no_terminals_detail)) {
                                 Button(onClick = newTerminal) { Text(stringResource(R.string.new_terminal)) }
@@ -481,17 +470,6 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
                     }
                 }
                 banner()
-                return@LiveBox
-            }
-            if (query.isNotBlank()) {
-                val found = remember(threads, query, vm.providers, projects) { foundThreads(threads.orEmpty(), query, vm::agentName) { vm.project(it)?.name } }
-                val foundIn = remember(projects, query) { foundProjects(projects.orEmpty(), query) }
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = room) {
-                    searchResults(
-                        query, found, hits, foundIn, threads.orEmpty(), row = { t -> row(t, vm.project(t.projectId)?.name) },
-                        onHit = { hit -> threads?.find { it.id == hit.threadId }?.let(open) ?: to.thread(hit.threadId) }, onNewThread = to::newThread,
-                    )
-                }
                 return@LiveBox
             }
             if (threads == null || projects == null) {
@@ -565,26 +543,32 @@ internal fun WorkspaceScreen(inaba: Inaba, store: Store, vm: HostWorkspace, to: 
 }
 
 /**
- * Threads or the host's own terminals, each listed on its own, in the bar at the foot (ThreadsList.swift's tab bar), as
- * the first screen has Projects and Recent; Terminals says how many of them run.
+ * Projects or the host's own terminals, each listed on its own, switched between at the top as the iPhone's segmented
+ * control is, with room under it before the list (ThreadsList.swift's tabs); Terminals says how many of them run.
  */
 @Composable
-private fun KindBar(terminals: Boolean, running: Int, onPick: (Boolean) -> Unit) {
-    ShortNavigationBar {
-        ShortNavigationBarItem(
-            selected = !terminals, onClick = { onPick(false) },
-            icon = { Icon(if (terminals) Icons.Outlined.ChatBubbleOutline else Icons.Filled.ChatBubble, null) },
-            label = { Text(stringResource(R.string.threads)) },
-        )
-        ShortNavigationBarItem(
-            selected = terminals, onClick = { onPick(true) },
-            icon = {
-                BadgedBox(badge = { if (running > 0) Badge { Text("$running") } }) {
-                    Icon(if (terminals) Icons.Filled.Terminal else Icons.Outlined.Terminal, null)
-                }
-            },
-            label = { Text(stringResource(R.string.terminals)) },
-        )
+private fun KindSwitch(terminals: Boolean, running: Int, onPick: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+        val sides = listOf(false to stringResource(R.string.projects), true to stringResource(R.string.terminals) + if (running > 0) " $running" else "")
+        sides.forEachIndexed { i, (side, label) ->
+            SegmentedButton(terminals == side, { onPick(side) }, SegmentedButtonDefaults.itemShape(i, sides.size)) { Text(label, maxLines = 1) }
+        }
+    }
+}
+
+/** How the shown list is ordered, picked from a button of its own (SortProjectsPicker, SortTerminalsPicker). */
+@Composable
+private fun <T> SortButton(title: Int, sorts: List<Pair<T, Int>>, sort: T, onSort: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, stringResource(title)) }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        for ((by, label) in sorts) {
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                onClick = { open = false; onSort(by) },
+                trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, stringResource(R.string.selected)) },
+            )
+        }
     }
 }
 
@@ -619,40 +603,24 @@ internal fun LiveBox(vm: HostWorkspace, modifier: Modifier = Modifier, content: 
 }
 
 /**
- * The host's More menu: how its projects are ordered (kept for every host), adding a project for those who may, all its
- * projects, and its settings for those who may change them (ThreadsList.swift's toolbar, SortProjectsPicker).
+ * The host's More menu, holding what is about the list shown: under Projects, adding a project for those who may and all
+ * its projects; under either, its settings for those who may change them (ThreadsList.swift's toolbar).
  */
 @Composable
-private fun HostMenu(vm: HostWorkspace, sort: ProjectSort, onSort: (ProjectSort) -> Unit, to: HostRoutes) {
+private fun HostMenu(vm: HostWorkspace, terminals: Boolean, to: HostRoutes) {
     var open by remember { mutableStateOf(false) }
-    var sorting by remember(open) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val then = { action: () -> Unit -> { open = false; action() } }
     IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more)) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        if (sorting) {
-            Back(stringResource(R.string.sort_projects)) { sorting = false }
-            for ((by, label) in listOf(ProjectSort.RECENT to R.string.sort_recent, ProjectSort.NAME to R.string.sort_name, ProjectSort.CREATED to R.string.sort_created)) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = then { onSort(by) },
-                    trailingIcon = { if (by == sort) Icon(Icons.Filled.Check, stringResource(R.string.selected)) },
-                )
+        if (!terminals) {
+            if (vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) {
+                Item(stringResource(R.string.add_project_ellipsis), Icons.Outlined.CreateNewFolder, onClick = then(to::addProject))
             }
-            return@DropdownMenu
-        }
-        Item(stringResource(R.string.sort_projects), Icons.AutoMirrored.Outlined.Sort, more = true) { sorting = true }
-        if (vm.may(Server.Permission.PERMISSION_MANAGE_PROJECTS)) {
-            Item(stringResource(R.string.add_project_ellipsis), Icons.Outlined.CreateNewFolder, onClick = then(to::addProject))
-        }
-        Item(stringResource(R.string.all_projects), Icons.Outlined.Folder, onClick = then { to.projects() })
-        // Opened in the host's home folder, and shown straight away.
-        if (!vm.terminals.off) {
-            Item(stringResource(R.string.new_terminal), Icons.Outlined.Terminal, onClick = then { scope.launch { vm.terminals.open()?.let { to.terminal(it.id) } } })
+            Item(stringResource(R.string.all_projects), Icons.Outlined.Folder, onClick = then { to.projects() })
         }
         // Here, on the host's own screen, and not only in the hosts list, where few look.
         if (vm.may(Server.Permission.PERMISSION_HOST_SETTINGS)) {
-            HorizontalDivider()
+            if (!terminals) HorizontalDivider()
             Item(stringResource(R.string.host_settings), Icons.Outlined.Settings, onClick = then(to::hostSettings))
         }
     }
@@ -712,7 +680,10 @@ internal fun ProjectIcon(project: Host.Project, size: Dp) {
         Image(picture, null, Modifier.size(size).clip(shape), contentScale = ContentScale.Crop)
     } else {
         Box(Modifier.size(size).background(Color.hsv(stableHue(project.id).toFloat(), 0.55f, 0.65f), shape), contentAlignment = Alignment.Center) {
-            Text(project.name.firstOrNull()?.uppercase() ?: "?", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            // In proportion to the picture: two fifths of a list's 40dp one, the size it had; more of a row's small one,
+            // where that would be too small to read.
+            val font = with(LocalDensity.current) { (size * if (size < 24.dp) 0.62f else 0.4f).toSp() }
+            Text(project.name.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = font, lineHeight = font, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -730,8 +701,8 @@ internal fun Pin() {
 internal fun ThreadRow(
     inaba: Inaba, workspace: HostWorkspace, thread: Host.Thread, onThread: (Host.Thread) -> Unit,
     onNewThread: ((String) -> Unit)? = null, onProjectSettings: ((Host.Project) -> Unit)? = null,
-    // The project's name in place of the agent's, where the list mixes projects.
-    project: String? = null,
+    // The project's name in place of the agent's, where the list mixes projects, with its picture beside it.
+    project: String? = null, projectIcon: Host.Project? = null,
     /** Who else is on the thread; not in a project's own list of all its threads, as on iOS. */
     people: Boolean = true,
 ) {
@@ -763,7 +734,7 @@ internal fun ThreadRow(
                 }
             },
             supportingContent = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val state = thread.state
                     Text(
                         // The list's words for a question, as iOS's: the conversation's own say more.
@@ -776,7 +747,11 @@ internal fun ThreadRow(
                         },
                         fontWeight = if (state == ThreadState.Asks) FontWeight.Medium else null,
                     )
-                    if (agent.isNotEmpty()) Text("· $agent", maxLines = 1)
+                    if (projectIcon != null) {
+                        Text("·", maxLines = 1)
+                        ProjectIcon(projectIcon, 14.dp)
+                        Text(agent, maxLines = 1)
+                    } else if (agent.isNotEmpty()) Text("· $agent", maxLines = 1)
                 }
             },
             trailingContent = if (large) null else aside,

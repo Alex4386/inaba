@@ -100,6 +100,9 @@
     <string name="sort_recent">Most Recent</string>
     <string name="sort_name">Name</string>
     <string name="sort_created">Date Added</string>
+    <string name="sort_terminals">Sort Terminals</string>
+    <string name="sort_oldest">Oldest First</string>
+    <string name="sort_newest">Newest First</string>
     <string name="shared_by">Shared by %1$s</string>
     <string name="pinned">Pinned</string>
     <string name="new_thread">New Thread</string>
@@ -370,8 +373,9 @@
     <string name="live_updates_title">Allow live updates</string>
     <string name="live_updates_detail">Show running threads in the status bar and on the lock screen.</string>
     <string name="search_host">Threads, Messages and Projects</string>
+    <string name="all_hosts">All Hosts</string>
+    <string name="search_named">Search %1$s</string>
     <string name="messages">Messages</string>
-    <string name="new_thread_in">New Thread in %1$s</string>
     <string name="you">You</string>
     <string name="host_offline_detail">Its threads show once it is back.</string>
     <string name="cant_reach_server">Can’t Reach the Server</string>

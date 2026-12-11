@@ -111,3 +111,15 @@ fun ctrlKey(sent: ByteArray): ByteArray {
 
 /** What a host's terminal is called: the name someone gave it, else the title its shell set, else its folder (HostTerminals.name). */
 val Terminal.HostTerminal.shown: String get() = name.ifEmpty { title.ifEmpty { cwd } }
+
+/** How a host's terminals are ordered, kept for every host, as iOS keeps it (TerminalSort). */
+enum class TerminalSort {
+    OLDEST, NEWEST, NAME;
+
+    fun sorted(list: List<Terminal.HostTerminal>): List<Terminal.HostTerminal> = when (this) {
+        // The host lists them oldest first.
+        OLDEST -> list
+        NEWEST -> list.reversed()
+        NAME -> list.sortedWith { a, b -> compareNames(a.shown, b.shown) }
+    }
+}

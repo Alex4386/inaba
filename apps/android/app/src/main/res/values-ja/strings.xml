@@ -99,6 +99,9 @@
     <string name="sort_recent">新しい順</string>
     <string name="sort_name">名前</string>
     <string name="sort_created">追加日</string>
+    <string name="sort_terminals">ターミナルを並べ替え</string>
+    <string name="sort_oldest">古い順</string>
+    <string name="sort_newest">新しい順</string>
     <string name="shared_by">%1$s さんが共有</string>
     <string name="pinned">ピン留め</string>
     <string name="new_thread">新規スレッド</string>
@@ -359,8 +362,9 @@
     <string name="live_updates_title">ライブアップデートを許可</string>
     <string name="live_updates_detail">実行中のスレッドをステータスバーとロック画面に表示します。</string>
     <string name="search_host">スレッド、メッセージ、プロジェクト</string>
+    <string name="all_hosts">すべてのホスト</string>
+    <string name="search_named">%1$sを検索</string>
     <string name="messages">メッセージ</string>
-    <string name="new_thread_in">%1$sに新規スレッド</string>
     <string name="you">自分</string>
     <string name="host_offline_detail">戻ってくるとスレッドが表示されます。</string>
     <string name="cant_reach_server">サーバに接続できません</string>

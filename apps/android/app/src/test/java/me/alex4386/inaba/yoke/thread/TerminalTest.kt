@@ -118,4 +118,12 @@ class TerminalTest {
         assertEquals("vim", t.setTitle("vim").build().shown)
         assertEquals("build", t.setName("build").build().shown)
     }
+
+    @Test
+    fun hostTerminalsSortAsListedReversedOrByName() {
+        val list = listOf("term 2", "Alpha", "term 10").map { Terminal.HostTerminal.newBuilder().setName(it).build() }
+        assertEquals(listOf("term 2", "Alpha", "term 10"), TerminalSort.OLDEST.sorted(list).map { it.shown })
+        assertEquals(listOf("term 10", "Alpha", "term 2"), TerminalSort.NEWEST.sorted(list).map { it.shown })
+        assertEquals(listOf("Alpha", "term 2", "term 10"), TerminalSort.NAME.sorted(list).map { it.shown })
+    }
 }
