@@ -267,8 +267,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             // The one in front is not active yet while the tap is still bringing yoke up: then any window, and with none
             // connected yet, as when the tap launched yoke, the first to connect.
             let scenes = UIApplication.shared.connectedScenes
-            let scene = response.targetScene ?? scenes.first { $0.activationState == .foregroundActive } ?? scenes.first { $0.delegate is SceneDelegate }
-            if let window = scene?.delegate as? SceneDelegate { window.opened = target } else { SceneDelegate.pending = target }
+            let scene = response.targetScene ?? scenes.first { $0.activationState == .foregroundActive } ?? scenes.first { SceneDelegate.windows.object(forKey: $0) != nil }
+            if let scene, let window = SceneDelegate.windows.object(forKey: scene) { window.opened = target } else { SceneDelegate.pending = target }
         }
     }
 }
@@ -279,12 +279,16 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     @Published var opened: ThreadLink?
     /// A notification tapped before any window was there to take it.
     @MainActor static var pending: ThreadLink?
+    /// Each window's own, by its scene: the scene's delegate is SwiftUI's, which holds this one out of reach, so a tap
+    /// for a window already open found none and its thread was never opened.
+    @MainActor static let windows = NSMapTable<UIScene, SceneDelegate>.weakToWeakObjects()
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         // The notification that launched yoke comes with its window; a reply written into one opens nothing.
         let launching = connectionOptions.notificationResponse.flatMap { r in
             r.actionIdentifier == UNNotificationDefaultActionIdentifier ? (r.notification.request.content.userInfo["url"] as? String).flatMap(ThreadLink.init) : nil
         }
+        Self.windows.setObject(self, forKey: scene)
         if let link = launching ?? Self.pending { opened = link }
         Self.pending = nil
     }
