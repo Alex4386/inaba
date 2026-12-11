@@ -9,6 +9,11 @@ package main
 import "C"
 
 import (
+	"encoding/json"
+	"errors"
+	"sync"
+	"sync/atomic"
+
 	"google.golang.org/protobuf/proto"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
@@ -57,5 +62,47 @@ func inaba_attachment_problem(size C.int64_t, mimeType *C.uint8_t, n C.size_t, h
 //export inaba_layout_popouts
 func inaba_layout_popouts(layout *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
 	b, err := proto.Marshal(&inabav1.PoppedOutTabs{Tabs: rules.PoppedOut(string(view(layout, n)))})
+	return answer(b, err, out, outLen)
+}
+
+// The trackpads the apps hold, one for each desktop picture shown, by handle.
+var (
+	trackpads    sync.Map
+	lastTrackpad atomic.Int64
+)
+
+func trackpadNew() int64 {
+	id := lastTrackpad.Add(1)
+	trackpads.Store(id, &rules.Trackpad{})
+	return id
+}
+
+// trackpadFeed answers the JSON of the PointerActs a TouchEvent's JSON makes. A picture's touches come one at a
+// time, from its one thread.
+func trackpadFeed(id int64, event []byte) ([]byte, error) {
+	p, ok := trackpads.Load(id)
+	if !ok {
+		return nil, errors.New("no such trackpad")
+	}
+	var e rules.TouchEvent
+	if err := json.Unmarshal(event, &e); err != nil {
+		return nil, err
+	}
+	acts := p.(*rules.Trackpad).Feed(e)
+	if acts == nil {
+		acts = []rules.PointerAct{}
+	}
+	return json.Marshal(acts)
+}
+
+//export inaba_trackpad_new
+func inaba_trackpad_new() C.int64_t { return C.int64_t(trackpadNew()) }
+
+//export inaba_trackpad_free
+func inaba_trackpad_free(id C.int64_t) { trackpads.Delete(int64(id)) }
+
+//export inaba_trackpad_feed
+func inaba_trackpad_feed(id C.int64_t, event *C.uint8_t, n C.size_t, out **C.uint8_t, outLen *C.size_t) C.int32_t {
+	b, err := trackpadFeed(int64(id), view(event, n))
 	return answer(b, err, out, outLen)
 }

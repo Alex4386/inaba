@@ -12,6 +12,7 @@ import {
   MousePointer2Icon,
   MousePointerClickIcon,
   MoveIcon,
+  TouchpadIcon,
   ZoomInIcon,
 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type PointerEvent, type WheelEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +26,8 @@ import { cursorImageSet, cursorPlan, cursorValue, drawCursor } from "@/lib/curso
 import { showError } from "@/lib/errors";
 import { type MessageKey, type Translate, useI18n } from "@/lib/i18n";
 import { en } from "@/lib/locales/en";
+import { setDesktopTrackpad, useDesktopTrackpad } from "@/lib/settings";
+import { type PointerAct, Trackpad, type TouchEvent } from "@/lib/trackpad";
 
 // Browser key names that are keys rather than text; anything else of one character is typed.
 const namedKeys = new Set(["Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)]);
@@ -187,18 +190,67 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
   const modifiers = (e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }) =>
     [e.shiftKey && "Shift", e.ctrlKey && "Control", e.altKey && "Alt", e.metaKey && "Meta"].filter(Boolean) as string[];
 
+  // A touch screen's fingers used as a trackpad, read as Go's rules read them: the fingers down, by pointer.
+  const [pad] = useState(() => new Trackpad());
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const padAct = (a: PointerAct): SendEvent => {
+    switch (a.act) {
+      case "move":
+        return { case: "move", value: { x: a.x, y: a.y } };
+      case "scroll":
+        return { case: "scroll", value: { x: a.x, y: a.y, dx: a.dx ?? 0, dy: a.dy ?? 0 } };
+      case "down":
+      case "up":
+        return { case: "click", value: { x: a.x, y: a.y, button: DesktopButton.LEFT, count: 1, action: a.act === "down" ? DesktopKey_Action.DOWN : DesktopKey_Action.UP } };
+      case "click":
+        return { case: "click", value: { x: a.x, y: a.y, button: a.button === "right" ? DesktopButton.RIGHT : DesktopButton.LEFT, count: a.count ?? 1 } };
+    }
+  };
+  // Where the fingers are, between them (or the one lifted, when none is left), in CSS pixels.
+  const feedPad = (kind: TouchEvent["kind"], e: PointerEvent<HTMLImageElement>) => {
+    const points = fingers.current.size ? [...fingers.current.values()] : [{ x: e.clientX, y: e.clientY }];
+    const box = img.current!.getBoundingClientRect();
+    const w = shown?.width ?? 0;
+    const acts = pad.feed({
+      kind,
+      fingers: fingers.current.size,
+      x: points.reduce((s, p) => s + p.x, 0) / points.length,
+      y: points.reduce((s, p) => s + p.y, 0) / points.length,
+      t: e.timeStamp / 1000,
+      scale: box.width > 0 ? w / box.width : 1,
+      width: w,
+      height: shown?.height ?? 0,
+      cursor: remote && { x: remote.x, y: remote.y },
+    });
+    for (const a of acts) send({ event: padAct(a) });
+  };
+  const padFinger = (e: PointerEvent<HTMLImageElement>) => trackpad && e.pointerType === "touch";
+  const onPadLift = (e: PointerEvent<HTMLImageElement>) => {
+    if (!fingers.current.delete(e.pointerId)) return;
+    feedPad(e.type === "pointercancel" ? "cancel" : "up", e);
+  };
+
   const onPointerDown = (e: PointerEvent<HTMLImageElement>) => {
     e.preventDefault();
     e.currentTarget.focus();
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (padFinger(e)) {
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return feedPad("down", e);
+    }
     down.current = { ...at(e), cx: e.clientX, cy: e.clientY, button: e.button };
   };
   const onPointerMove = (e: PointerEvent<HTMLImageElement>) => {
+    if (fingers.current.has(e.pointerId)) {
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      return feedPad("move", e);
+    }
     if (down.current || Date.now() - lastMove.current < MOVE_EVERY_MS) return;
     lastMove.current = Date.now();
     send({ event: { case: "move", value: at(e) } });
   };
   const onPointerUp = (e: PointerEvent<HTMLImageElement>) => {
+    if (fingers.current.has(e.pointerId)) return onPadLift(e);
     const d = down.current;
     down.current = undefined;
     if (!d) return;
@@ -227,6 +279,7 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
 
   // A touch screen has no keyboard until a field is focused: a hidden one takes the touch keyboard's typing.
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const trackpad = useDesktopTrackpad() && touch;
   const keys = useRef<HTMLInputElement>(null);
   const resetKeys = (el: HTMLInputElement) => {
     el.value = SENTINEL;
@@ -324,6 +377,18 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
         {touch && (
           <Button
             size="icon-sm"
+            variant={trackpad ? "secondary" : "ghost"}
+            aria-pressed={trackpad}
+            aria-label={t("desktop.trackpad")}
+            title={t("desktop.trackpad")}
+            onClick={() => setDesktopTrackpad(!trackpad)}
+          >
+            <TouchpadIcon />
+          </Button>
+        )}
+        {touch && (
+          <Button
+            size="icon-sm"
             variant="ghost"
             aria-label={t("desktop.keyboard")}
             title={t("desktop.keyboard")}
@@ -362,6 +427,7 @@ export function DesktopPanel({ link, threadId, driving = true }: { link: HostLin
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerCancel={onPadLift}
             onContextMenu={(e) => e.preventDefault()}
             onWheel={onWheel}
             onKeyDown={onKeyDown}

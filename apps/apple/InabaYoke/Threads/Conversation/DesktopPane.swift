@@ -12,6 +12,8 @@ struct DesktopPane: View {
     /// This app holds the thread's driver seat: only the driver takes the desktop and uses it. Others watch.
     let driving: Bool
     @State private var session: DesktopSession
+    /// Fingers drive the desktop's pointer as on a trackpad, rather than clicking where they touch: this device's choice.
+    @AppStorage("desktopTrackpad") private var trackpad = false
 
     init(host: InabaHost, threadID: String, driving: Bool, report: @escaping (String) -> Void) {
         self.driving = driving
@@ -40,7 +42,7 @@ struct DesktopPane: View {
                     Text(verbatim: state.detail.isEmpty ? String(localized: "This host has no desktop to show. On a Mac, run the Inaba app and allow it Screen & System Audio Recording.") : state.detail)
                 }
             } else {
-                DesktopScreen(session: session)
+                DesktopScreen(session: session, trackpad: trackpad && touchScreen)
                     .overlay {
                         if session.image == nil || session.dropped {
                             VStack(spacing: 8) {
@@ -141,6 +143,12 @@ struct DesktopPane: View {
                 .toggleStyle(.button)
                 .disabled(!driving)
             }
+            if touchScreen {
+                Toggle(isOn: $trackpad) {
+                    Label("Trackpad", systemImage: "rectangle.and.hand.point.up.left")
+                }
+                .toggleStyle(.button)
+            }
             Spacer()
             // For typing into what the desktop focused by itself, or after the keyboard was put away.
             Button("Show Keyboard", systemImage: "keyboard") { session.raiseKeyboard() }
@@ -152,6 +160,9 @@ struct DesktopPane: View {
             .disabled(!driving || session.handing || session.state?.available != true)
         }
     }
+
+    /// A Mac has no touch screen to use as a trackpad.
+    private var touchScreen: Bool { !ProcessInfo.processInfo.isMacCatalystApp && !ProcessInfo.processInfo.isiOSAppOnMac }
 
     /// What the agent is doing, in words, from its pointer's action and detail; nil for an action this app does not know.
     static func actWords(_ p: Inaba_V1_DesktopPointer) -> String? {
@@ -337,6 +348,7 @@ final class DesktopSession {
 /// The display's picture, where touches click, drag and scroll, and the keyboard types into it.
 private struct DesktopScreen: UIViewRepresentable {
     let session: DesktopSession
+    let trackpad: Bool
 
     func makeUIView(context: Context) -> DesktopScreenView { DesktopScreenView(session: session) }
 
@@ -348,6 +360,7 @@ private struct DesktopScreen: UIViewRepresentable {
         let shape = session.pointerImage.flatMap { $0.serial == remote?.serial ? $0.image : nil }
         view.show(image: session.image, display: CGSize(width: Double(shown?.width ?? 0), height: Double(shown?.height ?? 0)),
                   name: shown?.name ?? "", pointer: pointer, remote: remote, shape: shape, acts: session.acts)
+        view.trackpad = trackpad
     }
 }
 
@@ -378,12 +391,28 @@ private final class DesktopScreenView: UIView {
     private var lastHover = Date.distantPast
     private var lastTap: (at: CGPoint, when: Date, count: UInt32)?
     private var dragFrom: CGPoint?
-    private var scroll = DesktopInputs.ScrollLines()
+    /// Reads fingers as a trackpad's.
+    private let pad = Trackpad()
+    /// Reads a scroll as wheel lines: a new one for each scroll, so a part of a line left from the last is not carried on.
+    private var wheel = Trackpad()
+    /// The fingers on the picture while it is a trackpad.
+    private var fingers: Set<UITouch> = []
+    /// The gestures of a finger used as a touch: a trackpad's fingers are read from the touches themselves.
+    private var touchGestures: [UIGestureRecognizer] = []
+    var trackpad = false {
+        didSet {
+            guard trackpad != oldValue else { return }
+            let types: [UITouch.TouchType] = trackpad ? [.indirectPointer, .pencil] : [.direct, .indirect, .pencil, .indirectPointer]
+            for g in touchGestures { g.allowedTouchTypes = types.map { NSNumber(value: $0.rawValue) } }
+            fingers = []
+        }
+    }
 
     init(session: DesktopSession) {
         self.session = session
         super.init(frame: .zero)
         clipsToBounds = true
+        isMultipleTouchEnabled = true
         picture.isAccessibilityElement = true
         addSubview(picture)
         for shape in [region, dragLine] {
@@ -451,6 +480,7 @@ private final class DesktopScreenView: UIView {
         wheel.allowedTouchTypes = []
         addGestureRecognizer(wheel)
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
+        touchGestures = [tap, hold, drag, twoFingers]
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -622,14 +652,63 @@ private final class DesktopScreenView: UIView {
     }
 
     @objc private func scrolled(_ g: UIPanGestureRecognizer) {
-        if g.state == .began { scroll = DesktopInputs.ScrollLines() }
         guard g.state == .began || g.state == .changed, session.acts, picture.image != nil else { return }
         let moved = g.translation(in: self)
         g.setTranslation(.zero, in: self)
-        let lines = scroll.add(CGSize(width: moved.x, height: moved.y))
-        guard lines.dx != 0 || lines.dy != 0 else { return }
+        if g.state == .began { wheel = Trackpad() }
+        guard let lines = wheel.feed(.init(.wheel, at: moved)).first else { return }
         let p = onDisplay(g.location(in: self))
-        session.send(.scroll(.with { ($0.x, $0.y, $0.dx, $0.dy) = (Double(p.x), Double(p.y), Double(lines.dx), Double(lines.dy)) }))
+        session.send(.scroll(.with { ($0.x, $0.y, $0.dx, $0.dy) = (Double(p.x), Double(p.y), Double(lines.dx ?? 0), Double(lines.dy ?? 0)) }))
+    }
+
+    // MARK: Trackpad
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        let direct = touches.filter { $0.type == .direct }
+        guard trackpad, !direct.isEmpty, !fingers.isEmpty || acts() else { return }
+        fingers.formUnion(direct)
+        feed(.down, direct)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesMoved(touches, with: event)
+        guard trackpad, !fingers.isDisjoint(with: touches) else { return }
+        feed(.move, touches)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        lift(.up, touches)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        lift(.cancel, touches)
+    }
+
+    private func lift(_ kind: Trackpad.Kind, _ touches: Set<UITouch>) {
+        guard trackpad, !fingers.isDisjoint(with: touches) else { return }
+        fingers.subtract(touches)
+        feed(fingers.isEmpty ? kind : .up, touches)
+    }
+
+    /// Tells libinaba where the fingers are now, between them, and sends what it makes of it.
+    private func feed(_ kind: Trackpad.Kind, _ touches: Set<UITouch>) {
+        let points = (fingers.isEmpty ? touches : fingers).map { $0.location(in: self) }
+        let at = CGPoint(x: points.map(\.x).reduce(0, +) / CGFloat(points.count), y: points.map(\.y).reduce(0, +) / CGFloat(points.count))
+        let scale = picture.frame.width > 0 ? display.width / picture.frame.width : 1
+        let cursor = remote.map { CGPoint(x: $0.x, y: $0.y) }
+        let made = pad.feed(.init(kind, fingers: fingers.count, at: at, time: touches.first?.timestamp ?? 0, scale: scale, display: display, cursor: cursor))
+        for act in made {
+            guard var input = act.event else { continue }
+            // The row's modifiers go with a click, as with a tap.
+            if case .click(var c) = input, c.action == .press {
+                c.modifiers = keys.release()
+                input = .click(c)
+            }
+            session.send(input)
+        }
     }
 
     /// A pointer over the picture moves the desktop's, a few times a second, which is enough for menus that open on hover.

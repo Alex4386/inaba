@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material.icons.outlined.Monitor
+import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -94,9 +95,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import inaba.v1.Desktop
 import kotlin.math.roundToInt
 import me.alex4386.inaba.yoke.R
+import me.alex4386.inaba.yoke.YokeApp
 import me.alex4386.inaba.yoke.thread.Conversation
 import me.alex4386.inaba.yoke.thread.DesktopRules
 import me.alex4386.inaba.yoke.thread.DesktopSession
+import me.alex4386.inaba.yoke.thread.Trackpad
 
 /**
  * The thread's desktop on the host, over the conversation as its browser is: the display's picture, who has it and
@@ -121,6 +124,9 @@ internal fun DesktopScreen(vm: Conversation, onClose: () -> Unit) {
     val held = remember { mutableStateListOf<String>() }
     val context = LocalContext.current
     val catcher = remember { KeyCatcher(context, R.string.typing_into_desktop).apply { sink = DesktopTyping(session, held) } }
+    // Fingers drive the desktop's pointer as on a trackpad, rather than clicking where they touch: this device's choice.
+    val store = remember { (context.applicationContext as YokeApp).store }
+    var trackpad by remember { mutableStateOf(store.desktopTrackpad) }
     // The composer under this screen lets go of the keyboard.
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -142,6 +148,11 @@ internal fun DesktopScreen(vm: Conversation, onClose: () -> Unit) {
                     session.settings?.let { s ->
                         IconToggleButton(s.keepAwake, { session.toggleAwake() }, enabled = driving) { Icon(Icons.Outlined.Coffee, stringResource(R.string.keep_awake)) }
                     }
+                    // As on iOS and the web: only a touch screen has fingers for the trackpad to read.
+                    if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) IconToggleButton(trackpad, {
+                        trackpad = it
+                        store.desktopTrackpad = it
+                    }) { Icon(Icons.Outlined.Mouse, stringResource(R.string.desktop_trackpad)) }
                     IconButton(enabled = session.acts, onClick = { catcher.postDelayed({ catcher.raise() }, 100) }) { Icon(Icons.Outlined.Keyboard, stringResource(R.string.show_keyboard)) }
                     if (state?.available == true) {
                         TextButton(enabled = driving && !session.handing, onClick = {
@@ -171,7 +182,7 @@ internal fun DesktopScreen(vm: Conversation, onClose: () -> Unit) {
                         textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(40.dp),
                     )
                     else -> {
-                        Screen(session, shown, catcher)
+                        Screen(session, shown, catcher, trackpad)
                         if (session.image == null || session.dropped) LoadingIndicator(Modifier.align(Alignment.Center))
                     }
                 }
@@ -227,10 +238,13 @@ private fun actWords(p: Desktop.DesktopPointer): String? {
 
 /**
  * The display's picture, fitted, where a tap clicks, a press held a moment right-clicks, a finger that moves drags and
- * two fingers scroll, in the display's pixels; with where the agent acted over it, as the web draws it.
+ * two fingers scroll, in the display's pixels, or, as a trackpad, fingers drive the pointer; with where the agent acted
+ * over it, as the web draws it.
  */
 @Composable
-private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, catcher: KeyCatcher) {
+private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, catcher: KeyCatcher, trackpad: Boolean) {
+    val pad = remember { Trackpad() }
+    DisposableEffect(pad) { onDispose { pad.close() } }
     val picture = session.image
     val image = remember(picture) { picture?.asImageBitmap() }
     val haptic = LocalHapticFeedback.current
@@ -271,7 +285,7 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
         Modifier.fillMaxSize().clipToBounds().semantics { contentDescription = label }
             .onSizeChanged { viewSize = it }
             .then(if (session.acts && hoverIcon != null) Modifier.pointerHoverIcon(hoverIcon) else Modifier)
-            .pointerInput(session, display) {
+            .pointerInput(session, display, trackpad) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (!session.acts) {
@@ -282,6 +296,31 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                     val f = fitted(session.image, size) ?: return@awaitEachGesture
                     val x = { p: Offset -> DesktopRules.pixel(p.x, f.left, f.width, display.width) }
                     val y = { p: Offset -> DesktopRules.pixel(p.y, f.top, f.height, display.height) }
+                    if (trackpad && down.type == PointerType.Touch) {
+                        // libinaba reads the fingers, in dp, between them, as each comes, moves and goes.
+                        val scale = display.width / f.width * density.toDouble()
+                        val feed = { kind: String, at: List<Offset>, fingers: Int, ms: Long ->
+                            val x = at.map { it.x }.average().toFloat() / density
+                            val y = at.map { it.y }.average().toFloat() / density
+                            pad.feed(kind, fingers, x, y, ms / 1000.0, scale, display.width, display.height, session.pointer).forEach(session::send)
+                        }
+                        feed("down", listOf(down.position), 1, down.uptimeMillis)
+                        var fingers = 1
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            val kind = when {
+                                pressed.size > fingers -> "down"
+                                pressed.size < fingers -> "up"
+                                else -> "move"
+                            }
+                            fingers = pressed.size
+                            feed(kind, pressed.ifEmpty { event.changes }.map { it.position }, fingers, event.changes.first().uptimeMillis)
+                            event.changes.forEach { it.consume() }
+                            if (pressed.isEmpty()) break
+                        }
+                        return@awaitEachGesture
+                    }
                     val secondary = currentEvent.buttons.isSecondaryPressed
                     // What the finger means is what it does first: lifts (0), moves off (1), goes (2), a second finger
                     // comes (3), or stays a moment (null).
@@ -311,25 +350,16 @@ private fun Screen(session: DesktopSession, display: Desktop.DesktopDisplay, cat
                             }
                             session.drag(x(start), y(start), x(last), y(last))
                         }
-                        // Two fingers scroll the way they go, as a touchpad does: a line of the desktop's every 40 pixels, as the web's wheel.
+                        // Two fingers scroll the way they go, as a touchpad does, in lines as libinaba counts them.
                         3 -> {
                             var centre: Offset? = null
-                            var dx = 0f
-                            var dy = 0f
                             while (true) {
                                 val pressed = currentEvent.changes.filter { it.pressed }
                                 if (pressed.isEmpty()) break
                                 val now = pressed.fold(Offset.Zero) { s, c -> s + c.position } / pressed.size.toFloat()
                                 centre?.let { was ->
-                                    dx -= (now - was).x
-                                    dy -= (now - was).y
-                                    val lx = (dx / 40).toInt()
-                                    val ly = (dy / 40).toInt()
-                                    if (lx != 0 || ly != 0) {
-                                        session.scroll(x(now), y(now), lx, ly)
-                                        dx -= lx * 40
-                                        dy -= ly * 40
-                                    }
+                                    val d = (now - was) / density
+                                    pad.feed("wheel", 0, d.x, d.y).forEach { session.scroll(x(now), y(now), it.scroll.dx.toInt(), it.scroll.dy.toInt()) }
                                 }
                                 centre = now
                                 pressed.forEach { it.consume() }

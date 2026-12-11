@@ -1506,6 +1506,7 @@ export const ja: Record<MessageKey, string> = {
   "desktop.take": "操作権を取得",
   "desktop.giveBack": "操作権を返す",
   "desktop.keyboard": "キーボード",
+  "desktop.trackpad": "トラックパッド",
   "desktop.screen": "{name} の画面。クリックしてから入力すると操作できます",
   "devices.title": "デバイス",
   "devices.insecure": "このページは HTTPS でも localhost でもないため、このブラウザではデバイスの映像をデコードできません。",

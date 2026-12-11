@@ -20,13 +20,18 @@ final class DesktopInputsTests: XCTestCase {
         XCTAssertEqual(DesktopInputs.typed("hello", modifiers: ["Control"]), .type(.with { $0.text = "hello" }))
     }
 
-    func testScrollLinesKeepTheRest() {
-        var lines = DesktopInputs.ScrollLines(step: 20)
-        XCTAssertEqual(lines.add(CGSize(width: 0, height: -15)).dy, 0)
-        // The finger went up 30 points in all: one line down, 10 points kept.
-        XCTAssertEqual(lines.add(CGSize(width: 0, height: -15)).dy, 1)
-        XCTAssertEqual(lines.add(CGSize(width: 50, height: 0)).dx, -2)
+    #if canImport(LibinabaYoke)
+    /// The rules themselves are tested in Go (internal/rules/trackpad_test.go); this, that the app reads them.
+    func testTrackpadTapClicksAtThePointerAndAWheelScrollsLines() {
+        let pad = Trackpad()
+        let display = CGSize(width: 1000, height: 800)
+        XCTAssertTrue(pad.feed(.init(.down, fingers: 1, at: CGPoint(x: 50, y: 50), time: 1, scale: 2, display: display, cursor: CGPoint(x: 100, y: 100))).isEmpty)
+        let click = pad.feed(.init(.up, at: CGPoint(x: 50, y: 50), time: 1.1, scale: 2, display: display))
+        XCTAssertEqual(click.map(\.event), [.click(.with { ($0.x, $0.y, $0.button, $0.count) = (100, 100, .left, 1) })])
+        XCTAssertTrue(pad.feed(.init(.wheel, at: CGPoint(x: 0, y: -15))).isEmpty)
+        XCTAssertEqual(pad.feed(.init(.wheel, at: CGPoint(x: 0, y: -15))).first?.dy, 1)
     }
+    #endif
 
     private func pointer(_ action: String, _ detail: String) -> Inaba_V1_DesktopPointer {
         .with { ($0.action, $0.detail) = (action, detail) }

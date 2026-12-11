@@ -1,0 +1,853 @@
+[
+  {
+    "name": "a tap clicks where the pointer is",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 51,
+        "y": 50,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "a finger held too long is not a tap",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 50,
+        "y": 50,
+        "t": 1.5,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": []
+  },
+  {
+    "name": "a slow finger moves the pointer as far as it goes, past the slop",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 55,
+        "y": 50,
+        "t": 1.05,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 65,
+        "y": 50,
+        "t": 1.15,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 65,
+        "y": 60,
+        "t": 1.25,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 65,
+        "y": 60,
+        "t": 1.3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "move",
+        "x": 120,
+        "y": 100
+      },
+      {
+        "act": "move",
+        "x": 120,
+        "y": 120
+      }
+    ]
+  },
+  {
+    "name": "a fast finger moves it farther",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 60,
+        "y": 50,
+        "t": 1.01,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 70,
+        "y": 50,
+        "t": 1.02,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 70,
+        "y": 50,
+        "t": 1.03,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "move",
+        "x": 162.49999999999994,
+        "y": 100
+      },
+      {
+        "act": "move",
+        "x": 224.9999999999999,
+        "y": 100
+      }
+    ]
+  },
+  {
+    "name": "the pointer stays on the display",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 990,
+          "y": 5
+        }
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 80,
+        "y": 20,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 80,
+        "y": 20,
+        "t": 1.2,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "move",
+        "x": 1000,
+        "y": 0
+      }
+    ]
+  },
+  {
+    "name": "taps soon after each other count up, to three",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 50,
+        "y": 50,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 52,
+        "y": 50,
+        "t": 1.3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 52,
+        "y": 50,
+        "t": 1.4,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 52,
+        "y": 50,
+        "t": 1.6,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 52,
+        "y": 50,
+        "t": 1.7,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 52,
+        "y": 50,
+        "t": 1.9,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 52,
+        "y": 50,
+        "t": 2,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 52,
+        "y": 50,
+        "t": 3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 52,
+        "y": 50,
+        "t": 3.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 1
+      },
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 2
+      },
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 3
+      },
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 3
+      },
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "a tap, then a finger put down and moved, drags",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 50,
+        "y": 50,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1.3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 50,
+        "y": 70,
+        "t": 1.4,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 50,
+        "y": 80,
+        "t": 1.5,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 50,
+        "y": 80,
+        "t": 1.6,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 1
+      },
+      {
+        "act": "down",
+        "x": 100,
+        "y": 100
+      },
+      {
+        "act": "move",
+        "x": 100,
+        "y": 145.00000000000003
+      },
+      {
+        "act": "move",
+        "x": 100,
+        "y": 165.00000000000003
+      },
+      {
+        "act": "up",
+        "x": 100,
+        "y": 165.00000000000003
+      }
+    ]
+  },
+  {
+    "name": "a drag cancelled lets go of the button",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 50,
+        "y": 50,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1.3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 70,
+        "y": 50,
+        "t": 1.4,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "cancel",
+        "fingers": 0,
+        "x": 70,
+        "y": 50,
+        "t": 1.5,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "left",
+        "count": 1
+      },
+      {
+        "act": "down",
+        "x": 100,
+        "y": 100
+      },
+      {
+        "act": "move",
+        "x": 145.00000000000003,
+        "y": 100
+      },
+      {
+        "act": "up",
+        "x": 145.00000000000003,
+        "y": 100
+      }
+    ]
+  },
+  {
+    "name": "two fingers tapped right-click",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "down",
+        "fingers": 2,
+        "x": 70,
+        "y": 50,
+        "t": 1.02,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 1,
+        "x": 90,
+        "y": 50,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 90,
+        "y": 50,
+        "t": 1.12,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "right",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "two fingers tapped and shifted a little still right-click",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 50,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "down",
+        "fingers": 2,
+        "x": 70,
+        "y": 50,
+        "t": 1.02,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 2,
+        "x": 72,
+        "y": 52,
+        "t": 1.05,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 1,
+        "x": 90,
+        "y": 52,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 1,
+        "x": 91,
+        "y": 52,
+        "t": 1.11,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 91,
+        "y": 52,
+        "t": 1.12,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "click",
+        "x": 100,
+        "y": 100,
+        "button": "right",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "two fingers dragged scroll, the content following them",
+    "events": [
+      {
+        "kind": "down",
+        "fingers": 1,
+        "x": 50,
+        "y": 100,
+        "t": 1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800,
+        "cursor": {
+          "x": 100,
+          "y": 100
+        }
+      },
+      {
+        "kind": "down",
+        "fingers": 2,
+        "x": 70,
+        "y": 100,
+        "t": 1.02,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 2,
+        "x": 70,
+        "y": 85,
+        "t": 1.1,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 2,
+        "x": 70,
+        "y": 50,
+        "t": 1.2,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "move",
+        "fingers": 2,
+        "x": 110,
+        "y": 50,
+        "t": 1.3,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 1,
+        "x": 90,
+        "y": 50,
+        "t": 1.4,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      },
+      {
+        "kind": "up",
+        "fingers": 0,
+        "x": 90,
+        "y": 50,
+        "t": 1.42,
+        "scale": 2,
+        "width": 1000,
+        "height": 800
+      }
+    ],
+    "acts": [
+      {
+        "act": "scroll",
+        "x": 100,
+        "y": 100,
+        "dy": 2
+      },
+      {
+        "act": "scroll",
+        "x": 100,
+        "y": 100,
+        "dx": -2
+      }
+    ]
+  },
+  {
+    "name": "a wheel scrolls whole lines and keeps the rest",
+    "events": [
+      {
+        "kind": "wheel",
+        "fingers": 0,
+        "x": 0,
+        "y": -15,
+        "t": 0,
+        "scale": 0,
+        "width": 0,
+        "height": 0
+      },
+      {
+        "kind": "wheel",
+        "fingers": 0,
+        "x": 0,
+        "y": -15,
+        "t": 0,
+        "scale": 0,
+        "width": 0,
+        "height": 0
+      },
+      {
+        "kind": "wheel",
+        "fingers": 0,
+        "x": 50,
+        "y": 0,
+        "t": 0,
+        "scale": 0,
+        "width": 0,
+        "height": 0
+      }
+    ],
+    "acts": [
+      {
+        "act": "scroll",
+        "x": 0,
+        "y": 0,
+        "dy": 1
+      },
+      {
+        "act": "scroll",
+        "x": 0,
+        "y": 0,
+        "dx": -2
+      }
+    ]
+  }
+]

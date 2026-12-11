@@ -77,6 +77,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   their own for viewers that did not ask, when they share a capture that sends it apart. The browser's screencast has no
   pointer: `internal/modules/browser/shape.go` looks up the CSS cursor where the mouse last went, as a keyword in
   `PageFrame.cursor`. Clients show it with `web/src/lib/cursor.ts`, `PointerShape.swift` and `DesktopRules.pointerType`.
+  On a touch screen the picture can be used as a trackpad (a per-device switch): the pointer math and how taps, drags and
+  two fingers are read are `internal/rules.Trackpad`, reached through libinaba (`inaba_trackpad_*`) by iOS and Android;
+  the web's copy, `web/src/lib/trackpad.ts`, is tested against the Go tests' `internal/rules/testdata/trackpad.json`.
   The same file says, in `BrowserInputResponse.editing` after a click or a key's release, whether a text field has
   focus (after Enter, a form's one-line field does not: Enter sent it), which the phones' keyboards follow, never put
   away while a hardware keyboard is attached, as the catcher is what takes its keys.

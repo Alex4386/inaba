@@ -77,6 +77,28 @@ func Java_me_alex4386_inaba_yoke_Libinaba_layoutPopouts(env *C.JNIEnv, _ C.jclas
 	return reply(env, b, err)
 }
 
+// See inaba_trackpad_new.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_trackpadNew
+func Java_me_alex4386_inaba_yoke_Libinaba_trackpadNew(env *C.JNIEnv, _ C.jclass) C.jlong {
+	return C.jlong(trackpadNew())
+}
+
+// See inaba_trackpad_free.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_trackpadFree
+func Java_me_alex4386_inaba_yoke_Libinaba_trackpadFree(env *C.JNIEnv, _ C.jclass, id C.jlong) {
+	trackpads.Delete(int64(id))
+}
+
+// See inaba_trackpad_feed.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_trackpadFeed
+func Java_me_alex4386_inaba_yoke_Libinaba_trackpadFeed(env *C.JNIEnv, _ C.jclass, id C.jlong, event C.jbyteArray) C.jbyteArray {
+	b, err := trackpadFeed(int64(id), bytesOf(env, event))
+	return reply(env, b, err)
+}
+
 // See inaba_push_open.
 //
 //export Java_me_alex4386_inaba_yoke_Libinaba_pushOpen

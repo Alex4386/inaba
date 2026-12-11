@@ -20,6 +20,17 @@ object Libinaba {
      */
     fun layoutPopouts(layout: String): List<Embed.PoppedOutTab> = Embed.PoppedOutTabs.parseFrom(layoutPopouts(layout.toByteArray())).tabsList
 
+    /**
+     * A touch screen used as a trackpad over a desktop's picture (internal/rules.Trackpad): a handle for one picture's
+     * touches, given back with trackpadFree.
+     */
+    external fun trackpadNew(): Long
+
+    external fun trackpadFree(pad: Long)
+
+    /** Feeds it the JSON of a rules.TouchEvent: the JSON array of the rules.PointerAct to send. */
+    fun trackpadFeed(pad: Long, event: String): String = String(trackpadFeed(pad, event.toByteArray()))
+
     /** Opens a notification the server sealed to this device (internal/pushseal): its JSON. */
     external fun pushOpen(key: ByteArray, sealed: ByteArray): ByteArray
 
@@ -47,6 +58,7 @@ object Libinaba {
 
     private external fun serverURL(typed: ByteArray): ByteArray
     private external fun layoutPopouts(layout: ByteArray): ByteArray
+    private external fun trackpadFeed(pad: Long, event: ByteArray): ByteArray
     private external fun peerBase(server: ByteArray): ByteArray
     private external fun peerDirect(host: ByteArray): Boolean
     private external fun peerRoots(pem: ByteArray): ByteArray?

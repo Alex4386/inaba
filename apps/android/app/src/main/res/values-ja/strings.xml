@@ -1277,6 +1277,7 @@
     <string name="typing_into_device">デバイスに入力中</string>
     <string name="desktop_none">このホストには表示できるデスクトップがありません。Mac では Inaba アプリを実行し、画面収録とシステムオーディオ録音を許可してください。</string>
     <string name="desktop_display">ディスプレイ</string>
+    <string name="desktop_trackpad">トラックパッド</string>
     <string name="desktop_agent_using">エージェントが使用中</string>
     <string name="desktop_screen">%1$s の画面</string>
     <string name="desktop_act_screenshot">スクリーンショットを撮影中</string>

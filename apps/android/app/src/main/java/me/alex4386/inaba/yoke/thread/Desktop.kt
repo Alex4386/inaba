@@ -17,7 +17,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import me.alex4386.inaba.yoke.Libinaba
 import me.alex4386.inaba.yoke.Problem
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The rules of the desktop panel that need no screen to say: the web's DesktopPanel.tsx's, which libinaba has no routine for. */
 object DesktopRules {
@@ -109,6 +112,45 @@ object DesktopRules {
         val cut = detail.lastIndexOf(' ')
         val hold = action == "hold_key" && cut >= 0
         return Act(words[0], words.getOrElse(1) { "" }, if (hold) detail.substring(0, cut) else detail, if (hold) detail.substring(cut + 1) else detail)
+    }
+}
+
+/**
+ * A touch screen used as a trackpad over the desktop's picture, and every scroll over it as wheel lines: read by
+ * libinaba (internal/rules.Trackpad), which says what to send. One for each picture; given back with close.
+ */
+class Trackpad : AutoCloseable {
+    private val pad = Libinaba.trackpadNew()
+
+    override fun close() = Libinaba.trackpadFree(pad)
+
+    /**
+     * What the screen felt, as rules.TouchEvent (down, move, up, cancel or wheel; the fingers on it after; where they
+     * are, between them, in dp, or for wheel how far it scrolled; seconds; the display's pixels to a dp of the picture,
+     * and its size; where its pointer is), and the inputs libinaba makes of it.
+     */
+    fun feed(
+        kind: String, fingers: Int, x: Float, y: Float, t: Double = 0.0, scale: Double = 1.0, width: Int = 0, height: Int = 0, cursor: Desktop.DesktopCursor? = null,
+    ): List<Desktop.DesktopInput.Builder> {
+        val e = JSONObject().put("kind", kind).put("fingers", fingers).put("x", x.toDouble()).put("y", y.toDouble()).put("t", t)
+            .put("scale", scale).put("width", width).put("height", height)
+        cursor?.let { e.put("cursor", JSONObject().put("x", it.x).put("y", it.y)) }
+        val acts = JSONArray(Libinaba.trackpadFeed(pad, e.toString()))
+        return (0 until acts.length()).mapNotNull { input(acts.getJSONObject(it)) }
+    }
+
+    private fun input(a: JSONObject): Desktop.DesktopInput.Builder? {
+        val (x, y) = a.getDouble("x") to a.getDouble("y")
+        val left = Desktop.DesktopButton.DESKTOP_BUTTON_LEFT
+        val click = Desktop.DesktopClick.newBuilder().setX(x).setY(y).setCount(1).setButton(left)
+        val b = Desktop.DesktopInput.newBuilder()
+        return when (val act = a.getString("act")) {
+            "move" -> b.setMove(Desktop.DesktopMove.newBuilder().setX(x).setY(y))
+            "click" -> b.setClick(click.setCount(a.optInt("count", 1)).setButton(if (a.optString("button") == "right") Desktop.DesktopButton.DESKTOP_BUTTON_RIGHT else left))
+            "down", "up" -> b.setClick(click.setAction(if (act == "down") Desktop.DesktopKey.Action.ACTION_DOWN else Desktop.DesktopKey.Action.ACTION_UP))
+            "scroll" -> b.setScroll(Desktop.DesktopScroll.newBuilder().setX(x).setY(y).setDx(a.optInt("dx").toDouble()).setDy(a.optInt("dy").toDouble()))
+            else -> null
+        }
     }
 }
 
@@ -266,7 +308,10 @@ class DesktopSession(
     fun send(input: Desktop.DesktopInput.Builder) {
         val display = shown ?: return
         if (!acts) return
-        queued += input.setDisplayId(display.id).build()
+        val next = input.setDisplayId(display.id).build()
+        // A move takes the place of one still waiting, as a trackpad's come many a second.
+        if (next.hasMove() && queued.lastOrNull()?.hasMove() == true) queued.removeLast()
+        queued += next
         if (sending) return
         sending = true
         scope.launch {

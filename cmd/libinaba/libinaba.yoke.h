@@ -54,6 +54,13 @@ int32_t inaba_attachment_problem(int64_t size, const uint8_t *mime_type, size_t 
 // (internal/rules.PoppedOut): a PoppedOutTabs, empty for a layout that cannot be read.
 int32_t inaba_layout_popouts(const uint8_t *layout, size_t len, uint8_t **out, size_t *out_len);
 
+// A touch screen used as a trackpad over a remote desktop's picture (internal/rules.Trackpad): a handle
+// for one picture's touches, given back with inaba_trackpad_free. inaba_trackpad_feed takes the JSON of
+// a rules.TouchEvent, rather than a proto, and answers the JSON array of the rules.PointerAct to send.
+int64_t inaba_trackpad_new(void);
+void inaba_trackpad_free(int64_t pad);
+int32_t inaba_trackpad_feed(int64_t pad, const uint8_t *event, size_t len, uint8_t **out, size_t *out_len);
+
 // Direct connections to hosts (internal/peerlink), with -tags webrtc, as the app's build has it; built
 // without, as its notification extension's is, there are none: inaba_peer_base fails, and calls go
 // through the server's relay.

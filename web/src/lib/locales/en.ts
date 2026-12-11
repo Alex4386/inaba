@@ -1519,6 +1519,7 @@ export const en = {
   "desktop.take": "Take control",
   "desktop.giveBack": "Give back",
   "desktop.keyboard": "Keyboard",
+  "desktop.trackpad": "Trackpad",
   "desktop.screen": "Screen of {name}; click it, then type to use it",
   "devices.title": "Devices",
   "devices.insecure": "This page isn't on HTTPS or localhost, so this browser can't decode device video here.",

@@ -1293,6 +1293,7 @@
     <string name="typing_into_device">Typing into the device</string>
     <string name="desktop_none">This host has no desktop to show. On a Mac, run the Inaba app and allow it Screen &amp; System Audio Recording.</string>
     <string name="desktop_display">Display</string>
+    <string name="desktop_trackpad">Trackpad</string>
     <string name="desktop_agent_using">An agent is using it</string>
     <string name="desktop_screen">Screen of %1$s</string>
     <string name="desktop_act_screenshot">Taking a screenshot</string>

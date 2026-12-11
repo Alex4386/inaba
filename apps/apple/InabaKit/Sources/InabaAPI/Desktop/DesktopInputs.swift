@@ -1,5 +1,8 @@
 import CoreGraphics
 import Foundation
+#if canImport(LibinabaYoke)
+import LibinabaYoke
+#endif
 
 /// A host's desktop as a person drives it from a picture of it, as the web's DesktopPanel
 /// (web/src/modules/desktop/DesktopPanel.tsx) does: where a touch is on the display, what typing sends, and what the
@@ -34,24 +37,6 @@ public enum DesktopInputs {
         .key(.with { ($0.key, $0.modifiers, $0.action) = (name, modifiers, .press) })
     }
 
-    /// Whole wheel clicks from a finger's or trackpad's scroll, the rest kept for the next move: a finger moved up
-    /// scrolls down, as a touch screen's content follows the finger.
-    public struct ScrollLines: Sendable {
-        private var rest = CGSize.zero
-        /// Points of movement to a line.
-        let step: CGFloat
-        public init(step: CGFloat = 20) { self.step = step }
-
-        public mutating func add(_ moved: CGSize) -> (dx: Int, dy: Int) {
-            rest.width -= moved.width / step
-            rest.height -= moved.height / step
-            let dx = Int(rest.width.rounded(.towardZero)), dy = Int(rest.height.rounded(.towardZero))
-            rest.width -= CGFloat(dx)
-            rest.height -= CGFloat(dy)
-            return (dx, dy)
-        }
-    }
-
     /// The agent's acts that press nothing where the pointer is, so the panel does not ping for them ("move" is an
     /// older host's mouse_move).
     public static let still: Set<String> = ["move", "mouse_move", "screenshot", "zoom", "cursor_position", "type", "key", "hold_key", "wait"]
@@ -82,3 +67,52 @@ public enum DesktopInputs {
         }
     }
 }
+
+#if canImport(LibinabaYoke)
+/// A touch screen used as a trackpad over a desktop's picture, and the scroll of a wheel or two fingers over it, read by
+/// libinaba (internal/rules.Trackpad), which says what to send the desktop. One for each picture; touches come from
+/// the main thread.
+public final class Trackpad {
+    public enum Kind: String, Encodable { case down, move, up, cancel, wheel }
+
+    /// What the screen felt, as rules.TouchEvent: where the fingers are, between them, in points; for wheel, how far
+    /// it scrolled. scale is the display's pixels to a point of the picture.
+    public struct Event: Encodable {
+        let kind: Kind, fingers: Int, x: Double, y: Double, t: Double, scale: Double, width: Double, height: Double
+        let cursor: [String: Double]?
+
+        public init(_ kind: Kind, fingers: Int = 0, at p: CGPoint, time: TimeInterval = 0, scale: CGFloat = 1, display: CGSize = .zero, cursor: CGPoint? = nil) {
+            (self.kind, self.fingers, x, y, t) = (kind, fingers, Double(p.x), Double(p.y), time)
+            (self.scale, width, height) = (Double(scale), Double(display.width), Double(display.height))
+            self.cursor = cursor.map { ["x": Double($0.x), "y": Double($0.y)] }
+        }
+    }
+
+    /// What to send, as rules.PointerAct.
+    public struct Act: Decodable {
+        public let act: String
+        public let x: Double, y: Double
+        public let button: String?, count: UInt32?, dx: Int?, dy: Int?
+
+        /// The input it is; a scroll at the pointer.
+        public var event: Inaba_V1_DesktopInput.OneOf_Event? {
+            switch act {
+            case "move": .move(.with { ($0.x, $0.y) = (x, y) })
+            case "click": .click(.with { ($0.x, $0.y, $0.button, $0.count) = (x, y, button == "right" ? .right : .left, count ?? 1) })
+            case "down", "up": .click(.with { ($0.x, $0.y, $0.button, $0.count, $0.action) = (x, y, .left, 1, act == "down" ? .down : .up) })
+            case "scroll": .scroll(.with { ($0.x, $0.y, $0.dx, $0.dy) = (x, y, Double(dx ?? 0), Double(dy ?? 0)) })
+            default: nil
+            }
+        }
+    }
+
+    private let pad = inaba_trackpad_new()
+    public init() {}
+    deinit { inaba_trackpad_free(pad) }
+
+    public func feed(_ e: Event) -> [Act] {
+        guard let body = try? JSONEncoder().encode(e), let out = try? libinaba(body, { inaba_trackpad_feed(pad, $0, $1, $2, $3) }) else { return [] }
+        return (try? JSONDecoder().decode([Act].self, from: out)) ?? []
+    }
+}
+#endif

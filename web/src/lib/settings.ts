@@ -54,6 +54,11 @@ export const setChatMap = (on: boolean) => chatMap.set(on ? "on" : "off");
 export const chatMapEnabled = () => chatMap.get() !== "off";
 export const useChatMap = () => useSyncExternalStore(chatMap.subscribe, chatMapEnabled);
 
+// A remote desktop's picture on a touch screen used as a trackpad, rather than clicked where touched. Off unless turned on.
+const desktopTrackpad = localPref("inaba.desktopTrackpad");
+export const setDesktopTrackpad = (on: boolean) => desktopTrackpad.set(on ? "on" : "off");
+export const useDesktopTrackpad = () => useSyncExternalStore(desktopTrackpad.subscribe, () => desktopTrackpad.get() === "on");
+
 // The language new threads' agents talk in: the app's own by default, whatever one writes in with "auto",
 // or one picked. A BCP 47 tag, as the host takes it.
 const agentLanguage = localPref("inaba.agentLanguage");

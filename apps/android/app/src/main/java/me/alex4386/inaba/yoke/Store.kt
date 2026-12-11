@@ -157,6 +157,11 @@ class Store(context: Context) {
         get() = prefs.getBoolean("browserDesktop", false)
         set(v) = prefs.edit().putBoolean("browserDesktop", v).apply()
 
+    /** The desktop's picture is used as a trackpad, rather than clicked where touched, as iOS keeps it (desktopTrackpad). */
+    var desktopTrackpad: Boolean
+        get() = prefs.getBoolean("desktopTrackpad", false)
+        set(v) = prefs.edit().putBoolean("desktopTrackpad", v).apply()
+
     /** Haptic Feedback: the open thread is felt as its answer comes in, a message is sent, and its turn ends, asks or fails. Off until turned on, under the name iOS keeps it by (hapticFeedback). */
     var hapticFeedback: Boolean
         get() = prefs.getBoolean("hapticFeedback", false)

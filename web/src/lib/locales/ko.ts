@@ -1521,6 +1521,7 @@ export const ko: Record<MessageKey, string> = {
   "desktop.take": "제어권 가져오기",
   "desktop.giveBack": "제어권 돌려주기",
   "desktop.keyboard": "키보드",
+  "desktop.trackpad": "트랙패드",
   "desktop.screen": "{name} 화면. 클릭한 뒤 입력하면 조작됩니다",
   "devices.title": "기기",
   "devices.insecure": "이 페이지는 HTTPS나 localhost가 아니라서 이 브라우저가 기기 영상을 디코딩할 수 없습니다.",

@@ -1506,6 +1506,7 @@ export const zhHans: Record<MessageKey, string> = {
   "desktop.take": "取得控制权",
   "desktop.giveBack": "交还",
   "desktop.keyboard": "键盘",
+  "desktop.trackpad": "触控板",
   "desktop.screen": "{name} 的屏幕；点击后输入即可操作",
   "devices.title": "设备",
   "devices.insecure": "此页面不是 HTTPS 或 localhost，因此此浏览器无法在这里解码设备视频。",
