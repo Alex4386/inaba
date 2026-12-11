@@ -107,7 +107,13 @@ class WatchService : LifecycleService() {
             val messages = stream.responseChannel()
             while (true) {
                 // The server sends an empty one every 30 seconds.
-                val m = withTimeout(BEAT_MISSED) { messages.receive() }
+                // The server closing it, as on a restart, ends it: connected again after the backoff, not a crash of the app.
+                val r = withTimeout(BEAT_MISSED) { messages.receiveCatching() }
+                if (r.isClosed) {
+                    r.exceptionOrNull()?.let { throw it }
+                    return
+                }
+                val m = r.getOrThrow()
                 connected()
                 if (m.hasLive()) {
                     LiveUpdates.update(this, m.hostId, m.threadId, TurnState.of(m.live))
