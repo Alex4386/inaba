@@ -368,8 +368,14 @@ struct WorkspaceDialogs: ViewModifier {
 /// A project's picture, or its initial on a colour made from its id, the same everywhere.
 struct ProjectIcon: View {
     let project: Inaba_V1_Project
-    @ScaledMetric(relativeTo: .body) private var metric = 22.0
+    @ScaledMetric private var metric: CGFloat
     private var size: CGFloat { metric * idiomScale }
+
+    /// size is at the default text size, and grows with the text's.
+    init(project: Inaba_V1_Project, size: CGFloat = 22) {
+        self.project = project
+        _metric = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
     private static let pictures = NSCache<NSString, UIImage>()
 
     var body: some View {
@@ -378,7 +384,7 @@ struct ProjectIcon: View {
                 Image(uiImage: picture).resizable().scaledToFill()
             } else {
                 Text(verbatim: project.name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: size * 0.55, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.stable(project.id))

@@ -4,8 +4,9 @@ import SwiftUI
 /// Hosts, a host's projects and threads, a thread: three columns on iPad, a stack on iPhone, as the split
 /// view collapses by itself. Recent, at the top of the hosts, puts every host's threads in the middle column instead,
 /// as Mail's All Inboxes does. On iPhone, Recent and Projects (the hosts, then a host's projects) are instead the two
-/// tabs of the tab bar at the foot, each keeping its own place, as the Phone app's tabs do. The window opens on Recent
-/// again when it was the last picked on this device. What is
+/// tabs of the tab bar at the foot, each keeping its own place, as the Phone app's tabs do, with Search, Recent's
+/// threads by what was typed, as its own button at the end. The window opens on Recent again when it was the last
+/// picked on this device. What is
 /// picked is kept per window, by id, and comes back with it, except on iPhone, where it would open the app on the
 /// thread rather than the list. While a thread is on screen it is marked read.
 struct RootView: View {
@@ -33,6 +34,9 @@ struct RootView: View {
     @State private var parked: [Bool: (host: String, thread: String)] = [:]
     /// Recent's column in front on iPhone, as front is the Projects tab's.
     @State private var recentFront = NavigationSplitViewColumn.sidebar
+    /// On iPhone, the Search tab is picked: Recent, by what was typed.
+    @State private var searching = false
+    @State private var query = ""
     /// Recent was the last picked on this device.
     @AppStorage("recentThreads") private var recentMode = false
     @State private var openProject: String?
@@ -67,21 +71,9 @@ struct RootView: View {
     var body: some View {
         Group {
             if phone {
-                // Projects and Recent in the tab bar at the foot. iPad and the Mac keep Recent as the sidebar's first
+                // Recent and Projects in the tab bar at the foot. iPad and the Mac keep Recent as the sidebar's first
                 // row, the form a tab bar takes in a sidebar there.
-                TabView(selection: Binding(get: { recent }, set: pickTab)) {
-                    Tab("Projects", systemImage: "folder", value: false) { split }
-                    Tab("Recent", systemImage: "clock", value: true) {
-                        NavigationSplitView(preferredCompactColumn: $recentFront) {
-                            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, onOpen: { open(host: $0, thread: $1) })
-                                .toolbar {
-                                    ToolbarItem(placement: .topBarTrailing) { accountMenu }
-                                }
-                        } detail: {
-                            detail
-                        }
-                    }
-                }
+                phoneTabs
             } else {
                 split
             }
@@ -268,6 +260,39 @@ struct RootView: View {
         .toolbar(phone && sizeClass == .compact && (recent ? recentFront : front) == .detail ? .hidden : .automatic, for: .tabBar)
     }
 
+    /// Recent, Projects and Search in the tab bar at the foot, on iPhone.
+    private var phoneTabs: some View {
+        let tab = Binding<PhoneTab>(get: { searching ? .search : recent ? .recent : .projects }, set: { tab in
+            searching = tab == .search
+            pickTab(tab != .projects)
+        })
+        // Search is Recent's threads, found by what was typed: the tab bar's own search button, at its end.
+        return TabView(selection: tab) {
+            Tab("Recent", systemImage: "clock", value: PhoneTab.recent) { recentTab(query: "") }
+            Tab("Projects", systemImage: "folder", value: PhoneTab.projects) { split }
+            Tab(value: PhoneTab.search, role: .search) {
+                recentTab(query: query).searchable(text: $query, prompt: Text("Threads, Projects and Hosts"))
+            }
+        }
+        // Search stands apart at the bar's end, as Photos' does, its field showing once it is picked.
+        .searchOnSearchTab()
+    }
+
+    /// The tabs at the foot on iPhone.
+    private enum PhoneTab { case recent, projects, search }
+
+    /// Recent's threads beside the open one, all of them or those found by a search.
+    private func recentTab(query: String) -> some View {
+        NavigationSplitView(preferredCompactColumn: $recentFront) {
+            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, query: query, title: searching ? "Search" : "Recent", onOpen: { open(host: $0, thread: $1) })
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { accountMenu }
+                }
+        } detail: {
+            detail
+        }
+    }
+
     /// Settings, where the account, notifications, about and an administrator's administration all are: one tap.
     private var accountMenu: some View {
         Button("Settings", systemImage: "person.crop.circle") { settings = true }
@@ -342,5 +367,12 @@ struct RootView: View {
             guard scenePhase != .background else { return }
             try? await Task.sleep(for: .seconds(10))
         } while !Task.isCancelled
+    }
+}
+
+private extension View {
+    /// The search field only with Search picked: iOS 26's; before it, Search is a tab like the others.
+    @ViewBuilder func searchOnSearchTab() -> some View {
+        if #available(iOS 26.0, *) { tabViewSearchActivation(.searchTabSelection) } else { self }
     }
 }

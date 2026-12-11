@@ -15,6 +15,9 @@ struct RecentList: View {
     let reload: Int
     /// A host's workspace, one a window (RootView's).
     let workspace: (String) -> HostWorkspace?
+    /// What was searched for: the threads whose title, project, host or agent says it, all of them, in place of the list.
+    var query = ""
+    var title: LocalizedStringKey = "Recent"
     /// Opens a thread as a notification does: its host, then it.
     let onOpen: (_ host: String, _ thread: String) -> Void
     @State private var hosts: [Inaba_V1_Host]?
@@ -37,45 +40,55 @@ struct RecentList: View {
         let failing = online.filter { byHost[$0.id]?.error.isEmpty == false }
         let all = online.flatMap { h in (byHost[h.id]?.threads ?? []).map { HostThread(host: h, thread: $0) } }
         let recent = RecentThreads(all, limit: limit)
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let found = q.isEmpty ? [] : all.filter { t in
+            let w = byHost[t.host.id]
+            return [t.thread.title, w?.project(t.thread.projectID)?.name ?? "", t.host.name, w?.agentName(t.thread.provider) ?? ""]
+                .contains { $0.localizedStandardContains(q) }
+        }
         List(selection: Binding(get: { selectedID.isEmpty ? nil : selectedID }, set: { id in
             guard let id else { return threadID = "" }
             if let t = all.first(where: { $0.id == id }) { onOpen(t.host.id, t.thread.id) }
         })) {
-            section("Needs you", recent.asks, byHost)
-            section("Working", recent.working, byHost)
-            section(recent.asks.isEmpty && recent.working.isEmpty ? nil : "Earlier", recent.earlier, byHost)
-            if recent.more > 0 {
-                Button("Show More", systemImage: "chevron.down") { limit += Self.page }
-                    .selectionDisabled()
-            }
-            // Said rather than left out: their threads are not in the list above.
-            if !failing.isEmpty {
-                Section {
-                    ForEach(failing, id: \.id) { h in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Can't Reach \(h.name)")
-                                Text(verbatim: byHost[h.id]?.error ?? "").font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
-                        }
+            if !q.isEmpty {
+                section(nil, found, byHost)
+            } else {
+                section("Needs you", recent.asks, byHost)
+                section("Working", recent.working, byHost)
+                section(recent.asks.isEmpty && recent.working.isEmpty ? nil : "Earlier", recent.earlier, byHost)
+                if recent.more > 0 {
+                    Button("Show More", systemImage: "chevron.down") { limit += Self.page }
                         .selectionDisabled()
+                }
+                // Said rather than left out: their threads are not in the list above.
+                if !failing.isEmpty {
+                    Section {
+                        ForEach(failing, id: \.id) { h in
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Can't Reach \(h.name)")
+                                    Text(verbatim: byHost[h.id]?.error ?? "").font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
+                            }
+                            .selectionDisabled()
+                        }
                     }
                 }
-            }
-            if !offline.isEmpty {
-                Section("Offline") {
-                    ForEach(offline, id: \.id) { h in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: h.name)
-                                Text("Its threads show once it is back.").font(.caption).foregroundStyle(.secondary)
+                if !offline.isEmpty {
+                    Section("Offline") {
+                        ForEach(offline, id: \.id) { h in
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: h.name)
+                                    Text("Its threads show once it is back.").font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                HostIcon(host: h)
                             }
-                        } icon: {
-                            HostIcon(host: h)
+                            .selectionDisabled()
                         }
-                        .selectionDisabled()
                     }
                 }
             }
@@ -94,6 +107,8 @@ struct RecentList: View {
                 ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
             } else if hosts == nil || (all.isEmpty && online.contains { h in byHost[h.id].map { $0.threads == nil && $0.error.isEmpty } ?? true }) {
                 ProgressView()
+            } else if !q.isEmpty, found.isEmpty {
+                ContentUnavailableView.search(text: q)
             } else if all.isEmpty, offline.isEmpty, failing.isEmpty {
                 ContentUnavailableView("No Threads", systemImage: "text.bubble")
             }
@@ -101,7 +116,7 @@ struct RecentList: View {
         .safeAreaInset(edge: .bottom) {
             if hosts != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
-        .navigationTitle("Recent")
+        .navigationTitle(title)
         .refreshable { await load(account: true) }
         .task(id: "\(reload) \(scenePhase != .background)") {
             guard scenePhase != .background else { return }
@@ -136,13 +151,14 @@ struct RecentList: View {
     }
 
     private func row(_ t: HostThread, _ w: HostWorkspace) -> some View {
-        let project = w.project(t.thread.projectID)?.name ?? String(localized: "No project")
+        let p = w.project(t.thread.projectID)
+        let project = p?.name ?? String(localized: "No project")
         return NavigationLink(value: t.id) {
             // The host only where there is more than one to tell apart.
             ThreadRow(thread: t.thread, agent: w.agentName(t.thread.provider),
                       unread: t.id != selectedID && t.thread.isUnread(marks: w.marks),
                       muted: w.snoozes.thread(t.thread.id),
-                      project: (hosts?.count ?? 0) > 1 ? "\(project) · \(t.host.name)" : project)
+                      project: (hosts?.count ?? 0) > 1 ? "\(project) · \(t.host.name)" : project, projectIcon: p)
         }
         .modifier(ThreadActions(workspace: w, thread: t.thread, shown: t.id == selectedID, onOpen: { onOpen(t.host.id, $0) }))
     }

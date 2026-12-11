@@ -31475,6 +31475,34 @@
         }
       }
     },
+    "Threads, Projects and Hosts": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッド、プロジェクト、ホスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드, 프로젝트 및 호스트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话、项目和主机"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對話、專案和主機"
+          }
+        }
+      }
+    },
     "Thu": {
       "localizations": {
         "ja": {

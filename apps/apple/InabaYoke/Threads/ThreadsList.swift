@@ -481,6 +481,8 @@ struct ThreadRow: View {
     var people: [Inaba_V1_Presence] = []
     /// The project's name, where the list mixes projects.
     var project: String?
+    /// Its picture beside its name, where the list mixes projects.
+    var projectIcon: Inaba_V1_Project?
     /// The thread open beside the list (iPad, Mac): its long title scrolls, as the open thread's does; others are cut.
     var selected = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -513,6 +515,7 @@ struct ThreadRow: View {
                 HStack(spacing: 6) {
                     ThreadStateText(state: thread.state)
                     Text(verbatim: "·").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    if let projectIcon { ProjectIcon(project: projectIcon, size: 14) }
                     Text(verbatim: project ?? agent).foregroundStyle(.secondary)
                 }
                 .font(.caption)
