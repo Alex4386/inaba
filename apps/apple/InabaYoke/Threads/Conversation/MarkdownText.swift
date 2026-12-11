@@ -5,6 +5,9 @@ import UIKit
 extension EnvironmentValues {
     /// What find in the conversation looks for, marked wherever it is drawn.
     @Entry var findQuery = ""
+    /// The open thread, whose host makes links of the paths in an agent's answer that name files; nil where Markdown
+    /// is not the agent's, as a Markdown file's preview, whose paths are its own.
+    @Entry var fileLinks: Conversation? = nil
 }
 
 /// Text with what is being found marked.
@@ -32,9 +35,37 @@ private func mark(_ a: inout AttributedString, _ query: String) {
 /// An agent's answer as GitHub-flavoured markdown: headings, lists, tables, quotes and fenced code.
 struct MarkdownText: View {
     let text: String
+    @Environment(\.fileLinks) private var files
+    @Environment(\.openURL) private var openURL
+    /// The text as the host linked its file paths, and the text it was linked from.
+    @State private var linked: (text: String, links: Inaba_V1_FindFileLinksResponse.Text)?
+    /// A text was shown already: a new one is the answer streaming on.
+    @State private var streaming = false
 
     var body: some View {
-        MarkdownBlocksView(blocks: MarkdownBlock.parse(text))
+        let found = linked?.text == text && linked?.links.markdown.isEmpty == false ? linked?.links : nil
+        MarkdownBlocksView(blocks: MarkdownBlock.parse(found?.markdown ?? text))
+            .environment(\.openURL, OpenURLAction { url in
+                // The host's links name the files it found, by their place in its list.
+                if let found, url.scheme == "inaba-file", let n = Int(url.absoluteString.dropFirst("inaba-file:".count)), found.links.indices.contains(n) {
+                    files?.openFile(found.links[n])
+                } else {
+                    openURL(url)
+                }
+                return .handled
+            })
+            .task(id: text) {
+                guard let files else { return }
+                if let done = files.linkedFiles(text) {
+                    linked = (text, done)
+                    return
+                }
+                // While the answer streams, asked once the text stops changing; a new text cancels the wait.
+                if streaming { try? await Task.sleep(for: .milliseconds(500)) }
+                streaming = true
+                guard !Task.isCancelled, let done = await files.linkFiles(text) else { return }
+                linked = (text, done)
+            }
     }
 }
 

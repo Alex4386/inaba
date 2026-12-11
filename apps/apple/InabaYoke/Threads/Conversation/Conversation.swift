@@ -185,6 +185,35 @@ final class Conversation {
     var shells: Inaba_V1_ShellServiceClient { inaba.host(host.id).shells }
     var browser: Inaba_V1_BrowserServiceClient { inaba.host(host.id).browser }
     var hostAPI: InabaHost { inaba.host(host.id) }
+
+    /// Answers as the host's FindFileLinks linked the paths in them that name files, by their text; an older host's
+    /// are kept as they are.
+    @ObservationIgnored private var fileLinks: [String: Inaba_V1_FindFileLinksResponse.Text] = [:]
+    /// Opens a file or folder a link of an answer names in Files, as the screen showing the thread sets it.
+    @ObservationIgnored var openFile: (Inaba_V1_FindFileLinksResponse.Link) -> Void = { _ in }
+
+    /// An answer as already linked, or nil until `linkFiles` has it.
+    func linkedFiles(_ text: String) -> Inaba_V1_FindFileLinksResponse.Text? { fileLinks[text] }
+
+    /// An answer with the paths the host found in it that name files linked as inaba-file:<n>; nil while it can't say.
+    func linkFiles(_ text: String) async -> Inaba_V1_FindFileLinksResponse.Text? {
+        guard filesModule else { return nil }
+        if let done = fileLinks[text] { return done }
+        var req = Inaba_V1_FindFileLinksRequest()
+        (req.threadID, req.texts) = (id, [text])
+        // A streaming answer leaves a text at each pause: past this many, they are let go, to be asked again if shown.
+        if fileLinks.count >= 500 { fileLinks.removeAll() }
+        switch await hostAPI.files.findFileLinks(request: req).result {
+        case .success(let r):
+            let done = r.texts.first ?? .init()
+            fileLinks[text] = done
+            return done
+        case .failure(let e):
+            if e.code == .unimplemented { fileLinks[text] = .init() }
+            return nil
+        }
+    }
+
     func providerName(_ id: String) -> String {
         providers.first { $0.id == id }.map { $0.shownName } ?? id
     }

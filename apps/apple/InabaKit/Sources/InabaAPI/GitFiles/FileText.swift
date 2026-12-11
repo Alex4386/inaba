@@ -68,6 +68,8 @@ public enum FileText {
         if let q = target.firstIndex(of: "?") { target = String(target[..<q]) }
         guard !target.isEmpty, URL(string: target)?.scheme == nil else { return nil }
         target = target.removingPercentEncoding ?? target
+        // A file outside the thread's folder is opened by its full path, which its relative links keep.
+        let root = from.hasPrefix("/") && !target.hasPrefix("/") ? "/" : ""
         var steps = target.hasPrefix("/") ? [] : from.split(separator: "/").dropLast().map(String.init)
         for step in target.split(separator: "/") {
             switch step {
@@ -78,6 +80,6 @@ public enum FileText {
             default: steps.append(String(step))
             }
         }
-        return steps.isEmpty ? nil : steps.joined(separator: "/")
+        return steps.isEmpty ? nil : root + steps.joined(separator: "/")
     }
 }

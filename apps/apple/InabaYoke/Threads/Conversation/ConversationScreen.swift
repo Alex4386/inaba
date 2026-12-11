@@ -8,6 +8,8 @@ enum Panel: Hashable {
     case changes(from: String, to: String)
     case git
     case files
+    /// Files, opened at a file a link in the conversation names.
+    case file(FileLink)
     case info
     /// The thread's browser on the host.
     case browser
@@ -146,8 +148,14 @@ struct ConversationScreen: View {
                                     end: { _ in Task { await conversation.end() } }))
             .environment(\.openPanel, parent ?? OpenPanel { panel = $0 })
             .environment(\.watching, watching)
-            .onAppear { conversation.side = { [parent] fork in if let parent { parent(.side(fork)) } else { panel = .side(fork) } } }
+            .onAppear {
+                conversation.side = { [parent] fork in if let parent { parent(.side(fork)) } else { panel = .side(fork) } }
+                conversation.openFile = { [parent] f in
+                    (parent ?? OpenPanel { panel = $0 })(.file(FileLink(path: f.path, line: f.line > 0 ? Int(f.line) : nil, folder: f.folder)))
+                }
+            }
             .environment(\.findQuery, finding ? conversation.findQuery : "")
+            .environment(\.fileLinks, conversation)
             .environment(\.openURL, OpenURLAction { url in
                 #if targetEnvironment(macCatalyst)
                 return .systemAction
@@ -436,6 +444,7 @@ struct ConversationScreen: View {
             ChangesView(host: host, threadID: conversation.id, from: from, to: to, turns: conversation.log.turnChanges, readOnly: watching, reload: conversation.gitReads)
         case .git: GitView(host: host, threadID: conversation.id, readOnly: watching, reload: conversation.gitReads)
         case .files: FilesView(host: host, threadID: conversation.id, readOnly: watching)
+        case .file(let link): FilesView(host: host, threadID: conversation.id, readOnly: watching, opening: link)
         case .info: ThreadInfoView()
         // Until presence says who drives, it watches, as the terminal does.
         case .browser:

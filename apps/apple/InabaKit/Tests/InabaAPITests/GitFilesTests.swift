@@ -147,5 +147,7 @@ final class FileTextTests: XCTestCase {
         XCTAssertNil(FileText.resolve("../../x", from: "docs/guide.md"))
         XCTAssertNil(FileText.resolve("https://example.com", from: "a.md"))
         XCTAssertNil(FileText.resolve("#section", from: "a.md"))
+        // A file outside the folder, opened by its full path, keeps it.
+        XCTAssertEqual(FileText.resolve("b.md", from: "/etc/x/a.md"), "/etc/x/b.md")
     }
 }

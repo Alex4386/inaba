@@ -270,6 +270,8 @@ struct MarkdownPreview: View {
                 .padding()
                 .textSelection(.enabled)
         }
+        // Its paths are the document's, not relative to the thread's folder as the host would link them.
+        .environment(\.fileLinks, nil)
         .environment(\.openURL, OpenURLAction { url in
             guard url.scheme == nil, let path = FileText.resolve(url.absoluteString, from: from) else { return .systemAction }
             open(path)

@@ -14,7 +14,7 @@ struct PaneLink: Codable, Hashable {
     init?(host: String, thread: String, panel: Panel?, page: String = "") {
         switch panel {
         case .browser: kind = .browser
-        case .files: kind = .files
+        case .files, .file: kind = .files
         case .git: kind = .git
         case .changes(let from, let to) where from.isEmpty && to.isEmpty: kind = .changes
         default: return nil

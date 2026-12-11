@@ -9,6 +9,9 @@ struct FilesView: View {
     let threadID: String
     /// Watching a thread someone else drives: files are read, not changed.
     var readOnly = false
+    /// A file to open over the folder, as a link in the conversation named it.
+    var opening: FileLink?
+    @State private var opened: FileLink?
     @State private var recents = FileRecents()
     @State private var search = FileSearch()
     @FocusState private var searchFocused: Bool
@@ -55,8 +58,27 @@ struct FilesView: View {
                         .accessibilityHidden(true)
                 }
             }
+            .navigationDestination(item: $opened) { f in
+                if f.folder {
+                    FolderView(host: host, threadID: threadID, path: f.path, readOnly: readOnly).environment(recents)
+                } else {
+                    FileView(host: host, threadID: threadID, path: f.path, line: f.line, readOnly: readOnly).environment(recents)
+                }
+            }
+            .onChange(of: opening, initial: true) { opened = opening }
             .environment(recents)
     }
+}
+
+/// A file a link names, relative to the thread's folder or in full outside it, and its line; or a folder in the
+/// thread's folder. Each link followed is one of its own, so following the same link again opens it again.
+struct FileLink: Hashable {
+    var path: String
+    var line: Int?
+    var folder = false
+    private let asked = UUID()
+
+    init(path: String, line: Int?, folder: Bool = false) { (self.path, self.line, self.folder) = (path, line, folder) }
 }
 
 /// The files opened lately in this thread's folder, the latest first, for the folder's top.

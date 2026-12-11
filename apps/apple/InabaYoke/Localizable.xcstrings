@@ -1,6 +1,90 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Allow Viewing Files Outside the Thread's Folder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スレッドのフォルダ外のファイルの表示を許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스레드 폴더 밖의 파일 보기 허용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许查看对话文件夹之外的文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許檢視對話檔案夾之外的檔案"
+          }
+        }
+      }
+    },
+    "Anyone who can use a thread can open any file this host's user can read, by its full path, to view it. Nothing outside the thread's folder is changed from here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スレッドを使用できる人は誰でも、このホストのユーザが読めるファイルをフルパスで開いて表示できます。ここからスレッドのフォルダ外が変更されることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스레드를 사용할 수 있는 사람은 누구나 이 호스트의 사용자가 읽을 수 있는 모든 파일을 전체 경로로 열어 볼 수 있습니다. 여기서 스레드 폴더 밖의 내용은 변경되지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何能使用对话的人都可以按完整路径打开并查看此主机用户能读取的任何文件。对话文件夹之外的内容不会在此被更改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何能使用對話的人都可以依完整路徑開啟並檢視此主機使用者能讀取的任何檔案。對話檔案夾之外的內容不會在此被變更。"
+          }
+        }
+      }
+    },
+    "Outside the thread's folder · View only" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スレッドのフォルダ外 · 表示のみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스레드 폴더 밖 · 보기 전용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对话文件夹之外 · 仅查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對話檔案夾之外 · 僅檢視"
+          }
+        }
+      }
+    },
     "%@": {
       "localizations": {
         "ja": {

@@ -53,6 +53,7 @@ struct ModulesView: View {
         case "browser": AnyView(BrowserSettingsView(host: host))
         case "desktop": AnyView(DesktopSettingsView(host: host))
         case "devices": AnyView(DevicesSettingsView(host: host))
+        case "files": AnyView(FilesSettingsView(host: host))
         case "mcp": AnyView(McpServersView(host: host))
         case "instructions": AnyView(InstructionsView(host: host))
         case "agent-tools": AnyView(Form { ReachSection(host: host) }.navigationTitle("Reach Other Threads"))
@@ -306,6 +307,45 @@ struct DesktopSettingsView: View {
         }
         // What it shows changes with the desktop it is.
         state = try? await d.getDesktopState(request: Inaba_V1_GetDesktopStateRequest()).value()
+    }
+}
+
+/// Whether files outside a thread's folder may be viewed from the thread.
+struct FilesSettingsView: View {
+    @Environment(Session.self) private var session
+    let host: Inaba_V1_Host
+    @State private var model = ModuleSettings<Inaba_V1_FilesSettings>()
+    @State private var draft = Inaba_V1_FilesSettings()
+
+    var body: some View {
+        Form {
+            if model.value != nil {
+                Section {
+                    Toggle("Allow Viewing Files Outside the Thread's Folder", isOn: $draft.outside)
+                } footer: {
+                    Text("Anyone who can use a thread can open any file this host's user can read, by its full path, to view it. Nothing outside the thread's folder is changed from here.")
+                }
+            }
+        }
+        .loading(model.value, error: model.error) { await load() }
+        .navigationTitle("Files")
+        .toolbar { saveButton(model, changed: model.value != draft) { await save() } }
+        .task { await load() }
+        .problemAlert($model.problem)
+    }
+
+    private func load() async {
+        guard let inaba = session.inaba else { return }
+        let f = inaba.host(host.id).files
+        await model.load { await f.getFilesSettings(request: Inaba_V1_GetFilesSettingsRequest()) }
+        if let v = model.value { draft = v }
+    }
+
+    private func save() async {
+        guard let inaba = session.inaba else { return }
+        let f = inaba.host(host.id).files
+        await model.save { [draft] in await f.saveFilesSettings(request: draft) }
+        if let v = model.value { draft = v }
     }
 }
 

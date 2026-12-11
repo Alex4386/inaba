@@ -56,6 +56,8 @@ struct FileView: View {
     private var code: Bool { text != nil && (preview == nil || source || draft != nil) }
     private var dirty: Bool { draft != nil && draft != text }
     private var name: String { (path as NSString).lastPathComponent }
+    /// A file outside the thread's folder, as the host says: it lets it be viewed, never changed.
+    private var outside: Bool { file?.outside == true }
 
     var body: some View {
         content
@@ -94,8 +96,8 @@ struct FileView: View {
                 FileView(host: host, threadID: threadID, path: p, readOnly: readOnly).environment(recents)
             }
             .task(id: path) {
-                recents?.opened(path)
                 if file == nil { await load() }
+                if file?.outside == false { recents?.opened(path) }
                 // A search result is a line of the source.
                 if line != nil { source = true }
             }
@@ -194,6 +196,7 @@ struct FileView: View {
             // shapes share their light without melting into one.
             glassGroup {
                 VStack(spacing: 10) {
+                    outsideBanner
                     truncatedBanner
                     if stale {
                         HStack(spacing: 10) {
@@ -207,6 +210,7 @@ struct FileView: View {
             }
         } else {
             VStack(spacing: 6) {
+                outsideBanner
                 truncatedBanner
                 if stale {
                     HStack {
@@ -218,6 +222,13 @@ struct FileView: View {
             }
             .padding(.horizontal)
             .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private var outsideBanner: some View {
+        if outside {
+            banner(Text("Outside the thread's folder · View only")).glass(in: .rect(cornerRadius: 12))
         }
     }
 
@@ -258,7 +269,7 @@ struct FileView: View {
                 .fixedSize()
             }
         }
-        if text != nil, !readOnly, !forced, file?.truncated == false {
+        if text != nil, !readOnly, !outside, !forced, file?.truncated == false {
             if draft == nil {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") { draft = text }
@@ -291,7 +302,7 @@ struct FileView: View {
         ToolbarItem(placement: .secondaryAction) {
             CopyPathButton(path: path)
         }
-        if !readOnly {
+        if !readOnly, !outside {
             ToolbarItem(placement: .secondaryAction) {
                 Button("Delete…", systemImage: "trash", role: .destructive) { deleting = DeletedEntry(path: path, folder: false) }
             }
