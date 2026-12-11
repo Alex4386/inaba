@@ -21,12 +21,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"go.uber.org/fx"
+	"gorm.io/gorm"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
@@ -41,7 +43,12 @@ var Module = module.Module{
 	Description: "Find files to point an agent at with @, and browse and read a thread's folder.",
 	Default:     true,
 	Option: fx.Options(
-		fx.Provide(func(threads module.Threads) *service { return &service{threads: threads} }),
+		fx.Provide(func(threads module.Threads, store module.Store) (*service, error) {
+			s := &service{threads: threads, db: store.DB}
+			on, err := loadOutside(store.DB)
+			s.outside.Store(on)
+			return s, err
+		}),
 		module.Provide(func(s *service) module.Contribution {
 			return module.Contribution{
 				Services: func(server *connect.Server) { inabav1connect.RegisterFileServiceHandler(server, s) },
@@ -56,11 +63,16 @@ const (
 	maxSearchResults = 50
 	// Past this many files a folder outside git is searched only in part.
 	maxWalkedFiles = 20000
+	// The most entries ListFolder sends of a folder, which outside the thread's folder may be /proc or a mount.
+	maxFolderEntries = 5000
 )
 
 type service struct {
 	inabav1connect.UnimplementedFileServiceHandler
 	threads module.Threads
+	db      *gorm.DB
+	// FilesSettings.outside: files and folders outside a thread's folder may be viewed.
+	outside atomic.Bool
 }
 
 // folder is the thread's folder.
@@ -98,13 +110,28 @@ func (s *service) inside(threadID, rel string) (string, error) {
 	return real, nil
 }
 
+// viewable resolves a path to read or list: inside the thread's folder, as inside does, or anywhere
+// while FilesSettings.outside is on.
+func (s *service) viewable(threadID, path string) (real string, outside bool, err error) {
+	if !s.outside.Load() {
+		real, err = s.inside(threadID, path)
+		return real, false, err
+	}
+	return s.readable(threadID, path)
+}
+
 func (s *service) ListFolder(_ context.Context, req *inabav1.ListFolderRequest) (*inabav1.ListFolderResponse, error) {
-	dir, err := s.inside(req.ThreadId, req.Path)
+	dir, _, err := s.viewable(req.ThreadId, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(dir)
+	f, err := os.Open(dir)
 	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that folder")
+	}
+	entries, err := f.ReadDir(maxFolderEntries)
+	f.Close()
+	if err != nil && err != io.EOF {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that folder")
 	}
 	res := &inabav1.ListFolderResponse{}
@@ -132,7 +159,7 @@ func (s *service) ListFolder(_ context.Context, req *inabav1.ListFolderRequest) 
 }
 
 func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*inabav1.ReadFileResponse, error) {
-	path, err := s.inside(req.ThreadId, req.Path)
+	path, outside, err := s.viewable(req.ThreadId, req.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -145,16 +172,18 @@ func (s *service) ReadFile(_ context.Context, req *inabav1.ReadFileRequest) (*in
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the host cannot read that file")
 	}
-	return &inabav1.ReadFileResponse{Data: data, MimeType: http.DetectContentType(data), Size: uint64(info.Size()), Truncated: info.Size() > maxReadBytes, Version: version(data)}, nil
+	return &inabav1.ReadFileResponse{Data: data, MimeType: http.DetectContentType(data), Size: uint64(info.Size()), Truncated: info.Size() > maxReadBytes, Version: version(data), Outside: outside}, nil
 }
 
 // serveRaw sends a file of the thread's folder as it is, ?path= relative to the folder or in full.
 // It is saved as a download, but for a picture asked for with ?inline=1, which a page may
-// show; a picture so asked for may be anywhere the host's user reads, as in an agent's answer. Nothing it sends runs on inaba's origin: no sniffing, and a sandbox for the rest.
+// show; a picture so asked for may be anywhere the host's user reads, as in an agent's answer, and while
+// FilesSettings.outside is on, any file may. Nothing it sends runs on inaba's origin: no sniffing, and a sandbox
+// for the rest.
 func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	rel := r.URL.Query().Get("path")
 	inline := r.URL.Query().Get("inline") == "1"
-	path, outside, err := s.shown(r.PathValue("thread_id"), rel)
+	path, outside, err := s.readable(r.PathValue("thread_id"), rel)
 	if err != nil {
 		http.Error(w, rpc.ErrorMessage(err), rpc.HTTPStatus(connect.CodeOf(err)))
 		return
@@ -174,7 +203,7 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	}
 	// From outside the thread's folder only a picture goes, to be shown: what the agent's answer points at. One by
 	// its name as well as its first bytes, which for some kinds are two letters any file may start with.
-	if outside && !(inline && rasterImage(kind) && rasterName.MatchString(path)) {
+	if outside && !s.outside.Load() && !(inline && rasterImage(kind) && rasterName.MatchString(path)) {
 		http.Error(w, rel+" is outside the thread's folder, and not a picture to show", http.StatusForbidden)
 		return
 	}
@@ -189,24 +218,33 @@ func (s *service) serveRaw(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", info.ModTime(), f)
 }
 
-// shown resolves a path for serveRaw: one relative to the thread's folder, as inside does, or a full path, as an
+// readable resolves a path to read: one relative to the thread's folder, as inside does, or a full path, as an
 // agent writes one in its answer. A full path may lead outside the folder, which outside says: the agent's
-// scratch files, its screenshots in the temporary folder.
-func (s *service) shown(threadID, path string) (real string, outside bool, err error) {
-	if !filepath.IsAbs(path) {
-		real, err = s.inside(threadID, path)
-		return real, false, err
-	}
-	// Never a share on another machine (\\server\share on Windows): looking at one signs in to it, as the host's user.
-	if v := filepath.VolumeName(path); len(v) >= 2 && os.IsPathSeparator(v[0]) && os.IsPathSeparator(v[1]) {
-		return "", false, connect.NewError(connect.CodeInvalidArgument, path+" is not a file of this host")
-	}
+// scratch files, its screenshots in the temporary folder. While FilesSettings.outside is on, a relative path
+// may lead out too, through .. or a symbolic link, and ~ is the host's user's home.
+func (s *service) readable(threadID, path string) (real string, outside bool, err error) {
 	root, err := s.folder(threadID)
 	if err != nil {
 		return "", false, err
 	}
+	name := path
+	if !filepath.IsAbs(path) {
+		if !s.outside.Load() {
+			real, err = s.inside(threadID, path)
+			return real, false, err
+		}
+		if home, err := os.UserHomeDir(); err == nil && (path == "~" || strings.HasPrefix(path, "~/") || strings.HasPrefix(path, "~"+string(filepath.Separator))) {
+			path = filepath.Join(home, path[1:])
+		} else {
+			path = filepath.Join(root, path)
+		}
+	}
+	// Never a share on another machine (\\server\share on Windows): looking at one signs in to it, as the host's user.
+	if v := filepath.VolumeName(path); len(v) >= 2 && os.IsPathSeparator(v[0]) && os.IsPathSeparator(v[1]) {
+		return "", false, connect.NewError(connect.CodeInvalidArgument, name+" is not a file of this host")
+	}
 	if real, err = filepath.EvalSymlinks(path); err != nil {
-		return "", false, connect.NewError(connect.CodeNotFound, path+" does not exist")
+		return "", false, connect.NewError(connect.CodeNotFound, name+" does not exist")
 	}
 	realRoot, _ := filepath.EvalSymlinks(root)
 	r, err := filepath.Rel(realRoot, real)

@@ -25,6 +25,186 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetFilesSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFilesSettingsRequest) Reset() {
+	*x = GetFilesSettingsRequest{}
+	mi := &file_inaba_v1_files_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFilesSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFilesSettingsRequest) ProtoMessage() {}
+
+func (x *GetFilesSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFilesSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetFilesSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{0}
+}
+
+type FilesSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Anyone who may use a thread may view, never change, any file or folder the host's user
+	// reads, outside the thread's folder too. Off until turned on.
+	Outside       bool `protobuf:"varint,1,opt,name=outside,proto3" json:"outside,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilesSettings) Reset() {
+	*x = FilesSettings{}
+	mi := &file_inaba_v1_files_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilesSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilesSettings) ProtoMessage() {}
+
+func (x *FilesSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilesSettings.ProtoReflect.Descriptor instead.
+func (*FilesSettings) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *FilesSettings) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
+}
+
+type FindFileLinksRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	// The texts of one message, each Markdown.
+	Texts         []string `protobuf:"bytes,2,rep,name=texts,proto3" json:"texts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFileLinksRequest) Reset() {
+	*x = FindFileLinksRequest{}
+	mi := &file_inaba_v1_files_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFileLinksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFileLinksRequest) ProtoMessage() {}
+
+func (x *FindFileLinksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFileLinksRequest.ProtoReflect.Descriptor instead.
+func (*FindFileLinksRequest) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FindFileLinksRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *FindFileLinksRequest) GetTexts() []string {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+type FindFileLinksResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One for each of the request's texts, in its order.
+	Texts         []*FindFileLinksResponse_Text `protobuf:"bytes,1,rep,name=texts,proto3" json:"texts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFileLinksResponse) Reset() {
+	*x = FindFileLinksResponse{}
+	mi := &file_inaba_v1_files_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFileLinksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFileLinksResponse) ProtoMessage() {}
+
+func (x *FindFileLinksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFileLinksResponse.ProtoReflect.Descriptor instead.
+func (*FindFileLinksResponse) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FindFileLinksResponse) GetTexts() []*FindFileLinksResponse_Text {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
 type DeleteFileRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
@@ -36,7 +216,7 @@ type DeleteFileRequest struct {
 
 func (x *DeleteFileRequest) Reset() {
 	*x = DeleteFileRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[0]
+	mi := &file_inaba_v1_files_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -48,7 +228,7 @@ func (x *DeleteFileRequest) String() string {
 func (*DeleteFileRequest) ProtoMessage() {}
 
 func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[0]
+	mi := &file_inaba_v1_files_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -61,7 +241,7 @@ func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFileRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{0}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *DeleteFileRequest) GetThreadId() string {
@@ -86,7 +266,7 @@ type DeleteFileResponse struct {
 
 func (x *DeleteFileResponse) Reset() {
 	*x = DeleteFileResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[1]
+	mi := &file_inaba_v1_files_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -98,7 +278,7 @@ func (x *DeleteFileResponse) String() string {
 func (*DeleteFileResponse) ProtoMessage() {}
 
 func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[1]
+	mi := &file_inaba_v1_files_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -111,7 +291,7 @@ func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{1}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{5}
 }
 
 type RenameFileRequest struct {
@@ -126,7 +306,7 @@ type RenameFileRequest struct {
 
 func (x *RenameFileRequest) Reset() {
 	*x = RenameFileRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[2]
+	mi := &file_inaba_v1_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -138,7 +318,7 @@ func (x *RenameFileRequest) String() string {
 func (*RenameFileRequest) ProtoMessage() {}
 
 func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[2]
+	mi := &file_inaba_v1_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -151,7 +331,7 @@ func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFileRequest.ProtoReflect.Descriptor instead.
 func (*RenameFileRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{2}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RenameFileRequest) GetThreadId() string {
@@ -183,7 +363,7 @@ type RenameFileResponse struct {
 
 func (x *RenameFileResponse) Reset() {
 	*x = RenameFileResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[3]
+	mi := &file_inaba_v1_files_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -195,7 +375,7 @@ func (x *RenameFileResponse) String() string {
 func (*RenameFileResponse) ProtoMessage() {}
 
 func (x *RenameFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[3]
+	mi := &file_inaba_v1_files_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -208,7 +388,7 @@ func (x *RenameFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFileResponse.ProtoReflect.Descriptor instead.
 func (*RenameFileResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{3}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{7}
 }
 
 type CreateFileRequest struct {
@@ -224,7 +404,7 @@ type CreateFileRequest struct {
 
 func (x *CreateFileRequest) Reset() {
 	*x = CreateFileRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[4]
+	mi := &file_inaba_v1_files_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +416,7 @@ func (x *CreateFileRequest) String() string {
 func (*CreateFileRequest) ProtoMessage() {}
 
 func (x *CreateFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[4]
+	mi := &file_inaba_v1_files_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +429,7 @@ func (x *CreateFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFileRequest.ProtoReflect.Descriptor instead.
 func (*CreateFileRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{4}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateFileRequest) GetThreadId() string {
@@ -281,7 +461,7 @@ type CreateFileResponse struct {
 
 func (x *CreateFileResponse) Reset() {
 	*x = CreateFileResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[5]
+	mi := &file_inaba_v1_files_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -293,7 +473,7 @@ func (x *CreateFileResponse) String() string {
 func (*CreateFileResponse) ProtoMessage() {}
 
 func (x *CreateFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[5]
+	mi := &file_inaba_v1_files_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -306,7 +486,7 @@ func (x *CreateFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFileResponse.ProtoReflect.Descriptor instead.
 func (*CreateFileResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{5}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{9}
 }
 
 type WriteFileRequest struct {
@@ -322,7 +502,7 @@ type WriteFileRequest struct {
 
 func (x *WriteFileRequest) Reset() {
 	*x = WriteFileRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[6]
+	mi := &file_inaba_v1_files_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +514,7 @@ func (x *WriteFileRequest) String() string {
 func (*WriteFileRequest) ProtoMessage() {}
 
 func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[6]
+	mi := &file_inaba_v1_files_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +527,7 @@ func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
 func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{6}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WriteFileRequest) GetThreadId() string {
@@ -387,7 +567,7 @@ type WriteFileResponse struct {
 
 func (x *WriteFileResponse) Reset() {
 	*x = WriteFileResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[7]
+	mi := &file_inaba_v1_files_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -399,7 +579,7 @@ func (x *WriteFileResponse) String() string {
 func (*WriteFileResponse) ProtoMessage() {}
 
 func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[7]
+	mi := &file_inaba_v1_files_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -412,7 +592,7 @@ func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
 func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{7}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *WriteFileResponse) GetVersion() string {
@@ -433,7 +613,7 @@ type SearchFilesRequest struct {
 
 func (x *SearchFilesRequest) Reset() {
 	*x = SearchFilesRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[8]
+	mi := &file_inaba_v1_files_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +625,7 @@ func (x *SearchFilesRequest) String() string {
 func (*SearchFilesRequest) ProtoMessage() {}
 
 func (x *SearchFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[8]
+	mi := &file_inaba_v1_files_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +638,7 @@ func (x *SearchFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchFilesRequest.ProtoReflect.Descriptor instead.
 func (*SearchFilesRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{8}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SearchFilesRequest) GetThreadId() string {
@@ -485,7 +665,7 @@ type SearchFilesResponse struct {
 
 func (x *SearchFilesResponse) Reset() {
 	*x = SearchFilesResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[9]
+	mi := &file_inaba_v1_files_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -497,7 +677,7 @@ func (x *SearchFilesResponse) String() string {
 func (*SearchFilesResponse) ProtoMessage() {}
 
 func (x *SearchFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[9]
+	mi := &file_inaba_v1_files_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -510,7 +690,7 @@ func (x *SearchFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchFilesResponse.ProtoReflect.Descriptor instead.
 func (*SearchFilesResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{9}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchFilesResponse) GetPaths() []string {
@@ -534,7 +714,7 @@ type GrepFilesRequest struct {
 
 func (x *GrepFilesRequest) Reset() {
 	*x = GrepFilesRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[10]
+	mi := &file_inaba_v1_files_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +726,7 @@ func (x *GrepFilesRequest) String() string {
 func (*GrepFilesRequest) ProtoMessage() {}
 
 func (x *GrepFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[10]
+	mi := &file_inaba_v1_files_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +739,7 @@ func (x *GrepFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrepFilesRequest.ProtoReflect.Descriptor instead.
 func (*GrepFilesRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{10}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GrepFilesRequest) GetThreadId() string {
@@ -608,7 +788,7 @@ type GrepFilesResponse struct {
 
 func (x *GrepFilesResponse) Reset() {
 	*x = GrepFilesResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[11]
+	mi := &file_inaba_v1_files_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -620,7 +800,7 @@ func (x *GrepFilesResponse) String() string {
 func (*GrepFilesResponse) ProtoMessage() {}
 
 func (x *GrepFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[11]
+	mi := &file_inaba_v1_files_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -633,7 +813,7 @@ func (x *GrepFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrepFilesResponse.ProtoReflect.Descriptor instead.
 func (*GrepFilesResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{11}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GrepFilesResponse) GetMatches() []*GrepFilesResponse_Match {
@@ -653,7 +833,8 @@ func (x *GrepFilesResponse) GetTruncated() bool {
 type ListFolderRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Relative to the thread's folder; empty for the folder itself.
+	// Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
+	// is on, a full path or ~/ anywhere.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -661,7 +842,7 @@ type ListFolderRequest struct {
 
 func (x *ListFolderRequest) Reset() {
 	*x = ListFolderRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[12]
+	mi := &file_inaba_v1_files_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -673,7 +854,7 @@ func (x *ListFolderRequest) String() string {
 func (*ListFolderRequest) ProtoMessage() {}
 
 func (x *ListFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[12]
+	mi := &file_inaba_v1_files_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -686,7 +867,7 @@ func (x *ListFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFolderRequest.ProtoReflect.Descriptor instead.
 func (*ListFolderRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{12}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListFolderRequest) GetThreadId() string {
@@ -712,7 +893,7 @@ type ListFolderResponse struct {
 
 func (x *ListFolderResponse) Reset() {
 	*x = ListFolderResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[13]
+	mi := &file_inaba_v1_files_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -724,7 +905,7 @@ func (x *ListFolderResponse) String() string {
 func (*ListFolderResponse) ProtoMessage() {}
 
 func (x *ListFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[13]
+	mi := &file_inaba_v1_files_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -737,7 +918,7 @@ func (x *ListFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFolderResponse.ProtoReflect.Descriptor instead.
 func (*ListFolderResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{13}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListFolderResponse) GetEntries() []*ListFolderResponse_Entry {
@@ -750,7 +931,8 @@ func (x *ListFolderResponse) GetEntries() []*ListFolderResponse_Entry {
 type ReadFileRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Relative to the thread's folder.
+	// Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
+	// anywhere, read-only.
 	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -758,7 +940,7 @@ type ReadFileRequest struct {
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_inaba_v1_files_proto_msgTypes[14]
+	mi := &file_inaba_v1_files_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -770,7 +952,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[14]
+	mi := &file_inaba_v1_files_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,7 +965,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{14}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReadFileRequest) GetThreadId() string {
@@ -809,14 +991,17 @@ type ReadFileResponse struct {
 	// The file is larger than what is sent, which is its beginning.
 	Truncated bool `protobuf:"varint,4,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	// Names the content, to save it back with WriteFile only if it is still this.
-	Version       string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	Version string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	// The file is outside the thread's folder, read while FilesSettings.outside is on: it is only
+	// viewed, never changed.
+	Outside       bool `protobuf:"varint,6,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_inaba_v1_files_proto_msgTypes[15]
+	mi := &file_inaba_v1_files_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +1013,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[15]
+	mi := &file_inaba_v1_files_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +1026,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{15}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReadFileResponse) GetData() []byte {
@@ -879,6 +1064,157 @@ func (x *ReadFileResponse) GetVersion() string {
 	return ""
 }
 
+func (x *ReadFileResponse) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
+}
+
+type FindFileLinksResponse_Link struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Where the path is in its text, in UTF-16 units, as GrepFilesResponse.Match's match_start and
+	// match_end: a bare path's words, with a line after it (a.go:12) and a code span's backticks;
+	// or the destination of a link the agent wrote.
+	Start uint32 `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
+	End   uint32 `protobuf:"varint,2,opt,name=end,proto3" json:"end,omitempty"`
+	// Relative to the thread's folder, with "/"; or the full path of one outside it.
+	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// The line given as path:12 or path:12:3; 0 for none.
+	Line   uint32 `protobuf:"varint,4,opt,name=line,proto3" json:"line,omitempty"`
+	Folder bool   `protobuf:"varint,5,opt,name=folder,proto3" json:"folder,omitempty"`
+	// Outside the thread's folder, so path is in full.
+	Outside       bool `protobuf:"varint,6,opt,name=outside,proto3" json:"outside,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFileLinksResponse_Link) Reset() {
+	*x = FindFileLinksResponse_Link{}
+	mi := &file_inaba_v1_files_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFileLinksResponse_Link) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFileLinksResponse_Link) ProtoMessage() {}
+
+func (x *FindFileLinksResponse_Link) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFileLinksResponse_Link.ProtoReflect.Descriptor instead.
+func (*FindFileLinksResponse_Link) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{3, 0}
+}
+
+func (x *FindFileLinksResponse_Link) GetStart() uint32 {
+	if x != nil {
+		return x.Start
+	}
+	return 0
+}
+
+func (x *FindFileLinksResponse_Link) GetEnd() uint32 {
+	if x != nil {
+		return x.End
+	}
+	return 0
+}
+
+func (x *FindFileLinksResponse_Link) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FindFileLinksResponse_Link) GetLine() uint32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *FindFileLinksResponse_Link) GetFolder() bool {
+	if x != nil {
+		return x.Folder
+	}
+	return false
+}
+
+func (x *FindFileLinksResponse_Link) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
+}
+
+type FindFileLinksResponse_Text struct {
+	state protoimpl.MessageState        `protogen:"open.v1"`
+	Links []*FindFileLinksResponse_Link `protobuf:"bytes,1,rep,name=links,proto3" json:"links,omitempty"`
+	// The text with each of links made a Markdown link to inaba-file:<its index in links>, for a
+	// client to render as it is; empty when there are no links.
+	Markdown      string `protobuf:"bytes,2,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindFileLinksResponse_Text) Reset() {
+	*x = FindFileLinksResponse_Text{}
+	mi := &file_inaba_v1_files_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindFileLinksResponse_Text) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindFileLinksResponse_Text) ProtoMessage() {}
+
+func (x *FindFileLinksResponse_Text) ProtoReflect() protoreflect.Message {
+	mi := &file_inaba_v1_files_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindFileLinksResponse_Text.ProtoReflect.Descriptor instead.
+func (*FindFileLinksResponse_Text) Descriptor() ([]byte, []int) {
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{3, 1}
+}
+
+func (x *FindFileLinksResponse_Text) GetLinks() []*FindFileLinksResponse_Link {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+func (x *FindFileLinksResponse_Text) GetMarkdown() string {
+	if x != nil {
+		return x.Markdown
+	}
+	return ""
+}
+
 type GrepFilesResponse_Match struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Relative to the thread's folder.
@@ -898,7 +1234,7 @@ type GrepFilesResponse_Match struct {
 
 func (x *GrepFilesResponse_Match) Reset() {
 	*x = GrepFilesResponse_Match{}
-	mi := &file_inaba_v1_files_proto_msgTypes[16]
+	mi := &file_inaba_v1_files_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1246,7 @@ func (x *GrepFilesResponse_Match) String() string {
 func (*GrepFilesResponse_Match) ProtoMessage() {}
 
 func (x *GrepFilesResponse_Match) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[16]
+	mi := &file_inaba_v1_files_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1259,7 @@ func (x *GrepFilesResponse_Match) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrepFilesResponse_Match.ProtoReflect.Descriptor instead.
 func (*GrepFilesResponse_Match) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{11, 0}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{15, 0}
 }
 
 func (x *GrepFilesResponse_Match) GetPath() string {
@@ -979,7 +1315,7 @@ type ListFolderResponse_Entry struct {
 
 func (x *ListFolderResponse_Entry) Reset() {
 	*x = ListFolderResponse_Entry{}
-	mi := &file_inaba_v1_files_proto_msgTypes[17]
+	mi := &file_inaba_v1_files_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1327,7 @@ func (x *ListFolderResponse_Entry) String() string {
 func (*ListFolderResponse_Entry) ProtoMessage() {}
 
 func (x *ListFolderResponse_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_inaba_v1_files_proto_msgTypes[17]
+	mi := &file_inaba_v1_files_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1340,7 @@ func (x *ListFolderResponse_Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFolderResponse_Entry.ProtoReflect.Descriptor instead.
 func (*ListFolderResponse_Entry) Descriptor() ([]byte, []int) {
-	return file_inaba_v1_files_proto_rawDescGZIP(), []int{13, 0}
+	return file_inaba_v1_files_proto_rawDescGZIP(), []int{17, 0}
 }
 
 func (x *ListFolderResponse_Entry) GetName() string {
@@ -1032,7 +1368,25 @@ var File_inaba_v1_files_proto protoreflect.FileDescriptor
 
 const file_inaba_v1_files_proto_rawDesc = "" +
 	"\n" +
-	"\x14inaba/v1/files.proto\x12\binaba.v1\x1a\x1cgoogle/api/annotations.proto\"D\n" +
+	"\x14inaba/v1/files.proto\x12\binaba.v1\x1a\x1cgoogle/api/annotations.proto\"\x19\n" +
+	"\x17GetFilesSettingsRequest\")\n" +
+	"\rFilesSettings\x12\x18\n" +
+	"\aoutside\x18\x01 \x01(\bR\aoutside\"I\n" +
+	"\x14FindFileLinksRequest\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x14\n" +
+	"\x05texts\x18\x02 \x03(\tR\x05texts\"\xbe\x02\n" +
+	"\x15FindFileLinksResponse\x12:\n" +
+	"\x05texts\x18\x01 \x03(\v2$.inaba.v1.FindFileLinksResponse.TextR\x05texts\x1a\x88\x01\n" +
+	"\x04Link\x12\x14\n" +
+	"\x05start\x18\x01 \x01(\rR\x05start\x12\x10\n" +
+	"\x03end\x18\x02 \x01(\rR\x03end\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x12\n" +
+	"\x04line\x18\x04 \x01(\rR\x04line\x12\x16\n" +
+	"\x06folder\x18\x05 \x01(\bR\x06folder\x12\x18\n" +
+	"\aoutside\x18\x06 \x01(\bR\aoutside\x1a^\n" +
+	"\x04Text\x12:\n" +
+	"\x05links\x18\x01 \x03(\v2$.inaba.v1.FindFileLinksResponse.LinkR\x05links\x12\x1a\n" +
+	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"D\n" +
 	"\x11DeleteFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"\x14\n" +
@@ -1088,13 +1442,14 @@ const file_inaba_v1_files_proto_rawDesc = "" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\"B\n" +
 	"\x0fReadFileRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x8f\x01\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xa9\x01\n" +
 	"\x10ReadFileResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x04R\x04size\x12\x1c\n" +
 	"\ttruncated\x18\x04 \x01(\bR\ttruncated\x12\x18\n" +
-	"\aversion\x18\x05 \x01(\tR\aversion2\x86\a\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\x12\x18\n" +
+	"\aoutside\x18\x06 \x01(\bR\aoutside2\xd9\t\n" +
 	"\vFileService\x12q\n" +
 	"\vSearchFiles\x12\x1c.inaba.v1.SearchFilesRequest\x1a\x1d.inaba.v1.SearchFilesResponse\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/threads/{thread_id}/files\x12j\n" +
 	"\tGrepFiles\x12\x1a.inaba.v1.GrepFilesRequest\x1a\x1b.inaba.v1.GrepFilesResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/threads/{thread_id}/grep\x12m\n" +
@@ -1107,7 +1462,10 @@ const file_inaba_v1_files_proto_rawDesc = "" +
 	"\n" +
 	"DeleteFile\x12\x1b.inaba.v1.DeleteFileRequest\x1a\x1c.inaba.v1.DeleteFileResponse\"$\x82\xd3\xe4\x93\x02\x1e*\x1c/v1/threads/{thread_id}/tree\x12p\n" +
 	"\n" +
-	"RenameFile\x12\x1b.inaba.v1.RenameFileRequest\x1a\x1c.inaba.v1.RenameFileResponse\"'\x82\xd3\xe4\x93\x02!:\x01*2\x1c/v1/threads/{thread_id}/treeB\x8b\x01\n" +
+	"RenameFile\x12\x1b.inaba.v1.RenameFileRequest\x1a\x1c.inaba.v1.RenameFileResponse\"'\x82\xd3\xe4\x93\x02!:\x01*2\x1c/v1/threads/{thread_id}/tree\x12j\n" +
+	"\x10GetFilesSettings\x12!.inaba.v1.GetFilesSettingsRequest\x1a\x17.inaba.v1.FilesSettings\"\x1a\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/files/settings\x12d\n" +
+	"\x11SaveFilesSettings\x12\x17.inaba.v1.FilesSettings\x1a\x17.inaba.v1.FilesSettings\"\x1d\x82\xd3\xe4\x93\x02\x17:\x01*\x1a\x12/v1/files/settings\x12\x7f\n" +
+	"\rFindFileLinks\x12\x1e.inaba.v1.FindFileLinksRequest\x1a\x1f.inaba.v1.FindFileLinksResponse\"-\x82\xd3\xe4\x93\x02':\x01*\"\"/v1/threads/{thread_id}/file-linksB\x8b\x01\n" +
 	"\fcom.inaba.v1B\n" +
 	"FilesProtoP\x01Z.github.com/Alex4386/inaba/gen/inaba/v1;inabav1\xa2\x02\x03IXX\xaa\x02\bInaba.V1\xca\x02\bInaba\\V1\xe2\x02\x14Inaba\\V1\\GPBMetadata\xea\x02\tInaba::V1b\x06proto3"
 
@@ -1123,51 +1481,65 @@ func file_inaba_v1_files_proto_rawDescGZIP() []byte {
 	return file_inaba_v1_files_proto_rawDescData
 }
 
-var file_inaba_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_inaba_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_inaba_v1_files_proto_goTypes = []any{
-	(*DeleteFileRequest)(nil),        // 0: inaba.v1.DeleteFileRequest
-	(*DeleteFileResponse)(nil),       // 1: inaba.v1.DeleteFileResponse
-	(*RenameFileRequest)(nil),        // 2: inaba.v1.RenameFileRequest
-	(*RenameFileResponse)(nil),       // 3: inaba.v1.RenameFileResponse
-	(*CreateFileRequest)(nil),        // 4: inaba.v1.CreateFileRequest
-	(*CreateFileResponse)(nil),       // 5: inaba.v1.CreateFileResponse
-	(*WriteFileRequest)(nil),         // 6: inaba.v1.WriteFileRequest
-	(*WriteFileResponse)(nil),        // 7: inaba.v1.WriteFileResponse
-	(*SearchFilesRequest)(nil),       // 8: inaba.v1.SearchFilesRequest
-	(*SearchFilesResponse)(nil),      // 9: inaba.v1.SearchFilesResponse
-	(*GrepFilesRequest)(nil),         // 10: inaba.v1.GrepFilesRequest
-	(*GrepFilesResponse)(nil),        // 11: inaba.v1.GrepFilesResponse
-	(*ListFolderRequest)(nil),        // 12: inaba.v1.ListFolderRequest
-	(*ListFolderResponse)(nil),       // 13: inaba.v1.ListFolderResponse
-	(*ReadFileRequest)(nil),          // 14: inaba.v1.ReadFileRequest
-	(*ReadFileResponse)(nil),         // 15: inaba.v1.ReadFileResponse
-	(*GrepFilesResponse_Match)(nil),  // 16: inaba.v1.GrepFilesResponse.Match
-	(*ListFolderResponse_Entry)(nil), // 17: inaba.v1.ListFolderResponse.Entry
+	(*GetFilesSettingsRequest)(nil),    // 0: inaba.v1.GetFilesSettingsRequest
+	(*FilesSettings)(nil),              // 1: inaba.v1.FilesSettings
+	(*FindFileLinksRequest)(nil),       // 2: inaba.v1.FindFileLinksRequest
+	(*FindFileLinksResponse)(nil),      // 3: inaba.v1.FindFileLinksResponse
+	(*DeleteFileRequest)(nil),          // 4: inaba.v1.DeleteFileRequest
+	(*DeleteFileResponse)(nil),         // 5: inaba.v1.DeleteFileResponse
+	(*RenameFileRequest)(nil),          // 6: inaba.v1.RenameFileRequest
+	(*RenameFileResponse)(nil),         // 7: inaba.v1.RenameFileResponse
+	(*CreateFileRequest)(nil),          // 8: inaba.v1.CreateFileRequest
+	(*CreateFileResponse)(nil),         // 9: inaba.v1.CreateFileResponse
+	(*WriteFileRequest)(nil),           // 10: inaba.v1.WriteFileRequest
+	(*WriteFileResponse)(nil),          // 11: inaba.v1.WriteFileResponse
+	(*SearchFilesRequest)(nil),         // 12: inaba.v1.SearchFilesRequest
+	(*SearchFilesResponse)(nil),        // 13: inaba.v1.SearchFilesResponse
+	(*GrepFilesRequest)(nil),           // 14: inaba.v1.GrepFilesRequest
+	(*GrepFilesResponse)(nil),          // 15: inaba.v1.GrepFilesResponse
+	(*ListFolderRequest)(nil),          // 16: inaba.v1.ListFolderRequest
+	(*ListFolderResponse)(nil),         // 17: inaba.v1.ListFolderResponse
+	(*ReadFileRequest)(nil),            // 18: inaba.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),           // 19: inaba.v1.ReadFileResponse
+	(*FindFileLinksResponse_Link)(nil), // 20: inaba.v1.FindFileLinksResponse.Link
+	(*FindFileLinksResponse_Text)(nil), // 21: inaba.v1.FindFileLinksResponse.Text
+	(*GrepFilesResponse_Match)(nil),    // 22: inaba.v1.GrepFilesResponse.Match
+	(*ListFolderResponse_Entry)(nil),   // 23: inaba.v1.ListFolderResponse.Entry
 }
 var file_inaba_v1_files_proto_depIdxs = []int32{
-	16, // 0: inaba.v1.GrepFilesResponse.matches:type_name -> inaba.v1.GrepFilesResponse.Match
-	17, // 1: inaba.v1.ListFolderResponse.entries:type_name -> inaba.v1.ListFolderResponse.Entry
-	8,  // 2: inaba.v1.FileService.SearchFiles:input_type -> inaba.v1.SearchFilesRequest
-	10, // 3: inaba.v1.FileService.GrepFiles:input_type -> inaba.v1.GrepFilesRequest
-	12, // 4: inaba.v1.FileService.ListFolder:input_type -> inaba.v1.ListFolderRequest
-	14, // 5: inaba.v1.FileService.ReadFile:input_type -> inaba.v1.ReadFileRequest
-	6,  // 6: inaba.v1.FileService.WriteFile:input_type -> inaba.v1.WriteFileRequest
-	4,  // 7: inaba.v1.FileService.CreateFile:input_type -> inaba.v1.CreateFileRequest
-	0,  // 8: inaba.v1.FileService.DeleteFile:input_type -> inaba.v1.DeleteFileRequest
-	2,  // 9: inaba.v1.FileService.RenameFile:input_type -> inaba.v1.RenameFileRequest
-	9,  // 10: inaba.v1.FileService.SearchFiles:output_type -> inaba.v1.SearchFilesResponse
-	11, // 11: inaba.v1.FileService.GrepFiles:output_type -> inaba.v1.GrepFilesResponse
-	13, // 12: inaba.v1.FileService.ListFolder:output_type -> inaba.v1.ListFolderResponse
-	15, // 13: inaba.v1.FileService.ReadFile:output_type -> inaba.v1.ReadFileResponse
-	7,  // 14: inaba.v1.FileService.WriteFile:output_type -> inaba.v1.WriteFileResponse
-	5,  // 15: inaba.v1.FileService.CreateFile:output_type -> inaba.v1.CreateFileResponse
-	1,  // 16: inaba.v1.FileService.DeleteFile:output_type -> inaba.v1.DeleteFileResponse
-	3,  // 17: inaba.v1.FileService.RenameFile:output_type -> inaba.v1.RenameFileResponse
-	10, // [10:18] is the sub-list for method output_type
-	2,  // [2:10] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	21, // 0: inaba.v1.FindFileLinksResponse.texts:type_name -> inaba.v1.FindFileLinksResponse.Text
+	22, // 1: inaba.v1.GrepFilesResponse.matches:type_name -> inaba.v1.GrepFilesResponse.Match
+	23, // 2: inaba.v1.ListFolderResponse.entries:type_name -> inaba.v1.ListFolderResponse.Entry
+	20, // 3: inaba.v1.FindFileLinksResponse.Text.links:type_name -> inaba.v1.FindFileLinksResponse.Link
+	12, // 4: inaba.v1.FileService.SearchFiles:input_type -> inaba.v1.SearchFilesRequest
+	14, // 5: inaba.v1.FileService.GrepFiles:input_type -> inaba.v1.GrepFilesRequest
+	16, // 6: inaba.v1.FileService.ListFolder:input_type -> inaba.v1.ListFolderRequest
+	18, // 7: inaba.v1.FileService.ReadFile:input_type -> inaba.v1.ReadFileRequest
+	10, // 8: inaba.v1.FileService.WriteFile:input_type -> inaba.v1.WriteFileRequest
+	8,  // 9: inaba.v1.FileService.CreateFile:input_type -> inaba.v1.CreateFileRequest
+	4,  // 10: inaba.v1.FileService.DeleteFile:input_type -> inaba.v1.DeleteFileRequest
+	6,  // 11: inaba.v1.FileService.RenameFile:input_type -> inaba.v1.RenameFileRequest
+	0,  // 12: inaba.v1.FileService.GetFilesSettings:input_type -> inaba.v1.GetFilesSettingsRequest
+	1,  // 13: inaba.v1.FileService.SaveFilesSettings:input_type -> inaba.v1.FilesSettings
+	2,  // 14: inaba.v1.FileService.FindFileLinks:input_type -> inaba.v1.FindFileLinksRequest
+	13, // 15: inaba.v1.FileService.SearchFiles:output_type -> inaba.v1.SearchFilesResponse
+	15, // 16: inaba.v1.FileService.GrepFiles:output_type -> inaba.v1.GrepFilesResponse
+	17, // 17: inaba.v1.FileService.ListFolder:output_type -> inaba.v1.ListFolderResponse
+	19, // 18: inaba.v1.FileService.ReadFile:output_type -> inaba.v1.ReadFileResponse
+	11, // 19: inaba.v1.FileService.WriteFile:output_type -> inaba.v1.WriteFileResponse
+	9,  // 20: inaba.v1.FileService.CreateFile:output_type -> inaba.v1.CreateFileResponse
+	5,  // 21: inaba.v1.FileService.DeleteFile:output_type -> inaba.v1.DeleteFileResponse
+	7,  // 22: inaba.v1.FileService.RenameFile:output_type -> inaba.v1.RenameFileResponse
+	1,  // 23: inaba.v1.FileService.GetFilesSettings:output_type -> inaba.v1.FilesSettings
+	1,  // 24: inaba.v1.FileService.SaveFilesSettings:output_type -> inaba.v1.FilesSettings
+	3,  // 25: inaba.v1.FileService.FindFileLinks:output_type -> inaba.v1.FindFileLinksResponse
+	15, // [15:26] is the sub-list for method output_type
+	4,  // [4:15] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_inaba_v1_files_proto_init() }
@@ -1181,7 +1553,7 @@ func file_inaba_v1_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_inaba_v1_files_proto_rawDesc), len(file_inaba_v1_files_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

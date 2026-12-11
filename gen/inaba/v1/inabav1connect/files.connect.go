@@ -42,6 +42,14 @@ const (
 	FileServiceDeleteFileProcedure = "/inaba.v1.FileService/DeleteFile"
 	// FileServiceRenameFileProcedure is the procedure name of the FileService's RenameFile RPC.
 	FileServiceRenameFileProcedure = "/inaba.v1.FileService/RenameFile"
+	// FileServiceGetFilesSettingsProcedure is the procedure name of the FileService's GetFilesSettings
+	// RPC.
+	FileServiceGetFilesSettingsProcedure = "/inaba.v1.FileService/GetFilesSettings"
+	// FileServiceSaveFilesSettingsProcedure is the procedure name of the FileService's
+	// SaveFilesSettings RPC.
+	FileServiceSaveFilesSettingsProcedure = "/inaba.v1.FileService/SaveFilesSettings"
+	// FileServiceFindFileLinksProcedure is the procedure name of the FileService's FindFileLinks RPC.
+	FileServiceFindFileLinksProcedure = "/inaba.v1.FileService/FindFileLinks"
 )
 
 var (
@@ -101,6 +109,27 @@ var (
 			Procedure:  FileServiceRenameFileProcedure,
 		}
 	})
+	fileServiceGetFilesSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("GetFilesSettings"),
+			Procedure:  FileServiceGetFilesSettingsProcedure,
+		}
+	})
+	fileServiceSaveFilesSettingsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("SaveFilesSettings"),
+			Procedure:  FileServiceSaveFilesSettingsProcedure,
+		}
+	})
+	fileServiceFindFileLinksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_files_proto.Services().ByName("FileService").Methods().ByName("FindFileLinks"),
+			Procedure:  FileServiceFindFileLinksProcedure,
+		}
+	})
 )
 
 // FileServiceClient is a client for the inaba.v1.FileService service.
@@ -111,9 +140,11 @@ type FileServiceClient interface {
 	// Lines in the thread's folder's files holding the query, grouped by file in path
 	// order. In a git repository ignored files are left out. A bad regex is INVALID_ARGUMENT.
 	GrepFiles(context.Context, *v1.GrepFilesRequest) (*v1.GrepFilesResponse, error)
-	// Lists one folder of the thread's folder, folders first. Only .git is left out.
+	// Lists one folder of the thread's folder, folders first. Only .git is left out. While
+	// FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
 	ListFolder(context.Context, *v1.ListFolderRequest) (*v1.ListFolderResponse, error)
-	// Reads a file in the thread's folder, up to 1 MiB of it.
+	// Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+	// one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)
 	// Saves a file in the thread's folder, up to 1 MiB. Given the version it was read
 	// at, it refuses with ABORTED when the file changed since, as when the agent edited
@@ -131,6 +162,17 @@ type FileServiceClient interface {
 	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
 	// is moved itself. Never the thread's folder itself, nor to or from under .git.
 	RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error)
+	// The files module's settings. Needs the host-settings permission.
+	GetFilesSettings(context.Context, *v1.GetFilesSettingsRequest) (*v1.FilesSettings, error)
+	// Replaces the files module's settings. Needs the host-settings permission.
+	SaveFilesSettings(context.Context, *v1.FilesSettings) (*v1.FilesSettings, error)
+	// The paths in the texts of an agent's message that name a file or folder there, for the client
+	// to show as links: bare ones, in the Markdown's text and code spans (never in code blocks, web
+	// addresses, pictures or HTML), and those of the links the agent wrote itself (file:, #L<n>, ~,
+	// C:\, relative or in full). Folders count only inside the thread's folder, files outside it
+	// only while FilesSettings.outside is on. At most 50 distinct paths are looked up in one request;
+	// none in a text over 32 KiB, or past 256 KiB of texts in all.
+	FindFileLinks(context.Context, *v1.FindFileLinksRequest) (*v1.FindFileLinksResponse, error)
 }
 
 // NewFileServiceClient constructs a client for the inaba.v1.FileService service. Multiple service
@@ -147,9 +189,11 @@ type FileServiceHandler interface {
 	// Lines in the thread's folder's files holding the query, grouped by file in path
 	// order. In a git repository ignored files are left out. A bad regex is INVALID_ARGUMENT.
 	GrepFiles(context.Context, *v1.GrepFilesRequest) (*v1.GrepFilesResponse, error)
-	// Lists one folder of the thread's folder, folders first. Only .git is left out.
+	// Lists one folder of the thread's folder, folders first. Only .git is left out. While
+	// FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
 	ListFolder(context.Context, *v1.ListFolderRequest) (*v1.ListFolderResponse, error)
-	// Reads a file in the thread's folder, up to 1 MiB of it.
+	// Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+	// one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)
 	// Saves a file in the thread's folder, up to 1 MiB. Given the version it was read
 	// at, it refuses with ABORTED when the file changed since, as when the agent edited
@@ -167,6 +211,17 @@ type FileServiceHandler interface {
 	// replaces anything: ALREADY_EXISTS when something is at the new path. A symbolic link
 	// is moved itself. Never the thread's folder itself, nor to or from under .git.
 	RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error)
+	// The files module's settings. Needs the host-settings permission.
+	GetFilesSettings(context.Context, *v1.GetFilesSettingsRequest) (*v1.FilesSettings, error)
+	// Replaces the files module's settings. Needs the host-settings permission.
+	SaveFilesSettings(context.Context, *v1.FilesSettings) (*v1.FilesSettings, error)
+	// The paths in the texts of an agent's message that name a file or folder there, for the client
+	// to show as links: bare ones, in the Markdown's text and code spans (never in code blocks, web
+	// addresses, pictures or HTML), and those of the links the agent wrote itself (file:, #L<n>, ~,
+	// C:\, relative or in full). Folders count only inside the thread's folder, files outside it
+	// only while FilesSettings.outside is on. At most 50 distinct paths are looked up in one request;
+	// none in a text over 32 KiB, or past 256 KiB of texts in all.
+	FindFileLinks(context.Context, *v1.FindFileLinksRequest) (*v1.FindFileLinksResponse, error)
 }
 
 // RegisterFileServiceHandler registers svc as the inaba.v1.FileService implementation on server.
@@ -181,6 +236,9 @@ func RegisterFileServiceHandler(server *connect.Server, svc FileServiceHandler) 
 		connect.Method{Spec: fileServiceCreateFileSpec(), Handler: adapter.createFile},
 		connect.Method{Spec: fileServiceDeleteFileSpec(), Handler: adapter.deleteFile},
 		connect.Method{Spec: fileServiceRenameFileSpec(), Handler: adapter.renameFile},
+		connect.Method{Spec: fileServiceGetFilesSettingsSpec(), Handler: adapter.getFilesSettings},
+		connect.Method{Spec: fileServiceSaveFilesSettingsSpec(), Handler: adapter.saveFilesSettings},
+		connect.Method{Spec: fileServiceFindFileLinksSpec(), Handler: adapter.findFileLinks},
 	)
 }
 
@@ -217,6 +275,18 @@ func (UnimplementedFileServiceHandler) DeleteFile(context.Context, *v1.DeleteFil
 
 func (UnimplementedFileServiceHandler) RenameFile(context.Context, *v1.RenameFileRequest) (*v1.RenameFileResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.RenameFile is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) GetFilesSettings(context.Context, *v1.GetFilesSettingsRequest) (*v1.FilesSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.GetFilesSettings is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) SaveFilesSettings(context.Context, *v1.FilesSettings) (*v1.FilesSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.SaveFilesSettings is not implemented")
+}
+
+func (UnimplementedFileServiceHandler) FindFileLinks(context.Context, *v1.FindFileLinksRequest) (*v1.FindFileLinksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.FileService.FindFileLinks is not implemented")
 }
 
 type fileServiceClient struct {
@@ -282,6 +352,30 @@ func (c *fileServiceClient) DeleteFile(ctx context.Context, req *v1.DeleteFileRe
 func (c *fileServiceClient) RenameFile(ctx context.Context, req *v1.RenameFileRequest) (*v1.RenameFileResponse, error) {
 	var res v1.RenameFileResponse
 	if err := c.client.CallUnary(ctx, fileServiceRenameFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) GetFilesSettings(ctx context.Context, req *v1.GetFilesSettingsRequest) (*v1.FilesSettings, error) {
+	var res v1.FilesSettings
+	if err := c.client.CallUnary(ctx, fileServiceGetFilesSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) SaveFilesSettings(ctx context.Context, req *v1.FilesSettings) (*v1.FilesSettings, error) {
+	var res v1.FilesSettings
+	if err := c.client.CallUnary(ctx, fileServiceSaveFilesSettingsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *fileServiceClient) FindFileLinks(ctx context.Context, req *v1.FindFileLinksRequest) (*v1.FindFileLinksResponse, error) {
+	var res v1.FindFileLinksResponse
+	if err := c.client.CallUnary(ctx, fileServiceFindFileLinksSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -379,6 +473,42 @@ func (h fileServiceHandler) renameFile(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.RenameFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) getFilesSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetFilesSettingsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetFilesSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) saveFilesSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FilesSettings
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveFilesSettings(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h fileServiceHandler) findFileLinks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindFileLinksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindFileLinks(ctx, &req)
 	if err != nil {
 		return err
 	}

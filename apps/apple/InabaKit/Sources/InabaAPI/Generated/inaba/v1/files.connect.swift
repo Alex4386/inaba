@@ -12,7 +12,8 @@ import SwiftProtobuf
 
 /// What is in a thread's folder: finding files to point an agent at with @path, showing
 /// folders and files, and saving, making, renaming and deleting them. Paths are relative
-/// to the thread's folder, and never lead out of it, through .. or a symbolic link.
+/// to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
+/// reading and listing while FilesSettings.outside is on.
 public protocol Inaba_V1_FileServiceClientInterface: Sendable {
 
     /// Files in the thread's folder whose path matches the query, for pointing the
@@ -25,11 +26,13 @@ public protocol Inaba_V1_FileServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `grepFiles`(request: Inaba_V1_GrepFilesRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_GrepFilesResponse>
 
-    /// Lists one folder of the thread's folder, folders first. Only .git is left out.
+    /// Lists one folder of the thread's folder, folders first. Only .git is left out. While
+    /// FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
     @available(iOS 13, *)
     func `listFolder`(request: Inaba_V1_ListFolderRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListFolderResponse>
 
-    /// Reads a file in the thread's folder, up to 1 MiB of it.
+    /// Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+    /// one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
     @available(iOS 13, *)
     func `readFile`(request: Inaba_V1_ReadFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ReadFileResponse>
 
@@ -56,6 +59,23 @@ public protocol Inaba_V1_FileServiceClientInterface: Sendable {
     /// is moved itself. Never the thread's folder itself, nor to or from under .git.
     @available(iOS 13, *)
     func `renameFile`(request: Inaba_V1_RenameFileRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_RenameFileResponse>
+
+    /// The files module's settings. Needs the host-settings permission.
+    @available(iOS 13, *)
+    func `getFilesSettings`(request: Inaba_V1_GetFilesSettingsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_FilesSettings>
+
+    /// Replaces the files module's settings. Needs the host-settings permission.
+    @available(iOS 13, *)
+    func `saveFilesSettings`(request: Inaba_V1_FilesSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_FilesSettings>
+
+    /// The paths in the texts of an agent's message that name a file or folder there, for the client
+    /// to show as links: bare ones, in the Markdown's text and code spans (never in code blocks, web
+    /// addresses, pictures or HTML), and those of the links the agent wrote itself (file:, #L<n>, ~,
+    /// C:\, relative or in full). Folders count only inside the thread's folder, files outside it
+    /// only while FilesSettings.outside is on. At most 50 distinct paths are looked up in one request;
+    /// none in a text over 32 KiB, or past 256 KiB of texts in all.
+    @available(iOS 13, *)
+    func `findFileLinks`(request: Inaba_V1_FindFileLinksRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_FindFileLinksResponse>
 }
 
 /// Concrete implementation of `Inaba_V1_FileServiceClientInterface`.
@@ -106,6 +126,21 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
         return await self.client.unary(path: "/inaba.v1.FileService/RenameFile", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `getFilesSettings`(request: Inaba_V1_GetFilesSettingsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_FilesSettings> {
+        return await self.client.unary(path: "/inaba.v1.FileService/GetFilesSettings", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `saveFilesSettings`(request: Inaba_V1_FilesSettings, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_FilesSettings> {
+        return await self.client.unary(path: "/inaba.v1.FileService/SaveFilesSettings", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `findFileLinks`(request: Inaba_V1_FindFileLinksRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_FindFileLinksResponse> {
+        return await self.client.unary(path: "/inaba.v1.FileService/FindFileLinks", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let searchFiles = Connect.MethodSpec(name: "SearchFiles", service: "inaba.v1.FileService", type: .unary)
@@ -116,6 +151,9 @@ public final class Inaba_V1_FileServiceClient: Inaba_V1_FileServiceClientInterfa
             public static let createFile = Connect.MethodSpec(name: "CreateFile", service: "inaba.v1.FileService", type: .unary)
             public static let deleteFile = Connect.MethodSpec(name: "DeleteFile", service: "inaba.v1.FileService", type: .unary)
             public static let renameFile = Connect.MethodSpec(name: "RenameFile", service: "inaba.v1.FileService", type: .unary)
+            public static let getFilesSettings = Connect.MethodSpec(name: "GetFilesSettings", service: "inaba.v1.FileService", type: .unary)
+            public static let saveFilesSettings = Connect.MethodSpec(name: "SaveFilesSettings", service: "inaba.v1.FileService", type: .unary)
+            public static let findFileLinks = Connect.MethodSpec(name: "FindFileLinks", service: "inaba.v1.FileService", type: .unary)
         }
     }
 }

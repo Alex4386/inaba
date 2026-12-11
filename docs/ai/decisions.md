@@ -27,6 +27,18 @@ service that runs strangers' code. Everything below follows from that.
   user reads, as an agent's answer shows its screenshots and scratch files from the temporary folder.
   Nothing else outside the folder is sent, nothing is saved or changed there, and a share on another
   machine is never looked at.
+- The files module's "Allow viewing files outside the thread's folder" (off by default; an administrator
+  with host settings turns it on) lets anyone who may use a thread view, read-only, any file or folder the
+  host's user can read: by full path, `~/`, `..`, or a symbolic link in the folder that leads out. That is
+  everything the host's user reads, `~/.ssh` included. Writing, making, moving and deleting stay inside the
+  folder whatever the setting, and a share is still never looked at. It is kept as the row `files.outside`
+  of `module_settings`, not in a table of its own, so turning it on needs no new table.
+- The host finds the paths in an agent's answer that the clients show as links (FindFileLinks), bare ones
+  and those of links the agent wrote, and only for files that exist; outside the thread's folder only
+  while that setting is on, and folders only inside it. It sends the answer back with them linked, and
+  says whether a file read is outside the folder. The clients do not look for paths, rewrite the
+  Markdown, or judge inside and outside themselves. One parse runs at a time on a host, of texts up to
+  32 KiB, since some Markdown takes time that grows as its length squared.
 - The Android app trusts the certificate authorities the person installed on the phone, beside the system's, and
   carries Let's Encrypt's roots for Android 7.0, which lacks them. Self-hosted servers often use a CA of their own; a
   person who installed one meant to trust it. Nothing is pinned.

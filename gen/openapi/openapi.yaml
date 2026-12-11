@@ -1129,6 +1129,63 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/files/settings:
+        get:
+            tags:
+                - FileService
+            description: The files module's settings. Needs the host-settings permission.
+            operationId: FileService_GetFilesSettings
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FilesSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+        put:
+            tags:
+                - FileService
+            description: Replaces the files module's settings. Needs the host-settings permission.
+            operationId: FileService_SaveFilesSettings
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FilesSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FilesSettings'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
     /v1/geoip:
         get:
             tags:
@@ -4860,7 +4917,9 @@ paths:
         get:
             tags:
                 - FileService
-            description: Reads a file in the thread's folder, up to 1 MiB of it.
+            description: |-
+                Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+                 one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
             operationId: FileService_ReadFile
             parameters:
                 - name: host_id
@@ -4876,7 +4935,9 @@ paths:
                     type: string
                 - name: path
                   in: query
-                  description: Relative to the thread's folder.
+                  description: |-
+                    Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
+                     anywhere, read-only.
                   schema:
                     type: string
             responses:
@@ -4925,6 +4986,49 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/WriteFileResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/file-links:
+        post:
+            tags:
+                - FileService
+            description: |-
+                The paths in the texts of an agent's message that name a file or folder there, for the client
+                 to show as links: bare ones, in the Markdown's text and code spans (never in code blocks, web
+                 addresses, pictures or HTML), and those of the links the agent wrote itself (file:, #L<n>, ~,
+                 C:\, relative or in full). Folders count only inside the thread's folder, files outside it
+                 only while FilesSettings.outside is on. At most 50 distinct paths are looked up in one request;
+                 none in a text over 32 KiB, or past 256 KiB of texts in all.
+            operationId: FileService_FindFileLinks
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FindFileLinksRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FindFileLinksResponse'
                 default:
                     description: Default error response
                     content:
@@ -6259,7 +6363,9 @@ paths:
         get:
             tags:
                 - FileService
-            description: Lists one folder of the thread's folder, folders first. Only .git is left out.
+            description: |-
+                Lists one folder of the thread's folder, folders first. Only .git is left out. While
+                 FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
             operationId: FileService_ListFolder
             parameters:
                 - name: host_id
@@ -6275,7 +6381,9 @@ paths:
                     type: string
                 - name: path
                   in: query
-                  description: Relative to the thread's folder; empty for the folder itself.
+                  description: |-
+                    Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
+                     is on, a full path or ~/ anywhere.
                   schema:
                     type: string
             responses:
@@ -8365,6 +8473,69 @@ components:
                 name:
                     type: string
                     description: The token's name, such as "yoke on Alex's iPhone".
+        FilesSettings:
+            type: object
+            properties:
+                outside:
+                    type: boolean
+                    description: |-
+                        Anyone who may use a thread may view, never change, any file or folder the host's user
+                         reads, outside the thread's folder too. Off until turned on.
+        FindFileLinksRequest:
+            type: object
+            properties:
+                thread_id:
+                    type: string
+                texts:
+                    type: array
+                    items:
+                        type: string
+                    description: The texts of one message, each Markdown.
+        FindFileLinksResponse:
+            type: object
+            properties:
+                texts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FindFileLinksResponse_Text'
+                    description: One for each of the request's texts, in its order.
+        FindFileLinksResponse_Link:
+            type: object
+            properties:
+                start:
+                    type: integer
+                    description: |-
+                        Where the path is in its text, in UTF-16 units, as GrepFilesResponse.Match's match_start and
+                         match_end: a bare path's words, with a line after it (a.go:12) and a code span's backticks;
+                         or the destination of a link the agent wrote.
+                    format: uint32
+                end:
+                    type: integer
+                    format: uint32
+                path:
+                    type: string
+                    description: Relative to the thread's folder, with "/"; or the full path of one outside it.
+                line:
+                    type: integer
+                    description: The line given as path:12 or path:12:3; 0 for none.
+                    format: uint32
+                folder:
+                    type: boolean
+                outside:
+                    type: boolean
+                    description: Outside the thread's folder, so path is in full.
+        FindFileLinksResponse_Text:
+            type: object
+            properties:
+                links:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FindFileLinksResponse_Link'
+                markdown:
+                    type: string
+                    description: |-
+                        The text with each of links made a Markdown link to inaba-file:<its index in links>, for a
+                         client to render as it is; empty when there are no links.
         FinishPasskeyLoginRequest:
             type: object
             properties:
@@ -10236,6 +10407,11 @@ components:
                 version:
                     type: string
                     description: Names the content, to save it back with WriteFile only if it is still this.
+                outside:
+                    type: boolean
+                    description: |-
+                        The file is outside the thread's folder, read while FilesSettings.outside is on: it is only
+                         viewed, never changed.
         RefreshHostTokenRequest:
             type: object
             properties:
@@ -11894,7 +12070,8 @@ tags:
       description: |-
         What is in a thread's folder: finding files to point an agent at with @path, showing
          folders and files, and saving, making, renaming and deleting them. Paths are relative
-         to the thread's folder, and never lead out of it, through .. or a symbolic link.
+         to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
+         reading and listing while FilesSettings.outside is on.
     - name: GitService
       description: |-
         A git repository: what changed in its working tree, and committing it.

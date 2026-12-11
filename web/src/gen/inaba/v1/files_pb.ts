@@ -14,7 +14,160 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file inaba/v1/files.proto.
  */
 export const file_inaba_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChRpbmFiYS92MS9maWxlcy5wcm90bxIIaW5hYmEudjEiNAoRRGVsZXRlRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkiFAoSRGVsZXRlRmlsZVJlc3BvbnNlIkYKEVJlbmFtZUZpbGVSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhAKCG5ld19wYXRoGAMgASgJIhQKElJlbmFtZUZpbGVSZXNwb25zZSJEChFDcmVhdGVGaWxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIOCgZmb2xkZXIYAyABKAgiFAoSQ3JlYXRlRmlsZVJlc3BvbnNlIlcKEFdyaXRlRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDAoEZGF0YRgDIAEoDBIUCgxiYXNlX3ZlcnNpb24YBCABKAkiJAoRV3JpdGVGaWxlUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoCSI2ChJTZWFyY2hGaWxlc1JlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEg0KBXF1ZXJ5GAIgASgJIiQKE1NlYXJjaEZpbGVzUmVzcG9uc2USDQoFcGF0aHMYASADKAkibwoQR3JlcEZpbGVzUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDQoFcXVlcnkYAiABKAkSFgoOY2FzZV9zZW5zaXRpdmUYAyABKAgSEgoKd2hvbGVfd29yZBgEIAEoCBINCgVyZWdleBgFIAEoCCLFAQoRR3JlcEZpbGVzUmVzcG9uc2USMgoHbWF0Y2hlcxgBIAMoCzIhLmluYWJhLnYxLkdyZXBGaWxlc1Jlc3BvbnNlLk1hdGNoEhEKCXRydW5jYXRlZBgCIAEoCBppCgVNYXRjaBIMCgRwYXRoGAEgASgJEgwKBGxpbmUYAiABKA0SDgoGY29sdW1uGAMgASgNEgwKBHRleHQYBCABKAkSEwoLbWF0Y2hfc3RhcnQYBSABKA0SEQoJbWF0Y2hfZW5kGAYgASgNIjQKEUxpc3RGb2xkZXJSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIn4KEkxpc3RGb2xkZXJSZXNwb25zZRIzCgdlbnRyaWVzGAEgAygLMiIuaW5hYmEudjEuTGlzdEZvbGRlclJlc3BvbnNlLkVudHJ5GjMKBUVudHJ5EgwKBG5hbWUYASABKAkSDgoGZm9sZGVyGAIgASgIEgwKBHNpemUYAyABKAQiMgoPUmVhZEZpbGVSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJImUKEFJlYWRGaWxlUmVzcG9uc2USDAoEZGF0YRgBIAEoDBIRCgltaW1lX3R5cGUYAiABKAkSDAoEc2l6ZRgDIAEoBBIRCgl0cnVuY2F0ZWQYBCABKAgSDwoHdmVyc2lvbhgFIAEoCTKGBwoLRmlsZVNlcnZpY2UScQoLU2VhcmNoRmlsZXMSHC5pbmFiYS52MS5TZWFyY2hGaWxlc1JlcXVlc3QaHS5pbmFiYS52MS5TZWFyY2hGaWxlc1Jlc3BvbnNlIiWC0+STAh8SHS92MS90aHJlYWRzL3t0aHJlYWRfaWR9L2ZpbGVzEmoKCUdyZXBGaWxlcxIaLmluYWJhLnYxLkdyZXBGaWxlc1JlcXVlc3QaGy5pbmFiYS52MS5HcmVwRmlsZXNSZXNwb25zZSIkgtPkkwIeEhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9ncmVwEm0KCkxpc3RGb2xkZXISGy5pbmFiYS52MS5MaXN0Rm9sZGVyUmVxdWVzdBocLmluYWJhLnYxLkxpc3RGb2xkZXJSZXNwb25zZSIkgtPkkwIeEhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS90cmVlEmcKCFJlYWRGaWxlEhkuaW5hYmEudjEuUmVhZEZpbGVSZXF1ZXN0GhouaW5hYmEudjEuUmVhZEZpbGVSZXNwb25zZSIkgtPkkwIeEhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9maWxlEm0KCVdyaXRlRmlsZRIaLmluYWJhLnYxLldyaXRlRmlsZVJlcXVlc3QaGy5pbmFiYS52MS5Xcml0ZUZpbGVSZXNwb25zZSIngtPkkwIhOgEqGhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9maWxlEnAKCkNyZWF0ZUZpbGUSGy5pbmFiYS52MS5DcmVhdGVGaWxlUmVxdWVzdBocLmluYWJhLnYxLkNyZWF0ZUZpbGVSZXNwb25zZSIngtPkkwIhOgEqIhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS90cmVlEm0KCkRlbGV0ZUZpbGUSGy5pbmFiYS52MS5EZWxldGVGaWxlUmVxdWVzdBocLmluYWJhLnYxLkRlbGV0ZUZpbGVSZXNwb25zZSIkgtPkkwIeKhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS90cmVlEnAKClJlbmFtZUZpbGUSGy5pbmFiYS52MS5SZW5hbWVGaWxlUmVxdWVzdBocLmluYWJhLnYxLlJlbmFtZUZpbGVSZXNwb25zZSIngtPkkwIhOgEqMhwvdjEvdGhyZWFkcy97dGhyZWFkX2lkfS90cmVlQosBCgxjb20uaW5hYmEudjFCCkZpbGVzUHJvdG9QAVouZ2l0aHViLmNvbS9BbGV4NDM4Ni9pbmFiYS9nZW4vaW5hYmEvdjE7aW5hYmF2MaICA0lYWKoCCEluYWJhLlYxygIISW5hYmFcVjHiAhRJbmFiYVxWMVxHUEJNZXRhZGF0YeoCCUluYWJhOjpWMWIGcHJvdG8z", [file_google_api_annotations]);
+  fileDesc("ChRpbmFiYS92MS9maWxlcy5wcm90bxIIaW5hYmEudjEiGQoXR2V0RmlsZXNTZXR0aW5nc1JlcXVlc3QiIAoNRmlsZXNTZXR0aW5ncxIPCgdvdXRzaWRlGAEgASgIIjgKFEZpbmRGaWxlTGlua3NSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRINCgV0ZXh0cxgCIAMoCSL8AQoVRmluZEZpbGVMaW5rc1Jlc3BvbnNlEjMKBXRleHRzGAEgAygLMiQuaW5hYmEudjEuRmluZEZpbGVMaW5rc1Jlc3BvbnNlLlRleHQaXwoETGluaxINCgVzdGFydBgBIAEoDRILCgNlbmQYAiABKA0SDAoEcGF0aBgDIAEoCRIMCgRsaW5lGAQgASgNEg4KBmZvbGRlchgFIAEoCBIPCgdvdXRzaWRlGAYgASgIGk0KBFRleHQSMwoFbGlua3MYASADKAsyJC5pbmFiYS52MS5GaW5kRmlsZUxpbmtzUmVzcG9uc2UuTGluaxIQCghtYXJrZG93bhgCIAEoCSI0ChFEZWxldGVGaWxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCSIUChJEZWxldGVGaWxlUmVzcG9uc2UiRgoRUmVuYW1lRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIbmV3X3BhdGgYAyABKAkiFAoSUmVuYW1lRmlsZVJlc3BvbnNlIkQKEUNyZWF0ZUZpbGVSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEg4KBmZvbGRlchgDIAEoCCIUChJDcmVhdGVGaWxlUmVzcG9uc2UiVwoQV3JpdGVGaWxlUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRkYXRhGAMgASgMEhQKDGJhc2VfdmVyc2lvbhgEIAEoCSIkChFXcml0ZUZpbGVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJIjYKElNlYXJjaEZpbGVzUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAkSDQoFcXVlcnkYAiABKAkiJAoTU2VhcmNoRmlsZXNSZXNwb25zZRINCgVwYXRocxgBIAMoCSJvChBHcmVwRmlsZXNSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCRIWCg5jYXNlX3NlbnNpdGl2ZRgDIAEoCBISCgp3aG9sZV93b3JkGAQgASgIEg0KBXJlZ2V4GAUgASgIIsUBChFHcmVwRmlsZXNSZXNwb25zZRIyCgdtYXRjaGVzGAEgAygLMiEuaW5hYmEudjEuR3JlcEZpbGVzUmVzcG9uc2UuTWF0Y2gSEQoJdHJ1bmNhdGVkGAIgASgIGmkKBU1hdGNoEgwKBHBhdGgYASABKAkSDAoEbGluZRgCIAEoDRIOCgZjb2x1bW4YAyABKA0SDAoEdGV4dBgEIAEoCRITCgttYXRjaF9zdGFydBgFIAEoDRIRCgltYXRjaF9lbmQYBiABKA0iNAoRTGlzdEZvbGRlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkifgoSTGlzdEZvbGRlclJlc3BvbnNlEjMKB2VudHJpZXMYASADKAsyIi5pbmFiYS52MS5MaXN0Rm9sZGVyUmVzcG9uc2UuRW50cnkaMwoFRW50cnkSDAoEbmFtZRgBIAEoCRIOCgZmb2xkZXIYAiABKAgSDAoEc2l6ZRgDIAEoBCIyCg9SZWFkRmlsZVJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgJEgwKBHBhdGgYAiABKAkidgoQUmVhZEZpbGVSZXNwb25zZRIMCgRkYXRhGAEgASgMEhEKCW1pbWVfdHlwZRgCIAEoCRIMCgRzaXplGAMgASgEEhEKCXRydW5jYXRlZBgEIAEoCBIPCgd2ZXJzaW9uGAUgASgJEg8KB291dHNpZGUYBiABKAgy2QkKC0ZpbGVTZXJ2aWNlEnEKC1NlYXJjaEZpbGVzEhwuaW5hYmEudjEuU2VhcmNoRmlsZXNSZXF1ZXN0Gh0uaW5hYmEudjEuU2VhcmNoRmlsZXNSZXNwb25zZSIlgtPkkwIfEh0vdjEvdGhyZWFkcy97dGhyZWFkX2lkfS9maWxlcxJqCglHcmVwRmlsZXMSGi5pbmFiYS52MS5HcmVwRmlsZXNSZXF1ZXN0GhsuaW5hYmEudjEuR3JlcEZpbGVzUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZ3JlcBJtCgpMaXN0Rm9sZGVyEhsuaW5hYmEudjEuTGlzdEZvbGRlclJlcXVlc3QaHC5pbmFiYS52MS5MaXN0Rm9sZGVyUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZRJnCghSZWFkRmlsZRIZLmluYWJhLnYxLlJlYWRGaWxlUmVxdWVzdBoaLmluYWJhLnYxLlJlYWRGaWxlUmVzcG9uc2UiJILT5JMCHhIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZRJtCglXcml0ZUZpbGUSGi5pbmFiYS52MS5Xcml0ZUZpbGVSZXF1ZXN0GhsuaW5hYmEudjEuV3JpdGVGaWxlUmVzcG9uc2UiJ4LT5JMCIToBKhocL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZRJwCgpDcmVhdGVGaWxlEhsuaW5hYmEudjEuQ3JlYXRlRmlsZVJlcXVlc3QaHC5pbmFiYS52MS5DcmVhdGVGaWxlUmVzcG9uc2UiJ4LT5JMCIToBKiIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZRJtCgpEZWxldGVGaWxlEhsuaW5hYmEudjEuRGVsZXRlRmlsZVJlcXVlc3QaHC5pbmFiYS52MS5EZWxldGVGaWxlUmVzcG9uc2UiJILT5JMCHiocL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZRJwCgpSZW5hbWVGaWxlEhsuaW5hYmEudjEuUmVuYW1lRmlsZVJlcXVlc3QaHC5pbmFiYS52MS5SZW5hbWVGaWxlUmVzcG9uc2UiJ4LT5JMCIToBKjIcL3YxL3RocmVhZHMve3RocmVhZF9pZH0vdHJlZRJqChBHZXRGaWxlc1NldHRpbmdzEiEuaW5hYmEudjEuR2V0RmlsZXNTZXR0aW5nc1JlcXVlc3QaFy5pbmFiYS52MS5GaWxlc1NldHRpbmdzIhqC0+STAhQSEi92MS9maWxlcy9zZXR0aW5ncxJkChFTYXZlRmlsZXNTZXR0aW5ncxIXLmluYWJhLnYxLkZpbGVzU2V0dGluZ3MaFy5pbmFiYS52MS5GaWxlc1NldHRpbmdzIh2C0+STAhc6ASoaEi92MS9maWxlcy9zZXR0aW5ncxJ/Cg1GaW5kRmlsZUxpbmtzEh4uaW5hYmEudjEuRmluZEZpbGVMaW5rc1JlcXVlc3QaHy5pbmFiYS52MS5GaW5kRmlsZUxpbmtzUmVzcG9uc2UiLYLT5JMCJzoBKiIiL3YxL3RocmVhZHMve3RocmVhZF9pZH0vZmlsZS1saW5rc0KLAQoMY29tLmluYWJhLnYxQgpGaWxlc1Byb3RvUAFaLmdpdGh1Yi5jb20vQWxleDQzODYvaW5hYmEvZ2VuL2luYWJhL3YxO2luYWJhdjGiAgNJWFiqAghJbmFiYS5WMcoCCEluYWJhXFYx4gIUSW5hYmFcVjFcR1BCTWV0YWRhdGHqAglJbmFiYTo6VjFiBnByb3RvMw", [file_google_api_annotations]);
+
+/**
+ * @generated from message inaba.v1.GetFilesSettingsRequest
+ */
+export type GetFilesSettingsRequest = Message<"inaba.v1.GetFilesSettingsRequest"> & {
+};
+
+/**
+ * Describes the message inaba.v1.GetFilesSettingsRequest.
+ * Use `create(GetFilesSettingsRequestSchema)` to create a new message.
+ */
+export const GetFilesSettingsRequestSchema: GenMessage<GetFilesSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 0);
+
+/**
+ * @generated from message inaba.v1.FilesSettings
+ */
+export type FilesSettings = Message<"inaba.v1.FilesSettings"> & {
+  /**
+   * Anyone who may use a thread may view, never change, any file or folder the host's user
+   * reads, outside the thread's folder too. Off until turned on.
+   *
+   * @generated from field: bool outside = 1;
+   */
+  outside: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.FilesSettings.
+ * Use `create(FilesSettingsSchema)` to create a new message.
+ */
+export const FilesSettingsSchema: GenMessage<FilesSettings> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 1);
+
+/**
+ * @generated from message inaba.v1.FindFileLinksRequest
+ */
+export type FindFileLinksRequest = Message<"inaba.v1.FindFileLinksRequest"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+
+  /**
+   * The texts of one message, each Markdown.
+   *
+   * @generated from field: repeated string texts = 2;
+   */
+  texts: string[];
+};
+
+/**
+ * Describes the message inaba.v1.FindFileLinksRequest.
+ * Use `create(FindFileLinksRequestSchema)` to create a new message.
+ */
+export const FindFileLinksRequestSchema: GenMessage<FindFileLinksRequest> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 2);
+
+/**
+ * @generated from message inaba.v1.FindFileLinksResponse
+ */
+export type FindFileLinksResponse = Message<"inaba.v1.FindFileLinksResponse"> & {
+  /**
+   * One for each of the request's texts, in its order.
+   *
+   * @generated from field: repeated inaba.v1.FindFileLinksResponse.Text texts = 1;
+   */
+  texts: FindFileLinksResponse_Text[];
+};
+
+/**
+ * Describes the message inaba.v1.FindFileLinksResponse.
+ * Use `create(FindFileLinksResponseSchema)` to create a new message.
+ */
+export const FindFileLinksResponseSchema: GenMessage<FindFileLinksResponse> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 3);
+
+/**
+ * @generated from message inaba.v1.FindFileLinksResponse.Link
+ */
+export type FindFileLinksResponse_Link = Message<"inaba.v1.FindFileLinksResponse.Link"> & {
+  /**
+   * Where the path is in its text, in UTF-16 units, as GrepFilesResponse.Match's match_start and
+   * match_end: a bare path's words, with a line after it (a.go:12) and a code span's backticks;
+   * or the destination of a link the agent wrote.
+   *
+   * @generated from field: uint32 start = 1;
+   */
+  start: number;
+
+  /**
+   * @generated from field: uint32 end = 2;
+   */
+  end: number;
+
+  /**
+   * Relative to the thread's folder, with "/"; or the full path of one outside it.
+   *
+   * @generated from field: string path = 3;
+   */
+  path: string;
+
+  /**
+   * The line given as path:12 or path:12:3; 0 for none.
+   *
+   * @generated from field: uint32 line = 4;
+   */
+  line: number;
+
+  /**
+   * @generated from field: bool folder = 5;
+   */
+  folder: boolean;
+
+  /**
+   * Outside the thread's folder, so path is in full.
+   *
+   * @generated from field: bool outside = 6;
+   */
+  outside: boolean;
+};
+
+/**
+ * Describes the message inaba.v1.FindFileLinksResponse.Link.
+ * Use `create(FindFileLinksResponse_LinkSchema)` to create a new message.
+ */
+export const FindFileLinksResponse_LinkSchema: GenMessage<FindFileLinksResponse_Link> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 3, 0);
+
+/**
+ * @generated from message inaba.v1.FindFileLinksResponse.Text
+ */
+export type FindFileLinksResponse_Text = Message<"inaba.v1.FindFileLinksResponse.Text"> & {
+  /**
+   * @generated from field: repeated inaba.v1.FindFileLinksResponse.Link links = 1;
+   */
+  links: FindFileLinksResponse_Link[];
+
+  /**
+   * The text with each of links made a Markdown link to inaba-file:<its index in links>, for a
+   * client to render as it is; empty when there are no links.
+   *
+   * @generated from field: string markdown = 2;
+   */
+  markdown: string;
+};
+
+/**
+ * Describes the message inaba.v1.FindFileLinksResponse.Text.
+ * Use `create(FindFileLinksResponse_TextSchema)` to create a new message.
+ */
+export const FindFileLinksResponse_TextSchema: GenMessage<FindFileLinksResponse_Text> = /*@__PURE__*/
+  messageDesc(file_inaba_v1_files, 3, 1);
 
 /**
  * @generated from message inaba.v1.DeleteFileRequest
@@ -38,7 +191,7 @@ export type DeleteFileRequest = Message<"inaba.v1.DeleteFileRequest"> & {
  * Use `create(DeleteFileRequestSchema)` to create a new message.
  */
 export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 0);
+  messageDesc(file_inaba_v1_files, 4);
 
 /**
  * @generated from message inaba.v1.DeleteFileResponse
@@ -51,7 +204,7 @@ export type DeleteFileResponse = Message<"inaba.v1.DeleteFileResponse"> & {
  * Use `create(DeleteFileResponseSchema)` to create a new message.
  */
 export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 1);
+  messageDesc(file_inaba_v1_files, 5);
 
 /**
  * @generated from message inaba.v1.RenameFileRequest
@@ -80,7 +233,7 @@ export type RenameFileRequest = Message<"inaba.v1.RenameFileRequest"> & {
  * Use `create(RenameFileRequestSchema)` to create a new message.
  */
 export const RenameFileRequestSchema: GenMessage<RenameFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 2);
+  messageDesc(file_inaba_v1_files, 6);
 
 /**
  * @generated from message inaba.v1.RenameFileResponse
@@ -93,7 +246,7 @@ export type RenameFileResponse = Message<"inaba.v1.RenameFileResponse"> & {
  * Use `create(RenameFileResponseSchema)` to create a new message.
  */
 export const RenameFileResponseSchema: GenMessage<RenameFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 3);
+  messageDesc(file_inaba_v1_files, 7);
 
 /**
  * @generated from message inaba.v1.CreateFileRequest
@@ -124,7 +277,7 @@ export type CreateFileRequest = Message<"inaba.v1.CreateFileRequest"> & {
  * Use `create(CreateFileRequestSchema)` to create a new message.
  */
 export const CreateFileRequestSchema: GenMessage<CreateFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 4);
+  messageDesc(file_inaba_v1_files, 8);
 
 /**
  * @generated from message inaba.v1.CreateFileResponse
@@ -137,7 +290,7 @@ export type CreateFileResponse = Message<"inaba.v1.CreateFileResponse"> & {
  * Use `create(CreateFileResponseSchema)` to create a new message.
  */
 export const CreateFileResponseSchema: GenMessage<CreateFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 5);
+  messageDesc(file_inaba_v1_files, 9);
 
 /**
  * @generated from message inaba.v1.WriteFileRequest
@@ -171,7 +324,7 @@ export type WriteFileRequest = Message<"inaba.v1.WriteFileRequest"> & {
  * Use `create(WriteFileRequestSchema)` to create a new message.
  */
 export const WriteFileRequestSchema: GenMessage<WriteFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 6);
+  messageDesc(file_inaba_v1_files, 10);
 
 /**
  * @generated from message inaba.v1.WriteFileResponse
@@ -188,7 +341,7 @@ export type WriteFileResponse = Message<"inaba.v1.WriteFileResponse"> & {
  * Use `create(WriteFileResponseSchema)` to create a new message.
  */
 export const WriteFileResponseSchema: GenMessage<WriteFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 7);
+  messageDesc(file_inaba_v1_files, 11);
 
 /**
  * @generated from message inaba.v1.SearchFilesRequest
@@ -212,7 +365,7 @@ export type SearchFilesRequest = Message<"inaba.v1.SearchFilesRequest"> & {
  * Use `create(SearchFilesRequestSchema)` to create a new message.
  */
 export const SearchFilesRequestSchema: GenMessage<SearchFilesRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 8);
+  messageDesc(file_inaba_v1_files, 12);
 
 /**
  * @generated from message inaba.v1.SearchFilesResponse
@@ -231,7 +384,7 @@ export type SearchFilesResponse = Message<"inaba.v1.SearchFilesResponse"> & {
  * Use `create(SearchFilesResponseSchema)` to create a new message.
  */
 export const SearchFilesResponseSchema: GenMessage<SearchFilesResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 9);
+  messageDesc(file_inaba_v1_files, 13);
 
 /**
  * @generated from message inaba.v1.GrepFilesRequest
@@ -270,7 +423,7 @@ export type GrepFilesRequest = Message<"inaba.v1.GrepFilesRequest"> & {
  * Use `create(GrepFilesRequestSchema)` to create a new message.
  */
 export const GrepFilesRequestSchema: GenMessage<GrepFilesRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 10);
+  messageDesc(file_inaba_v1_files, 14);
 
 /**
  * @generated from message inaba.v1.GrepFilesResponse
@@ -294,7 +447,7 @@ export type GrepFilesResponse = Message<"inaba.v1.GrepFilesResponse"> & {
  * Use `create(GrepFilesResponseSchema)` to create a new message.
  */
 export const GrepFilesResponseSchema: GenMessage<GrepFilesResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 11);
+  messageDesc(file_inaba_v1_files, 15);
 
 /**
  * @generated from message inaba.v1.GrepFilesResponse.Match
@@ -346,7 +499,7 @@ export type GrepFilesResponse_Match = Message<"inaba.v1.GrepFilesResponse.Match"
  * Use `create(GrepFilesResponse_MatchSchema)` to create a new message.
  */
 export const GrepFilesResponse_MatchSchema: GenMessage<GrepFilesResponse_Match> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 11, 0);
+  messageDesc(file_inaba_v1_files, 15, 0);
 
 /**
  * @generated from message inaba.v1.ListFolderRequest
@@ -358,7 +511,8 @@ export type ListFolderRequest = Message<"inaba.v1.ListFolderRequest"> & {
   threadId: string;
 
   /**
-   * Relative to the thread's folder; empty for the folder itself.
+   * Relative to the thread's folder; empty for the folder itself. Or, while FilesSettings.outside
+   * is on, a full path or ~/ anywhere.
    *
    * @generated from field: string path = 2;
    */
@@ -370,7 +524,7 @@ export type ListFolderRequest = Message<"inaba.v1.ListFolderRequest"> & {
  * Use `create(ListFolderRequestSchema)` to create a new message.
  */
 export const ListFolderRequestSchema: GenMessage<ListFolderRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 12);
+  messageDesc(file_inaba_v1_files, 16);
 
 /**
  * @generated from message inaba.v1.ListFolderResponse
@@ -387,7 +541,7 @@ export type ListFolderResponse = Message<"inaba.v1.ListFolderResponse"> & {
  * Use `create(ListFolderResponseSchema)` to create a new message.
  */
 export const ListFolderResponseSchema: GenMessage<ListFolderResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 13);
+  messageDesc(file_inaba_v1_files, 17);
 
 /**
  * @generated from message inaba.v1.ListFolderResponse.Entry
@@ -414,7 +568,7 @@ export type ListFolderResponse_Entry = Message<"inaba.v1.ListFolderResponse.Entr
  * Use `create(ListFolderResponse_EntrySchema)` to create a new message.
  */
 export const ListFolderResponse_EntrySchema: GenMessage<ListFolderResponse_Entry> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 13, 0);
+  messageDesc(file_inaba_v1_files, 17, 0);
 
 /**
  * @generated from message inaba.v1.ReadFileRequest
@@ -426,7 +580,8 @@ export type ReadFileRequest = Message<"inaba.v1.ReadFileRequest"> & {
   threadId: string;
 
   /**
-   * Relative to the thread's folder.
+   * Relative to the thread's folder. Or, while FilesSettings.outside is on, a full path or ~/
+   * anywhere, read-only.
    *
    * @generated from field: string path = 2;
    */
@@ -438,7 +593,7 @@ export type ReadFileRequest = Message<"inaba.v1.ReadFileRequest"> & {
  * Use `create(ReadFileRequestSchema)` to create a new message.
  */
 export const ReadFileRequestSchema: GenMessage<ReadFileRequest> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 14);
+  messageDesc(file_inaba_v1_files, 18);
 
 /**
  * @generated from message inaba.v1.ReadFileResponse
@@ -474,6 +629,14 @@ export type ReadFileResponse = Message<"inaba.v1.ReadFileResponse"> & {
    * @generated from field: string version = 5;
    */
   version: string;
+
+  /**
+   * The file is outside the thread's folder, read while FilesSettings.outside is on: it is only
+   * viewed, never changed.
+   *
+   * @generated from field: bool outside = 6;
+   */
+  outside: boolean;
 };
 
 /**
@@ -481,12 +644,13 @@ export type ReadFileResponse = Message<"inaba.v1.ReadFileResponse"> & {
  * Use `create(ReadFileResponseSchema)` to create a new message.
  */
 export const ReadFileResponseSchema: GenMessage<ReadFileResponse> = /*@__PURE__*/
-  messageDesc(file_inaba_v1_files, 15);
+  messageDesc(file_inaba_v1_files, 19);
 
 /**
  * What is in a thread's folder: finding files to point an agent at with @path, showing
  * folders and files, and saving, making, renaming and deleting them. Paths are relative
- * to the thread's folder, and never lead out of it, through .. or a symbolic link.
+ * to the thread's folder, and never lead out of it, through .. or a symbolic link; but for
+ * reading and listing while FilesSettings.outside is on.
  *
  * @generated from service inaba.v1.FileService
  */
@@ -514,7 +678,8 @@ export const FileService: GenService<{
     output: typeof GrepFilesResponseSchema;
   },
   /**
-   * Lists one folder of the thread's folder, folders first. Only .git is left out.
+   * Lists one folder of the thread's folder, folders first. Only .git is left out. While
+   * FilesSettings.outside is on, also one anywhere the host's user reads. At most 5000 entries.
    *
    * @generated from rpc inaba.v1.FileService.ListFolder
    */
@@ -524,7 +689,8 @@ export const FileService: GenService<{
     output: typeof ListFolderResponseSchema;
   },
   /**
-   * Reads a file in the thread's folder, up to 1 MiB of it.
+   * Reads a file in the thread's folder, up to 1 MiB of it. While FilesSettings.outside is on, also
+   * one anywhere the host's user reads; otherwise that is PERMISSION_DENIED.
    *
    * @generated from rpc inaba.v1.FileService.ReadFile
    */
@@ -580,6 +746,41 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof RenameFileRequestSchema;
     output: typeof RenameFileResponseSchema;
+  },
+  /**
+   * The files module's settings. Needs the host-settings permission.
+   *
+   * @generated from rpc inaba.v1.FileService.GetFilesSettings
+   */
+  getFilesSettings: {
+    methodKind: "unary";
+    input: typeof GetFilesSettingsRequestSchema;
+    output: typeof FilesSettingsSchema;
+  },
+  /**
+   * Replaces the files module's settings. Needs the host-settings permission.
+   *
+   * @generated from rpc inaba.v1.FileService.SaveFilesSettings
+   */
+  saveFilesSettings: {
+    methodKind: "unary";
+    input: typeof FilesSettingsSchema;
+    output: typeof FilesSettingsSchema;
+  },
+  /**
+   * The paths in the texts of an agent's message that name a file or folder there, for the client
+   * to show as links: bare ones, in the Markdown's text and code spans (never in code blocks, web
+   * addresses, pictures or HTML), and those of the links the agent wrote itself (file:, #L<n>, ~,
+   * C:\, relative or in full). Folders count only inside the thread's folder, files outside it
+   * only while FilesSettings.outside is on. At most 50 distinct paths are looked up in one request;
+   * none in a text over 32 KiB, or past 256 KiB of texts in all.
+   *
+   * @generated from rpc inaba.v1.FileService.FindFileLinks
+   */
+  findFileLinks: {
+    methodKind: "unary";
+    input: typeof FindFileLinksRequestSchema;
+    output: typeof FindFileLinksResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_inaba_v1_files, 0);
