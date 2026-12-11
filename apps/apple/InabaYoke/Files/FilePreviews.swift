@@ -24,6 +24,7 @@ import TreeSitterTOMLRunestone
 import TreeSitterTSXRunestone
 import TreeSitterTypeScriptRunestone
 import TreeSitterYAMLRunestone
+import WebKit
 
 /// Text as it is in the file, in Runestone's code view: monospaced, numbered, highlighted for its language and
 /// scrolling sideways rather than wrapping, with the system's find. Read-only (still selectable) unless given a draft
@@ -307,6 +308,41 @@ struct TablePreview: View {
                 .padding()
             }
         }
+    }
+}
+
+/// An SVG drawn as a picture, fitted and pinch-zoomed in a web view. An SVG may hold scripts and links, so it is
+/// only ever an <img> from a data: URL, in a page with JavaScript off, no stored data and a policy that loads nothing.
+/// It is on white, as most are drawn black on nothing and would vanish in Dark Mode.
+struct SVGPreview: UIViewRepresentable {
+    let text: String
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.isOpaque = false
+        view.backgroundColor = .systemBackground
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard context.coordinator.shown != text else { return }
+        context.coordinator.shown = text
+        view.loadHTMLString("""
+            <!doctype html><html><head>
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+            <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=10, user-scalable=yes">
+            <style>html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100vh;object-fit:contain;background:#fff}</style>
+            </head><body><img src="data:image/svg+xml;base64,\(Data(text.utf8).base64EncodedString())"></body></html>
+            """, baseURL: nil)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var shown: String?
     }
 }
 

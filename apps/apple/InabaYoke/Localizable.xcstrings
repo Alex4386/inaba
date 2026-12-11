@@ -1289,6 +1289,34 @@
         }
       }
     },
+    "%lld × %lld, %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld × %lld、%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld × %lld, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld × %lld，%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld × %lld，%@"
+          }
+        }
+      }
+    },
     "%u ahead, %u behind %@": {
       "localizations": {
         "ja": {
@@ -4971,6 +4999,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "落後"
+          }
+        }
+      }
+    },
+    "Binary File Not Shown": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バイナリファイルは表示されません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바이너리 파일은 표시되지 않음"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未显示二进制文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未顯示二進位檔案"
           }
         }
       }
@@ -21977,6 +22033,34 @@
         }
       }
     },
+    "Open Anyway": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このまま開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그래도 열기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要打开"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍要打開"
+          }
+        }
+      }
+    },
     "Open Developer Tools": {
       "localizations": {
         "ja": {
@@ -29935,6 +30019,34 @@
         }
       }
     },
+    "The file is %@; only files up to 32 MiB are shown here.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルは%@です。ここでは32 MiBまでのファイルしか表示しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 파일은 %@입니다. 여기서는 32 MiB까지의 파일만 표시합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件为 %@；此处只显示不超过 32 MiB 的文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此檔案為 %@；此處只顯示不超過 32 MiB 的檔案。"
+          }
+        }
+      }
+    },
     "The file is deleted for good, not moved to the trash. This can't be undone.": {
       "localizations": {
         "ja": {
@@ -30855,6 +30967,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "在再次打開 Inaba Yoke 之前，此裝置不會收到通知。"
+          }
+        }
+      }
+    },
+    "This file is binary or uses a text encoding that isn't supported. Size: %@.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルはバイナリか、サポートされていないテキストエンコーディングを使用しています。サイズ：%@。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "바이너리 파일이거나 지원되지 않는 텍스트 인코딩을 사용하는 파일입니다. 크기: %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此文件是二进制文件，或使用了不受支持的文本编码。大小：%@。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此檔案是二進位檔案，或使用了不支援的文字編碼。大小：%@。"
           }
         }
       }

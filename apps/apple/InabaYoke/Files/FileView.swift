@@ -1,9 +1,11 @@
+import ImageIO
 import InabaAPI
 import InabaUI
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// A file of the thread's folder, read first: text with line numbers, Markdown and tables rendered, anything
-/// else in Quick Look. Edit opens the text to change and save; a save the file changed under
+/// A file of the thread's folder, read first: text with line numbers, Markdown, tables and SVG rendered, anything
+/// else in Quick Look but a binary file, which says so and opens as text only when asked. Edit opens the text to change and save; a save the file changed under
 /// (the agent edited it meanwhile) is refused, and the file can be read again.
 struct FileView: View {
     @Environment(Session.self) private var session
@@ -33,6 +35,14 @@ struct FileView: View {
     /// A file of the folder a Markdown link opened.
     @State private var linked: String?
     @State private var shared: URL?
+    /// Whether `shared` holds the whole file: read whole, or a large one fetched whole from the host.
+    @State private var whole = false
+    /// A binary file opened as text anyway: read-only, as its bytes would not survive the round trip.
+    @State private var forced = false
+    /// A picture's size in pixels.
+    @State private var pixels: (width: Int, height: Int)?
+    /// Whether a large file is being fetched whole.
+    @State private var fetching = false
     /// Where this view's copy for the share sheet goes, one a view so reading again replaces it.
     @State private var shareFolder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     @State private var saveError: String?
@@ -121,25 +131,58 @@ struct FileView: View {
                     case .markdown: MarkdownPreview(text: text, from: path) { linked = $0 }
                     case .csv: TablePreview(rows: FileText.table(text, separator: ","))
                     case .tsv: TablePreview(rows: FileText.table(text, separator: "\t"))
+                    case .svg:
+                        if file.truncated {
+                            tooLarge(file, Text("The file is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 1 MiB are read here."))
+                        } else {
+                            SVGPreview(text: text)
+                        }
                     }
                 }
-            } else if file.truncated {
-                // A file cut off at 1 MiB would show broken in Quick Look. shortcut: only the first 1 MiB is read, so a
-                // larger file is not shown; the web loads it whole through the host's raw route, which yoke cannot reach yet.
+            } else if Self.binary(file.mimeType, path: path) {
                 ContentUnavailableView {
-                    Label("Too Large to Show Here", systemImage: "doc")
+                    Label("Binary File Not Shown", systemImage: "doc")
                 } description: {
-                    Text("The file is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 1 MiB are read here.")
+                    Text("This file is binary or uses a text encoding that isn't supported. Size: \(Int64(file.size).formatted(.byteCount(style: .file))).")
+                } actions: {
+                    Button("Open Anyway") { (forced, text) = (true, String(decoding: file.data, as: UTF8.self)) }
+                    if let shared, whole {
+                        ShareLink(item: shared) { Label("Share", systemImage: "square.and.arrow.up") }
+                    } else {
+                        // Not fetched on open: a large archive or program is downloaded only when shared.
+                        ShareLink(item: FetchedFile(fetch: fetch), preview: SharePreview(name)) { Label("Share", systemImage: "square.and.arrow.up") }
+                    }
                 }
-            } else if let shared {
+            } else if let shared, whole {
                 // The file is written again in place when read again, so the same URL can hold new bytes; a new version
                 // makes a new previewer, and any other redraw keeps the one showing, with its zoom and place.
                 QuickLookPreview(url: shared).id(version)
+                    .edgeBar(.bottom) {
+                        if let pixels {
+                            Text("\(pixels.width) × \(pixels.height), \(Int64(file.size).formatted(.byteCount(style: .file)))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, 6)
+                        }
+                    }
+            } else if fetching {
+                ProgressView()
+            } else if file.truncated, file.size > Self.fetchedMax {
+                // A file cut off at 1 MiB would show broken in Quick Look; one up to `fetchedMax` is fetched whole.
+                tooLarge(file, Text("The file is \(Int64(file.size).formatted(.byteCount(style: .file))); only files up to 32 MiB are shown here."))
             } else {
                 ContentUnavailableView("Can't Open the File", systemImage: "exclamationmark.triangle")
             }
         } else {
             ProgressView()
+        }
+    }
+
+    private func tooLarge(_ file: Inaba_V1_ReadFileResponse, _ detail: Text) -> some View {
+        ContentUnavailableView {
+            Label("Too Large to Show Here", systemImage: "doc")
+        } description: {
+            detail
         }
     }
 
@@ -215,7 +258,7 @@ struct FileView: View {
                 .fixedSize()
             }
         }
-        if text != nil, !readOnly, file?.truncated == false {
+        if text != nil, !readOnly, !forced, file?.truncated == false {
             if draft == nil {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit") { draft = text }
@@ -268,15 +311,60 @@ struct FileView: View {
         case .success(let f):
             let mime = f.mimeType
             let isText = mime.hasPrefix("text/") || ["json", "xml", "javascript", "yaml", "toml"].contains { mime.contains($0) }
-            (file, version, error, stale, draft) = (f, f.version, "", false, nil)
+            (file, version, error, stale, draft, forced, pixels) = (f, f.version, "", false, nil, false, nil)
             text = isText ? String(decoding: f.data, as: UTF8.self) : nil
-            shared = share(f.data)
+            // Dropped first, so a Reload shows no previewer on the old copy while the new one is fetched over it.
+            (shared, whole) = (nil, false)
+            if isText || !f.truncated {
+                (shared, whole) = (share(f.data), !f.truncated)
+            } else if f.size <= Self.fetchedMax, !Self.binary(mime, path: path) {
+                // A large picture, PDF or video, fetched whole to show, not cut at 1 MiB.
+                fetching = true
+                defer { fetching = false }
+                do {
+                    (shared, whole) = (try await fetch(), true)
+                } catch {
+                    self.error = Problem.describe(error)
+                }
+            }
+            if mime.hasPrefix("image/"), whole, let shared,
+               let source = CGImageSourceCreateWithURL(shared as CFURL, nil),
+               let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+               let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int {
+                pixels = (w, h)
+            }
         case .failure(let e):
             error = Problem.describe(e)
         }
     }
 
-    /// The bytes read or saved, as a file to hand to the share sheet (Save to Files, AirDrop); only its first 1 MiB when large.
+    /// The largest file fetched whole, as the Android app has it.
+    private static let fetchedMax: UInt64 = 32 << 20
+
+    /// Whether a file read as not text has nothing to show it with: no picture, sound, video or PDF, and a type Quick
+    /// Look does not take as content (an archive, a program, or unknown), as VS Code tells binary files.
+    private static func binary(_ mime: String, path: String) -> Bool {
+        if ["image/", "audio/", "video/"].contains(where: mime.hasPrefix) || ["application/pdf", "application/ogg"].contains(mime) { return false }
+        return UTType(filenameExtension: (path as NSString).pathExtension)?.conforms(to: .content) != true
+    }
+
+    /// The whole file through the host's raw route, which the web downloads from too, written where the share sheet takes it.
+    private func fetch() async throws -> URL {
+        guard let inaba = session.inaba else { throw CancellationError() }
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=#?")
+        let req = inaba.host(host.id).request("/v1/threads/\(threadID)/raw?path=\(path.addingPercentEncoding(withAllowedCharacters: allowed) ?? path)")
+        let url = shareFolder.appending(path: name)
+        let (tmp, res) = try await URLSession.shared.download(for: req)
+        let status = (res as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw HTTPStatus(code: status) }
+        try FileManager.default.createDirectory(at: shareFolder, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: tmp, to: url)
+        return url
+    }
+
+    /// The bytes read or saved, as a file to hand to the share sheet (Save to Files, AirDrop); a text's first 1 MiB when large.
     private func share(_ data: Data) -> URL? {
         let url = shareFolder.appending(path: name)
         do {
@@ -303,5 +391,20 @@ struct FileView: View {
         case .failure(let e):
             saveError = Problem.describe(e)
         }
+    }
+}
+
+/// A refused download, in the system's words for its status.
+private struct HTTPStatus: LocalizedError {
+    let code: Int
+    var errorDescription: String? { HTTPURLResponse.localizedString(forStatusCode: code).localizedCapitalized }
+}
+
+/// A file fetched only once the share sheet takes it.
+private struct FetchedFile: Transferable {
+    let fetch: () async throws -> URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .data) { SentTransferredFile(try await $0.fetch()) }
     }
 }

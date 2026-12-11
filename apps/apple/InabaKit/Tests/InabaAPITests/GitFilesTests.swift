@@ -117,6 +117,12 @@ final class DiffTests: XCTestCase {
 }
 
 final class FileTextTests: XCTestCase {
+    func testPreviewByExtension() {
+        XCTAssertEqual(FileText.preview("a/b.SVG"), .svg)
+        XCTAssertEqual(FileText.preview("README.md"), .markdown)
+        XCTAssertNil(FileText.preview("a.svgz"))
+    }
+
     func testTablesKeepQuotedSeparatorsAndBreaks() {
         XCTAssertEqual(FileText.table("a,b\n\"x, y\",\"say \"\"hi\"\"\"\n\"two\nlines\",", separator: ","),
                        [["a", "b"], ["x, y", "say \"hi\""], ["two\nlines", ""]])

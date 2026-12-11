@@ -3,13 +3,14 @@ import Foundation
 /// Reading a file of a thread's folder for a person: tables out of CSV, and where a Markdown link leads.
 public enum FileText {
     /// How a file opens rendered rather than as its source.
-    public enum Preview: Sendable { case markdown, csv, tsv }
+    public enum Preview: Sendable { case markdown, csv, tsv, svg }
 
     public static func preview(_ path: String) -> Preview? {
         switch (path as NSString).pathExtension.lowercased() {
         case "md", "markdown": .markdown
         case "csv": .csv
         case "tsv": .tsv
+        case "svg": .svg
         default: nil
         }
     }
