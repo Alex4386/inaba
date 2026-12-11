@@ -9,12 +9,13 @@ import java.net.URLDecoder
  */
 object FileText {
     /** How a file opens rendered rather than as its source. */
-    enum class Preview { Markdown, Csv, Tsv }
+    enum class Preview { Markdown, Csv, Tsv, Svg }
 
     fun preview(path: String): Preview? = when (path.substringAfterLast('/').substringAfterLast('.', "").lowercase()) {
         "md", "markdown" -> Preview.Markdown
         "csv" -> Preview.Csv
         "tsv" -> Preview.Tsv
+        "svg" -> Preview.Svg
         else -> null
     }
 

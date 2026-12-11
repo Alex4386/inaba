@@ -1,6 +1,7 @@
 package me.alex4386.inaba.yoke.ui
 
 import android.content.ClipData
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.draw.drawBehind
@@ -649,6 +650,9 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
     // A picture that moves, and what else shows in the page with all of it here (FilePreviews.kt).
     var moving by remember { mutableStateOf<Drawable?>(null) }
     var media by remember { mutableStateOf<Media?>(null) }
+    // A picture's size in pixels, for under it; and whether a binary file is shown as text anyway (Open Anyway), read-only.
+    var pixels by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var forced by remember { mutableStateOf(false) }
     // Find's options, and what Replace puts in while editing (the system's find bar on the iPhone).
     var matchCase by remember { mutableStateOf(false) }
     var wholeWord by remember { mutableStateOf(false) }
@@ -677,6 +681,7 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         val isText = mime.startsWith("text/") || listOf("json", "xml", "javascript", "yaml", "toml").any { it in mime }
         var picture: ImageBitmap? = null
         var moves: Drawable? = null
+        var bounds: Pair<Int, Int>? = null
         var here = false
         val kind = if (isText) null else mediaOf(mime, mimeOf(name))
         if (!isText) {
@@ -691,16 +696,22 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
             if (shows && kind == Media.Picture) {
                 moves = withContext(Dispatchers.IO) { animated(shared, mimeOf(name, mime)) }
                 if (moves == null) picture = withContext(Dispatchers.Default) { decodeImage(shared.readBytes(), 2048)?.asImageBitmap() }
+                bounds = withContext(Dispatchers.IO) {
+                    BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(shared.path, it) }
+                        .takeIf { it.outWidth > 0 && it.outHeight > 0 }?.let { it.outWidth to it.outHeight }
+                }
             }
         }
         image = picture
         moving = moves
+        pixels = bounds
         media = if (here && kind != null && kind != Media.Picture && f.size <= SHOWN_MAX) kind else null
         whole = here
         file = f
         error = ""
         if (discard || draft == null) {
             text = if (isText) f.data.toStringUtf8() else null
+            forced = false
             version = f.version
             stale = false
             draft = null
@@ -744,7 +755,8 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
         val shown = text
         coroutines.launch {
             attempt({ problem = it }) {
-                if (shown == null) fetch()
+                // A binary file opened as text is shared as its bytes, not as what was decoded of them.
+                if (shown == null || forced) fetch()
                 else if (f.truncated) files.download(path, shared)
                 else withContext(Dispatchers.IO) {
                     shared.parentFile?.mkdirs()
@@ -836,7 +848,8 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                 },
                 actions = {
                     // Not what is cut at 1 MiB: saving it would cut the file.
-                    if (text != null && !readOnly && file?.truncated == false) {
+                    // Nor a binary file opened as text: saving what was decoded of it would change its bytes.
+                    if (text != null && !forced && !readOnly && file?.truncated == false) {
                         when {
                             draft == null -> TextButton(onClick = ::edit) { Text(stringResource(R.string.edit)) }
                             saving -> CircularProgressIndicator(Modifier.padding(horizontal = 12.dp).size(20.dp), strokeWidth = 2.dp)
@@ -901,27 +914,45 @@ private fun FileScreen(files: ThreadFiles, page: ThreadFiles.Page, readOnly: Boo
                         // A link to another file of the folder opens it here; any other goes to the browser.
                         SelectionContainer { Markdown(shown, onLink = { link -> FileText.resolve(link, path)?.let { files.open(it); true } ?: false }) }
                     }
+                    shown != null && preview == FileText.Preview.Svg ->
+                        if (f.truncated) Unavailable(Icons.Outlined.WarningAmber, stringResource(R.string.too_large_title), stringResource(R.string.too_large_detail, Formatter.formatShortFileSize(context, f.size)))
+                        else SvgPreview(shown, name)
                     shown != null -> TablePreview(remember(shown) { FileText.table(shown, if (preview == FileText.Preview.Tsv) '\t' else ',') })
-                    moves != null -> AnimatedPicture(moves, name)
-                    picture != null -> SharpImage(picture, shared, name)
+                    moves != null || picture != null -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            if (moves != null) AnimatedPicture(moves, name) else if (picture != null) SharpImage(picture, shared, name)
+                        }
+                        pixels?.let { (w, h) ->
+                            Text(
+                                stringResource(R.string.image_info, w, h, Formatter.formatShortFileSize(context, f.size)), Modifier.padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     media == Media.Pdf -> PdfPreview(shared)
                     media == Media.Video || media == Media.Audio -> MediaPreview(shared, audio = media == Media.Audio) {
                         Unavailable(iconOf(name), name, Formatter.formatShortFileSize(context, f.size))
                     }
-                    // What the platform has no previewer for (office documents, archives), or what is too large to fetch,
-                    // goes to an app that reads it, or to the share sheet when none does.
-                    else -> Unavailable(iconOf(name), name, Formatter.formatShortFileSize(context, f.size)) {
-                        Button(enabled = !fetching, onClick = {
-                            val mime = mimeOf(name, f.mimeType)
-                            coroutines.launch {
-                                attempt({ problem = it }) {
-                                    fetch()
-                                    runCatching { hand(context, shared, mime, view = true) }.onFailure { runCatching { hand(context, shared, mime, view = false) } }
+                    // What the platform has no previewer for (office documents, archives), or what is too large to fetch:
+                    // shown as text anyway, or handed to an app that reads it, or to the share sheet when none does.
+                    else -> Unavailable(iconOf(name), stringResource(R.string.binary_file_not_shown), stringResource(R.string.binary_detail, Formatter.formatShortFileSize(context, f.size))) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                forced = true
+                                text = f.data.toStringUtf8()
+                            }) { Text(stringResource(R.string.open_anyway)) }
+                            Button(enabled = !fetching, onClick = {
+                                val mime = mimeOf(name, f.mimeType)
+                                coroutines.launch {
+                                    attempt({ problem = it }) {
+                                        fetch()
+                                        runCatching { hand(context, shared, mime, view = true) }.onFailure { runCatching { hand(context, shared, mime, view = false) } }
+                                    }
                                 }
+                            }) {
+                                // A large one takes a while to come; leaving the screen stops it.
+                                if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.open))
                             }
-                        }) {
-                            // A large one takes a while to come; leaving the screen stops it.
-                            if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.open))
                         }
                     }
                 }

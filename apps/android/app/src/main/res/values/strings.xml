@@ -643,6 +643,12 @@
     <string name="cant_search">Can’t Search</string>
     <string name="cant_open_file">Can’t Open the File</string>
     <string name="file_truncated">Only the start is shown: the file is %1$s and only its first 1 MiB was read, so it can’t be saved here.</string>
+    <string name="binary_file_not_shown">Binary File Not Shown</string>
+    <string name="binary_detail">This file is binary or uses a text encoding that isn’t supported. Size: %1$s.</string>
+    <string name="open_anyway">Open Anyway</string>
+    <string name="image_info">%1$d × %2$d, %3$s</string>
+    <string name="too_large_title">Too Large to Show Here</string>
+    <string name="too_large_detail">The file is %1$s; only files up to 1 MiB are read here.</string>
     <string name="file_stale">The file changed since you opened it, perhaps by the agent. Reload it to see the change; your edits here would be lost.</string>
     <string name="reload">Reload</string>
     <string name="stop_editing_title">Stop editing without saving your changes?</string>

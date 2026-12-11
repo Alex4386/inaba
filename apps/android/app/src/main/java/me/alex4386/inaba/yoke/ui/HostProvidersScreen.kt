@@ -134,6 +134,8 @@ private val agentPictures = LruCache<String, AgentPicture>(64)
 /** What was read made a picture: one Android decodes, or the SVG the registry keeps its icons as. */
 private fun agentPicture(bytes: ByteArray): AgentPicture? =
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { AgentPicture(it.asImageBitmap(), false) } ?: runCatching {
+        // The switch is AndroidSVG-wide; set as SvgPreview does, so neither depends on which ran first.
+        SVG.setInternalEntitiesEnabled(false)
         val svg = SVG.getFromInputStream(bytes.inputStream())
         // Without a view box it would be drawn at its own size in a corner, not scaled to fill.
         if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)

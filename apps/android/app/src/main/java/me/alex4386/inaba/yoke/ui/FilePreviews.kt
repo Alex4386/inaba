@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.caverock.androidsvg.SVG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -182,6 +183,39 @@ internal fun SharpImage(base: ImageBitmap, file: File, name: String) {
                 }
             }
         }
+    }
+}
+
+/**
+ * An SVG drawn as a picture, pinched to zoom, from its text (the source shown, or what is being edited). AndroidSVG draws
+ * onto a canvas: no script runs, and nothing is fetched, as no SVGExternalFileResolver is registered.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SvgPreview(text: String, name: String) {
+    val drawn by produceState<Result<ImageBitmap>?>(null, text) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                // An entity declared in the file could expand to gigabytes (a billion laughs); entities are not read.
+                SVG.setInternalEntitiesEnabled(false)
+                val svg = SVG.getFromString(text)
+                // Without a view box it would be drawn at its own size in a corner, not scaled to fill (agentPicture).
+                if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
+                val box = svg.documentViewBox
+                val ratio = if (box != null && box.width() > 0 && box.height() > 0) box.width() / box.height() else 1f
+                val w = if (ratio >= 1) 2048 else (2048 * ratio).toInt().coerceAtLeast(1)
+                val h = if (ratio >= 1) (2048 / ratio).toInt().coerceAtLeast(1) else 2048
+                svg.documentWidth = w.toFloat()
+                svg.documentHeight = h.toFloat()
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(android.graphics.Canvas(it)) }.asImageBitmap()
+            }
+        }
+    }
+    val got = drawn
+    when {
+        got == null -> LoadingIndicator()
+        got.isFailure -> Unavailable(Icons.Outlined.WarningAmber, stringResource(R.string.cant_open_file), got.exceptionOrNull()?.message.orEmpty())
+        else -> ZoomableImage(got.getOrThrow(), name, Modifier.fillMaxSize())
     }
 }
 

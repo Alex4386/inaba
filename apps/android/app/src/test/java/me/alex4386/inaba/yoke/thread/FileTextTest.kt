@@ -30,6 +30,7 @@ class FileTextTest {
     fun previewsGoByExtension() {
         assertEquals(FileText.Preview.Markdown, FileText.preview("docs/READ.ME.MD"))
         assertEquals(FileText.Preview.Tsv, FileText.preview("a.tsv"))
+        assertEquals(FileText.Preview.Svg, FileText.preview("a/b.SVG"))
         assertNull(FileText.preview("md"))
         assertNull(FileText.preview("a.md/b"))
     }

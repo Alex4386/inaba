@@ -632,6 +632,12 @@
     <string name="cant_search">検索できません</string>
     <string name="cant_open_file">ファイルを開けません</string>
     <string name="file_truncated">先頭部分だけを表示しています。ファイルは%1$sで、最初の1 MiBだけを読み込んだため、ここでは保存できません。</string>
+    <string name="binary_file_not_shown">バイナリファイルは表示されません</string>
+    <string name="binary_detail">このファイルはバイナリか、サポートされていないテキストエンコーディングを使用しています。サイズ：%1$s。</string>
+    <string name="open_anyway">このまま開く</string>
+    <string name="image_info">%1$d × %2$d, %3$s</string>
+    <string name="too_large_title">大きすぎてここでは表示できません</string>
+    <string name="too_large_detail">このファイルは%1$sです。ここでは1 MiBまでのファイルしか読み込みません。</string>
     <string name="file_stale">開いてからファイルが変更されました（エージェントによるものかもしれません）。再読み込みすると変更が表示されますが、ここでの編集は失われます。</string>
     <string name="reload">再読み込み</string>
     <string name="stop_editing_title">変更を保存せずに編集を終了しますか？</string>
