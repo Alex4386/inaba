@@ -29,6 +29,9 @@ jobs:
             name: inaba
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The tags too, for the release a build of a branch comes after.
+          fetch-depth: 0
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -46,10 +49,21 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-      # What the binaries call themselves: the tag, or the branch and commit.
+      # What the binaries call themselves: the tag, or the branch and commit with the release it comes after and how
+      # many commits after, as main-f731191 (v0.0.1-alpha.45+3). It still starts with the branch, which keeps it on the
+      # release channel (selfupdate.ChannelOf).
       - id: version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "version=$GITHUB_REF_NAME"; else echo "version=$GITHUB_REF_NAME-${GITHUB_SHA::7}"; fi >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "version=$GITHUB_REF_NAME"
+          else
+            v="$GITHUB_REF_NAME-${GITHUB_SHA::7}"
+            if tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null); then
+              n=$(git rev-list --count "$tag..HEAD")
+              if [ "$n" = 0 ]; then v="$v ($tag)"; else v="$v ($tag+$n)"; fi
+            fi
+            echo "version=$v"
+          fi >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           build-args: VERSION=${{ steps.version.outputs.version }}
