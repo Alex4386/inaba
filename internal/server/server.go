@@ -167,6 +167,8 @@ type Server struct {
 	calls   map[*openCall]struct{}
 	// reachActs paces what agents do through AgentLinkService.
 	reachActs reachLimits
+	// withdraws are the notifications pushed lately, and those taken back (withdraw.go).
+	withdraws withdrawals
 }
 
 // link is a connected host.

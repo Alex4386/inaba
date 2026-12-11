@@ -115,6 +115,7 @@ final class Pusher: NSObject {
             deviceID = try await inaba.notifications.registerDevice(request: req).value().id
             state = .on
             LiveActivities.resume()
+            await catchUp()
         } catch {
             state = .failed(Problem.describe(error))
         }
@@ -142,6 +143,28 @@ final class Pusher: NSObject {
             if let since { req.since = Google_Protobuf_Timestamp(timeIntervalSince1970: since) }
             if (try? await inaba.notifications.startLiveActivity(request: req).value()) != nil { return }
         }
+    }
+
+    /// Removes the notifications shown here that the server took back: their question was answered, or their thread
+    /// read, elsewhere. Matched by the tag the extension kept, or for one shown before it kept it, the request's
+    /// identifier, which is its tag when that is short.
+    static func withdraw(_ ws: [PushMessage.Withdrawal]) async {
+        guard !ws.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        let shown = await center.deliveredNotifications()
+        let gone = Withdrawals.removed(shown.map {
+            let info = $0.request.content.userInfo
+            return .init(tag: info["tag"] as? String ?? $0.request.identifier, at: (info["at"] as? NSNumber)?.int64Value ?? 0)
+        }, by: ws)
+        center.removeDeliveredNotifications(withIdentifiers: gone.map { shown[$0].request.identifier })
+    }
+
+    /// Removes what the server took back while a push could not say it: iOS holds back pushes that show nothing,
+    /// and never wakes an app the person closed. Each time yoke comes to the front and registers again.
+    private func catchUp() async {
+        guard let inaba,
+              let list = try? await inaba.notifications.listWithdrawals(request: Inaba_V1_ListWithdrawalsRequest()).value() else { return }
+        await Self.withdraw(list.withdrawals.map { .init(tag: $0.tag, before: $0.before.seconds * 1000 + Int64($0.before.nanos / 1_000_000)) })
     }
 
     /// This device was removed in Devices: off until yoke opens again or it is turned on.
@@ -239,6 +262,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Task { await Pusher.shared.registered(token: deviceToken) }
+    }
+
+    // A push that shows nothing, from the relay: notifications to remove ("w", sealed as a notification is).
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard let sealed = userInfo["w"] as? String, let key = PushKey.load(group: Pusher.group),
+              let ws = (try? SealedPush.open(base64URL: sealed, with: key))?.withdraw else { return .noData }
+        await Pusher.withdraw(ws)
+        return .newData
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {

@@ -8,9 +8,18 @@ import me.alex4386.inaba.yoke.PushMode
 import me.alex4386.inaba.yoke.YokeApp
 import org.json.JSONObject
 
-/** What FCM brings: a data message with the sealed notification in "s" (internal/pushrelay/fcm.go). */
+/**
+ * What FCM brings: a data message with the sealed notification in "s", or in "w" notifications to remove
+ * (internal/pushrelay/fcm.go).
+ */
 class FcmService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
+        message.data["w"]?.let { sealed ->
+            val m = runCatching { JSONObject(String(PushKey.open((application as YokeApp).store, Base64.decode(sealed, Base64.URL_SAFE or Base64.NO_PADDING)))) }.getOrNull()
+            val ws = m?.optJSONArray("withdraw") ?: return
+            Notifier.withdraw(this, (0 until ws.length()).map { ws.getJSONObject(it).let { w -> w.optString("tag") to w.optLong("before") } })
+            return
+        }
         val sealed = message.data["s"] ?: return
         // One still on its way for an account signed out of is not shown, should the server not have heard of the sign-out.
         if ((application as YokeApp).inaba.value == null) return
@@ -21,7 +30,7 @@ class FcmService : FirebaseMessagingService() {
             return
         }
         val url = m.optString("url")
-        Notifier.show(this, m.optString("title"), m.optString("body"), m.optString("tag", url), m.optBoolean("high"), Notifier.threadOf(url))
+        Notifier.show(this, m.optString("title"), m.optString("body"), m.optString("tag", url), m.optBoolean("high"), Notifier.threadOf(url), m.optLong("at"))
     }
 
     override fun onNewToken(token: String) {

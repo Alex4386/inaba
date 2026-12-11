@@ -32,5 +32,29 @@ public enum SealedPush {
     }
 }
 
+/// Which shown notifications withdrawals remove, by libinaba (inaba_push_withdrawn, internal/rules.Withdrawn).
+public enum Withdrawals {
+    /// A notification shown: its tag, and when the server sent it (0 when not known, shown by an older version).
+    public struct Shown: Encodable {
+        let tag: String, at: Int64
+        public init(tag: String, at: Int64) { (self.tag, self.at) = (tag, at) }
+    }
+
+    private struct Request: Encodable {
+        let shown: [Shown], withdraw: [PushMessage.Withdrawal]
+    }
+
+    /// The indexes of those in shown that ws remove.
+    public static func removed(_ shown: [Shown], by ws: [PushMessage.Withdrawal]) -> [Int] {
+        guard let body = try? JSONEncoder().encode(Request(shown: shown, withdraw: ws)) else { return [] }
+        var out: UnsafeMutablePointer<UInt8>?
+        var n = 0
+        let code = body.withUnsafeBytes { inaba_push_withdrawn($0.bindMemory(to: UInt8.self).baseAddress, $0.count, &out, &n) }
+        defer { inaba_free(out) }
+        guard code == 0, let out else { return [] }
+        return (try? JSONDecoder().decode([Int].self, from: Data(bytes: out, count: n))) ?? []
+    }
+}
+
 /// This device's key, kept where the Live Activity's widget reads it too, which links no libinaba.
 public typealias PushKey = InabaActivity.PushKey

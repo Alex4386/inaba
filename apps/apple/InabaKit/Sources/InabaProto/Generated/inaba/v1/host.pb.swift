@@ -401,6 +401,27 @@ public struct Inaba_V1_Thread: @unchecked Sendable {
     set {_uniqueStorage()._backgroundTasks = newValue}
   }
 
+  /// Where it is, as every client of its people shows it (internal/rules' Phase…: "working", "waiting" on
+  /// background work, "needsYou", "done" or "failed"), the host deciding it once for all. Empty from an
+  /// older host.
+  public var phase: String {
+    get {return _storage._phase}
+    set {_uniqueStorage()._phase = newValue}
+  }
+
+  /// When phase began, which Live Activities and Live Updates time from: working, when the turn (the
+  /// host's or the agent's own) started; waiting, when the oldest background work still running started;
+  /// needsYou, when the question was asked; done and failed, when the turn ended. Unset when not known,
+  /// and from an older host.
+  public var phaseSince: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._phaseSince ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._phaseSince = newValue}
+  }
+  /// Returns true if `phaseSince` has been explicitly set.
+  public var hasPhaseSince: Bool {return _storage._phaseSince != nil}
+  /// Clears the value of `phaseSince`. Subsequent reads from it will return its default value.
+  public mutating func clearPhaseSince() {_uniqueStorage()._phaseSince = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5413,6 +5434,8 @@ public struct Inaba_V1_Alert: Sendable {
   /// Why the turn failed, for turn.failed.
   public var error: String = String()
 
+  /// When it happened; for thread.state, when the phase began (the thread's phase_since), unset when the
+  /// host does not know.
   public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
     set {_at = newValue}
@@ -5438,6 +5461,10 @@ public struct Inaba_V1_Alert: Sendable {
   /// For thread.state, what the agent is doing while working (the thread's activity), or what it waits
   /// on while waiting (its first waiting_for): sent again when it changes. An older server ignores it.
   public var activity: String = String()
+
+  /// The seq of the event the alert is about, so the server can tell whether a person who read the
+  /// thread up to a seq saw it. 0 from an older host.
+  public var seq: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5524,7 +5551,7 @@ extension Inaba_V1_Provider: SwiftProtobuf.Message, SwiftProtobuf._MessageImplem
 
 extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Thread"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{c}\u{14}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}provider\0\u{1}cwd\0\u{1}title\0\u{1}mode\0\u{1}status\0\u{3}native_session_id\0\u{3}last_seq\0\u{3}created_at\0\u{3}project_id\0\u{3}updated_at\0\u{1}activity\0\u{1}queue\0\u{3}queue_paused\0\u{1}options\0\u{1}worktree\0\u{1}commands\0\u{1}usage\0\u{1}rewound\0\u{2}\u{2}labels\0\u{1}layout\0\u{1}named\0\u{3}handoff_from\0\u{3}last_turn_failed\0\u{3}activity_seq\0\u{3}background_agents\0\u{1}language\0\u{3}resume_command\0\u{3}waiting_for\0\u{3}background_agents_total\0\u{3}background_tasks\0\u{1}phase\0\u{3}phase_since\0\u{c}\u{14}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -5558,6 +5585,8 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     var _waitingFor: [String] = []
     var _backgroundAgentsTotal: UInt32 = 0
     var _backgroundTasks: [Inaba_V1_BackgroundTask] = []
+    var _phase: String = String()
+    var _phaseSince: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -5599,6 +5628,8 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       _waitingFor = source._waitingFor
       _backgroundAgentsTotal = source._backgroundAgentsTotal
       _backgroundTasks = source._backgroundTasks
+      _phase = source._phase
+      _phaseSince = source._phaseSince
     }
   }
 
@@ -5648,6 +5679,8 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         case 30: try { try decoder.decodeRepeatedStringField(value: &_storage._waitingFor) }()
         case 31: try { try decoder.decodeSingularUInt32Field(value: &_storage._backgroundAgentsTotal) }()
         case 32: try { try decoder.decodeRepeatedMessageField(value: &_storage._backgroundTasks) }()
+        case 33: try { try decoder.decodeSingularStringField(value: &_storage._phase) }()
+        case 34: try { try decoder.decodeSingularMessageField(value: &_storage._phaseSince) }()
         default: break
         }
       }
@@ -5753,6 +5786,12 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       if !_storage._backgroundTasks.isEmpty {
         try visitor.visitRepeatedMessageField(value: _storage._backgroundTasks, fieldNumber: 32)
       }
+      if !_storage._phase.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._phase, fieldNumber: 33)
+      }
+      try { if let v = _storage._phaseSince {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 34)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -5793,6 +5832,8 @@ extension Inaba_V1_Thread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
         if _storage._waitingFor != rhs_storage._waitingFor {return false}
         if _storage._backgroundAgentsTotal != rhs_storage._backgroundAgentsTotal {return false}
         if _storage._backgroundTasks != rhs_storage._backgroundTasks {return false}
+        if _storage._phase != rhs_storage._phase {return false}
+        if _storage._phaseSince != rhs_storage._phaseSince {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -14669,7 +14710,7 @@ extension Inaba_V1_EndPeersResponse: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Alert"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0\u{1}message\0\u{1}title\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}event\0\u{3}thread_id\0\u{3}project_id\0\u{3}project_name\0\u{3}thread_title\0\u{1}automation\0\u{1}error\0\u{1}at\0\u{1}message\0\u{1}title\0\u{3}agents_running\0\u{3}agents_total\0\u{1}activity\0\u{1}seq\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -14690,6 +14731,7 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       case 11: try { try decoder.decodeSingularUInt32Field(value: &self.agentsRunning) }()
       case 12: try { try decoder.decodeSingularUInt32Field(value: &self.agentsTotal) }()
       case 13: try { try decoder.decodeSingularStringField(value: &self.activity) }()
+      case 14: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
       default: break
       }
     }
@@ -14739,6 +14781,9 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if !self.activity.isEmpty {
       try visitor.visitSingularStringField(value: self.activity, fieldNumber: 13)
     }
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 14)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -14756,6 +14801,7 @@ extension Inaba_V1_Alert: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if lhs.agentsRunning != rhs.agentsRunning {return false}
     if lhs.agentsTotal != rhs.agentsTotal {return false}
     if lhs.activity != rhs.activity {return false}
+    if lhs.seq != rhs.seq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -193,6 +193,10 @@ func (h *Host) OpenData(path string) error {
 		// Background workflows and tasks ran inside the agent's session, which the restart ended.
 		background := inBackground(meta)
 		meta.BackgroundAgents, meta.BackgroundAgentsTotal, meta.WaitingFor, meta.BackgroundTasks = 0, 0, nil, nil
+		// A thread saved before the host kept its phase, or left waiting on that work, is told where it is now.
+		if p := phaseOf(meta); meta.Phase != p {
+			meta.Phase, meta.PhaseSince = p, t.phaseSince()
+		}
 		// Nor is there one left to ask the agent to stop.
 		meta.Queue = slices.DeleteFunc(meta.Queue, func(q *inabav1.QueuedMessage) bool { return q.StopTask != "" })
 		resume := (running || background) && resumable(meta, t.events)

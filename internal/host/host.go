@@ -28,6 +28,7 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/ptyterm"
 	"github.com/Alex4386/inaba/internal/rpc"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/threadlog"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
@@ -216,8 +217,9 @@ type thread struct {
 	reload bool
 	// from is where the message the running turn is on came from, when another thread's agent sent it (SentFrom); under mu.
 	from *inabav1.AgentFrom
-	// inTurn is whether a turn, the host's or the agent's own, is open in the log; under mu.
+	// inTurn is whether a turn, the host's or the agent's own, is open in the log, and turnAt when it started; under mu.
 	inTurn bool
+	turnAt *timestamppb.Timestamp
 
 	// turnMu keeps the starts and ends of the host's turns (runTurn) and the agent's own (agentEmit) in order.
 	turnMu sync.Mutex
@@ -326,7 +328,7 @@ func (t *thread) emit(e *inabav1.Event) {
 			}
 		}
 	case *inabav1.Event_TurnStarted:
-		t.inTurn = true
+		t.inTurn, t.turnAt = true, e.Time
 		t.meta.Status = inabav1.ThreadStatus_THREAD_STATUS_RUNNING
 		t.meta.Activity = ""
 		t.meta.LastTurnFailed = false
@@ -342,6 +344,7 @@ func (t *thread) emit(e *inabav1.Event) {
 		// The failed turn, if any, was taken back with the rest.
 		t.meta.LastTurnFailed = false
 	}
+	t.setPhase(e)
 	if t.bus != nil {
 		t.bus.publish(t.meta, e, t.copying)
 	}
@@ -823,8 +826,10 @@ func (h *Host) CreateThread(ctx context.Context, req *inabav1.CreateThreadReques
 			NativeSessionId: req.NativeSessionId,
 			Mode:            inabav1.ThreadMode_THREAD_MODE_STRUCTURED,
 			Status:          inabav1.ThreadStatus_THREAD_STATUS_IDLE,
-			CreatedAt:       timestamppb.Now(),
-			UpdatedAt:       timestamppb.Now(),
+			// No turn yet, so none to time.
+			Phase:     rules.PhaseDone,
+			CreatedAt: timestamppb.Now(),
+			UpdatedAt: timestamppb.Now(),
 		},
 	}
 	var err error

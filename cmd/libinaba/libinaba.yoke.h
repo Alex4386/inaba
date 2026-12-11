@@ -27,6 +27,10 @@ void inaba_free(uint8_t *data);
 // JSON of internal/push.Message, rather than a proto: the notification extension decodes it alone.
 int32_t inaba_push_open(const uint8_t *key, size_t key_len, const uint8_t *sealed, size_t len, uint8_t **out, size_t *out_len);
 
+// Which shown notifications a withdrawal removes (internal/rules.Withdrawn): takes the JSON
+// {"shown":[rules.Shown],"withdraw":[rules.Withdrawal]}, and answers the JSON array of the shown ones' indexes.
+int32_t inaba_push_withdrawn(const uint8_t *in, size_t len, uint8_t **out, size_t *out_len);
+
 // A server's address from what was typed or pasted (internal/rules.ServerURL), as the CLI and the
 // host sign in with it. Takes and answers UTF-8 text.
 int32_t inaba_server_url(const uint8_t *typed, size_t len, uint8_t **out, size_t *out_len);

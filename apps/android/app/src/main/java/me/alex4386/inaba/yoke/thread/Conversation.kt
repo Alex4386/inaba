@@ -813,11 +813,10 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     suspend fun searchFiles(query: String): List<String>? =
         runCatching { inaba.files(hostId).searchFiles(Files.SearchFilesRequest.newBuilder().setThreadId(threadId).setQuery(query).build()).getOrThrow().pathsList }.getOrNull()
 
-    /** The app leaves the screen while the agent is at it: it goes on as a Live Update, timed from when its turn began. */
+    /** The app leaves the screen while the agent is at it: it goes on as a Live Update, timed from when the host says its phase began. */
     fun carry() {
         val t = steady ?: return
-        val since = log.items.lastOrNull { it.hasTurn() && !it.turn.hasEndedAt() }?.let { ThreadLog.ms(it.turn.startedAt) }
-        LiveUpdates.carry(app, thread ?: t, hostId, t.title.ifEmpty { t.provider }, since)
+        LiveUpdates.carry(app, thread ?: t, hostId, t.title.ifEmpty { t.provider })
     }
 
     fun respond(requestId: String, optionId: String, content: com.google.protobuf.Struct? = null) = act {

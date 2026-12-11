@@ -2958,47 +2958,135 @@ public struct Inaba_V1_WatchNotificationsRequest: Sendable {
 }
 
 /// One notification, as a device shows it.
-public struct Inaba_V1_Notification: Sendable {
+public struct Inaba_V1_Notification: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var title: String = String()
+  public var title: String {
+    get {return _storage._title}
+    set {_uniqueStorage()._title = newValue}
+  }
 
-  public var body: String = String()
+  public var body: String {
+    get {return _storage._body}
+    set {_uniqueStorage()._body = newValue}
+  }
 
   /// The web UI's page for it, such as /ui/hosts/{host}/threads/{thread}.
-  public var url: String = String()
+  public var url: String {
+    get {return _storage._url}
+    set {_uniqueStorage()._url = newValue}
+  }
 
   /// Folds repeats: a later notification with the same tag takes the place of the earlier.
-  public var tag: String = String()
+  public var tag: String {
+    get {return _storage._tag}
+    set {_uniqueStorage()._tag = newValue}
+  }
 
   /// Something waiting on its person, kept on screen until dealt with.
-  public var high: Bool = false
+  public var high: Bool {
+    get {return _storage._high}
+    set {_uniqueStorage()._high = newValue}
+  }
 
-  public var hostID: String = String()
+  public var hostID: String {
+    get {return _storage._hostID}
+    set {_uniqueStorage()._hostID = newValue}
+  }
 
-  public var threadID: String = String()
+  public var threadID: String {
+    get {return _storage._threadID}
+    set {_uniqueStorage()._threadID = newValue}
+  }
 
   /// The alert it is about: "turn.ended", "turn.failed", "input.needed" or "agent.notified".
-  public var event: String = String()
+  public var event: String {
+    get {return _storage._event}
+    set {_uniqueStorage()._event = newValue}
+  }
 
   /// Set alone, with host_id and thread_id: the state of a turn the caller follows (StartLiveActivity
   /// with no device), not a notification to show. An app that knows it not sees no title and skips it.
   public var live: Inaba_V1_LiveState {
-    get {return _live ?? Inaba_V1_LiveState()}
-    set {_live = newValue}
+    get {return _storage._live ?? Inaba_V1_LiveState()}
+    set {_uniqueStorage()._live = newValue}
   }
   /// Returns true if `live` has been explicitly set.
-  public var hasLive: Bool {return self._live != nil}
+  public var hasLive: Bool {return _storage._live != nil}
   /// Clears the value of `live`. Subsequent reads from it will return its default value.
-  public mutating func clearLive() {self._live = nil}
+  public mutating func clearLive() {_uniqueStorage()._live = nil}
+
+  /// Set alone: notifications to remove where they are still shown. A notification goes when its tag
+  /// is listed and it was sent (at) no later than the withdrawal's before. An older app sees no title and skips it.
+  public var withdraw: [Inaba_V1_Withdrawal] {
+    get {return _storage._withdraw}
+    set {_uniqueStorage()._withdraw = newValue}
+  }
+
+  /// When the server sent the notification, on its own clock: what a withdrawal's before is compared with.
+  public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _storage._at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._at = newValue}
+  }
+  /// Returns true if `at` has been explicitly set.
+  public var hasAt: Bool {return _storage._at != nil}
+  /// Clears the value of `at`. Subsequent reads from it will return its default value.
+  public mutating func clearAt() {_uniqueStorage()._at = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _live: Inaba_V1_LiveState? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// A withdrawn notification: the tag it was shown with, and the server's time it was withdrawn at.
+/// One shown with that tag and sent at or before it goes; a later one with the same tag stays.
+public struct Inaba_V1_Withdrawal: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var tag: String = String()
+
+  public var before: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {return _before ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_before = newValue}
+  }
+  /// Returns true if `before` has been explicitly set.
+  public var hasBefore: Bool {return self._before != nil}
+  /// Clears the value of `before`. Subsequent reads from it will return its default value.
+  public mutating func clearBefore() {self._before = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _before: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public struct Inaba_V1_ListWithdrawalsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListWithdrawalsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var withdrawals: [Inaba_V1_Withdrawal] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 /// A followed turn's state, as the server pushes it sealed to an app device in its activity pushes.
@@ -3010,7 +3098,7 @@ public struct Inaba_V1_LiveState: Sendable {
   /// "working", "waiting", "needsYou", "done" or "failed"; done and failed end it.
   public var phase: String = String()
 
-  /// When the phase began.
+  /// When the phase began, as the host says it; unset when it does not know.
   public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
     get {return _at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
     set {_at = newValue}
@@ -9064,7 +9152,147 @@ extension Inaba_V1_WatchNotificationsRequest: SwiftProtobuf.Message, SwiftProtob
 
 extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Notification"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}title\0\u{1}body\0\u{1}url\0\u{1}tag\0\u{1}high\0\u{3}host_id\0\u{3}thread_id\0\u{1}event\0\u{1}live\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}title\0\u{1}body\0\u{1}url\0\u{1}tag\0\u{1}high\0\u{3}host_id\0\u{3}thread_id\0\u{1}event\0\u{1}live\0\u{1}withdraw\0\u{1}at\0")
+
+  fileprivate class _StorageClass {
+    var _title: String = String()
+    var _body: String = String()
+    var _url: String = String()
+    var _tag: String = String()
+    var _high: Bool = false
+    var _hostID: String = String()
+    var _threadID: String = String()
+    var _event: String = String()
+    var _live: Inaba_V1_LiveState? = nil
+    var _withdraw: [Inaba_V1_Withdrawal] = []
+    var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _title = source._title
+      _body = source._body
+      _url = source._url
+      _tag = source._tag
+      _high = source._high
+      _hostID = source._hostID
+      _threadID = source._threadID
+      _event = source._event
+      _live = source._live
+      _withdraw = source._withdraw
+      _at = source._at
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._title) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._body) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._url) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._tag) }()
+        case 5: try { try decoder.decodeSingularBoolField(value: &_storage._high) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._hostID) }()
+        case 7: try { try decoder.decodeSingularStringField(value: &_storage._threadID) }()
+        case 8: try { try decoder.decodeSingularStringField(value: &_storage._event) }()
+        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._live) }()
+        case 10: try { try decoder.decodeRepeatedMessageField(value: &_storage._withdraw) }()
+        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._at) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._title.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._title, fieldNumber: 1)
+      }
+      if !_storage._body.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._body, fieldNumber: 2)
+      }
+      if !_storage._url.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._url, fieldNumber: 3)
+      }
+      if !_storage._tag.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._tag, fieldNumber: 4)
+      }
+      if _storage._high != false {
+        try visitor.visitSingularBoolField(value: _storage._high, fieldNumber: 5)
+      }
+      if !_storage._hostID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._hostID, fieldNumber: 6)
+      }
+      if !_storage._threadID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._threadID, fieldNumber: 7)
+      }
+      if !_storage._event.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._event, fieldNumber: 8)
+      }
+      try { if let v = _storage._live {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+      } }()
+      if !_storage._withdraw.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._withdraw, fieldNumber: 10)
+      }
+      try { if let v = _storage._at {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      } }()
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_Notification, rhs: Inaba_V1_Notification) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._title != rhs_storage._title {return false}
+        if _storage._body != rhs_storage._body {return false}
+        if _storage._url != rhs_storage._url {return false}
+        if _storage._tag != rhs_storage._tag {return false}
+        if _storage._high != rhs_storage._high {return false}
+        if _storage._hostID != rhs_storage._hostID {return false}
+        if _storage._threadID != rhs_storage._threadID {return false}
+        if _storage._event != rhs_storage._event {return false}
+        if _storage._live != rhs_storage._live {return false}
+        if _storage._withdraw != rhs_storage._withdraw {return false}
+        if _storage._at != rhs_storage._at {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_Withdrawal: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Withdrawal"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}tag\0\u{1}before\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -9072,15 +9300,8 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.title) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.body) }()
-      case 3: try { try decoder.decodeSingularStringField(value: &self.url) }()
-      case 4: try { try decoder.decodeSingularStringField(value: &self.tag) }()
-      case 5: try { try decoder.decodeSingularBoolField(value: &self.high) }()
-      case 6: try { try decoder.decodeSingularStringField(value: &self.hostID) }()
-      case 7: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
-      case 8: try { try decoder.decodeSingularStringField(value: &self.event) }()
-      case 9: try { try decoder.decodeSingularMessageField(value: &self._live) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.tag) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._before) }()
       default: break
       }
     }
@@ -9091,46 +9312,67 @@ extension Inaba_V1_Notification: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     // allocates stack space for every if/case branch local when no optimizations
     // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
     // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.title.isEmpty {
-      try visitor.visitSingularStringField(value: self.title, fieldNumber: 1)
-    }
-    if !self.body.isEmpty {
-      try visitor.visitSingularStringField(value: self.body, fieldNumber: 2)
-    }
-    if !self.url.isEmpty {
-      try visitor.visitSingularStringField(value: self.url, fieldNumber: 3)
-    }
     if !self.tag.isEmpty {
-      try visitor.visitSingularStringField(value: self.tag, fieldNumber: 4)
+      try visitor.visitSingularStringField(value: self.tag, fieldNumber: 1)
     }
-    if self.high != false {
-      try visitor.visitSingularBoolField(value: self.high, fieldNumber: 5)
-    }
-    if !self.hostID.isEmpty {
-      try visitor.visitSingularStringField(value: self.hostID, fieldNumber: 6)
-    }
-    if !self.threadID.isEmpty {
-      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 7)
-    }
-    if !self.event.isEmpty {
-      try visitor.visitSingularStringField(value: self.event, fieldNumber: 8)
-    }
-    try { if let v = self._live {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    try { if let v = self._before {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
     } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
-  public static func ==(lhs: Inaba_V1_Notification, rhs: Inaba_V1_Notification) -> Bool {
-    if lhs.title != rhs.title {return false}
-    if lhs.body != rhs.body {return false}
-    if lhs.url != rhs.url {return false}
+  public static func ==(lhs: Inaba_V1_Withdrawal, rhs: Inaba_V1_Withdrawal) -> Bool {
     if lhs.tag != rhs.tag {return false}
-    if lhs.high != rhs.high {return false}
-    if lhs.hostID != rhs.hostID {return false}
-    if lhs.threadID != rhs.threadID {return false}
-    if lhs.event != rhs.event {return false}
-    if lhs._live != rhs._live {return false}
+    if lhs._before != rhs._before {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListWithdrawalsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListWithdrawalsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListWithdrawalsRequest, rhs: Inaba_V1_ListWithdrawalsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListWithdrawalsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListWithdrawalsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}withdrawals\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.withdrawals) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.withdrawals.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.withdrawals, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListWithdrawalsResponse, rhs: Inaba_V1_ListWithdrawalsResponse) -> Bool {
+    if lhs.withdrawals != rhs.withdrawals {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

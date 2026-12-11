@@ -1,7 +1,6 @@
 package host
 
 import (
-	"cmp"
 	"context"
 	"log/slog"
 	"slices"
@@ -53,20 +52,22 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 	if slices.Contains(req.Events, rules.EventThreadState) {
 		states = map[string]sentState{}
 	}
-	// tell sends th's state if it changed; mu is held.
-	tell := func(th *inabav1.Thread, at func() *timestamppb.Timestamp) {
-		// Counts that change in a phase keep its start, as a server that keeps none times from it.
-		prev := states[th.GetId()]
-		st := sentState{phaseOf(th), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), th.GetTitle(), prev.since}
-		if prev == st {
-			return
+	// tell sends th's state if it changed, its phase and when that began as the host keeps them; mu is held.
+	tell := func(th *inabav1.Thread) {
+		var since time.Time
+		if s := th.GetPhaseSince(); s != nil {
+			since = s.AsTime()
 		}
-		if st.phase != prev.phase {
-			st.since = cmp.Or(at(), timestamppb.Now())
+		st := sentState{th.GetPhase(), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), th.GetTitle(), since}
+		if states[th.GetId()] == st {
+			return
 		}
 		states[th.GetId()] = st
 		al := &inabav1.Alert{Event: rules.EventThreadState, ThreadId: th.GetId(), Message: st.phase, AgentsRunning: st.running, AgentsTotal: st.total,
-			Activity: st.activity, ThreadTitle: st.title, At: st.since}
+			Activity: st.activity, ThreadTitle: st.title}
+		if !since.IsZero() {
+			al.At = th.GetPhaseSince()
+		}
 		if _, waits := pending[th.GetId()]; waits {
 			pending[th.GetId()] = al
 			return
@@ -93,7 +94,7 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		// does before it would read the alert as one. Its background agents' counts go with it.
 		if states != nil {
 			mu.Lock()
-			tell(te.Thread, te.Event.GetTime)
+			tell(te.Thread)
 			mu.Unlock()
 		}
 		// An older server would word an event it does not know as "Finished".
@@ -122,11 +123,11 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 			if _, told := states[th.GetId()]; told {
 				continue
 			}
-			if p := phaseOf(th); (p == rules.PhaseDone || p == rules.PhaseFailed) && time.Since(th.GetUpdatedAt().AsTime()) > recentlyChanged &&
+			if p := th.GetPhase(); (p == rules.PhaseDone || p == rules.PhaseFailed) && time.Since(th.GetUpdatedAt().AsTime()) > recentlyChanged &&
 				!slices.Contains(req.Threads, th.GetId()) {
 				continue
 			}
-			tell(th, t.phaseSince)
+			tell(th)
 		}
 		mu.Unlock()
 	}
@@ -170,13 +171,30 @@ type sentState struct {
 	running, total uint32
 	activity       string
 	title          string
-	since          *timestamppb.Timestamp // when the phase began
+	since          time.Time // when the phase began, zero when not known
+}
+
+// setPhase notes the thread's phase and when it began, which every client times from, once here: a turn from
+// its start, background work from when the oldest of it still running started, a question from when it was
+// asked, a turn's end from when it ended. A phase kept keeps its start, so neither a reconnect nor a read
+// resets a timer. e moved the thread; t.mu is held.
+func (t *thread) setPhase(e *inabav1.Event) {
+	p, since := phaseOf(t.meta), t.meta.PhaseSince
+	switch {
+	case p == rules.PhaseWorking:
+		since = t.turnAt
+	case p == rules.PhaseWaiting && len(t.meta.BackgroundTasks) > 0:
+		// Oldest first, as backgroundTasks sorts them.
+		since = t.meta.BackgroundTasks[0].StartedAt
+	case p != t.meta.Phase:
+		since = e.Time
+	}
+	t.meta.Phase, t.meta.PhaseSince = p, since
 }
 
 // phaseSince is when the thread came to its phase, as near as its log tells: its last event that moves one.
+// For a thread saved before the host kept its phase. t.mu is held.
 func (t *thread) phaseSince() *timestamppb.Timestamp {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	for i := len(t.events) - 1; i >= 0; i-- {
 		switch t.events[i].Payload.(type) {
 		case *inabav1.Event_TurnStarted, *inabav1.Event_TurnEnded, *inabav1.Event_PermissionRequest, *inabav1.Event_FormRequest, *inabav1.Event_PermissionResolved:
@@ -189,7 +207,7 @@ func (t *thread) phaseSince() *timestamppb.Timestamp {
 // activityOf is what a thread.state tells the agent is doing: its activity while working, what it
 // waits on first while waiting, as the threads list shows them.
 func activityOf(th *inabav1.Thread) string {
-	switch phaseOf(th) {
+	switch th.GetPhase() {
 	case rules.PhaseWorking:
 		return th.GetActivity()
 	case rules.PhaseWaiting:
@@ -231,7 +249,7 @@ func (a alerts) EndPeers(_ context.Context, req *inabav1.EndPeersRequest) (*inab
 // alertFor is the alert a thread event makes, nil for one that makes none.
 func (h *Host) alertFor(te module.ThreadEvent) *inabav1.Alert {
 	th := te.Thread
-	al := &inabav1.Alert{ThreadId: th.GetId(), ProjectId: th.GetProjectId(), ThreadTitle: th.GetTitle(), Automation: th.GetLabels()[module.AutomationLabel] != "", At: timestamppb.Now()}
+	al := &inabav1.Alert{ThreadId: th.GetId(), ProjectId: th.GetProjectId(), ThreadTitle: th.GetTitle(), Automation: th.GetLabels()[module.AutomationLabel] != "", At: timestamppb.Now(), Seq: te.Event.GetSeq()}
 	switch {
 	case te.Event.GetTurnEnded() != nil:
 		ended := te.Event.GetTurnEnded()

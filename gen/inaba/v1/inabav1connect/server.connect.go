@@ -221,6 +221,9 @@ const (
 	// NotificationServiceWatchNotificationsProcedure is the procedure name of the NotificationService's
 	// WatchNotifications RPC.
 	NotificationServiceWatchNotificationsProcedure = "/inaba.v1.NotificationService/WatchNotifications"
+	// NotificationServiceListWithdrawalsProcedure is the procedure name of the NotificationService's
+	// ListWithdrawals RPC.
+	NotificationServiceListWithdrawalsProcedure = "/inaba.v1.NotificationService/ListWithdrawals"
 	// NotificationServiceDeleteDeviceProcedure is the procedure name of the NotificationService's
 	// DeleteDevice RPC.
 	NotificationServiceDeleteDeviceProcedure = "/inaba.v1.NotificationService/DeleteDevice"
@@ -3023,6 +3026,13 @@ var (
 			Procedure:  NotificationServiceWatchNotificationsProcedure,
 		}
 	})
+	notificationServiceListWithdrawalsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("NotificationService").Methods().ByName("ListWithdrawals"),
+			Procedure:  NotificationServiceListWithdrawalsProcedure,
+		}
+	})
 	notificationServiceDeleteDeviceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -3115,6 +3125,10 @@ type NotificationServiceClient interface {
 	// is sent while the call is open; nothing is replayed. An empty notification comes first, when the
 	// call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
 	WatchNotifications(context.Context, *v1.WatchNotificationsRequest) (NotificationServiceWatchNotificationsClientStream, error)
+	// The caller's notifications the server withdrew lately (answered, or their thread read), for an
+	// app or page that opens to remove those it still shows: a withdraw push may not have reached it.
+	// Kept in memory for a day; a restart forgets them.
+	ListWithdrawals(context.Context, *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error)
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -3190,6 +3204,10 @@ type NotificationServiceHandler interface {
 	// is sent while the call is open; nothing is replayed. An empty notification comes first, when the
 	// call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
 	WatchNotifications(context.Context, *v1.WatchNotificationsRequest, NotificationServiceWatchNotificationsServerStream) error
+	// The caller's notifications the server withdrew lately (answered, or their thread read), for an
+	// app or page that opens to remove those it still shows: a withdraw push may not have reached it.
+	// Kept in memory for a day; a restart forgets them.
+	ListWithdrawals(context.Context, *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error)
 	DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error)
 	// Sends a test notification to one of the caller's devices.
 	TestDevice(context.Context, *v1.TestDeviceRequest) (*v1.TestDeviceResponse, error)
@@ -3228,6 +3246,7 @@ func RegisterNotificationServiceHandler(server *connect.Server, svc Notification
 		connect.Method{Spec: notificationServiceListDevicesSpec(), Handler: adapter.listDevices},
 		connect.Method{Spec: notificationServiceStartLiveActivitySpec(), Handler: adapter.startLiveActivity},
 		connect.Method{Spec: notificationServiceWatchNotificationsSpec(), Handler: adapter.watchNotifications},
+		connect.Method{Spec: notificationServiceListWithdrawalsSpec(), Handler: adapter.listWithdrawals},
 		connect.Method{Spec: notificationServiceDeleteDeviceSpec(), Handler: adapter.deleteDevice},
 		connect.Method{Spec: notificationServiceTestDeviceSpec(), Handler: adapter.testDevice},
 		connect.Method{Spec: notificationServiceListSnoozesSpec(), Handler: adapter.listSnoozes},
@@ -3278,6 +3297,10 @@ func (UnimplementedNotificationServiceHandler) StartLiveActivity(context.Context
 
 func (UnimplementedNotificationServiceHandler) WatchNotifications(context.Context, *v1.WatchNotificationsRequest, NotificationServiceWatchNotificationsServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.WatchNotifications is not implemented")
+}
+
+func (UnimplementedNotificationServiceHandler) ListWithdrawals(context.Context, *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.NotificationService.ListWithdrawals is not implemented")
 }
 
 func (UnimplementedNotificationServiceHandler) DeleteDevice(context.Context, *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error) {
@@ -3362,6 +3385,14 @@ func (c *notificationServiceClient) WatchNotifications(ctx context.Context, req 
 		return NotificationServiceWatchNotificationsClientStream{}, err
 	}
 	return NotificationServiceWatchNotificationsClientStream{stream: stream}, nil
+}
+
+func (c *notificationServiceClient) ListWithdrawals(ctx context.Context, req *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error) {
+	var res v1.ListWithdrawalsResponse
+	if err := c.client.CallUnary(ctx, notificationServiceListWithdrawalsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *notificationServiceClient) DeleteDevice(ctx context.Context, req *v1.DeleteDeviceRequest) (*v1.DeleteDeviceResponse, error) {
@@ -3500,6 +3531,18 @@ func (h notificationServiceHandler) watchNotifications(ctx context.Context, _ co
 		return err
 	}
 	return h.svc.WatchNotifications(ctx, &req, NotificationServiceWatchNotificationsServerStream{stream: stream})
+}
+
+func (h notificationServiceHandler) listWithdrawals(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWithdrawalsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWithdrawals(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h notificationServiceHandler) deleteDevice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

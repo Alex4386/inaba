@@ -30,7 +30,7 @@ var fcmEndpoint = "https://fcm.googleapis.com/v1/projects/%s/messages:send"
 // holds to one each ten seconds, wait out Doze as APNs's priority 5 does. None
 // has a collapse key: FCM keeps four at most for a device, and more lose messages kept while it is
 // offline; the app folds repeats itself, by the tag inside the sealed message, which Google then
-// does not see either.
+// does not see either. A withdrawal comes in "w", at normal priority.
 func newFCM(ctx context.Context, credentials []byte) (deliver, error) {
 	creds, err := google.CredentialsFromJSON(ctx, credentials, "https://www.googleapis.com/auth/firebase.messaging")
 	if err != nil || creds.ProjectID == "" {
@@ -42,11 +42,16 @@ func newFCM(ctx context.Context, credentials []byte) (deliver, error) {
 func fcmDeliver(endpoint string, client *http.Client) deliver {
 	return func(ctx context.Context, d device, in push.RelayRequest) (bool, error) {
 		priority := "HIGH"
-		if in.Activity != "" && !in.High {
+		if (in.Activity != "" && !in.High) || in.Withdraw {
 			priority = "NORMAL"
 		}
 		android := map[string]any{"priority": priority, "ttl": "3600s"}
 		data := map[string]string{"s": in.Sealed}
+		// Notifications to remove, in "w" so an older app, which shows what is in "s", skips it; at normal
+		// priority, as it shows nothing, and FCM lowers an app whose high-priority messages show nothing.
+		if in.Withdraw {
+			data = map[string]string{"w": in.Sealed}
+		}
 		// A followed turn's state ("update" or "end"), which the app shows as its Live Update rather than a notification.
 		if in.Activity != "" {
 			data["a"] = in.Activity

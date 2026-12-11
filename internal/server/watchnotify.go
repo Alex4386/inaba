@@ -5,10 +5,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/push"
+	"github.com/Alex4386/inaba/internal/rules"
 )
 
 // maxWatchers is how many WatchNotifications calls one account keeps open at once; past it the call is refused.
@@ -26,6 +28,11 @@ func (n notifications) WatchNotifications(ctx context.Context, _ *inabav1.WatchN
 	}
 	ch := make(chan *inabav1.Notification, 16)
 	s := n.s
+	// What was taken back lately comes right after the first, empty one: the app may have missed it while
+	// its call was closed.
+	if ws := s.withdrawnFor(uid); len(ws) > 0 {
+		ch <- &inabav1.Notification{Withdraw: ws}
+	}
 	s.watchersMu.Lock()
 	if len(s.watchers[uid]) >= maxWatchers {
 		s.watchersMu.Unlock()
@@ -89,7 +96,23 @@ func (s *Server) tellWatchers(uid, hostID string, al *inabav1.Alert, m push.Mess
 	defer s.watchersMu.Unlock()
 	for ch := range s.watchers[uid] {
 		select {
-		case ch <- &inabav1.Notification{Title: m.Title, Body: m.Body, Url: m.URL, Tag: m.Tag, High: m.High, HostId: hostID, ThreadId: al.ThreadId, Event: al.Event}:
+		case ch <- &inabav1.Notification{Title: m.Title, Body: m.Body, Url: m.URL, Tag: m.Tag, High: m.High, HostId: hostID, ThreadId: al.ThreadId, Event: al.Event, At: timestamppb.New(time.UnixMilli(m.At))}:
+		default:
+		}
+	}
+}
+
+// tellWatchersWithdraw hands withdrawals to the account's open WatchNotifications calls, as tellWatchers does.
+func (s *Server) tellWatchersWithdraw(uid string, list []rules.Withdrawal) {
+	m := &inabav1.Notification{}
+	for _, w := range list {
+		m.Withdraw = append(m.Withdraw, withdrawalMessage(w))
+	}
+	s.watchersMu.Lock()
+	defer s.watchersMu.Unlock()
+	for ch := range s.watchers[uid] {
+		select {
+		case ch <- m:
 		default:
 		}
 	}

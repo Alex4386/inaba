@@ -10,8 +10,9 @@ import AppIntents
 public struct TurnState: Codable, Equatable, Sendable {
     public enum Phase: String, Codable, Sendable { case working, waiting, needsYou, done, failed }
     public var phase: Phase
-    /// When this phase began, in seconds since 1970: the elapsed timer counts from it.
-    public var at: Double
+    /// When this phase began, in seconds since 1970, as the host says (Thread's phase_since): the elapsed timer counts
+    /// from it. nil when the host does not say, and the timer shows -:--, never the device's own clock.
+    public var at: Double?
     /// How many of the thread's background agents run, and its still-running workflows have in all (Thread's
     /// background_agents and background_agents_total); nil at none, and from a server that sends no counts.
     public var agentsRunning: Int?
@@ -24,7 +25,7 @@ public struct TurnState: Codable, Equatable, Sendable {
     public var title: String?
     public var hostName: String?
 
-    public init(phase: Phase, at: Double, agentsRunning: Int = 0, agentsTotal: Int = 0, activity: String = "", title: String = "", hostName: String? = nil) {
+    public init(phase: Phase, at: Double?, agentsRunning: Int = 0, agentsTotal: Int = 0, activity: String = "", title: String = "", hostName: String? = nil) {
         (self.phase, self.at, self.hostName) = (phase, at, hostName)
         (self.agentsRunning, self.agentsTotal) = agentsRunning > 0 ? (agentsRunning, agentsTotal) : (nil, nil)
         (self.activity, self.title) = (Self.short(activity), Self.short(title))
@@ -84,9 +85,20 @@ public struct PushMessage: Codable, Equatable, Sendable {
     /// Folds repeats: the notifications of one thread show as one stack.
     public var tag: String?
     public var high: Bool?
+    /// When the server sent it, its Unix milliseconds: what a withdrawal's before is compared with.
+    public var at: Int64?
+    /// Set on one with no title or body: notifications to remove where they are still shown, not one to show.
+    public var withdraw: [Withdrawal]?
 
-    public init(title: String, body: String, url: String? = nil, tag: String? = nil, high: Bool? = nil) {
-        (self.title, self.body, self.url, self.tag, self.high) = (title, body, url, tag, high)
+    public init(title: String, body: String, url: String? = nil, tag: String? = nil, high: Bool? = nil, at: Int64? = nil, withdraw: [Withdrawal]? = nil) {
+        (self.title, self.body, self.url, self.tag, self.high, self.at, self.withdraw) = (title, body, url, tag, high, at, withdraw)
+    }
+
+    /// A notification the server took back (internal/rules.Withdrawal): its tag, and when, in the server's Unix milliseconds.
+    public struct Withdrawal: Codable, Equatable, Sendable {
+        public var tag: String
+        public var before: Int64
+        public init(tag: String, before: Int64) { (self.tag, self.before) = (tag, before) }
     }
 
     /// The category of a thread's notification, which the app gives a Reply action: set by the extension, registered by the app.
@@ -215,7 +227,7 @@ public struct ThreadActivity: ActivityAttributes {
         /// The state in plain, opened with the key when sealed; nil when it cannot be.
         public func turn(key: () -> Curve25519.KeyAgreement.PrivateKey?) -> TurnState? {
             if let sealed { return key().flatMap { try? Sealed.open(TurnState.self, base64URL: sealed, with: $0) } }
-            guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)), let at else { return nil }
+            guard let phase = phase.flatMap(TurnState.Phase.init(rawValue:)) else { return nil }
             return TurnState(phase: phase, at: at, agentsRunning: agentsRunning ?? 0, agentsTotal: agentsTotal ?? 0, activity: activity ?? "",
                              title: title ?? "", hostName: hostName)
         }

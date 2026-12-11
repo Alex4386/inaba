@@ -6,10 +6,13 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Alex4386/inaba/internal/pushseal"
@@ -31,6 +34,9 @@ type RelayRequest struct {
 	// At, Unix seconds, is when the server made the activity's state: APNs's timestamp, by which the
 	// device drops a state older than the one it shows. Unset, the relay's own clock (an older server).
 	At int64 `json:"at,omitempty"`
+	// Withdraw is set by the relay for what came to /v1/withdraw, never on the wire: an older relay would
+	// show it, so it goes to a path of its own.
+	Withdraw bool `json:"-"`
 }
 
 type relay struct {
@@ -38,6 +44,8 @@ type relay struct {
 	// public refuses the server's own network; listed may reach it, for the relays the operator named.
 	public, listed *http.Client
 	allowed        func(relay string) bool
+	// old are the relays, by origin, that answered they take no withdrawals, and when.
+	old sync.Map
 }
 
 // NewRelay sends app notifications through the push relay each device named when it registered
@@ -64,7 +72,41 @@ func (r *relay) Send(ctx context.Context, d store.PushDevice, m Message) error {
 	if err != nil {
 		return err
 	}
-	return r.post(ctx, d, RelayRequest{Handle: d.Endpoint, High: m.High, Collapse: m.Tag}, plain)
+	return r.post(ctx, d, "/v1/send", RelayRequest{Handle: d.Endpoint, High: m.High, Collapse: m.Tag}, plain)
+}
+
+// Withdraw asks the relay to take notifications back on the device, by a push that shows nothing
+// (pushrelay's /v1/withdraw). An older relay has no such path; it is not asked again for relayOldFor,
+// so a passing 404 from a proxy in front of it does not end withdrawals for good.
+func (r *relay) Withdraw(ctx context.Context, d store.PushDevice, m Message) error {
+	if at, old := r.old.Load(origin(d.Relay)); old && time.Since(at.(time.Time)) < relayOldFor {
+		return nil
+	}
+	plain, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	err = r.post(ctx, d, "/v1/withdraw", RelayRequest{Handle: d.Endpoint}, plain)
+	if errors.Is(err, errNoPath) {
+		r.old.Store(origin(d.Relay), time.Now())
+		return nil
+	}
+	return err
+}
+
+// relayOldFor is how long a relay that answered it has no withdrawal path is left unasked.
+const relayOldFor = time.Hour
+
+// errNoPath is a relay answering it has no such path: an older one.
+var errNoPath = errors.New("push relay: no such path")
+
+// origin is where a relay is, so its paths share what is known of it.
+func origin(relay string) string {
+	u, err := url.Parse(relay)
+	if err != nil {
+		return relay
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host)
 }
 
 // ActivitySender pushes to a Live Activity on an app device: through the device's relay, to the
@@ -75,11 +117,11 @@ type ActivitySender interface {
 }
 
 func (r *relay) SendActivity(ctx context.Context, d store.PushDevice, handle, event string, state []byte, high bool, at time.Time) error {
-	return r.post(ctx, d, RelayRequest{Handle: handle, High: high, Activity: event, At: at.Unix()}, state)
+	return r.post(ctx, d, "/v1/send", RelayRequest{Handle: handle, High: high, Activity: event, At: at.Unix()}, state)
 }
 
-// post seals plain to the device's key and asks the device's relay, signed, to send in with it.
-func (r *relay) post(ctx context.Context, d store.PushDevice, in RelayRequest, plain []byte) error {
+// post seals plain to the device's key and asks the device's relay, signed, at path, to send in with it.
+func (r *relay) post(ctx context.Context, d store.PushDevice, path string, in RelayRequest, plain []byte) error {
 	key, err := base64.RawURLEncoding.DecodeString(d.P256dh)
 	if err != nil {
 		return fmt.Errorf("push: the device's key: %w", err)
@@ -90,7 +132,7 @@ func (r *relay) post(ctx context.Context, d store.PushDevice, in RelayRequest, p
 	}
 	in.Sealed = base64.RawURLEncoding.EncodeToString(sealed)
 	body, _ := json.Marshal(in)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(d.Relay, "/")+"/v1/send", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(d.Relay, "/")+path, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -108,6 +150,8 @@ func (r *relay) post(ctx context.Context, d store.PushDevice, in RelayRequest, p
 	switch {
 	case res.StatusCode == http.StatusGone:
 		return ErrGone
+	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusMethodNotAllowed:
+		return fmt.Errorf("%w: %s", errNoPath, res.Status)
 	case res.StatusCode >= 300:
 		return fmt.Errorf("push relay: %s", res.Status)
 	}

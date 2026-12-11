@@ -56,9 +56,11 @@ type liveActivity struct {
 	user, device, handle string
 	// watch is the one with no device, which the account's WatchNotifications calls are told.
 	watch bool
-	// phase is the last one pushed to it, "" before any, and agents the background agents' counts with it.
+	// phase is the last one pushed to it, "" before any, agents the background agents' counts with it, and at
+	// when the host said the phase began.
 	phase  string
 	agents agentCounts
+	at     time.Time
 	// activity is what the agent was doing, and title the thread's, as last pushed with the phase,
 	// and pushed when that was.
 	activity, title string
@@ -165,16 +167,17 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 		}
 	}
 	key := activityKey{req.HostId, req.ThreadId}
-	// A phase the thread came to before the activity was given goes to it now, its end above all.
+	// A phase the thread came to before the activity was given goes to it now, its end above all; the
+	// working the app started it with only for when it began, which waits on the device's while.
 	if seen, ok := n.s.followActivity(key, a); ok {
-		n.s.pushActivities(req.HostId, key, seen, []duePush{{a, true}})
+		n.s.pushActivities(req.HostId, key, seen, []duePush{{a, seen.phase != rules.PhaseWorking}})
 	}
 	return &inabav1.StartLiveActivityResponse{}, nil
 }
 
 // followActivity keeps a, in place of one the same device (or the account's calls) had on the thread, dropping the account's
-// oldest past maxActivities. It returns the thread's phase of the last minute when that is past the
-// working the app started the activity with, which a has then taken; a has not been kept if it ended.
+// oldest past maxActivities. It returns the thread's phase of the last minute, which a has then taken:
+// the app starts it working with no time, which a working seen gives it; a has not been kept if it ended.
 // An end from before the app started a (by its since) is the turn before's, and not taken.
 // shortcut: an older app gives no since, and its activity given before the host tells its new turn's
 // working takes the turn before's end and ends at once.
@@ -188,8 +191,8 @@ func (s *Server) followActivity(key activityKey, a *liveActivity) (seenPhase, bo
 	seen, ok := s.seenPhases[key]
 	ended := seen.phase == rules.PhaseDone || seen.phase == rules.PhaseFailed
 	before := ended && !a.since.IsZero() && seen.at.Before(a.since.Add(-startSkew))
-	if ok && time.Since(seen.seen) < phaseMemory && seen.phase != rules.PhaseWorking && !before {
-		a.phase, a.agents, a.activity, a.title = seen.phase, seen.agents, seen.activity, seen.title
+	if ok && time.Since(seen.seen) < phaseMemory && !before {
+		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = seen.phase, seen.agents, seen.at, seen.activity, seen.title, time.Now()
 		if ended {
 			if len(s.activities[key]) == 0 {
 				delete(s.activities, key)
@@ -272,15 +275,13 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 	if phase == "" {
 		return
 	}
-	at := time.Now()
+	// When the phase began is the host's to say (its Thread.phase_since), passed on as it is: zero when
+	// it does not know, and the devices show no time.
+	var at time.Time
 	if al.At != nil {
 		at = al.At.AsTime()
 	}
 	s.activitiesMu.Lock()
-	// Counts that change in a phase leave the timer counting from when the phase began.
-	if seen, ok := s.seenPhases[key]; ok && seen.phase == phase && time.Since(seen.seen) < phaseMemory {
-		at = seen.at
-	}
 	seen := seenPhase{phase, agents, activity, title, at, time.Now(), s.stamp()}
 	s.seePhase(key, seen)
 	var due []duePush
@@ -294,13 +295,13 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		switch {
 		case a.phase != phase:
 			high = a.phase != "" || phase != rules.PhaseWorking
-		case a.agents == agents && a.activity == activity && a.title == title:
+		case a.agents == agents && a.at.Equal(at) && a.activity == activity && a.title == title:
 			continue
 		case time.Since(a.pushed) < activityEvery:
 			later = true
 			continue
 		}
-		a.phase, a.agents, a.activity, a.title, a.pushed = phase, agents, activity, title, time.Now()
+		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = phase, agents, at, activity, title, time.Now()
 		due = append(due, duePush{a, high})
 	}
 	if later && s.activityLater[key] == nil {
@@ -332,8 +333,8 @@ func (s *Server) pushActivityLater(hostID string, key activityKey) {
 	var due []duePush
 	for _, a := range s.activities[key] {
 		// One whose phase moved since went with it; one whose push failed takes the next.
-		if ok && a.phase == seen.phase && (a.agents != seen.agents || a.activity != seen.activity || a.title != seen.title) {
-			a.agents, a.activity, a.title, a.pushed = seen.agents, seen.activity, seen.title, time.Now()
+		if ok && a.phase == seen.phase && (a.agents != seen.agents || !a.at.Equal(seen.at) || a.activity != seen.activity || a.title != seen.title) {
+			a.agents, a.at, a.activity, a.title, a.pushed = seen.agents, seen.at, seen.activity, seen.title, time.Now()
 			due = append(due, duePush{a, false})
 		}
 	}
@@ -428,7 +429,7 @@ func (s *Server) pushActivities(hostID string, key activityKey, st seenPhase, du
 	// also told which thread, as its pushes all come to the app's one registration, not to the activity.
 	type turnState struct {
 		Phase         string `json:"phase"`
-		At            int64  `json:"at"`
+		At            int64  `json:"at,omitempty"`
 		AgentsRunning uint32 `json:"agentsRunning,omitempty"`
 		AgentsTotal   uint32 `json:"agentsTotal,omitempty"`
 		Activity      string `json:"activity,omitempty"`
@@ -438,7 +439,12 @@ func (s *Server) pushActivities(hostID string, key activityKey, st seenPhase, du
 		Host          string `json:"host,omitempty"`
 		Thread        string `json:"thread,omitempty"`
 	}
-	ts := turnState{phase, at.Unix(), agents.running, agents.total, st.activity, st.title, push.Cut(hostName, maxActivityText), st.stamp, "", ""}
+	var atUnix int64
+	var atStamp *timestamppb.Timestamp
+	if !at.IsZero() {
+		atUnix, atStamp = at.Unix(), timestamppb.New(at)
+	}
+	ts := turnState{phase, atUnix, agents.running, agents.total, st.activity, st.title, push.Cut(hostName, maxActivityText), st.stamp, "", ""}
 	state, _ := json.Marshal(ts)
 	ts.Host, ts.Thread = hostID, key.thread
 	fcmState, _ := json.Marshal(ts)
@@ -452,7 +458,7 @@ func (s *Server) pushActivities(hostID string, key activityKey, st seenPhase, du
 		a := d.a
 		if a.watch {
 			if slices.Contains(users, a.user) {
-				s.tellWatchersLive(a.user, hostID, key.thread, &inabav1.LiveState{Phase: phase, At: timestamppb.New(at), AgentsRunning: agents.running, AgentsTotal: agents.total, Activity: st.activity, Title: st.title})
+				s.tellWatchersLive(a.user, hostID, key.thread, &inabav1.LiveState{Phase: phase, At: atStamp, AgentsRunning: agents.running, AgentsTotal: agents.total, Activity: st.activity, Title: st.title})
 			} else {
 				s.forgetActivity(key, a)
 			}
@@ -546,7 +552,7 @@ func (s *Server) retryActivity(hostID string, key activityKey, a *liveActivity) 
 		st = &seen
 	}
 	if st != nil && kept {
-		a.phase, a.agents, a.activity, a.title, a.pushed = st.phase, st.agents, st.activity, st.title, time.Now()
+		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = st.phase, st.agents, st.at, st.activity, st.title, time.Now()
 	}
 	s.activitiesMu.Unlock()
 	// One no longer followed went with its end, or was replaced by the device's next activity.

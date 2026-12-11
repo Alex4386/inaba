@@ -1297,6 +1297,12 @@ service NotificationService {
   // is sent while the call is open; nothing is replayed. An empty notification comes first, when the
   // call is open, and then every 30 seconds, so a connection that has gone quiet can be told dead.
   rpc WatchNotifications(WatchNotificationsRequest) returns (stream Notification);
+  // The caller's notifications the server withdrew lately (answered, or their thread read), for an
+  // app or page that opens to remove those it still shows: a withdraw push may not have reached it.
+  // Kept in memory for a day; a restart forgets them.
+  rpc ListWithdrawals(ListWithdrawalsRequest) returns (ListWithdrawalsResponse) {
+    option (google.api.http) = {get: "/v1/me/notifications/withdrawals"};
+  }
   rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse) {
     option (google.api.http) = {delete: "/v1/me/devices/{id}"};
   }
@@ -1419,13 +1425,30 @@ message Notification {
   // Set alone, with host_id and thread_id: the state of a turn the caller follows (StartLiveActivity
   // with no device), not a notification to show. An app that knows it not sees no title and skips it.
   LiveState live = 9;
+  // Set alone: notifications to remove where they are still shown. A notification goes when its tag
+  // is listed and it was sent (at) no later than the withdrawal's before. An older app sees no title and skips it.
+  repeated Withdrawal withdraw = 10;
+  // When the server sent the notification, on its own clock: what a withdrawal's before is compared with.
+  google.protobuf.Timestamp at = 11;
+}
+
+// A withdrawn notification: the tag it was shown with, and the server's time it was withdrawn at.
+// One shown with that tag and sent at or before it goes; a later one with the same tag stays.
+message Withdrawal {
+  string tag = 1;
+  google.protobuf.Timestamp before = 2;
+}
+
+message ListWithdrawalsRequest {}
+message ListWithdrawalsResponse {
+  repeated Withdrawal withdrawals = 1;
 }
 
 // A followed turn's state, as the server pushes it sealed to an app device in its activity pushes.
 message LiveState {
   // "working", "waiting", "needsYou", "done" or "failed"; done and failed end it.
   string phase = 1;
-  // When the phase began.
+  // When the phase began, as the host says it; unset when it does not know.
   google.protobuf.Timestamp at = 2;
   // The thread's background agents running, and in all, while it has any.
   uint32 agents_running = 3;

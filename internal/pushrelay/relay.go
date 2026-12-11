@@ -64,7 +64,7 @@ type window struct {
 // perMinute is how many notifications one device takes a minute: plenty for a person, little for a flood.
 const perMinute = 60
 
-// New makes the relay's handler, POST /v1/register and POST /v1/send, with the services cfg has credentials for.
+// New makes the relay's handler, POST /v1/register, POST /v1/send and POST /v1/withdraw, with the services cfg has credentials for.
 func New(ctx context.Context, cfg Config) (http.Handler, error) {
 	services := map[string]deliver{}
 	if len(cfg.APNsKey) > 0 {
@@ -106,7 +106,8 @@ func newRelay(secret []byte, services map[string]deliver) (http.Handler, error) 
 	r := &relay{seal: gcm, services: services, sent: map[string]*window{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/register", r.register)
-	mux.HandleFunc("POST /v1/send", r.send)
+	mux.HandleFunc("POST /v1/send", func(w http.ResponseWriter, req *http.Request) { r.send(w, req, false) })
+	mux.HandleFunc("POST /v1/withdraw", func(w http.ResponseWriter, req *http.Request) { r.send(w, req, true) })
 	return mux, nil
 }
 
@@ -187,7 +188,8 @@ func (r *relay) open(handle string) (device, bool) {
 	return d, err == nil && json.Unmarshal(plain, &d) == nil
 }
 
-func (r *relay) send(w http.ResponseWriter, req *http.Request) {
+// send pushes what a server asks: a notification, or with withdraw, one taking notifications back.
+func (r *relay) send(w http.ResponseWriter, req *http.Request, withdraw bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, req.Body, 8<<10))
 	var in push.RelayRequest
 	if err != nil || json.Unmarshal(body, &in) != nil {
@@ -213,6 +215,19 @@ func (r *relay) send(w http.ResponseWriter, req *http.Request) {
 	if in.Activity != "" && (d.App != "" || (in.Activity != "update" && in.Activity != "end")) {
 		http.Error(w, "a Live Activity is an update or end, to the phone's app", http.StatusBadRequest)
 		return
+	}
+	// A push that takes notifications back and shows nothing. The watch app keeps its own until dismissed:
+	// it is not woken for this.
+	if withdraw {
+		if in.Activity != "" {
+			http.Error(w, "a withdrawal is no Live Activity", http.StatusBadRequest)
+			return
+		}
+		if d.App == "watch" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		in.Withdraw, in.High, in.Collapse = true, false, ""
 	}
 	// Counted by device, not handle: many handles for one device share one budget.
 	if !r.allow(d.Platform + " " + d.Token) {

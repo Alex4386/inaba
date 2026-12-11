@@ -377,3 +377,53 @@ func TestActivityTimestamp(t *testing.T) {
 		}
 	}
 }
+
+// A withdrawal reaches the phone's app as a push that shows nothing and wakes it, in "w"; the watch's
+// is let be. It is signed and counted as a notification is.
+func TestAWithdrawalShowsNothing(t *testing.T) {
+	apns := &fakeAPNs{}
+	var got map[string]map[string]any
+	fcm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { json.NewDecoder(r.Body).Decode(&got) }))
+	defer fcm.Close()
+	relay := newTestRelay(t, map[string]deliver{"apns": apnsDeliver("me.alex4386.inaba.yoke", apns.push), "fcm": fcmDeliver(fcm.URL, fcm.Client())})
+	priv, pub := serverKey(t)
+	withdraw := func(body string, key ed25519.PrivateKey) int {
+		res, _ := post(t, relay.URL+"/v1/withdraw", body, push.SignatureHeader, push.Sign(key, time.Now(), []byte(body)))
+		return res.StatusCode
+	}
+	phone := register(t, relay.URL, "apns", deviceToken, pub)
+	if code := withdraw(`{"handle":"`+phone+`","sealed":"c2VhbGVk","high":true,"collapse":"t1/input.needed"}`, priv); code != 200 {
+		t.Fatalf("apns: %d", code)
+	}
+	n := apns.got[0]
+	payload := string(n.Payload.([]byte))
+	if n.PushType != apns2.PushTypeBackground || n.Priority != apns2.PriorityLow || n.CollapseID != "" || n.Topic != "me.alex4386.inaba.yoke" ||
+		payload != `{"aps":{"content-available":1},"w":"c2VhbGVk"}` {
+		t.Fatalf("apns: %+v %s", n, payload)
+	}
+	android := register(t, relay.URL, "fcm", strings.Repeat("f", 152), pub)
+	if code := withdraw(`{"handle":"`+android+`","sealed":"c2VhbGVk","high":true}`, priv); code != 200 {
+		t.Fatalf("fcm: %d", code)
+	}
+	if data := got["message"]["data"].(map[string]any); data["w"] != "c2VhbGVk" || len(data) != 1 || got["message"]["android"].(map[string]any)["priority"] != "NORMAL" {
+		t.Fatalf("fcm: %v", got["message"])
+	}
+	res, out := post(t, relay.URL+"/v1/register", `{"platform":"apns","token":"`+deviceToken+`","server_key":"`+pub+`","app":"watch"}`)
+	if res.StatusCode != 200 {
+		t.Fatal(res.StatusCode)
+	}
+	if code := withdraw(`{"handle":"`+out["handle"].(string)+`","sealed":"x"}`, priv); code != http.StatusNoContent || len(apns.got) != 1 {
+		t.Fatalf("watch: %d, %d pushes", code, len(apns.got))
+	}
+	impostor, _ := serverKey(t)
+	if code := withdraw(`{"handle":"`+phone+`","sealed":"x"}`, impostor); code != http.StatusUnauthorized {
+		t.Fatalf("another server: %d", code)
+	}
+	last := 0
+	for range perMinute {
+		last = withdraw(`{"handle":"`+phone+`","sealed":"x"}`, priv)
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("a flood: %d", last)
+	}
+}

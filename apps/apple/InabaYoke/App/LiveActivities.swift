@@ -48,8 +48,9 @@ enum LiveActivities {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let had = of(hostID: host.id, threadID: threadID)
-        let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
-        let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
+        // When the turn began is the host's to say, which the server pushes once it starts: until then no time shows.
+        let state = TurnState(phase: .working, at: nil)
+        let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: Date().timeIntervalSince1970)
         // What the thread had goes once this one is there: one refused, as in the background, leaves it what it had.
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil, relevanceScore: viewedAt[host.id + "/" + attributes.threadID] ?? 0), pushType: .token) else { return }
         clear(had)
@@ -60,16 +61,16 @@ enum LiveActivities {
     }
 
     /// yoke is leaving the screen with a thread open whose agent is still at it: the thread goes on in the Dynamic Island
-    /// and on the Lock Screen, as one sent from yoke does, timed from when its turn began. One it has already is left as it is.
-    static func carry(host: Inaba_V1_Host, thread: Inaba_V1_Thread, title: String, since: Date?) {
+    /// and on the Lock Screen, as one sent from yoke does, timed from when the host says its phase began. One it has already
+    /// is left as it is.
+    static func carry(host: Inaba_V1_Host, thread: Inaba_V1_Thread, title: String) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
-        let phase = thread.turnPhase
         let had = of(hostID: host.id, threadID: thread.id)
-        guard phase == .working || phase == .waiting || phase == .needsYou, ActivityAuthorizationInfo().areActivitiesEnabled,
+        guard let state = thread.turnState, !state.ended, ActivityAuthorizationInfo().areActivitiesEnabled,
               !had.contains(where: { $0.activityState == .active || $0.activityState == .stale })
         else { return }
-        let state = thread.turnState(at: (since ?? Date()).timeIntervalSince1970)
-        let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
+        // started only tells the server an end from before it is the turn before's; it times nothing.
+        let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at ?? Date().timeIntervalSince1970)
         guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil, relevanceScore: viewedAt[host.id + "/" + attributes.threadID] ?? 0), pushType: .token) else { return }
         // One whose turn ended is still on the Lock Screen: it goes as this one comes, so the thread has one.
         clear(had)
@@ -93,24 +94,21 @@ enum LiveActivities {
     static func update(hostID: String, threads: [Inaba_V1_Thread]) {
         #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
         for a in Activity<ThreadActivity>.activities where a.attributes.hostID == hostID && (a.activityState == .active || a.activityState == .stale) {
-            guard let t = threads.first(where: { $0.id == a.attributes.threadID }) else { continue }
-            let phase = t.turnPhase
-            let ended = phase == .done || phase == .failed
+            // An older host says no phase: its activities move by the server's pushes alone.
+            guard let t = threads.first(where: { $0.id == a.attributes.threadID }), var state = t.turnState else { continue }
+            let phase = state.phase
+            let ended = state.ended
             if let seq = fresh[a.id] {
                 if ended, t.activitySeq <= seq { continue }
                 fresh[a.id] = nil
             }
-            // Its content as it is, as a relaunch forgets shown: setting the same phase again would restart its timer.
-            var state = t.turnState(at: Date().timeIntervalSince1970)
+            // Its content as it is, as a relaunch forgets shown, so the same state is not set again.
             let current = shown[a.id].flatMap({ $0.phase == phase ? $0 : nil }) ?? a.content.state.turn(key: { PushKey.load(group: Pusher.group) })
             // The host's name the server pushed stays: the thread's row has none.
             state.hostName = current?.hostName
-            if let current, current.phase == phase {
-                state.at = current.at
-                if current == state {
-                    shown[a.id] = state
-                    continue
-                }
+            if let current, current == state {
+                shown[a.id] = state
+                continue
             }
             shown[a.id] = state
             let content = ActivityContent(state: ThreadActivity.ContentState(state), staleDate: nil, relevanceScore: viewedAt[hostID + "/" + t.id] ?? a.content.relevanceScore)
@@ -167,27 +165,18 @@ enum LiveActivities {
 
 #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
 extension Inaba_V1_Thread {
-    /// Where its turn is, as the server pushes it (phaseOf): from its row's state, so background agents and
-    /// tasks it waits on are waiting, not done.
-    var turnPhase: TurnState.Phase {
-        switch state {
-        case .asks: .needsYou
-        case .working: .working
-        case .waiting, .background: .waiting
-        case .failed: .failed
-        default: .done
-        }
-    }
-
-    /// Its turn's state from its row, its background agents and what it is doing or waits on with it, the phase begun at at.
-    func turnState(at: Double) -> TurnState {
+    /// Its turn's state as the host decides it (phase, phase_since), with its background agents and what it is doing or
+    /// waits on from its row; nil from an older host, which says no phase.
+    var turnState: TurnState? {
+        guard let phase = TurnState.Phase(rawValue: self.phase) else { return nil }
         let activity: String
         switch state {
         case .working(let what): activity = what
         case .waiting(let first, _): activity = first
         default: activity = ""
         }
-        return TurnState(phase: turnPhase, at: at, agentsRunning: Int(backgroundAgents), agentsTotal: Int(backgroundAgentsTotal), activity: activity, title: title)
+        return TurnState(phase: phase, at: hasPhaseSince ? phaseSince.date.timeIntervalSince1970 : nil, agentsRunning: Int(backgroundAgents),
+                         agentsTotal: Int(backgroundAgentsTotal), activity: activity, title: title)
     }
 }
 #endif

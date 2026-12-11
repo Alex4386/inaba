@@ -11,10 +11,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/SherClockHolmes/webpush-go"
 
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -27,11 +31,23 @@ type Message struct {
 	// High asks the push service to wake the device, for something waiting on its person,
 	// and the device to keep it on screen until it is dealt with.
 	High bool `json:"high,omitempty"`
+	// At is when the server sent it, Unix milliseconds on its clock: what a withdrawal's Before is
+	// compared with (rules.Withdrawn).
+	At int64 `json:"at,omitempty"`
+	// Withdraw, on a message with no title or body, lists notifications to remove where they are
+	// still shown, not one to show.
+	Withdraw []rules.Withdrawal `json:"withdraw,omitempty"`
 }
 
 // Sender delivers a message to one device of its platform.
 type Sender interface {
 	Send(ctx context.Context, d store.PushDevice, m Message) error
+}
+
+// Withdrawer takes back notifications a device may still show (Message.Withdraw), showing nothing;
+// a sender that cannot leaves it to the app's catch-up (ListWithdrawals), answering nil.
+type Withdrawer interface {
+	Withdraw(ctx context.Context, d store.PushDevice, m Message) error
 }
 
 // ErrGone is a device its push service no longer knows; the caller deletes it.
@@ -69,9 +85,42 @@ func (w *web) Send(ctx context.Context, d store.PushDevice, m Message) error {
 	if m.High {
 		urgency = webpush.UrgencyHigh
 	}
+	return w.push(ctx, d, payload, urgency, topic(m.Tag))
+}
+
+// Withdraw closes notifications in a browser on a Chromium push service only. A push must show something
+// (userVisibleOnly): Chrome lets a site's worker show nothing now and then, while Safari ends a subscription
+// after a few such pushes and Firefox counts them against a quota that ends it too. Those browsers are left
+// to the page, which asks ListWithdrawals when it is shown. Only answered questions are pushed: Chrome counts a
+// push that leaves nothing shown while no page is visible, and one for every thread read would spend its
+// allowance until it shows its own "updated in the background"; read ones wait for the page too. No Topic: one
+// would replace a withdrawal still queued for an offline browser with the next, of other tags.
+func (w *web) Withdraw(ctx context.Context, d store.PushDevice, m Message) error {
+	m.Withdraw = slices.DeleteFunc(slices.Clone(m.Withdraw), func(x rules.Withdrawal) bool { return !strings.HasSuffix(x.Tag, "/"+rules.EventInputNeeded) })
+	if !Chromium(d.Endpoint) || len(m.Withdraw) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return w.push(ctx, d, payload, webpush.UrgencyNormal, "")
+}
+
+// Chromium says whether a browser's push endpoint is a Chromium browser's push service: Chrome's or Edge's.
+func Chromium(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "fcm.googleapis.com" || strings.HasSuffix(host, ".notify.windows.com")
+}
+
+func (w *web) push(ctx context.Context, d store.PushDevice, payload []byte, urgency webpush.Urgency, topic string) error {
 	res, err := webpush.SendNotificationWithContext(ctx, payload, &webpush.Subscription{Endpoint: d.Endpoint, Keys: webpush.Keys{P256dh: d.P256dh, Auth: d.Auth}}, &webpush.Options{
 		HTTPClient: w.client, Subscriber: w.subscriber, VAPIDPublicKey: w.public, VAPIDPrivateKey: w.private,
-		TTL: ttl, Urgency: urgency, Topic: topic(m.Tag),
+		TTL: ttl, Urgency: urgency, Topic: topic,
 	})
 	if err != nil {
 		return err

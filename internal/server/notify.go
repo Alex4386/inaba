@@ -175,6 +175,10 @@ func (s *Server) followAlerts(ctx context.Context, hostID string, client inabav1
 		}
 		phases = phases || al.Event == rules.EventThreadState
 		s.liveAlert(hostID, al, phases)
+		// A thread no longer waiting on its person had its question answered, or withdrawn.
+		if al.Event == rules.EventThreadState && al.Message != "" && al.Message != rules.PhaseNeedsYou {
+			s.withdrawAnswered(hostID, al.ThreadId)
+		}
 		// A phase goes to Live Activities only, past the alert budget: it reaches only the activities
 		// people started on the thread, and the relay paces each device.
 		if al.Event == rules.EventThreadState {
@@ -240,6 +244,8 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 		if !urgent(al) && s.snoozed(u, hostID, al) {
 			continue
 		}
+		msg := msg
+		msg.At = s.pushedTo(u, hostID, al, msg.Tag)
 		s.tellWatchers(u, hostID, al, msg)
 		devices, err := s.store.Devices(u)
 		if err != nil {
@@ -274,7 +280,8 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 	wg.Wait()
 }
 
-// send pushes one message to one device, forgetting a device its push service says is gone.
+// send pushes one message to one device, forgetting a device its push service says is gone. A
+// withdrawal goes to a sender that can take one back, and to no other.
 func (s *Server) send(d store.PushDevice, msg push.Message) error {
 	sender := s.senders[d.Platform]
 	if sender == nil {
@@ -282,7 +289,15 @@ func (s *Server) send(d store.PushDevice, msg push.Message) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pushTimeout)
 	defer cancel()
-	err := sender.Send(ctx, d, msg)
+	var err error
+	switch w, ok := sender.(push.Withdrawer); {
+	case len(msg.Withdraw) == 0:
+		err = sender.Send(ctx, d, msg)
+	case ok:
+		err = w.Withdraw(ctx, d, msg)
+	default:
+		return nil
+	}
 	switch {
 	case errors.Is(err, push.ErrGone):
 		if err := s.store.DeleteDevice("", d.ID); err != nil && !errors.Is(err, store.ErrNotFound) {

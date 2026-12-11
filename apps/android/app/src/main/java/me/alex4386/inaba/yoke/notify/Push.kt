@@ -23,6 +23,21 @@ object Push {
     /** Counts each try at registering with the relay as it ends, for Devices to read its list again. */
     val registrations = MutableStateFlow(0)
 
+    /** A server time as its Unix milliseconds, as withdrawals compare them. */
+    fun millis(t: com.google.protobuf.Timestamp): Long = t.seconds * 1000 + t.nanos / 1_000_000
+
+    /**
+     * Removes the notifications the server took back while no push could say it (a missed one, or the relay's at
+     * normal priority held back by Doze): each time the app comes to the front.
+     */
+    fun catchUp(app: YokeApp) {
+        val inaba = app.inaba.value ?: return
+        app.scope.launch {
+            val list = runCatching { inaba.notifications.listWithdrawals(Server.ListWithdrawalsRequest.getDefaultInstance()).getOrThrow() }.getOrNull() ?: return@launch
+            Notifier.withdraw(app, list.withdrawalsList.map { it.tag to millis(it.before) })
+        }
+    }
+
     fun apply(app: YokeApp) {
         val signedIn = app.inaba.value != null
         val mode = app.store.pushMode

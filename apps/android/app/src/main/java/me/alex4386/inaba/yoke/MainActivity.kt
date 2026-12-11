@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
             // Android may have ended the direct connections while away, without their saying so yet.
             Inaba.resetDirect()
         }
+        Push.catchUp(app)
         away = false
     }
 

@@ -1,0 +1,44 @@
+[
+  {
+    "name": "sent before the withdrawal",
+    "shown": [{"tag": "t1/input.needed", "at": 1000}],
+    "withdraw": [{"tag": "t1/input.needed", "before": 2000}],
+    "remove": [0]
+  },
+  {
+    "name": "sent at the withdrawal",
+    "shown": [{"tag": "t1/input.needed", "at": 2000}],
+    "withdraw": [{"tag": "t1/input.needed", "before": 2000}],
+    "remove": [0]
+  },
+  {
+    "name": "asked again after it",
+    "shown": [{"tag": "t1/input.needed", "at": 2001}],
+    "withdraw": [{"tag": "t1/input.needed", "before": 2000}],
+    "remove": []
+  },
+  {
+    "name": "shown by an older version",
+    "shown": [{"tag": "t1/turn.ended", "at": 0}],
+    "withdraw": [{"tag": "t1/turn.ended", "before": 5}],
+    "remove": [0]
+  },
+  {
+    "name": "other tags stay",
+    "shown": [{"tag": "t2/input.needed", "at": 1}, {"tag": "t1/turn.ended", "at": 1}, {"tag": "t1/input.needed", "at": 1}],
+    "withdraw": [{"tag": "t1/input.needed", "before": 9}, {"tag": "t3/turn.ended", "before": 9}],
+    "remove": [2]
+  },
+  {
+    "name": "nothing shown",
+    "shown": [],
+    "withdraw": [{"tag": "t1/input.needed", "before": 9}],
+    "remove": []
+  },
+  {
+    "name": "nothing withdrawn",
+    "shown": [{"tag": "t1/input.needed", "at": 1}],
+    "withdraw": [],
+    "remove": []
+  }
+]

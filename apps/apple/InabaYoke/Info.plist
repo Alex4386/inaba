@@ -20,6 +20,12 @@
 	     holds the rest to one each ten seconds at priority 5 (internal/server/liveactivity.go). -->
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<!-- Woken by a push that shows nothing, to remove notifications the server took back: a question answered,
+	     or a thread read, elsewhere (AppDelegate). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Inaba Yoke attaches photos you take with the camera to your messages.</string>
 	<key>NSLocalNetworkUsageDescription</key>

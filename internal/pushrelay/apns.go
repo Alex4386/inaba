@@ -34,6 +34,12 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 			n.Topic, n.PushType, n.Payload = topic+".push-type.liveactivity", apns2.PushTypeLiveActivity, activityPayload(in, time.Now())
 			in.Collapse = ""
 		}
+		// A background push, which wakes the app to remove what it shows: no alert, so nothing is shown, and
+		// priority 5, the only one APNs takes for one.
+		if in.Withdraw {
+			n.PushType = apns2.PushTypeBackground
+			n.Payload, _ = json.Marshal(map[string]any{"aps": map[string]any{"content-available": 1}, "w": in.Sealed})
+		}
 		if in.High {
 			n.Priority = apns2.PriorityHigh
 		}

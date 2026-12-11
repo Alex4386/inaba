@@ -158,6 +158,10 @@ func TestAlertFor(t *testing.T) {
 			t.Fatalf("%v: %q %q %q", c.event, got, message, title)
 		}
 	}
+	// The event's seq rides along, for the server to tell whether a person read past it.
+	if al := h.alertFor(module.ThreadEvent{Thread: th, Event: &inabav1.Event{Seq: 42, Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{}}}}); al.Seq != 42 {
+		t.Fatalf("seq: %d", al.Seq)
+	}
 }
 
 // A finished turn's alert carries what the agent said after its last tool call, on one line and cut short.
@@ -362,4 +366,85 @@ func TestWatchAlertsSnapshot(t *testing.T) {
 	if told[old.Id] != "done" || told[running.Id] != "done" {
 		t.Fatalf("told = %v", told)
 	}
+}
+
+// The host decides once when a thread's phase began, which every client times from: a turn from its start
+// (an answered question does not reset it), a question from when it was asked, background work from when
+// the oldest still running started, and a turn's end from when it ended. A stream opened again tells it as it is.
+func TestPhaseSince(t *testing.T) {
+	h := New(fakeProvider{})
+	handler, err := h.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(asServer(handler))
+	t.Cleanup(srv.Close)
+	t.Cleanup(h.Close)
+	conn := connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	th, err := inabav1connect.NewThreadServiceClient(conn).CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, _ := h.thread(th.Id)
+	// told is the start a new alert stream, as after the server's restart or the tunnel's, tells first.
+	told := func() *timestamppb.Timestamp {
+		watch, err := inabav1connect.NewAlertServiceClient(conn).WatchAlerts(ctx, &inabav1.WatchAlertsRequest{Events: []string{rules.EventThreadState}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer watch.Close()
+		al, err := watch.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return al.At
+	}
+	if got := tr.snapshot(); got.Phase != rules.PhaseDone || got.PhaseSince != nil {
+		t.Fatalf("new thread: %q %v", got.Phase, got.PhaseSince)
+	}
+	emit := func(e *inabav1.Event) *timestamppb.Timestamp {
+		time.Sleep(2 * time.Millisecond) // each event its own time
+		tr.emit(e)
+		return tr.events[len(tr.events)-1].Time
+	}
+	want := func(step, phase string, since *timestamppb.Timestamp) {
+		t.Helper()
+		if got := tr.snapshot(); got.Phase != phase || !proto.Equal(got.PhaseSince, since) {
+			t.Fatalf("%s: %q since %v, want %q since %v", step, got.Phase, got.PhaseSince.AsTime(), phase, since.AsTime())
+		}
+	}
+	// A turn the agent starts itself (ACP v2) is timed as any other.
+	tr.agentEmit(&inabav1.Event{Payload: &inabav1.Event_TurnStarted{TurnStarted: &inabav1.TurnStarted{}}})
+	started := tr.events[len(tr.events)-1].Time
+	emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "a", Title: "Bash: ls"}}})
+	want("working", rules.PhaseWorking, started)
+	if at := told(); !proto.Equal(at, started) {
+		t.Fatalf("a new stream told %v, want the turn's start %v", at.AsTime(), started.AsTime())
+	}
+	asked := emit(&inabav1.Event{Payload: &inabav1.Event_PermissionRequest{PermissionRequest: &inabav1.PermissionRequest{RequestId: "r"}}})
+	want("asked", rules.PhaseNeedsYou, asked)
+	emit(&inabav1.Event{Payload: &inabav1.Event_PermissionResolved{PermissionResolved: &inabav1.PermissionResolved{RequestId: "r"}}})
+	want("answered", rules.PhaseWorking, started)
+	first := emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "b", Kind: "execute", Background: proto.String("tests")}}})
+	emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c", Kind: "think", Background: proto.String("review")}}})
+	want("background under the turn", rules.PhaseWorking, started)
+	tr.agentEmit(&inabav1.Event{Payload: &inabav1.Event_TurnEnded{TurnEnded: &inabav1.TurnEnded{}}})
+	want("waiting", rules.PhaseWaiting, first)
+	// The oldest ends: the next oldest still running times it.
+	emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "b", Background: proto.String("")}}})
+	second := tr.snapshot().BackgroundTasks[0].StartedAt
+	want("one left", rules.PhaseWaiting, second)
+	// Streams opened again tell the same start, not when each opened.
+	for range 2 {
+		if at := told(); !proto.Equal(at, second) {
+			t.Fatalf("a new stream told %v, want %v", at.AsTime(), second.AsTime())
+		}
+	}
+	ended := emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c", Background: proto.String("")}}})
+	want("done", rules.PhaseDone, ended)
+	// Text after it moves nothing.
+	emit(&inabav1.Event{Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "x"}}})
+	want("text", rules.PhaseDone, ended)
 }

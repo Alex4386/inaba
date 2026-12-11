@@ -22,4 +22,13 @@ final class PushTests: XCTestCase {
         XCTAssertThrowsError(try SealedPush.open(Data([1, 2, 3]), with: key))
         XCTAssertThrowsError(try SealedPush.open(Data(), with: key))
     }
+
+    // A withdrawal has no title or body, as the server leaves them empty, and libinaba says which shown ones it removes.
+    func testAWithdrawal() throws {
+        let m = try JSONDecoder().decode(PushMessage.self, from: Data(#"{"title":"","body":"","url":"","tag":"","withdraw":[{"tag":"t1/input.needed","before":20}]}"#.utf8))
+        let ws = try XCTUnwrap(m.withdraw)
+        XCTAssertEqual(ws, [PushMessage.Withdrawal(tag: "t1/input.needed", before: 20)])
+        let shown = [Withdrawals.Shown(tag: "t1/input.needed", at: 10), .init(tag: "t1/input.needed", at: 30), .init(tag: "t1/turn.ended", at: 10)]
+        XCTAssertEqual(Withdrawals.removed(shown, by: ws), [0])
+    }
 }

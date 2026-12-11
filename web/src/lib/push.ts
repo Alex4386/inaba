@@ -1,3 +1,4 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { useCallback, useEffect, useState } from "react";
 import { notifications } from "@/api";
 import { type PushDevice, PushPlatform } from "@/gen/inaba/v1/server_pb";
@@ -133,6 +134,17 @@ export async function closeNotifications(threadId: string) {
   const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
   // Tags are "<thread>/<event>", as the server makes them.
   for (const n of (await reg?.getNotifications()) ?? []) if (n.tag.startsWith(`${threadId}/`)) n.close();
+}
+
+/**
+ * Has the service worker close the notifications the server took back (a question answered, a thread read
+ * elsewhere): a browser other than Chromium is sent no push for it, and one may have been missed.
+ */
+export async function withdrawNotifications() {
+  if (!(await subscription())) return;
+  const reg = await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
+  const { withdrawals } = await notifications.listWithdrawals({});
+  if (withdrawals.length) reg?.active?.postMessage({ withdraw: withdrawals.map((w) => ({ tag: w.tag, before: w.before ? timestampMs(w.before) : 0 })) });
 }
 
 /** The account's devices, this browser's endpoint among them when it is subscribed, and whether it is. */

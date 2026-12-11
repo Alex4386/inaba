@@ -8,12 +8,29 @@ const base = new URL(self.registration.scope).pathname;
 const events = ["turn.ended", "turn.failed", "input.needed", "agent.notified"];
 const event = (tag) => events.find((e) => tag?.endsWith(`/${e}`));
 
+// Which of the shown notifications, by index, the withdrawals remove: those of a listed tag sent (at, the
+// server's milliseconds; 0 from before it was kept) no later than it was withdrawn. A copy of Go's
+// rules.Withdrawn (internal/rules/withdraw.go), as a worker cannot reach it; web/src/lib/withdraw.test.ts
+// checks it against Go's cases.
+const withdrawn = (shown, ws) => shown.flatMap((n, i) => (ws.some((w) => w.tag === n.tag && (n.at || 0) <= w.before) ? [i] : []));
+
+// Closes the notifications the server took back: their question was answered, or their thread read.
+const withdraw = async (ws) => {
+  const shown = await self.registration.getNotifications();
+  for (const i of withdrawn(shown.map((n) => ({ tag: n.tag, at: n.data?.at })), ws)) shown[i].close();
+};
+
 self.addEventListener("push", (event) => {
   let m = {};
   try {
     m = event.data ? event.data.json() : {};
   } catch {
     // Still show one: a push that shows nothing counts against the site in Chrome.
+  }
+  // Only Chromium's browsers are sent these (internal/push), which let a push now and then show nothing.
+  if (Array.isArray(m.withdraw)) {
+    event.waitUntil(withdraw(m.withdraw));
+    return;
   }
   event.waitUntil(
     self.registration.showNotification(m.title || "inaba", {
@@ -28,9 +45,14 @@ self.addEventListener("push", (event) => {
       // for one without. PNGs: a notification does not take an SVG in Chrome. The badge is Android's status bar mark.
       icon: event(m.tag) ? `${base}notifications/${event(m.tag)}.png` : `${base}icon-192.png`,
       badge: `${base}badge.png`,
-      data: { url: m.url || base },
+      data: { url: m.url || base, at: m.at || 0 },
     }),
   );
+});
+
+// The page hands on what the server took back while no push could say it (lib/push.ts).
+self.addEventListener("message", (event) => {
+  if (event.origin === self.location.origin && Array.isArray(event.data?.withdraw)) event.waitUntil(withdraw(event.data.withdraw));
 });
 
 self.addEventListener("notificationclick", (event) => {

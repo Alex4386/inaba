@@ -34,6 +34,7 @@ func (s *Server) MarkThreadSeen(ctx context.Context, req *inabav1.MarkThreadSeen
 	if err != nil {
 		return nil, internal("could not save the read mark", err)
 	}
+	s.withdrawRead(uid, req.HostId, req.ThreadId, seq)
 	return &inabav1.ThreadSeen{ThreadId: req.ThreadId, Seq: seq}, nil
 }
 

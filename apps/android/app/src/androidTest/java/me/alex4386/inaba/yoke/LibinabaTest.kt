@@ -29,4 +29,10 @@ class LibinabaTest {
         sealed[sealed.size - 1] = (sealed.last() + 1).toByte()
         assert(runCatching { Libinaba.pushOpen(key, sealed) }.isFailure)
     }
+
+    @Test
+    fun pushWithdrawn() {
+        val request = """{"shown":[{"tag":"t/input.needed","at":10},{"tag":"t/input.needed","at":30}],"withdraw":[{"tag":"t/input.needed","before":20}]}"""
+        assertEquals("[0]", Libinaba.pushWithdrawn(request))
+    }
 }

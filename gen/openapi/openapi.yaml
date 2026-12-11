@@ -2674,6 +2674,28 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/me/notifications/withdrawals:
+        get:
+            tags:
+                - NotificationService
+            description: |-
+                The caller's notifications the server withdrew lately (answered, or their thread read), for an
+                 app or page that opens to remove those it still shows: a withdraw push may not have reached it.
+                 Kept in memory for a day; a restart forgets them.
+            operationId: NotificationService_ListWithdrawals
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListWithdrawalsResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/me/passkeys:
         get:
             tags:
@@ -9491,6 +9513,13 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/User'
+        ListWithdrawalsResponse:
+            type: object
+            properties:
+                withdrawals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Withdrawal'
         LocationCredit:
             type: object
             properties:
@@ -11389,6 +11418,20 @@ components:
                     description: |-
                         Each piece of background work its agent has running, oldest first: what waiting_for and
                          background_agents count, one by one, with what stops it. Empty once none runs.
+                phase:
+                    type: string
+                    description: |-
+                        Where it is, as every client of its people shows it (internal/rules' Phase…: "working", "waiting" on
+                         background work, "needsYou", "done" or "failed"), the host deciding it once for all. Empty from an
+                         older host.
+                phase_since:
+                    type: string
+                    description: |-
+                        When phase began, which Live Activities and Live Updates time from: working, when the turn (the
+                         host's or the agent's own) started; waiting, when the oldest background work still running started;
+                         needsYou, when the question was asked; done and failed, when the turn ended. Unset when not known,
+                         and from an older host.
+                    format: date-time
         ThreadSeen:
             type: object
             properties:
@@ -11903,6 +11946,17 @@ components:
                 url:
                     type: string
                     description: An http or https address.
+        Withdrawal:
+            type: object
+            properties:
+                tag:
+                    type: string
+                before:
+                    type: string
+                    format: date-time
+            description: |-
+                A withdrawn notification: the tag it was shown with, and the server's time it was withdrawn at.
+                 One shown with that tag and sent at or before it goes; a later one with the same tag stays.
         WorkflowAgent:
             type: object
             properties:

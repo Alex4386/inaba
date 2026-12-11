@@ -99,6 +99,14 @@ func Java_me_alex4386_inaba_yoke_Libinaba_trackpadFeed(env *C.JNIEnv, _ C.jclass
 	return reply(env, b, err)
 }
 
+// See inaba_push_withdrawn.
+//
+//export Java_me_alex4386_inaba_yoke_Libinaba_pushWithdrawn
+func Java_me_alex4386_inaba_yoke_Libinaba_pushWithdrawn(env *C.JNIEnv, _ C.jclass, in C.jbyteArray) C.jbyteArray {
+	b, err := pushWithdrawn(bytesOf(env, in))
+	return reply(env, b, err)
+}
+
 // See inaba_push_open.
 //
 //export Java_me_alex4386_inaba_yoke_Libinaba_pushOpen

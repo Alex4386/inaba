@@ -19,7 +19,7 @@ struct TurnActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
-            let turn = Turn(context.state, started: context.attributes.started)
+            let turn = Turn(context.state)
             HStack(alignment: .center, spacing: 12) {
                 Control(turn: turn, attributes: context.attributes, size: 46)
                 // The thread, its host and where the turn is, down the side: over the timer, where the turn is took the
@@ -35,7 +35,7 @@ struct TurnActivity: Widget {
             .padding()
             .widgetURL(context.attributes.url)
         } dynamicIsland: { context in
-            let turn = Turn(context.state, started: context.attributes.started)
+            let turn = Turn(context.state)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     // The mark at its box's start, in line with the bottom row's, where centred it stood in from it.
@@ -64,7 +64,8 @@ struct TurnActivity: Widget {
                     .frame(width: Self.compact, alignment: .leading)
             } compactTrailing: {
                 Group {
-                    if let since = turn.since {
+                    // Too narrow for -:--: with no time from the host, the glyph alone.
+                    if turn.timed, let since = turn.since {
                         // Past ten minutes, and more past an hour, it is wider than the side: smaller, rather than cut short.
                         Text(timerInterval: since...Date.distantFuture, countsDown: false)
                             .monospacedDigit().multilineTextAlignment(.trailing).minimumScaleFactor(0.6)
@@ -164,15 +165,22 @@ private struct Clock: View {
                 turn.words.font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.trailing).contentTransition(.opacity)
                     .frame(maxWidth: 160, alignment: .trailing)
             }
-            if let since = turn.since {
-                Text(timerInterval: since...Date.distantFuture, countsDown: false)
-                    .font(.system(size: size, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
-                    // Past an hour, 1:18:26 is wider than the room: smaller on one line, never broken over three.
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: 130, alignment: .trailing)
+            if turn.timed {
+                Group {
+                    if let since = turn.since {
+                        Text(timerInterval: since...Date.distantFuture, countsDown: false)
+                    } else {
+                        // The host has not said when it began: no time, rather than one counted from the device's clock.
+                        Text(verbatim: "-:--").accessibilityHidden(true)
+                    }
+                }
+                .font(.system(size: size, weight: .light, design: .rounded))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                // Past an hour, 1:18:26 is wider than the room: smaller on one line, never broken over three.
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: 130, alignment: .trailing)
             } else if turn.state != nil {
                 // The glyph has no line's leading over it, as the timer's digits do: room of its own under the words.
                 turn.symbol.font(.system(size: size * 0.8)).contentTransition(.symbolEffect(.replace)).padding(.top, 6)
@@ -182,15 +190,12 @@ private struct Clock: View {
 }
 
 /// The state shown: opened with the device's key when the server pushed it sealed. Should that fail (no key yet,
-/// or the device not unlocked since it started), the turn shows as working, timed from when it was sent;
-/// why is logged, to be told apart in Console: the key not there, or the state not sealed to it.
+/// or the device not unlocked since it started), the turn shows as working, with no time; why is logged, to be
+/// told apart in Console: the key not there, or the state not sealed to it.
 private struct Turn {
     let state: TurnState?
-    /// When the turn was sent, for the timer while the state cannot be opened.
-    let started: Double?
 
-    init(_ content: ThreadActivity.ContentState, started: Double?) {
-        self.started = started
+    init(_ content: ThreadActivity.ContentState) {
         let key = PushKey.load(group: "group.me.alex4386.inaba.yoke")
         state = content.turn { key }
         if state == nil, content.sealed != nil {
@@ -206,13 +211,11 @@ private struct Turn {
     /// A turn is under way, so it can be stopped; while waiting on a task the turn has ended, and Stop has nothing to stop.
     var running: Bool { state?.phase == .working }
 
-    /// When the phase began, for the elapsed timer: while working or waiting only.
-    var since: Date? {
-        // Not opened, it goes on as working: timed from when the turn was sent, not shown without one.
-        guard let state else { return started.map(Date.init(timeIntervalSince1970:)) }
-        guard state.phase == .working || state.phase == .waiting else { return nil }
-        return Date(timeIntervalSince1970: state.at)
-    }
+    /// Whether it shows the elapsed timer: while working or waiting, and not opened, as it goes on as working.
+    var timed: Bool { state.map { $0.phase == .working || $0.phase == .waiting } ?? true }
+
+    /// When the phase began, as the host says: the timer counts from it. nil when it does not say, and -:-- shows.
+    var since: Date? { state?.at.map(Date.init(timeIntervalSince1970:)) }
 
     /// The threads list's words for it (ThreadStateText): while it is at work, how far its background agents are while
     /// some run, else what the agent is doing or waits on, as the list's row says it; so "Needs you" always shows.

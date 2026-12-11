@@ -121,6 +121,15 @@ message Thread {
   // Each piece of background work its agent has running, oldest first: what waiting_for and
   // background_agents count, one by one, with what stops it. Empty once none runs.
   repeated BackgroundTask background_tasks = 32;
+  // Where it is, as every client of its people shows it (internal/rules' Phase…: "working", "waiting" on
+  // background work, "needsYou", "done" or "failed"), the host deciding it once for all. Empty from an
+  // older host.
+  string phase = 33;
+  // When phase began, which Live Activities and Live Updates time from: working, when the turn (the
+  // host's or the agent's own) started; waiting, when the oldest background work still running started;
+  // needsYou, when the question was asked; done and failed, when the turn ended. Unset when not known,
+  // and from an older host.
+  google.protobuf.Timestamp phase_since = 34;
 }
 
 // One piece of work a thread's agent runs in the background, past its turn: a command, a subagent, or
@@ -2255,6 +2264,8 @@ message Alert {
   bool automation = 6;
   // Why the turn failed, for turn.failed.
   string error = 7;
+  // When it happened; for thread.state, when the phase began (the thread's phase_since), unset when the
+  // host does not know.
   google.protobuf.Timestamp at = 8;
   // What the agent said, for agent.notified; the question asked, for input.needed; or what it said
   // last, on one line and cut short, for turn.ended. May be empty.
@@ -2268,4 +2279,7 @@ message Alert {
   // For thread.state, what the agent is doing while working (the thread's activity), or what it waits
   // on while waiting (its first waiting_for): sent again when it changes. An older server ignores it.
   string activity = 13;
+  // The seq of the event the alert is about, so the server can tell whether a person who read the
+  // thread up to a seq saw it. 0 from an older host.
+  uint64 seq = 14;
 }

@@ -18,6 +18,8 @@ final class NotificationService: UNNotificationServiceExtension {
             content.body = message.body
             // One stack per thread: the tag is the thread's id, then what happened.
             if let tag = message.tag {
+                // Kept for a withdrawal to find it by: the request's identifier is the tag only when it is short enough.
+                content.userInfo["tag"] = tag
                 content.threadIdentifier = String(tag.prefix { $0 != "/" })
                 if let picture = Self.picture(event: String(tag.drop { $0 != "/" }.dropFirst())) { content.attachments = [picture] }
             }
@@ -25,6 +27,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 content.userInfo["url"] = url
                 content.categoryIdentifier = PushMessage.threadCategory
             }
+            if let at = message.at { content.userInfo["at"] = at }
             content.userInfo.removeValue(forKey: "s")
         }
         contentHandler(content)

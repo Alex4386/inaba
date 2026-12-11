@@ -34,6 +34,12 @@ object Libinaba {
     /** Opens a notification the server sealed to this device (internal/pushseal): its JSON. */
     external fun pushOpen(key: ByteArray, sealed: ByteArray): ByteArray
 
+    /**
+     * Which shown notifications withdrawals remove (internal/rules.Withdrawn): takes the JSON
+     * {"shown":[{tag, at}],"withdraw":[{tag, before}]}, answers the JSON array of the shown ones' indexes.
+     */
+    fun pushWithdrawn(request: String): String = String(pushWithdrawn(request.toByteArray()))
+
     /** The public half of the device's 32-byte X25519 private key. */
     external fun pushPublicKey(key: ByteArray): ByteArray
 
@@ -57,6 +63,7 @@ object Libinaba {
     external fun peerReset()
 
     private external fun serverURL(typed: ByteArray): ByteArray
+    private external fun pushWithdrawn(request: ByteArray): ByteArray
     private external fun layoutPopouts(layout: ByteArray): ByteArray
     private external fun trackpadFeed(pad: Long, event: ByteArray): ByteArray
     private external fun peerBase(server: ByteArray): ByteArray

@@ -57,6 +57,30 @@ func TestWatchNotifications(t *testing.T) {
 	if got.Title != "Fix it" || got.Body != "Needs your input: Which one?" || !got.High || got.HostId != h.ID || got.ThreadId != "t1" || got.Event != "input.needed" {
 		t.Fatalf("notification: %+v", got)
 	}
+	if got.At == nil {
+		t.Fatal("no time sent at")
+	}
+
+	// Read on another device, it is taken back on the call, and told again to a call opened later.
+	defer func(d, e time.Duration) { withdrawDelay, withdrawEvery = d, e }(withdrawDelay, withdrawEvery)
+	withdrawDelay, withdrawEvery = 0, 0
+	if _, err := s.MarkThreadSeen(as(ann), &inabav1.MarkThreadSeenRequest{HostId: h.ID, ThreadId: "t1", Seq: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := stream.Receive(); err != nil || len(got.Withdraw) != 1 || got.Withdraw[0].Tag != "t1/input.needed" || got.Withdraw[0].Before.AsTime().Before(got.At.AsTime()) {
+		t.Fatalf("withdrawal: %+v %v", got, err)
+	}
+	later, err := client.WatchNotifications(ctx, &inabav1.WatchNotificationsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer later.Close()
+	if first, err := later.Receive(); err != nil || len(first.Withdraw) != 0 {
+		t.Fatalf("the empty first: %+v %v", first, err)
+	}
+	if got, err := later.Receive(); err != nil || len(got.Withdraw) != 1 || got.Withdraw[0].Tag != "t1/input.needed" {
+		t.Fatalf("withdrawals on opening: %+v %v", got, err)
+	}
 
 	// Without a sign-in there is nothing to watch.
 	anon := inabav1connect.NewNotificationServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, srv.URL)))

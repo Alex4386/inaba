@@ -180,36 +180,25 @@ func TestLiveActivities(t *testing.T) {
 		t.Fatalf("timestamps %v", ats)
 	}
 
-	// Its background agents' counts are pushed as they change, timed from when the phase began (the
-	// working above); counts a host gets wrong are not.
+	// An activity given while the thread works is told when its phase began, which the app does not know. Its
+	// background agents' counts are pushed as they change, and when the phase began as the host says it, the
+	// server keeping none of its own; counts a host gets wrong are not.
 	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
 	agents := func(phase string, running, total uint32, sec int64) *inabav1.Alert {
 		return &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: phase, AgentsRunning: running, AgentsTotal: total, At: timestamppb.New(time.Unix(sec, 0))}
 	}
-	s.liveAlert(h.ID, agents("working", 0, 0, 1700000100), true)
-	s.liveAlert(h.ID, agents("working", 3, 4, 1700000200), true)
-	s.liveAlert(h.ID, agents("working", 3, 4, 1700000300), true)
+	s.liveAlert(h.ID, agents("working", 0, 0, 1700000000), true)
+	s.liveAlert(h.ID, agents("working", 3, 4, 1700000000), true)
+	s.liveAlert(h.ID, agents("working", 3, 4, 1700000000), true)
 	s.liveAlert(h.ID, agents("waiting", 1, 4, 1700000400), true)
+	s.liveAlert(h.ID, agents("waiting", 1, 4, 1700000500), true)
 	s.liveAlert(h.ID, agents("waiting", 5, 4, 1700000500), true)
+	s.liveAlert(h.ID, &inabav1.Alert{Event: "thread.state", ThreadId: "t1", Message: "waiting"}, true)
 	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
 	want = []string{"act update working 1700000000 false", "act update working 1700000000 false 3/4", "act update waiting 1700000400 true 1/4",
-		"act update waiting 1700000400 false", "act end done 1700000000 true"}
+		"act update waiting 1700000500 false 1/4", "act update waiting 1700000500 false", "act update waiting 0 false", "act end done 1700000000 true"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("with agents: %v", got)
-	}
-
-	// A phase seen past phaseMemory is not a new turn's start, as when the host's stream dropped before done.
-	s.liveAlert(h.ID, agents("working", 0, 0, 1700000600), true)
-	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
-	s.activitiesMu.Lock()
-	old := s.seenPhases[activityKey{h.ID, "t1"}]
-	old.seen = old.seen.Add(-phaseMemory)
-	s.seenPhases[activityKey{h.ID, "t1"}] = old
-	s.activitiesMu.Unlock()
-	s.liveAlert(h.ID, agents("working", 1, 1, 1700000700), true)
-	s.liveAlert(h.ID, agents("done", 0, 0, 1700000000), true)
-	if got := take(); fmt.Sprint(got) != fmt.Sprint([]string{"act update working 1700000700 false 1/1", "act end done 1700000000 true"}) {
-		t.Fatalf("an old phase: %v", got)
 	}
 
 	// What the agent is doing is pushed as it changes, on one line and cut short, the phase's timer left where it is.
@@ -219,9 +208,9 @@ func TestLiveActivities(t *testing.T) {
 	long := strings.Repeat("가", 100)
 	s.liveAlert(h.ID, doing("working", "Bash: go test", 1700000800), true)
 	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
-	s.liveAlert(h.ID, doing("working", "Bash: go test", 1700000900), true)
-	s.liveAlert(h.ID, doing("working", "Read:\n  a.go", 1700000900), true)
-	s.liveAlert(h.ID, doing("working", long, 1700000900), true)
+	s.liveAlert(h.ID, doing("working", "Bash: go test", 1700000800), true)
+	s.liveAlert(h.ID, doing("working", "Read:\n  a.go", 1700000800), true)
+	s.liveAlert(h.ID, doing("working", long, 1700000800), true)
 	s.liveAlert(h.ID, doing("done", "", 1700000000), true)
 	want = []string{"act update working 1700000800 false · Bash: go test", "act update working 1700000800 false · Read: a.go",
 		"act update working 1700000800 false · " + push.Cut(long, maxActivityText), "act end done 1700000000 true"}
@@ -242,7 +231,7 @@ func TestLiveActivities(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); len(held) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		held = append(held, take()...)
 	}
-	if want := []string{"act update working 1700001000 false · B", "act update working 1700001000 false · D"}; fmt.Sprint(held) != fmt.Sprint(want) {
+	if want := []string{"act update working 1700001000 false · A", "act update working 1700001000 false · D"}; fmt.Sprint(held) != fmt.Sprint(want) {
 		t.Fatalf("held back: %v", held)
 	}
 	s.liveAlert(h.ID, doing("needsYou", "", 1700001100), true)
@@ -259,7 +248,7 @@ func TestLiveActivities(t *testing.T) {
 	renamed := agents("working", 1, 30, 1700001200)
 	renamed.ThreadTitle = "  a\nnew   name "
 	s.liveAlert(h.ID, renamed, true)
-	if want := []string{"act update working 1700001200 false 30/30", "act update working 1700001200 false 1/30 «a new name»"}; fmt.Sprint(wait(2)) != fmt.Sprint(want) {
+	if want := []string{"act update working 1700001200 false", "act update working 1700001200 false 1/30 «a new name»"}; fmt.Sprint(wait(2)) != fmt.Sprint(want) {
 		t.Fatal("agents held back")
 	}
 	activityEvery = 0
@@ -313,7 +302,7 @@ func TestLiveActivities(t *testing.T) {
 	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
 	s.liveAlert(h.ID, &inabav1.Alert{Event: "input.needed", ThreadId: "t1", At: at}, false)
 	s.liveAlert(h.ID, &inabav1.Alert{Event: "turn.failed", ThreadId: "t1", At: at}, false)
-	want = []string{"act update needsYou 1700000000 true", "act end failed 1700000000 true"}
+	want = []string{"act update working 1700000000 false", "act update needsYou 1700000000 true", "act end failed 1700000000 true"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("an older host's: %v", got)
 	}
@@ -330,16 +319,15 @@ func TestLiveActivities(t *testing.T) {
 	}
 	s.liveAlert(h.ID, state("waiting"), true)
 	s.liveAlert(h.ID, state("done"), true)
-	want = []string{"registration update waiting 1700000000 true " + h.ID + "/t1", "registration end done 1700000000 true " + h.ID + "/t1"}
+	want = []string{"registration update working 1700000000 false " + h.ID + "/t1", "registration update waiting 1700000000 true " + h.ID + "/t1", "registration end done 1700000000 true " + h.ID + "/t1"}
 	if got := take(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("fcm: %v", got)
 	}
 
 	// A handle the relay no longer takes, a deleted thread (ended), and a removed device are forgotten.
 	s.liveAlert(h.ID, state("working"), true)
-	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
 	gone = true
-	s.liveAlert(h.ID, state("working"), true)
+	_ = start(as(ann), phone.ID, h.ID, "t1", "act")
 	gone = false
 	s.liveAlert(h.ID, state("waiting"), true)
 	_ = start(as(ann), phone.ID, h.ID, "t2", "act")

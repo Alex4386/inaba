@@ -119,8 +119,12 @@ class WatchService : LifecycleService() {
                     LiveUpdates.update(this, m.hostId, m.threadId, TurnState.of(m.live))
                     continue
                 }
+                if (m.withdrawCount > 0) {
+                    Notifier.withdraw(this, m.withdrawList.map { it.tag to Push.millis(it.before) })
+                    continue
+                }
                 if (m.title.isEmpty() && m.body.isEmpty()) continue
-                Notifier.show(this, m.title, m.body, m.tag, m.high, if (m.threadId.isEmpty()) null else m.hostId to m.threadId)
+                Notifier.show(this, m.title, m.body, m.tag, m.high, if (m.threadId.isEmpty()) null else m.hostId to m.threadId, Push.millis(m.at))
             }
         } finally {
             stream.receiveClose()

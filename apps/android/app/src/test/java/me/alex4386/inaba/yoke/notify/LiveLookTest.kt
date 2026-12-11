@@ -44,13 +44,26 @@ class LiveLookTest {
     }
 
     @Test
-    fun aThreadsStateIsItsTurnsPhase() {
-        fun phase(b: Host.Thread.Builder.() -> Unit) = TurnState.of(Host.Thread.newBuilder().apply(b).build(), 0).phase
-        assertEquals(TurnState.NEEDS_YOU, phase { status = Host.ThreadStatus.THREAD_STATUS_WAITING })
-        assertEquals(TurnState.WORKING, phase { status = Host.ThreadStatus.THREAD_STATUS_RUNNING })
-        assertEquals(TurnState.WAITING, phase { status = Host.ThreadStatus.THREAD_STATUS_IDLE; backgroundAgents = 1; backgroundAgentsTotal = 2 })
-        assertEquals(TurnState.FAILED, phase { status = Host.ThreadStatus.THREAD_STATUS_IDLE; lastTurnFailed = true })
-        assertEquals(TurnState.DONE, phase { status = Host.ThreadStatus.THREAD_STATUS_IDLE; activitySeq = 3 })
+    fun aThreadsStateIsTheHostsPhase() {
+        fun state(b: Host.Thread.Builder.() -> Unit) = TurnState.of(Host.Thread.newBuilder().apply(b).build())
+        // The host's phase and its start, whatever the row would say: the app keeps no clock of its own.
+        val since = com.google.protobuf.Timestamp.newBuilder().setSeconds(1_765_000_000).setNanos(250_000_000).build()
+        val waiting = state { status = Host.ThreadStatus.THREAD_STATUS_RUNNING; phase = TurnState.WAITING; phaseSince = since }
+        assertEquals(TurnState.WAITING, waiting?.phase)
+        assertEquals(1_765_000_000_250L, waiting?.at)
+        // No start from the host: no time, never now.
+        assertEquals(0L, state { phase = TurnState.WORKING }?.at)
+        // An older host says no phase, and the app does not guess one.
+        assertEquals(null, state { status = Host.ThreadStatus.THREAD_STATUS_RUNNING })
+    }
+
+    @Test
+    fun noStartShowsNoTimer() {
+        val untimed = LiveLook.of(TurnState(TurnState.WORKING, 0))
+        assertEquals(false, untimed.timer)
+        assertEquals(LiveLook.NO_TIME, untimed.chip)
+        assertEquals("1/2", LiveLook.of(TurnState(TurnState.WAITING, 0, 1, 2)).chip)
+        assertEquals(null, LiveLook.of(TurnState(TurnState.NEEDS_YOU, 0)).chip)
     }
 
     @Test
@@ -65,14 +78,14 @@ class LiveLookTest {
         assertEquals(false, TurnState(TurnState.DONE, 1000, sent = 40).replaces(TurnState.FAILED, 10, 0))
         // The connection's states carry no stamp, and come in order.
         assertEquals(true, TurnState(TurnState.WAITING, 1000).replaces(TurnState.WORKING, 30, 0))
-        // The turn before's end, retried after the app posted a new turn (stamp 0, begun at 5.5 s): older than it.
+        // The turn before's end, retried after the app posted a new turn (stamp 0, followed at 5.5 s): older than it.
         assertEquals(false, TurnState(TurnState.DONE, 4000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
-        // The shown turn's own end, in the second it began.
+        // The shown turn's own end, in the second it was followed.
         assertEquals(true, TurnState(TurnState.DONE, 5000, sent = 50).replaces(TurnState.WORKING, 0, 5500))
     }
 
     @Test
     fun theThreadsTitleGoesOnOneLine() {
-        assertEquals("a b", TurnState.of(Host.Thread.newBuilder().setTitle(" a\n b").build(), 0).title)
+        assertEquals("a b", TurnState.of(Host.Thread.newBuilder().setPhase(TurnState.DONE).setTitle(" a\n b").build())?.title)
     }
 }

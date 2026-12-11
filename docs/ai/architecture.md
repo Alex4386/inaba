@@ -147,6 +147,18 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   Inaba.app (`InabaClient`), Inaba Yoke (yoke) for iPhone, iPad and Mac (`InabaYoke`, with its notification extension and its Apple Watch app, `InabaYokeWatch`), and
   what they share (`InabaKit`). yoke's notifications go through a push relay
   (`internal/pushrelay`), sealed to each device (`internal/pushseal`, opened on the device through libinaba's yoke subset).
+- **Withdrawn notifications** (`internal/server/withdraw.go`): the server remembers in memory what it pushed to
+  whom, a day at most. A question answered anywhere (the thread's phase leaves needsYou) is taken back from everyone
+  it went to; a thread read (`MarkThreadSeen`) takes back that thread's notifications up to the read seq from the
+  reader's devices.
+  - Pushed as `push.Message.withdraw` (tags, and the server's time they were withdrawn): at most 16 tags and one push
+    every 10 seconds an account. The relay's `/v1/withdraw` sends a background push (APNs) or a normal-priority "w"
+    data message (FCM), and nothing to the watch; web push goes only to Chromium's push services, and only for
+    questions (`input.needed` tags), as Chrome counts a push that leaves nothing shown against the site.
+  - `WatchNotifications` gets them too, and the account's recent ones when it opens. Apps and pages that open ask
+    `ListWithdrawals` for what a push missed.
+  - A device removes a shown one whose tag is listed and that was sent (`at`) no later: `rules.Withdrawn`, through
+    libinaba for iOS and Android; `web/public/sw.js` keeps a copy tested against `internal/rules/testdata/withdraw.json`.
 - **The Android app** is `apps/android` (Kotlin, Compose), built in two flavors:
   - `fdroid` gets notifications over its own connection to the server, `WatchNotifications` (`internal/server/watchnotify.go`), kept by a foreground service.
   - `play` can also get them through FCM and the push relay, sealed to the device's key.
@@ -174,7 +186,12 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     pushes in a second of its own, as APNs orders by seconds): pushes to an activity go one at a time,
     never one older than what went. Android drops a pushed end from before the turn it shows began. A push that fails is tried again by itself, 2 seconds on and doubling, so an end
     is not lost to the relay's budget.
-  - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once.
+  - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once,
+    and one that arrives while it works is told when its phase began.
+  - The host alone decides a thread's phase and when it began (`Thread.phase`, `phase_since`, set in
+    `internal/host/alerts.go` `setPhase`): a turn from its start, background work from the oldest still running, a
+    question from when it was asked. The server and the apps pass that time on as it is and never use their own clock;
+    with none, the timer shows `-:--` (the compact island shows the glyph).
   - What a widget cannot do: a long title is cut at its end on one line (it cannot scroll); in the app the open
     thread's title scrolls instead (its top bar, and its selected row beside it on iPad), and list rows cut theirs on one line.
   - The Android app's Live Update (a promoted ongoing notification, `notify/LiveUpdates.kt`) follows a turn the same way:

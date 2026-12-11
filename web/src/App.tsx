@@ -41,7 +41,7 @@ import { errorText, showError } from "@/lib/errors";
 import { sessionEnded, setOnSessionEnded } from "@/lib/session";
 import { cached, cacheUser, clearCache, keep } from "@/lib/host-cache";
 import { poll } from "@/lib/poll";
-import { disablePush, syncPush } from "@/lib/push";
+import { disablePush, syncPush, withdrawNotifications } from "@/lib/push";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { type Locale, localeNames, useI18n } from "@/lib/i18n";
 import { themeOptions } from "@/lib/settings";
@@ -411,6 +411,15 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
   // Keeps this browser's push subscription registered to this account.
   useEffect(() => {
     syncPush(user.id).catch(() => {});
+  }, [user.id]);
+  // Closes the notifications taken back while this page was away, as it loads and comes back into view.
+  useEffect(() => {
+    const catchUp = () => {
+      if (document.visibilityState === "visible") withdrawNotifications().catch(() => {});
+    };
+    catchUp();
+    document.addEventListener("visibilitychange", catchUp);
+    return () => document.removeEventListener("visibilitychange", catchUp);
   }, [user.id]);
   // The palette shortcut (Cmd/Ctrl+K unless changed) opens it from anywhere.
   useKeybindings();

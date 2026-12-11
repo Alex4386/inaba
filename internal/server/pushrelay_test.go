@@ -20,6 +20,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
 	"github.com/Alex4386/inaba/internal/pushseal"
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/testdir"
 )
 
@@ -52,9 +53,13 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 	// With it on, the app registers its handle, key and relay, and what it is sent reaches that relay
 	// sealed, and signed with the key the server offered.
 	var got push.RelayRequest
-	var sig string
+	var sig, path string
 	var body []byte
+	calls, status := 0, http.StatusOK
 	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		path = r.URL.Path
+		w.WriteHeader(status)
 		body, _ = io.ReadAll(r.Body)
 		json.Unmarshal(body, &got)
 		sig = r.Header.Get(push.SignatureHeader)
@@ -114,5 +119,23 @@ func TestAppDevicesNeedARelayAndGetSealedNotifications(t *testing.T) {
 	raw, _ := base64.RawURLEncoding.DecodeString(s64)
 	if !ed25519.Verify(serverKey, append([]byte(ts+"."), body...), raw) {
 		t.Fatalf("not signed with the offered key: %q", sig)
+	}
+
+	// A withdrawal goes to its own path, sealed and signed, with no collapse or priority, so an older relay
+	// cannot show it; one that has no such path is not asked again.
+	w := s.senders["apns"].(push.Withdrawer)
+	if err := w.Withdraw(context.Background(), devices[0], push.Message{Withdraw: []rules.Withdrawal{{Tag: "t/input.needed", Before: 5}}}); err != nil {
+		t.Fatal(err)
+	}
+	sealed, _ = base64.RawURLEncoding.DecodeString(got.Sealed)
+	plain, _ := pushseal.Open(key, sealed)
+	if path != "/v1/withdraw" || got.High || got.Collapse != "" || !strings.Contains(string(plain), `"withdraw":[{"tag":"t/input.needed","before":5}]`) {
+		t.Fatalf("withdraw: %s %+v %s", path, got, plain)
+	}
+	status, calls = http.StatusNotFound, 0
+	for range 2 {
+		if err := w.Withdraw(context.Background(), devices[0], push.Message{Withdraw: []rules.Withdrawal{{Tag: "t/input.needed"}}}); err != nil || calls != 1 {
+			t.Fatalf("an older relay: %v, asked %d times", err, calls)
+		}
 	}
 }

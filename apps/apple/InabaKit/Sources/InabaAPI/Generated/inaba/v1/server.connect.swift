@@ -838,6 +838,12 @@ public protocol Inaba_V1_NotificationServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `watchNotifications`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_WatchNotificationsRequest, Inaba_V1_Notification>
 
+    /// The caller's notifications the server withdrew lately (answered, or their thread read), for an
+    /// app or page that opens to remove those it still shows: a withdraw push may not have reached it.
+    /// Kept in memory for a day; a restart forgets them.
+    @available(iOS 13, *)
+    func `listWithdrawals`(request: Inaba_V1_ListWithdrawalsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListWithdrawalsResponse>
+
     @available(iOS 13, *)
     func `deleteDevice`(request: Inaba_V1_DeleteDeviceRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_DeleteDeviceResponse>
 
@@ -919,6 +925,11 @@ public final class Inaba_V1_NotificationServiceClient: Inaba_V1_NotificationServ
     }
 
     @available(iOS 13, *)
+    public func `listWithdrawals`(request: Inaba_V1_ListWithdrawalsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListWithdrawalsResponse> {
+        return await self.client.unary(path: "/inaba.v1.NotificationService/ListWithdrawals", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `deleteDevice`(request: Inaba_V1_DeleteDeviceRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_DeleteDeviceResponse> {
         return await self.client.unary(path: "/inaba.v1.NotificationService/DeleteDevice", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -975,6 +986,7 @@ public final class Inaba_V1_NotificationServiceClient: Inaba_V1_NotificationServ
             public static let listDevices = Connect.MethodSpec(name: "ListDevices", service: "inaba.v1.NotificationService", type: .unary)
             public static let startLiveActivity = Connect.MethodSpec(name: "StartLiveActivity", service: "inaba.v1.NotificationService", type: .unary)
             public static let watchNotifications = Connect.MethodSpec(name: "WatchNotifications", service: "inaba.v1.NotificationService", type: .serverStream)
+            public static let listWithdrawals = Connect.MethodSpec(name: "ListWithdrawals", service: "inaba.v1.NotificationService", type: .unary)
             public static let deleteDevice = Connect.MethodSpec(name: "DeleteDevice", service: "inaba.v1.NotificationService", type: .unary)
             public static let testDevice = Connect.MethodSpec(name: "TestDevice", service: "inaba.v1.NotificationService", type: .unary)
             public static let listSnoozes = Connect.MethodSpec(name: "ListSnoozes", service: "inaba.v1.NotificationService", type: .unary)

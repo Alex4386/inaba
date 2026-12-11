@@ -13,6 +13,7 @@ import (
 
 	"github.com/SherClockHolmes/webpush-go"
 
+	"github.com/Alex4386/inaba/internal/rules"
 	"github.com/Alex4386/inaba/internal/store"
 )
 
@@ -63,3 +64,44 @@ func TestWebSend(t *testing.T) {
 		t.Fatalf("redirect: err %v, followed %v", err, followed)
 	}
 }
+
+// A withdrawal goes only to Chromium's push services, where a push that shows nothing now and then is let be.
+func TestWebWithdraw(t *testing.T) {
+	for endpoint, want := range map[string]bool{
+		"https://fcm.googleapis.com/fcm/send/x":         true,
+		"https://wns2-par02p.notify.windows.com/w/?t=x": true,
+		"https://updates.push.services.mozilla.com/x":   false,
+		"https://web.push.apple.com/x":                  false,
+		"https://fcm.googleapis.com.evil.example/x":     false,
+	} {
+		if Chromium(endpoint) != want {
+			t.Errorf("%s: %v", endpoint, !want)
+		}
+	}
+	asked := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+	priv, pub, _ := webpush.GenerateVAPIDKeys()
+	err := NewWeb(pub, priv, "admin@localhost").(Withdrawer).Withdraw(context.Background(), store.PushDevice{Endpoint: srv.URL}, Message{Withdraw: []rules.Withdrawal{{Tag: "t/turn.ended"}}})
+	if err != nil || asked {
+		t.Fatalf("another push service: %v, asked %v", err, asked)
+	}
+	// On Chromium's, only a question's withdrawal is pushed: a read thread's waits for the page.
+	wb := NewWeb(pub, priv, "admin@localhost").(*web)
+	wb.client = &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+		asked = true
+		return &http.Response{StatusCode: http.StatusCreated, Body: http.NoBody}, nil
+	})}
+	key, _ := ecdh.P256().GenerateKey(rand.Reader)
+	d := store.PushDevice{Endpoint: "https://fcm.googleapis.com/fcm/send/x", P256dh: base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()), Auth: base64.RawURLEncoding.EncodeToString(make([]byte, 16))}
+	for tag, want := range map[string]bool{"t/turn.ended": false, "t/input.needed": true} {
+		asked = false
+		if err := wb.Withdraw(context.Background(), d, Message{Withdraw: []rules.Withdrawal{{Tag: tag}}}); err != nil || asked != want {
+			t.Errorf("%s: %v, asked %v", tag, err, asked)
+		}
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
