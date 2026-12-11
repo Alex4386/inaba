@@ -182,7 +182,7 @@ struct YokeCommands: Commands {
                 .disabled(host?.addProject == nil)
             Button("All Projects") { host?.allProjects() }
                 .disabled(host == nil)
-            SortProjectsPicker(sort: $sort)
+            SortProjectsPicker(sort: $sort).pickerStyle(.menu)
             Divider()
             Button("New Terminal") { host?.newTerminal?() }
                 .disabled(host?.newTerminal == nil)

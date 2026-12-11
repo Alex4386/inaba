@@ -17,7 +17,11 @@ struct RecentList: View {
     let workspace: (String) -> HostWorkspace?
     /// What was searched for: the threads whose title, project, host or agent says it, all of them, in place of the list.
     var query = ""
+    /// The one host searched, as picked from its own screen; "" for every host.
+    var scope = ""
     var title: LocalizedStringKey = "Recent"
+    /// Shows a project's threads in its host's own list, for a project the search found.
+    var onOpenProject: (_ host: String, _ project: String) -> Void = { _, _ in }
     /// Opens a thread as a notification does: its host, then it.
     let onOpen: (_ host: String, _ thread: String) -> Void
     @State private var hosts: [Inaba_V1_Host]?
@@ -26,6 +30,8 @@ struct RecentList: View {
     /// Hosts the last read said were online: one counts as offline only once two reads say so, as in the hosts list.
     @State private var wasOnline: Set<String> = []
     @State private var limit = RecentList.page
+    /// Messages that say what was searched for, by host, asked of each once typing pauses.
+    @State private var hits: [String: [Inaba_V1_SearchHit]] = [:]
 
     /// How many of the quiet threads are listed at first, and how many more each Show More adds.
     private static let page = 30
@@ -41,7 +47,9 @@ struct RecentList: View {
         let all = online.flatMap { h in (byHost[h.id]?.threads ?? []).map { HostThread(host: h, thread: $0) } }
         let recent = RecentThreads(all, limit: limit)
         let q = query.trimmingCharacters(in: .whitespaces)
+        let searched = online.filter { scope.isEmpty || $0.id == scope }
         let found = q.isEmpty ? [] : all.filter { t in
+            guard scope.isEmpty || t.host.id == scope else { return false }
             let w = byHost[t.host.id]
             return [t.thread.title, w?.project(t.thread.projectID)?.name ?? "", t.host.name, w?.agentName(t.thread.provider) ?? ""]
                 .contains { $0.localizedStandardContains(q) }
@@ -51,7 +59,9 @@ struct RecentList: View {
             if let t = all.first(where: { $0.id == id }) { onOpen(t.host.id, t.thread.id) }
         })) {
             if !q.isEmpty {
-                section(nil, found, byHost)
+                section(found.isEmpty ? nil : "Threads", found, byHost)
+                messages(searched, all, byHost)
+                projects(searched, q, byHost)
             } else {
                 section("Needs you", recent.asks, byHost)
                 section("Working", recent.working, byHost)
@@ -107,7 +117,8 @@ struct RecentList: View {
                 ContentUnavailableView("No Hosts", systemImage: "server.rack", description: Text("Add a computer to start."))
             } else if hosts == nil || (all.isEmpty && online.contains { h in byHost[h.id].map { $0.threads == nil && $0.error.isEmpty } ?? true }) {
                 ProgressView()
-            } else if !q.isEmpty, found.isEmpty {
+            } else if !q.isEmpty, found.isEmpty, searched.allSatisfy({ (hits[$0.id] ?? []).isEmpty }),
+                      !searched.contains(where: { h in byHost[h.id]?.projects?.contains { !$0.archived && $0.name.localizedStandardContains(q) } == true }) {
                 ContentUnavailableView.search(text: q)
             } else if all.isEmpty, offline.isEmpty, failing.isEmpty {
                 ContentUnavailableView("No Threads", systemImage: "text.bubble")
@@ -117,6 +128,7 @@ struct RecentList: View {
             if hosts != nil, !error.isEmpty { ProblemBanner(text: error) }
         }
         .navigationTitle(title)
+        .task(id: "\(query) \(scope)") { await search() }
         .refreshable { await load(account: true) }
         .task(id: "\(reload) \(scenePhase != .background)") {
             guard scenePhase != .background else { return }
@@ -136,6 +148,57 @@ struct RecentList: View {
                 })
             }
         }
+    }
+
+    /// The messages found, each opening its thread; with more than one host, the host's name on each.
+    @ViewBuilder private func messages(_ searched: [Inaba_V1_Host], _ all: [HostThread], _ byHost: [String: HostWorkspace]) -> some View {
+        let found = searched.flatMap { h in (hits[h.id] ?? []).map { (h, $0) } }
+        if !found.isEmpty {
+            Section("Messages") {
+                ForEach(found, id: \.1) { h, hit in
+                    NavigationLink(value: "\(h.id)/\(hit.threadID)") {
+                        SearchHitRow(hit: hit, thread: all.first { $0.id == "\(h.id)/\(hit.threadID)" }?.thread)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The projects whose name says what was searched for, each opening its threads in its host's list.
+    @ViewBuilder private func projects(_ searched: [Inaba_V1_Host], _ q: String, _ byHost: [String: HostWorkspace]) -> some View {
+        let found = searched.flatMap { h in (byHost[h.id]?.projects ?? []).filter { !$0.archived && $0.name.localizedStandardContains(q) }.map { (h, $0) } }
+        if !found.isEmpty {
+            Section("Projects") {
+                ForEach(found, id: \.1.id) { h, p in
+                    Button { onOpenProject(h.id, p.id) } label: {
+                        Label {
+                            Text(verbatim: (hosts?.count ?? 0) > 1 ? "\(p.name) · \(h.name)" : p.name)
+                        } icon: { ProjectIcon(project: p) }
+                    }
+                    .selectionDisabled()
+                }
+            }
+        }
+    }
+
+    /// The messages that say what was typed, of each host searched, asked once typing pauses.
+    private func search() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2 else { return hits = [:] }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        var found: [String: [Inaba_V1_SearchHit]] = [:]
+        await withTaskGroup(of: (String, [Inaba_V1_SearchHit]).self) { group in
+            for w in shown where scope.isEmpty || w.hostID == scope {
+                group.addTask {
+                    let r = try? await w.inaba.host(w.hostID).threads.searchThreads(request: .with { $0.query = q }).value()
+                    return (w.hostID, r?.hits ?? [])
+                }
+            }
+            for await (id, h) in group { found[id] = h }
+        }
+        guard !Task.isCancelled else { return }
+        hits = found
     }
 
     @ViewBuilder private func section(_ title: LocalizedStringKey?, _ items: [HostThread], _ byHost: [String: HostWorkspace]) -> some View {

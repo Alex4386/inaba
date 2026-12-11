@@ -37,6 +37,9 @@ struct RootView: View {
     /// On iPhone, the Search tab is picked: Recent, by what was typed.
     @State private var searching = false
     @State private var query = ""
+    /// The host whose screen Search was picked from, which it looks through unless All Hosts is picked.
+    @State private var searchHost: Inaba_V1_Host?
+    @State private var searchScope = ""
     /// Recent was the last picked on this device.
     @AppStorage("recentThreads") private var recentMode = false
     @State private var openProject: String?
@@ -263,6 +266,12 @@ struct RootView: View {
     /// Recent, Projects and Search in the tab bar at the foot, on iPhone.
     private var phoneTabs: some View {
         let tab = Binding<PhoneTab>(get: { searching ? .search : recent ? .recent : .projects }, set: { tab in
+            if tab == .search, !searching {
+                // From a host's own screen, Search looks through that host first, as its own field did.
+                // The Projects tab's list is a host's while one is picked: going back to the hosts unpicks it.
+                searchHost = !recent && !hostID.isEmpty && host?.id == hostID ? host : nil
+                searchScope = searchHost?.id ?? ""
+            }
             searching = tab == .search
             pickTab(tab != .projects)
         })
@@ -271,7 +280,9 @@ struct RootView: View {
             Tab("Recent", systemImage: "clock", value: PhoneTab.recent) { recentTab(query: "") }
             Tab("Projects", systemImage: "folder", value: PhoneTab.projects) { split }
             Tab(value: PhoneTab.search, role: .search) {
-                recentTab(query: query).searchable(text: $query, prompt: Text("Threads, Projects and Hosts"))
+                recentTab(query: query)
+                    .searchable(text: $query, prompt: searchHost.map { Text("Search \($0.name)") } ?? Text("Threads, Messages and Projects"))
+                    .hostScopes(searchHost, scope: $searchScope)
             }
         }
         // Search stands apart at the bar's end, as Photos' does, its field showing once it is picked.
@@ -284,7 +295,9 @@ struct RootView: View {
     /// Recent's threads beside the open one, all of them or those found by a search.
     private func recentTab(query: String) -> some View {
         NavigationSplitView(preferredCompactColumn: $recentFront) {
-            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, query: query, title: searching ? "Search" : "Recent", onOpen: { open(host: $0, thread: $1) })
+            RecentList(hostID: hostID, threadID: $threadID, reload: reload, workspace: kept, query: query, scope: query.isEmpty ? "" : searchScope,
+                       title: searching ? "Search" : "Recent", onOpenProject: { open(host: $0, thread: nil, project: $1, projectThreads: true) },
+                       onOpen: { open(host: $0, thread: $1) })
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) { accountMenu }
                 }
@@ -318,7 +331,7 @@ struct RootView: View {
         // takes the link's place rather than the one it had.
         if thread == nil || project != nil, recent {
             if phone { parked[true] = (hostID, threadID) }
-            recent = false
+            (recent, searching) = (false, false)
         }
         if host == hostID {
             if let thread { threadID = thread }
@@ -374,5 +387,19 @@ private extension View {
     /// The search field only with Search picked: iOS 26's; before it, Search is a tab like the others.
     @ViewBuilder func searchOnSearchTab() -> some View {
         if #available(iOS 26.0, *) { tabViewSearchActivation(.searchTabSelection) } else { self }
+    }
+}
+
+private extension View {
+    /// The host Search was picked from, or every host: picked under the field, as Mail's mailboxes are.
+    @ViewBuilder func hostScopes(_ host: Inaba_V1_Host?, scope: Binding<String>) -> some View {
+        if let host {
+            searchScopes(scope) {
+                Text(verbatim: host.name).tag(host.id)
+                Text("All Hosts").tag("")
+            }
+        } else {
+            self
+        }
     }
 }

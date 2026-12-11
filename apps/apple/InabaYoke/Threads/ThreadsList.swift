@@ -4,8 +4,8 @@ import SwiftUI
 
 /// A host's projects, each with its threads, then the threads outside any project: read again every few
 /// seconds while the window is up, as the web UI's sidebar is. Searching looks through threads, the
-/// messages in them, and projects. The host's own terminals are the other tab of a tab bar at the foot, Threads and
-/// Terminals, as Clock's tabs are, while the host has its terminal module on.
+/// messages in them, and projects; on iPhone the tab bar's Search does, for this host. The host's own terminals are
+/// the other side of a segmented control, Projects and Terminals, while the host has its terminal module on.
 struct ThreadsList: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Compact where the split view is one stack, as on iPhone, rather than columns side by side.
@@ -21,6 +21,7 @@ struct ThreadsList: View {
     /// A project whose threads to list, as a link asks; taken and cleared here.
     @Binding var openProjectThreads: String?
     @AppStorage("projectSort") private var sort = ProjectSort.recent
+    @AppStorage("terminalSort") private var terminalSort = TerminalSort.oldest
     /// Projects opened or folded by hand; the others open while a thread of theirs works, asks, or is open.
     @State private var toggled: [String: Bool] = [:]
     @State private var query = ""
@@ -61,7 +62,8 @@ struct ThreadsList: View {
     var body: some View {
         tabs
         .navigationTitle(host.name)
-        .searchable(text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
+        // On iPhone, the tab bar's Search looks through this host instead (RootView).
+        .hostSearch(UIDevice.current.userInterfaceIdiom != .phone, text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
         .searchFocused($searching)
         .toolbar { toolbar }
         .windowCommand(\.newThread, canStart ? { composing = Compose(projectID: nil) } : nil)
@@ -150,9 +152,8 @@ struct ThreadsList: View {
         })
     }
 
-    /// Threads and Terminals, each list on its own, switched between by a segmented control: at the top on iPhone,
-    /// under the search; at the column's foot in a sidebar (iPad, the Mac). Not a tab bar on iPhone: a TabView here
-    /// took the list's search away, which iOS shows only as a tab of its own there.
+    /// Projects and Terminals, each list on its own, switched between by a segmented control: at the top on iPhone;
+    /// at the column's foot in a sidebar (iPad, the Mac). Not a tab bar on iPhone: the app's own is at the foot.
     @ViewBuilder private var tabs: some View {
         Group {
             if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
@@ -161,13 +162,15 @@ struct ThreadsList: View {
             if terminals?.off == false {
                 let running = terminals?.list.filter { !$0.exited }.count ?? 0
                 Picker("View", selection: $terminalsShown) {
-                    Text("Threads").tag(false)
+                    Text("Projects").tag(false)
                     // How many run, as a tab bar's badge would say.
                     (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                // Under it on iPhone, room before the list, whose first row would touch it.
                 .padding(sizeClass == .compact ? .horizontal : .all, sizeClass == .compact ? 16 : 8)
+                .padding(.bottom, sizeClass == .compact ? 8 : 0)
                 .background { if sizeClass != .compact { Rectangle().fill(.bar) } }
             }
         }
@@ -194,7 +197,7 @@ struct ThreadsList: View {
     /// The host's own terminals, those whose name says what was searched for.
     private var terminalsList: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
-        let list = (terminals?.list ?? []).filter { q.isEmpty || HostTerminals.name($0).localizedStandardContains(q) }
+        let list = terminalSort.sorted((terminals?.list ?? []).filter { q.isEmpty || HostTerminals.name($0).localizedStandardContains(q) })
         return List {
             if let terminals {
                 ForEach(list, id: \.id) { t in
@@ -361,19 +364,27 @@ struct ThreadsList: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        // The shown list's own order, a button of its own before the menu, as Files' sort is.
+        ToolbarItem(placement: .primaryAction) {
+            Menu(showsTerminals ? "Sort Terminals" : "Sort Projects", systemImage: "arrow.up.arrow.down") {
+                Group {
+                    if showsTerminals { SortTerminalsPicker(sort: $terminalSort) } else { SortProjectsPicker(sort: $sort) }
+                }
+                .pickerStyle(.inline)
+            }
+        }
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: moreSymbol) {
-                SortProjectsPicker(sort: $sort)
-                if mayManage {
-                    Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
-                }
-                Button("All Projects", systemImage: "folder") { showProjects() }
-                if let terminals, !terminals.off {
-                    Button("New Terminal", systemImage: "apple.terminal") { newTerminal() }
+                // What is about the shown list only: projects, under Projects.
+                if !showsTerminals {
+                    if mayManage {
+                        Button("Add Project…", systemImage: "folder.badge.plus") { addingProject = true }
+                    }
+                    Button("All Projects", systemImage: "folder") { showProjects() }
                 }
                 // Here, on the host's own screen, and not only in the hosts list's row menu, where few look.
                 if host.may(.hostSettings) {
-                    Divider()
+                    if !showsTerminals { Divider() }
                     Button("Host Settings", systemImage: "gearshape") { hostSettings = true }
                 }
             }
@@ -426,7 +437,7 @@ struct ThreadsList: View {
     }
 }
 
-/// How the projects are ordered: in the threads list's More menu and the Host menu.
+/// How the projects are ordered: in the threads list's sort button and the Host menu.
 struct SortProjectsPicker: View {
     @Binding var sort: ProjectSort
 
@@ -438,7 +449,35 @@ struct SortProjectsPicker: View {
         } label: {
             Label("Sort Projects", systemImage: "arrow.up.arrow.down")
         }
-        .pickerStyle(.menu)
+    }
+}
+
+/// How the host's terminals are ordered.
+@MainActor enum TerminalSort: String {
+    case oldest, newest, name
+
+    func sorted(_ list: [Inaba_V1_HostTerminal]) -> [Inaba_V1_HostTerminal] {
+        switch self {
+        // The host lists them oldest first.
+        case .oldest: list
+        case .newest: list.reversed()
+        case .name: list.sorted { HostTerminals.name($0).localizedStandardCompare(HostTerminals.name($1)) == .orderedAscending }
+        }
+    }
+}
+
+/// How the terminals are ordered, in the threads list's sort button while Terminals is shown.
+struct SortTerminalsPicker: View {
+    @Binding var sort: TerminalSort
+
+    var body: some View {
+        Picker(selection: $sort) {
+            Text("Oldest First").tag(TerminalSort.oldest)
+            Text("Newest First").tag(TerminalSort.newest)
+            Text("Name").tag(TerminalSort.name)
+        } label: {
+            Label("Sort Terminals", systemImage: "arrow.up.arrow.down")
+        }
     }
 }
 
@@ -670,3 +709,9 @@ struct ReconnectingBanner: View {
     }
 }
 
+private extension View {
+    /// The list's own search field, where it has one.
+    @ViewBuilder func hostSearch(_ on: Bool, text: Binding<String>, prompt: Text) -> some View {
+        if on { searchable(text: text, prompt: prompt) } else { self }
+    }
+}
