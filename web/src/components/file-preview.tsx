@@ -1,14 +1,17 @@
 import Papa from "papaparse";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { bytes } from "@/components/metrics";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 /** Which rendered view a file has, from its name; undefined when it is only shown as source. */
-export function previewKind(path: string): "markdown" | "csv" | "tsv" | undefined {
+export function previewKind(path: string): "markdown" | "csv" | "tsv" | "svg" | undefined {
   const ext = path.split(".").at(-1)?.toLowerCase();
   if (ext === "md" || ext === "markdown") return "markdown";
-  if (ext === "csv" || ext === "tsv") return ext;
+  if (ext === "csv" || ext === "tsv" || ext === "svg") return ext;
 }
 
 // shortcut: renders at most this many rows without virtualizing, upgrade to a virtual list if bigger tables matter.
@@ -37,8 +40,9 @@ export function linkTarget(from: string, href: string): string | undefined {
   return out.length ? out.join("/") : undefined;
 }
 
-/** A file rendered as a reader sees it: Markdown as a page, CSV and TSV as a table. */
-export function FilePreview({ kind, text, path, onOpen }: { kind: "markdown" | "csv" | "tsv"; text: string; path: string; onOpen: (path: string) => void }) {
+/** A file rendered as a reader sees it: Markdown as a page, CSV and TSV as a table, SVG as a picture. */
+export function FilePreview({ kind, text, path, onOpen, truncated }: { kind: "markdown" | "csv" | "tsv" | "svg"; text: string; path: string; onOpen: (path: string) => void; /** The file's whole size when only its start was read. */ truncated?: bigint }) {
+  if (kind === "svg") return truncated === undefined ? <SvgPreview text={text} alt={path} /> : <TooLarge size={truncated} />;
   if (kind === "markdown")
     return (
       <div
@@ -57,6 +61,47 @@ export function FilePreview({ kind, text, path, onOpen }: { kind: "markdown" | "
       </div>
     );
   return <TablePreview text={text} separator={kind === "csv" ? "," : "\t"} />;
+}
+
+// An SVG is drawn only as an <img> from a data: URL of its text: that way it runs no script and loads nothing remote,
+// and opened as a page of its own (a new tab from the picture) it gets an opaque origin, where a blob: URL would be the app's.
+function SvgPreview({ text, alt }: { text: string; alt: string }) {
+  const url = useMemo(() => `data:image/svg+xml;base64,${btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""))}`, [text]);
+  return <ImageView src={url} alt={alt} />;
+}
+
+function TooLarge({ size }: { size: bigint }) {
+  const { t } = useI18n();
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{t("files.tooLargeTitle")}</EmptyTitle>
+        <EmptyDescription>{t("files.tooLargeDetail", { size: bytes(size) })}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+/** A picture fitted to the pane, shown at its actual size on a click, with its pixel size (and file size, when known) under it. */
+export function ImageView({ src, alt, size, onError }: { src: string; alt: string; size?: bigint; onError?: () => void }) {
+  const { t } = useI18n();
+  const [actual, setActual] = useState(false);
+  const [px, setPx] = useState<{ width: number; height: number }>();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative min-h-0 flex-1 overflow-auto">
+        <img
+          src={src}
+          alt={alt}
+          className={cn("rounded-md border", actual ? "m-3 max-w-none cursor-zoom-out" : "absolute inset-3 m-auto max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] cursor-zoom-in object-contain")}
+          onClick={() => setActual((a) => !a)}
+          onLoad={(e) => setPx({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+          onError={onError}
+        />
+      </div>
+      {px && <p className="text-muted-foreground border-t px-3 py-1 text-xs">{size === undefined ? `${px.width} × ${px.height}` : t("files.imageInfo", { width: String(px.width), height: String(px.height), size: bytes(size) })}</p>}
+    </div>
+  );
 }
 
 function TablePreview({ text, separator }: { text: string; separator: "," | "\t" }) {

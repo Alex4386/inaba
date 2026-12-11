@@ -4,9 +4,10 @@ import { Fragment, lazy, type ReactNode, type Ref, Suspense, useCallback, useEff
 import { useSavedLayout } from "@/hooks/use-saved-layout";
 import { ConfirmDialog } from "@/components/dialogs";
 import type { HostLink } from "@/api";
-import { FilePreview, previewKind } from "@/components/file-preview";
+import { FilePreview, ImageView, previewKind } from "@/components/file-preview";
 import { bytes } from "@/components/metrics";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
@@ -23,10 +24,12 @@ import { cn } from "@/lib/utils";
 const TREE_KEY = "inaba.files.tree";
 
 /** A file of the thread's folder whole, through the server: saved as a download, or a picture shown with inline. */
-export const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) =>
-  link.relayed(`/v1/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`);
+export const rawUrl = (link: HostLink, threadId: string, path: string, inline = false) => link.relayed(rawPath(threadId, path, inline));
+const rawPath = (threadId: string, path: string, inline = false) => `/v1/threads/${threadId}/raw?${new URLSearchParams({ path, ...(inline && { inline: "1" }) })}`;
 // Pictures the host's raw route shows inline, by name; it still checks the bytes before it does.
 const RASTER = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
+// Audio and video up to this size are fetched whole to play; larger ones are only downloaded (Android's SHOWN_MAX).
+const MEDIA_MAX = 32 * 1024 * 1024;
 const loadCodeEditor = () => import("@/components/code-editor");
 // Narrower than this, the tree floats over the editor instead of sitting beside it.
 const NARROW = 480;
@@ -442,7 +445,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
               {/* Every open file stays mounted, hidden when not shown, so its edits, undo, view and scroll wait for it. */}
               {tabs.map((p) => (
                 <div key={p} className={cn("absolute inset-0 flex flex-col", p !== active && "invisible")}>
-                  <FileView link={link} threadId={threadId} path={p} onDirty={onDirty} readOnly={readOnly} onOpen={reveal} at={revealOf[p]} />
+                  <FileView link={link} threadId={threadId} path={p} size={listedSize(folders[parentOf(p)], p)} onDirty={onDirty} readOnly={readOnly} onOpen={reveal} at={revealOf[p]} active={p === active} />
                 </div>
               ))}
               {tabs.length === 0 && (
@@ -510,6 +513,9 @@ export function movedPath(path: string, from: string, to?: string) {
   return to === undefined ? undefined : to + path.slice(from.length);
 }
 
+/** A file's size from its folder's listing, if that folder was listed. */
+const listedSize = (list: ListFolderResponse_Entry[] | string | undefined, path: string) => (typeof list === "object" ? list.find((e) => e.name === path.split("/").at(-1))?.size : undefined);
+
 /** The folder a path is in; "" is the root. */
 const parentOf = (path: string) => path.split("/").slice(0, -1).join("/");
 
@@ -557,7 +563,7 @@ function NameEntry({ inputRef, folder, name: was = "", label, style, onSubmit, o
 /** A file's content: text with line numbers, an image as itself, anything else described. */
 const CodeEditor = lazy(loadCodeEditor);
 
-function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { link: HostLink; threadId: string; path: string; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file of the folder, from a link in a preview. */ onOpen: (path: string) => void; /** A line to show, from a search result. */ at?: Reveal }) {
+function FileView({ link, threadId, path, size, onDirty, readOnly, onOpen, at, active }: { link: HostLink; threadId: string; path: string; /** The size the tree listed, for a picture shown before it is read. */ size?: bigint; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file of the folder, from a link in a preview. */ onOpen: (path: string) => void; /** A line to show, from a search result. */ at?: Reveal; /** Its tab is the one shown. */ active: boolean }) {
   const { t } = useI18n();
   const [file, setFile] = useState<ReadFileResponse>();
   const [error, setError] = useState("");
@@ -568,8 +574,10 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
   const [stale, setStale] = useState(false);
   // Reloading over unsaved edits waits for a yes.
   const [reloading, setReloading] = useState(false);
-  // Markdown and tables open rendered; the source view is the editor.
-  const kind = previewKind(path);
+  // A binary file opened as text anyway: shown read-only, since a lossy decoding must not be written back.
+  const [forceText, setForceText] = useState(false);
+  // Markdown and tables open rendered; the source view is the editor. Bytes forced to text are only source.
+  const kind = forceText ? undefined : previewKind(path);
   const [source, setSource] = useState(false);
   // The editor stays mounted once shown, so toggling back keeps its undo history, cursor and scroll.
   const [editorShown, setEditorShown] = useState(!kind);
@@ -591,6 +599,7 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
     setFile(undefined);
     setError("");
     setStale(false);
+    setForceText(false);
     link.files.readFile({ threadId, path }).then(
       (f) => {
         setFile(f);
@@ -603,13 +612,14 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
   useEffect(load, [load]);
   // From the host whole, as a picture can be larger than what readFile sends; the version keeps a changed one fresh.
   const image = file?.mimeType.startsWith("image/") ? `${rawUrl(link, threadId, path, true)}&v=${file.version}` : undefined;
-  const text = useMemo(() => (file && (file.mimeType.startsWith("text/") || file.mimeType.includes("json")) ? new TextDecoder().decode(file.data) : undefined), [file]);
+  const text = useMemo(() => (file && (forceText || file.mimeType.startsWith("text/") || file.mimeType.includes("json")) ? new TextDecoder().decode(file.data) : undefined), [file, forceText]);
+  const media = file && /^(audio|video)\/|^application\/ogg$/.test(file.mimeType) && file.size <= MEDIA_MAX ? file.mimeType : undefined;
   const dirty = draft !== undefined && draft !== text;
   useEffect(() => {
     onDirty(path, dirty);
   }, [path, dirty, onDirty]);
   const save = () => {
-    if (!dirty || saving || file?.truncated) return;
+    if (!dirty || saving || file?.truncated || forceText) return;
     setSaving(true);
     // What was written; anything typed while it was being written stays in the editor.
     const saved = draft;
@@ -630,9 +640,7 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
   if (error) return <p className="text-destructive p-4 text-sm">{error}</p>;
   if (pictured)
     return (
-      <div className="min-h-0 flex-1 overflow-auto">
-        <img src={`${rawUrl(link, threadId, path, true)}&v=${opened}`} alt={path} className="m-3 max-w-[calc(100%-1.5rem)] rounded-md border" onError={() => setNotPicture(true)} />
-      </div>
+      <ImageView src={`${rawUrl(link, threadId, path, true)}&v=${opened}`} alt={path} size={size} onError={() => setNotPicture(true)} />
     );
   if (!file) return <Spinner className="m-4" />;
   return (
@@ -671,30 +679,44 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
             </Tabs>
           )}
           <span className="text-muted-foreground flex-1">{dirty ? t("files.unsaved") : t("files.saved")}</span>
-          <Button size="xs" variant={dirty ? "default" : "ghost"} disabled={!dirty || saving || file.truncated} onClick={save} title="⌘S">
+          <Button size="xs" variant={dirty ? "default" : "ghost"} disabled={!dirty || saving || file.truncated || forceText} onClick={save} title="⌘S">
             {saving && <Spinner data-icon="inline-start" />}
             {t("common.save")}
           </Button>
         </div>
       )}
       {image ? (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <img src={image} alt={path} className="m-3 max-w-[calc(100%-1.5rem)] rounded-md border" />
-        </div>
+        <ImageView src={image} alt={path} size={file.size} />
       ) : text !== undefined ? (
         <>
-          {previewing && <FilePreview kind={kind} text={draft ?? text} path={path} onOpen={onOpen} />}
+          {previewing && <FilePreview kind={kind} text={draft ?? text} path={path} onOpen={onOpen} truncated={file.truncated ? file.size : undefined} />}
           {editorShown && (
             <div className={previewing ? "hidden" : "min-h-0 flex-1"}>
               {/* The text is already here: show it plain while the editor's chunk downloads. */}
               <Suspense fallback={<pre className="h-full overflow-auto p-3 font-mono text-[13px] whitespace-pre">{draft ?? text}</pre>}>
-                <CodeEditor path={path} value={draft ?? text} readOnly={file.truncated || readOnly} onChange={setDraft} onSave={() => !readOnly && save()} reveal={at} />
+                <CodeEditor path={path} value={draft ?? text} readOnly={file.truncated || readOnly || forceText} onChange={setDraft} onSave={() => !readOnly && save()} reveal={at} />
               </Suspense>
             </div>
           )}
         </>
+      ) : media ? (
+        <MediaView key={file.version} link={link} path={rawPath(threadId, path)} type={media} active={active} />
       ) : (
-        <p className="text-muted-foreground p-4 text-sm">{t("files.binary", { type: file.mimeType, size: bytes(file.size) })}</p>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t("files.binaryTitle")}</EmptyTitle>
+            <EmptyDescription>{t("files.binaryDetail", { size: bytes(file.size) })}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex-row justify-center">
+            <Button size="sm" variant="outline" onClick={() => (setForceText(true), setEditorShown(true))}>
+              {t("files.openAnyway")}
+            </Button>
+            <Button size="sm" variant="outline" nativeButton={false} render={<a href={rawUrl(link, threadId, path)} download />}>
+              <DownloadIcon data-icon="inline-start" />
+              {t("files.download")}
+            </Button>
+          </EmptyContent>
+        </Empty>
       )}
       <ConfirmDialog
         open={reloading}
@@ -708,6 +730,41 @@ function FileView({ link, threadId, path, onDirty, readOnly, onOpen, at }: { lin
       />
     </div>
   );
+}
+
+/** Audio or video in the browser's own player, from the whole file fetched as a blob (the raw route only serves it as a download). */
+function MediaView({ link, path, type, active }: { link: HostLink; path: string; type: string; /** Its tab is shown; a hidden one is paused. */ active: boolean }) {
+  const [url, setUrl] = useState<string>();
+  const [error, setError] = useState("");
+  // Either player, whichever is shown.
+  const player = useRef<HTMLVideoElement & HTMLAudioElement>(null);
+  useEffect(() => {
+    if (!active) player.current?.pause();
+  }, [active]);
+  useEffect(() => {
+    let u: string | undefined;
+    let gone = false;
+    setUrl(undefined);
+    setError("");
+    link
+      .fetch(path)
+      .then(async (r) => (r.ok ? r.blob() : Promise.reject(new Error(`${r.status} ${await r.text()}`.trim()))))
+      .then(
+        (b) => {
+          if (gone) return;
+          u = URL.createObjectURL(new Blob([b], { type }));
+          setUrl(u);
+        },
+        (e) => !gone && setError(errorText(e)),
+      );
+    return () => {
+      gone = true;
+      if (u) URL.revokeObjectURL(u);
+    };
+  }, [link, path, type]);
+  if (error) return <p className="text-destructive p-4 text-sm">{error}</p>;
+  if (!url) return <Spinner className="m-4" />;
+  return type.startsWith("video/") ? <video ref={player} src={url} controls className="min-h-0 w-full flex-1 bg-black" /> : <audio ref={player} src={url} controls className="m-4 w-[calc(100%-2rem)]" />;
 }
 
 // Each half is there once its call has answered.

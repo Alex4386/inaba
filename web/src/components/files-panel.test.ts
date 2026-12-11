@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 
 // The API module reads the page's address as it loads.
 vi.hoisted(() => Object.assign(globalThis, { location: { origin: "http://localhost" } }));
+import { previewKind } from "@/components/file-preview";
 import { hostPath, movedPath, shownFolders } from "@/components/files-panel";
 
 test("a path is copied under the thread's folder, with the host's separator", () => {
@@ -25,4 +26,9 @@ test("renaming or deleting a moves what is under it, and nothing else", () => {
   expect(movedPath("ab/x", "a", "b")).toBe("ab/x");
   expect(movedPath("a/x", "a")).toBeUndefined();
   expect(movedPath("ab", "a")).toBe("ab");
+});
+
+test("an SVG opens as a picture, whatever its extension's case", () => {
+  expect(previewKind("a/b.SVG")).toBe("svg");
+  expect(previewKind("a/b.svgz")).toBeUndefined();
 });
