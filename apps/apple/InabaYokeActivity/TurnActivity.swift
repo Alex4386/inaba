@@ -60,7 +60,7 @@ struct TurnActivity: Widget {
                 }
             } compactLeading: {
                 // Both sides as wide, as the system pads the narrower to the wider anyway; each holds to its outer edge.
-                Ears().frame(width: 20, height: 20).foregroundStyle(.tint).accessibilityLabel(Text(verbatim: "Inaba"))
+                Mark(turn: turn, size: 20).accessibilityLabel(Text(verbatim: "Inaba"))
                     .frame(width: Self.compact, alignment: .leading)
             } compactTrailing: {
                 Group {
@@ -74,7 +74,7 @@ struct TurnActivity: Widget {
                 }
                 .frame(width: Self.compact, alignment: .trailing)
             } minimal: {
-                Ears().frame(width: 18, height: 18).foregroundStyle(.tint)
+                Mark(turn: turn, size: 18)
             }
             .widgetURL(context.attributes.url)
         }
@@ -101,7 +101,51 @@ private struct Control: View {
             }
             .buttonStyle(.plain)
         } else {
-            Ears().frame(width: size * 0.6, height: size * 0.6).foregroundStyle(.tint).frame(width: size, height: size, alignment: mark)
+            Mark(turn: turn, size: size * 0.72).frame(width: size, height: size, alignment: mark)
+        }
+    }
+}
+
+/// The mark, saying where the turn is at a glance: its background agents as a ring filling as they finish, or a badge
+/// at its corner, as the notifications' pictures have, for one that needs the person, failed or is done.
+private struct Mark: View {
+    let turn: Turn
+    let size: CGFloat
+
+    var body: some View {
+        if let agents = turn.state?.agents {
+            ZStack {
+                Circle().stroke(.tint.opacity(0.25), lineWidth: size * 0.09)
+                Circle().trim(from: 0, to: CGFloat(agents.finished) / CGFloat(agents.total))
+                    .stroke(.tint, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Ears().frame(width: size * 0.56, height: size * 0.56).foregroundStyle(.tint)
+            }
+            .frame(width: size, height: size)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Running background agents (\(agents.finished)/\(agents.total))"))
+        } else {
+            Ears().frame(width: size * 0.84, height: size * 0.84).foregroundStyle(.tint)
+                .frame(width: size, height: size)
+                .overlay(alignment: .bottomTrailing) { badge }
+        }
+    }
+
+    @ViewBuilder private var badge: some View {
+        let glyph: (String, Color)? = switch turn.state?.phase {
+        case .needsYou: ("questionmark", .blue)
+        case .failed: ("exclamationmark", .red)
+        case .done: ("checkmark", .green)
+        default: nil
+        }
+        if let (name, color) = glyph {
+            Image(systemName: name)
+                .font(.system(size: size * 0.24, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: size * 0.46, height: size * 0.46)
+                .background(color, in: .circle)
+                .overlay(Circle().stroke(.black, lineWidth: size * 0.04))
+                .accessibilityHidden(true)
         }
     }
 }
