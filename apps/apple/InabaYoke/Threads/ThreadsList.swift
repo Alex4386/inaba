@@ -60,10 +60,6 @@ struct ThreadsList: View {
 
     var body: some View {
         tabs
-        // Pushed on iPhone, its own bar stands in for the app's Projects and Recent, as in Apple's apps a screen with
-        // its own tabs does; not where the columns stand side by side, as on a large iPhone on its side, where this
-        // list is always on screen and would hide that bar for good.
-        .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .navigationTitle(host.name)
         .searchable(text: $query, prompt: showsTerminals ? Text("Terminals") : Text("Threads, Messages and Projects"))
         .searchFocused($searching)
@@ -154,38 +150,25 @@ struct ThreadsList: View {
         })
     }
 
-    /// Threads and Terminals, each list on its own, switched between at the foot of the column.
+    /// Threads and Terminals, each list on its own, switched between by a segmented control: at the top on iPhone,
+    /// under the search; at the column's foot in a sidebar (iPad, the Mac). Not a tab bar on iPhone: a TabView here
+    /// took the list's search away, which iOS shows only as a tab of its own there.
     @ViewBuilder private var tabs: some View {
-        let running = terminals?.list.filter { !$0.exited }.count ?? 0
-        // In a sidebar (iPad, the Mac) the two are a control at the column's foot: a TabView there puts its bar in
-        // the window's toolbar on the Mac, and on iPad floats it over the column's edge rather than under the column.
-        if sizeClass != .compact {
-            Group {
-                if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if terminals?.off == false {
-                    Picker("View", selection: $terminalsShown) {
-                        Text("Threads").tag(false)
-                        // How many run, as the tab bar's badge says elsewhere.
-                        (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .padding(8)
-                    .background(.bar)
+        Group {
+            if showsTerminals { banners(terminalsList) } else { banners(threadsList) }
+        }
+        .edgeBar(sizeClass == .compact ? .top : .bottom) {
+            if terminals?.off == false {
+                let running = terminals?.list.filter { !$0.exited }.count ?? 0
+                Picker("View", selection: $terminalsShown) {
+                    Text("Threads").tag(false)
+                    // How many run, as a tab bar's badge would say.
+                    (Text("Terminals") + Text(verbatim: running > 0 ? " \(running)" : "")).tag(true)
                 }
-            }
-        } else {
-            TabView(selection: Binding(get: { showsTerminals }, set: { terminalsShown = $0 })) {
-                Tab("Threads", systemImage: "text.bubble", value: false) {
-                    banners(threadsList)
-                        // A host without terminals has the one list, and no bar to switch from it.
-                        .toolbar(terminals?.off == false ? .visible : .hidden, for: .tabBar)
-                }
-                Tab("Terminals", systemImage: "apple.terminal", value: true) { banners(terminalsList) }
-                    // How many run, as Phone's Recents tab says how many calls were missed.
-                    .badge(running)
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(sizeClass == .compact ? .horizontal : .all, sizeClass == .compact ? 16 : 8)
+                .background { if sizeClass != .compact { Rectangle().fill(.bar) } }
             }
         }
     }
@@ -683,3 +666,4 @@ struct ReconnectingBanner: View {
         .accessibilityElement(children: .combine)
     }
 }
+
