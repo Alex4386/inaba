@@ -48,14 +48,13 @@ struct TurnActivity: Widget {
                         .frame(maxHeight: .infinity, alignment: .center)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 6) {
-                        Ears().frame(width: 16, height: 16).foregroundStyle(.tint)
-                        // The host's name gives way first, then the title is cut at its end.
-                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.tail)
-                            .layoutPriority(1)
-                        Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 0)
+                    // The thread over its host, each on lines of its own: side by side a long title pushed the host out
+                    // of sight. No second mark here: the one at the start says it is inaba's, and where the turn is.
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: turn.title(context.attributes)).font(.subheadline.weight(.semibold)).lineLimit(2).truncationMode(.tail)
+                        Text(verbatim: turn.hostName(context.attributes)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
