@@ -1107,6 +1107,7 @@ func (h *Host) StartTurn(ctx context.Context, req *inabav1.StartTurnRequest) (*i
 		return nil, connect.NewError(connect.CodeNotFound, "no thread "+req.ThreadId)
 	}
 	meta := t.snapshot()
+	req.Attachments = named(meta.Cwd, req.Attachments)
 	if err := checkAttachments(meta.Cwd, nil, req.Attachments); err != nil {
 		return nil, err
 	}
@@ -1521,6 +1522,7 @@ func editedAttachments(cwd string, q *inabav1.QueuedMessage, req *inabav1.EditQu
 			}
 			kept = append(kept, q.Attachments[k])
 		}
+		e.Add = named(cwd, e.Add)
 		if err := checkAttachments(cwd, kept, e.Add); err != nil {
 			return nil, err
 		}

@@ -24,6 +24,21 @@ import (
 // mib names a cap in the errors, so they say the constants and not their own copies.
 func mib(bytes int) string { return strconv.Itoa(bytes>>20) + " MiB" }
 
+// named drops the files a message names that are not in the thread's folder: an app sends each @word of the
+// text as one, and a word that is no file (@someone, @here) is only words, not a reason to refuse the message.
+func named(cwd string, attachments []*inabav1.Attachment) []*inabav1.Attachment {
+	return slices.DeleteFunc(slices.Clone(attachments), func(a *inabav1.Attachment) bool {
+		if a.Path == "" || len(a.Data) > 0 {
+			return false
+		}
+		if !filepath.IsLocal(a.Path) {
+			return true
+		}
+		_, err := os.Stat(filepath.Join(cwd, a.Path))
+		return err != nil
+	})
+}
+
 // checkAttachments reports why a message's attachments cannot be sent, by the caps the apps
 // check too (rules.AttachmentProblem). kept are ones the message already holds, checked when
 // they came: they count toward the caps only.

@@ -120,6 +120,15 @@ func TestAttachmentsAreChecked(t *testing.T) {
 	}
 }
 
+func TestAWordAfterAnAtThatIsNoFileIsLeftAsWords(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "a.go"), nil, 0o644)
+	got := named(dir, []*inabav1.Attachment{{Path: "a.go"}, {Path: "someone"}, {Path: "../etc/passwd"}, {Name: "p.png", MimeType: "image/png", Data: []byte{1}}})
+	if len(got) != 2 || got[0].Path != "a.go" || got[1].Name != "p.png" {
+		t.Fatalf("kept %v", got)
+	}
+}
+
 func TestFileNameIsSafe(t *testing.T) {
 	for in, want := range map[string]string{
 		"notes.txt":         "notes.txt",
