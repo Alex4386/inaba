@@ -21,7 +21,26 @@ enum LiveActivities {
     private static var fresh: [String: UInt64] = [:]
     /// The state last set here, so each read does not set it again.
     private static var shown: [String: TurnState] = [:]
+    /// Each thread's relevanceScore, by "host/thread": when it was last opened here, so the Dynamic Island shows the
+    /// thread viewed last of those with an activity. A relaunch forgets it, and each activity keeps the score it has.
+    /// shortcut: the server's pushes (internal/pushrelay activityPayload) carry no relevance-score, which ActivityKit may
+    /// take as 0 while yoke is in the background; yoke's next update in the front sets it again. If that shows wrong on a
+    /// device, the device would have to give the relay its score.
+    private static var viewedAt: [String: Double] = [:]
     #endif
+
+    /// A thread was opened: its activity, if it has one, goes to the Dynamic Island, its state and timer as they are.
+    static func viewed(hostID: String, threadID: String) {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        let score = Date().timeIntervalSince1970
+        viewedAt[hostID + "/" + threadID] = score
+        for a in of(hostID: hostID, threadID: threadID) where a.activityState == .active || a.activityState == .stale {
+            // The state last set here, if any: an update still on its way would otherwise be undone by the older one.
+            let content = ActivityContent(state: shown[a.id].map { ThreadActivity.ContentState($0) } ?? a.content.state, staleDate: a.content.staleDate, relevanceScore: score)
+            Task { await a.update(content) }
+        }
+        #endif
+    }
 
     /// A turn was sent from yoke: the thread's activity, in place of one it had. seq is the thread's activitySeq
     /// before the turn was sent.
@@ -32,7 +51,7 @@ enum LiveActivities {
         let state = TurnState(phase: .working, at: Date().timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: threadID, title: title, hostName: host.name, started: state.at)
         // What the thread had goes once this one is there: one refused, as in the background, leaves it what it had.
-        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil, relevanceScore: viewedAt[host.id + "/" + attributes.threadID] ?? 0), pushType: .token) else { return }
         clear(had)
         fresh[a.id] = seq
         shown[a.id] = state
@@ -51,7 +70,7 @@ enum LiveActivities {
         else { return }
         let state = thread.turnState(at: (since ?? Date()).timeIntervalSince1970)
         let attributes = ThreadActivity(hostID: host.id, threadID: thread.id, title: title, hostName: host.name, started: state.at)
-        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil), pushType: .token) else { return }
+        guard let a = try? Activity.request(attributes: attributes, content: .init(state: .init(state), staleDate: nil, relevanceScore: viewedAt[host.id + "/" + attributes.threadID] ?? 0), pushType: .token) else { return }
         // One whose turn ended is still on the Lock Screen: it goes as this one comes, so the thread has one.
         clear(had)
         shown[a.id] = state
@@ -94,7 +113,7 @@ enum LiveActivities {
                 }
             }
             shown[a.id] = state
-            let content = ActivityContent(state: ThreadActivity.ContentState(state), staleDate: nil)
+            let content = ActivityContent(state: ThreadActivity.ContentState(state), staleDate: nil, relevanceScore: viewedAt[hostID + "/" + t.id] ?? a.content.relevanceScore)
             // Left on the Lock Screen a while, as the server's own end leaves it.
             Task {
                 if ended { await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) } else { await a.update(content) }

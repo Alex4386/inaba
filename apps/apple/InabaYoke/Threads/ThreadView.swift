@@ -65,6 +65,7 @@ struct ThreadView: View {
                 if let onEnded { onEnded() } else { dismiss() }
             }
             conversation = c
+            LiveActivities.viewed(hostID: hostID, threadID: thread.id)
             await c.run()
             c.saveDraft()
         }
