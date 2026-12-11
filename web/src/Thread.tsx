@@ -222,7 +222,8 @@ export function ThreadView({
     let node = nodes.current.get(id);
     if (!node) {
       node = document.createElement("div");
-      node.className = "relative flex h-full min-h-0 min-w-0 flex-col";
+      // As wide as where it is put: on a phone that is a row, where it would otherwise be only as wide as its text.
+      node.className = "relative flex h-full w-full min-h-0 min-w-0 flex-col";
       nodes.current.set(id, node);
     }
     return node;
