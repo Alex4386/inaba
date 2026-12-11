@@ -20,16 +20,17 @@ struct TurnActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ThreadActivity.self) { context in
             let turn = Turn(context.state, started: context.attributes.started)
-            HStack(alignment: .center, spacing: 14) {
-                Control(turn: turn, attributes: context.attributes, size: 50)
+            HStack(alignment: .center, spacing: 12) {
+                Control(turn: turn, attributes: context.attributes, size: 46)
+                // The thread, its host and where the turn is, down the side: over the timer, where the turn is took the
+                // width the thread's name needed, and a stack of them showed a few letters of each.
                 VStack(alignment: .leading, spacing: 2) {
-                    // One line, cut at its end, rather than wrapping the thread's name over the host: a widget is a
-                    // picture, which cannot scroll a long one as the app does.
-                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(1).truncationMode(.tail)
+                    Text(verbatim: turn.title(context.attributes)).font(.headline).lineLimit(2).truncationMode(.tail)
                     Text(verbatim: turn.hostName(context.attributes)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    turn.words.font(.caption.weight(.medium)).lineLimit(1).contentTransition(.opacity)
                 }
-                Spacer(minLength: 0)
-                Clock(turn: turn, size: 34)
+                Spacer(minLength: 8)
+                Clock(turn: turn, size: 30, words: false)
             }
             .padding()
             .widgetURL(context.attributes.url)
@@ -153,12 +154,16 @@ private struct Mark: View {
 private struct Clock: View {
     let turn: Turn
     let size: CGFloat
+    /// Where the turn is, over the timer; the Lock Screen says it under the thread instead.
+    var words = true
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             // Narrow, as what the agent is doing can be long: it wraps under the timer's width rather than taking the thread's.
-            turn.words.font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.trailing).contentTransition(.opacity)
-                .frame(maxWidth: 160, alignment: .trailing)
+            if words {
+                turn.words.font(.caption.weight(.medium)).lineLimit(2).multilineTextAlignment(.trailing).contentTransition(.opacity)
+                    .frame(maxWidth: 160, alignment: .trailing)
+            }
             if let since = turn.since {
                 Text(timerInterval: since...Date.distantFuture, countsDown: false)
                     .font(.system(size: size, weight: .light, design: .rounded))
