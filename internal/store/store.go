@@ -143,6 +143,16 @@ const (
 	// KindHostInvite is a link that lets whoever opens it into a host, owned by the host's id and
 	// named for the user who made it.
 	KindHostInvite = "host-invite"
+	// KindMCP is a token a person made for MCP clients, with Scopes: it works only on /mcp, and
+	// never expires, as a KindAPI token does not. A kind of its own, not KindAPI with scopes, so a
+	// server that does not know scopes refuses it rather than take it for the whole API.
+	KindMCP = "mcp"
+	// KindMCPGrant is an MCP client's OAuth grant from a person (oauth.go): ClientID, Scopes, and the
+	// hash of its refresh token, which changes at each refresh (PrevHash the one before). Listed and
+	// revoked with apps' sign-ins; /mcp does not take it.
+	KindMCPGrant = "mcp-grant"
+	// KindMCPAccess is a grant's short-lived access token, GrantID its grant: what /mcp takes.
+	KindMCPAccess = "mcp-access"
 )
 
 // hostKinds are the tokens a host holds, owned by its id.
@@ -171,6 +181,16 @@ type Token struct {
 	// Agent is the User-Agent it was made with or last used with: a browser's, or an app's naming the
 	// device it is on. Empty for tokens from before.
 	Agent string `gorm:"default:''"`
+	// Scopes is what a KindMCP token may do, comma-separated as User.Permissions is; "" for the
+	// other kinds, which are not scoped.
+	Scopes string `gorm:"default:''"`
+	// ClientID is the OAuthClient of a KindMCPGrant or KindMCPAccess token.
+	ClientID string `gorm:"default:''"`
+	// GrantID is a KindMCPAccess token's KindMCPGrant, which it goes with.
+	GrantID string `gorm:"index;default:''"`
+	// PrevHash is the hash of a KindMCPGrant's refresh token before its last refresh, to tell one
+	// used again, as a stolen copy would be, from one never issued.
+	PrevHash string `gorm:"default:''"`
 }
 
 // TokenIP is an address a person's token was used from, and when first and last: the sign-in's
@@ -223,7 +243,7 @@ type Store struct {
 }
 
 func Open(path string) (*Store, error) {
-	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{}, &TokenIP{}, &Setting{}, &AgentReach{})
+	g, err := db.Open(path, &User{}, &Token{}, &Host{}, &Avatar{}, &Passkey{}, &HostMember{}, &PushDevice{}, &Channel{}, &Snooze{}, &VAPIDKey{}, &RelaySecret{}, &PushServerKey{}, &ThreadSeen{}, &TokenIP{}, &Setting{}, &AgentReach{}, &OAuthClient{})
 	if err != nil {
 		return nil, err
 	}
@@ -473,16 +493,41 @@ func (s *Store) NewSignIn(kind, owner, name, ip, agent string, ttl time.Duration
 	return t, secret, err
 }
 
-func newToken(tx *gorm.DB, kind, owner, name, ip, agent string, ttl time.Duration) (*Token, string, error) {
+// newSecret is a new secret of a kind of token: the kind is in it, for secret scanners.
+func newSecret(kind string) string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
-	secret := "inaba_" + kind + "_" + hex.EncodeToString(b)
+	return "inaba_" + kind + "_" + hex.EncodeToString(b)
+}
+
+func newToken(tx *gorm.DB, kind, owner, name, ip, agent string, ttl time.Duration) (*Token, string, error) {
+	secret := newSecret(kind)
 	t := &Token{ID: newID(), Kind: kind, Hash: hashSecret(secret), Owner: owner, Name: name, CreatedIP: ip, Agent: agent}
 	if ttl > 0 {
 		expires := time.Now().Add(ttl)
 		t.ExpiresAt = &expires
 	}
 	return t, secret, tx.Create(t).Error
+}
+
+// NewMCPToken is NewToken for a person's KindMCP token, which never expires, with its scopes.
+func (s *Store) NewMCPToken(owner, name string, scopes []string) (t *Token, secret string, err error) {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		if t, secret, err = newToken(tx, KindMCP, owner, name, "", "", 0); err != nil {
+			return err
+		}
+		t.Scopes = strings.Join(scopes, ",")
+		return tx.Model(t).Update("scopes", t.Scopes).Error
+	})
+	return t, secret, err
+}
+
+// ScopeList is Scopes as a list.
+func (t *Token) ScopeList() []string {
+	if t.Scopes == "" {
+		return nil
+	}
+	return strings.Split(t.Scopes, ",")
 }
 
 // LookupToken returns the unexpired token for a secret.
@@ -561,19 +606,22 @@ func (s *Store) Tokens(kind, owner string) ([]Token, error) {
 	return tokens, q.Find(&tokens).Error
 }
 
-// DeleteToken removes a user's token. An empty owner removes it whoever owns it.
-func (s *Store) DeleteToken(id, owner string) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		query, args := "id = ? AND kind NOT IN ?", []any{id, hostKinds}
+// DeleteToken removes a user's token, with a grant's access tokens, and answers the ids removed. An
+// empty owner removes it whoever owns it.
+func (s *Store) DeleteToken(id, owner string) (ended []string, err error) {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		// grant_id <> '': every token that is no grant's access token has an empty one.
+		query, args := "(id = ? OR (grant_id = ? AND grant_id <> '')) AND kind NOT IN ?", []any{id, id, hostKinds}
 		if owner != "" {
 			query, args = query+" AND owner = ?", append(args, owner)
 		}
-		ids, err := deleteTokens(tx, query, args...)
-		if err == nil && len(ids) == 0 {
+		ended, err = deleteTokens(tx, query, args...)
+		if err == nil && len(ended) == 0 {
 			return ErrNotFound
 		}
 		return err
 	})
+	return ended, err
 }
 
 // NewInvite makes an invite link into a host, by a user, that grants a role; see NewToken.
@@ -809,7 +857,8 @@ func (s *Store) ChangePassword(userID, password, keepTokenID string, apps bool) 
 		}
 		kinds := []string{KindSession}
 		if apps {
-			kinds = append(kinds, KindApp)
+			// MCP clients' grants are listed with the apps, and go with them.
+			kinds = append(kinds, KindApp, KindMCPGrant, KindMCPAccess)
 		}
 		ended, err = deleteTokens(tx, "kind IN ? AND owner = ? AND id <> ?", kinds, userID, keepTokenID)
 		return err

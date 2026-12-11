@@ -244,6 +244,60 @@ project only through inaba-server's `AgentLinkService`. Chosen on purpose:
 - **Audit** is the notes in both threads and one server log line per act or refusal. A stored audit table is a
   shortcut, for when history is needed.
 
+## Other AI agents (MCP clients)
+
+inaba-server's `/mcp` (`internal/server/mcp.go`) lets an agent elsewhere (Claude Code, Cursor, a connector) act as
+the person whose token it holds. Chosen on purpose:
+
+- **Off until an administrator turns it on** (`AdminService.SetMcpEndpoint`, kept in the store's settings). Off,
+  `/mcp` and its discovery documents answer 404 and no scoped token is made; turning it off ends the MCP calls under
+  way.
+- **The token is the grant, not a prompt.** Unlike agent tools' reach, an MCP client's acts are not asked in the
+  thread: the person chose the scopes when making the token (or on the consent page), and that is the question.
+- **Scopes:** `threads.read` (hosts, projects, threads, reading and waiting) and `threads.act` (start, send, stop
+  a turn), which implies read. Act runs agents on the person's hosts, so it runs commands there; the token dialog
+  and the consent page say so plainly.
+- **A scoped token is a kind of its own (`mcp`)**, not an `api` token with a column, so a server that does not know
+  scopes refuses it rather than take it for the whole API. It works only on `/mcp`; `/mcp` takes only it (Bearer,
+  never the session cookie), never an unscoped `api` token. So a client reaches no other API: no tokens, no
+  admin calls, no `Respond`, no terminals, files or git, no reach editing.
+- **What a call carries to the host:** the person's account, and of their permissions there only what the scope
+  allows: none for read, `threads-anywhere` alone for act. Never `drive-any`: someone else's seat always holds.
+  `placeOf` is checked on every call, and a host named by name is looked for only among the person's own hosts.
+- **Messages sent over MCP are the person's own**, as an API token's are: not marked as from an agent.
+- **No limits on acts**, as it is the person's own agent; only at most 4 waits open per token (per grant, for an
+  OAuth client's access tokens), since each polls a host. Each act and refusal is one server log line (`mcp`, `mcp refused`).
+- `/mcp`, `POST /oauth/register` and `POST /oauth/token` skip the cross-origin check: they read no cookie, so
+  there is nothing for another site to ride. They answer CORS for any origin, for browser-based clients.
+
+OAuth for MCP clients (`internal/server/oauth.go`), our own small authorization server, on the same switch and
+only when the public URL is an https origin with no path (the well-known addresses sit at the origin's root):
+
+- **Anyone may register a client** (`/oauth/register`), as MCP clients need: at most 10 an hour from an address,
+  and a client no one gave a grant to is removed after a day. Its name is its own claim, shown as such, cleaned of
+  control and bidi characters. No logo or page of the client is fetched.
+- **Redirect URIs:** https compared exactly; `http` only to `127.0.0.1`, `[::1]` or `localhost`, where only the
+  port may differ (`localhost` is taken because Claude Code and MCP Inspector use it); other app schemes are
+  taken, except `javascript:`, `data:`, `file:`, `vbscript:`, `blob:`, `about:` and inaba's own app scheme, so no
+  client catches a code meant for Inaba Yoke. No fragments.
+- **Errors before a button are the page's own**, never a redirect to the client: a URI anyone may register would
+  make the server an open redirector. Only Allow and Deny send the browser back (with `iss`, RFC 9207).
+- **The consent page is asked every time** (anyone can register under any name) and is never framed:
+  `/ui/oauth/authorize` always sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`, whatever
+  `frame_ancestors` allows the rest of the app.
+- **PKCE S256 only**, with a verifier of 43 to 128 characters. A code lives 60 s in memory, works once (gone on any try, right or wrong), and is bound to the
+  person, client, redirect, challenge, scopes and resource. `resource` (RFC 8707), when sent, must be `/mcp`, at
+  the consent page and again at the token endpoint, where a code asked for with one is redeemed only with it. That is the audience: only `/mcp` takes an access token's kind,
+  and it is never passed on to a host.
+- **Tokens are opaque and hashed**, like the others: a grant (`mcp-grant`, holding the refresh token) and its
+  access tokens (`mcp-access`, 1 hour). The refresh token changes at each use, ending the access tokens before it, and the
+  grant slides 30 days from it. A replaced refresh token used again revokes the grant, unless within 10 s of its replacement (a client
+  refreshing twice at once), which is only refused. Confidential clients sign in with their secret; a public
+  client that sends a secret is refused.
+- **Grants are signed-in apps:** listed and revoked there (`ListApps`, `RevokeApp`), and by an administrator with
+  the tokens. Revoking ends the access tokens and the calls under way. Signing out apps on a password change ends
+  them too. No RFC 7009 revocation endpoint and no Client ID Metadata Documents yet.
+
 ## Other
 
 - **GeoIP is off until an administrator turns it on** (Administration › GeoIP). Off, nothing is

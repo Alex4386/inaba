@@ -1870,6 +1870,51 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/mcp-endpoint:
+        get:
+            tags:
+                - AdminService
+            description: |-
+                MCP connections: other AI agents using inaba as the people who let them, at /mcp. Off until
+                 an administrator turns them on; while off, /mcp, the OAuth endpoints and their discovery
+                 documents answer 404.
+            operationId: AdminService_GetMcpEndpoint
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpEndpoint'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        put:
+            tags:
+                - AdminService
+            operationId: AdminService_SetMcpEndpoint
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/McpEndpointSettings'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/McpEndpoint'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/mcp-servers:
         get:
             tags:
@@ -3022,6 +3067,64 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Module'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/oauth/authorization:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                The consent page of inaba's OAuth sign-in for MCP clients (/ui/oauth/authorize): checks the
+                 query the client sent the browser with and says what the page shows. A query that is wrong in any
+                 way (unknown client, a redirect it did not register, no S256 challenge, an unknown scope, another
+                 resource) is an INVALID_ARGUMENT error, shown as an error page and never sent back to the client.
+                 FAILED_PRECONDITION when MCP connections are off.
+            operationId: AuthService_GetAuthorization
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AuthorizationQuery'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Authorization'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v1/oauth/authorize:
+        post:
+            tags:
+                - AuthService
+            description: |-
+                The person's answer on the consent page, Allow or Deny: where to send the browser next, the
+                 client's redirect with a code (Allow) or error=access_denied (Deny), with state and iss. The query
+                 is checked again as GetAuthorization does.
+            operationId: AuthService_Authorize
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AuthorizeRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AuthorizeResponse'
                 default:
                     description: Default error response
                     content:
@@ -7001,6 +7104,72 @@ components:
             description: |-
                 A file given to the agent with a message: an image the user added, or a file in
                  the thread's folder the message points at.
+        Authorization:
+            type: object
+            properties:
+                client_name:
+                    type: string
+                    description: 'What the client calls itself: its own claim, shown as such, as plain text.'
+                redirect_host:
+                    type: string
+                    description: |-
+                        The host the browser goes back to, such as "claude.ai"; empty for an app on this device
+                         (a loopback or app scheme redirect).
+                first_time:
+                    type: boolean
+                    description: The person has given this client no grant before.
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: 'The scopes the client asked for, or threads.read when it asked for none: those that start checked.'
+        AuthorizationQuery:
+            type: object
+            properties:
+                client_id:
+                    type: string
+                redirect_uri:
+                    type: string
+                response_type:
+                    type: string
+                    description: Must be "code".
+                code_challenge:
+                    type: string
+                code_challenge_method:
+                    type: string
+                    description: Must be "S256".
+                scope:
+                    type: string
+                    description: Space-separated, as OAuth sends it; may be empty.
+                state:
+                    type: string
+                resource:
+                    type: string
+                    description: When given, must be the server's /mcp address.
+            description: |-
+                The query an MCP client sent the browser to the authorization endpoint with (OAuth 2.1 with PKCE,
+                 RFC 8707's resource), as it came.
+        AuthorizeRequest:
+            type: object
+            properties:
+                query:
+                    $ref: '#/components/schemas/AuthorizationQuery'
+                deny:
+                    type: boolean
+                    description: 'Deny: the client is told access_denied, and nothing is granted.'
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        What the person granted, which may be less than was asked; threads.act brings threads.read.
+                         At least one, unless deny.
+        AuthorizeResponse:
+            type: object
+            properties:
+                redirect_url:
+                    type: string
+                    description: The client's redirect_uri with code (or error=access_denied), state and iss.
         Automation:
             type: object
             properties:
@@ -7537,6 +7706,19 @@ components:
             properties:
                 name:
                     type: string
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        Empty: full access, the whole API. Otherwise the scopes above, for MCP clients only;
+                         FAILED_PRECONDITION when MCP connections are off.
+            description: |-
+                What a token for MCP clients may do, as the scope strings OAuth and the API use. A token with
+                 scopes works only on /mcp; one without has the whole API.
+                   "threads.read": list hosts, projects and threads, read a thread, wait for one.
+                   "threads.act": start a thread, send a message, stop a turn; it implies threads.read. The agent
+                     runs commands on the person's hosts as it is asked.
         CreateTokenResponse:
             type: object
             properties:
@@ -7568,6 +7750,11 @@ components:
                     description: 'The account the token acts as: an id, or the name of a password account.'
                 name:
                     type: string
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: As CreateTokenRequest's.
         Daily:
             type: object
             properties:
@@ -8303,6 +8490,11 @@ components:
                 version:
                     type: string
                     description: The server's own version, as inaba-server --version says it.
+                mcp_enabled:
+                    type: boolean
+                    description: |-
+                        An administrator allowed MCP connections (AdminService.SetMcpEndpoint): /mcp answers, and a
+                         token can be made with scopes for it. Off by default.
         GetGitDiffResponse:
             type: object
             properties:
@@ -9225,6 +9417,27 @@ components:
                 seq:
                     type: string
                     description: The seq of the last event read, such as the thread's last_seq when it was shown.
+        McpEndpoint:
+            type: object
+            properties:
+                settings:
+                    $ref: '#/components/schemas/McpEndpointSettings'
+                url:
+                    type: string
+                    description: |-
+                        The endpoint's address, by the server's public URL; empty when that is not set, and clients
+                         use the address they reach the server at.
+                oauth:
+                    type: boolean
+                    description: |-
+                        OAuth sign-in for MCP clients (connectors such as claude.ai's) is offered: the public URL is an
+                         https address with no path. Without it, only tokens with scopes work.
+        McpEndpointSettings:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Off by default.
         McpServer:
             type: object
             properties:
@@ -10590,6 +10803,19 @@ components:
                 local_network:
                     type: boolean
                     description: As LoginSession's.
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        For an MCP client's OAuth grant: the scopes it was given (TokenScopes), what the client calls
+                         itself (its own claim, to be shown as such), and the host it sends the browser back to, such as
+                         "claude.ai", empty for an app on the person's own device (a loopback or app scheme redirect).
+                         client_name is empty for an inaba app's sign-in.
+                client_name:
+                    type: string
+                redirect_host:
+                    type: string
             description: An app's sign-in, as LoginSession is a browser's.
         SlackChannel:
             type: object
@@ -11012,6 +11238,11 @@ components:
                 created_at:
                     type: string
                     format: date-time
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                    description: As CreateTokenRequest's; empty for a token with full access.
         ToolCall:
             type: object
             properties:

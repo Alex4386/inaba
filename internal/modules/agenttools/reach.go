@@ -16,6 +16,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rules"
+	"github.com/Alex4386/inaba/internal/turns"
 	"github.com/Alex4386/inaba/pkg/module"
 )
 
@@ -288,7 +289,7 @@ func (t *tools) waitThere(ctx context.Context, in waitIn, limit time.Duration) (
 			if err != nil {
 				return nil, waitOut{}, linkErr(err)
 			}
-			out := t.waited(full.Thread, turnsOf(full.Events, 1))
+			out := t.waited(full.Thread, turns.Of(full.Events, 1))
 			out.thread = t.there(full.Thread, host)
 			return nil, out, nil
 		}
@@ -307,5 +308,5 @@ func (t *tools) readThere(ctx context.Context, in readIn) (*mcp.CallToolResult, 
 	if err != nil {
 		return nil, readOut{}, linkErr(err)
 	}
-	return nil, readOut{Turns: turnsOf(res.Events, max(1, min(in.Turns, 20)))}, nil
+	return nil, readOut{Turns: turns.Of(res.Events, max(1, min(in.Turns, 20)))}, nil
 }

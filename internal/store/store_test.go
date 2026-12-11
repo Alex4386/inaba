@@ -63,10 +63,10 @@ func TestChangesFromAnotherProcessAreSeen(t *testing.T) {
 	// One account must not revoke another's token, and nobody revokes a host secret this way.
 	hostToken, _ := server.LookupToken(hostSecret)
 	apiToken, _ := server.LookupToken(api)
-	if err := server.DeleteToken(apiToken.ID, "someone-else"); !errors.Is(err, ErrNotFound) {
+	if _, err := server.DeleteToken(apiToken.ID, "someone-else"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoking another account's token: %v", err)
 	}
-	if err := server.DeleteToken(hostToken.ID, ""); !errors.Is(err, ErrNotFound) {
+	if _, err := server.DeleteToken(hostToken.ID, ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoking a host secret as a token: %v", err)
 	}
 
@@ -174,7 +174,7 @@ func TestTransactionsWaitForOtherWrites(t *testing.T) {
 		done <- nil
 	}()
 	for _, id := range ids {
-		if err := s.DeleteToken(id, "ann"); err != nil {
+		if _, err := s.DeleteToken(id, "ann"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -280,7 +280,7 @@ func TestATokensAddressesGoWithIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.DeleteToken(revoked.ID, u.ID); err != nil {
+	if _, err := s.DeleteToken(revoked.ID, u.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.ExtendToken(expired.ID, -time.Minute); err != nil {

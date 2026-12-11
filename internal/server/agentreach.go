@@ -111,10 +111,19 @@ func asUser(ctx context.Context, u *store.User) context.Context {
 
 // drivenByOther is whether someone other than userID drives the thread now.
 func (s *Server) drivenByOther(hostID, threadID, userID string) bool {
+	d := s.driver(hostID, threadID)
+	return d != "" && d != userID
+}
+
+// driver is the account that drives the thread now, "" for none.
+func (s *Server) driver(hostID, threadID string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := s.present[s.seats[hostID+"/"+threadID]]
-	return v != nil && v.hostID == hostID && v.threadID == threadID && v.terminalID == "" && time.Since(v.seen) <= presenceTTL && v.userID != userID
+	if v != nil && v.hostID == hostID && v.threadID == threadID && v.terminalID == "" && time.Since(v.seen) <= presenceTTL {
+		return v.userID
+	}
+	return ""
 }
 
 // agentReach is AgentReachService.
@@ -298,17 +307,24 @@ type hostCalls struct {
 
 // on calls a host's own services over its link, as the grantor with no permissions, and with from when set.
 func (c *reachCall) on(ctx context.Context, h *store.Host, from *inabav1.AgentFrom) (context.Context, hostCalls, func(), error) {
-	c.s.mu.Lock()
-	l := c.s.links[h.ID]
-	c.s.mu.Unlock()
+	// None: the host still holds the grantor to its seats, and nothing that needs a permission goes through.
+	return c.s.callHost(ctx, h, c.grantor.ID, nil, "", from)
+}
+
+// callHost calls a host's own services over its link as the account user, with only the permissions
+// granted and the sign-in token (its id) the call came with, and from when set.
+func (s *Server) callHost(ctx context.Context, h *store.Host, user string, granted []string, token string, from *inabav1.AgentFrom) (context.Context, hostCalls, func(), error) {
+	s.mu.Lock()
+	l := s.links[h.ID]
+	s.mu.Unlock()
 	if l == nil {
 		return nil, hostCalls{}, nil, connect.NewError(connect.CodeUnavailable, h.Name+" is not connected")
 	}
 	conn, done := l.client()
 	ctx, info := connect.NewClientContext(ctx)
-	info.RequestHeader().Set(rpc.UserHeader, c.grantor.ID)
-	// None: the host still holds the grantor to its seats, and nothing that needs a permission goes through.
-	info.RequestHeader().Set(rpc.PermissionsHeader, "")
+	info.RequestHeader().Set(rpc.UserHeader, user)
+	info.RequestHeader().Set(rpc.PermissionsHeader, strings.Join(granted, ","))
+	info.RequestHeader().Set(rpc.TokenHeader, token)
 	if from != nil {
 		b, _ := proto.Marshal(from)
 		info.RequestHeader().Set(rpc.AgentFromHeader, base64.StdEncoding.EncodeToString(b))

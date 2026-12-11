@@ -78,6 +78,26 @@ service AuthService {
       body: "*"
     };
   }
+  // The consent page of inaba's OAuth sign-in for MCP clients (/ui/oauth/authorize): checks the
+  // query the client sent the browser with and says what the page shows. A query that is wrong in any
+  // way (unknown client, a redirect it did not register, no S256 challenge, an unknown scope, another
+  // resource) is an INVALID_ARGUMENT error, shown as an error page and never sent back to the client.
+  // FAILED_PRECONDITION when MCP connections are off.
+  rpc GetAuthorization(AuthorizationQuery) returns (Authorization) {
+    option (google.api.http) = {
+      post: "/v1/oauth/authorization"
+      body: "*"
+    };
+  }
+  // The person's answer on the consent page, Allow or Deny: where to send the browser next, the
+  // client's redirect with a code (Allow) or error=access_denied (Deny), with state and iss. The query
+  // is checked again as GetAuthorization does.
+  rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse) {
+    option (google.api.http) = {
+      post: "/v1/oauth/authorize"
+      body: "*"
+    };
+  }
   // Creates an API token for scripts. The secret is returned only here.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {
     option (google.api.http) = {
@@ -311,6 +331,13 @@ message SignedInApp {
   string model = 13;
   // As LoginSession's.
   bool local_network = 14;
+  // For an MCP client's OAuth grant: the scopes it was given (TokenScopes), what the client calls
+  // itself (its own claim, to be shown as such), and the host it sends the browser back to, such as
+  // "claude.ai", empty for an app on the person's own device (a loopback or app scheme redirect).
+  // client_name is empty for an inaba app's sign-in.
+  repeated string scopes = 15;
+  string client_name = 16;
+  string redirect_host = 17;
 }
 message ListAppsRequest {}
 message ListAppsResponse {
@@ -365,6 +392,9 @@ message GetConfigResponse {
   bool needs_onboarding = 4;
   // The server's own version, as inaba-server --version says it.
   string version = 5;
+  // An administrator allowed MCP connections (AdminService.SetMcpEndpoint): /mcp answers, and a
+  // token can be made with scopes for it. Off by default.
+  bool mcp_enabled = 6;
 }
 
 message OnboardRequest {
@@ -429,10 +459,60 @@ message Token {
   string id = 1;
   string name = 2;
   google.protobuf.Timestamp created_at = 3;
+  // As CreateTokenRequest's; empty for a token with full access.
+  repeated string scopes = 4;
 }
 
+// What a token for MCP clients may do, as the scope strings OAuth and the API use. A token with
+// scopes works only on /mcp; one without has the whole API.
+//   "threads.read": list hosts, projects and threads, read a thread, wait for one.
+//   "threads.act": start a thread, send a message, stop a turn; it implies threads.read. The agent
+//     runs commands on the person's hosts as it is asked.
 message CreateTokenRequest {
   string name = 1;
+  // Empty: full access, the whole API. Otherwise the scopes above, for MCP clients only;
+  // FAILED_PRECONDITION when MCP connections are off.
+  repeated string scopes = 2;
+}
+
+// The query an MCP client sent the browser to the authorization endpoint with (OAuth 2.1 with PKCE,
+// RFC 8707's resource), as it came.
+message AuthorizationQuery {
+  string client_id = 1;
+  string redirect_uri = 2;
+  // Must be "code".
+  string response_type = 3;
+  string code_challenge = 4;
+  // Must be "S256".
+  string code_challenge_method = 5;
+  // Space-separated, as OAuth sends it; may be empty.
+  string scope = 6;
+  string state = 7;
+  // When given, must be the server's /mcp address.
+  string resource = 8;
+}
+message Authorization {
+  // What the client calls itself: its own claim, shown as such, as plain text.
+  string client_name = 1;
+  // The host the browser goes back to, such as "claude.ai"; empty for an app on this device
+  // (a loopback or app scheme redirect).
+  string redirect_host = 2;
+  // The person has given this client no grant before.
+  bool first_time = 3;
+  // The scopes the client asked for, or threads.read when it asked for none: those that start checked.
+  repeated string scopes = 4;
+}
+message AuthorizeRequest {
+  AuthorizationQuery query = 1;
+  // Deny: the client is told access_denied, and nothing is granted.
+  bool deny = 2;
+  // What the person granted, which may be less than was asked; threads.act brings threads.read.
+  // At least one, unless deny.
+  repeated string scopes = 3;
+}
+message AuthorizeResponse {
+  // The client's redirect_uri with code (or error=access_denied), state and iss.
+  string redirect_url = 1;
 }
 message ExchangeAppCodeRequest {
   string code = 1;
@@ -911,6 +991,33 @@ service AdminService {
   rpc LookupGeoIp(LookupGeoIpRequest) returns (LookupGeoIpResponse) {
     option (google.api.http) = {get: "/v1/geoip/locations/{ip}"};
   }
+  // MCP connections: other AI agents using inaba as the people who let them, at /mcp. Off until
+  // an administrator turns them on; while off, /mcp, the OAuth endpoints and their discovery
+  // documents answer 404.
+  rpc GetMcpEndpoint(GetMcpEndpointRequest) returns (McpEndpoint) {
+    option (google.api.http) = {get: "/v1/mcp-endpoint"};
+  }
+  rpc SetMcpEndpoint(McpEndpointSettings) returns (McpEndpoint) {
+    option (google.api.http) = {
+      put: "/v1/mcp-endpoint"
+      body: "*"
+    };
+  }
+}
+
+message GetMcpEndpointRequest {}
+message McpEndpointSettings {
+  // Off by default.
+  bool enabled = 1;
+}
+message McpEndpoint {
+  McpEndpointSettings settings = 1;
+  // The endpoint's address, by the server's public URL; empty when that is not set, and clients
+  // use the address they reach the server at.
+  string url = 2;
+  // OAuth sign-in for MCP clients (connectors such as claude.ai's) is offered: the public URL is an
+  // https address with no path. Without it, only tokens with scopes work.
+  bool oauth = 3;
 }
 
 message GetGeoIpRequest {}
@@ -1055,6 +1162,8 @@ message CreateUserTokenRequest {
   // The account the token acts as: an id, or the name of a password account.
   string user = 1;
   string name = 2;
+  // As CreateTokenRequest's.
+  repeated string scopes = 3;
 }
 
 // Who is where: each browser says what it has open, and hears who else is on the same host.

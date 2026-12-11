@@ -68,7 +68,7 @@ func (a admin) EndUserSessions(ctx context.Context, req *inabav1.EndUserSessions
 		return nil, internal("could not read the account's sign-ins", err)
 	}
 	for _, t := range sessions {
-		if err := a.s.store.DeleteToken(t.ID, u.ID); err != nil {
+		if _, err := a.s.store.DeleteToken(t.ID, u.ID); err != nil {
 			return nil, internal("could not sign the account out", err)
 		}
 		a.s.endSignIns("", t.ID)

@@ -307,7 +307,7 @@ func TestEndingASignInEndsItsOpenStreams(t *testing.T) {
 		} else {
 			fh.told(t, "", tok.ID)
 			goesOn(t, inApp, what)
-			if err := s.store.DeleteToken(app.ID, u.ID); err != nil {
+			if _, err := s.store.DeleteToken(app.ID, u.ID); err != nil {
 				t.Fatal(err)
 			}
 			s.endSignIns("", app.ID)

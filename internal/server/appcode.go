@@ -26,10 +26,17 @@ const appCallback = "me.alex4386.inaba://auth-callback"
 // appCodeTTL is how long a code waits for its app.
 const appCodeTTL = 2 * time.Minute
 
+// appCode is a code waiting for its verifier: an app's sign-in, or an MCP client's OAuth grant
+// (oauth.go), which also names the client, the redirect it was sent to, the scopes the person
+// granted and the resource asked for.
 type appCode struct {
 	user      string
 	challenge string
 	expires   time.Time
+	client    string
+	redirect  string
+	scopes    []string
+	resource  string
 }
 
 // validChallenge is a base64url SHA-256, as PKCE's S256 sends it.
@@ -40,6 +47,17 @@ func validChallenge(c string) bool {
 
 // newAppCode keeps a code for the user's app, for appCodeTTL.
 func (s *Server) newAppCode(user, challenge string) (string, error) {
+	return s.keepCode(&appCode{user: user, challenge: challenge}, appCodeTTL), nil
+}
+
+// verifies reports whether a PKCE verifier is the one behind an S256 challenge, in constant time.
+func verifies(verifier, challenge string) bool {
+	sum := sha256.Sum256([]byte(verifier))
+	return subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(challenge)) == 1
+}
+
+// keepCode keeps c for ttl under a new code.
+func (s *Server) keepCode(c *appCode, ttl time.Duration) string {
 	code := store.RandomPassword() + store.RandomPassword()
 	now := time.Now()
 	s.mu.Lock()
@@ -52,8 +70,22 @@ func (s *Server) newAppCode(user, challenge string) (string, error) {
 			delete(s.appCodes, k)
 		}
 	}
-	s.appCodes[code] = &appCode{user: user, challenge: challenge, expires: now.Add(appCodeTTL)}
-	return code, nil
+	c.expires = now.Add(ttl)
+	s.appCodes[code] = c
+	return code
+}
+
+// takeCode gives the code's sign-in once, right or wrong: a wrong verifier does not get to try
+// again; nil for none, or one expired.
+func (s *Server) takeCode(code string) *appCode {
+	s.mu.Lock()
+	c := s.appCodes[code]
+	delete(s.appCodes, code)
+	s.mu.Unlock()
+	if c == nil || time.Now().After(c.expires) {
+		return nil
+	}
+	return c
 }
 
 func (s *Server) CreateAppCode(ctx context.Context, req *inabav1.CreateAppCodeRequest) (*inabav1.CreateAppCodeResponse, error) {
@@ -68,14 +100,9 @@ func (s *Server) CreateAppCode(ctx context.Context, req *inabav1.CreateAppCodeRe
 }
 
 func (s *Server) ExchangeAppCode(ctx context.Context, req *inabav1.ExchangeAppCodeRequest) (*inabav1.CreateTokenResponse, error) {
-	s.mu.Lock()
-	c := s.appCodes[req.Code]
-	// Good once, right or wrong: a wrong verifier does not get to try again.
-	delete(s.appCodes, req.Code)
-	s.mu.Unlock()
-	sum := sha256.Sum256([]byte(req.Verifier))
-	if c == nil || time.Now().After(c.expires) ||
-		subtle.ConstantTimeCompare([]byte(base64.RawURLEncoding.EncodeToString(sum[:])), []byte(c.challenge)) != 1 {
+	c := s.takeCode(req.Code)
+	// An MCP client's code is for the token endpoint, never an app's sign-in.
+	if c == nil || c.client != "" || !verifies(req.Verifier, c.challenge) {
 		return nil, connect.NewError(connect.CodePermissionDenied, "this sign-in expired or is not this app's; sign in again")
 	}
 	name := req.Name

@@ -177,16 +177,19 @@ func (a admin) ListUserTokens(ctx context.Context, _ *inabav1.ListUserTokensRequ
 	if err := requireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	tokens, err := a.s.store.Tokens(store.KindAPI, "")
+	tokens, err := a.s.madeTokens("")
 	if err != nil {
 		return nil, internal("could not read the tokens", err)
 	}
 	// Apps' sign-ins too: this is where an administrator finds a lost phone's and revokes it.
-	apps, err := a.s.store.Tokens(store.KindApp, "")
-	if err != nil {
-		return nil, internal("could not read the tokens", err)
+	// And MCP clients' grants, which act as the person until revoked.
+	for _, kind := range []string{store.KindApp, store.KindMCPGrant} {
+		of, err := a.s.store.Tokens(kind, "")
+		if err != nil {
+			return nil, internal("could not read the tokens", err)
+		}
+		tokens = append(tokens, of...)
 	}
-	tokens = append(tokens, apps...)
 	res := &inabav1.ListUserTokensResponse{}
 	for i := range tokens {
 		entry := &inabav1.ListUserTokensResponse_Entry{Token: tokenMessage(&tokens[i])}
@@ -209,11 +212,7 @@ func (a admin) CreateUserToken(ctx context.Context, req *inabav1.CreateUserToken
 	if err != nil {
 		return nil, internal("could not read the account", err)
 	}
-	t, secret, err := a.s.store.NewToken(store.KindAPI, u.ID, req.Name, 0)
-	if err != nil {
-		return nil, internal("could not save the token", err)
-	}
-	return &inabav1.CreateTokenResponse{Token: tokenMessage(t), Secret: secret}, nil
+	return a.s.newToken(u.ID, req.Name, req.Scopes)
 }
 
 func (a admin) RevokeUserToken(ctx context.Context, req *inabav1.RevokeTokenRequest) (*inabav1.RevokeTokenResponse, error) {

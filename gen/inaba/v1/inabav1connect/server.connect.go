@@ -59,6 +59,11 @@ const (
 	AuthServiceApproveAppLoginProcedure = "/inaba.v1.AuthService/ApproveAppLogin"
 	// AuthServiceCreateAppCodeProcedure is the procedure name of the AuthService's CreateAppCode RPC.
 	AuthServiceCreateAppCodeProcedure = "/inaba.v1.AuthService/CreateAppCode"
+	// AuthServiceGetAuthorizationProcedure is the procedure name of the AuthService's GetAuthorization
+	// RPC.
+	AuthServiceGetAuthorizationProcedure = "/inaba.v1.AuthService/GetAuthorization"
+	// AuthServiceAuthorizeProcedure is the procedure name of the AuthService's Authorize RPC.
+	AuthServiceAuthorizeProcedure = "/inaba.v1.AuthService/Authorize"
 	// AuthServiceCreateTokenProcedure is the procedure name of the AuthService's CreateToken RPC.
 	AuthServiceCreateTokenProcedure = "/inaba.v1.AuthService/CreateToken"
 	// AuthServiceListTokensProcedure is the procedure name of the AuthService's ListTokens RPC.
@@ -187,6 +192,12 @@ const (
 	AdminServiceSetGeoIpProcedure = "/inaba.v1.AdminService/SetGeoIp"
 	// AdminServiceLookupGeoIpProcedure is the procedure name of the AdminService's LookupGeoIp RPC.
 	AdminServiceLookupGeoIpProcedure = "/inaba.v1.AdminService/LookupGeoIp"
+	// AdminServiceGetMcpEndpointProcedure is the procedure name of the AdminService's GetMcpEndpoint
+	// RPC.
+	AdminServiceGetMcpEndpointProcedure = "/inaba.v1.AdminService/GetMcpEndpoint"
+	// AdminServiceSetMcpEndpointProcedure is the procedure name of the AdminService's SetMcpEndpoint
+	// RPC.
+	AdminServiceSetMcpEndpointProcedure = "/inaba.v1.AdminService/SetMcpEndpoint"
 	// PresenceServiceHeartbeatProcedure is the procedure name of the PresenceService's Heartbeat RPC.
 	PresenceServiceHeartbeatProcedure = "/inaba.v1.PresenceService/Heartbeat"
 	// PresenceServiceMarkThreadSeenProcedure is the procedure name of the PresenceService's
@@ -326,6 +337,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("CreateAppCode"),
 			Procedure:  AuthServiceCreateAppCodeProcedure,
+		}
+	})
+	authServiceGetAuthorizationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("GetAuthorization"),
+			Procedure:  AuthServiceGetAuthorizationProcedure,
+		}
+	})
+	authServiceAuthorizeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AuthService").Methods().ByName("Authorize"),
+			Procedure:  AuthServiceAuthorizeProcedure,
 		}
 	})
 	authServiceCreateTokenSpec = sync.OnceValue(func() connect.Spec {
@@ -494,6 +519,16 @@ type AuthServiceClient interface {
 	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
 	// app's challenge, and the app's address to send the browser to with it.
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
+	// The consent page of inaba's OAuth sign-in for MCP clients (/ui/oauth/authorize): checks the
+	// query the client sent the browser with and says what the page shows. A query that is wrong in any
+	// way (unknown client, a redirect it did not register, no S256 challenge, an unknown scope, another
+	// resource) is an INVALID_ARGUMENT error, shown as an error page and never sent back to the client.
+	// FAILED_PRECONDITION when MCP connections are off.
+	GetAuthorization(context.Context, *v1.AuthorizationQuery) (*v1.Authorization, error)
+	// The person's answer on the consent page, Allow or Deny: where to send the browser next, the
+	// client's redirect with a code (Allow) or error=access_denied (Deny), with state and iss. The query
+	// is checked again as GetAuthorization does.
+	Authorize(context.Context, *v1.AuthorizeRequest) (*v1.AuthorizeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
 	// The account's API tokens; apps' sign-ins are listed by ListApps.
@@ -564,6 +599,16 @@ type AuthServiceHandler interface {
 	// Hands a signed-in browser's sign-in to the app that opened it (ExchangeAppCode): a code for the
 	// app's challenge, and the app's address to send the browser to with it.
 	CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error)
+	// The consent page of inaba's OAuth sign-in for MCP clients (/ui/oauth/authorize): checks the
+	// query the client sent the browser with and says what the page shows. A query that is wrong in any
+	// way (unknown client, a redirect it did not register, no S256 challenge, an unknown scope, another
+	// resource) is an INVALID_ARGUMENT error, shown as an error page and never sent back to the client.
+	// FAILED_PRECONDITION when MCP connections are off.
+	GetAuthorization(context.Context, *v1.AuthorizationQuery) (*v1.Authorization, error)
+	// The person's answer on the consent page, Allow or Deny: where to send the browser next, the
+	// client's redirect with a code (Allow) or error=access_denied (Deny), with state and iss. The query
+	// is checked again as GetAuthorization does.
+	Authorize(context.Context, *v1.AuthorizeRequest) (*v1.AuthorizeResponse, error)
 	// Creates an API token for scripts. The secret is returned only here.
 	CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error)
 	// The account's API tokens; apps' sign-ins are listed by ListApps.
@@ -611,6 +656,8 @@ func RegisterAuthServiceHandler(server *connect.Server, svc AuthServiceHandler) 
 		connect.Method{Spec: authServicePollAppLoginSpec(), Handler: adapter.pollAppLogin},
 		connect.Method{Spec: authServiceApproveAppLoginSpec(), Handler: adapter.approveAppLogin},
 		connect.Method{Spec: authServiceCreateAppCodeSpec(), Handler: adapter.createAppCode},
+		connect.Method{Spec: authServiceGetAuthorizationSpec(), Handler: adapter.getAuthorization},
+		connect.Method{Spec: authServiceAuthorizeSpec(), Handler: adapter.authorize},
 		connect.Method{Spec: authServiceCreateTokenSpec(), Handler: adapter.createToken},
 		connect.Method{Spec: authServiceListTokensSpec(), Handler: adapter.listTokens},
 		connect.Method{Spec: authServiceRevokeTokenSpec(), Handler: adapter.revokeToken},
@@ -674,6 +721,14 @@ func (UnimplementedAuthServiceHandler) ApproveAppLogin(context.Context, *v1.Appr
 
 func (UnimplementedAuthServiceHandler) CreateAppCode(context.Context, *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.CreateAppCode is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) GetAuthorization(context.Context, *v1.AuthorizationQuery) (*v1.Authorization, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.GetAuthorization is not implemented")
+}
+
+func (UnimplementedAuthServiceHandler) Authorize(context.Context, *v1.AuthorizeRequest) (*v1.AuthorizeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AuthService.Authorize is not implemented")
 }
 
 func (UnimplementedAuthServiceHandler) CreateToken(context.Context, *v1.CreateTokenRequest) (*v1.CreateTokenResponse, error) {
@@ -831,6 +886,22 @@ func (c *authServiceClient) ApproveAppLogin(ctx context.Context, req *v1.Approve
 func (c *authServiceClient) CreateAppCode(ctx context.Context, req *v1.CreateAppCodeRequest) (*v1.CreateAppCodeResponse, error) {
 	var res v1.CreateAppCodeResponse
 	if err := c.client.CallUnary(ctx, authServiceCreateAppCodeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) GetAuthorization(ctx context.Context, req *v1.AuthorizationQuery) (*v1.Authorization, error) {
+	var res v1.Authorization
+	if err := c.client.CallUnary(ctx, authServiceGetAuthorizationSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *authServiceClient) Authorize(ctx context.Context, req *v1.AuthorizeRequest) (*v1.AuthorizeResponse, error) {
+	var res v1.AuthorizeResponse
+	if err := c.client.CallUnary(ctx, authServiceAuthorizeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1104,6 +1175,30 @@ func (h authServiceHandler) createAppCode(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.CreateAppCode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) getAuthorization(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AuthorizationQuery
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAuthorization(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h authServiceHandler) authorize(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AuthorizeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Authorize(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2176,6 +2271,20 @@ var (
 			Procedure:  AdminServiceLookupGeoIpProcedure,
 		}
 	})
+	adminServiceGetMcpEndpointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AdminService").Methods().ByName("GetMcpEndpoint"),
+			Procedure:  AdminServiceGetMcpEndpointProcedure,
+		}
+	})
+	adminServiceSetMcpEndpointSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_inaba_v1_server_proto.Services().ByName("AdminService").Methods().ByName("SetMcpEndpoint"),
+			Procedure:  AdminServiceSetMcpEndpointProcedure,
+		}
+	})
 )
 
 // AdminServiceClient is a client for the inaba.v1.AdminService service.
@@ -2211,6 +2320,11 @@ type AdminServiceClient interface {
 	SetGeoIp(context.Context, *v1.GeoIpSettings) (*v1.GeoIp, error)
 	// Where an address is, by the database in use: to try it.
 	LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error)
+	// MCP connections: other AI agents using inaba as the people who let them, at /mcp. Off until
+	// an administrator turns them on; while off, /mcp, the OAuth endpoints and their discovery
+	// documents answer 404.
+	GetMcpEndpoint(context.Context, *v1.GetMcpEndpointRequest) (*v1.McpEndpoint, error)
+	SetMcpEndpoint(context.Context, *v1.McpEndpointSettings) (*v1.McpEndpoint, error)
 }
 
 // NewAdminServiceClient constructs a client for the inaba.v1.AdminService service. Multiple service
@@ -2252,6 +2366,11 @@ type AdminServiceHandler interface {
 	SetGeoIp(context.Context, *v1.GeoIpSettings) (*v1.GeoIp, error)
 	// Where an address is, by the database in use: to try it.
 	LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error)
+	// MCP connections: other AI agents using inaba as the people who let them, at /mcp. Off until
+	// an administrator turns them on; while off, /mcp, the OAuth endpoints and their discovery
+	// documents answer 404.
+	GetMcpEndpoint(context.Context, *v1.GetMcpEndpointRequest) (*v1.McpEndpoint, error)
+	SetMcpEndpoint(context.Context, *v1.McpEndpointSettings) (*v1.McpEndpoint, error)
 }
 
 // RegisterAdminServiceHandler registers svc as the inaba.v1.AdminService implementation on server.
@@ -2274,6 +2393,8 @@ func RegisterAdminServiceHandler(server *connect.Server, svc AdminServiceHandler
 		connect.Method{Spec: adminServiceGetGeoIpSpec(), Handler: adapter.getGeoIp},
 		connect.Method{Spec: adminServiceSetGeoIpSpec(), Handler: adapter.setGeoIp},
 		connect.Method{Spec: adminServiceLookupGeoIpSpec(), Handler: adapter.lookupGeoIp},
+		connect.Method{Spec: adminServiceGetMcpEndpointSpec(), Handler: adapter.getMcpEndpoint},
+		connect.Method{Spec: adminServiceSetMcpEndpointSpec(), Handler: adapter.setMcpEndpoint},
 	)
 }
 
@@ -2342,6 +2463,14 @@ func (UnimplementedAdminServiceHandler) SetGeoIp(context.Context, *v1.GeoIpSetti
 
 func (UnimplementedAdminServiceHandler) LookupGeoIp(context.Context, *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.LookupGeoIp is not implemented")
+}
+
+func (UnimplementedAdminServiceHandler) GetMcpEndpoint(context.Context, *v1.GetMcpEndpointRequest) (*v1.McpEndpoint, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.GetMcpEndpoint is not implemented")
+}
+
+func (UnimplementedAdminServiceHandler) SetMcpEndpoint(context.Context, *v1.McpEndpointSettings) (*v1.McpEndpoint, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.AdminService.SetMcpEndpoint is not implemented")
 }
 
 type adminServiceClient struct {
@@ -2471,6 +2600,22 @@ func (c *adminServiceClient) SetGeoIp(ctx context.Context, req *v1.GeoIpSettings
 func (c *adminServiceClient) LookupGeoIp(ctx context.Context, req *v1.LookupGeoIpRequest) (*v1.LookupGeoIpResponse, error) {
 	var res v1.LookupGeoIpResponse
 	if err := c.client.CallUnary(ctx, adminServiceLookupGeoIpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) GetMcpEndpoint(ctx context.Context, req *v1.GetMcpEndpointRequest) (*v1.McpEndpoint, error) {
+	var res v1.McpEndpoint
+	if err := c.client.CallUnary(ctx, adminServiceGetMcpEndpointSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *adminServiceClient) SetMcpEndpoint(ctx context.Context, req *v1.McpEndpointSettings) (*v1.McpEndpoint, error) {
+	var res v1.McpEndpoint
+	if err := c.client.CallUnary(ctx, adminServiceSetMcpEndpointSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2664,6 +2809,30 @@ func (h adminServiceHandler) lookupGeoIp(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.LookupGeoIp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) getMcpEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetMcpEndpointRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMcpEndpoint(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h adminServiceHandler) setMcpEndpoint(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.McpEndpointSettings
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetMcpEndpoint(ctx, &req)
 	if err != nil {
 		return err
 	}

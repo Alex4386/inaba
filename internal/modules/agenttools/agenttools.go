@@ -21,6 +21,7 @@ import (
 	"github.com/Alex4386/inaba/gen/inaba/v1/inabav1connect"
 	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/threadmcp"
+	"github.com/Alex4386/inaba/internal/turns"
 	"github.com/Alex4386/inaba/pkg/module"
 	"github.com/Alex4386/inaba/pkg/provider"
 )
@@ -161,8 +162,7 @@ type thread struct {
 }
 
 func (t *tools) describe(th *inabav1.Thread) thread {
-	status := strings.ToLower(strings.TrimPrefix(th.Status.String(), "THREAD_STATUS_"))
-	return thread{ID: th.Id, Title: th.Title, Status: status, Provider: th.Provider, Yours: th.Labels[parentLabel] == t.me, You: th.Id == t.me}
+	return thread{ID: th.Id, Title: th.Title, Status: turns.Status(th.Status), Provider: th.Provider, Yours: th.Labels[parentLabel] == t.me, You: th.Id == t.me}
 }
 
 type listIn struct {
@@ -360,10 +360,10 @@ func (t *tools) wait(ctx context.Context, _ *mcp.CallToolRequest, in waitIn) (*m
 }
 
 // waited is what wait_for_thread answers for a thread and its last turn.
-func (t *tools) waited(th *inabav1.Thread, turns []turn) waitOut {
+func (t *tools) waited(th *inabav1.Thread, ts []turns.Turn) waitOut {
 	out := waitOut{thread: t.describe(th)}
-	if len(turns) > 0 {
-		last := turns[len(turns)-1]
+	if len(ts) > 0 {
+		last := ts[len(ts)-1]
 		out.Question, out.Error = last.Question, last.Error
 		if th.Status == inabav1.ThreadStatus_THREAD_STATUS_IDLE {
 			out.Answer = last.Answer
@@ -372,20 +372,13 @@ func (t *tools) waited(th *inabav1.Thread, turns []turn) waitOut {
 	return out
 }
 
-type turn struct {
-	Asked    string `json:"asked"`
-	Answer   string `json:"answer,omitempty"`
-	Question string `json:"question,omitempty" jsonschema:"a question it asked that is still open"`
-	Error    string `json:"error,omitempty"`
-}
-
 type readIn struct {
 	ID    string `json:"id" jsonschema:"the thread's id"`
 	Turns int    `json:"turns,omitempty" jsonschema:"how many of the latest turns; 1 when left out"`
 	Host  string `json:"host,omitempty" jsonschema:"the host the thread is on; yours when left out"`
 }
 type readOut struct {
-	Turns []turn `json:"turns"`
+	Turns []turns.Turn `json:"turns"`
 }
 
 func (t *tools) read(ctx context.Context, _ *mcp.CallToolRequest, in readIn) (*mcp.CallToolResult, readOut, error) {
@@ -406,49 +399,12 @@ func (t *tools) read(ctx context.Context, _ *mcp.CallToolRequest, in readIn) (*m
 }
 
 // turns is the thread's latest n turns: what it was asked, said and asked back.
-// shortcut: turns taken back by a rewind still show; filter on Rewound events if agents trip on them.
-func (t *tools) turns(id string, n int) ([]turn, error) {
+func (t *tools) turns(id string, n int) ([]turns.Turn, error) {
 	evs, err := t.threads.ListEvents(trusted(), &inabav1.ListEventsRequest{ThreadId: id})
 	if err != nil {
 		return nil, errors.New(message(err))
 	}
-	return turnsOf(evs.Events, n), nil
-}
-
-// turnsOf folds a thread's events into its latest n turns.
-func turnsOf(events []*inabav1.Event, n int) []turn {
-	var out []turn
-	open := map[string]bool{}
-	for _, e := range events {
-		switch p := e.Payload.(type) {
-		case *inabav1.Event_UserMessage:
-			out = append(out, turn{Asked: p.UserMessage.Text})
-		case *inabav1.Event_TextDelta:
-			if len(out) > 0 && p.TextDelta.Kind != inabav1.TextDelta_KIND_THOUGHT {
-				out[len(out)-1].Answer += p.TextDelta.Text
-			}
-		case *inabav1.Event_PermissionRequest:
-			open[p.PermissionRequest.RequestId] = true
-			if len(out) > 0 {
-				out[len(out)-1].Question = p.PermissionRequest.Title
-			}
-		case *inabav1.Event_FormRequest:
-			open[p.FormRequest.RequestId] = true
-			if len(out) > 0 {
-				out[len(out)-1].Question = p.FormRequest.Message
-			}
-		case *inabav1.Event_PermissionResolved:
-			delete(open, p.PermissionResolved.RequestId)
-			if len(out) > 0 && len(open) == 0 {
-				out[len(out)-1].Question = ""
-			}
-		case *inabav1.Event_TurnEnded:
-			if len(out) > 0 {
-				out[len(out)-1].Error = p.TurnEnded.Error
-			}
-		}
-	}
-	return out[max(0, len(out)-n):]
+	return turns.Of(evs.Events, n), nil
 }
 
 type stopIn struct {

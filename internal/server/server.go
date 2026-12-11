@@ -155,6 +155,8 @@ type Server struct {
 	watchLive map[chan *inabav1.Notification]map[activityKey]*inabav1.Notification
 	// ipGuesses and accountGuesses pace password and one-time-code checks.
 	ipGuesses, accountGuesses *attempts
+	// registrations paces OAuth clients registering themselves, by address (oauth.go).
+	registrations *attempts
 	// totpSteps is the last time step whose code each user signed in with, by user id, under mu.
 	// shortcut: in memory, so a restart lets a code seen just before it be used once more; store it if that matters.
 	totpSteps map[string]int64
@@ -194,6 +196,8 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		// tries and refills twice as fast, so no single client can keep it locked.
 		ipGuesses:      &attempts{every: 12 * time.Second, burst: 10},
 		accountGuesses: &attempts{every: 6 * time.Second, burst: 20},
+		// Ten an hour from an address: a person adds a connector now and then.
+		registrations: &attempts{every: 6 * time.Minute, burst: 10},
 	}
 	s.geo = newGeo(st, cfg.DataPath, cfg.MaxMind)
 	s.locate = s.geo.locate
@@ -294,6 +298,24 @@ func (s *Server) Handler() (http.Handler, error) {
 		mux.HandleFunc("GET /auth/oidc/login", s.oidc.login)
 		mux.HandleFunc("GET /auth/oidc/callback", func(w http.ResponseWriter, r *http.Request) { s.oidc.callback(s, w, r) })
 	}
+	// MCP clients, while an administrator allows them (mcp.go).
+	serveMCP, serveMeta := s.mcpHandlers()
+	mux.HandleFunc("/mcp", serveMCP)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource", serveMeta)
+	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", serveMeta)
+	// And their OAuth sign-in (oauth.go), on the same switch.
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.oauthRoute(openCORS(s.serveAuthServerMeta)))
+	for _, method := range []string{"POST", "OPTIONS"} {
+		mux.HandleFunc(method+" /oauth/register", s.oauthRoute(openCORS(s.serveRegister)))
+		mux.HandleFunc(method+" /oauth/token", s.oauthRoute(openCORS(s.serveToken)))
+	}
+	// The consent page is never framed, whatever pages may frame the rest of the app: a frame lets
+	// a page trick the click on Allow.
+	mux.HandleFunc("GET /ui/oauth/authorize", s.oauthRoute(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY")
+		http.StripPrefix("/ui", ui).ServeHTTP(w, r)
+	}))
 	mux.HandleFunc("GET /v1/avatars/{id}", s.serveAvatar)
 	mux.HandleFunc("PUT /v1/geoip/database", s.serveGeoIPUpload)
 	// The host itself, which the pattern above would otherwise redirect to its trailing slash.
@@ -322,6 +344,13 @@ func (s *Server) Handler() (http.Handler, error) {
 	csrf := http.NewCrossOriginProtection()
 	// Webhooks carry their own secret, not the session, so any origin may call them.
 	csrf.AddInsecureBypassPattern("POST /hooks/{id}/{automation}")
+	// /mcp reads no cookie, only a Bearer token, so there is no sign-in for another site to ride;
+	// browser-based MCP clients call it from their own origin.
+	csrf.AddInsecureBypassPattern("/mcp")
+	// Nor do the OAuth endpoints MCP clients call from wherever they run: a client's secret or a
+	// code with its verifier is their credential.
+	csrf.AddInsecureBypassPattern("POST /oauth/register")
+	csrf.AddInsecureBypassPattern("POST /oauth/token")
 	if s.cfg.PublicURL != "" {
 		// A proxy that rewrites Host would otherwise make the app's own origin look foreign.
 		u, err := url.Parse(s.cfg.PublicURL)
@@ -487,28 +516,34 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in, or send an API token as a Bearer token")
 			return
 		}
-		// Only sign-ins expire (a browser's, an app's); a token made in settings does not, and stays so.
-		if t.ExpiresAt != nil && time.Until(*t.ExpiresAt) < sessionTTL-slideAfter {
-			if expires, err := s.store.ExtendToken(t.ID, sessionTTL); err != nil {
-				slog.Warn("could not extend a sign-in", "error", err)
-			} else {
-				t.ExpiresAt = &expires
-				// The browser drops its cookie at the age it was given, so it gets the new one.
-				if !bearer {
-					http.SetCookie(w, s.sessionCookie(secret))
-				}
-			}
-		}
-		// A new address is written at once, for the sign-in's history; the same one at most every usedEvery.
-		if ip, now := callerAddress(r.Context()), time.Now(); t.LastUsedAt == nil || now.Sub(*t.LastUsedAt) >= usedEvery || ip != t.LastIP {
-			if err := s.store.UsedToken(t.ID, ip, cutAgent(r.UserAgent()), now); err != nil {
-				slog.Warn("could not record a sign-in's use", "error", err)
-			}
+		// The browser drops its cookie at the age it was given, so it gets the new one.
+		if s.touch(r, t) && !bearer {
+			http.SetCookie(w, s.sessionCookie(secret))
 		}
 		ctx, cancel := context.WithCancel(r.Context())
 		defer s.track(ctx, t, cancel)()
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, ctxKey{}, &principal{user: u, token: t})))
 	})
+}
+
+// touch records a token's use and slides a sign-in on, reporting whether it slid.
+func (s *Server) touch(r *http.Request, t *store.Token) (extended bool) {
+	// Only sign-ins expire (a browser's, an app's); a token made in settings does not, and stays so.
+	// An MCP client's access token keeps its hour: its grant slides at each refresh instead.
+	if t.ExpiresAt != nil && t.Kind != store.KindMCPAccess && time.Until(*t.ExpiresAt) < sessionTTL-slideAfter {
+		if expires, err := s.store.ExtendToken(t.ID, sessionTTL); err != nil {
+			slog.Warn("could not extend a sign-in", "error", err)
+		} else {
+			t.ExpiresAt, extended = &expires, true
+		}
+	}
+	// A new address is written at once, for the sign-in's history; the same one at most every usedEvery.
+	if ip, now := callerAddress(r.Context()), time.Now(); t.LastUsedAt == nil || now.Sub(*t.LastUsedAt) >= usedEvery || ip != t.LastIP {
+		if err := s.store.UsedToken(t.ID, ip, cutAgent(r.UserAgent()), now); err != nil {
+			slog.Warn("could not record a sign-in's use", "error", err)
+		}
+	}
+	return extended
 }
 
 // writeError answers in the JSON shape Connect clients read errors from.
@@ -549,9 +584,13 @@ func (s *Server) GetConfig(context.Context, *inabav1.GetConfigRequest) (*inabav1
 		users, err := s.store.Users()
 		onboarding = err == nil && len(users) == 0
 	}
+	mcpOn, err := s.mcpOn()
+	if err != nil {
+		slog.Warn("could not read whether MCP connections are on", "error", err)
+	}
 	return &inabav1.GetConfigResponse{
 		OidcEnabled: s.oidc != nil, OidcName: s.cfg.OIDC.Name, IceUrls: s.cfg.ICEURLs, NeedsOnboarding: onboarding,
-		Version: version.String(),
+		Version: version.String(), McpEnabled: mcpOn,
 	}, nil
 }
 
@@ -640,19 +679,28 @@ func (s *Server) WhoAmI(ctx context.Context, _ *inabav1.WhoAmIRequest) (*inabav1
 }
 
 func tokenMessage(t *store.Token) *inabav1.Token {
-	return &inabav1.Token{Id: t.ID, Name: t.Name, CreatedAt: timestamppb.New(t.CreatedAt)}
+	return &inabav1.Token{Id: t.ID, Name: t.Name, CreatedAt: timestamppb.New(t.CreatedAt), Scopes: t.ScopeList()}
 }
 
 func (s *Server) CreateToken(ctx context.Context, req *inabav1.CreateTokenRequest) (*inabav1.CreateTokenResponse, error) {
-	t, secret, err := s.store.NewToken(store.KindAPI, currentUser(ctx).user.ID, req.Name, 0)
+	return s.newToken(currentUser(ctx).user.ID, req.Name, req.Scopes)
+}
+
+// madeTokens are the tokens people made, for the whole API and for MCP clients, of owner or of
+// everyone for "", oldest first.
+func (s *Server) madeTokens(owner string) ([]store.Token, error) {
+	tokens, err := s.store.Tokens(store.KindAPI, owner)
 	if err != nil {
-		return nil, internal("could not save the token", err)
+		return nil, err
 	}
-	return &inabav1.CreateTokenResponse{Token: tokenMessage(t), Secret: secret}, nil
+	scoped, err := s.store.Tokens(store.KindMCP, owner)
+	tokens = append(tokens, scoped...)
+	slices.SortStableFunc(tokens, func(a, b store.Token) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return tokens, err
 }
 
 func (s *Server) ListTokens(ctx context.Context, _ *inabav1.ListTokensRequest) (*inabav1.ListTokensResponse, error) {
-	tokens, err := s.store.Tokens(store.KindAPI, currentUser(ctx).user.ID)
+	tokens, err := s.madeTokens(currentUser(ctx).user.ID)
 	if err != nil {
 		return nil, internal("could not read the tokens", err)
 	}
@@ -669,14 +717,14 @@ func (s *Server) RevokeToken(ctx context.Context, req *inabav1.RevokeTokenReques
 
 // deleteToken removes a token of the given owner.
 func (s *Server) deleteToken(id, owner string) error {
-	err := s.store.DeleteToken(id, owner)
+	ended, err := s.store.DeleteToken(id, owner)
 	if errors.Is(err, store.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, "no token "+id)
 	}
 	if err != nil {
 		return internal("could not save the change", err)
 	}
-	s.endSignIns("", id)
+	s.endSignIns("", ended...)
 	return nil
 }
 

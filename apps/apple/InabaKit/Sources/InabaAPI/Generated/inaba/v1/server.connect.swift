@@ -61,6 +61,20 @@ public protocol Inaba_V1_AuthServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `createAppCode`(request: Inaba_V1_CreateAppCodeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateAppCodeResponse>
 
+    /// The consent page of inaba's OAuth sign-in for MCP clients (/ui/oauth/authorize): checks the
+    /// query the client sent the browser with and says what the page shows. A query that is wrong in any
+    /// way (unknown client, a redirect it did not register, no S256 challenge, an unknown scope, another
+    /// resource) is an INVALID_ARGUMENT error, shown as an error page and never sent back to the client.
+    /// FAILED_PRECONDITION when MCP connections are off.
+    @available(iOS 13, *)
+    func `getAuthorization`(request: Inaba_V1_AuthorizationQuery, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Authorization>
+
+    /// The person's answer on the consent page, Allow or Deny: where to send the browser next, the
+    /// client's redirect with a code (Allow) or error=access_denied (Deny), with state and iss. The query
+    /// is checked again as GetAuthorization does.
+    @available(iOS 13, *)
+    func `authorize`(request: Inaba_V1_AuthorizeRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_AuthorizeResponse>
+
     /// Creates an API token for scripts. The secret is returned only here.
     @available(iOS 13, *)
     func `createToken`(request: Inaba_V1_CreateTokenRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_CreateTokenResponse>
@@ -190,6 +204,16 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
     }
 
     @available(iOS 13, *)
+    public func `getAuthorization`(request: Inaba_V1_AuthorizationQuery, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_Authorization> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/GetAuthorization", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `authorize`(request: Inaba_V1_AuthorizeRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_AuthorizeResponse> {
+        return await self.client.unary(path: "/inaba.v1.AuthService/Authorize", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `createToken`(request: Inaba_V1_CreateTokenRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_CreateTokenResponse> {
         return await self.client.unary(path: "/inaba.v1.AuthService/CreateToken", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -296,6 +320,8 @@ public final class Inaba_V1_AuthServiceClient: Inaba_V1_AuthServiceClientInterfa
             public static let pollAppLogin = Connect.MethodSpec(name: "PollAppLogin", service: "inaba.v1.AuthService", type: .unary)
             public static let approveAppLogin = Connect.MethodSpec(name: "ApproveAppLogin", service: "inaba.v1.AuthService", type: .unary)
             public static let createAppCode = Connect.MethodSpec(name: "CreateAppCode", service: "inaba.v1.AuthService", type: .unary)
+            public static let getAuthorization = Connect.MethodSpec(name: "GetAuthorization", service: "inaba.v1.AuthService", type: .unary)
+            public static let authorize = Connect.MethodSpec(name: "Authorize", service: "inaba.v1.AuthService", type: .unary)
             public static let createToken = Connect.MethodSpec(name: "CreateToken", service: "inaba.v1.AuthService", type: .unary)
             public static let listTokens = Connect.MethodSpec(name: "ListTokens", service: "inaba.v1.AuthService", type: .unary)
             public static let revokeToken = Connect.MethodSpec(name: "RevokeToken", service: "inaba.v1.AuthService", type: .unary)
@@ -596,6 +622,15 @@ public protocol Inaba_V1_AdminServiceClientInterface: Sendable {
     /// Where an address is, by the database in use: to try it.
     @available(iOS 13, *)
     func `lookupGeoIp`(request: Inaba_V1_LookupGeoIpRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_LookupGeoIpResponse>
+
+    /// MCP connections: other AI agents using inaba as the people who let them, at /mcp. Off until
+    /// an administrator turns them on; while off, /mcp, the OAuth endpoints and their discovery
+    /// documents answer 404.
+    @available(iOS 13, *)
+    func `getMcpEndpoint`(request: Inaba_V1_GetMcpEndpointRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_McpEndpoint>
+
+    @available(iOS 13, *)
+    func `setMcpEndpoint`(request: Inaba_V1_McpEndpointSettings, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_McpEndpoint>
 }
 
 /// Concrete implementation of `Inaba_V1_AdminServiceClientInterface`.
@@ -686,6 +721,16 @@ public final class Inaba_V1_AdminServiceClient: Inaba_V1_AdminServiceClientInter
         return await self.client.unary(path: "/inaba.v1.AdminService/LookupGeoIp", idempotencyLevel: .unknown, request: request, headers: headers)
     }
 
+    @available(iOS 13, *)
+    public func `getMcpEndpoint`(request: Inaba_V1_GetMcpEndpointRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_McpEndpoint> {
+        return await self.client.unary(path: "/inaba.v1.AdminService/GetMcpEndpoint", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `setMcpEndpoint`(request: Inaba_V1_McpEndpointSettings, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_McpEndpoint> {
+        return await self.client.unary(path: "/inaba.v1.AdminService/SetMcpEndpoint", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
     public enum Metadata {
         public enum Methods {
             public static let listUsers = Connect.MethodSpec(name: "ListUsers", service: "inaba.v1.AdminService", type: .unary)
@@ -704,6 +749,8 @@ public final class Inaba_V1_AdminServiceClient: Inaba_V1_AdminServiceClientInter
             public static let getGeoIp = Connect.MethodSpec(name: "GetGeoIp", service: "inaba.v1.AdminService", type: .unary)
             public static let setGeoIp = Connect.MethodSpec(name: "SetGeoIp", service: "inaba.v1.AdminService", type: .unary)
             public static let lookupGeoIp = Connect.MethodSpec(name: "LookupGeoIp", service: "inaba.v1.AdminService", type: .unary)
+            public static let getMcpEndpoint = Connect.MethodSpec(name: "GetMcpEndpoint", service: "inaba.v1.AdminService", type: .unary)
+            public static let setMcpEndpoint = Connect.MethodSpec(name: "SetMcpEndpoint", service: "inaba.v1.AdminService", type: .unary)
         }
     }
 }

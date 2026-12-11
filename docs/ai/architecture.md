@@ -114,6 +114,18 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   `AgentReachService` at the host, project and thread levels), then calls the target host over its tunnel as the
   list's grantor with no permissions and `X-Inaba-Agent-From`. Asking the person is `Threads.Ask`, a permission
   request of the host's own that `Respond` answers.
+- **MCP clients** (other AI agents) use inaba-server's `/mcp` (`internal/server/mcp.go`, go-sdk's Streamable HTTP,
+  stateless, one `mcp.Server` per request with the tools its token's scopes allow). It takes only tokens of kind
+  `mcp` (`store.KindMCP`, with `tokens.scopes`) and OAuth access tokens, which `authenticate` does not know, so they work nowhere else; it
+  is outside the cross-origin check. Its tools call hosts over the tunnel as the person (`callHost`, shared with
+  the reach), with permissions cut down to the scope. The folding of a thread's events into turns is shared with
+  the agent tools (`internal/turns`). An administrator's switch (`AdminService.SetMcpEndpoint`) turns it on.
+  Connectors sign in with OAuth (`internal/server/oauth.go`): `/.well-known/oauth-authorization-server`,
+  `/oauth/register` (table `oauth_clients`), the web consent page `/ui/oauth/authorize` with
+  `AuthService.GetAuthorization`/`Authorize`, and `/oauth/token`, which makes a grant (`store.KindMCPGrant`, in the
+  signed-in apps) and its access tokens (`store.KindMCPAccess`, also taken by `/mcp`; `tokens.client_id`,
+  `grant_id`, `prev_hash`). Codes share `appCodes` with the apps' sign-in. Not to be confused with
+  `/oauth/mcp/{id}/callback`, where a host signs in to someone else's MCP server.
 - **The API** is protobuf in `proto/inaba/v1`, served with connect-rpc. Everything generated
   (`gen/`, `web/src/gen`, `apps/apple/InabaKit/Sources/*/Generated`, OpenAPI) comes from `make gen`.
 - **The Apple apps** are one Xcode project, `apps/apple/Inaba.xcodeproj`: the Mac app,

@@ -225,3 +225,24 @@ The agents act as you, the person who saved it, on the hosts you chose, with non
 who can run a thread at that level, and any agent running there, uses that access. Each message or new thread is
 asked of the person in the thread first, unless you turn on auto mode; reading other threads is not asked. This needs
 the server and the hosts at this version or later.
+
+## MCP clients
+
+Other AI agents, such as Claude Code or Cursor, can use inaba as you through its MCP endpoint, `/mcp` on the
+server. It is off by default; an administrator turns on **Allow MCP connections** under **Administration › MCP** (in the apps, **MCP Connections**).
+Then make a token in your profile's API tokens, **For MCP clients**, with **Read threads** (list hosts, projects
+and threads, read them, wait for them) or also **Act in threads** (start threads, send messages, stop turns). Acting runs the agents on your hosts, which
+run commands there as you could. A token with scopes works only on `/mcp`, and a token for the whole API does not
+work there.
+
+```sh
+claude mcp add --transport http inaba https://inaba.example.com/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+The client never answers an agent's permission prompts, and it never takes over a thread someone else is driving.
+
+Connectors that sign in themselves, such as claude.ai's or ChatGPT's, need only the address `https://…/mcp`: they
+send you to a page on the server where you choose what the client may do, and Allow or Deny. This needs `public_url`
+to be an https address with no path (such as `https://inaba.example.com`), reachable by the connector. A client you
+let in is listed with your signed-in apps, where you revoke it; it stays signed in for 30 days after it was last
+used.

@@ -224,14 +224,14 @@ func TestDevicesGoWithTheirSignIn(t *testing.T) {
 	old := device("")
 	revoked, kept := sessions(), sessions()
 	revokedDevice, keptDevice := device(revoked.ID), device(kept.ID)
-	if err := s.DeleteToken(revoked.ID, ann.ID); err != nil {
+	if _, err := s.DeleteToken(revoked.ID, ann.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Device(ann.ID, revokedDevice); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a revoked sign-in's device: %v", err)
 	}
 	// Someone else's token is not revoked, and takes no device with it.
-	if err := s.DeleteToken(kept.ID, "someone"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.DeleteToken(kept.ID, "someone"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoking another's token: %v", err)
 	}
 

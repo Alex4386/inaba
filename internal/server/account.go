@@ -155,16 +155,21 @@ func (s *Server) DisableTotp(ctx context.Context, req *inabav1.DisableTotpReques
 	return userMessage(u), nil
 }
 
-// signIns are the caller's sign-ins of a kind that still work.
-func (s *Server) signIns(ctx context.Context, kind string) (*principal, []store.Token, error) {
+// signIns are the caller's sign-ins of the kinds that still work, oldest first.
+func (s *Server) signIns(ctx context.Context, kinds ...string) (*principal, []store.Token, error) {
 	p, err := signedIn(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	tokens, err := s.store.Tokens(kind, p.user.ID)
-	if err != nil {
-		return nil, nil, internal("could not read the sign-ins", err)
+	var tokens []store.Token
+	for _, kind := range kinds {
+		of, err := s.store.Tokens(kind, p.user.ID)
+		if err != nil {
+			return nil, nil, internal("could not read the sign-ins", err)
+		}
+		tokens = append(tokens, of...)
 	}
+	slices.SortStableFunc(tokens, func(a, b store.Token) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return p, slices.DeleteFunc(tokens, func(t store.Token) bool { return t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now()) }), nil
 }
 
@@ -212,7 +217,8 @@ func (s *Server) ListSessions(ctx context.Context, _ *inabav1.ListSessionsReques
 }
 
 func (s *Server) ListApps(ctx context.Context, _ *inabav1.ListAppsRequest) (*inabav1.ListAppsResponse, error) {
-	p, tokens, err := s.signIns(ctx, store.KindApp)
+	// An MCP client's OAuth grant is listed as an app is, and revoked the same way.
+	p, tokens, err := s.signIns(ctx, store.KindApp, store.KindMCPGrant)
 	if err != nil {
 		return nil, err
 	}
@@ -223,6 +229,9 @@ func (s *Server) ListApps(ctx context.Context, _ *inabav1.ListAppsRequest) (*ina
 		m := &inabav1.SignedInApp{
 			Id: t.ID, Name: t.Name, CreatedAt: timestamppb.New(t.CreatedAt), ExpiresAt: expiresAt(t), Current: p.token != nil && p.token.ID == t.ID,
 			LastUsedAt: usedAt(t), LastIp: t.LastIP, CreatedIp: t.CreatedIP, Device: d.name, Os: d.os, AppVersion: d.appVersion, Model: d.model,
+		}
+		if t.Kind == store.KindMCPGrant {
+			m.Scopes, m.ClientName, m.RedirectHost = t.ScopeList(), t.Name, t.Note
 		}
 		m.Location, m.LocalNetwork = s.place(ctx, t.LastIP)
 		res.Apps = append(res.Apps, m)
@@ -236,12 +245,12 @@ func (s *Server) ListSignInAddresses(ctx context.Context, req *inabav1.ListSignI
 	if err != nil {
 		return nil, err
 	}
-	// Only a browser's or an app's sign-in of one's own; anything else is not there.
+	// Only a browser's or an app's sign-in of one's own (an MCP client's grant is one); anything else is not there.
 	t, err := s.store.Token(req.Id)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, internal("could not read the sign-in", err)
 	}
-	if t == nil || t.Owner != p.user.ID || (t.Kind != store.KindSession && t.Kind != store.KindApp) || (t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now())) {
+	if t == nil || t.Owner != p.user.ID || !slices.Contains([]string{store.KindSession, store.KindApp, store.KindMCPGrant}, t.Kind) || (t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now())) {
 		return nil, connect.NewError(connect.CodeNotFound, "no sign-in "+req.Id)
 	}
 	ips, err := s.store.TokenIPs(t.ID)
@@ -257,9 +266,9 @@ func (s *Server) ListSignInAddresses(ctx context.Context, req *inabav1.ListSignI
 	return res, nil
 }
 
-// revokeSignIn ends one of the caller's sign-ins of a kind; another kind's is not found.
-func (s *Server) revokeSignIn(ctx context.Context, kind, id string) error {
-	p, tokens, err := s.signIns(ctx, kind)
+// revokeSignIn ends one of the caller's sign-ins of the kinds; another kind's is not found.
+func (s *Server) revokeSignIn(ctx context.Context, id string, kinds ...string) error {
+	p, tokens, err := s.signIns(ctx, kinds...)
 	if err != nil {
 		return err
 	}
@@ -272,11 +281,11 @@ func (s *Server) revokeSignIn(ctx context.Context, kind, id string) error {
 }
 
 func (s *Server) RevokeSession(ctx context.Context, req *inabav1.RevokeSessionRequest) (*inabav1.RevokeSessionResponse, error) {
-	return &inabav1.RevokeSessionResponse{}, s.revokeSignIn(ctx, store.KindSession, req.Id)
+	return &inabav1.RevokeSessionResponse{}, s.revokeSignIn(ctx, req.Id, store.KindSession)
 }
 
 func (s *Server) RevokeApp(ctx context.Context, req *inabav1.RevokeAppRequest) (*inabav1.RevokeAppResponse, error) {
-	return &inabav1.RevokeAppResponse{}, s.revokeSignIn(ctx, store.KindApp, req.Id)
+	return &inabav1.RevokeAppResponse{}, s.revokeSignIn(ctx, req.Id, store.KindApp, store.KindMCPGrant)
 }
 
 // Passkeys.

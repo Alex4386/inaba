@@ -717,6 +717,25 @@ public struct Inaba_V1_SignedInApp: @unchecked Sendable {
     set {_uniqueStorage()._localNetwork = newValue}
   }
 
+  /// For an MCP client's OAuth grant: the scopes it was given (TokenScopes), what the client calls
+  /// itself (its own claim, to be shown as such), and the host it sends the browser back to, such as
+  /// "claude.ai", empty for an app on the person's own device (a loopback or app scheme redirect).
+  /// client_name is empty for an inaba app's sign-in.
+  public var scopes: [String] {
+    get {return _storage._scopes}
+    set {_uniqueStorage()._scopes = newValue}
+  }
+
+  public var clientName: String {
+    get {return _storage._clientName}
+    set {_uniqueStorage()._clientName = newValue}
+  }
+
+  public var redirectHost: String {
+    get {return _storage._redirectHost}
+    set {_uniqueStorage()._redirectHost = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -944,6 +963,10 @@ public struct Inaba_V1_GetConfigResponse: Sendable {
   /// The server's own version, as inaba-server --version says it.
   public var version: String = String()
 
+  /// An administrator allowed MCP connections (AdminService.SetMcpEndpoint): /mcp answers, and a
+  /// token can be made with scopes for it. Off by default.
+  public var mcpEnabled: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1067,6 +1090,9 @@ public struct Inaba_V1_Token: Sendable {
   /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
   public mutating func clearCreatedAt() {self._createdAt = nil}
 
+  /// As CreateTokenRequest's; empty for a token with full access.
+  public var scopes: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1074,12 +1100,117 @@ public struct Inaba_V1_Token: Sendable {
   fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
+/// What a token for MCP clients may do, as the scope strings OAuth and the API use. A token with
+/// scopes works only on /mcp; one without has the whole API.
+///   "threads.read": list hosts, projects and threads, read a thread, wait for one.
+///   "threads.act": start a thread, send a message, stop a turn; it implies threads.read. The agent
+///     runs commands on the person's hosts as it is asked.
 public struct Inaba_V1_CreateTokenRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   public var name: String = String()
+
+  /// Empty: full access, the whole API. Otherwise the scopes above, for MCP clients only;
+  /// FAILED_PRECONDITION when MCP connections are off.
+  public var scopes: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The query an MCP client sent the browser to the authorization endpoint with (OAuth 2.1 with PKCE,
+/// RFC 8707's resource), as it came.
+public struct Inaba_V1_AuthorizationQuery: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var clientID: String = String()
+
+  public var redirectUri: String = String()
+
+  /// Must be "code".
+  public var responseType: String = String()
+
+  public var codeChallenge: String = String()
+
+  /// Must be "S256".
+  public var codeChallengeMethod: String = String()
+
+  /// Space-separated, as OAuth sends it; may be empty.
+  public var scope: String = String()
+
+  public var state: String = String()
+
+  /// When given, must be the server's /mcp address.
+  public var resource: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_Authorization: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// What the client calls itself: its own claim, shown as such, as plain text.
+  public var clientName: String = String()
+
+  /// The host the browser goes back to, such as "claude.ai"; empty for an app on this device
+  /// (a loopback or app scheme redirect).
+  public var redirectHost: String = String()
+
+  /// The person has given this client no grant before.
+  public var firstTime: Bool = false
+
+  /// The scopes the client asked for, or threads.read when it asked for none: those that start checked.
+  public var scopes: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_AuthorizeRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var query: Inaba_V1_AuthorizationQuery {
+    get {return _query ?? Inaba_V1_AuthorizationQuery()}
+    set {_query = newValue}
+  }
+  /// Returns true if `query` has been explicitly set.
+  public var hasQuery: Bool {return self._query != nil}
+  /// Clears the value of `query`. Subsequent reads from it will return its default value.
+  public mutating func clearQuery() {self._query = nil}
+
+  /// Deny: the client is told access_denied, and nothing is granted.
+  public var deny: Bool = false
+
+  /// What the person granted, which may be less than was asked; threads.act brings threads.read.
+  /// At least one, unless deny.
+  public var scopes: [String] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _query: Inaba_V1_AuthorizationQuery? = nil
+}
+
+public struct Inaba_V1_AuthorizeResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The client's redirect_uri with code (or error=access_denied), state and iss.
+  public var redirectURL: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -2069,6 +2200,58 @@ public struct Inaba_V1_DeleteHostResponse: Sendable {
   public init() {}
 }
 
+public struct Inaba_V1_GetMcpEndpointRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_McpEndpointSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Off by default.
+  public var enabled: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_McpEndpoint: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var settings: Inaba_V1_McpEndpointSettings {
+    get {return _settings ?? Inaba_V1_McpEndpointSettings()}
+    set {_settings = newValue}
+  }
+  /// Returns true if `settings` has been explicitly set.
+  public var hasSettings: Bool {return self._settings != nil}
+  /// Clears the value of `settings`. Subsequent reads from it will return its default value.
+  public mutating func clearSettings() {self._settings = nil}
+
+  /// The endpoint's address, by the server's public URL; empty when that is not set, and clients
+  /// use the address they reach the server at.
+  public var url: String = String()
+
+  /// OAuth sign-in for MCP clients (connectors such as claude.ai's) is offered: the public URL is an
+  /// https address with no path. Without it, only tokens with scopes work.
+  public var oauth: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _settings: Inaba_V1_McpEndpointSettings? = nil
+}
+
 public struct Inaba_V1_GetGeoIpRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -2533,6 +2716,9 @@ public struct Inaba_V1_CreateUserTokenRequest: Sendable {
   public var user: String = String()
 
   public var name: String = String()
+
+  /// As CreateTokenRequest's.
+  public var scopes: [String] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -4463,7 +4649,7 @@ extension Inaba_V1_RevokeSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._
 
 extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SignedInApp"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}created_at\0\u{3}expires_at\0\u{3}last_used_at\0\u{3}last_ip\0\u{3}created_ip\0\u{1}location\0\u{1}current\0\u{1}device\0\u{1}os\0\u{3}app_version\0\u{1}model\0\u{3}local_network\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}created_at\0\u{3}expires_at\0\u{3}last_used_at\0\u{3}last_ip\0\u{3}created_ip\0\u{1}location\0\u{1}current\0\u{1}device\0\u{1}os\0\u{3}app_version\0\u{1}model\0\u{3}local_network\0\u{1}scopes\0\u{3}client_name\0\u{3}redirect_host\0")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -4480,6 +4666,9 @@ extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     var _appVersion: String = String()
     var _model: String = String()
     var _localNetwork: Bool = false
+    var _scopes: [String] = []
+    var _clientName: String = String()
+    var _redirectHost: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4504,6 +4693,9 @@ extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       _appVersion = source._appVersion
       _model = source._model
       _localNetwork = source._localNetwork
+      _scopes = source._scopes
+      _clientName = source._clientName
+      _redirectHost = source._redirectHost
     }
   }
 
@@ -4536,6 +4728,9 @@ extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
         case 12: try { try decoder.decodeSingularStringField(value: &_storage._appVersion) }()
         case 13: try { try decoder.decodeSingularStringField(value: &_storage._model) }()
         case 14: try { try decoder.decodeSingularBoolField(value: &_storage._localNetwork) }()
+        case 15: try { try decoder.decodeRepeatedStringField(value: &_storage._scopes) }()
+        case 16: try { try decoder.decodeSingularStringField(value: &_storage._clientName) }()
+        case 17: try { try decoder.decodeSingularStringField(value: &_storage._redirectHost) }()
         default: break
         }
       }
@@ -4590,6 +4785,15 @@ extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       if _storage._localNetwork != false {
         try visitor.visitSingularBoolField(value: _storage._localNetwork, fieldNumber: 14)
       }
+      if !_storage._scopes.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._scopes, fieldNumber: 15)
+      }
+      if !_storage._clientName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._clientName, fieldNumber: 16)
+      }
+      if !_storage._redirectHost.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._redirectHost, fieldNumber: 17)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4613,6 +4817,9 @@ extension Inaba_V1_SignedInApp: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
         if _storage._appVersion != rhs_storage._appVersion {return false}
         if _storage._model != rhs_storage._model {return false}
         if _storage._localNetwork != rhs_storage._localNetwork {return false}
+        if _storage._scopes != rhs_storage._scopes {return false}
+        if _storage._clientName != rhs_storage._clientName {return false}
+        if _storage._redirectHost != rhs_storage._redirectHost {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -5026,7 +5233,7 @@ extension Inaba_V1_GetConfigRequest: SwiftProtobuf.Message, SwiftProtobuf._Messa
 
 extension Inaba_V1_GetConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetConfigResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}oidc_enabled\0\u{3}oidc_name\0\u{3}ice_urls\0\u{3}needs_onboarding\0\u{1}version\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}oidc_enabled\0\u{3}oidc_name\0\u{3}ice_urls\0\u{3}needs_onboarding\0\u{1}version\0\u{3}mcp_enabled\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5039,6 +5246,7 @@ extension Inaba_V1_GetConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
       case 3: try { try decoder.decodeRepeatedStringField(value: &self.iceUrls) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.needsOnboarding) }()
       case 5: try { try decoder.decodeSingularStringField(value: &self.version) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.mcpEnabled) }()
       default: break
       }
     }
@@ -5060,6 +5268,9 @@ extension Inaba_V1_GetConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if !self.version.isEmpty {
       try visitor.visitSingularStringField(value: self.version, fieldNumber: 5)
     }
+    if self.mcpEnabled != false {
+      try visitor.visitSingularBoolField(value: self.mcpEnabled, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5069,6 +5280,7 @@ extension Inaba_V1_GetConfigResponse: SwiftProtobuf.Message, SwiftProtobuf._Mess
     if lhs.iceUrls != rhs.iceUrls {return false}
     if lhs.needsOnboarding != rhs.needsOnboarding {return false}
     if lhs.version != rhs.version {return false}
+    if lhs.mcpEnabled != rhs.mcpEnabled {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5283,7 +5495,7 @@ extension Inaba_V1_WhoAmIRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageI
 
 extension Inaba_V1_Token: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Token"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}created_at\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}created_at\0\u{1}scopes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5294,6 +5506,7 @@ extension Inaba_V1_Token: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
       case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
+      case 4: try { try decoder.decodeRepeatedStringField(value: &self.scopes) }()
       default: break
       }
     }
@@ -5313,6 +5526,9 @@ extension Inaba_V1_Token: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     try { if let v = self._createdAt {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    if !self.scopes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.scopes, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5320,6 +5536,7 @@ extension Inaba_V1_Token: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
     if lhs.id != rhs.id {return false}
     if lhs.name != rhs.name {return false}
     if lhs._createdAt != rhs._createdAt {return false}
+    if lhs.scopes != rhs.scopes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -5327,7 +5544,7 @@ extension Inaba_V1_Token: SwiftProtobuf.Message, SwiftProtobuf._MessageImplement
 
 extension Inaba_V1_CreateTokenRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateTokenRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}scopes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5336,6 +5553,7 @@ extension Inaba_V1_CreateTokenRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.scopes) }()
       default: break
       }
     }
@@ -5345,11 +5563,199 @@ extension Inaba_V1_CreateTokenRequest: SwiftProtobuf.Message, SwiftProtobuf._Mes
     if !self.name.isEmpty {
       try visitor.visitSingularStringField(value: self.name, fieldNumber: 1)
     }
+    if !self.scopes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.scopes, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_CreateTokenRequest, rhs: Inaba_V1_CreateTokenRequest) -> Bool {
     if lhs.name != rhs.name {return false}
+    if lhs.scopes != rhs.scopes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AuthorizationQuery: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AuthorizationQuery"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}client_id\0\u{3}redirect_uri\0\u{3}response_type\0\u{3}code_challenge\0\u{3}code_challenge_method\0\u{1}scope\0\u{1}state\0\u{1}resource\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.clientID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.redirectUri) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.responseType) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.codeChallenge) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.codeChallengeMethod) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.scope) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      case 8: try { try decoder.decodeSingularStringField(value: &self.resource) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.clientID.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientID, fieldNumber: 1)
+    }
+    if !self.redirectUri.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectUri, fieldNumber: 2)
+    }
+    if !self.responseType.isEmpty {
+      try visitor.visitSingularStringField(value: self.responseType, fieldNumber: 3)
+    }
+    if !self.codeChallenge.isEmpty {
+      try visitor.visitSingularStringField(value: self.codeChallenge, fieldNumber: 4)
+    }
+    if !self.codeChallengeMethod.isEmpty {
+      try visitor.visitSingularStringField(value: self.codeChallengeMethod, fieldNumber: 5)
+    }
+    if !self.scope.isEmpty {
+      try visitor.visitSingularStringField(value: self.scope, fieldNumber: 6)
+    }
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 7)
+    }
+    if !self.resource.isEmpty {
+      try visitor.visitSingularStringField(value: self.resource, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AuthorizationQuery, rhs: Inaba_V1_AuthorizationQuery) -> Bool {
+    if lhs.clientID != rhs.clientID {return false}
+    if lhs.redirectUri != rhs.redirectUri {return false}
+    if lhs.responseType != rhs.responseType {return false}
+    if lhs.codeChallenge != rhs.codeChallenge {return false}
+    if lhs.codeChallengeMethod != rhs.codeChallengeMethod {return false}
+    if lhs.scope != rhs.scope {return false}
+    if lhs.state != rhs.state {return false}
+    if lhs.resource != rhs.resource {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_Authorization: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Authorization"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}client_name\0\u{3}redirect_host\0\u{3}first_time\0\u{1}scopes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.clientName) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.redirectHost) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.firstTime) }()
+      case 4: try { try decoder.decodeRepeatedStringField(value: &self.scopes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.clientName.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientName, fieldNumber: 1)
+    }
+    if !self.redirectHost.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectHost, fieldNumber: 2)
+    }
+    if self.firstTime != false {
+      try visitor.visitSingularBoolField(value: self.firstTime, fieldNumber: 3)
+    }
+    if !self.scopes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.scopes, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_Authorization, rhs: Inaba_V1_Authorization) -> Bool {
+    if lhs.clientName != rhs.clientName {return false}
+    if lhs.redirectHost != rhs.redirectHost {return false}
+    if lhs.firstTime != rhs.firstTime {return false}
+    if lhs.scopes != rhs.scopes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AuthorizeRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AuthorizeRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}query\0\u{1}deny\0\u{1}scopes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._query) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.deny) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.scopes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._query {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.deny != false {
+      try visitor.visitSingularBoolField(value: self.deny, fieldNumber: 2)
+    }
+    if !self.scopes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.scopes, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AuthorizeRequest, rhs: Inaba_V1_AuthorizeRequest) -> Bool {
+    if lhs._query != rhs._query {return false}
+    if lhs.deny != rhs.deny {return false}
+    if lhs.scopes != rhs.scopes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AuthorizeResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AuthorizeResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}redirect_url\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.redirectURL) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.redirectURL.isEmpty {
+      try visitor.visitSingularStringField(value: self.redirectURL, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AuthorizeResponse, rhs: Inaba_V1_AuthorizeResponse) -> Bool {
+    if lhs.redirectURL != rhs.redirectURL {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -7203,6 +7609,99 @@ extension Inaba_V1_DeleteHostResponse: SwiftProtobuf.Message, SwiftProtobuf._Mes
   }
 }
 
+extension Inaba_V1_GetMcpEndpointRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMcpEndpointRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_GetMcpEndpointRequest, rhs: Inaba_V1_GetMcpEndpointRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_McpEndpointSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".McpEndpointSettings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_McpEndpointSettings, rhs: Inaba_V1_McpEndpointSettings) -> Bool {
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_McpEndpoint: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".McpEndpoint"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}settings\0\u{1}url\0\u{1}oauth\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._settings) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.url) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.oauth) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._settings {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if !self.url.isEmpty {
+      try visitor.visitSingularStringField(value: self.url, fieldNumber: 2)
+    }
+    if self.oauth != false {
+      try visitor.visitSingularBoolField(value: self.oauth, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_McpEndpoint, rhs: Inaba_V1_McpEndpoint) -> Bool {
+    if lhs._settings != rhs._settings {return false}
+    if lhs.url != rhs.url {return false}
+    if lhs.oauth != rhs.oauth {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 extension Inaba_V1_GetGeoIpRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetGeoIpRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
@@ -8068,7 +8567,7 @@ extension Inaba_V1_ListUserTokensResponse.Entry: SwiftProtobuf.Message, SwiftPro
 
 extension Inaba_V1_CreateUserTokenRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreateUserTokenRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}user\0\u{1}name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}user\0\u{1}name\0\u{1}scopes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8078,6 +8577,7 @@ extension Inaba_V1_CreateUserTokenRequest: SwiftProtobuf.Message, SwiftProtobuf.
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.user) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.name) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.scopes) }()
       default: break
       }
     }
@@ -8090,12 +8590,16 @@ extension Inaba_V1_CreateUserTokenRequest: SwiftProtobuf.Message, SwiftProtobuf.
     if !self.name.isEmpty {
       try visitor.visitSingularStringField(value: self.name, fieldNumber: 2)
     }
+    if !self.scopes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.scopes, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Inaba_V1_CreateUserTokenRequest, rhs: Inaba_V1_CreateUserTokenRequest) -> Bool {
     if lhs.user != rhs.user {return false}
     if lhs.name != rhs.name {return false}
+    if lhs.scopes != rhs.scopes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
