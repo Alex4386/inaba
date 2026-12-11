@@ -724,11 +724,16 @@ private struct StopDialogs: ViewModifier {
 private extension View {
     /// The paste the message box cannot do itself, an image's, as a destination: iOS 27's, before which ⌘V's key
     /// press alone attaches one.
+    /// Built only by Xcode 27's compiler and later: the iOS 26 SDK, which CI's Xcode 26 has, does not have it on iOS.
     @ViewBuilder func attachingPastes(_ paste: @escaping () -> Void) -> some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, macCatalyst 27.0, *) {
             pasteDestination(for: Data.self) { _ in paste() } validator: { items in Composer.pastesAttachment ? items : [] }
         } else {
             self
         }
+        #else
+        self
+        #endif
     }
 }
