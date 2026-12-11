@@ -49,6 +49,7 @@ import java.net.UnknownServiceException
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -76,7 +77,11 @@ class Inaba(
 
     private fun client(base: String) = ProtocolClient(
         ConnectOkHttpClient(http, streams),
-        ProtocolClientConfig(host = base, serializationStrategy = GoogleJavaLiteProtobufStrategy(), interceptors = refused),
+        ProtocolClientConfig(
+            host = base, serializationStrategy = GoogleJavaLiteProtobufStrategy(), interceptors = refused,
+            // connect-kotlin gives every call 10 seconds by default, which cut each stream there, quiet or not.
+            timeoutOracle = { if (it.streamType == StreamType.UNARY) 10.seconds else null },
+        ),
     )
 
     private val refused: List<(ProtocolClientConfig) -> Interceptor> = listOfNotNull(
