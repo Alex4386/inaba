@@ -622,6 +622,7 @@ export const en = {
   "chat.openHere": "Open in This Browser",
   "chat.openOnHost": "Open in the Thread's Browser",
   "chat.hostFile": "A file on the host",
+  "chat.openInFiles": "Open in Files",
   "markdown.showSource": "Source",
   "markdown.showDiagram": "Diagram",
   "markdown.drawing": "Drawing diagram…",
@@ -849,6 +850,7 @@ export const en = {
   "files.keepEditing": "Keep editing",
   "files.discardConfirm": "Leave without saving",
   "files.truncated": "Only the start is shown: the file is {size} and only its first 1 MiB was read, so it can't be saved here.",
+  "files.outside": "Outside the thread's folder · View only",
   "files.binaryTitle": "Binary File Not Shown",
   "files.binaryDetail": "This file is binary or uses a text encoding that isn't supported. Size: {size}.",
   "files.openAnyway": "Open Anyway",
@@ -1590,6 +1592,8 @@ export const en = {
   "devicesSettings.agentAccessHelp": "Threads' agents can list, open, screenshot and use this host's simulators and emulators.",
   "devicesSettings.sdk": "Android SDK folder",
   "devicesSettings.sdkHelp": "An absolute path. Leave empty to find it from ANDROID_HOME or the usual places. Takes effect the next time the device tools start.",
+  "filesSettings.outside": "Allow viewing files outside the thread's folder",
+  "filesSettings.outsideHelp": "Anyone who can use a thread can open any file this host's user can read, by its full path, to view it. Nothing outside the thread's folder is changed from here.",
   "keys.dockDevices": "Open devices",
 } as const;
 

@@ -624,6 +624,7 @@ export const ko: Record<MessageKey, string> = {
   "chat.openHere": "이 브라우저에서 열기",
   "chat.openOnHost": "스레드 브라우저에서 열기",
   "chat.hostFile": "호스트에 있는 파일",
+  "chat.openInFiles": "파일에서 열기",
   "markdown.showSource": "소스",
   "markdown.showDiagram": "다이어그램",
   "markdown.drawing": "다이어그램을 그리는 중…",
@@ -851,6 +852,7 @@ export const ko: Record<MessageKey, string> = {
   "files.keepEditing": "계속 편집",
   "files.discardConfirm": "저장하지 않고 나가기",
   "files.truncated": "앞부분만 보여 줍니다. 파일 크기가 {size}여서 앞 1 MiB만 읽었고, 여기서 저장할 수 없습니다.",
+  "files.outside": "스레드 폴더 밖 · 보기 전용",
   "files.binaryTitle": "바이너리 파일은 표시되지 않음",
   "files.binaryDetail": "바이너리 파일이거나 지원되지 않는 텍스트 인코딩을 사용하는 파일입니다. 크기: {size}.",
   "files.openAnyway": "그래도 열기",
@@ -1592,5 +1594,7 @@ export const ko: Record<MessageKey, string> = {
   "devicesSettings.agentAccessHelp": "스레드의 에이전트가 이 호스트의 시뮬레이터와 에뮬레이터를 나열하고, 열고, 스크린샷을 찍고, 조작할 수 있습니다.",
   "devicesSettings.sdk": "Android SDK 폴더",
   "devicesSettings.sdkHelp": "절대 경로입니다. 비워 두면 ANDROID_HOME이나 일반적인 위치에서 찾습니다. 기기 도구가 다음에 시작될 때 적용됩니다.",
+  "filesSettings.outside": "스레드 폴더 밖의 파일 보기 허용",
+  "filesSettings.outsideHelp": "스레드를 쓸 수 있는 사람은 누구나 이 호스트의 사용자가 읽을 수 있는 모든 파일을 전체 경로로 열어 볼 수 있습니다. 스레드 폴더 밖의 파일은 여기서 바뀌지 않습니다.",
   "keys.dockDevices": "기기 열기",
 };

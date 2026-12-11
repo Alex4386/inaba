@@ -85,6 +85,7 @@ import { loadDraft, saveDraft } from "@/lib/drafts";
 import { TerminalView } from "./Terminal";
 import { type ShareActions, ShareBanner } from "@/components/terminal-share";
 import { type BrowserState, BrowserStateSchema } from "@/gen/inaba/v1/browser_pb";
+import { type FindFileLinksResponse_Link, type FindFileLinksResponse_Text, FindFileLinksResponse_TextSchema } from "@/gen/inaba/v1/files_pb";
 import type { TerminalShare } from "@/gen/inaba/v1/host_pb";
 import { ChangesPanel, LineCounts, type TurnScope, useBranches } from "@/components/changes-panel";
 
@@ -206,6 +207,8 @@ export function ThreadView({
   // Brings a tool call of the conversation into view, as the chat sets it.
   const goTo = useRef<(callId: string, seq: bigint) => void>(undefined);
   const [diffScope, setDiffScope] = useState<string>();
+  // A file an answer's link asked a Files tab to show.
+  const [fileRequest, setFileRequest] = useState<{ tab: TabId; path: string; line?: number; folder?: boolean; outside?: boolean }>();
   // The dock around the conversation: dockview's groups of tabs, which the driver splits, drags between and pops
   // out into windows of their own, and everyone sees as the driver has it (lib/dock.ts).
   const dock = useRef<DockviewApi>(undefined);
@@ -626,6 +629,19 @@ export function ThreadView({
       ? link.threads.interrupt({ threadId, background: true })
       : link.threads.stopBackground({ threadId, toolCallId: b.toolCallId }).then(() => toast.success(t("bg.asked")))
     ).catch(showError);
+  // The files each answer names, as the host linked them, by thread and text; kept once found, so a text is asked once.
+  const found = useRef(new Map<string, FindFileLinksResponse_Text>());
+  const findLinks = async (id: string, markdown: string, signal: AbortSignal) => {
+    const key = `${id}\0${markdown}`;
+    const known = found.current.get(key);
+    if (known) return known;
+    const r = await link.files.findFileLinks({ threadId: id, texts: [markdown] }, { signal });
+    // A streaming answer leaves a text at each pause: past this many, they are let go, to be asked again if shown.
+    if (found.current.size >= 500) found.current.clear();
+    const text = r.texts[0] ?? create(FindFileLinksResponse_TextSchema);
+    found.current.set(key, text);
+    return text;
+  };
   if (!thread)
     return loadError ? (
       <div className="m-auto grid justify-items-center gap-2 p-4 text-center">
@@ -638,6 +654,12 @@ export function ThreadView({
       <Spinner className="text-muted-foreground m-auto" />
     );
   const terminal = thread.mode === ThreadMode.TERMINAL;
+  // A file an answer links to opens in the first Files tab, or a new one.
+  const openFile = ({ path, line, folder, outside }: FindFileLinksResponse_Link) => {
+    const tab = dockTabs().find((x) => surfaceOf(x) === "files") ?? newTabId("files", dockTabs());
+    setFileRequest({ tab, path, line: line || undefined, folder, outside });
+    if (!show(tab)) openSurface("right", "files");
+  };
   // What the agent's answers point at on the host: its pictures through the files module, its links in this
   // browser or, for the one driving, the thread's own on the host. Made each render: it is read on a click.
   // A side chat's files are read as its own thread's; what it opens on the host goes to this thread's browser, the one shown.
@@ -646,6 +668,9 @@ export function ThreadView({
     ...(modules.has("files") && {
       picture: (path) => rawUrl(link, id, path, true),
       file: (path) => (inFolder(path, thread.cwd) ? rawUrl(link, id, path) : undefined),
+      findLinks: (markdown, signal) => findLinks(id, markdown, signal),
+      // A watcher has the Files tab only where the driver has one open.
+      ...((driving || tabs.some((x) => surfaceOf(x) === "files")) && { openFile }),
     }),
     ...(modules.has("browser") && driving && { onHost: openOnHost }),
   });
@@ -668,7 +693,7 @@ export function ThreadView({
             running={thread.status !== ThreadStatus.IDLE}
           />;
       case "files":
-        return <FilesPanel link={link} threadId={threadId} root={fileRoot(thread, projectName)} cwd={thread.cwd} onClose={() => closeTab(tab)} onDirty={(d) => void (d ? unsaved.current.add(tab) : unsaved.current.delete(tab))} onActive={(path) => setFileOf((f) => (f[tab] === path ? f : { ...f, [tab]: path }))} readOnly={!driving} />;
+        return <FilesPanel link={link} threadId={threadId} root={fileRoot(thread, projectName)} cwd={thread.cwd} onClose={() => closeTab(tab)} onDirty={(d) => void (d ? unsaved.current.add(tab) : unsaved.current.delete(tab))} onActive={(path) => setFileOf((f) => (f[tab] === path ? f : { ...f, [tab]: path }))} readOnly={!driving} request={fileRequest?.tab === tab ? fileRequest : undefined} />;
       case "browser":
         return (
           <BrowserPanel

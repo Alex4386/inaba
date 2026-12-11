@@ -35,7 +35,7 @@ const loadCodeEditor = () => import("@/components/code-editor");
 const NARROW = 480;
 
 /** The files of a thread's folder: a tree beside them, and the files open in tabs, each kept as it was left. */
-export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyDirty, onActive, readOnly = false }: { link: HostLink; threadId: string; /** What the path's first step is called: the project, or the folder. */ root: string; /** The thread's folder on the host, for copying a full path. */ cwd: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean }) {
+export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyDirty, onActive, readOnly = false, request }: { link: HostLink; threadId: string; /** What the path's first step is called: the project, or the folder. */ root: string; /** The thread's folder on the host, for copying a full path. */ cwd: string; onClose: () => void; /** Says whether any open file has unsaved edits, so whoever closes or moves the panel can ask first. */ onDirty: (dirty: boolean) => void; /** Says which file is shown, if any. */ onActive?: (path?: string) => void; /** Watching a thread someone else drives: files are read, not changed. */ readOnly?: boolean; /** A file to show, at a line, from a link in an answer: a new one each time it is asked. */ request?: { path: string; line?: number; folder?: boolean; outside?: boolean } }) {
   const { t } = useI18n();
   // Each folder's entries once read, or why it could not be; "" is the root.
   const [folders, setFolders] = useState<Record<string, ListFolderResponse_Entry[] | string>>({});
@@ -123,17 +123,22 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
     setOverlay(false);
   };
   // A link from a preview opens its file, with its folders opened in the tree to show where it is.
-  const reveal = (path: string) => {
-    const steps = path.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"));
+  const reveal = (path: string, { folder = false, outside = false } = {}) => {
+    // A file outside the thread's folder, as the host says, is in no folder of the tree; a folder is opened itself.
+    const steps = outside ? [] : path.split("/").slice(0, folder ? undefined : -1).map((_, i, a) => a.slice(0, i + 1).join("/"));
     setExpanded((s) => new Set([...s, ...steps]));
     for (const f of steps) if (folders[f] === undefined) void loadFolder(f);
-    open(path);
+    if (!folder) open(path);
   };
-  const pick = (path: string, at?: Reveal) => {
+  const pick = (path: string, at?: Reveal, outside = false) => {
     if (at) setRevealOf((r) => ({ ...r, [path]: at }));
-    reveal(path);
+    reveal(path, { outside });
     if (narrow) setSearch(0);
   };
+  useEffect(() => {
+    if (request?.folder) reveal(request.path, { folder: true });
+    else if (request) pick(request.path, request.line ? { line: request.line, column: 1, length: 0 } : undefined, request.outside);
+  }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
   // Back into the panel, so ⌘⇧F still reaches it once the search is gone.
   const closeSearch = () => {
     setSearch(0);
@@ -431,7 +436,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
                     onAuxClick={(e) => e.button === 1 && (e.preventDefault(), close(p))}
                   >
                     <button type="button" aria-current={p === active || undefined} className="h-full max-w-48 truncate pr-1 pl-3" title={p} onClick={() => setActive(p)}>
-                      {p.split("/").at(-1)}
+                      {p.split(/[\\/]/).at(-1)}
                     </button>
                     <button type="button" className="hover:bg-muted mr-1 grid size-5 place-items-center rounded" aria-label={dirty[p] ? `${t("palette.close")} (${t("files.unsaved")})` : t("palette.close")} title={t("palette.close")} onClick={() => close(p)}>
                       {dirty[p] && <span className="size-2 rounded-full bg-current group-hover:hidden" />}
@@ -445,7 +450,7 @@ export function FilesPanel({ link, threadId, root, cwd, onClose, onDirty: onAnyD
               {/* Every open file stays mounted, hidden when not shown, so its edits, undo, view and scroll wait for it. */}
               {tabs.map((p) => (
                 <div key={p} className={cn("absolute inset-0 flex flex-col", p !== active && "invisible")}>
-                  <FileView link={link} threadId={threadId} path={p} size={listedSize(folders[parentOf(p)], p)} onDirty={onDirty} readOnly={readOnly} onOpen={reveal} at={revealOf[p]} active={p === active} />
+                  <FileView link={link} threadId={threadId} path={p} size={listedSize(folders[parentOf(p)], p)} onDirty={onDirty} readOnly={readOnly} onOpen={(path, outside) => reveal(path, { outside })} at={revealOf[p]} active={p === active} />
                 </div>
               ))}
               {tabs.length === 0 && (
@@ -563,9 +568,11 @@ function NameEntry({ inputRef, folder, name: was = "", label, style, onSubmit, o
 /** A file's content: text with line numbers, an image as itself, anything else described. */
 const CodeEditor = lazy(loadCodeEditor);
 
-function FileView({ link, threadId, path, size, onDirty, readOnly, onOpen, at, active }: { link: HostLink; threadId: string; path: string; /** The size the tree listed, for a picture shown before it is read. */ size?: bigint; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file of the folder, from a link in a preview. */ onOpen: (path: string) => void; /** A line to show, from a search result. */ at?: Reveal; /** Its tab is the one shown. */ active: boolean }) {
+function FileView({ link, threadId, path, size, onDirty, readOnly: watching, onOpen, at, active }: { link: HostLink; threadId: string; path: string; /** The size the tree listed, for a picture shown before it is read. */ size?: bigint; onDirty: (path: string, dirty: boolean) => void; readOnly: boolean; /** Opens another file, from a link in a preview of one outside the thread's folder or not. */ onOpen: (path: string, outside: boolean) => void; /** A line to show, from a search result. */ at?: Reveal; /** Its tab is the one shown. */ active: boolean }) {
   const { t } = useI18n();
   const [file, setFile] = useState<ReadFileResponse>();
+  // A file outside the thread's folder, as the host says, is only viewed.
+  const readOnly = watching || Boolean(file?.outside);
   const [error, setError] = useState("");
   // What the editor holds, and the version of the file it started from.
   const [draft, setDraft] = useState<string>();
@@ -655,6 +662,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly, onOpen, at, a
         }
       }}
     >
+      {file.outside && <p className="text-muted-foreground border-b px-3 py-1.5 text-xs">{t("files.outside")}</p>}
       {file.truncated && <p className="text-muted-foreground border-b px-3 py-1.5 text-xs">{t("files.truncated", { size: bytes(file.size) })}</p>}
       {stale && (
         <div className="bg-warning/10 flex items-center gap-2 border-b px-3 py-1.5 text-xs">
@@ -689,7 +697,7 @@ function FileView({ link, threadId, path, size, onDirty, readOnly, onOpen, at, a
         <ImageView src={image} alt={path} size={file.size} />
       ) : text !== undefined ? (
         <>
-          {previewing && <FilePreview kind={kind} text={draft ?? text} path={path} onOpen={onOpen} truncated={file.truncated ? file.size : undefined} />}
+          {previewing && <FilePreview kind={kind} text={draft ?? text} path={path} onOpen={(p) => onOpen(p, Boolean(file.outside))} truncated={file.truncated ? file.size : undefined} />}
           {editorShown && (
             <div className={previewing ? "hidden" : "min-h-0 flex-1"}>
               {/* The text is already here: show it plain while the editor's chunk downloads. */}

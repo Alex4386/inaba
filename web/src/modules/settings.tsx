@@ -3,6 +3,7 @@ import { AgentReachPanel } from "@/modules/agenttools/AgentReachPanel";
 import { BrowserSettingsPanel } from "@/modules/browser/BrowserSettingsPanel";
 import { DesktopSettingsPanel } from "@/modules/desktop/DesktopSettingsPanel";
 import { DevicesSettingsPanel } from "@/modules/devices/DevicesSettingsPanel";
+import { FilesSettingsPanel } from "@/modules/files/FilesSettingsPanel";
 import { InstructionsPanel } from "@/modules/instructions/InstructionsPanel";
 import { McpServersPanel } from "@/modules/mcp/McpServersPanel";
 
@@ -12,6 +13,7 @@ export const moduleSettings: Record<string, { component: (props: { hostId: strin
   browser: { component: BrowserSettingsPanel },
   desktop: { component: DesktopSettingsPanel },
   devices: { component: DevicesSettingsPanel },
+  files: { component: FilesSettingsPanel },
   instructions: { component: InstructionsPanel },
   mcp: { component: McpServersPanel },
 };

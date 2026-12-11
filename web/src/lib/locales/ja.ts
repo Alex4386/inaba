@@ -620,6 +620,7 @@ export const ja: Record<MessageKey, string> = {
   "chat.openHere": "このブラウザで開く",
   "chat.openOnHost": "スレッドのブラウザで開く",
   "chat.hostFile": "ホスト上のファイル",
+  "chat.openInFiles": "ファイルで開く",
   "markdown.showSource": "ソース",
   "markdown.showDiagram": "図",
   "markdown.drawing": "図を描画中…",
@@ -847,6 +848,7 @@ export const ja: Record<MessageKey, string> = {
   "files.keepEditing": "編集を続ける",
   "files.discardConfirm": "保存せずに閉じる",
   "files.truncated": "先頭のみ表示しています。ファイルは {size} で、最初の 1 MiB だけを読み込んだため、ここでは保存できません。",
+  "files.outside": "スレッドのフォルダの外 · 表示のみ",
   "files.binaryTitle": "バイナリファイルは表示されません",
   "files.binaryDetail": "このファイルはバイナリか、サポートされていないテキストエンコーディングを使用しています。サイズ：{size}。",
   "files.openAnyway": "このまま開く",
@@ -1577,5 +1579,7 @@ export const ja: Record<MessageKey, string> = {
   "devicesSettings.agentAccessHelp": "スレッドのエージェントが、このホストのシミュレータとエミュレータを一覧し、開き、スクリーンショットを撮り、操作できます。",
   "devicesSettings.sdk": "Android SDK フォルダ",
   "devicesSettings.sdkHelp": "絶対パスです。空にすると ANDROID_HOME やよくある場所から探します。デバイスツールの次回起動時に反映されます。",
+  "filesSettings.outside": "スレッドのフォルダの外のファイルの表示を許可",
+  "filesSettings.outsideHelp": "スレッドを使える人は誰でも、このホストのユーザーが読めるファイルをフルパスで開いて見られます。スレッドのフォルダの外のものはここからは変更されません。",
   "keys.dockDevices": "デバイスを開く",
 };

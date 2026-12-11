@@ -620,6 +620,7 @@ export const zhHant: Record<MessageKey, string> = {
   "chat.openHere": "在此瀏覽器中打開",
   "chat.openOnHost": "在對話的瀏覽器中打開",
   "chat.hostFile": "主機上的檔案",
+  "chat.openInFiles": "在檔案中開啟",
   "markdown.showSource": "原始碼",
   "markdown.showDiagram": "圖表",
   "markdown.drawing": "正在繪製圖表…",
@@ -847,6 +848,7 @@ export const zhHant: Record<MessageKey, string> = {
   "files.keepEditing": "繼續編輯",
   "files.discardConfirm": "不儲存並離開",
   "files.truncated": "只顯示開頭部分：檔案大小為 {size}，只讀取了前 1 MiB，因此無法在此儲存。",
+  "files.outside": "對話資料夾之外 · 僅檢視",
   "files.binaryTitle": "未顯示二進位檔案",
   "files.binaryDetail": "此檔案是二進位檔案，或使用了不支援的文字編碼。大小：{size}。",
   "files.openAnyway": "仍要打開",
@@ -1577,5 +1579,7 @@ export const zhHant: Record<MessageKey, string> = {
   "devicesSettings.agentAccessHelp": "對話的代理程式可以列出、開啟、截圖並操作此主機的模擬器。",
   "devicesSettings.sdk": "Android SDK 資料夾",
   "devicesSettings.sdkHelp": "絕對路徑。留空則從 ANDROID_HOME 或常見位置尋找。下次啟動裝置工具時生效。",
+  "filesSettings.outside": "允許檢視對話資料夾之外的檔案",
+  "filesSettings.outsideHelp": "任何能使用對話的人都可以依完整路徑開啟並檢視此主機使用者能讀取的任何檔案。對話資料夾之外的內容不會在此被變更。",
   "keys.dockDevices": "開啟裝置",
 };

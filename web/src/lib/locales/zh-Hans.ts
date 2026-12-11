@@ -620,6 +620,7 @@ export const zhHans: Record<MessageKey, string> = {
   "chat.openHere": "在此浏览器中打开",
   "chat.openOnHost": "在对话的浏览器中打开",
   "chat.hostFile": "主机上的文件",
+  "chat.openInFiles": "在文件中打开",
   "markdown.showSource": "源码",
   "markdown.showDiagram": "图示",
   "markdown.drawing": "正在绘制图示…",
@@ -847,6 +848,7 @@ export const zhHans: Record<MessageKey, string> = {
   "files.keepEditing": "继续编辑",
   "files.discardConfirm": "不保存并离开",
   "files.truncated": "仅显示开头：文件大小为 {size}，只读取了前 1 MiB，因此无法在此保存。",
+  "files.outside": "对话文件夹之外 · 仅查看",
   "files.binaryTitle": "未显示二进制文件",
   "files.binaryDetail": "此文件是二进制文件，或使用了不受支持的文本编码。大小：{size}。",
   "files.openAnyway": "仍要打开",
@@ -1577,5 +1579,7 @@ export const zhHans: Record<MessageKey, string> = {
   "devicesSettings.agentAccessHelp": "对话中的智能体可以列出、打开、截图并操作此主机的模拟器。",
   "devicesSettings.sdk": "Android SDK 文件夹",
   "devicesSettings.sdkHelp": "绝对路径。留空则从 ANDROID_HOME 或常见位置查找。下次启动设备工具时生效。",
+  "filesSettings.outside": "允许查看对话文件夹之外的文件",
+  "filesSettings.outsideHelp": "任何能使用对话的人都可以按完整路径打开并查看此主机用户能读取的任何文件。对话文件夹之外的内容不会在此被更改。",
   "keys.dockDevices": "打开设备",
 };
