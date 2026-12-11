@@ -254,37 +254,45 @@ func pointerAt(t *testing.T, d *wayland, id uint32, x, y float64) {
 		}
 		return f
 	}
-	a, b := moved(x, y), moved(x+300, y+300)
-	var n, sx, sy int
-	for py := range a.Height {
-		for px := range a.Width {
-			o := py*a.Stride + px*4
-			if px < int(x)+150 && py < int(y)+150 && string(a.Data[o:o+3]) != string(b.Data[o:o+3]) {
-				n, sx, sy = n+1, sx+px, sy+py
-			}
-		}
-	}
-	if n == 0 && slices.Equal(a.Data[:len(a.Data)-4], a.Data[4:]) {
-		// Not inaba's: Sway 1.9's pixman renderer draws nothing at all on a flipped output.
-		t.Skip("the compositor drew nothing on this output")
-	}
-	if n == 0 {
-		if dir := os.Getenv("INABA_TEST_SHOTS"); dir != "" {
-			for i, f := range []*Frame{a, b} {
-				img := &image.RGBA{Pix: append([]byte(nil), f.Data...), Stride: f.Stride, Rect: image.Rect(0, 0, f.Width, f.Height)}
-				for i := 0; i < len(img.Pix); i += 4 {
-					img.Pix[i], img.Pix[i+2], img.Pix[i+3] = img.Pix[i+2], img.Pix[i], 255
+	// Measured again when it is off: on CI's loaded runner a picture was once taken mid-draw. A pointer put in the wrong
+	// place is off every time.
+	for try := 1; ; try++ {
+		a, b := moved(x, y), moved(x+300, y+300)
+		var n, sx, sy int
+		for py := range a.Height {
+			for px := range a.Width {
+				o := py*a.Stride + px*4
+				if px < int(x)+150 && py < int(y)+150 && string(a.Data[o:o+3]) != string(b.Data[o:o+3]) {
+					n, sx, sy = n+1, sx+px, sy+py
 				}
-				out, _ := os.Create(filepath.Join(dir, fmt.Sprintf("shot%d.png", i)))
-				png.Encode(out, img)
-				out.Close()
 			}
 		}
-		t.Fatalf("no pointer near %v, %v of %dx%d", x, y, a.Width, a.Height)
-	}
-	// About where it was put: the pointer's picture, turned with the output, lies to one side or another of it.
-	if cx, cy := float64(sx/n), float64(sy/n); cx < x-40 || cy < y-40 || cx > x+40 || cy > y+40 {
-		t.Fatalf("the pointer put at %v, %v is drawn about %v, %v of %dx%d", x, y, cx, cy, a.Width, a.Height)
+		if n == 0 && slices.Equal(a.Data[:len(a.Data)-4], a.Data[4:]) {
+			// Not inaba's: Sway 1.9's pixman renderer draws nothing at all on a flipped output.
+			t.Skip("the compositor drew nothing on this output")
+		}
+		if n == 0 {
+			if dir := os.Getenv("INABA_TEST_SHOTS"); dir != "" {
+				for i, f := range []*Frame{a, b} {
+					img := &image.RGBA{Pix: append([]byte(nil), f.Data...), Stride: f.Stride, Rect: image.Rect(0, 0, f.Width, f.Height)}
+					for i := 0; i < len(img.Pix); i += 4 {
+						img.Pix[i], img.Pix[i+2], img.Pix[i+3] = img.Pix[i+2], img.Pix[i], 255
+					}
+					out, _ := os.Create(filepath.Join(dir, fmt.Sprintf("shot%d.png", i)))
+					png.Encode(out, img)
+					out.Close()
+				}
+			}
+			t.Fatalf("no pointer near %v, %v of %dx%d", x, y, a.Width, a.Height)
+		}
+		// About where it was put: the pointer's picture, turned with the output, lies to one side or another of it.
+		if cx, cy := float64(sx/n), float64(sy/n); cx < x-40 || cy < y-40 || cx > x+40 || cy > y+40 {
+			if try < 3 {
+				continue
+			}
+			t.Fatalf("the pointer put at %v, %v is drawn about %v, %v of %dx%d", x, y, cx, cy, a.Width, a.Height)
+		}
+		return
 	}
 }
 
