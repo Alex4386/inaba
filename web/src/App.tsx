@@ -3,6 +3,7 @@ import { Head, pageTitle } from "@/lib/head";
 import { KeyRoundIcon, LanguagesIcon, SearchIcon, ServerOffIcon, SunMoonIcon } from "lucide-react";
 import { signInWithPasskey } from "@/components/profile-panel";
 import { APP_CHALLENGE_KEY, AppSignIn } from "@/components/app-sign-in";
+import { OAuthConsent } from "@/components/oauth-consent";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { HostLink, auth, hosts as hostsApi } from "./api";
@@ -77,6 +78,12 @@ export function App() {
 
   if (bootError) return <BootError error={bootError} onRetry={boot} />;
   if (!config || user === undefined) return null;
+  // An MCP client's OAuth sign-in. Its query stays in the address through signing in, single sign-on's
+  // included, and the page keeps the address the server always serves with frame-ancestors 'none'.
+  // First, so a Yoke challenge left in this tab does not take its place.
+  if (user && location.pathname === `${import.meta.env.BASE_URL}oauth/authorize`) {
+    return <OAuthConsent query={location.search} user={user} onSwitch={() => void signOutHere().then(() => setUser(null), () => setUser(null))} />;
+  }
   // An app's sign-in page (yoke's): the challenge waits through signing in, which may leave the page.
   const appParam = new URLSearchParams(location.search).get("app");
   if (appParam !== null) {
@@ -119,6 +126,14 @@ export function App() {
   if (user === null) return <SignIn config={config} ended={ended} onSignedIn={setUser} />;
   return <Workspace config={config} user={user} onUser={setUser} onSignedOut={() => setUser(null)} />;
 }
+
+/** Signs this browser out. Whoever signs in next here must not get this account's notifications, nor land on its thread or host. */
+const signOutHere = () =>
+  disablePush()
+    .catch(() => {})
+    .then(() => auth.logout({}))
+    .then(clearCache, clearCache)
+    .then(() => localStorage.removeItem(HOST_KEY));
 
 /** The server could not be reached on load: say so, with a way to try again, not a blank page. */
 function BootError({ error, onRetry }: { error: string; onRetry: () => void }) {
@@ -595,16 +610,8 @@ function Workspace({ config, user, onUser, onSignedOut }: { config: GetConfigRes
               // Calls refused once the session is gone are this sign-out's own doing, not news to show.
               setOnSessionEnded(undefined);
               const pending = toast.loading(t("user.signOut"));
-              // Whoever signs in next on this browser must not get this account's notifications.
-              disablePush()
-                .catch(() => {})
-                .then(() => auth.logout({}))
-                .then(clearCache, clearCache)
-                .then(() => {
-                  // Nor land on this account's thread or host.
-                  localStorage.removeItem(HOST_KEY);
-                  navigate("/", { replace: true });
-                })
+              signOutHere()
+                .then(() => navigate("/", { replace: true }))
                 .then(onSignedOut, onSignedOut)
                 .finally(() => toast.dismiss(pending));
             }} />

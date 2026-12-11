@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ImageIcon, KeyRoundIcon, LaptopIcon, type LucideIcon, MonitorIcon, SmartphoneIcon, TabletIcon, Trash2Icon, WatchIcon } from "lucide-react";
+import { BotIcon, ImageIcon, KeyRoundIcon, LaptopIcon, type LucideIcon, MonitorIcon, SmartphoneIcon, TabletIcon, Trash2Icon, WatchIcon } from "lucide-react";
 import { type ChangeEvent, type FormEvent, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { auth } from "@/api";
@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import type { BeginTotpResponse, ListAppsResponse, ListSessionsResponse, ListSignInAddressesResponse, LocationCredit, LoginSession, Passkey, SignedInApp, User } from "@/gen/inaba/v1/server_pb";
 import { errorText, showError } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
+import { scopeLabels } from "@/lib/mcp-access";
 import { maxName, minPassword } from "@/lib/utils";
 
 /** Asks the browser for a new passkey and registers it, the WebAuthn way, through JSON both sides read. */
@@ -137,7 +138,7 @@ function SignInDetail({ s, name, onClose }: { s?: LoginSession | SignedInApp; na
 }
 
 /** A browser's or an app's sign-in: what it is, when and where it was used, and signing it out; opened, its detail. */
-function SignInRow({ icon: Icon, name, here, s, busy, onSignOut, onOpen }: { icon: LucideIcon; name: string; here: string; s: LoginSession | SignedInApp; busy: boolean; onSignOut: () => void; onOpen: () => void }) {
+function SignInRow({ icon: Icon, name, sub, here, s, busy, onSignOut, onOpen }: { icon: LucideIcon; name: string; /** In place of the device line. */ sub?: string; here: string; s: LoginSession | SignedInApp; busy: boolean; onSignOut: () => void; onOpen: () => void }) {
   const { t, locale } = useI18n();
   const details = [
     t("profile.signedInAt", { when: when(s.createdAt) }),
@@ -157,7 +158,8 @@ function SignInRow({ icon: Icon, name, here, s, busy, onSignOut, onOpen }: { ico
             </Badge>
           )}
         </span>
-        {"name" in s && s.device && <span className="text-muted-foreground truncate text-xs">{[s.device, s.os].filter(Boolean).join(" · ")}</span>}
+        {sub && <span className="text-muted-foreground truncate text-xs">{sub}</span>}
+        {!sub && "name" in s && s.device && <span className="text-muted-foreground truncate text-xs">{[s.device, s.os].filter(Boolean).join(" · ")}</span>}
         <span className="text-muted-foreground text-xs">{details.join(" · ")}</span>
       </button>
       {!s.current && (
@@ -300,7 +302,7 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
   // undefined from a server too old to list apps apart, whose apps are still among the API tokens.
   const [apps, setApps] = useState<ListAppsResponse>();
   const [opened, setOpened] = useState<{ s: LoginSession | SignedInApp; name: string }>();
-  const [signingOut, setSigningOut] = useState<SignedInApp>();
+  const [signingOut, setSigningOut] = useState<{ id: string; name: string }>();
   const [removing, setRemoving] = useState<Passkey>();
   const [revoking, setRevoking] = useState("");
   const passkeysSupported = typeof PublicKeyCredential !== "undefined" && "parseCreationOptionsFromJSON" in PublicKeyCredential;
@@ -474,18 +476,26 @@ export function ProfilePanel({ user, onUser }: { user: User; onUser: (user: User
           <h3 className="px-1 text-sm font-semibold">{t("profile.apps")}</h3>
           <Card>
             {apps.apps.length === 0 && <p className="text-muted-foreground px-4 py-3 text-sm">{t("profile.appsNone")}</p>}
-            {apps.apps.map((a) => (
-              <SignInRow
-                key={a.id}
-                icon={appIcon(a)}
-                name={a.name}
-                here={t("profile.thisDevice")}
-                s={a}
-                busy={false}
-                onSignOut={() => setSigningOut(a)}
-                onOpen={() => setOpened({ s: a, name: a.name })}
-              />
-            ))}
+            {apps.apps.map((a) => {
+              // An MCP client's OAuth grant: its name is its own claim, so it is shown as one, with where it returns and what it may do.
+              const name = a.clientName ? t("oauth.selfNamed", { name: a.clientName }) : a.name;
+              const sub = a.clientName
+                ? [a.redirectHost ? t("oauth.returnsTo", { host: a.redirectHost }) : t("oauth.returnsToDevice"), ...scopeLabels(a.scopes, t)].join(" · ")
+                : undefined;
+              return (
+                <SignInRow
+                  key={a.id}
+                  icon={a.clientName ? BotIcon : appIcon(a)}
+                  name={name}
+                  sub={sub}
+                  here={t("profile.thisDevice")}
+                  s={a}
+                  busy={false}
+                  onSignOut={() => setSigningOut({ id: a.id, name })}
+                  onOpen={() => setOpened({ s: a, name })}
+                />
+              );
+            })}
           </Card>
         </>
       )}

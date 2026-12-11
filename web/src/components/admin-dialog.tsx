@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, BrushCleaningIcon, LayoutDashboardIcon, MapPinIcon, ServerIcon, UsersIcon } from "lucide-react";
+import { ArrowLeftIcon, BotIcon, BrushCleaningIcon, LayoutDashboardIcon, MapPinIcon, ServerIcon, UsersIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import { AccountsPanel } from "@/components/accounts-panel";
 import { AccountDetail } from "@/components/account-detail";
@@ -7,13 +7,14 @@ import { AdminHostsPanel } from "@/components/admin-hosts-panel";
 import { AdminOverview } from "@/components/admin-overview";
 import { GeoIpPanel } from "@/components/geoip-panel";
 import { HousekeepingPanel } from "@/components/housekeeping-panel";
+import { McpEndpointPanel } from "@/components/mcp-endpoint-panel";
 import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import type { Host } from "@/gen/inaba/v1/server_pb";
 import { type MessageKey, useI18n } from "@/lib/i18n";
 import { PageHeader } from "@/components/page-header";
 
 // A host's modules are in that host's own settings.
-export type AdminSection = "overview" | "accounts" | "hosts" | "housekeeping" | "geoip";
+export type AdminSection = "overview" | "accounts" | "hosts" | "housekeeping" | "geoip" | "mcp";
 
 const sections: [AdminSection, MessageKey, ReactNode][] = [
   ["overview", "overview.title", <LayoutDashboardIcon />],
@@ -21,6 +22,7 @@ const sections: [AdminSection, MessageKey, ReactNode][] = [
   ["hosts", "adminHosts.title", <ServerIcon />],
   ["housekeeping", "housekeeping.title", <BrushCleaningIcon />],
   ["geoip", "geoip.title", <MapPinIcon />],
+  ["mcp", "mcpEndpoint.title", <BotIcon />],
 ];
 
 /**
@@ -124,6 +126,8 @@ export function AdminPage({
             )
           ) : section === "geoip" ? (
             <GeoIpPanel />
+          ) : section === "mcp" ? (
+            <McpEndpointPanel />
           ) : (
             <HousekeepingPanel hosts={hosts} />
           )}</div>
