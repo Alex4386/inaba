@@ -305,6 +305,18 @@
     <string name="bg_kind_command">バックグラウンドコマンド</string>
     <string name="bg_kind_subagent">サブエージェント</string>
     <string name="bg_kind_workflow_agent">ワークフローエージェント</string>
+    <plurals name="bg_running_commands">
+        <item quantity="other">バックグラウンドコマンド%d件を実行中</item>
+    </plurals>
+    <plurals name="bg_running_subagents">
+        <item quantity="other">サブエージェント%d件を実行中</item>
+    </plurals>
+    <plurals name="bg_running_workflow_agents">
+        <item quantity="other">ワークフローエージェント%d件を実行中</item>
+    </plurals>
+    <plurals name="bg_running_tasks">
+        <item quantity="other">バックグラウンドタスク%d件を実行中</item>
+    </plurals>
     <plurals name="stop_keeps_running">
         <item quantity="other">バックグラウンドタスク%d件は実行を続けます</item>
     </plurals>

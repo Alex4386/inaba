@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, test, vi } from "vitest";
 import { BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
-import { backgroundTasks, revealCall, stopChoice, stopTurnHelp } from "./background";
+import { backgroundTasks, revealCall, runningSummary, stopChoice, stopTurnHelp } from "./background";
 
 const task = (toolCallId: string, stop: BackgroundTask_Stop, endsWithTurn = false) => create(BackgroundTaskSchema, { toolCallId, stop, endsWithTurn });
 const t = (key: string, values?: Record<string, string>) => (values ? `${key}(${values.count})` : key);
@@ -26,6 +26,16 @@ test("a host that lists no tasks but counts workflow agents has its running agen
   expect(backgroundTasks({ backgroundTasks: [], backgroundAgents: 0 }, workflows)).toEqual([]);
   const own = [task("cmd", BackgroundTask_Stop.ALONE)];
   expect(backgroundTasks({ backgroundTasks: own, backgroundAgents: 1 }, workflows)).toBe(own);
+});
+
+test("what runs in the background is said by its kind, or as tasks when kinds are mixed", () => {
+  const of = (...kinds: BackgroundTask_Kind[]) => kinds.map((kind) => create(BackgroundTaskSchema, { kind }));
+  expect(runningSummary(of(BackgroundTask_Kind.COMMAND), t)).toBe("bg.runningCommands(1)");
+  expect(runningSummary(of(BackgroundTask_Kind.SUBAGENT, BackgroundTask_Kind.SUBAGENT), t)).toBe("bg.runningSubagents(2)");
+  expect(runningSummary(of(BackgroundTask_Kind.WORKFLOW_AGENT), t)).toBe("bg.runningWorkflowAgents(1)");
+  // No kind said is a command, as the panel shows it.
+  expect(runningSummary(of(BackgroundTask_Kind.UNSPECIFIED, BackgroundTask_Kind.COMMAND), t)).toBe("bg.runningCommands(2)");
+  expect(runningSummary(of(BackgroundTask_Kind.COMMAND, BackgroundTask_Kind.SUBAGENT, BackgroundTask_Kind.WORKFLOW_AGENT), t)).toBe("bg.runningTasks(3)");
 });
 
 afterEach(() => vi.unstubAllGlobals());

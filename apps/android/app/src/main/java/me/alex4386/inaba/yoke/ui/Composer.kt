@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -139,6 +140,7 @@ import me.alex4386.inaba.yoke.thread.fullest
 import me.alex4386.inaba.yoke.thread.offered
 import me.alex4386.inaba.yoke.thread.percent
 import me.alex4386.inaba.yoke.thread.share
+import me.alex4386.inaba.yoke.thread.backgroundTasks
 import me.alex4386.inaba.yoke.thread.shownName
 
 // The message box of an open thread: Inaba Yoke's Threads/Conversation/Composer.swift (Composer, UsageMeter),
@@ -150,7 +152,7 @@ import me.alex4386.inaba.yoke.thread.shownName
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpen: (String) -> Unit) {
+internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpen: (String) -> Unit, onRunning: (() -> Unit)?) {
     // Files left out of the last ones added, and why: said by the attachments, not in a dialog.
     val refused = vm.refused
     val attach = rememberAttach(vm.reading, held = { vm.attachments }, add = { vm.attachments += it }, refused = { vm.refused += it }, started = { vm.refused = emptyList() })
@@ -167,6 +169,9 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (steady.queueCount > 0) Queue(vm, steady)
+        // None in a side chat, whose panels open the parent thread's, which lists the parent's tasks.
+        val running = backgroundTasks(steady, vm.log)
+        if (running.isNotEmpty() && onRunning != null) RunningChip(running, onRunning)
         val busy = vm.busy
         // Ctrl-. pressed in the box, for Stop to act on, as the iPhone's Command-. (YokeCommands' Stop).
         var stops by remember { mutableIntStateOf(0) }
@@ -381,6 +386,20 @@ internal fun Composer(vm: Conversation, steady: Host.Thread, store: Store, onOpe
             )
         }
     }
+}
+
+/** What runs in the background, counted by kind as the host lists it, opening the running agents in the thread's info. */
+@Composable
+private fun RunningChip(tasks: List<Host.BackgroundTask>, onClick: () -> Unit) {
+    // A host that says no kind lists commands (the panel shows them so too).
+    val kinds = tasks.map { if (it.kind == Host.BackgroundTask.Kind.KIND_UNSPECIFIED) Host.BackgroundTask.Kind.KIND_COMMAND else it.kind }.distinct()
+    val label = when (kinds.singleOrNull()) {
+        Host.BackgroundTask.Kind.KIND_COMMAND -> R.plurals.bg_running_commands
+        Host.BackgroundTask.Kind.KIND_SUBAGENT -> R.plurals.bg_running_subagents
+        Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT -> R.plurals.bg_running_workflow_agents
+        else -> R.plurals.bg_running_tasks
+    }
+    AssistChip(onClick = onClick, label = { Text(pluralStringResource(label, tasks.size, tasks.size)) })
 }
 
 /** A command or a file the list under way offers: what it shows, and what picking it writes. */

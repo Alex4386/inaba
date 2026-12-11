@@ -382,7 +382,7 @@ private fun ThreadScreen(app: YokeApp, workspace: HostWorkspace, to: HostRoutes,
         },
         // Not while finding: the keyboard is the search field's, and the matches want the room.
         // Nor in a terminal, which takes the keys itself.
-        bottomBar = { if (steady != null && !finding && !inTerminal) Composer(vm, steady, app.store, open) },
+        bottomBar = { if (steady != null && !finding && !inTerminal) Composer(vm, steady, app.store, open, onRunning = if (parent == null) ({ show(Panel.Info) }) else null) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             vm.seat?.takeIf { !it.mine }?.let { WatchingBanner(vm, it) }

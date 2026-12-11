@@ -25,6 +25,16 @@ export function backgroundTasks(thread: { backgroundTasks: BackgroundTask[]; bac
   );
 }
 
+/** What runs in the background, said in one line by kind: "2 subagents running", or with kinds mixed, "3 background tasks running". */
+export function runningSummary(tasks: BackgroundTask[], t: Translate) {
+  // A host that says no kind lists commands (the panel shows them so too).
+  const kinds = new Set(tasks.map((b) => b.kind || BackgroundTask_Kind.COMMAND));
+  const [only] = kinds;
+  const key: MessageKey =
+    kinds.size > 1 ? "bg.runningTasks" : only === BackgroundTask_Kind.SUBAGENT ? "bg.runningSubagents" : only === BackgroundTask_Kind.WORKFLOW_AGENT ? "bg.runningWorkflowAgents" : "bg.runningCommands";
+  return t(key, { count: String(tasks.length) });
+}
+
 /** How a task's Stop reads, as the host says it stops: alone, its whole workflow (all of its agents running), or only with all the rest. */
 export function stopChoice(task: BackgroundTask, tasks: BackgroundTask[]): { key: MessageKey; values?: Record<string, string>; all: boolean } {
   switch (task.stop) {

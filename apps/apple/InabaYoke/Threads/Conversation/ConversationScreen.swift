@@ -229,7 +229,16 @@ struct ConversationScreen: View {
         } else {
             Transcript()
                 // Not while finding: the search field takes the bottom, and the composer would sit over it.
-                .bottomBar { if !finding { Composer().disabled(watching) } }
+                .bottomBar {
+                    if !finding {
+                        VStack(spacing: 0) {
+                            // Not disabled for a watcher, who sees the running agents panel too. None in a side chat,
+                            // whose panels open the parent thread's, which lists the parent's tasks.
+                            if parent == nil { BackgroundTasksChip() }
+                            Composer().disabled(watching)
+                        }
+                    }
+                }
         }
     }
 

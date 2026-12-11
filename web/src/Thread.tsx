@@ -123,7 +123,7 @@ import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-se
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
 import { type AgentFrom, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, type PermissionRequest_Option, type ReachAsk, type SentTo, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
-import { backgroundTasks, revealCall, stopChoice } from "@/lib/background";
+import { backgroundTasks, revealCall, runningSummary, stopChoice } from "@/lib/background";
 import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
@@ -200,6 +200,8 @@ export function ThreadView({
   const [git, setGit] = useState<GitStatus>();
   // The card saying where the thread runs, shown over the conversation's corner.
   const [info, setInfo] = useState(false);
+  // Whether the card's list of what runs in the background is unfolded, as the chip over the composer opens it.
+  const [agentsOpen, setAgentsOpen] = useState(false);
   // The turns that changed files, and the one the changes panel shows; none shows what is not committed.
   const [turns, setTurns] = useState<TurnScope[]>([]);
   // The background workflows the conversation shows, with their agents, for the card saying where the thread runs.
@@ -623,6 +625,7 @@ export function ThreadView({
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
     [link, threadId],
   );
+  const running = thread ? backgroundTasks(thread, workflows) : [];
   // One task stops alone, through the agent, or, where nothing stops it alone, with all the background work.
   const stopTask = (b: BackgroundTask) =>
     void (b.stop === BackgroundTask_Stop.ALL_ONLY
@@ -830,7 +833,7 @@ export function ThreadView({
             className="absolute top-14 right-3 z-10"
           >
             <WorkflowReader value={readWorkflowAgent}>
-              <RunningAgents tasks={backgroundTasks(thread, workflows)} workflows={workflows} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
+              <RunningAgents tasks={running} open={agentsOpen} onOpenChange={setAgentsOpen} workflows={workflows} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
             </WorkflowReader>
           </WhereCard>
         )}
@@ -1022,7 +1025,7 @@ export function ThreadView({
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
               <AnswerLinksContext value={answerLinks}>
-                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} goTo={goTo} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} background={running} onBackground={() => (setInfo(true), setAgentsOpen(true))} goTo={goTo} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
               </AnswerLinksContext>
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
@@ -1632,6 +1635,8 @@ function Chat({
   onTools,
   onTurns,
   onWorkflows,
+  background = [],
+  onBackground,
   goTo,
   onTurnChanges,
   onSide,
@@ -1649,6 +1654,9 @@ function Chat({
   onTurns?: (turns: TurnScope[]) => void;
   /** The background workflows in the conversation, with their agents as they stand. */
   onWorkflows?: (workflows: Workflow[]) => void;
+  /** What runs in the background, said over the composer while any does, and what tapping that opens. */
+  background?: BackgroundTask[];
+  onBackground?: () => void;
   /** Set to what brings a tool call into view, by its id and the event that first carried it. */
   goTo?: RefObject<((callId: string, seq: bigint) => void) | undefined>;
   /** Shows one turn's changes beside the conversation. */
@@ -2283,6 +2291,12 @@ function Chat({
           onResume={() => run(link.threads.resumeQueue({ threadId }))}
         />
         </fieldset>
+        {background.length > 0 && onBackground && (
+          <Button type="button" variant="ghost" size="xs" className="text-muted-foreground justify-self-start" onClick={onBackground}>
+            <Spinner aria-hidden />
+            {runningSummary(background, t)}
+          </Button>
+        )}
         <fieldset ref={composer} disabled={locked && !pending} className="contents">
         <Composer
           link={link}
@@ -2483,9 +2497,22 @@ const taskKinds: Record<BackgroundTask_Kind, MessageKey> = {
  * The background work running now, as the host lists it, folded under how many: a row each, whose menu stops it
  * or finds it in the conversation; a workflow agent opens on its own conversation too. None, nothing.
  */
-function RunningAgents({ tasks, workflows, onStop, onGoTo }: { tasks: BackgroundTask[]; workflows: Workflow[]; onStop?: (task: BackgroundTask) => void; onGoTo: (task: BackgroundTask) => void }) {
+function RunningAgents({
+  tasks,
+  open,
+  onOpenChange: setOpen,
+  workflows,
+  onStop,
+  onGoTo,
+}: {
+  tasks: BackgroundTask[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  workflows: Workflow[];
+  onStop?: (task: BackgroundTask) => void;
+  onGoTo: (task: BackgroundTask) => void;
+}) {
   const { t, locale } = useI18n();
-  const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ toolCallId: string; id: string; as: WorkflowAgentItem }>();
   // A task nothing stops alone, waiting on the person's word to restart the agent for it.
   const [confirming, setConfirming] = useState<BackgroundTask>();

@@ -306,6 +306,22 @@
     <string name="bg_kind_command">Background command</string>
     <string name="bg_kind_subagent">Subagent</string>
     <string name="bg_kind_workflow_agent">Workflow agent</string>
+    <plurals name="bg_running_commands">
+        <item quantity="one">%d background command running</item>
+        <item quantity="other">%d background commands running</item>
+    </plurals>
+    <plurals name="bg_running_subagents">
+        <item quantity="one">%d subagent running</item>
+        <item quantity="other">%d subagents running</item>
+    </plurals>
+    <plurals name="bg_running_workflow_agents">
+        <item quantity="one">%d workflow agent running</item>
+        <item quantity="other">%d workflow agents running</item>
+    </plurals>
+    <plurals name="bg_running_tasks">
+        <item quantity="one">%d background task running</item>
+        <item quantity="other">%d background tasks running</item>
+    </plurals>
     <plurals name="stop_keeps_running">
         <item quantity="one">%d background task keeps running</item>
         <item quantity="other">%d background tasks keep running</item>

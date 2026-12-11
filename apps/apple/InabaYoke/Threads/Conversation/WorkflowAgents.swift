@@ -278,6 +278,37 @@ struct RunningAgentsSection: View {
     }
 }
 
+/// What runs in the background now, counted by kind from what the host lists, above the composer: it opens the
+/// thread's info, where the running agents panel lists them; gone once nothing runs.
+struct BackgroundTasksChip: View {
+    @Environment(Conversation.self) private var conversation
+    @Environment(\.openPanel) private var openPanel
+
+    var body: some View {
+        let tasks = conversation.backgroundTasks
+        // A host that says no kind lists commands (the panel shows them so too).
+        let kinds = tasks.map { $0.kind == .unspecified ? .command : $0.kind }
+        if let kind = kinds.first {
+            let n = tasks.count
+            let same = kinds.allSatisfy { $0 == kind }
+            Button { openPanel(.info) } label: {
+                switch same ? kind : .unspecified {
+                case .command: Label("\(n) background commands running", systemImage: "terminal")
+                case .subagent: Label("\(n) subagents running", systemImage: "person.crop.circle.badge.clock")
+                case .workflowAgent: Label("\(n) workflow agents running", systemImage: "point.3.connected.trianglepath.dotted")
+                default: Label("\(n) background tasks running", systemImage: "gearshape.2")
+                }
+            }
+            .glassButton()
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.top, 8)
+        }
+    }
+}
+
 extension Inaba_V1_BackgroundTask {
     var rowID: String { toolCallID + "/" + agentID }
 }
