@@ -18,10 +18,16 @@ func IsWork(it *inabav1.ThreadLogItem) bool {
 	return false
 }
 
+// answeredAsk is a question to the person, a form or a permission, that was answered: it is one of the turn's
+// steps, in its place among them. Left in view, it was drawn under all of them, below the work it came before.
+func answeredAsk(it *inabav1.ThreadLogItem) bool {
+	return it.GetForm().GetAnswer() != "" || it.GetPermission().GetAnswer() != ""
+}
+
 // Blocks lays a log out for reading, keyed. Within each turn, the steps the agent took (thinking,
-// tool calls, and what it said along the way) become one foldable block, and the turn's last
-// message stands on its own as the answer. Questions to the user, errors and notes always stay in
-// view.
+// tool calls, questions it asked that were answered, and what it said along the way) become one foldable
+// block, and the turn's last message stands on its own as the answer. A question still waiting, errors
+// and notes always stay in view.
 func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 	var out []*inabav1.ThreadLogBlock
 	single := func(i int) {
@@ -50,9 +56,9 @@ func Blocks(items []*inabav1.ThreadLogItem) []*inabav1.ThreadLogBlock {
 		var folded []uint32
 		hasWork := false
 		for j := i + 1; j < end; j++ {
-			if j != answer && (IsWork(items[j]) || items[j].GetAssistant() != nil) {
+			if j != answer && (IsWork(items[j]) || answeredAsk(items[j]) || items[j].GetAssistant() != nil) {
 				folded = append(folded, uint32(j))
-				hasWork = hasWork || IsWork(items[j])
+				hasWork = hasWork || IsWork(items[j]) || answeredAsk(items[j])
 			}
 		}
 		if hasWork || turn.EndedAt == nil {

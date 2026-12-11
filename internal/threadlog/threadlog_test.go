@@ -364,6 +364,27 @@ func TestARunningTurnFoldsEvenItsTextAndAnAnswerAloneIsNotFolded(t *testing.T) {
 	eq(t, len(plain), 2)
 }
 
+// A question answered is one of the steps, in its place among them: the work after it comes after it. One still
+// waiting stays in view, under the steps.
+func TestAnAnsweredQuestionStaysWhereItWasAsked(t *testing.T) {
+	asked := []*inabav1.Event{ev(1, user("hi")), ev(2, started), ev(3, &inabav1.ToolCall{Id: "a", Title: "one"}),
+		ev(4, &inabav1.FormRequest{RequestId: "q", Message: "Pick?"})}
+	items := fold(asked).Items()
+	blocks := Blocks(items)
+	eq(t, len(blocks), 3)
+	eq(t, items[blocks[2].GetItem()].GetForm().RequestId, "q")
+	items = fold(cat(asked, ev(5, &inabav1.PermissionResolved{RequestId: "q", OptionId: "accept"}),
+		ev(6, &inabav1.ToolCall{Id: "b", Title: "two"}), ev(7, delta("done")), ev(8, ended("", "")))).Items()
+	blocks = Blocks(items)
+	// user, the work (one, the question, two), the answer.
+	eq(t, len(blocks), 3)
+	var work []string
+	for _, i := range blocks[1].GetWork().Items {
+		work = append(work, kinds(items[i:i+1])...)
+	}
+	eq(t, strings.Join(work, ","), "tool,form,tool")
+}
+
 func TestAWorkflowsAgentsStayInView(t *testing.T) {
 	items := fold([]*inabav1.Event{ev(1, user("hi")), ev(2, started), ev(3, thought("x")),
 		ev(4, &inabav1.ToolCall{Id: "w", Title: "workflow", Agents: []*inabav1.WorkflowAgent{{Id: "a"}}}), ev(5, delta("done")), ev(6, ended("", ""))}).Items()
