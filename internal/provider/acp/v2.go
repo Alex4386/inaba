@@ -435,12 +435,17 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 		// Whole messages clear what a replay sends again, or echo the person's; the parts come as chunks.
 		// shortcut: an agent that sends its answers whole rather than in chunks shows none; read them if one does.
 		return
-	case "cursor_update", "tool_call_content_chunk":
+	case "cursor_update":
+		// Where a fork may start from; inaba forks its own way, and it is nothing to show.
+		return
+	case "tool_call_content_chunk":
 		// shortcut: a tool call's content in pieces is not folded into its output; do so if an agent sends it so.
 		if !importing {
 			s.emitRaw(sid, raw)
 		}
 		return
+	case "tool_call_update":
+		raw = s.quietWorkflow(raw)
 	}
 	// What follows is news of the moment, not the conversation a replay brings in.
 	if importing && (k.Kind == "subagent_update" || k.Kind == "session_message" || k.Kind == "terminal_update" || k.Kind == "terminal_output_chunk") {
@@ -917,4 +922,31 @@ func (s *session2) Raw(ctx context.Context, method string, params json.RawMessag
 		params = json.RawMessage("{}")
 	}
 	return sdk.SendRequest[json.RawMessage](s.v2.conn, ctx, method, params)
+}
+
+// quietWorkflow drops what v2's adapter writes of a watched workflow's progress into its call, a title and a
+// card that change at each step: its agents show that already (watchWorkflow). Its end, with what it returned,
+// still comes through.
+func (s *session) quietWorkflow(raw json.RawMessage) json.RawMessage {
+	var u map[string]json.RawMessage
+	if json.Unmarshal(raw, &u) != nil {
+		return raw
+	}
+	var id, status string
+	_ = json.Unmarshal(u["toolCallId"], &id)
+	_ = json.Unmarshal(u["status"], &status)
+	s.mu.Lock()
+	watched := s.watching[id]
+	s.mu.Unlock()
+	if !watched || status == "completed" || status == "failed" {
+		return raw
+	}
+	delete(u, "title")
+	delete(u, "content")
+	delete(u, "rawOutput")
+	out, err := json.Marshal(u)
+	if err != nil {
+		return raw
+	}
+	return out
 }

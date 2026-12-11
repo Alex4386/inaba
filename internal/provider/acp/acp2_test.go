@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -468,9 +469,24 @@ func TestV2AdapterShapes(t *testing.T) {
 		"thread_title",
 		"notice",
 		"raw",
-		"raw",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestV2WorkflowProgressStaysInItsAgents(t *testing.T) {
+	s := &session{watching: map[string]bool{"w": true}}
+	got := string(s.quietWorkflow(json.RawMessage(`{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"in_progress","title":"Workflow: Implement: impl:2","content":[{"type":"text"}]}`)))
+	if strings.Contains(got, "title") || strings.Contains(got, "content") || !strings.Contains(got, "in_progress") {
+		t.Errorf("progress kept: %s", got)
+	}
+	done := `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"completed","rawOutput":"result"}`
+	if got := string(s.quietWorkflow(json.RawMessage(done))); got != done {
+		t.Errorf("the end lost: %s", got)
+	}
+	other := `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Bash"}`
+	if got := string(s.quietWorkflow(json.RawMessage(other))); got != other {
+		t.Errorf("another call changed: %s", got)
 	}
 }
