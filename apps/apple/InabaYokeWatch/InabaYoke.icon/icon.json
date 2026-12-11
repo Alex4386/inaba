@@ -10,6 +10,49 @@
       "layers" : [
         {
           "fill" : {
+            "solid" : "display-p3:0.61000,0.49000,0.80000,1.00000"
+          },
+          "image-name" : "toes.svg",
+          "name" : "toes"
+        },
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:1.00000,0.93000,0.97000,1.00000",
+              "display-p3:0.90000,0.84000,1.00000,1.00000"
+            ]
+          },
+          "image-name" : "paws.svg",
+          "name" : "paws"
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.4
+      }
+    },
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "solid" : "display-p3:0.23000,0.16000,0.29000,1.00000"
+          },
+          "image-name" : "face.svg",
+          "name" : "face",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              -170
+            ]
+          }
+        },
+        {
+          "fill" : {
             "linear-gradient" : [
               "display-p3:1.00000,0.93000,0.97000,1.00000",
               "display-p3:0.90000,0.84000,1.00000,1.00000"
@@ -21,7 +64,7 @@
             "scale" : 1,
             "translation-in-points" : [
               0,
-              -112.7421875
+              -170
             ]
           }
         }
@@ -50,7 +93,7 @@
             "scale" : 1,
             "translation-in-points" : [
               0,
-              -112.7421875
+              -170
             ]
           }
         }
@@ -84,14 +127,7 @@
             }
           },
           "image-name" : "yoke.svg",
-          "name" : "yoke",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              -340,
-              0
-            ]
-          }
+          "name" : "yoke"
         }
       ],
       "shadow" : {

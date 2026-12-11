@@ -10,13 +10,34 @@
       "layers": [
         {
           "fill": {
+            "solid": "display-p3:0.23000,0.16000,0.29000,1.00000"
+          },
+          "image-name": "face.svg",
+          "name": "face",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              -60
+            ]
+          }
+        },
+        {
+          "fill": {
             "linear-gradient": [
               "display-p3:1.00000,0.93000,0.97000,1.00000",
               "display-p3:0.90000,0.84000,1.00000,1.00000"
             ]
           },
           "image-name": "head.svg",
-          "name": "head"
+          "name": "head",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              -60
+            ]
+          }
         }
       ],
       "shadow": {
@@ -38,7 +59,14 @@
             ]
           },
           "image-name": "ears.svg",
-          "name": "ears"
+          "name": "ears",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              -60
+            ]
+          }
         }
       ],
       "shadow": {
