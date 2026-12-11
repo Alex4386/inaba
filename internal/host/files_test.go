@@ -16,10 +16,11 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/workflow"
+	"github.com/Alex4386/inaba/pkg/provider"
 )
 
 func TestForkCarriesTheConversationThroughATurn(t *testing.T) {
@@ -98,40 +99,152 @@ func TestForkRefusesARunningTurn(t *testing.T) {
 	}
 }
 
-// A workflow agent's transcript is read from the folder the thread's own record of the call
-// names, and only for a call that started a workflow.
-func TestGetWorkflowAgent(t *testing.T) {
-	h := New(fakeProvider{})
+// claudeProvider is the fake agent with Claude Code's records of its sessions under root, as the ACP provider
+// reads them for a session no longer open.
+type claudeProvider struct {
+	fakeProvider
+	root string
+}
+
+func (p claudeProvider) AgentRecords(cfg provider.Config) provider.AgentReader {
+	if x := workflow.NewIndex(p.root, cfg.NativeSessionID); x != nil {
+		return x
+	}
+	return nil
+}
+
+// claudeThread is a thread of a session whose Claude Code files are under the provider's root, with a workflow
+// launched by its call "w" in run, whose agent a1 said "looking". The session is not open.
+func claudeThread(t *testing.T) (h *Host, th *inabav1.Thread, tr *thread, run string) {
+	t.Helper()
+	root := t.TempDir()
+	h = New(claudeProvider{root: root})
 	t.Cleanup(h.Close)
-	ctx := Trusted(context.Background())
-	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
-	dir := filepath.Join(t.TempDir(), "subagents", "workflows", "wf_1")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	os.WriteFile(filepath.Join(dir, "agent-a1.jsonl"), []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"done"}]}}`+"\n"), 0o600)
-	raw, err := structpb.NewValue(map[string]any{"_meta": map[string]any{"claudeCode": map[string]any{"toolResponse": map[string]any{"taskType": "local_workflow", "transcriptDir": dir}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tr, _ := h.thread(th.Id)
+	th, _ = h.CreateThread(Trusted(context.Background()), &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	project := filepath.Join(root, "projects", "-p")
+	run = filepath.Join(project, "s1", "subagents", "workflows", "wf_1")
+	os.MkdirAll(run, 0o700)
+	os.WriteFile(filepath.Join(project, "s1.jsonl"), []byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"w"}]},"toolUseResult":{"status":"async_launched","taskType":"local_workflow","runId":"wf_1"}}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(run, "agent-a1.jsonl"), []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"looking"}]}}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(run, "journal.jsonl"), []byte(`{"type":"started","agentId":"a1","label":"x"}`+"\n"), 0o600)
+	tr, _ = h.thread(th.Id)
+	tr.mu.Lock()
+	tr.meta.NativeSessionId = "s1"
+	tr.mu.Unlock()
 	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "w", Title: "Workflow"}}})
-	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "w", Raw: raw}}})
+	return h, th, tr, run
+}
+
+// A workflow agent's transcript is read from the agent's own records of the thread's session, found by the
+// session's id, and only for an agent of a call of the thread's: never from a path a request or event gives.
+func TestGetWorkflowAgent(t *testing.T) {
+	h, th, tr, _ := claudeThread(t)
+	ctx := Trusted(context.Background())
 	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "plain", Title: "Bash"}}})
 
 	res, err := h.GetWorkflowAgent(ctx, &inabav1.GetWorkflowAgentRequest{ThreadId: th.Id, ToolCallId: "w", AgentId: "a1"})
-	if err != nil || len(res.Steps) != 1 || res.Steps[0].Text != "done" {
+	if err != nil || len(res.Steps) != 1 || res.Steps[0].Text != "looking" {
 		t.Fatalf("transcript: %v %v", res, err)
 	}
 	for _, req := range []*inabav1.GetWorkflowAgentRequest{
 		{ThreadId: th.Id, ToolCallId: "plain", AgentId: "a1"},
 		{ThreadId: th.Id, ToolCallId: "w", AgentId: "../a1"},
+		{ThreadId: th.Id, ToolCallId: "w", AgentId: "a1:x"},
 		{ThreadId: th.Id, ToolCallId: "w", AgentId: "a2"},
 	} {
 		if _, err := h.GetWorkflowAgent(ctx, req); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%v: %v", req, err)
 		}
 	}
+}
+
+// A closed thread's groups come from its agent's records, each by the row it shows as: a subagent by its call, or
+// by its own id where the thread shows it so (ACP v2); one of no row of the thread's is left out, and the
+// subagent is read by its row alone, as a running panel's row has it. A fork, with a session of its own, lists
+// none of the original's.
+func TestListAgentGroups(t *testing.T) {
+	h, th, tr, run := claudeThread(t)
+	ctx := Trusted(context.Background())
+	folder := filepath.Dir(filepath.Dir(filepath.Dir(run)))
+	for id, call := range map[string]string{"a9": "toolu_v1", "b7": "toolu_v2", "c5": "toolu_none"} {
+		os.WriteFile(filepath.Join(folder, "subagents", "agent-"+id+".meta.json"), []byte(`{"toolUseId":"`+call+`","description":"sub `+id+`","finished":true}`), 0o600)
+		os.WriteFile(filepath.Join(folder, "subagents", "agent-"+id+".jsonl"), []byte(`{"type":"user","message":{"content":"task `+id+`"}}`+"\n"), 0o600)
+	}
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "toolu_v1", Kind: "think"}}})
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "b7", Kind: "think"}}})
+
+	res, err := h.ListAgentGroups(ctx, &inabav1.ListAgentGroupsRequest{ThreadId: th.Id})
+	var got []string
+	for _, g := range res.GetGroups() {
+		got = append(got, g.ToolCallId+":"+g.Agents[0].Id)
+	}
+	slices.Sort(got)
+	if err != nil || strings.Join(got, ",") != "b7:b7,toolu_v1:a9,w:a1" {
+		t.Fatalf("groups %v %v", got, err)
+	}
+	for _, req := range []*inabav1.GetWorkflowAgentRequest{
+		{ThreadId: th.Id, ToolCallId: "toolu_v1", AgentId: "a9"},
+		{ThreadId: th.Id, ToolCallId: "toolu_v1", AgentId: "toolu_v1"},
+		{ThreadId: th.Id, ToolCallId: "b7", AgentId: "b7"},
+	} {
+		if res, err := h.GetWorkflowAgent(ctx, req); err != nil || len(res.Steps) != 1 || !strings.HasPrefix(res.Steps[0].Text, "task ") {
+			t.Errorf("%v: %v %v", req, res, err)
+		}
+	}
+
+	fork, err := h.ForkThread(ctx, &inabav1.ForkThreadRequest{ThreadId: th.Id, Seq: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := h.ListAgentGroups(ctx, &inabav1.ListAgentGroupsRequest{ThreadId: fork.Id}); err != nil || len(res.Groups) != 0 {
+		t.Fatalf("the fork lists %v %v", res, err)
+	}
+}
+
+// An open session that reads its own background agents is asked rather than the files.
+func TestListAgentGroupsOfAnOpenSession(t *testing.T) {
+	h := New(fakeProvider{})
+	t.Cleanup(h.Close)
+	ctx := Trusted(context.Background())
+	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
+	tr, _ := h.thread(th.Id)
+	tr.mu.Lock()
+	tr.sess = readerSession{}
+	tr.mu.Unlock()
+	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "c1", Kind: "think"}}})
+	res, err := h.ListAgentGroups(ctx, &inabav1.ListAgentGroupsRequest{ThreadId: th.Id})
+	if err != nil || len(res.Groups) != 1 || res.Groups[0].Title != "live" {
+		t.Fatalf("groups %v %v", res, err)
+	}
+}
+
+// readerSession is a session that reads its background agents itself.
+type readerSession struct{ provider.Session }
+
+func (readerSession) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
+	return []*inabav1.AgentGroup{{ToolCallId: "c1", Kind: inabav1.AgentGroup_KIND_SUBAGENT, Title: "live", Agents: []*inabav1.WorkflowAgent{{Id: "c1"}}}}, nil
+}
+
+func (readerSession) Close() error { return nil }
+
+// runningSession is an open session running the workflow in run, of call "w".
+type runningSession struct {
+	readerSession
+	x   *workflow.Index
+	run string
+}
+
+func (s runningSession) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
+	s.x.Read(true)
+	return s.x.Groups(map[string][]*inabav1.WorkflowAgent{"w": workflow.Agents(s.run)}, nil), nil
+}
+
+func (s runningSession) AgentSteps(ctx context.Context, call, agent string) ([]*inabav1.WorkflowStep, error) {
+	return s.x.AgentSteps(ctx, call, agent)
+}
+
+func (readerSession) AgentSteps(context.Context, string, string) ([]*inabav1.WorkflowStep, error) {
+	return nil, nil
 }
 
 // Server streams come out over REST as JSON messages one after another, and as server-sent
@@ -195,27 +308,39 @@ func TestStreamsOverRESTAndSSE(t *testing.T) {
 func TestWatchWorkflowAgentOverSSE(t *testing.T) {
 	workflowPoll = 20 * time.Millisecond
 	t.Cleanup(func() { workflowPoll = 2 * time.Second })
-	h := New(fakeProvider{})
-	t.Cleanup(h.Close)
+	h, th, tr, dir := claudeThread(t)
+	agentFile := filepath.Join(dir, "agent-a1.jsonl")
+	// The session runs the workflow, its agents as they are now.
+	tr.mu.Lock()
+	tr.sess = runningSession{x: tr.prov.(provider.AgentRecords).AgentRecords(provider.Config{NativeSessionID: "s1"}).(*workflow.Index), run: dir}
+	tr.mu.Unlock()
 	handler, err := h.Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(asServer(handler))
 	t.Cleanup(srv.Close)
-	ctx := Trusted(context.Background())
-	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
-	dir := filepath.Join(t.TempDir(), "subagents", "workflows", "wf_1")
-	os.MkdirAll(dir, 0o700)
-	agentFile := filepath.Join(dir, "agent-a1.jsonl")
-	os.WriteFile(agentFile, []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"looking"}]}}`+"\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "journal.jsonl"), []byte(`{"type":"started","agentId":"a1","label":"x"}`+"\n"), 0o600)
-	raw, _ := structpb.NewValue(map[string]any{"_meta": map[string]any{"claudeCode": map[string]any{"toolResponse": map[string]any{"taskType": "local_workflow", "transcriptDir": dir}}}})
-	tr, _ := h.thread(th.Id)
-	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "w", Raw: raw}}})
 
 	reqCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	// The thread's groups, once and as a stream, over REST.
+	for _, path := range []string{"/agents", "/agents/watch"} {
+		req, _ := http.NewRequestWithContext(reqCtx, "GET", srv.URL+"/v1/threads/"+th.Id+path, nil)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list struct {
+			Groups []struct {
+				ToolCallID string `json:"toolCallId"`
+			} `json:"groups"`
+		}
+		err = json.NewDecoder(res.Body).Decode(&list)
+		res.Body.Close()
+		if err != nil || res.StatusCode != 200 || len(list.Groups) != 1 || list.Groups[0].ToolCallID != "w" {
+			t.Fatalf("%s: %d %v %+v", path, res.StatusCode, err, list)
+		}
+	}
 	req, _ := http.NewRequestWithContext(reqCtx, "GET", srv.URL+"/v1/threads/"+th.Id+"/tools/w/agents/a1/watch", nil)
 	req.Header.Set("Accept", "text/event-stream")
 	res, err := http.DefaultClient.Do(req)
@@ -258,18 +383,9 @@ func TestWatchWorkflowAgentOverSSE(t *testing.T) {
 func TestWatchingAStoppedWorkflowAgentEnds(t *testing.T) {
 	workflowPoll = 20 * time.Millisecond
 	t.Cleanup(func() { workflowPoll = 2 * time.Second })
-	h := New(fakeProvider{})
-	t.Cleanup(h.Close)
-	ctx := Trusted(context.Background())
-	th, _ := h.CreateThread(ctx, &inabav1.CreateThreadRequest{Provider: "fake", Cwd: t.TempDir()})
-	dir := filepath.Join(t.TempDir(), "subagents", "workflows", "wf_1")
-	os.MkdirAll(dir, 0o700)
+	h, th, _, dir := claudeThread(t)
 	os.WriteFile(filepath.Join(dir, "agent-a1.jsonl"), []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"looking"}]}}`+"\n"+
 		`{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","message":{"content":[{"type":"text","text":"You've hit your limit"}]}}`+"\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "journal.jsonl"), []byte(`{"type":"started","agentId":"a1","label":"x"}`+"\n"), 0o600)
-	raw, _ := structpb.NewValue(map[string]any{"_meta": map[string]any{"claudeCode": map[string]any{"toolResponse": map[string]any{"taskType": "local_workflow", "transcriptDir": dir}}}})
-	tr, _ := h.thread(th.Id)
-	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "w", Raw: raw}}})
 
 	handler, err := h.Handler()
 	if err != nil {

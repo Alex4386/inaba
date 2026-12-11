@@ -136,7 +136,17 @@ public protocol Inaba_V1_ThreadServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `getAttachment`(request: Inaba_V1_GetAttachmentRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_Attachment>
 
-    /// What one agent of a background workflow the thread's agent started has done so far.
+    /// The thread's background agents, by the tool call each group shows as, read from its agent on request:
+    /// its open session, or the agent's own records of a closed one. Empty for an agent that keeps none.
+    @available(iOS 13, *)
+    func `listAgentGroups`(request: Inaba_V1_ListAgentGroupsRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_ListAgentGroupsResponse>
+
+    /// The groups again whenever they change, the first send being all of them.
+    @available(iOS 13, *)
+    func `watchAgentGroups`(headers: Connect.Headers) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_ListAgentGroupsRequest, Inaba_V1_ListAgentGroupsResponse>
+
+    /// What one background agent has done so far: an agent of a workflow, or a subagent, by its group's tool
+    /// call and its id.
     @available(iOS 13, *)
     func `getWorkflowAgent`(request: Inaba_V1_GetWorkflowAgentRequest, headers: Connect.Headers) async -> ResponseMessage<Inaba_V1_GetWorkflowAgentResponse>
 
@@ -311,6 +321,16 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
     }
 
     @available(iOS 13, *)
+    public func `listAgentGroups`(request: Inaba_V1_ListAgentGroupsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_ListAgentGroupsResponse> {
+        return await self.client.unary(path: "/inaba.v1.ThreadService/ListAgentGroups", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `watchAgentGroups`(headers: Connect.Headers = [:]) -> any Connect.ServerOnlyAsyncStreamInterface<Inaba_V1_ListAgentGroupsRequest, Inaba_V1_ListAgentGroupsResponse> {
+        return self.client.serverOnlyStream(path: "/inaba.v1.ThreadService/WatchAgentGroups", headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `getWorkflowAgent`(request: Inaba_V1_GetWorkflowAgentRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Inaba_V1_GetWorkflowAgentResponse> {
         return await self.client.unary(path: "/inaba.v1.ThreadService/GetWorkflowAgent", idempotencyLevel: .unknown, request: request, headers: headers)
     }
@@ -364,6 +384,8 @@ public final class Inaba_V1_ThreadServiceClient: Inaba_V1_ThreadServiceClientInt
             public static let forkThread = Connect.MethodSpec(name: "ForkThread", service: "inaba.v1.ThreadService", type: .unary)
             public static let listEvents = Connect.MethodSpec(name: "ListEvents", service: "inaba.v1.ThreadService", type: .unary)
             public static let getAttachment = Connect.MethodSpec(name: "GetAttachment", service: "inaba.v1.ThreadService", type: .unary)
+            public static let listAgentGroups = Connect.MethodSpec(name: "ListAgentGroups", service: "inaba.v1.ThreadService", type: .unary)
+            public static let watchAgentGroups = Connect.MethodSpec(name: "WatchAgentGroups", service: "inaba.v1.ThreadService", type: .serverStream)
             public static let getWorkflowAgent = Connect.MethodSpec(name: "GetWorkflowAgent", service: "inaba.v1.ThreadService", type: .unary)
             public static let watchWorkflowAgent = Connect.MethodSpec(name: "WatchWorkflowAgent", service: "inaba.v1.ThreadService", type: .serverStream)
             public static let stopBackground = Connect.MethodSpec(name: "StopBackground", service: "inaba.v1.ThreadService", type: .unary)

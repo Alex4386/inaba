@@ -195,6 +195,7 @@ struct ConversationScreen: View {
                 if case .side? = panel { conversation.covered = true } else { conversation.covered = false }
             }
             .task(id: parent == nil ? "" : conversation.id) { if parent != nil { await holdSideSeat() } }
+            .task(id: conversation.busy || !conversation.steady.backgroundTasks.isEmpty) { await conversation.followAgentGroups(working: conversation.busy || !conversation.steady.backgroundTasks.isEmpty) }
             .onChange(of: finding) { _, now in if !now { conversation.findQuery = "" } }
             // The agent's browser is seen once it uses it, by the driver, as on the web (Thread.tsx showBrowser); and
             // when this screen becomes the driver after the host said so, as presence can answer after the browser does.

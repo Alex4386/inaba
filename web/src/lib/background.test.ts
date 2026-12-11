@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, test, vi } from "vitest";
-import { BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
-import { backgroundTasks, revealCall, runningSummary, stopChoice, stopTurnHelp } from "./background";
+import { AgentGroup_Kind, AgentGroupSchema, BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
+import { backgroundTasks, opensTranscript, revealCall, runningSummary, stopChoice, stopTurnHelp, withGroups } from "./background";
 
 const task = (toolCallId: string, stop: BackgroundTask_Stop, endsWithTurn = false) => create(BackgroundTaskSchema, { toolCallId, stop, endsWithTurn });
 const t = (key: string, values?: Record<string, string>) => (values ? `${key}(${values.count})` : key);
@@ -91,4 +91,23 @@ test("Go to finds a call read in at once, and reads back to one that is not", as
   observed?.();
   expect(rows.get("far")!.scrolled).toBe(1);
   expect(observed).toBeUndefined();
+});
+
+test("the host's groups stand for the log's agents of the same call, and add those the log has none for", () => {
+  const old = { toolCallId: "w", agents: [create(WorkflowAgentSchema, { id: "a" })] };
+  const kept = { toolCallId: "x", agents: [create(WorkflowAgentSchema, { id: "b" })] };
+  const w = create(AgentGroupSchema, { toolCallId: "w", kind: AgentGroup_Kind.WORKFLOW, agents: [create(WorkflowAgentSchema, { id: "a", done: true })] });
+  const sub = create(AgentGroupSchema, { toolCallId: "s", kind: AgentGroup_Kind.SUBAGENT, agents: [create(WorkflowAgentSchema, { id: "s" })] });
+  const all = withGroups([old, kept], [w, sub]);
+  expect(all.map((g) => g.toolCallId)).toEqual(["w", "s", "x"]);
+  expect(all[0].agents[0].done).toBe(true);
+  expect(withGroups([old], [])).toEqual([old]);
+});
+
+test("a workflow agent or a subagent with an id opens its transcript; a command, or a subagent from an older host, does not", () => {
+  const task = (kind: BackgroundTask_Kind, agentId: string) => create(BackgroundTaskSchema, { toolCallId: "t", kind, agentId });
+  expect(opensTranscript(task(BackgroundTask_Kind.WORKFLOW_AGENT, "a"))).toBe(true);
+  expect(opensTranscript(task(BackgroundTask_Kind.SUBAGENT, "t"))).toBe(true);
+  expect(opensTranscript(task(BackgroundTask_Kind.SUBAGENT, ""))).toBe(false);
+  expect(opensTranscript(task(BackgroundTask_Kind.COMMAND, "c"))).toBe(false);
 });

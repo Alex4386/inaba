@@ -379,7 +379,9 @@ func TestLanguageIsToldToTheAgent(t *testing.T) {
 // background is stopped by its own id.
 func TestBackgroundTasksAreStoppedByTheirID(t *testing.T) {
 	rec := &recorder{notify: make(chan struct{}, 1)}
-	sess, err := fakeProvider(t).Open(context.Background(), providerConfig(t, ""), rec.emit)
+	p := fakeProvider(t)
+	p.Env = append(p.Env, "CLAUDE_CONFIG_DIR="+t.TempDir())
+	sess, err := p.Open(context.Background(), providerConfig(t, ""), rec.emit)
 	if err != nil {
 		t.Fatal(err)
 	}

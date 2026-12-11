@@ -10,17 +10,42 @@ import (
 )
 
 // Claude Code runs a workflow (ultracode) in the background: the tool call returns at once,
-// and ACP says nothing more until the agent reports the result. The host reads the
-// workflow's files and shows its agents as updates of the call that started it.
+// and ACP says nothing more until the agent reports the result. The session reads the
+// workflow's files, found from its transcript (background.go), and shows its agents as
+// updates of the call that started it.
+
+// How often a watched workflow's files are read.
+var workflowPoll = 2 * time.Second
 
 const (
-	workflowPoll = 2 * time.Second
 	// The journal has no end marker: once every agent has a result and none has started
 	// for this long, the workflow is taken to be over.
 	workflowSettle = time.Minute
 	// A workflow that writes nothing for this long is left alone.
 	workflowIdle = 30 * time.Minute
 )
+
+// startWorkflow watches the agents of the workflow the call launched, in dir, once.
+func (s *session) startWorkflow(id, dir string) {
+	s.mu.Lock()
+	start := !s.watching[id]
+	s.watching[id] = true
+	s.mu.Unlock()
+	if start {
+		go s.watchWorkflow(id, dir)
+	}
+}
+
+// showAgents sends the workflow's agents as an update of its call, and keeps them for AgentGroups.
+func (s *session) showAgents(id string, agents []*inabav1.WorkflowAgent) {
+	s.mu.Lock()
+	if s.workflows == nil {
+		s.workflows = map[string][]*inabav1.WorkflowAgent{}
+	}
+	s.workflows[id] = agents
+	s.mu.Unlock()
+	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Agents: agents}}})
+}
 
 // watchWorkflow sends the workflow's agents as updates of the call id until it is over,
 // idle, or the session closes.
@@ -33,7 +58,7 @@ func (s *session) watchWorkflow(id, dir string) {
 	// them closed, or they went quiet. Said once, so they do not show as running for good.
 	defer func() {
 		if stopped := workflow.Stop(dir, last); !agentsEqual(stopped, last) {
-			s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Agents: stopped}}})
+			s.showAgents(id, stopped)
 		}
 	}()
 	for {
@@ -45,7 +70,7 @@ func (s *session) watchWorkflow(id, dir string) {
 		agents := workflow.Agents(dir)
 		if !agentsEqual(agents, last) {
 			last, changed = agents, time.Now()
-			s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Agents: agents}}})
+			s.showAgents(id, agents)
 		}
 		// Stopped ones (a usage limit, an interrupt) are over too, or the watch would wait out the idle limit.
 		allDone := len(agents) > 0

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -106,8 +107,9 @@ func TestV2StaleIdleIsNotTaken(t *testing.T) {
 }
 
 // A subagent sent to the background: the turn ends at once, the subagent shows as a call of its own, with its
-// task, going on in the background; its own words stay out of the answer, its steps show. Once it is done it
-// says so, with its report, and the agent takes the report up in a turn of its own.
+// task, going on in the background; its own words stay out of the answer, its tool calls show, as v1's did, and
+// all of it is kept as its steps for its own sheet. Once it is done it says so, with its report, and the agent
+// takes the report up in a turn of its own.
 func TestV2TurnEndsWhileSubagentRuns(t *testing.T) {
 	sess, rec := open2(t, providerConfig(t, ""))
 	start := time.Now()
@@ -122,7 +124,7 @@ func TestV2TurnEndsWhileSubagentRuns(t *testing.T) {
 		rec.waitFor(t, func(e *inabav1.Event) bool { c := e.GetToolCall(); return c.GetId() == id && match(c) })
 	}
 	call("c1", func(c *inabav1.ToolCall) bool {
-		return c.Kind == "think" && c.Title == "Reviewer" && c.Status == "in_progress"
+		return c.Kind == "think" && c.Title == "Review the diff" && c.Status == "in_progress"
 	})
 	call("c1", func(c *inabav1.ToolCall) bool { return c.Input == "look at the diff" })
 	call("c1", func(c *inabav1.ToolCall) bool { return c.Background != nil && *c.Background == "Review the diff" })
@@ -149,6 +151,20 @@ func TestV2TurnEndsWhileSubagentRuns(t *testing.T) {
 	rec.mu.Unlock()
 	if got := strings.Join(order, "|"); got != "Started a reviewer.|started|The reviewer found nothing.|ended:end_turn" {
 		t.Fatalf("the agent's own turn: %s", got)
+	}
+	reader := sess.(provider.AgentReader)
+	groups, _ := reader.AgentGroups(context.Background())
+	if len(groups) != 1 || groups[0].ToolCallId != "c1" || groups[0].Kind != inabav1.AgentGroup_KIND_SUBAGENT || !groups[0].Done ||
+		len(groups[0].Agents) != 1 || groups[0].Agents[0].Id != "c1" || groups[0].Agents[0].Result != "all good" || groups[0].Agents[0].EndedAt == nil {
+		t.Fatalf("groups %v", groups)
+	}
+	steps, err := reader.AgentSteps(context.Background(), "c1", "c1")
+	var got []string
+	for _, st := range steps {
+		got = append(got, st.Kind+":"+st.Text+st.Tool)
+	}
+	if err != nil || strings.Join(got, "|") != "prompt:look at the diff|text:the child thinks aloud|tool:Read a.go" {
+		t.Fatalf("steps %v %v", got, err)
 	}
 }
 
@@ -463,7 +479,7 @@ func TestV2AdapterShapes(t *testing.T) {
 		"tool:toolu_grep:grep f:completed::",
 		"usage_changed",
 		"text:Done.",
-		"tool:agent_1:::::bg=Find the callers",
+		"tool:agent_1:::::bg=Explore: find callers",
 		"ended",
 		"prompt_suggestions",
 		"thread_title",
@@ -475,18 +491,134 @@ func TestV2AdapterShapes(t *testing.T) {
 	}
 }
 
+// A workflow's call keeps its title while it runs, its progress shown in its agents rather than its card, once
+// A workflow's call keeps the title it started with while it runs, its progress shown in its agents rather than
+// the adapter's card, whether its run folder is found yet or not; its launch result and its end come through
+// whole, as v2's adapter sends them (every update a tool_call_update, the first naming the tool).
 func TestV2WorkflowProgressStaysInItsAgents(t *testing.T) {
-	s := &session{watching: map[string]bool{"w": true}}
-	got := string(s.quietWorkflow(json.RawMessage(`{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"in_progress","title":"Workflow: Implement: impl:2","content":[{"type":"text"}]}`)))
-	if strings.Contains(got, "title") || strings.Contains(got, "content") || !strings.Contains(got, "in_progress") {
-		t.Errorf("progress kept: %s", got)
+	s := &session{watching: map[string]bool{}}
+	same := func(kind, in string) {
+		t.Helper()
+		if got := string(s.quietWorkflow(json.RawMessage(in), kind)); got != in {
+			t.Errorf("changed: %s", got)
+		}
 	}
-	done := `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"completed","rawOutput":"result"}`
-	if got := string(s.quietWorkflow(json.RawMessage(done))); got != done {
-		t.Errorf("the end lost: %s", got)
+	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","name":"Workflow","title":"Workflow","kind":"other","status":"pending"}`)
+	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"Workflow launched in background."}}]}`)
+	for _, card := range []string{
+		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow: Echo: echo-a","content":[{"type":"content","content":{"type":"text","text":"Last activity: echo-a"}}]}`,
+		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow","content":[{"type":"content","content":{"type":"text","text":"card"}}]}`,
+	} {
+		if got := string(s.quietWorkflow(json.RawMessage(card), "tool_call_update")); strings.Contains(got, "title") || strings.Contains(got, "content") {
+			t.Errorf("card kept: %s", got)
+		}
 	}
-	other := `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Bash"}`
-	if got := string(s.quietWorkflow(json.RawMessage(other))); got != other {
-		t.Errorf("another call changed: %s", got)
+	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"completed"}`)
+	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Workflow: not one"}`)
+	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Bash"}`)
+}
+
+// A subagent's updates replayed with its parent's session are kept as its steps, and nothing of them is shown live;
+// its tool calls are brought in with the rest of the replay, as v1's were.
+func TestV2ReplayedSubagentIsKept(t *testing.T) {
+	var shown []*inabav1.Event
+	s := bare2(func(e *inabav1.Event) { shown = append(shown, e) })
+	s.importing = true
+	for _, line := range []string{
+		`{"sessionId":"s","update":{"sessionUpdate":"subagent_update","sessionId":"c1","title":"Helper","state":{"state":"running"}}}`,
+		`{"sessionId":"s","update":{"sessionUpdate":"session_message","senderSessionId":"s","recipientSessionId":"c1","content":[{"type":"text","text":"task"}]}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"agent_message_chunk","messageId":"m","content":{"type":"text","text":"h"}}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"agent_message_chunk","messageId":"m","content":{"type":"text","text":"i"}}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","name":"Read","title":"Read a.go","rawInput":{"file_path":"a.go"},"status":"pending"}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call_update","toolCallId":"t1","title":"Read a.go","status":"failed","content":[{"type":"content","content":{"type":"text","text":"no such file"}}]}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t2","title":"sleep 45","_meta":{"claudeCode":{"toolName":"Bash"}},"rawInput":{"command":"sleep 45"}}}`,
+		`{"sessionId":"s","update":{"sessionUpdate":"subagent_update","sessionId":"c1","state":{"state":"idle","stopReason":"end_turn"}}}`,
+	} {
+		s.onLine([]byte(`{"jsonrpc":"2.0","method":"session/update","params":` + line + `}`))
+	}
+	if len(shown) != 0 {
+		t.Fatalf("shown %v, brought in %v", shown, s.replay)
+	}
+	steps, _ := s.AgentSteps(context.Background(), "c1", "c1")
+	var got []string
+	for _, st := range steps {
+		got = append(got, fmt.Sprintf("%s:%s%s:%s:%s:%v", st.Kind, st.Text, st.Tool, st.Input, st.Output, st.Failed))
+	}
+	if strings.Join(got, "|") != `prompt:task:::false|text:hi:::false|tool:Read:a.go:no such file:true|tool:Bash:sleep 45::false` {
+		t.Fatalf("steps %v", got)
+	}
+	if groups, _ := s.AgentGroups(context.Background()); len(groups) != 1 || !groups[0].Agents[0].Done || groups[0].Title != "Helper" {
+		t.Fatalf("groups %v", groups)
+	}
+}
+
+// A subagent whose turn ends while it waits on its own background command is not done while the agent still lists
+// it as background work, and ends with its last turn; it goes by its title (its task), not its description (its role).
+func TestV2SubagentIdleInBackgroundRuns(t *testing.T) {
+	var shown []*inabav1.Event
+	s := bare2(func(e *inabav1.Event) { shown = append(shown, e) })
+	line := func(u string) {
+		s.onLine([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":` + u + `}}`))
+	}
+	agent := func() *inabav1.WorkflowAgent {
+		groups, _ := s.AgentGroups(context.Background())
+		if len(groups) != 1 {
+			t.Fatalf("groups %v", groups)
+		}
+		return groups[0].Agents[0]
+	}
+	line(`{"sessionUpdate":"subagent_update","sessionId":"c1","title":"Sleep then cat","description":"general-purpose","state":{"state":"running"}}`)
+	line(`{"sessionUpdate":"state_update","state":"idle","background":[{"type":"subagent","sessionId":"c1"}]}`)
+	line(`{"sessionUpdate":"subagent_update","sessionId":"c1","state":{"state":"idle","stopReason":"end_turn"}}`)
+	if a := agent(); a.Done || a.EndedAt != nil || a.Label != "Sleep then cat" {
+		t.Fatalf("idle in the background: %v", a)
+	}
+	var what string
+	for _, e := range shown {
+		if b := e.GetToolCall().Background; b != nil && *b != "" {
+			what = *b
+		}
+	}
+	if what != "Sleep then cat" {
+		t.Fatalf("in the background as %q", what)
+	}
+	line(`{"sessionUpdate":"subagent_update","sessionId":"c1","state":{"state":"running"}}`)
+	line(`{"sessionUpdate":"subagent_update","sessionId":"c1","state":{"state":"idle","stopReason":"end_turn"}}`)
+	line(`{"sessionUpdate":"state_update","state":"idle","background":[]}`)
+	if a := agent(); !a.Done || a.EndedAt == nil {
+		t.Fatalf("done: %v", a)
+	}
+}
+
+// A subagent's command shows in the thread, as v1's did, and its output, its terminal named after its tool call,
+// is its step's too.
+func TestV2SubagentTerminalIsInItsSteps(t *testing.T) {
+	var shown []*inabav1.Event
+	var mu sync.Mutex
+	s := bare2(func(e *inabav1.Event) { mu.Lock(); shown = append(shown, e); mu.Unlock() })
+	for _, line := range []string{
+		`{"sessionId":"s","update":{"sessionUpdate":"subagent_update","sessionId":"c1","title":"Helper","state":{"state":"running"}}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call","toolCallId":"t1","title":"Bash","status":"in_progress","content":[{"type":"terminal","terminalId":"t1"}]}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"terminal_output_chunk","terminalId":"t1","data":"` + base64.StdEncoding.EncodeToString([]byte("on")) + `"}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"terminal_update","terminalId":"t1","output":{"data":"` + base64.StdEncoding.EncodeToString([]byte("one\n")) + `"}}}`,
+		`{"sessionId":"c1","update":{"sessionUpdate":"tool_call_content_chunk","toolCallId":"t1","content":{"type":"text","text":"x"}}}`,
+	} {
+		s.onLine([]byte(`{"jsonrpc":"2.0","method":"session/update","params":` + line + `}`))
+	}
+	mu.Lock()
+	inThread := false
+	for _, e := range shown {
+		inThread = inThread || e.GetToolCall().GetId() == "t1"
+		if e.GetRaw() != nil {
+			t.Errorf("child's update raw in the thread: %v", e)
+		}
+	}
+	mu.Unlock()
+	if !inThread {
+		t.Error("the child's call is not in the thread")
+	}
+	steps, _ := s.AgentSteps(context.Background(), "c1", "c1")
+	if len(steps) != 1 || steps[0].Output != "one\n" {
+		t.Fatalf("steps %v", steps)
 	}
 }

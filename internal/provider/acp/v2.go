@@ -18,6 +18,7 @@ import (
 	"time"
 
 	sdk "github.com/coder/acp-go-sdk"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/pkg/provider"
@@ -44,7 +45,8 @@ type v2state struct {
 	own bool
 	// bring is what a resume that replays brings in, until the replay is complete.
 	bring *provider.Config
-	// children are the subagents' sessions, each shown as a tool call by the child's session id.
+	// children are the subagents' sessions, each shown as a tool call by the child's session id, with what each
+	// did (child2.go), for the session's life.
 	children map[string]*child2
 	// background is what the root session lists as going on in the background, by the call it shows as.
 	background map[string]backgroundWork2
@@ -68,11 +70,6 @@ var outputEvery = 500 * time.Millisecond
 
 // handshakeWait is how long the agent has to answer the introduction, its first start (npx fetching it) included.
 const handshakeWait = 2 * time.Minute
-
-// child2 is a subagent's session as its tool call shows it.
-type child2 struct {
-	title, status, input, output string
-}
 
 // turnWait is a prompt waiting for its turn's end: the first idle after the message went in, once the work
 // ran, or one that says how it ended, so an idle of work before it, or a repeated one, is not taken.
@@ -403,8 +400,7 @@ func (s *session) onLine2(line []byte) bool {
 }
 
 // update2 handles one session update: v2's own here, the rest as v1's (onUpdate), which they are shaped as.
-// A subagent's session gives only its tool calls and plans, as v1 did, not its words, which would run into
-// the parent's answer.
+// A subagent's session gives the thread its tool calls and plans, as v1 did, not its words; all of it is kept as its steps (child2.go).
 func (s *session) update2(sid string, raw json.RawMessage) {
 	var k struct {
 		Kind string `json:"sessionUpdate"`
@@ -414,6 +410,11 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 	root := s.id == "" || string(s.id) == sid
 	importing := s.importing
 	s.mu.Unlock()
+	// A subagent's work is kept as its steps for its sheet, and its tool calls still show in the thread, as v1's
+	// did; its words do not, which would run into the parent's answer.
+	if !root && s.childUpdate(sid, k.Kind, raw) && (k.Kind == "agent_message_chunk" || k.Kind == "tool_call_content_chunk") {
+		return
+	}
 	switch k.Kind {
 	case "state_update":
 		var st stateUpdate2
@@ -444,24 +445,27 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 			s.emitRaw(sid, raw)
 		}
 		return
-	case "tool_call_update":
-		raw = s.quietWorkflow(raw)
+	case "tool_call", "tool_call_update":
+		if root {
+			raw = s.quietWorkflow(raw, k.Kind)
+		}
 	}
-	// What follows is news of the moment, not the conversation a replay brings in.
-	if importing && (k.Kind == "subagent_update" || k.Kind == "session_message" || k.Kind == "terminal_update" || k.Kind == "terminal_output_chunk") {
+	// What follows is news of the moment, not the conversation a replay brings in; a replayed subagent's is kept
+	// all the same, for its steps.
+	if importing && (k.Kind == "terminal_update" || k.Kind == "terminal_output_chunk") {
 		return
 	}
 	switch k.Kind {
 	case "subagent_update":
 		var su subagentUpdate2
 		if json.Unmarshal(raw, &su) == nil {
-			s.onSubagent2(su)
+			s.onSubagent2(su, importing)
 		}
 		return
 	case "session_message":
 		var sm sessionMessage2
 		if json.Unmarshal(raw, &sm) == nil {
-			s.onSessionMessage2(sm)
+			s.onSessionMessage2(sm, importing)
 		}
 		return
 	case "terminal_update", "terminal_output_chunk":
@@ -633,7 +637,6 @@ func (s *session) forget2() {
 	}
 	maps.DeleteFunc(v.terminals, func(_, id string) bool { return done(id) })
 	maps.DeleteFunc(v.shown, func(id string, _ time.Time) bool { return done(id) })
-	maps.DeleteFunc(v.children, func(id string, c *child2) bool { return done(id) && c.status != "in_progress" })
 }
 
 // backgroundChanged marks the calls whose work the list adds as going on in the background, and those it
@@ -648,6 +651,8 @@ func (s *session) backgroundChanged(items []backgroundWork2) []*inabav1.Event {
 			id = cmp.Or(v.terminals[it.TerminalId], it.TerminalId)
 		case "tool_call":
 			id = it.ToolCallId
+			// A call going on in the background may have launched a workflow: the transcript says now.
+			s.nudge()
 		case "subagent":
 			id = it.SessionId
 		}
@@ -662,7 +667,8 @@ func (s *session) backgroundChanged(items []backgroundWork2) []*inabav1.Event {
 		}
 		what := cmp.Or(s.described[id], v.titles[id])
 		if c := v.children[id]; c != nil {
-			what = cmp.Or(what, c.title)
+			// A child's title is its task, as v1's Agent call described it; its description is only its role.
+			what = cmp.Or(c.title, what)
 		}
 		out = append(out, backgroundEvent(id, cmp.Or(what, "background work")))
 	}
@@ -690,17 +696,16 @@ func sortedIDs[V any](m map[string]V) []string {
 
 // onSubagent2 shows a subagent's session as a tool call of its own, by the session's id, as v1 showed its
 // Agent call, which v2 no longer sends: running while it works, then done, or failed when it ended with
-// an error or was stopped.
-func (s *session) onSubagent2(su subagentUpdate2) {
+// an error or was stopped. Replayed (quiet), it is only kept.
+func (s *session) onSubagent2(su subagentUpdate2, quiet bool) {
 	if su.SessionId == "" {
 		return
 	}
 	s.mu.Lock()
-	c := s.v2.children[su.SessionId]
+	c := s.child(su.SessionId)
 	call := &inabav1.ToolCall{Id: su.SessionId}
-	if c == nil {
-		c = &child2{}
-		s.v2.children[su.SessionId] = c
+	if !c.shown && !quiet {
+		c.shown = true
 		call.Kind = "think"
 	}
 	if su.Title != nil && *su.Title != "" && *su.Title != c.title {
@@ -730,18 +735,24 @@ func (s *session) onSubagent2(su subagentUpdate2) {
 	}
 	if status != c.status {
 		c.status, call.Status = status, status
+		// A child's turn may end and another start, as when its background command finishes: it ends with the last.
+		c.endedAt = nil
+		if status != "in_progress" {
+			c.endedAt = timestamppb.Now()
+		}
 	}
 	if call.Kind != "" && call.Title == "" {
 		call.Title = cmp.Or(s.described[su.SessionId], "Subagent")
 	}
 	s.mu.Unlock()
-	if call.Kind != "" || call.Title != "" || call.Status != "" {
+	if !quiet && (call.Kind != "" || call.Title != "" || call.Status != "") {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: call}})
 	}
 }
 
-// onSessionMessage2 shows a subagent's task as its call's input, and its report as the output.
-func (s *session) onSessionMessage2(sm sessionMessage2) {
+// onSessionMessage2 shows a subagent's task as its call's input, and its first step, and its report as the
+// output. Replayed (quiet), they are only kept.
+func (s *session) onSessionMessage2(sm sessionMessage2, quiet bool) {
 	var text strings.Builder
 	for _, b := range sm.Content {
 		if b.Text != nil {
@@ -754,6 +765,8 @@ func (s *session) onSessionMessage2(sm sessionMessage2) {
 	if c := s.v2.children[sm.RecipientSessionId]; c != nil && sm.SenderSessionId != sm.RecipientSessionId {
 		if c.input != said {
 			c.input, call.Id, call.Input = said, sm.RecipientSessionId, said
+			c.add(&inabav1.WorkflowStep{Kind: "prompt", Text: said})
+			c.said = ""
 		}
 	} else if c := s.v2.children[sm.SenderSessionId]; c != nil {
 		if c.output != said {
@@ -761,7 +774,7 @@ func (s *session) onSessionMessage2(sm sessionMessage2) {
 		}
 	}
 	s.mu.Unlock()
-	if call.Id != "" {
+	if call.Id != "" && !quiet {
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: call}})
 	}
 }
@@ -924,27 +937,45 @@ func (s *session2) Raw(ctx context.Context, method string, params json.RawMessag
 	return sdk.SendRequest[json.RawMessage](s.v2.conn, ctx, method, params)
 }
 
-// quietWorkflow drops what v2's adapter writes of a watched workflow's progress into its call, a title and a
-// card that change at each step: its agents show that already (watchWorkflow). Its end, with what it returned,
-// still comes through.
-func (s *session) quietWorkflow(raw json.RawMessage) json.RawMessage {
-	var u map[string]json.RawMessage
-	if json.Unmarshal(raw, &u) != nil {
+// quietWorkflow drops the card v2's adapter writes of a workflow's progress over its call, a title ("Workflow:
+// <step>") and a body that change at each step: its agents show that (watchWorkflow) and the call keeps the title
+// it started with, as in v1. The call is known by its tool's name from its first update, so a card that comes
+// before the run folder is found never reaches the thread. Its launch result and its end still come through.
+func (s *session) quietWorkflow(raw json.RawMessage, kind string) json.RawMessage {
+	var u struct {
+		ToolCallId string  `json:"toolCallId"`
+		Name       string  `json:"name"`
+		Title      *string `json:"title"`
+		Meta       struct {
+			ClaudeCode struct {
+				ToolName string `json:"toolName"`
+			} `json:"claudeCode"`
+		} `json:"_meta"`
+	}
+	if json.Unmarshal(raw, &u) != nil || u.ToolCallId == "" {
 		return raw
 	}
-	var id, status string
-	_ = json.Unmarshal(u["toolCallId"], &id)
-	_ = json.Unmarshal(u["status"], &status)
 	s.mu.Lock()
-	watched := s.watching[id]
+	if cmp.Or(u.Name, u.Meta.ClaudeCode.ToolName) == "Workflow" {
+		if s.workflowCalls == nil {
+			s.workflowCalls = map[string]bool{}
+		}
+		s.workflowCalls[u.ToolCallId] = true
+	}
+	workflow := s.workflowCalls[u.ToolCallId] || s.watching[u.ToolCallId]
 	s.mu.Unlock()
-	if !watched || status == "completed" || status == "failed" {
+	// The card is a title of the adapter's own with a body; the call's first update names it plainly "Workflow".
+	if !workflow || kind != "tool_call_update" || u.Title == nil || !strings.HasPrefix(*u.Title, "Workflow:") && !(*u.Title == "Workflow" && u.Name == "") {
 		return raw
 	}
-	delete(u, "title")
-	delete(u, "content")
-	delete(u, "rawOutput")
-	out, err := json.Marshal(u)
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return raw
+	}
+	delete(m, "title")
+	delete(m, "content")
+	delete(m, "rawOutput")
+	out, err := json.Marshal(m)
 	if err != nil {
 		return raw
 	}

@@ -46,13 +46,15 @@ func (t *thread) backgroundTasks() []*inabav1.BackgroundTask {
 	for _, w := range t.waiting {
 		// Another kind of call (an ACP v2 agent's Monitor, a hook's task) is neither; clients show it as a command.
 		var kind inabav1.BackgroundTask_Kind
+		agent := ""
 		switch w.kind {
 		case "execute":
 			kind = inabav1.BackgroundTask_KIND_COMMAND
 		case "think":
-			kind = inabav1.BackgroundTask_KIND_SUBAGENT
+			// A subagent's own conversation is read by its call (GetWorkflowAgent), whichever id its agent has.
+			kind, agent = inabav1.BackgroundTask_KIND_SUBAGENT, w.call
 		}
-		out = append(out, &inabav1.BackgroundTask{ToolCallId: w.call, Kind: kind, What: w.what, StartedAt: w.at, CallSeq: w.seq,
+		out = append(out, &inabav1.BackgroundTask{ToolCallId: w.call, AgentId: agent, Kind: kind, What: w.what, StartedAt: w.at, CallSeq: w.seq,
 			Stop: stop(inabav1.BackgroundTask_STOP_ALONE)})
 	}
 	for call, c := range t.background {
@@ -120,7 +122,7 @@ func (h *Host) StopBackground(ctx context.Context, req *inabav1.StopBackgroundRe
 	var what string
 	if i >= 0 {
 		what = t.meta.BackgroundTasks[i].What
-		if t.meta.BackgroundTasks[i].AgentId != "" {
+		if t.meta.BackgroundTasks[i].Kind == inabav1.BackgroundTask_KIND_WORKFLOW_AGENT {
 			// A workflow stops whole; it is named by its call, not by one of its agents.
 			what = cmp.Or(t.callTitle(req.ToolCallId), "workflow")
 		}

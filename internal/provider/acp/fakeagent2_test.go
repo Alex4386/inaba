@@ -219,7 +219,7 @@ func (a *fakeAgent2Impl) prompt(m msg2) {
 	case "subagent", "subagent-wait":
 		// A subagent in the background: the turn ends at once while it works, and it reports when done.
 		a.state(sid, "running", nil)
-		a.update(sid, map[string]any{"sessionUpdate": "subagent_update", "sessionId": "c1", "title": "Reviewer", "description": "Review the diff", "state": map[string]any{"state": "running"}})
+		a.update(sid, map[string]any{"sessionUpdate": "subagent_update", "sessionId": "c1", "title": "Review the diff", "description": "general-purpose", "state": map[string]any{"state": "running"}})
 		a.update(sid, map[string]any{"sessionUpdate": "session_message", "messageId": "toolu_1", "senderSessionId": sid, "recipientSessionId": "c1", "content": []any{map[string]any{"type": "text", "text": "look at the diff"}}})
 		a.say("c1", "c1m", "the child thinks aloud")
 		a.update("c1", map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "c1t", "title": "Read a.go", "kind": "read", "status": "completed"})

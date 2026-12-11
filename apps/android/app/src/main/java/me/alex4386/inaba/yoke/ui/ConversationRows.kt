@@ -141,6 +141,8 @@ import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.TextView
+import com.connectrpc.Code
+import com.connectrpc.ConnectException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import me.alex4386.inaba.yoke.thread.ThreadText
@@ -619,7 +621,9 @@ internal fun ToolRow(t: Host.ThreadLogItem.Tool, vm: Conversation, key: String) 
                 }
             }
         }
-        if (t.agentsCount > 0) WorkflowAgentsRow(t.id, t.agentsList, vm, key)
+        // The host's group for this row when it has one (a subagent's too, whose steps show only there), else the log's.
+        val agents = vm.agentGroups[t.id]?.agentsList ?: t.agentsList
+        if (agents.isNotEmpty()) WorkflowAgentsRow(t.id, agents, vm, key)
     }
 }
 
@@ -727,24 +731,34 @@ internal fun AgentLine(agent: Host.WorkflowAgent, now: Long, modifier: Modifier 
     }
 }
 
-/** One workflow agent's own conversation, read only, kept current while it runs (AgentTranscript). */
+/** One background agent's own conversation, a workflow's or a subagent's, read only, kept current while it runs (AgentTranscript). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun AgentTranscript(toolCallId: String, agent: Host.WorkflowAgent, vm: Conversation, onDismiss: () -> Unit) {
     var steps by remember { mutableStateOf<List<Host.WorkflowStep>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    // The host sends the conversation again whenever it grows, and ends the stream once the agent is done.
+    // The host sends the conversation again whenever it grows, and ends the stream once the agent is done. A broken
+    // stream is opened again, as the log's is: said from the second break in a row, so it does not just freeze.
     LaunchedEffect(agent.id) {
-        try {
-            vm.watchAgent(toolCallId, agent.id) {
-                steps = it
-                error = null
+        var wait = 1000L
+        while (true) {
+            try {
+                vm.watchAgent(toolCallId, agent.id) {
+                    steps = it
+                    error = null
+                    wait = 1000
+                }
+                return@LaunchedEffect
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A host before WatchWorkflowAgent will not have it on a second try.
+                val older = (e as? ConnectException)?.code == Code.UNIMPLEMENTED
+                if (wait > 1000 || older) error = Conversation.describe(e)
+                if (older) return@LaunchedEffect
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Said even after steps came, so a transcript that stops following does not just freeze.
-            error = Conversation.describe(e)
+            delay(wait)
+            wait = minOf(wait * 2, 30_000)
         }
     }
     val now = rememberNow(agent.running)
@@ -784,7 +798,7 @@ internal fun AgentTranscript(toolCallId: String, agent: Host.WorkflowAgent, vm: 
 
 /**
  * The background work running now in the thread, as the host lists it (RunningAgentsSection): a row each, whose menu
- * stops it or finds it in the conversation; a workflow agent opens on its own conversation too.
+ * stops it or finds it in the conversation; an agent, a workflow's or a subagent, opens on its own conversation too.
  */
 @Composable
 internal fun RunningAgents(vm: Conversation, thread: Host.Thread, onGoTo: () -> Unit, header: @Composable (String) -> Unit) {
@@ -801,7 +815,8 @@ internal fun RunningAgents(vm: Conversation, thread: Host.Thread, onGoTo: () -> 
     // The one open stays open as it finishes, read from the log as it now stands, or as the host listed it when its
     // call is above what is read in.
     shown?.let { b ->
-        val agent = vm.log.items.firstNotNullOfOrNull { i -> if (i.hasTool() && i.tool.id == b.toolCallId) i.tool.agentsList.find { it.id == b.agentId } else null }
+        val agent = vm.agentGroups[b.toolCallId]?.agentsList?.find { it.id == b.agentId }
+            ?: vm.log.items.firstNotNullOfOrNull { i -> if (i.hasTool() && i.tool.id == b.toolCallId) i.tool.agentsList.find { it.id == b.agentId } else null }
             ?: Host.WorkflowAgent.newBuilder().setId(b.agentId).setLabel(b.what).setActivity(b.activity).setStartedAt(b.startedAt).build()
         AgentTranscript(b.toolCallId, agent, vm) { shown = null }
     }
@@ -838,7 +853,8 @@ internal fun RunningAgents(vm: Conversation, thread: Host.Thread, onGoTo: () -> 
 @Composable
 private fun TaskLine(vm: Conversation, b: Host.BackgroundTask, tasks: List<Host.BackgroundTask>, now: Long, watching: Boolean, onOpen: () -> Unit, onStop: () -> Unit, onGoTo: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val agent = b.kind == Host.BackgroundTask.Kind.KIND_WORKFLOW_AGENT
+    // Any agent has a conversation of its own to open, a subagent too where the host names it (agent_id).
+    val agent = b.kind != Host.BackgroundTask.Kind.KIND_COMMAND && b.agentId.isNotEmpty()
     val kind = stringResource(
         when (b.kind) {
             Host.BackgroundTask.Kind.KIND_SUBAGENT -> R.string.bg_kind_subagent
@@ -848,7 +864,6 @@ private fun TaskLine(vm: Conversation, b: Host.BackgroundTask, tasks: List<Host.
     )
     var menu by remember { mutableStateOf(false) }
     Row(
-        // Only a workflow agent has a conversation of its own to open.
         Modifier.fillMaxWidth().clickable(enabled = agent, onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

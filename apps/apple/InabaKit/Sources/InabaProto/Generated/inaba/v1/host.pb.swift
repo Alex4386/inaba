@@ -439,7 +439,9 @@ public struct Inaba_V1_BackgroundTask: Sendable {
   /// The tool call that started it: what StopBackground takes, and where it is in the conversation.
   public var toolCallID: String = String()
 
-  /// For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+  /// For an agent of a workflow or a subagent, its id, as GetWorkflowAgent takes it with tool_call_id
+  /// (for a subagent, that is tool_call_id itself or the id its AgentGroup lists); empty for a command.
+  /// A host from before ListAgentGroups sets it for a workflow's agents only.
   public var agentID: String = String()
 
   public var kind: Inaba_V1_BackgroundTask.Kind = .unspecified
@@ -1532,7 +1534,8 @@ public struct Inaba_V1_ToolCall: Sendable {
   public var output: String = String()
 
   /// The agents a background workflow started by this call has spawned, all of them as
-  /// they last stood. An update without it leaves them as they were.
+  /// they last stood. An update without it leaves them as they were. ListAgentGroups has
+  /// them too, with a subagent's, read from the agent on request.
   public var agents: [Inaba_V1_WorkflowAgent] = []
 
   /// The images the tool gave back, such as a picture it read, kept out of output; held to
@@ -1558,7 +1561,7 @@ public struct Inaba_V1_ToolCall: Sendable {
   fileprivate var _background: String? = nil
 }
 
-/// One agent of a background workflow, such as Claude Code's ultracode runs.
+/// One agent of a background workflow, such as Claude Code's ultracode runs, or a subagent.
 public struct Inaba_V1_WorkflowAgent: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -1649,7 +1652,7 @@ public struct Inaba_V1_GetWorkflowAgentRequest: Sendable {
 
   public var threadID: String = String()
 
-  /// The call that started the workflow, and the agent of it.
+  /// The group's tool call (AgentGroup.tool_call_id), and the agent of it.
   public var toolCallID: String = String()
 
   public var agentID: String = String()
@@ -1665,6 +1668,94 @@ public struct Inaba_V1_GetWorkflowAgentResponse: Sendable {
   // methods supported on all messages.
 
   public var steps: [Inaba_V1_WorkflowStep] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The agents one piece of a thread's background work runs: a workflow and its agents, or one subagent.
+/// It belongs to the tool call row with the same id.
+public struct Inaba_V1_AgentGroup: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The row it belongs to; what GetWorkflowAgent and StopBackground take.
+  public var toolCallID: String = String()
+
+  public var kind: Inaba_V1_AgentGroup.Kind = .unspecified
+
+  /// The workflow's name, or what the subagent is for.
+  public var title: String = String()
+
+  /// Every agent of it as it stands now, activity included; no steps (GetWorkflowAgent has them).
+  public var agents: [Inaba_V1_WorkflowAgent] = []
+
+  /// Over: every agent done or stopped.
+  public var done: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public enum Kind: SwiftProtobuf.Enum, Swift.CaseIterable {
+    public typealias RawValue = Int
+    case unspecified // = 0
+    case workflow // = 1
+    case subagent // = 2
+    case UNRECOGNIZED(Int)
+
+    public init() {
+      self = .unspecified
+    }
+
+    public init?(rawValue: Int) {
+      switch rawValue {
+      case 0: self = .unspecified
+      case 1: self = .workflow
+      case 2: self = .subagent
+      default: self = .UNRECOGNIZED(rawValue)
+      }
+    }
+
+    public var rawValue: Int {
+      switch self {
+      case .unspecified: return 0
+      case .workflow: return 1
+      case .subagent: return 2
+      case .UNRECOGNIZED(let i): return i
+      }
+    }
+
+    // The compiler won't synthesize support with the UNRECOGNIZED case.
+    public static let allCases: [Inaba_V1_AgentGroup.Kind] = [
+      .unspecified,
+      .workflow,
+      .subagent,
+    ]
+
+  }
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListAgentGroupsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var threadID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public struct Inaba_V1_ListAgentGroupsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var groups: [Inaba_V1_AgentGroup] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -7890,6 +7981,120 @@ extension Inaba_V1_GetWorkflowAgentResponse: SwiftProtobuf.Message, SwiftProtobu
 
   public static func ==(lhs: Inaba_V1_GetWorkflowAgentResponse, rhs: Inaba_V1_GetWorkflowAgentResponse) -> Bool {
     if lhs.steps != rhs.steps {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AgentGroup: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AgentGroup"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}tool_call_id\0\u{1}kind\0\u{1}title\0\u{1}agents\0\u{1}done\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.toolCallID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.agents) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.done) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.toolCallID.isEmpty {
+      try visitor.visitSingularStringField(value: self.toolCallID, fieldNumber: 1)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 2)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 3)
+    }
+    if !self.agents.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.agents, fieldNumber: 4)
+    }
+    if self.done != false {
+      try visitor.visitSingularBoolField(value: self.done, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_AgentGroup, rhs: Inaba_V1_AgentGroup) -> Bool {
+    if lhs.toolCallID != rhs.toolCallID {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.agents != rhs.agents {return false}
+    if lhs.done != rhs.done {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_AgentGroup.Kind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0KIND_UNSPECIFIED\0\u{1}KIND_WORKFLOW\0\u{1}KIND_SUBAGENT\0")
+}
+
+extension Inaba_V1_ListAgentGroupsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAgentGroupsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}thread_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.threadID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.threadID.isEmpty {
+      try visitor.visitSingularStringField(value: self.threadID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListAgentGroupsRequest, rhs: Inaba_V1_ListAgentGroupsRequest) -> Bool {
+    if lhs.threadID != rhs.threadID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+extension Inaba_V1_ListAgentGroupsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListAgentGroupsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}groups\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.groups) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.groups.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.groups, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Inaba_V1_ListAgentGroupsResponse, rhs: Inaba_V1_ListAgentGroupsResponse) -> Bool {
+    if lhs.groups != rhs.groups {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

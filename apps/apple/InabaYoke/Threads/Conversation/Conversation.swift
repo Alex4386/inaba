@@ -31,6 +31,9 @@ final class Conversation {
         return PoppedOut.of(layout: steady.layout)
     }
     private(set) var log = ThreadLog()
+    /// The thread's background agents as the host reads them from its agent (ListAgentGroups), by the tool call row
+    /// each group shows as: a row draws its agents from here, else from the log's Tool.agents, as from an older host.
+    private(set) var agentGroups: [String: Inaba_V1_AgentGroup] = [:]
     private(set) var blocks: [(key: String, block: ThreadLog.Block)] = []
     /// The log's first message, the whole of it, is in.
     private(set) var loaded = false
@@ -266,6 +269,43 @@ final class Conversation {
             try? await Task.sleep(for: .seconds(wait))
             wait = min(wait * 2, 30)
         }
+    }
+
+    /// Follows the thread's background agents while it works (WatchAgentGroups), or reads them once when it does not,
+    /// for the rows of agents already done. A host before ListAgentGroups leaves the rows to the log's Tool.agents.
+    func followAgentGroups(working: Bool) async {
+        var req = Inaba_V1_ListAgentGroupsRequest()
+        req.threadID = id
+        if !working {
+            if case .success(let r) = await service.listAgentGroups(request: req).result { takeGroups(r.groups) }
+            return
+        }
+        var wait = 1.0
+        while !Task.isCancelled {
+            let stream = service.watchAgentGroups()
+            var ended = false
+            do {
+                try stream.send(req)
+                for await result in stream.results() {
+                    switch result {
+                    case .message(let r):
+                        wait = 1
+                        takeGroups(r.groups)
+                    case .complete(let code, _, _): ended = code == .unimplemented
+                    case .headers: break
+                    }
+                }
+            } catch {}
+            stream.cancel()
+            if ended || Task.isCancelled { return }
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 30)
+        }
+    }
+
+    private func takeGroups(_ groups: [Inaba_V1_AgentGroup]) {
+        let now = Dictionary(groups.map { ($0.toolCallID, $0) }, uniquingKeysWith: { a, _ in a })
+        if now != agentGroups { agentGroups = now }
     }
 
     // MARK: The thread

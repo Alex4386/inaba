@@ -244,7 +244,9 @@ private struct CallRow: View {
 
     var body: some View {
         let flashed = conversation.flashCall == tool.id
-        ToolRow(tool: tool)
+        // The host's own read of the agents, a v2 subagent's included, over what the log last had.
+        let shown = conversation.agentGroups[tool.id].map { g in var t = tool; t.agents = g.agents; return t } ?? tool
+        ToolRow(tool: shown)
             .background(flashed ? Color.accentColor.opacity(0.16) : .clear, in: .rect(cornerRadius: 8))
             .animation(.default, value: flashed)
     }

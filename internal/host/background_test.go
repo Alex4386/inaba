@@ -86,7 +86,7 @@ func TestBackgroundTasksAreListedOneByOne(t *testing.T) {
 	t.Cleanup(h.Close)
 	th, tr := startTasks(t, h, "fake")
 	got, _ := h.GetThread(Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: th.Id})
-	want := "cmd/:KIND_COMMAND:Watch the build:STOP_ALONE:false sub/:KIND_SUBAGENT:Review the diff:STOP_ALONE:false wf/a1:KIND_WORKFLOW_AGENT:Find bugs:STOP_WORKFLOW:true"
+	want := "cmd/:KIND_COMMAND:Watch the build:STOP_ALONE:false sub/sub:KIND_SUBAGENT:Review the diff:STOP_ALONE:false wf/a1:KIND_WORKFLOW_AGENT:Find bugs:STOP_WORKFLOW:true"
 	if l := tasksLine(got); l != want {
 		t.Fatalf("tasks:\n %s\nwant\n %s", l, want)
 	}
@@ -112,7 +112,7 @@ func TestBackgroundTasksAreListedOneByOne(t *testing.T) {
 	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "cmd", Background: &none}}})
 	tr.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Agents: []*inabav1.WorkflowAgent{{Id: "a1", Stopped: true}, {Id: "a2", Done: true}}}}})
 	got, _ = h.GetThread(Trusted(context.Background()), &inabav1.GetThreadRequest{ThreadId: th.Id})
-	if l := tasksLine(got); l != "sub/:KIND_SUBAGENT:Review the diff:STOP_ALONE:false" {
+	if l := tasksLine(got); l != "sub/sub:KIND_SUBAGENT:Review the diff:STOP_ALONE:false" {
 		t.Fatalf("after two ended: %s", l)
 	}
 }
@@ -338,7 +338,7 @@ func TestStopBackgroundStopsThroughTheAgent(t *testing.T) {
 	ctx := Trusted(context.Background())
 	th, tr := startTasks(t, h, "stopper")
 	got, _ := h.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: th.Id})
-	if l := tasksLine(got); !strings.HasSuffix(l, "wf/a1:KIND_WORKFLOW_AGENT:Find bugs:STOP_WORKFLOW:false") || !strings.Contains(l, "sub/:KIND_SUBAGENT:Review the diff:STOP_ALONE") {
+	if l := tasksLine(got); !strings.HasSuffix(l, "wf/a1:KIND_WORKFLOW_AGENT:Find bugs:STOP_WORKFLOW:false") || !strings.Contains(l, "sub/sub:KIND_SUBAGENT:Review the diff:STOP_ALONE") {
 		t.Fatalf("tasks: %s", l)
 	}
 	before := logLine(t, h, th.Id)

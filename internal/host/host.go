@@ -233,6 +233,9 @@ type thread struct {
 	changed chan struct{}
 	sess    provider.Session
 	term    *ptyterm.Terminal
+	// records reads the background agents of the session recordsOf names, once it is closed (provider.AgentRecords).
+	records   provider.AgentReader
+	recordsOf string
 }
 
 func (t *thread) snapshot() *inabav1.Thread {

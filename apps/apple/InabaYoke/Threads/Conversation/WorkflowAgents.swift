@@ -163,30 +163,44 @@ struct AgentTranscript: View {
         .task(id: agent.id) { await watch() }
     }
 
-    /// The host sends the conversation again whenever it grows, and ends the stream once the agent is done.
+    /// The host sends the conversation again whenever it grows, and ends the stream once the agent is done. A broken
+    /// stream is opened again, as the log's is: said from the second break in a row, so it does not just freeze.
     private func watch() async {
-        let stream = conversation.service.watchWorkflowAgent()
         var req = Inaba_V1_GetWorkflowAgentRequest()
         (req.threadID, req.toolCallID, req.agentID) = (conversation.id, toolCallID, agent.id)
-        do {
-            try stream.send(req)
-            for await result in stream.results() {
-                switch result {
-                case .message(let r): (steps, error) = (r.steps, nil)
-                // Said even after steps came, so a transcript that stops following does not just freeze.
-                case .complete(let code, let e, _): if code != .ok { error = e.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
-                case .headers: break
+        var wait = 1.0
+        while !Task.isCancelled {
+            let stream = conversation.service.watchWorkflowAgent()
+            var broke: String?
+            var older = false
+            do {
+                try stream.send(req)
+                for await result in stream.results() {
+                    switch result {
+                    case .message(let r):
+                        (steps, error, wait) = (r.steps, nil, 1)
+                    case .complete(let code, let e, _):
+                        if code != .ok { broke = e.map(Problem.describe) ?? String(localized: "The connection to the host was lost.") }
+                        // A host before WatchWorkflowAgent will not have it on a second try.
+                        older = code == .unimplemented
+                    case .headers: break
+                    }
                 }
+            } catch {
+                broke = Problem.describe(error)
             }
-        } catch {
-            self.error = Problem.describe(error)
+            stream.cancel()
+            guard let broke, !Task.isCancelled else { return }
+            if wait > 1 || older { error = broke }
+            if older { return }
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 30)
         }
-        stream.cancel()
     }
 }
 
 /// The background work running now in the thread, as the host lists it: a row each, whose menu stops it or finds it in
-/// the conversation; a workflow agent opens on its own conversation too.
+/// the conversation; a workflow agent or a subagent opens on its own conversation too.
 struct RunningAgentsSection: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.watching) private var watching
@@ -199,15 +213,16 @@ struct RunningAgentsSection: View {
 
     var body: some View {
         let tasks = conversation.backgroundTasks
-        if !tasks.isEmpty {
+        // Kept while a sheet, dialog or alert it presents is up: presented from a view that is gone, it could not be closed.
+        if !tasks.isEmpty || shown != nil || confirming != nil || asked {
             Section {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     ForEach(tasks, id: \.rowID) { b in
                         HStack {
-                            // Only a workflow agent has a conversation of its own to open.
+                            // A command has no conversation of its own to open; a subagent has one from a host that names it.
                             Button { shown = b } label: { TaskLine(task: b, now: context.date) }
                                 .buttonStyle(.plain)
-                                .disabled(b.kind != .workflowAgent)
+                                .disabled(!b.opens)
                             Menu { menu(b, tasks) } label: { Label("More", systemImage: "ellipsis.circle").labelStyle(.iconOnly) }
                                 .menuStyle(.button)
                                 .buttonStyle(.borderless)
@@ -217,7 +232,7 @@ struct RunningAgentsSection: View {
                     }
                 }
             } header: {
-                Text("\(tasks.count) still running in the background")
+                if !tasks.isEmpty { Text("\(tasks.count) still running in the background") }
             }
             .sheet(item: Binding(get: { shown.map { RunningRef(tool: $0.toolCallID, agent: agent($0)) } }, set: { if $0 == nil { shown = nil } })) { ref in
                 AgentTranscript(toolCallID: ref.tool, agent: ref.agent).environment(conversation)
@@ -259,7 +274,7 @@ struct RunningAgentsSection: View {
             if sizeClass == .compact { dismiss() }
             Task { await conversation.goTo(callID: b.toolCallID, seq: b.callSeq) }
         }
-        if b.kind == .workflowAgent {
+        if b.opens {
             Button("Open Transcript", systemImage: "text.bubble") { shown = b }
         }
     }
@@ -271,6 +286,10 @@ struct RunningAgentsSection: View {
     /// The agent as the log has it, kept current as it finishes, or as the host listed it when its call is above what is
     /// read in.
     private func agent(_ b: Inaba_V1_BackgroundTask) -> Inaba_V1_WorkflowAgent {
+        // A subagent's group has the one agent, which the host may know by another id than the task's.
+        if let g = conversation.agentGroups[b.toolCallID], let a = g.agents.first(where: { $0.id == b.agentID }) ?? (g.kind == .subagent ? g.agents.first : nil) {
+            return a
+        }
         for case .tool(let t) in conversation.log.items where t.id == b.toolCallID {
             if let a = t.agents.first(where: { $0.id == b.agentID }) { return a }
         }
@@ -311,6 +330,8 @@ struct BackgroundTasksChip: View {
 
 extension Inaba_V1_BackgroundTask {
     var rowID: String { toolCallID + "/" + agentID }
+    /// Has a conversation of its own for GetWorkflowAgent: a workflow agent, or a subagent from a host that lists groups.
+    var opens: Bool { kind != .command && !agentID.isEmpty }
 }
 
 /// One piece of background work: what kind, what it is, what it does now, and since when.

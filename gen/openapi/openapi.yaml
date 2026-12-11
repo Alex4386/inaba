@@ -4565,6 +4565,39 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /v1/hosts/{host_id}/threads/{thread_id}/agents:
+        get:
+            tags:
+                - ThreadService
+            description: |-
+                The thread's background agents, by the tool call each group shows as, read from its agent on request:
+                 its open session, or the agent's own records of a closed one. Empty for an agent that keeps none.
+            operationId: ThreadService_ListAgentGroups
+            parameters:
+                - name: host_id
+                  in: path
+                  required: true
+                  description: The id of the host, from GET /v1/hosts.
+                  schema:
+                    type: string
+                - name: thread_id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListAgentGroupsResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /v1/hosts/{host_id}/threads/{thread_id}/background/{tool_call_id}/stop:
         post:
             tags:
@@ -6308,7 +6341,9 @@ paths:
         get:
             tags:
                 - ThreadService
-            description: What one agent of a background workflow the thread's agent started has done so far.
+            description: |-
+                What one background agent has done so far: an agent of a workflow, or a subagent, by its group's tool
+                 call and its id.
             operationId: ThreadService_GetWorkflowAgent
             parameters:
                 - name: host_id
@@ -6324,7 +6359,7 @@ paths:
                     type: string
                 - name: tool_call_id
                   in: path
-                  description: The call that started the workflow, and the agent of it.
+                  description: The group's tool call (AgentGroup.tool_call_id), and the agent of it.
                   required: true
                   schema:
                     type: string
@@ -7097,6 +7132,29 @@ components:
             description: |-
                 Where a message another thread's agent sent came from, as inaba-server vouched for it: the server sets it
                  on the calls it relays for agent tools (rpc.AgentFromHeader), and a host takes it only from the server.
+        AgentGroup:
+            type: object
+            properties:
+                tool_call_id:
+                    type: string
+                    description: The row it belongs to; what GetWorkflowAgent and StopBackground take.
+                kind:
+                    type: integer
+                    format: enum
+                title:
+                    type: string
+                    description: The workflow's name, or what the subagent is for.
+                agents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkflowAgent'
+                    description: Every agent of it as it stands now, activity included; no steps (GetWorkflowAgent has them).
+                done:
+                    type: boolean
+                    description: 'Over: every agent done or stopped.'
+            description: |-
+                The agents one piece of a thread's background work runs: a workflow and its agents, or one subagent.
+                 It belongs to the tool call row with the same id.
         AgentReach:
             type: object
             properties:
@@ -7366,7 +7424,10 @@ components:
                     description: 'The tool call that started it: what StopBackground takes, and where it is in the conversation.'
                 agent_id:
                     type: string
-                    description: For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+                    description: |-
+                        For an agent of a workflow or a subagent, its id, as GetWorkflowAgent takes it with tool_call_id
+                         (for a subagent, that is tool_call_id itself or the id its AgentGroup lists); empty for a command.
+                         A host from before ListAgentGroups sets it for a workflow's agents only.
                 kind:
                     type: integer
                     format: enum
@@ -9264,6 +9325,13 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/AcpAgent'
+        ListAgentGroupsResponse:
+            type: object
+            properties:
+                groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AgentGroup'
         ListAppsResponse:
             type: object
             properties:
@@ -11493,7 +11561,8 @@ components:
                         $ref: '#/components/schemas/WorkflowAgent'
                     description: |-
                         The agents a background workflow started by this call has spawned, all of them as
-                         they last stood. An update without it leaves them as they were.
+                         they last stood. An update without it leaves them as they were. ListAgentGroups has
+                         them too, with a subagent's, read from the agent on request.
                 images:
                     type: array
                     items:
@@ -11993,7 +12062,7 @@ components:
                     description: |-
                         Why a stopped agent ended without a result, when its transcript says: the model's API
                          refused it (a usage limit, say), or it was interrupted. Empty for one that only went quiet.
-            description: One agent of a background workflow, such as Claude Code's ultracode runs.
+            description: One agent of a background workflow, such as Claude Code's ultracode runs, or a subagent.
         WorkflowStep:
             type: object
             properties:

@@ -1,6 +1,7 @@
-// Package workflow reads the files of a Claude Code background workflow (ultracode): its
-// journal of agents and each agent's own transcript. ACP says nothing about a workflow
-// while it runs, so these files are how inaba shows one.
+// Package workflow reads the files of Claude Code's background agents: a workflow's (ultracode) journal of
+// agents and each agent's own transcript, and a subagent's. ACP says nothing about a workflow while it runs,
+// and in v1 nothing of a subagent's own conversation, so these files are how inaba shows them (claude.go finds
+// them from the session's id).
 //
 // shortcut: Claude Code's own file layout, read as it is today; it has no stable format, so
 // a change there leaves a call without agents rather than failing anything.
@@ -22,27 +23,6 @@ import (
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
-
-// Dir is the folder of a background workflow, from a Claude Code tool call's _meta, or ""
-// for any other call.
-func Dir(meta map[string]json.RawMessage) string {
-	var cc struct {
-		ToolResponse struct {
-			TaskType      string `json:"taskType"`
-			TranscriptDir string `json:"transcriptDir"`
-		} `json:"toolResponse"`
-	}
-	if raw, ok := meta["claudeCode"]; !ok || json.Unmarshal(raw, &cc) != nil || cc.ToolResponse.TaskType != "local_workflow" {
-		return ""
-	}
-	dir := filepath.Clean(cc.ToolResponse.TranscriptDir)
-	// Only a folder where Claude Code keeps workflows is read, whatever the call claims.
-	sep := string(filepath.Separator)
-	if !filepath.IsAbs(dir) || !strings.Contains(dir+sep, sep+"subagents"+sep+"workflows"+sep) {
-		return ""
-	}
-	return dir
-}
 
 // Agents reads the agents from the journal, in the order they started, with what each
 // running one is doing now.
@@ -143,11 +123,6 @@ func lastWrite(path string) *timestamppb.Timestamp {
 	return timestamppb.New(st.ModTime())
 }
 
-// validID keeps an agent id from naming a file outside the folder.
-func validID(id string) bool {
-	return id != "" && !strings.ContainsAny(id, `/\.`)
-}
-
 // resultText is an agent's result as text: a string as it is, an object by its summary if
 // it has one, else as JSON.
 func resultText(raw json.RawMessage) string {
@@ -163,6 +138,12 @@ func resultText(raw json.RawMessage) string {
 	}
 	return string(raw)
 }
+
+// OneLine folds whitespace and cuts text at n characters, as an agent's result and activity are.
+func OneLine(s string, n int) string { return oneLine(s, n) }
+
+// Shorten cuts text at n characters, as a step's output is.
+func Shorten(s string, n int) string { return shorten(s, n) }
 
 // oneLine folds whitespace and cuts text at n characters.
 func oneLine(s string, n int) string {
@@ -273,6 +254,9 @@ func latestActivity(path string) string {
 	}
 	return ""
 }
+
+// Brief is the part of a tool's input that says what it is doing, as a workflow agent's step shows it.
+func Brief(input map[string]any) string { return brief(input, "") }
 
 // brief is the part of a tool's input that says what it is doing, after sep.
 func brief(input map[string]any, sep string) string {

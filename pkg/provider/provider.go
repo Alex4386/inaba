@@ -173,6 +173,22 @@ type TaskStopper interface {
 	StopTask(ctx context.Context, callID string) error
 }
 
+// AgentReader is a Session, or what AgentRecords gives for a session no longer open: the agents its agent ran in
+// the background, grouped by the tool call each group shows as, read on request.
+type AgentReader interface {
+	// AgentGroups is every group the session started, as each stands now; agents without their steps.
+	AgentGroups(ctx context.Context) ([]*inabav1.AgentGroup, error)
+	// AgentSteps is one agent's own conversation, by its group's tool call and its id as AgentGroups gives them.
+	AgentSteps(ctx context.Context, callID, agentID string) ([]*inabav1.WorkflowStep, error)
+}
+
+// AgentRecords is a Provider that reads a session's background agents from its agent's own records with no
+// session open: for a thread whose session has closed, or after the host restarts. cfg is as Open takes it;
+// only Cwd, NativeSessionID and Env are read. The reader may keep what it read, to read only what is new.
+type AgentRecords interface {
+	AgentRecords(cfg Config) AgentReader
+}
+
 // RawCaller sends a request of the agent's own protocol, for features inaba has no
 // method for. Implemented by Sessions.
 type RawCaller interface {

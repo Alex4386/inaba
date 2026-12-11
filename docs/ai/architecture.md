@@ -32,6 +32,29 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   ends it all by ending the agent's process, and `StopBackground` stops one through the agent itself in v2
   (`provider.TaskStopper`: `session/cancel` of a child, `terminal/cancel`, `tool_call/cancel`), or in v1 by asking the
   agent to (a `UserMessage.stop_task` turn).
+  Background agents (a workflow's agents, a subagent) are read on request, never from `_meta`: one Go interface,
+  `provider.AgentReader` (`AgentGroups`, `AgentSteps`) on an open Session, and `provider.AgentRecords` on a Provider
+  for a closed one, behind the host's `ListAgentGroups`/`WatchAgentGroups` and `GetWorkflowAgent`/`WatchWorkflowAgent`
+  (`internal/host/files.go`, which matches each group to a row of the thread's by its call, or for a subagent by its
+  agent's id, and drops the rest). Sources: (A) in ACP v2 a child session's words and tool calls are kept as its steps
+  (`acp/child2.go`, in `v2.children`); its tool calls also show in the parent thread, as v1's did (its words do not),
+  with its row, task and report, and what it asks (permissions, forms) is asked of the thread as before. (B) Claude Code's files (`internal/workflow/claude.go`):
+  the session's transcript, found by its id under the config folder (`CLAUDE_CONFIG_DIR` of host, then provider,
+  then thread env, last wins, case-insensitive on Windows; else `~/.claude`; listed, not globbed), is read for the
+  session's whole life from its start (`workflow.Index`, `acp/background.go`): each tool result's launch (a
+  workflow's `runId`, a command's `backgroundTaskId`, an async subagent's `agentId`) and each task-notification. The
+  session takes up only launches of its own calls: a task id to stop by, a workflow to watch (`ToolCall.agents`,
+  pushed as before), in v1 a task to wait on. A workflow's folder is `<session>/subagents/workflows/<runId>`, a
+  subagent's `<session>/subagents/agent-<id>.jsonl` with its `.meta.json` (`toolUseId`, `finished`), built from ids
+  checked against `^[A-Za-z0-9_-]{1,64}$` (`wf_` for a run); a group whose files are gone (a fork's copy) is dropped.
+  Files are opened, read and closed per poll. Known limits: after `/clear` Claude Code writes under a session id the
+  adapter never says, so the index also reads the project folder's other transcripts written since the session began
+  (what it finds there of another session's is dropped by the host, matching no row); an agent run through WSL or on
+  another machine has its files elsewhere and shows nothing; Codex in v1 shows no subagents (inaba does not send
+  `clientCapabilities.subagents`); Claude in v2 replays no child history on resume, so after a host restart its
+  subagents come from (B). Not built, for later behind the same interface: OpenCode (`opencode/session/child_update`,
+  its SQLite), Qwen (`qwen/status/session/agents|agent_trace`), Kilo (SQLite), Grok (`updates.jsonl`), Gemini
+  (`chats/<parentSid>/<agentId>.jsonl`), Copilot (unknown).
 - `inaba-server` (`cmd/inaba-server`, `internal/server`, `internal/store`) is the **server**:
   accounts, hosts, notifications, and the web UI. Hosts dial out to it over a tunnel
   (`internal/tunnel`); the server relays API calls to them as `/v1/hosts/{id}/...`, and, with no

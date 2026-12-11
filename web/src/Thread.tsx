@@ -122,8 +122,8 @@ import { ThreadMenuItems, useThreadDialogs } from "@/components/entity-menus";
 import { ThreadSettingsDialog, type ThreadSection } from "@/components/thread-settings-dialog";
 import { bindingOf, formatBinding, matches, useKeybindings } from "@/lib/keybindings";
 import { cn, formatDuration, pathNames } from "@/lib/utils";
-import { type AgentFrom, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, type PermissionRequest_Option, type ReachAsk, type SentTo, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
-import { backgroundTasks, revealCall, runningSummary, stopChoice } from "@/lib/background";
+import { type AgentFrom, type AgentGroup, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, type PermissionRequest_Option, type ReachAsk, type SentTo, WorkflowAgentSchema } from "@/gen/inaba/v1/host_pb";
+import { backgroundTasks, opensTranscript, revealCall, runningSummary, stopChoice, withGroups } from "@/lib/background";
 import { inFolder } from "@/lib/host-path";
 import { matchOffsets, planMarkdown, quoteMarkdown } from "@/lib/thread-text";
 import { applyDelta, emptyLog, type Item, laidOut, type Log, type Turn } from "@/lib/thread-log";
@@ -625,7 +625,28 @@ export function ThreadView({
     (toolCallId: string, agentId: string, signal: AbortSignal) => link.threads.watchWorkflowAgent({ threadId, toolCallId, agentId }, { signal }),
     [link, threadId],
   );
-  const running = thread ? backgroundTasks(thread, workflows) : [];
+  // The thread's background agents as the host reads them from its agent (ListAgentGroups): watched while something
+  // runs, in a turn (a subagent in the foreground) or in the background, read once otherwise, as a turn ends too. A
+  // host older than them answers Unimplemented, and the conversation's own (ToolCall.agents) stand alone.
+  const [groups, setGroups] = useState<AgentGroup[]>([]);
+  const working = (thread?.backgroundTasks.length ?? 0) > 0 || (thread !== undefined && thread.status !== ThreadStatus.IDLE);
+  useEffect(() => {
+    const abort = new AbortController();
+    void (async () => {
+      while (!abort.signal.aborted) {
+        try {
+          if (!working) return setGroups((await link.threads.listAgentGroups({ threadId }, { signal: abort.signal })).groups);
+          for await (const res of link.threads.watchAgentGroups({ threadId }, { signal: abort.signal })) setGroups(res.groups);
+        } catch (e) {
+          if (ConnectError.from(e).code === Code.Unimplemented) return;
+        }
+        await link.settle(abort.signal);
+      }
+    })();
+    return () => abort.abort();
+  }, [link, threadId, working]);
+  const agentGroups = withGroups(workflows, groups);
+  const running = thread ? backgroundTasks(thread, agentGroups) : [];
   // One task stops alone, through the agent, or, where nothing stops it alone, with all the background work.
   const stopTask = (b: BackgroundTask) =>
     void (b.stop === BackgroundTask_Stop.ALL_ONLY
@@ -833,7 +854,7 @@ export function ThreadView({
             className="absolute top-14 right-3 z-10"
           >
             <WorkflowReader value={readWorkflowAgent}>
-              <RunningAgents tasks={running} open={agentsOpen} onOpenChange={setAgentsOpen} workflows={workflows} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
+              <RunningAgents tasks={running} open={agentsOpen} onOpenChange={setAgentsOpen} workflows={agentGroups} onStop={driving ? stopTask : undefined} onGoTo={(b) => goTo.current?.(b.toolCallId, b.callSeq)} />
             </WorkflowReader>
           </WhereCard>
         )}
@@ -1025,7 +1046,9 @@ export function ThreadView({
           <div className="flex min-h-0 flex-1">
             <div className="flex min-w-0 flex-1 flex-col">
               <AnswerLinksContext value={answerLinks}>
-                <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} background={running} onBackground={() => (setInfo(true), setAgentsOpen(true))} goTo={goTo} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+                <AgentGroups value={groups}>
+                  <Chat link={link} thread={thread} busy={busy} refresh={refresh} onStatus={loadGit} onOpen={onOpen} mentions={modules.has("files")} provider={provider} providers={providers} locked={!driving} pending={pending} onThread={setThread} onTools={agentTools} onTurns={setTurns} onWorkflows={setWorkflows} background={running} onBackground={() => (setInfo(true), setAgentsOpen(true))} goTo={goTo} onTurnChanges={showTurn} onSide={(id) => setSide({ id })} />
+                </AgentGroups>
               </AnswerLinksContext>
             </div>
             {sideChat && !isMobile && <div className="flex w-[min(32rem,45%)] shrink-0 flex-col border-l">{sideChat}</div>}
@@ -2437,6 +2460,8 @@ function MessageActions({ text, at, onRewind, onFork }: { text: string; at: numb
 function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" }>; loadAttachment?: (seq: bigint, index: number) => Promise<Attachment> }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // The host's group for this row, a subagent's too, or, where it lists none, the agents the log carries.
+  const agents = useContext(AgentGroups).find((g) => g.toolCallId === item.id)?.agents ?? item.agents;
   const more = Boolean(item.output || item.images.length || (item.input && item.input !== item.title));
   const title = (
     <>
@@ -2471,13 +2496,15 @@ function ToolRow({ item, loadAttachment }: { item: Extract<Item, { type: "tool" 
           ))}
         </div>
       )}
-      {item.agents.length > 0 && <WorkflowAgents toolCallId={item.id} agents={item.agents} />}
+      {agents.length > 0 && <WorkflowAgents toolCallId={item.id} agents={agents} />}
     </Row>
   );
 }
 
 type WorkflowAgentItem = Extract<Item, { type: "tool" }>["agents"][number];
 type Workflow = { toolCallId: string; agents: WorkflowAgentItem[] };
+/** The thread's background agents by the row each belongs to, as the host lists them (ListAgentGroups). */
+const AgentGroups = createContext<AgentGroup[]>([]);
 
 /** A kind of background work as an icon. */
 const taskIcons: Record<BackgroundTask_Kind, ReactNode> = {
@@ -2495,7 +2522,7 @@ const taskKinds: Record<BackgroundTask_Kind, MessageKey> = {
 
 /**
  * The background work running now, as the host lists it, folded under how many: a row each, whose menu stops it
- * or finds it in the conversation; a workflow agent opens on its own conversation too. None, nothing.
+ * or finds it in the conversation; an agent, of a workflow or a subagent, opens on its own conversation too. None, nothing.
  */
 function RunningAgents({
   tasks,
@@ -2517,9 +2544,9 @@ function RunningAgents({
   // A task nothing stops alone, waiting on the person's word to restart the agent for it.
   const [confirming, setConfirming] = useState<BackgroundTask>();
   const now = useNow(tasks.length > 0);
-  // The one open stays open as it finishes, read from the workflows as they now stand, or as the host listed it
-  // when its call is above what is read in.
-  const agent = shown && (workflows.find((w) => w.toolCallId === shown.toolCallId)?.agents.find((a) => a.id === shown.id) ?? shown.as);
+  // The one open stays open as it finishes, read from the workflows as they now stand (a subagent, by its call, is
+  // its group's one agent), or as the host listed it when its call is above what is read in.
+  const agent = shown && (workflows.find((w) => w.toolCallId === shown.toolCallId)?.agents.find((a) => a.id === shown.id || shown.id === shown.toolCallId) ?? shown.as);
   if (!tasks.length && !agent) return null;
   const transcript = (b: BackgroundTask) =>
     setShown({ toolCallId: b.toolCallId, id: b.agentId, as: create(WorkflowAgentSchema, { id: b.agentId, label: b.what, activity: b.activity, startedAt: b.startedAt }) });
@@ -2532,12 +2559,12 @@ function RunningAgents({
       </CollapsibleTrigger>
       <CollapsibleContent className="grid max-h-64 gap-0.5 overflow-y-auto pt-0.5">
         {tasks.map((b) => {
-          const isAgent = b.kind === BackgroundTask_Kind.WORKFLOW_AGENT;
+          const isAgent = opensTranscript(b);
           const stop = stopChoice(b, tasks);
           const what = b.what || b.agentId || t(taskKinds[b.kind]);
           return (
             <div key={b.toolCallId + "/" + b.agentId} className="hover:bg-muted flex min-w-0 items-center rounded-md text-xs">
-              {/* Only a workflow agent has a conversation of its own to open. */}
+              {/* Only an agent, of a workflow or a subagent, has a conversation of its own to open. */}
               <button type="button" disabled={!isAgent} className="flex min-w-0 flex-1 items-center gap-2 py-1 pl-2 text-left" onClick={() => transcript(b)}>
                 <span className="text-muted-foreground shrink-0 [&>svg]:size-3.5" title={t(taskKinds[b.kind])}>
                   {taskIcons[b.kind]}
@@ -2661,16 +2688,28 @@ function AgentTranscript({ toolCallId, agent }: { toolCallId: string; agent: Wor
     // Another agent: none of the last one's steps while its own are on their way.
     setSteps(undefined);
     setError(undefined);
-    // The host sends the conversation again whenever it grows, and ends the stream once the agent is done.
+    // The host sends the conversation again whenever it grows, and ends the stream once the agent is done. A broken
+    // stream is opened again, as the log's is: said from the second break in a row, so it does not just freeze.
     const abort = new AbortController();
     void (async () => {
-      try {
-        for await (const res of read(toolCallId, agent.id, abort.signal)) {
-          setSteps(res.steps);
-          setError(undefined);
+      let wait = 1_000;
+      while (!abort.signal.aborted) {
+        try {
+          for await (const res of read(toolCallId, agent.id, abort.signal)) {
+            setSteps(res.steps);
+            setError(undefined);
+            wait = 1_000;
+          }
+          return;
+        } catch (e) {
+          if (abort.signal.aborted) return;
+          // A host before WatchWorkflowAgent will not have it on a second try.
+          const older = ConnectError.from(e).code === Code.Unimplemented;
+          if (wait > 1_000 || older) setError(errorText(e));
+          if (older) return;
         }
-      } catch (e) {
-        if (!abort.signal.aborted) setError(errorText(e));
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        wait = Math.min(wait * 2, 30_000);
       }
     })();
     return () => abort.abort();

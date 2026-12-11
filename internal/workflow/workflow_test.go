@@ -1,42 +1,12 @@
 package workflow
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
-
-func TestDirOnlyFromAWorkflowFolder(t *testing.T) {
-	meta := func(taskType, dir string) map[string]json.RawMessage {
-		raw, _ := json.Marshal(map[string]any{"toolResponse": map[string]any{"taskType": taskType, "transcriptDir": dir}})
-		return map[string]json.RawMessage{"claudeCode": raw}
-	}
-	// An absolute path as the platform spells it: Windows wants a drive, and cleans to backslashes.
-	ok := filepath.FromSlash("/home/a/.claude/projects/p/s/subagents/workflows/wf_1")
-	if runtime.GOOS == "windows" {
-		ok = `C:` + ok
-	}
-	for _, tc := range []struct {
-		meta map[string]json.RawMessage
-		want string
-	}{
-		{meta("local_workflow", ok), ok},
-		{meta("local_workflow", ok+"/"), ok},
-		{meta("local_agent", ok), ""},
-		{meta("local_workflow", "/etc"), ""},
-		{meta("local_workflow", "relative/subagents/workflows/wf"), ""},
-		{meta("local_workflow", "/x/subagents/workflows/../../../etc"), ""},
-		{nil, ""},
-	} {
-		if got := Dir(tc.meta); got != tc.want {
-			t.Errorf("%s: %q, want %q", tc.meta["claudeCode"], got, tc.want)
-		}
-	}
-}
 
 func write(t *testing.T, dir, name, text string) {
 	t.Helper()

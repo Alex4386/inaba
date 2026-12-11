@@ -1,7 +1,7 @@
 // The thread's background work as the host lists it (Thread.backgroundTasks): what stopping it says, and
 // finding the tool call that started it in the conversation.
 import { create } from "@bufbuild/protobuf";
-import { type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
+import { type AgentGroup, type BackgroundTask, BackgroundTask_Kind, BackgroundTask_Stop, BackgroundTaskSchema, type WorkflowAgent } from "@/gen/inaba/v1/host_pb";
 import type { MessageKey, Translate } from "@/lib/i18n";
 
 /** What stopping only the turn leaves of the background work: what keeps running, and that workflows end with it. */
@@ -24,6 +24,17 @@ export function backgroundTasks(thread: { backgroundTasks: BackgroundTask[]; bac
       ),
   );
 }
+
+/**
+ * The workflows the conversation shows (ToolCall.agents), each as the host's groups list it where they do
+ * (ListAgentGroups), with the groups, such as a subagent's, whose call the log has no agents for.
+ */
+export function withGroups(workflows: { toolCallId: string; agents: WorkflowAgent[] }[], groups: AgentGroup[]) {
+  return [...groups.map((g) => ({ toolCallId: g.toolCallId, agents: g.agents })), ...workflows.filter((w) => !groups.some((g) => g.toolCallId === w.toolCallId))];
+}
+
+/** Whether a task has a conversation of its own to open (GetWorkflowAgent): an agent of a workflow, or a subagent its host names. */
+export const opensTranscript = (b: BackgroundTask) => b.agentId !== "" && (b.kind === BackgroundTask_Kind.WORKFLOW_AGENT || b.kind === BackgroundTask_Kind.SUBAGENT);
 
 /** What runs in the background, said in one line by kind: "2 subagents running", or with kinds mixed, "3 background tasks running". */
 export function runningSummary(tasks: BackgroundTask[], t: Translate) {

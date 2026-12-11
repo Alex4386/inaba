@@ -102,12 +102,22 @@ type session struct {
 	images bool
 	// What the last turn used, as its PromptResponse said.
 	turnUsage *inabav1.TurnUsage
-	// The tool calls whose background workflow is being watched.
+	// The tool calls known to start a background workflow, and whether its agents are watched yet.
 	watching map[string]bool
-	// The tool calls whose background task (a command, a subagent) is waited on, and whether the
-	// transcript is being read for their ends.
-	background         map[string]bool
-	watchingTranscript bool
+	// workflowCalls are the calls of the Workflow tool, by their first update, whose progress card v2 leaves out.
+	workflowCalls map[string]bool
+	// workflows are the agents of each watched workflow as they last stood, by its call.
+	workflows map[string][]*inabav1.WorkflowAgent
+	// The tool calls whose background task (a command, a subagent) is waited on, in v1.
+	background map[string]bool
+	// calls are this session's tool calls, by id, with their latest titles; acted those whose launch was taken up.
+	calls map[string]string
+	acted map[string]bool
+	// root is Claude Code's config folder as the agent's process has it; files the session's transcript, read
+	// for what its calls launched (background.go); nudged has it read now.
+	root   string
+	files  *workflow.Index
+	nudged chan struct{}
 	// What each tool call is for, as its input described it, for a task it starts.
 	described map[string]string
 	// The id Claude Code gave the background task each tool call started, a workflow's included, to stop it by.
@@ -130,13 +140,26 @@ func (p *Provider) Open(ctx context.Context, cfg provider.Config, emit provider.
 			s.Close()
 			return nil, err
 		}
+		go s.watchTranscript(s.root)
 		return &session2{s}, nil
 	}
 	if err := s.start(ctx, cfg); err != nil {
 		s.Close()
 		return nil, err
 	}
+	go s.watchTranscript(s.root)
 	return s, nil
+}
+
+// AgentRecords reads a closed session's background agents from Claude Code's files, as the agent's process
+// would find them: with the host's environment, then the provider's, then the session's (provider.AgentRecords).
+// Another agent's session has none there, and gives none.
+func (p *Provider) AgentRecords(cfg provider.Config) provider.AgentReader {
+	env := append(append(os.Environ(), p.Env...), cfg.Env...)
+	if x := workflow.NewIndex(workflow.Root(env, cfg.Cwd), cfg.NativeSessionID); x != nil {
+		return x
+	}
+	return nil
 }
 
 // Check starts the agent and introduces itself, without opening a session, to learn
@@ -224,7 +247,8 @@ func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*sessio
 	if err != nil {
 		return nil, nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
-	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{})}
+	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{}),
+		root: workflow.Root(cmd.Env, dir), nudged: make(chan struct{}, 1)}
 	return s, stdout, nil
 }
 
@@ -623,6 +647,7 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 			Id: string(t.ToolCallId), Title: t.Title, Kind: string(t.Kind), Status: string(t.Status), Raw: rawValue(u),
 			Input: toolInput(t.RawInput), Output: out, Images: images,
 		}}})
+		s.seeCall(string(t.ToolCallId), t.Title)
 	case u.ToolCallUpdate != nil:
 		t := u.ToolCallUpdate
 		title, _ := t.Title.Value()
@@ -637,36 +662,7 @@ func (s *session) onUpdate(u sdk.SessionUpdate) {
 			Id: string(t.ToolCallId), Title: title, Kind: string(kind), Status: string(status), Raw: rawValue(u),
 			Input: toolInput(input), Output: out, Images: images,
 		}}})
-		if meta, ok := t.Meta.Value(); ok {
-			if task, _ := claudeTask(meta); task != "" {
-				s.mu.Lock()
-				if s.tasks == nil {
-					s.tasks = map[string]string{}
-				}
-				s.tasks[string(t.ToolCallId)] = task
-				s.mu.Unlock()
-			}
-			if backgroundTask(meta) != "" {
-				id := string(t.ToolCallId)
-				s.mu.Lock()
-				what := s.described[id]
-				s.mu.Unlock()
-				if what == "" {
-					what = title
-				}
-				s.startBackground(id, what)
-			}
-			if dir := workflow.Dir(meta); dir != "" {
-				id := string(t.ToolCallId)
-				s.mu.Lock()
-				start := !s.watching[id]
-				s.watching[id] = true
-				s.mu.Unlock()
-				if start {
-					go s.watchWorkflow(id, dir)
-				}
-			}
-		}
+		s.seeCall(string(t.ToolCallId), title)
 	case u.Plan != nil:
 		s.emit(&inabav1.Event{Payload: &inabav1.Event_Plan{Plan: &inabav1.Plan{Entries: planEntries(u.Plan.Entries)}}})
 	case u.PlanUpdate != nil:

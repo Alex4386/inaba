@@ -105,6 +105,12 @@ const (
 	// ThreadServiceGetAttachmentProcedure is the procedure name of the ThreadService's GetAttachment
 	// RPC.
 	ThreadServiceGetAttachmentProcedure = "/inaba.v1.ThreadService/GetAttachment"
+	// ThreadServiceListAgentGroupsProcedure is the procedure name of the ThreadService's
+	// ListAgentGroups RPC.
+	ThreadServiceListAgentGroupsProcedure = "/inaba.v1.ThreadService/ListAgentGroups"
+	// ThreadServiceWatchAgentGroupsProcedure is the procedure name of the ThreadService's
+	// WatchAgentGroups RPC.
+	ThreadServiceWatchAgentGroupsProcedure = "/inaba.v1.ThreadService/WatchAgentGroups"
 	// ThreadServiceGetWorkflowAgentProcedure is the procedure name of the ThreadService's
 	// GetWorkflowAgent RPC.
 	ThreadServiceGetWorkflowAgentProcedure = "/inaba.v1.ThreadService/GetWorkflowAgent"
@@ -413,6 +419,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	threadServiceListAgentGroupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("ListAgentGroups"),
+			Procedure:        ThreadServiceListAgentGroupsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	threadServiceWatchAgentGroupsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_inaba_v1_host_proto.Services().ByName("ThreadService").Methods().ByName("WatchAgentGroups"),
+			Procedure:  ThreadServiceWatchAgentGroupsProcedure,
+		}
+	})
 	threadServiceGetWorkflowAgentSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -522,7 +543,13 @@ type ThreadServiceClient interface {
 	// event and its place among the images. Subscribe leaves images' bytes out; this is
 	// where they come from.
 	GetAttachment(context.Context, *v1.GetAttachmentRequest) (*v1.Attachment, error)
-	// What one agent of a background workflow the thread's agent started has done so far.
+	// The thread's background agents, by the tool call each group shows as, read from its agent on request:
+	// its open session, or the agent's own records of a closed one. Empty for an agent that keeps none.
+	ListAgentGroups(context.Context, *v1.ListAgentGroupsRequest) (*v1.ListAgentGroupsResponse, error)
+	// The groups again whenever they change, the first send being all of them.
+	WatchAgentGroups(context.Context, *v1.ListAgentGroupsRequest) (ThreadServiceWatchAgentGroupsClientStream, error)
+	// What one background agent has done so far: an agent of a workflow, or a subagent, by its group's tool
+	// call and its id.
 	GetWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error)
 	// The agent's conversation again whenever it grows, until the agent is done.
 	WatchWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (ThreadServiceWatchWorkflowAgentClientStream, error)
@@ -548,6 +575,27 @@ type ThreadServiceClient interface {
 // service clients may share a single connect.Client.
 func NewThreadServiceClient(client *connect.Client) ThreadServiceClient {
 	return &threadServiceClient{client: client}
+}
+
+// ThreadServiceWatchAgentGroupsClientStream is the client stream for the ThreadService's
+// WatchAgentGroups RPC.
+type ThreadServiceWatchAgentGroupsClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s ThreadServiceWatchAgentGroupsClientStream) Receive() (*v1.ListAgentGroupsResponse, error) {
+	var res v1.ListAgentGroupsResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s ThreadServiceWatchAgentGroupsClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // ThreadServiceWatchWorkflowAgentClientStream is the client stream for the ThreadService's
@@ -684,7 +732,13 @@ type ThreadServiceHandler interface {
 	// event and its place among the images. Subscribe leaves images' bytes out; this is
 	// where they come from.
 	GetAttachment(context.Context, *v1.GetAttachmentRequest) (*v1.Attachment, error)
-	// What one agent of a background workflow the thread's agent started has done so far.
+	// The thread's background agents, by the tool call each group shows as, read from its agent on request:
+	// its open session, or the agent's own records of a closed one. Empty for an agent that keeps none.
+	ListAgentGroups(context.Context, *v1.ListAgentGroupsRequest) (*v1.ListAgentGroupsResponse, error)
+	// The groups again whenever they change, the first send being all of them.
+	WatchAgentGroups(context.Context, *v1.ListAgentGroupsRequest, ThreadServiceWatchAgentGroupsServerStream) error
+	// What one background agent has done so far: an agent of a workflow, or a subagent, by its group's tool
+	// call and its id.
 	GetWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error)
 	// The agent's conversation again whenever it grows, until the agent is done.
 	WatchWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest, ThreadServiceWatchWorkflowAgentServerStream) error
@@ -738,12 +792,30 @@ func RegisterThreadServiceHandler(server *connect.Server, svc ThreadServiceHandl
 		connect.Method{Spec: threadServiceForkThreadSpec(), Handler: adapter.forkThread},
 		connect.Method{Spec: threadServiceListEventsSpec(), Handler: adapter.listEvents},
 		connect.Method{Spec: threadServiceGetAttachmentSpec(), Handler: adapter.getAttachment},
+		connect.Method{Spec: threadServiceListAgentGroupsSpec(), Handler: adapter.listAgentGroups},
+		connect.Method{Spec: threadServiceWatchAgentGroupsSpec(), Handler: adapter.watchAgentGroups},
 		connect.Method{Spec: threadServiceGetWorkflowAgentSpec(), Handler: adapter.getWorkflowAgent},
 		connect.Method{Spec: threadServiceWatchWorkflowAgentSpec(), Handler: adapter.watchWorkflowAgent},
 		connect.Method{Spec: threadServiceStopBackgroundSpec(), Handler: adapter.stopBackground},
 		connect.Method{Spec: threadServiceSubscribeSpec(), Handler: adapter.subscribe},
 		connect.Method{Spec: threadServiceSubscribeLogSpec(), Handler: adapter.subscribeLog},
 	)
+}
+
+// ThreadServiceWatchAgentGroupsServerStream is the server stream for the ThreadService's
+// WatchAgentGroups RPC.
+type ThreadServiceWatchAgentGroupsServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s ThreadServiceWatchAgentGroupsServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s ThreadServiceWatchAgentGroupsServerStream) Send(res *v1.ListAgentGroupsResponse) error {
+	return s.stream.Send(res)
 }
 
 // ThreadServiceWatchWorkflowAgentServerStream is the server stream for the ThreadService's
@@ -902,6 +974,14 @@ func (UnimplementedThreadServiceHandler) ListEvents(context.Context, *v1.ListEve
 
 func (UnimplementedThreadServiceHandler) GetAttachment(context.Context, *v1.GetAttachmentRequest) (*v1.Attachment, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.GetAttachment is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) ListAgentGroups(context.Context, *v1.ListAgentGroupsRequest) (*v1.ListAgentGroupsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.ListAgentGroups is not implemented")
+}
+
+func (UnimplementedThreadServiceHandler) WatchAgentGroups(context.Context, *v1.ListAgentGroupsRequest, ThreadServiceWatchAgentGroupsServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "inaba.v1.ThreadService.WatchAgentGroups is not implemented")
 }
 
 func (UnimplementedThreadServiceHandler) GetWorkflowAgent(context.Context, *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error) {
@@ -1142,6 +1222,22 @@ func (c *threadServiceClient) GetAttachment(ctx context.Context, req *v1.GetAtta
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *threadServiceClient) ListAgentGroups(ctx context.Context, req *v1.ListAgentGroupsRequest) (*v1.ListAgentGroupsResponse, error) {
+	var res v1.ListAgentGroupsResponse
+	if err := c.client.CallUnary(ctx, threadServiceListAgentGroupsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *threadServiceClient) WatchAgentGroups(ctx context.Context, req *v1.ListAgentGroupsRequest) (ThreadServiceWatchAgentGroupsClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, threadServiceWatchAgentGroupsSpec(), req)
+	if err != nil {
+		return ThreadServiceWatchAgentGroupsClientStream{}, err
+	}
+	return ThreadServiceWatchAgentGroupsClientStream{stream: stream}, nil
 }
 
 func (c *threadServiceClient) GetWorkflowAgent(ctx context.Context, req *v1.GetWorkflowAgentRequest) (*v1.GetWorkflowAgentResponse, error) {
@@ -1508,6 +1604,26 @@ func (h threadServiceHandler) getAttachment(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h threadServiceHandler) listAgentGroups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAgentGroupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAgentGroups(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h threadServiceHandler) watchAgentGroups(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAgentGroupsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchAgentGroups(ctx, &req, ThreadServiceWatchAgentGroupsServerStream{stream: stream})
 }
 
 func (h threadServiceHandler) getWorkflowAgent(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

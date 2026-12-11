@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -158,10 +159,11 @@ func (a *fakeAgentImpl) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.
 		a.mu.Unlock()
 		return done, nil
 	case "background":
-		// A command sent to the background, as Claude Code says of one.
-		bg := sdk.UpdateToolCall("bg1", sdk.WithUpdateTitle("sleep 60"), sdk.WithUpdateKind(sdk.ToolKindExecute))
-		bg.ToolCallUpdate.Meta = sdk.PatchSet(sdk.Meta{"claudeCode": json.RawMessage(`{"toolResponse":{"backgroundTaskId":"task7"}}`)})
-		a.update(bg)
+		// A command sent to the background, as Claude Code records one in the session's transcript.
+		dir := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", "p")
+		_ = os.MkdirAll(dir, 0o700)
+		_ = os.WriteFile(filepath.Join(dir, "s1.jsonl"), []byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"bg1"}]},"toolUseResult":{"backgroundTaskId":"task7"}}`+"\n"), 0o600)
+		a.update(sdk.UpdateToolCall("bg1", sdk.WithUpdateTitle("sleep 60"), sdk.WithUpdateKind(sdk.ToolKindExecute)))
 		return done, nil
 	case "hang":
 		<-a.cancelled

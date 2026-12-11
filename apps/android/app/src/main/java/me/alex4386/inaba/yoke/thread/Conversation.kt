@@ -32,6 +32,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -332,6 +333,7 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     suspend fun run() = coroutineScope {
         launch { follow() }
         launch { followBrowser() }
+        launch { followAgentGroups() }
         // Opened before the host's list was read, as from a notification: its copy, once there is one.
         if (thread == null) launch { snapshotFlow { workspace.threads }.filterNotNull().first().find { it.id == threadId }?.let { if (thread == null) thread = it } }
         launch { heartbeats() }
@@ -438,6 +440,54 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
             }
             delay(wait)
             wait = minOf(wait * 2, 30_000)
+        }
+    }
+
+    /**
+     * The thread's background agents, workflows' and subagents', by the tool call row each belongs to, as the host reads
+     * them from its agent: followed while work runs, in a turn or in the background, read once otherwise. Stays empty on a host before
+     * ListAgentGroups, where rows draw the log's Tool.agents as before.
+     */
+    var agentGroups by mutableStateOf<Map<String, Host.AgentGroup>>(emptyMap())
+        private set
+
+    private suspend fun followAgentGroups() {
+        val req = Host.ListAgentGroupsRequest.newBuilder().setThreadId(threadId).build()
+        var older = false
+        snapshotFlow { busy || (steady?.backgroundTasksCount ?: 0) > 0 }.collectLatest { running ->
+            if (older) return@collectLatest
+            if (!running) {
+                try {
+                    agentGroups = threads.listAgentGroups(req).getOrThrow().groupsList.associateBy { it.toolCallId }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) older = true
+                }
+                return@collectLatest
+            }
+            var wait = 1000L
+            while (true) {
+                val s = threads.watchAgentGroups(emptyMap())
+                try {
+                    s.sendAndClose(req)
+                    for (r in s.responseChannel()) {
+                        wait = 1000
+                        agentGroups = r.groupsList.associateBy { it.toolCallId }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if ((e as? ConnectException)?.code == Code.UNIMPLEMENTED) {
+                        older = true
+                        return@collectLatest
+                    }
+                } finally {
+                    s.receiveClose()
+                }
+                delay(wait)
+                wait = minOf(wait * 2, 30_000)
+            }
         }
     }
 
@@ -759,8 +809,8 @@ class Conversation(private val app: YokeApp, private val workspace: HostWorkspac
     }
 
     /**
-     * One workflow agent's own conversation, sent again whenever it grows until the agent is done; why it stopped
-     * following is thrown.
+     * One background agent's own conversation, a workflow's or a subagent's, sent again whenever it grows until the agent
+     * is done; why it stopped following is thrown.
      */
     suspend fun watchAgent(toolCallId: String, agentId: String, steps: (List<Host.WorkflowStep>) -> Unit) {
         val s = threads.watchWorkflowAgent(emptyMap())

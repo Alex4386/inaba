@@ -1,60 +1,33 @@
 package acp
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
-	"io"
-	"os"
-	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
+	"github.com/Alex4386/inaba/internal/workflow"
 )
 
-// Claude Code runs a command or a subagent in the background when asked: the tool call ends at once,
-// and the agent is told when the task does, by a notification that starts a turn of its own. ACP says
-// nothing of either, so the thread looked done while its agent waited on the task. The tool call says
-// it started one; the session's transcript says when it ended.
+// Claude Code runs a command, a subagent or a workflow in the background when asked: the tool call ends at once,
+// and the agent is told when the task does, by a notification that starts a turn of its own. ACP v1 says nothing
+// of either, so the thread looked done while its agent waited on the task, and neither v1 nor v2 says what a
+// workflow's agents do. The session's transcript says what each call launched and when a task ended: it is read
+// for the session's whole life (workflow.Index), from its start, whatever agent it is, as only Claude Code's
+// session has one where the index looks.
 //
-// shortcut: Claude Code's own transcript, read as it is today; a change there leaves a task shown as
-// waited on until the session closes, rather than failing anything.
+// shortcut: Claude Code's own transcript, read as it is today; a change there leaves a task shown as waited on
+// until the session closes, and a workflow without agents, rather than failing anything.
 
-// How often the transcript is read for tasks that ended, while any are waited on.
+// How often the transcript is read for what is new.
 var backgroundPoll = 2 * time.Second
 
-// claudeTask is the id Claude Code gave the task a tool call started in the background, from its _meta,
-// and whether that is a workflow; "" for any other call.
-func claudeTask(meta map[string]json.RawMessage) (id string, workflow bool) {
-	var cc struct {
-		ToolResponse struct {
-			BackgroundTaskID string `json:"backgroundTaskId"`
-			Status           string `json:"status"`
-			TaskID           string `json:"taskId"`
-			TaskType         string `json:"taskType"`
-		} `json:"toolResponse"`
-	}
-	if raw, ok := meta["claudeCode"]; !ok || json.Unmarshal(raw, &cc) != nil {
-		return "", false
-	}
-	r := cc.ToolResponse
-	switch {
-	case r.BackgroundTaskID != "":
-		return r.BackgroundTaskID, false
-	case r.Status == "async_launched":
-		return r.TaskID, r.TaskType == "local_workflow"
-	}
-	return "", false
-}
-
-// backgroundTask is the id of the task a Claude Code tool call started in the background, from its
-// _meta, or "" for any other call. A workflow's is left out: its agents are shown instead.
-func backgroundTask(meta map[string]json.RawMessage) string {
-	if id, workflow := claudeTask(meta); !workflow {
-		return id
-	}
-	return ""
-}
+// How often the transcript is looked for while it is not found and nothing hints it is there now: an agent other
+// than Claude Code has none.
+var findEvery = 30 * time.Second
 
 // StopTaskPrompt asks the agent to stop a task with its own tool, TaskStop, by the id Claude Code gave it.
 //
@@ -84,7 +57,70 @@ func describe(raw json.RawMessage) string {
 	return strings.TrimSpace(in.Description)
 }
 
-// startBackground marks the call as waited on, with what it is for, and watches the transcript for its end.
+// seeCall notes a tool call of this session's, with its latest title, and takes up what the transcript says it
+// launched, if it was read first.
+func (s *session) seeCall(id, title string) {
+	if id == "" {
+		return
+	}
+	s.mu.Lock()
+	if s.calls == nil {
+		s.calls = map[string]string{}
+	}
+	if title != "" || s.calls[id] == "" {
+		s.calls[id] = cmp.Or(title, s.calls[id])
+	}
+	x := s.files
+	s.mu.Unlock()
+	s.nudge()
+	if x == nil {
+		return
+	}
+	if l, ok := x.Launch(id); ok {
+		s.launched(l)
+	}
+}
+
+// nudge has the transcript read now rather than at the next poll: a call came that may have launched something.
+func (s *session) nudge() {
+	select {
+	case s.nudged <- struct{}{}:
+	default:
+	}
+}
+
+// launched takes up what one of this session's calls launched, once: a task to stop it by, a workflow's agents to
+// watch, and in v1 a task to wait on (v2 lists its background work itself). A launch of a call the session has not
+// seen, from before it opened or another session's, is left to the index.
+func (s *session) launched(l workflow.Launch) {
+	s.mu.Lock()
+	title, seen := s.calls[l.CallID]
+	if !seen || s.acted[l.CallID] {
+		s.mu.Unlock()
+		return
+	}
+	if s.acted == nil {
+		s.acted = map[string]bool{}
+	}
+	s.acted[l.CallID] = true
+	if s.tasks == nil {
+		s.tasks = map[string]string{}
+	}
+	s.tasks[l.CallID] = l.TaskID
+	what := cmp.Or(s.described[l.CallID], title)
+	v1 := s.v2 == nil
+	s.mu.Unlock()
+	switch {
+	case l.Workflow:
+		if dir := l.RunDir(); dir != "" {
+			s.startWorkflow(l.CallID, dir)
+		}
+	case v1:
+		s.startBackground(l.CallID, what)
+	}
+}
+
+// startBackground marks the call as waited on, with what it is for, until the transcript says it ended.
 func (s *session) startBackground(callID, what string) {
 	s.mu.Lock()
 	if s.background == nil {
@@ -95,49 +131,59 @@ func (s *session) startBackground(callID, what string) {
 		return
 	}
 	s.background[callID] = true
-	watch := !s.watchingTranscript
-	s.watchingTranscript = true
 	s.mu.Unlock()
 	s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: callID, Background: &what}}})
-	if watch {
-		go s.watchTranscript()
-	}
 }
 
-// notified is a task's end as the transcript tells the agent of it: the tool call that started it.
-var notified = regexp.MustCompile(`<task-notification>[\s\S]*?<tool-use-id>([^<]+)</tool-use-id>`)
-
-// watchTranscript reads what the session's transcript adds, ending the tasks it says ended, until none
-// is waited on or the session closes.
-func (s *session) watchTranscript() {
-	path := transcriptOf(string(s.id))
-	// From where it is now: a task just started ends after this.
-	var at int64
-	if fi, err := os.Stat(path); err == nil {
-		at = fi.Size()
-	}
+// watchTranscript reads what the session's transcript adds until the session closes: what calls launched, and
+// the tasks that ended. root is Claude Code's config folder as the agent's process has it.
+func (s *session) watchTranscript(root string) {
+	s.mu.Lock()
+	x := workflow.NewIndex(root, string(s.id))
+	s.files = x
+	s.mu.Unlock()
 	tick := time.NewTicker(backgroundPoll)
 	defer tick.Stop()
+	var looked time.Time
+	// want is a nudge not yet followed by a look for the transcript: a call that came within backgroundPoll of the
+	// last look (a workflow's launch right after its call) is looked for at the next tick, not findEvery later.
+	want := false
 	for {
+		nudged := false
 		select {
 		case <-s.closed:
 			// The tasks ran in the session's process, which is gone: none is waited on any more.
 			s.mu.Lock()
 			left := s.background
-			s.background, s.watchingTranscript = nil, false
+			s.background = nil
 			s.mu.Unlock()
-			for id := range left {
+			for _, id := range sortedIDs(left) {
 				none := ""
 				s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Background: &none}}})
 			}
 			return
 		case <-tick.C:
+		case <-s.nudged:
+			nudged = true
 		}
-		if path == "" {
-			path = transcriptOf(string(s.id))
+		if x == nil {
+			continue
 		}
-		var ended []string
-		at, ended = readNotified(path, at)
+		find := false
+		if !x.Found() {
+			want = want || nudged
+			wait := findEvery
+			if want {
+				wait = backgroundPoll
+			}
+			if find = time.Since(looked) >= wait; find {
+				looked, want = time.Now(), false
+			}
+		}
+		launches, ended := x.Read(find)
+		for _, l := range launches {
+			s.launched(l)
+		}
 		s.mu.Lock()
 		var done []string
 		for _, id := range ended {
@@ -146,75 +192,68 @@ func (s *session) watchTranscript() {
 				done = append(done, id)
 			}
 		}
-		// Given up under the same lock a new task looks at, so one started now is not left unwatched.
-		over := len(s.background) == 0
-		if over {
-			s.watchingTranscript = false
-		}
 		s.mu.Unlock()
 		for _, id := range done {
 			none := ""
 			s.emit(&inabav1.Event{Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: id, Background: &none}}})
 		}
-		if over {
-			return
-		}
 	}
 }
 
-// readNotified reads the transcript's whole lines past at, returning where it got to and the tool calls
-// whose tasks they say ended.
-func readNotified(path string, at int64) (int64, []string) {
-	f, err := os.Open(path)
-	if err != nil {
-		return at, nil
+// AgentGroups is the session's background agents (provider.AgentReader): its subagents' child sessions in ACP
+// v2, as they came, then what Claude Code's files show, a subagent of both shown once, as its child session.
+func (s *session) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
+	s.mu.Lock()
+	x := s.files
+	live := map[string][]*inabav1.WorkflowAgent{}
+	for id, agents := range s.workflows {
+		live[id] = agents
 	}
-	defer f.Close()
-	if _, err := f.Seek(at, io.SeekStart); err != nil {
-		return at, nil
+	var out []*inabav1.AgentGroup
+	children := map[string]bool{}
+	if s.v2 != nil {
+		for _, id := range sortedIDs(s.v2.children) {
+			c := s.v2.children[id]
+			_, bg := s.v2.background[id]
+			out = append(out, c.group(id, cmp.Or(c.title, s.described[id], "Subagent"), bg))
+			children[id] = true
+		}
 	}
-	data, err := io.ReadAll(io.LimitReader(f, 16<<20))
-	if err != nil {
-		return at, nil
+	s.mu.Unlock()
+	if x == nil {
+		return out, nil
 	}
-	// A line still being written is read next time, whole.
-	end := strings.LastIndexByte(string(data), '\n') + 1
-	var ids []string
-	for _, line := range strings.Split(string(data[:end]), "\n") {
-		if !strings.Contains(line, "task-notification") {
+	// A subagent not finished runs only if it is one of this session's calls; one from before it opened does not.
+	runs := func(call string) bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		_, seen := s.calls[call]
+		return seen
+	}
+	for _, g := range x.Groups(live, runs) {
+		if g.Kind == inabav1.AgentGroup_KIND_SUBAGENT && slices.ContainsFunc(g.Agents, func(a *inabav1.WorkflowAgent) bool { return children[a.Id] }) {
 			continue
 		}
-		var entry struct {
-			Type    string `json:"type"`
-			Content string `json:"content"`
-		}
-		if json.Unmarshal([]byte(line), &entry) != nil || entry.Type != "queue-operation" {
-			continue
-		}
-		for _, m := range notified.FindAllStringSubmatch(entry.Content, -1) {
-			ids = append(ids, strings.TrimSpace(m[1]))
-		}
+		out = append(out, g)
 	}
-	return at + int64(end), ids
+	return out, nil
 }
 
-// transcriptOf is where Claude Code keeps the session's transcript, or "" while there is none: under its
-// projects folder, in the one for the session's folder, which the session's id alone finds.
-func transcriptOf(sessionID string) string {
-	if sessionID == "" || strings.ContainsAny(sessionID, `/\*?[`) {
-		return ""
-	}
-	dir := os.Getenv("CLAUDE_CONFIG_DIR")
-	if dir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
+// AgentSteps is one background agent's conversation (provider.AgentReader): a child session's as it came, else
+// as Claude Code's files have it.
+func (s *session) AgentSteps(_ context.Context, callID, agentID string) ([]*inabav1.WorkflowStep, error) {
+	s.mu.Lock()
+	if s.v2 != nil && callID == agentID {
+		if c := s.v2.children[agentID]; c != nil {
+			steps := cloneSteps(c.steps)
+			s.mu.Unlock()
+			return steps, nil
 		}
-		dir = filepath.Join(home, ".claude")
 	}
-	found, _ := filepath.Glob(filepath.Join(dir, "projects", "*", sessionID+".jsonl"))
-	if len(found) == 0 {
-		return ""
+	x := s.files
+	s.mu.Unlock()
+	if x == nil {
+		return nil, workflow.ErrNoAgent
 	}
-	return found[0]
+	return x.Steps(callID, agentID)
 }

@@ -153,7 +153,9 @@ message BackgroundTask {
   }
   // The tool call that started it: what StopBackground takes, and where it is in the conversation.
   string tool_call_id = 1;
-  // For one agent of a workflow, its id, as GetWorkflowAgent takes it; empty otherwise.
+  // For an agent of a workflow or a subagent, its id, as GetWorkflowAgent takes it with tool_call_id
+  // (for a subagent, that is tool_call_id itself or the id its AgentGroup lists); empty for a command.
+  // A host from before ListAgentGroups sets it for a workflow's agents only.
   string agent_id = 2;
   Kind kind = 3;
   // What it is for, or a workflow agent's label.
@@ -497,7 +499,8 @@ message ToolCall {
   // as it was.
   string output = 7;
   // The agents a background workflow started by this call has spawned, all of them as
-  // they last stood. An update without it leaves them as they were.
+  // they last stood. An update without it leaves them as they were. ListAgentGroups has
+  // them too, with a subagent's, read from the agent on request.
   repeated WorkflowAgent agents = 8;
   // The images the tool gave back, such as a picture it read, kept out of output; held to
   // a message's caps on images. An update without them leaves them as they were.
@@ -507,7 +510,7 @@ message ToolCall {
   optional string background = 10;
 }
 
-// One agent of a background workflow, such as Claude Code's ultracode runs.
+// One agent of a background workflow, such as Claude Code's ultracode runs, or a subagent.
 message WorkflowAgent {
   string id = 1;
   // The workflow's name for it, and the phase it belongs to.
@@ -545,13 +548,40 @@ message WorkflowStep {
 
 message GetWorkflowAgentRequest {
   string thread_id = 1;
-  // The call that started the workflow, and the agent of it.
+  // The group's tool call (AgentGroup.tool_call_id), and the agent of it.
   string tool_call_id = 2;
   string agent_id = 3;
 }
 
 message GetWorkflowAgentResponse {
   repeated WorkflowStep steps = 1;
+}
+
+// The agents one piece of a thread's background work runs: a workflow and its agents, or one subagent.
+// It belongs to the tool call row with the same id.
+message AgentGroup {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_WORKFLOW = 1;
+    KIND_SUBAGENT = 2;
+  }
+  // The row it belongs to; what GetWorkflowAgent and StopBackground take.
+  string tool_call_id = 1;
+  Kind kind = 2;
+  // The workflow's name, or what the subagent is for.
+  string title = 3;
+  // Every agent of it as it stands now, activity included; no steps (GetWorkflowAgent has them).
+  repeated WorkflowAgent agents = 4;
+  // Over: every agent done or stopped.
+  bool done = 5;
+}
+
+message ListAgentGroupsRequest {
+  string thread_id = 1;
+}
+
+message ListAgentGroupsResponse {
+  repeated AgentGroup groups = 1;
 }
 
 message PermissionRequest {
@@ -808,7 +838,16 @@ service ThreadService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (google.api.http) = {get: "/v1/threads/{thread_id}/events/{seq}/attachments/{index}"};
   }
-  // What one agent of a background workflow the thread's agent started has done so far.
+  // The thread's background agents, by the tool call each group shows as, read from its agent on request:
+  // its open session, or the agent's own records of a closed one. Empty for an agent that keeps none.
+  rpc ListAgentGroups(ListAgentGroupsRequest) returns (ListAgentGroupsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (google.api.http) = {get: "/v1/threads/{thread_id}/agents"};
+  }
+  // The groups again whenever they change, the first send being all of them.
+  rpc WatchAgentGroups(ListAgentGroupsRequest) returns (stream ListAgentGroupsResponse);
+  // What one background agent has done so far: an agent of a workflow, or a subagent, by its group's tool
+  // call and its id.
   rpc GetWorkflowAgent(GetWorkflowAgentRequest) returns (GetWorkflowAgentResponse) {
     option (google.api.http) = {get: "/v1/threads/{thread_id}/tools/{tool_call_id}/agents/{agent_id}"};
   }
