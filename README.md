@@ -159,7 +159,7 @@ make gen     # only if you touched proto/
 ## FAQ
 
 - **Why name it inaba?**  
-  It is from [Tewi Inaba](https://en.touhouwiki.net/wiki/Tewi_Inaba) of [Touhou Project](https://en.wikipedia.org/wiki/Touhou_Project). Rabbits are fast. They also multiply a lot, pretty much like your agent threads.
+  It is from [Tewi Inaba](https://en.touhouwiki.net/wiki/Tewi_Inaba) of [Touhou Project](https://en.wikipedia.org/wiki/Touhou_Project), which is from the [Hare of Inaba](https://en.wikipedia.org/wiki/Hare_of_Inaba). Rabbits are fast. They also multiply a lot, pretty much like your agent threads.
 
 - <a id="what-is-blocked-by-y-combinator"></a>**What is "Blocked by Y Combinator"?**  
   Some projects are *backed* by Y Combinator. I got [blocked by You-Know-Who](/.github/proof/lol.png), whose company went through it, so this is the closest thing I will ever get.  
