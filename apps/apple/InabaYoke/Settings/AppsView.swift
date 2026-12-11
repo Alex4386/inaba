@@ -17,21 +17,29 @@ struct AppsView: View {
             Section {
                 ForEach(apps ?? [], id: \.id) { a in
                     NavigationLink {
-                        SignInDetailView(facts: .init(id: a.id, title: a.name, device: a.device, os: a.os, model: a.model, appVersion: a.appVersion, createdIP: a.createdIp, created: a.createdAt.date))
+                        SignInDetailView(facts: .init(id: a.id, title: Self.title(a), device: a.device, os: a.os, model: a.model, appVersion: a.appVersion, createdIP: a.createdIp, created: a.createdAt.date))
                     } label: {
                         HStack {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack {
-                                        Text(verbatim: a.name)
+                                        Text(verbatim: Self.title(a))
                                         if a.current { Text("This Device").font(.caption).foregroundStyle(.secondary) }
                                     }
                                     let device = [a.device, a.os].filter { !$0.isEmpty }.joined(separator: " · ")
                                     if !device.isEmpty { Text(verbatim: device).font(.caption).foregroundStyle(.secondary) }
+                                    // An MCP client's grant: where it sends the browser back to, and what it may do.
+                                    if !a.clientName.isEmpty {
+                                        Group {
+                                            a.redirectHost.isEmpty ? Text("MCP client, an app on its own device") : Text("MCP client at \(a.redirectHost)")
+                                            if let scopes = TokenScopes.text(a.scopes) { Text(verbatim: scopes) }
+                                        }
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    }
                                     SignInDetails(created: a.createdAt.date, lastUsed: a.hasLastUsedAt ? a.lastUsedAt.date : nil, location: SignInPlace.text(a.location, local: a.localNetwork), ip: a.lastIp)
                                 }
                             } icon: {
-                                Image(systemName: Self.symbol(a.model + " " + a.name))
+                                Image(systemName: a.clientName.isEmpty ? Self.symbol(a.model + " " + a.name) : "point.3.connected.trianglepath.dotted")
                             }
                             Spacer()
                             if revoking == a.id { ProgressView() }
@@ -51,7 +59,12 @@ struct AppsView: View {
                     }
                 }
             } footer: {
-                LocationCreditLink(credit: credit)
+                VStack(alignment: .leading, spacing: 4) {
+                    if apps?.contains(where: { !$0.clientName.isEmpty }) == true {
+                        Text("An MCP client’s name is the one it gave itself.")
+                    }
+                    LocationCreditLink(credit: credit)
+                }
             }
         }
         .overlay {
@@ -63,12 +76,17 @@ struct AppsView: View {
         .navigationTitle("Signed-In Apps")
         .refreshable { await load() }
         .task { await load() }
-        .confirmationDialog(Text(verbatim: signingOut?.name ?? ""), isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }), titleVisibility: .visible, presenting: signingOut) { a in
+        .confirmationDialog(Text(verbatim: signingOut.map(Self.title) ?? ""), isPresented: Binding(get: { signingOut != nil }, set: { if !$0 { signingOut = nil } }), titleVisibility: .visible, presenting: signingOut) { a in
             Button("Sign Out", role: .destructive) { Task { await revoke(a) } }
-        } message: { _ in
-            Text("The app on that device will have to sign in again.")
+        } message: { a in
+            a.clientName.isEmpty ? Text("The app on that device will have to sign in again.") : Text("That MCP client will have to be allowed again.")
         }
         .problemAlert($problem)
+    }
+
+    /// An MCP client by the name it gave itself, quoted as its own claim; any other app by its sign-in's name.
+    static func title(_ a: Inaba_V1_SignedInApp) -> String {
+        a.clientName.isEmpty ? a.name : String(localized: "“\(a.clientName)”")
     }
 
     /// The device, from its model ("iPad16,5", "Mac14,2") or the name the app signed in with, such as "Inaba Yoke on iPad, …".

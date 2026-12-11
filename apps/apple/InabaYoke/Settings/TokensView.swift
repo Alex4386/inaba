@@ -21,8 +21,11 @@ struct TokensView: View {
                                 Text("This Device").font(.caption).foregroundStyle(.secondary)
                             }
                         }
-                        Text("Created \(t.createdAt.date.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Group {
+                            Text("Created \(t.createdAt.date.formatted(date: .abbreviated, time: .omitted))")
+                            Text(verbatim: TokenScopes.text(t.scopes) ?? String(localized: "Full access"))
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                     .swipeActions {
@@ -100,6 +103,11 @@ private struct NewTokenView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
+    @State private var forMCP = false
+    @State private var read = true
+    @State private var act = false
+    /// Whether an administrator allowed MCP connections; until then only full access is offered.
+    @State private var mcpEnabled = false
     @State private var secret = ""
     @State private var busy = false
     @State private var error = ""
@@ -111,8 +119,34 @@ private struct NewTokenView: View {
                     Section {
                         TextField("Name", text: $name)
                             .onSubmit { Task { await create() } }
+                    }
+                    Section {
+                        Picker("Access", selection: $forMCP) {
+                            Text("Full Access").tag(false)
+                            Text("For MCP Clients").tag(true).selectionDisabled(!mcpEnabled)
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                     } footer: {
-                        if !error.isEmpty { Text(verbatim: error).foregroundStyle(.red) }
+                        if forMCP {
+                            Text("Works only at the server’s MCP endpoint, for other AI agents.")
+                        } else if mcpEnabled {
+                            Text("The whole API, as you.")
+                        } else {
+                            Text("The whole API, as you. MCP connections are off on this server.")
+                        }
+                    }
+                    if forMCP {
+                        Section {
+                            // Act implies read: turning Act on turns Read on, and it stays on when Act goes off.
+                            Toggle("Read Threads", isOn: $read).disabled(act)
+                            Toggle("Act in Threads", isOn: Binding(get: { act }, set: { act = $0; if $0 { read = true } }))
+                        } footer: {
+                            Text("Act in Threads lets the agent start threads and send messages, so it can run commands on your hosts through their agents. Read Threads lets it see everything in your threads, including what commands printed.")
+                        }
+                    }
+                    if !error.isEmpty {
+                        Section { Text(verbatim: error).foregroundStyle(.red) }
                     }
                 } else {
                     SecretSection(title: "Secret", secret: secret, footer: "Copy it now; it is not shown again.")
@@ -126,7 +160,7 @@ private struct NewTokenView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         if busy { ProgressView() } else {
                             ConfirmButton("Create") { Task { await create() } }
-                                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || forMCP && !read && !act)
                         }
                     }
                 } else {
@@ -134,6 +168,7 @@ private struct NewTokenView: View {
                 }
             }
         }
+        .task { mcpEnabled = await session.config(server: session.inaba?.server.absoluteString ?? "")?.mcpEnabled ?? false }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(!secret.isEmpty)
     }
@@ -143,6 +178,7 @@ private struct NewTokenView: View {
         guard !n.isEmpty, !busy, let inaba = session.inaba else { return }
         var req = Inaba_V1_CreateTokenRequest()
         req.name = n
+        if forMCP { req.scopes = act ? [TokenScopes.read, TokenScopes.act] : [TokenScopes.read] }
         busy = true
         defer { busy = false }
         do {

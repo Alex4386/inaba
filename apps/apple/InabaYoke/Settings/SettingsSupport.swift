@@ -66,3 +66,13 @@ enum AgentLanguageSetting {
     /// yoke's own language, as iOS picked it from its localizations.
     static var interface: String { Bundle.main.preferredLocalizations.first ?? "en" }
 }
+
+/// What a token or an MCP client's grant may do, by its scopes (TokenScopes in server.proto); none is the whole API.
+enum TokenScopes {
+    static let read = "threads.read", act = "threads.act"
+
+    /// "Read and act in threads" or "Read threads"; nil for full access.
+    static func text(_ scopes: [String]) -> String? {
+        scopes.contains(act) ? String(localized: "Read and act in threads") : scopes.contains(read) ? String(localized: "Read threads") : nil
+    }
+}

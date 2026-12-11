@@ -145,6 +145,7 @@ private struct AdministrationView: View {
             NavigationLink { AdminHostsView(onOpenHost: onOpenHost) } label: { Label("Hosts", systemImage: "server.rack") }
             NavigationLink { HousekeepingView() } label: { Label("Housekeeping", systemImage: "trash.slash") }
             NavigationLink { GeoIpView() } label: { Label("GeoIP", systemImage: "mappin.and.ellipse") }
+            NavigationLink { McpEndpointView() } label: { Label("MCP Connections", systemImage: "point.3.connected.trianglepath.dotted") }
         }
         .navigationTitle("Administration")
     }

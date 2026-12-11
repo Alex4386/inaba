@@ -2241,6 +2241,62 @@
         }
       }
     },
+    "Act in Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドで操作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드에서 작업"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在对话中操作"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在對話中操作"
+          }
+        }
+      }
+    },
+    "Act in Threads lets the agent start threads and send messages, so it can run commands on your hosts through their agents. Read Threads lets it see everything in your threads, including what commands printed.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「スレッドで操作」では、エージェントがスレッドを始めたりメッセージを送ったりできるため、ホストのエージェントを通じてあなたのホストでコマンドを実行できます。「スレッドの読み取り」では、スレッドの中のすべて（コマンドの出力を含む）を見られます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘스레드에서 작업’을 허용하면 에이전트가 스레드를 시작하고 메시지를 보낼 수 있으므로, 호스트의 에이전트를 통해 내 호스트에서 명령을 실행할 수 있습니다. ‘스레드 읽기’를 허용하면 스레드의 모든 내용을 볼 수 있으며, 명령이 출력한 내용도 포함됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“在对话中操作”让智能体可以开始对话和发送消息，因此它能通过主机上的智能体在你的主机上运行命令。“读取对话”让它查看对话中的所有内容，包括命令的输出。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「在對話中操作」讓代理程式可以開始對話和傳送訊息，因此它能透過主機上的代理程式在你的主機上執行指令。「讀取對話」讓它檢視對話中的所有內容，包括指令的輸出。"
+          }
+        }
+      }
+    },
     "Addresses" : {
       "localizations" : {
         "ja" : {
@@ -2381,6 +2437,34 @@
         }
       }
     },
+    "Allow MCP Connections": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP接続を許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 연결 허용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 MCP 连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許 MCP 連線"
+          }
+        }
+      }
+    },
     "Allow Once": {
       "localizations": {
         "ja": {
@@ -2433,6 +2517,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "在此對話串中一律允許該處"
+          }
+        }
+      }
+    },
+    "An MCP client’s name is the one it gave itself.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPクライアントの名前は、そのクライアント自身が名乗ったものです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 클라이언트의 이름은 클라이언트가 스스로 밝힌 것입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 客户端的名称是它自己提供的。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 用戶端的名稱是它自己提供的。"
           }
         }
       }
@@ -11471,6 +11583,34 @@
         }
       }
     },
+    "For MCP Clients": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPクライアント用"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 클라이언트용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供 MCP 客户端使用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供 MCP 用戶端使用"
+          }
+        }
+      }
+    },
     "Forward": {
       "localizations": {
         "ja": {
@@ -11495,6 +11635,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一頁"
+          }
+        }
+      }
+    },
+    "Full access": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルアクセス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 접근"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完全访问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整取用"
+          }
+        }
+      }
+    },
+    "Full Access": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルアクセス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 접근"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完全访问"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整取用"
           }
         }
       }
@@ -12031,6 +12227,34 @@
         }
       }
     },
+    "Lets other AI agents, such as Claude, use inaba as the people who allow them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ClaudeなどのほかのAIエージェントが、許可した人としてinabaを使えるようにします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude 같은 다른 AI 에이전트가 허용한 사람으로서 inaba를 사용할 수 있게 합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Claude 等其他 AI 智能体以允许它们的人的身份使用 inaba。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓 Claude 等其他 AI 代理程式以允許它們的人的身分使用 inaba。"
+          }
+        }
+      }
+    },
     "Local network" : {
       "localizations" : {
         "ja" : {
@@ -12111,6 +12335,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查詢位置"
+          }
+        }
+      }
+    },
+    "MCP client, an app on its own device": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPクライアント（同じデバイス上のアプリ）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 클라이언트(같은 기기의 앱)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 客户端（其所在设备上的应用）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 用戶端（其所在裝置上的 App）"
+          }
+        }
+      }
+    },
+    "MCP client at %@": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCPクライアント（%@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 클라이언트(%@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 客户端（%@）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 用戶端（%@）"
+          }
+        }
+      }
+    },
+    "MCP Connections": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 연결"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 连接"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 連線"
           }
         }
       }
@@ -12759,6 +13067,90 @@
         }
       }
     },
+    "Read and act in threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドの読み取りと操作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드 읽기 및 작업"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取对话并在其中操作"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讀取對話並在其中操作"
+          }
+        }
+      }
+    },
+    "Read threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドの読み取り"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드 읽기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取对话"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讀取對話"
+          }
+        }
+      }
+    },
+    "Read Threads": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スレッドの読み取り"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스레드 읽기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取对话"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讀取對話"
+          }
+        }
+      }
+    },
     "Reply": {
       "localizations": {
         "ja": {
@@ -13207,6 +13599,34 @@
         }
       }
     },
+    "That MCP client will have to be allowed again.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのMCPクライアントは、もう一度許可が必要になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 MCP 클라이언트를 다시 허용해야 합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要重新允许该 MCP 客户端。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要重新允許該 MCP 用戶端。"
+          }
+        }
+      }
+    },
     "The MMDB file uploaded in the web UI, under Administration › GeoIP." : {
       "localizations" : {
         "ja" : {
@@ -13287,6 +13707,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "排序終端機"
+          }
+        }
+      }
+    },
+    "The whole API, as you.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたとしてAPI全体を使えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나로서 전체 API를 사용합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以你的身份使用整个 API。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以你的身分使用整個 API。"
+          }
+        }
+      }
+    },
+    "The whole API, as you. MCP connections are off on this server.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あなたとしてAPI全体を使えます。このサーバではMCP接続がオフです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나로서 전체 API를 사용합니다. 이 서버에서는 MCP 연결이 꺼져 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以你的身份使用整个 API。此服务器已关闭 MCP 连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以你的身分使用整個 API。此伺服器已關閉 MCP 連線。"
           }
         }
       }
@@ -16203,6 +16679,34 @@
         }
       }
     },
+    "Unless the public URL is https with no path, MCP clients sign in only with a token made for them.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開URLがパスのないhttpsでない場合、MCPクライアントはそのために作成したトークンでのみサインインできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공개 URL이 경로 없는 https가 아니면 MCP 클라이언트는 MCP 클라이언트용으로 만든 토큰으로만 로그인할 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开 URL 不是不带路径的 https 时，MCP 客户端只能使用为其创建的令牌登录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開 URL 不是不含路徑的 https 時，MCP 用戶端只能使用為其建立的權杖登入。"
+          }
+        }
+      }
+    },
     "Updated" : {
       "localizations" : {
         "ja" : {
@@ -16451,6 +16955,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "工作流程將隨本輪一起結束。"
+          }
+        }
+      }
+    },
+    "Works only at the server’s MCP endpoint, for other AI agents.": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバのMCPエンドポイントでのみ使え、ほかのAIエージェント向けです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버의 MCP 엔드포인트에서만 작동하며, 다른 AI 에이전트용입니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在服务器的 MCP 端点有效，供其他 AI 智能体使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅在伺服器的 MCP 端點有效，供其他 AI 代理程式使用。"
           }
         }
       }
@@ -35335,6 +35867,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "· %lld 步"
+          }
+        }
+      }
+    },
+    "“%@”": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」"
           }
         }
       }
