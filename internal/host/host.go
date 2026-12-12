@@ -557,6 +557,22 @@ func (t *thread) turnStart(before uint64, n int) uint64 {
 	return seqBefore(t.messageStart(start))
 }
 
+// logStart is where a log read from its last n events before a seq (0: the end) begins: turnStart, taken further
+// back while what it reads shows nothing, as when a long workflow's updates to a tool called above fill the n.
+func (t *thread) logStart(before uint64, n int) uint64 {
+	seq := t.turnStart(before, n)
+	for seq > 0 {
+		evs, _ := t.after(seq, 0)
+		l := threadlog.New()
+		l.Apply(evs)
+		if len(l.Items()) > 0 {
+			break
+		}
+		seq = t.turnStart(seq+1, n)
+	}
+	return seq
+}
+
 // validLanguage is whether a thread's language is empty or looks like a BCP 47 tag: what a
 // person picks goes into the agent's instructions, so nothing else may.
 func validLanguage(tag string) bool {
@@ -1896,7 +1912,7 @@ func (h *Host) SubscribeLog(ctx context.Context, req *inabav1.SubscribeLogReques
 	}
 	var seq uint64
 	if req.Tail > 0 {
-		seq = t.turnStart(req.BeforeSeq, int(req.Tail))
+		seq = t.logStart(req.BeforeSeq, int(req.Tail))
 	}
 	log := threadlog.New()
 	var sent *inabav1.ThreadLogDelta

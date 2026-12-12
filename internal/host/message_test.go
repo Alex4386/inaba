@@ -825,3 +825,26 @@ func TestAThreadIsSentElsewhere(t *testing.T) {
 		t.Fatalf("cut to %q", kept)
 	}
 }
+
+// A log read from its tail shows something even when the last events are all updates to a tool called above them,
+// as a long workflow's are.
+func TestLogStartReachesWhatTheTailUpdates(t *testing.T) {
+	th := &thread{}
+	th.events = append(th.events,
+		&inabav1.Event{Seq: 1, Payload: &inabav1.Event_UserMessage{UserMessage: &inabav1.UserMessage{Text: "hi"}}},
+		&inabav1.Event{Seq: 2, Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Title: "Workflow"}}})
+	for i := uint64(3); i <= 30; i++ {
+		th.events = append(th.events, &inabav1.Event{Seq: i, Payload: &inabav1.Event_ToolCall{ToolCall: &inabav1.ToolCall{Id: "wf", Status: "in_progress"}}})
+	}
+	if got := th.turnStart(0, 5); got <= 1 {
+		t.Fatalf("turnStart(0, 5) = %d: the case is not one", got)
+	}
+	if got := th.logStart(0, 5); got > 1 {
+		t.Errorf("logStart(0, 5) = %d, want the tool call's seq 2 in it", got)
+	}
+	// One that shows something is turnStart's.
+	th.events = append(th.events, &inabav1.Event{Seq: 31, Payload: &inabav1.Event_TextDelta{TextDelta: &inabav1.TextDelta{Text: "x"}}})
+	if got, want := th.logStart(0, 5), th.turnStart(0, 5); got != want {
+		t.Errorf("logStart(0, 5) = %d, want %d", got, want)
+	}
+}
