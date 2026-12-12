@@ -3,9 +3,12 @@ package workflow
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 )
 
 func write(t *testing.T, dir, name, text string) {
@@ -227,5 +230,34 @@ func TestAnAgentQuietSinceTheProcessBeganIsStopped(t *testing.T) {
 	}
 	if Agents(dir, time.Time{})[0].Stopped {
 		t.Error("stopped with no process known")
+	}
+}
+
+// A run resumed by a later call writes on in the same folder: the earlier call has the agents started before the
+// later one launched, its unfinished step not taken over by the one started again after.
+func TestAnEarlierCallOfAResumedRunHasItsOwnAgents(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "journal.jsonl", `{"type":"started","key":"v2:a","agentId":"a1","label":"find"}
+{"type":"result","agentId":"a1","result":"found"}
+{"type":"started","key":"v2:b","agentId":"a2","label":"fix:1"}
+{"type":"started","key":"v2:b","agentId":"a3","label":"fix:1"}
+{"type":"started","key":"v2:c","agentId":"a4","label":"fix:2"}
+{"type":"started","key":"v2:d","agentId":"a5","label":"fix:3"}
+`)
+	for id, at := range map[string]string{"a1": "10:00", "a2": "10:10", "a3": "10:31", "a4": "10:40"} {
+		write(t, dir, "agent-"+id+".jsonl", `{"type":"user","timestamp":"2026-12-12T`+at+`:00Z","message":{"content":"go"}}`+"\n")
+	}
+	ids := func(agents []*inabav1.WorkflowAgent) (out []string) {
+		for _, a := range agents {
+			out = append(out, a.Id)
+		}
+		return out
+	}
+	resumed := time.Date(2026, 12, 12, 10, 30, 0, 0, time.UTC)
+	if got := AgentsUntil(dir, time.Time{}, resumed); !slices.Equal(ids(got), []string{"a1", "a2"}) || !got[0].Done || got[1].Done {
+		t.Errorf("until the resume = %v", got)
+	}
+	if got := Agents(dir, time.Time{}); !slices.Equal(ids(got), []string{"a1", "a3", "a4", "a5"}) {
+		t.Errorf("the last call's = %v", ids(got))
 	}
 }

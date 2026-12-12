@@ -239,3 +239,31 @@ func TestIndexWithoutRoot(t *testing.T) {
 		t.Fatalf("groups %v %v", g, err)
 	}
 }
+
+// A workflow resumed by a later call writes on in the same run folder: each call has the run as it stood until the
+// next launched, its unfinished agents stopped, running or not; the last has the rest.
+func TestEachCallOfAResumedRunHasItsOwnAgents(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "projects", "-p")
+	main := filepath.Join(project, sid+".jsonl")
+	launch := `{"status":"async_launched","taskType":"local_workflow","runId":"wf_r"}`
+	put(t, main, result("toolu_1", launch)+strings.Replace(result("toolu_2", launch), "10:00:00Z", "10:30:00Z", 1))
+	run := filepath.Join(project, sid, "subagents", "workflows", "wf_r")
+	put(t, filepath.Join(run, "journal.jsonl"), `{"type":"started","key":"v2:a","agentId":"a1","label":"fix:2"}`+"\n"+
+		`{"type":"started","key":"v2:b","agentId":"a2","label":"fix:3"}`+"\n")
+	put(t, filepath.Join(run, "agent-a1.jsonl"), `{"type":"user","timestamp":"2026-12-01T10:05:00Z","message":{"content":"go"}}`+"\n")
+	put(t, filepath.Join(run, "agent-a2.jsonl"), `{"type":"user","timestamp":"2026-12-01T10:40:00Z","message":{"content":"go"}}`+"\n")
+
+	x := NewIndex(root, sid)
+	x.Read(true)
+	if at := x.Resumed("toolu_1"); !at.Equal(time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)) || !x.Resumed("toolu_2").IsZero() {
+		t.Fatalf("resumed at %v, %v", at, x.Resumed("toolu_2"))
+	}
+	g := x.Groups(nil, func(string) bool { return true }, time.Time{})
+	if len(g) != 2 || len(g[0].Agents) != 1 || g[0].Agents[0].Id != "a1" || !g[0].Agents[0].Stopped || !g[0].Done {
+		t.Fatalf("the earlier call's = %v", g)
+	}
+	if a := g[1].Agents; len(a) != 2 || a[0].Stopped || a[1].Id != "a2" || a[1].Stopped {
+		t.Fatalf("the later call's = %v", a)
+	}
+}

@@ -45,7 +45,9 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   workflow's `runId`, a command's `backgroundTaskId`, an async subagent's `agentId`) and each task-notification (a `queue-operation`'s, or a `queued_command` attachment's, as
   a task the app stopped is recorded). The
   session takes up only launches of its own calls: a task id to stop by, a workflow to watch (`ToolCall.agents`,
-  pushed as before), in v1 a task to wait on. A workflow's folder is `<session>/subagents/workflows/<runId>`, a
+  pushed as before), in v1 a task to wait on. A workflow's folder is `<session>/subagents/workflows/<runId>`; a call that resumes a run (`resumeFromRunId`)
+  gets the same `runId` and writes on in that folder, so each earlier call has only the agents started before the next
+  call's launch, its unfinished ones stopped, and its watch ends (`Index.Resumed`, `AgentsUntil`). A
   subagent's `<session>/subagents/agent-<id>.jsonl` with its `.meta.json` (`toolUseId`, `finished`), built from ids
   checked against `^[A-Za-z0-9_-]{1,64}$` (`wf_` for a run); a group whose files are gone (a fork's copy) is dropped.
   Files are opened, read and closed per poll. Known limits: after `/clear` Claude Code writes under a session id the

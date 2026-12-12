@@ -102,6 +102,8 @@ type Launch struct {
 	// A workflow's run and name; an async subagent's id; a command's is TaskID alone.
 	RunID, Name, AgentID string
 	Workflow             bool
+	// At is when the launch was recorded: a later launch of the same run resumed it then.
+	At time.Time
 }
 
 // Index is what a Claude session's transcript says of the work it launched, read as the transcript grows,
@@ -289,7 +291,8 @@ func launchOf(line []byte) (Launch, bool) {
 		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
-		Result json.RawMessage `json:"toolUseResult"`
+		Result    json.RawMessage `json:"toolUseResult"`
+		Timestamp string          `json:"timestamp"`
 	}
 	if json.Unmarshal(line, &e) != nil || e.Type != "user" {
 		return Launch{}, false
@@ -313,7 +316,9 @@ func launchOf(line []byte) (Launch, bool) {
 	if i < 0 {
 		return Launch{}, false
 	}
-	l := Launch{CallID: blocks[i].ToolUseID}
+	// Read apart, so a time in another form loses only the time.
+	at, _ := time.Parse(time.RFC3339Nano, e.Timestamp)
+	l := Launch{CallID: blocks[i].ToolUseID, At: at}
 	switch {
 	case r.BackgroundTaskID != "":
 		l.TaskID = r.BackgroundTaskID
@@ -359,7 +364,8 @@ func endedBy(line []byte) []string {
 // Groups is every group of background agents the session's files show, as each stands: its workflows, by the
 // call that launched each, and its Agent-tool subagents, by their call. live has the agents of the workflows
 // being watched, by call; any other's are read from its files, and stopped if they never finished, as no session
-// runs them any more, unless runs says so of the call that launched it (its watch has not read it yet). A subagent
+// runs them any more, unless runs says so of the call that launched it (its watch has not read it yet). A run a
+// later call resumed is, for each call before, as it stood when the next resumed it, its unfinished agents stopped. A subagent
 // not finished runs if runs says so of its call (nil: none runs), and is stopped otherwise. A group whose files are gone, as a fork's copy of another session's launches, is left out.
 // runs is called with the index locked: it must not call the index. began is when the running session's process
 // started (zero: none runs).
@@ -379,14 +385,15 @@ func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callI
 		if dir == "" {
 			continue
 		}
+		until := x.resumedAt(l)
 		agents, ok := live[l.CallID]
 		switch {
 		case ok:
-		case runs != nil && runs(l.CallID):
+		case runs != nil && runs(l.CallID) && until.IsZero():
 			// Launched by a call of the running session, not yet read by its watch: as its files stand, not stopped.
 			agents = Agents(dir, began)
 		default:
-			agents = x.runAgents(dir)
+			agents = x.runAgents(dir, until)
 		}
 		if agents == nil {
 			continue
@@ -408,19 +415,47 @@ func allDone(agents []*inabav1.WorkflowAgent) bool {
 	return len(agents) > 0
 }
 
-// runAgents is a workflow's agents no session runs: as its files say, those that never finished stopped; nil for
-// one with no folder. Read again only when its journal changed. x.mu is held.
-func (x *Index) runAgents(dir string) []*inabav1.WorkflowAgent {
+// runAgents is a workflow's agents no session runs, as its run stood until a later call resumed it (zero: none
+// did): as its files say, those that never finished stopped; nil for one with no folder. Read again only when its
+// journal changed. x.mu is held.
+func (x *Index) runAgents(dir string, until time.Time) []*inabav1.WorkflowAgent {
 	st, err := os.Stat(filepath.Join(dir, "journal.jsonl"))
 	if err != nil {
 		return nil
 	}
-	if c, ok := x.runs[dir]; ok && c.size == st.Size() && c.mod.Equal(st.ModTime()) {
+	key := dir + "@" + until.String()
+	if c, ok := x.runs[key]; ok && c.size == st.Size() && c.mod.Equal(st.ModTime()) {
 		return c.agents
 	}
-	agents := Stop(dir, Agents(dir, time.Time{}))
-	x.runs[dir] = agentsAt{size: st.Size(), mod: st.ModTime(), agents: agents}
+	agents := Stop(dir, AgentsUntil(dir, time.Time{}, until))
+	x.runs[key] = agentsAt{size: st.Size(), mod: st.ModTime(), agents: agents}
 	return agents
+}
+
+// Resumed is when a later call resumed the run the call launched, writing on in its folder; zero if none has.
+func (x *Index) Resumed(callID string) time.Time {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	i, ok := x.byCall[callID]
+	if !ok {
+		return time.Time{}
+	}
+	return x.resumedAt(x.launches[i])
+}
+
+// resumedAt is when the first later launch of l's run was recorded; zero if none. x.mu is held.
+func (x *Index) resumedAt(l Launch) time.Time {
+	var at time.Time
+	dir := l.RunDir()
+	if dir == "" || l.At.IsZero() {
+		return at
+	}
+	for _, o := range x.launches {
+		if o.RunDir() == dir && o.At.After(l.At) && (at.IsZero() || o.At.Before(at)) {
+			at = o.At
+		}
+	}
+	return at
 }
 
 // subagents is the Agent-tool subagents of a session folder, each a group by the call that started it, with

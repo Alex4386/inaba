@@ -67,10 +67,25 @@ func (s *session) watchWorkflow(id, dir string) {
 			return
 		case <-tick.C:
 		}
-		agents := workflow.Agents(dir, s.began)
+		s.mu.Lock()
+		x := s.files
+		s.mu.Unlock()
+		// A later call that resumed the run writes on in its folder: what it starts is that call's, and what this
+		// call's run left unfinished is not going to finish under it.
+		var until time.Time
+		if x != nil {
+			until = x.Resumed(id)
+		}
+		agents := workflow.AgentsUntil(dir, s.began, until)
+		if !until.IsZero() {
+			agents = workflow.Stop(dir, agents)
+		}
 		if !agentsEqual(agents, last) {
 			last, changed = agents, time.Now()
 			s.showAgents(id, agents)
+		}
+		if !until.IsZero() {
+			return
 		}
 		// Stopped ones (a usage limit, an interrupt) are over too, or the watch would wait out the idle limit.
 		allDone := len(agents) > 0

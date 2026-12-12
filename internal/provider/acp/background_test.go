@@ -54,3 +54,50 @@ func TestWorkflowIsFoundFromTheTranscript(t *testing.T) {
 		}
 	}
 }
+
+// A call that resumes a workflow writes on in the run folder of the call before: the earlier call's watch ends with
+// the agents its run had, stopped, so what the later run starts is listed running once, under the later call.
+func TestAResumedWorkflowRunsUnderItsLastCall(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "projects", "-w")
+	run := filepath.Join(project, "s", "subagents", "workflows", "wf_1")
+	if err := os.MkdirAll(run, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	launch := func(call, at string) string {
+		return `{"type":"user","timestamp":"2026-12-12T` + at + `:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"` + call + `"}]},"toolUseResult":{"status":"async_launched","taskId":"t-` + call + `","taskType":"local_workflow","runId":"wf_1"}}` + "\n"
+	}
+	os.WriteFile(filepath.Join(project, "s.jsonl"), []byte(launch("w1", "10:00")+launch("w2", "10:30")), 0o600)
+	os.WriteFile(filepath.Join(run, "journal.jsonl"), []byte(`{"type":"started","key":"v2:a","agentId":"a1","label":"fix:2"}`+"\n"+
+		`{"type":"started","key":"v2:b","agentId":"a2","label":"fix:3"}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(run, "agent-a1.jsonl"), []byte(`{"type":"user","timestamp":"2026-12-12T10:05:00Z","message":{"content":"go"}}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(run, "agent-a2.jsonl"), []byte(`{"type":"user","timestamp":"2026-12-12T10:40:00Z","message":{"content":"go"}}`+"\n"), 0o600)
+
+	rec := &recorder{notify: make(chan struct{}, 1)}
+	s := &session{id: "s", emit: rec.emit, watching: map[string]bool{}, closed: make(chan struct{}), nudged: make(chan struct{}, 1)}
+	t.Cleanup(func() { close(s.closed) })
+	go s.watchTranscript(root)
+	s.seeCall("w1", "Workflow")
+	s.seeCall("w2", "Workflow")
+
+	rec.waitFor(t, func(e *inabav1.Event) bool {
+		c := e.GetToolCall()
+		return c.GetId() == "w1" && len(c.Agents) == 1 && c.Agents[0].Id == "a1" && c.Agents[0].Stopped
+	})
+	rec.waitFor(t, func(e *inabav1.Event) bool {
+		c := e.GetToolCall()
+		return c.GetId() == "w2" && len(c.Agents) == 2 && c.Agents[1].Id == "a2" && !c.Agents[1].Stopped
+	})
+	groups, _ := s.AgentGroups(context.Background())
+	running := 0
+	for _, g := range groups {
+		for _, a := range g.Agents {
+			if a.Id == "a2" && !a.Stopped {
+				running++
+			}
+		}
+	}
+	if running != 1 {
+		t.Fatalf("fix:3 runs %d times: %v", running, groups)
+	}
+}
