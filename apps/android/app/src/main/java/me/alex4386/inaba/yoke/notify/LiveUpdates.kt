@@ -240,6 +240,21 @@ object LiveUpdates {
     }
 
     /**
+     * The server restarted, forgetting the turns it followed (its wake over FCM, internal/server WakeApps): each one shown is
+     * asked again, and the threads of their hosts read as HostWorkspace reads them, so a turn that ended meanwhile ends here at once.
+     */
+    fun restarted(app: YokeApp) {
+        val inaba = app.inaba.value ?: return
+        val hosts = shown(app).filter { it.third.extras.getString(PHASE).let { p -> p != TurnState.DONE && p != TurnState.FAILED } }.map { it.first }.toSet()
+        if (hosts.isEmpty()) return
+        resume(app)
+        for (h in hosts) app.scope.launch {
+            val threads = runCatching { inaba.threads(h).listThreads(Host.ListThreadsRequest.getDefaultInstance()).getOrThrow().threadsList }.getOrNull()
+            if (threads != null) sync(app, h, threads)
+        }
+    }
+
+    /**
      * Has the server tell this device the turn's state: over FCM in relay mode, else over the app's own connection. since is
      * when the app followed the turn shown (milliseconds), so the server tells its end from the one before's.
      */

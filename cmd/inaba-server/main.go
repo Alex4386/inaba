@@ -362,6 +362,7 @@ func serveCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			defer srv.Close()
 			token, err := srv.OnboardingToken()
 			if err != nil {
 				return err
@@ -400,6 +401,8 @@ func serveCommand() *cobra.Command {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			go srv.KeepGeoIP(ctx)
+			// The apps' Live Activities were forgotten with the last run: they are woken to give them again.
+			srv.WakeApps()
 			go func() {
 				<-ctx.Done()
 				httpServer.Close()

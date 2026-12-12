@@ -161,7 +161,7 @@ final class HostWorkspace {
             if list != threads { threads = list }
             LiveActivities.update(hostID: hostID, threads: list)
             // Read again after failing: the server may have restarted meanwhile, forgetting the activities it followed.
-            // shortcut: a restart between two reads goes unseen until yoke next comes to the front; a server restart signal would catch it.
+            // One between two reads is told by the server's wake after it (Pusher.restarted).
             if failures > 0 { LiveActivities.resume() }
             (failures, error) = (0, "")
             return true

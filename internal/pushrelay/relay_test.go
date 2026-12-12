@@ -415,6 +415,16 @@ func TestAWithdrawalShowsNothing(t *testing.T) {
 	if code := withdraw(`{"handle":"`+out["handle"].(string)+`","sealed":"x"}`, priv); code != http.StatusNoContent || len(apns.got) != 1 {
 		t.Fatalf("watch: %d, %d pushes", code, len(apns.got))
 	}
+	// A wake after a restart is delivered now or not at all; a withdrawal is kept an hour.
+	if n.Expiration.Before(time.Now().Add(time.Hour-time.Minute)) || got["message"]["android"].(map[string]any)["ttl"] != "3600s" {
+		t.Fatalf("kept: %v, %v", n.Expiration, got["message"]["android"])
+	}
+	if code := withdraw(`{"handle":"`+phone+`","sealed":"x","once":true}`, priv); code != 200 || apns.got[1].Expiration.After(time.Now()) {
+		t.Fatalf("apns once: %d %+v", code, apns.got)
+	}
+	if code := withdraw(`{"handle":"`+android+`","sealed":"x","once":true}`, priv); code != 200 || got["message"]["android"].(map[string]any)["ttl"] != "0s" {
+		t.Fatalf("fcm once: %d %v", code, got["message"])
+	}
 	impostor, _ := serverKey(t)
 	if code := withdraw(`{"handle":"`+phone+`","sealed":"x"}`, impostor); code != http.StatusUnauthorized {
 		t.Fatalf("another server: %d", code)

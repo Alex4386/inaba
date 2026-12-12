@@ -31,3 +31,17 @@ const (
 // ChannelEvents are the events a notification channel can be sent, in the order they are offered.
 // A channel that names none is sent them all, and any added later.
 var ChannelEvents = []string{EventTurnEnded, EventTurnFailed, EventInputNeeded, EventAgentNotified}
+
+// Activity is what a thread.state tells the agent is doing, by the thread's phase: its activity while
+// working, what it waits on first while waiting, as the threads list shows them.
+func Activity(phase, activity string, waitingFor []string) string {
+	switch phase {
+	case PhaseWorking:
+		return activity
+	case PhaseWaiting:
+		if len(waitingFor) > 0 {
+			return waitingFor[0]
+		}
+	}
+	return ""
+}

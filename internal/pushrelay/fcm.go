@@ -46,6 +46,10 @@ func fcmDeliver(endpoint string, client *http.Client) deliver {
 			priority = "NORMAL"
 		}
 		android := map[string]any{"priority": priority, "ttl": "3600s"}
+		// Delivered now or dropped, as FCM does with a time to live of 0.
+		if in.Once {
+			android["ttl"] = "0s"
+		}
 		data := map[string]string{"s": in.Sealed}
 		// Notifications to remove, in "w" so an older app, which shows what is in "s", skips it; at normal
 		// priority, as it shows nothing, and FCM lowers an app whose high-priority messages show nothing.

@@ -103,6 +103,8 @@ func newReachWorld(t *testing.T) *reachWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Last, before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	w := &reachWorld{s: s}
 	if w.m, err = s.store.AddLocalUser("m", "pw", false, nil); err != nil {
 		t.Fatal(err)
@@ -121,9 +123,11 @@ func newReachWorld(t *testing.T) *reachWorld {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
+	// The host closes before its folder goes, as cleanups run last first.
+	hostDir := testdir.New(t)
 	w.hb = host.New(echoProvider{})
 	t.Cleanup(w.hb.Close)
-	if err := w.hb.OpenData(filepath.Join(testdir.New(t), "b.db")); err != nil {
+	if err := w.hb.OpenData(filepath.Join(hostDir, "b.db")); err != nil {
 		t.Fatal(err)
 	}
 	hostHandler, _ := w.hb.Handler()

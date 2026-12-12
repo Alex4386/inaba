@@ -58,7 +58,7 @@ func (a alerts) WatchAlerts(ctx context.Context, req *inabav1.WatchAlertsRequest
 		if s := th.GetPhaseSince(); s != nil {
 			since = s.AsTime()
 		}
-		st := sentState{th.GetPhase(), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), activityOf(th), th.GetTitle(), since}
+		st := sentState{th.GetPhase(), th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal(), rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor()), th.GetTitle(), since}
 		if states[th.GetId()] == st {
 			return
 		}
@@ -202,20 +202,6 @@ func (t *thread) phaseSince() *timestamppb.Timestamp {
 		}
 	}
 	return nil
-}
-
-// activityOf is what a thread.state tells the agent is doing: its activity while working, what it
-// waits on first while waiting, as the threads list shows them.
-func activityOf(th *inabav1.Thread) string {
-	switch th.GetPhase() {
-	case rules.PhaseWorking:
-		return th.GetActivity()
-	case rules.PhaseWaiting:
-		if w := th.GetWaitingFor(); len(w) > 0 {
-			return w[0]
-		}
-	}
-	return ""
 }
 
 // phaseOf is a thread's phase (rules.Phase…), as its people's clients show it: a background task

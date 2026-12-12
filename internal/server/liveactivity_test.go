@@ -21,6 +21,7 @@ import (
 	inabav1 "github.com/Alex4386/inaba/gen/inaba/v1"
 	"github.com/Alex4386/inaba/internal/push"
 	"github.com/Alex4386/inaba/internal/pushseal"
+	"github.com/Alex4386/inaba/internal/rpc"
 	"github.com/Alex4386/inaba/internal/store"
 	"github.com/Alex4386/inaba/internal/testdir"
 )
@@ -415,5 +416,77 @@ func TestLiveActivityOnWatchers(t *testing.T) {
 	}
 	if held := s.watchLive[ch]; len(held) != 1 || held[activityKey{h.ID, "t1"}].GetLive().GetPhase() != "done" {
 		t.Fatalf("held %v", held)
+	}
+}
+
+// An activity given with no phase of the last minute to go by, as after a server restart or long after its
+// turn ended, is told where the thread is by asking the host: here its end.
+func TestLiveActivityAsksTheHost(t *testing.T) {
+	w := newReachWorld(t)
+	s, key := w.s, activityKey{w.b.ID, w.tb.Id}
+	if _, err := w.hb.StartTurn(rpc.Trusted(context.Background()), &inabav1.StartTurnRequest{ThreadId: w.tb.Id, Text: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	// The host's alert stream tells the turn's end; the restart forgets it.
+	for {
+		s.activitiesMu.Lock()
+		seen := s.seenPhases[key].phase == "done"
+		if seen {
+			s.seenPhases = nil
+		}
+		s.activitiesMu.Unlock()
+		if seen {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	ch := make(chan *inabav1.Notification, 4)
+	s.watchersMu.Lock()
+	s.watchers = map[string]map[chan *inabav1.Notification]struct{}{w.m.ID: {ch: {}}}
+	s.watchersMu.Unlock()
+	// The asks wait for a slot, as after a restart when every app gives its activities at once.
+	for range askSlots {
+		s.askSlots <- struct{}{}
+	}
+	if _, err := (notifications{s: s}).StartLiveActivity(asUser(context.Background(), w.m), &inabav1.StartLiveActivityRequest{HostId: w.b.ID, ThreadId: w.tb.Id}); err != nil {
+		t.Fatal(err)
+	}
+	// Another activity on the thread meanwhile is not asked for again, and takes the answer too.
+	s.activitiesMu.Lock()
+	asking := s.asking[key]
+	s.activities[key] = append(s.activities[key], &liveActivity{user: w.m.ID, device: "other", watch: true})
+	s.activitiesMu.Unlock()
+	s.askPhase(w.b.ID, w.m.ID, key)
+	if !asking {
+		t.Fatal("not asking")
+	}
+	for range askSlots {
+		<-s.askSlots
+	}
+	// What the watchers are told of the thread's state; the turn's own notification may come too.
+	live := func(wait time.Duration) *inabav1.Notification {
+		for timeout := time.After(wait); ; {
+			select {
+			case m := <-ch:
+				if m.GetLive() != nil {
+					return m
+				}
+			case <-timeout:
+				return nil
+			}
+		}
+	}
+	for range 2 {
+		if m := live(5 * time.Second); m.GetLive().GetPhase() != "done" || m.GetThreadId() != w.tb.Id {
+			t.Fatalf("told %v", m)
+		}
+	}
+	if m := live(200 * time.Millisecond); m != nil {
+		t.Fatalf("asked twice: told %v", m)
+	}
+	s.activitiesMu.Lock()
+	defer s.activitiesMu.Unlock()
+	if len(s.activities) != 0 {
+		t.Fatalf("kept %v", s.activities)
 	}
 }

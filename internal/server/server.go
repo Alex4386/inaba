@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -169,6 +170,19 @@ type Server struct {
 	reachActs reachLimits
 	// withdraws are the notifications pushed lately, and those taken back (withdraw.go).
 	withdraws withdrawals
+	// life ends as the server closes (Close), and bg are the goroutines that outlive the call that started
+	// them, which Close waits for; closed, under mu, starts no more.
+	life   context.Context
+	stop   context.CancelFunc
+	bg     sync.WaitGroup
+	closed bool
+	// askSlots bounds the hosts asked at once where a Live Activity's thread is, and asking is the threads
+	// being asked, under activitiesMu (askPhase).
+	askSlots chan struct{}
+	asking   map[activityKey]bool
+	// hostBack is closed as the first host connects (WakeApps).
+	hostBack     chan struct{}
+	hostBackOnce sync.Once
 }
 
 // link is a connected host.
@@ -200,7 +214,10 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		accountGuesses: &attempts{every: 6 * time.Second, burst: 20},
 		// Ten an hour from an address: a person adds a connector now and then.
 		registrations: &attempts{every: 6 * time.Minute, burst: 10},
+		askSlots:      make(chan struct{}, askSlots),
+		hostBack:      make(chan struct{}),
 	}
+	s.life, s.stop = context.WithCancel(context.Background())
 	s.geo = newGeo(st, cfg.DataPath, cfg.MaxMind)
 	s.locate = s.geo.locate
 	if err := s.setUpPush(); err != nil {
@@ -212,6 +229,42 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 		}
 	}
 	return s, nil
+}
+
+// spawn runs f on a goroutine of its own that Close waits for, and says whether it did: not once the server closes.
+func (s *Server) spawn(f func()) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return false
+	}
+	s.bg.Go(f)
+	return true
+}
+
+// closeDeliveries is how long Close waits for channel deliveries on their way.
+var closeDeliveries = 5 * time.Second
+
+// Close lets the hosts go, waits for what the server runs in the background, and closes its store.
+func (s *Server) Close() error {
+	s.mu.Lock()
+	s.closed = true
+	links := slices.Collect(maps.Values(s.links))
+	s.mu.Unlock()
+	s.stop()
+	for _, l := range links {
+		_ = l.session.Close()
+	}
+	s.bg.Wait()
+	// A channel's retries take up to 45 seconds and do not watch the server's life: they are given a few
+	// seconds, so a stop is not held past what a container's stop allows (10 seconds by default).
+	delivered := make(chan struct{})
+	go func() { s.deliveries.Wait(); close(delivered) }()
+	select {
+	case <-delivered:
+	case <-time.After(closeDeliveries):
+	}
+	return s.store.Close()
 }
 
 // OnboardingToken prepares first-time setup. On a server with no account it returns
@@ -1033,6 +1086,14 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 		},
 	}}
 	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = session.Close()
+		return
+	}
+	// Until it has recorded the host leaving, which Close waits for.
+	s.bg.Add(1)
+	defer s.bg.Done()
 	old := s.links[hostID]
 	s.links[hostID] = l
 	// A host that restarted knows no seats; one back after this server restarted holds ones it no longer has.
@@ -1042,8 +1103,9 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request) {
 		_ = old.session.Close()
 	}
 	slog.Info("host connected", "host", hostID)
-	go s.recordSystem(hostID, l)
-	go s.watchAlerts(hostID, l)
+	s.hostBackOnce.Do(func() { close(s.hostBack) })
+	s.spawn(func() { s.recordSystem(hostID, l) })
+	s.spawn(func() { s.watchAlerts(hostID, l) })
 	<-session.CloseChan()
 	if err := s.store.SawHost(hostID, nil); err != nil {
 		slog.Warn("could not record when the host left", "host", hostID, "error", err)

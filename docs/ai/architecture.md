@@ -195,6 +195,15 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   - yoke starts one when someone sends a turn from it, and gives the server its push token, with when it started it
     (`since`), so the end of the turn before is not taken for this one's.
   - The server keeps them in memory only; yoke gives them again each time it comes to the front.
+  - After a start, the server wakes every account's app devices once (`WakeApps`, `internal/server/wake.go`), 10
+    seconds after the first host is back (2 minutes at most with none): a push that shows nothing, sent as a
+    withdrawal is (the relay's `/v1/withdraw`, APNs background push / FCM data `"w"`), whose sealed
+    `push.Message` has `"restarted": true` and no `withdraw`. It asks the relay `"once"`: delivered now or dropped
+    (APNs an expiration already past, FCM a ttl of 0), as APNs keeps one push an app for an offline device and a
+    wake kept there would take the place of a notification. yoke (`Pusher.restarted`) and the Android app in FCM
+    mode (`LiveUpdates.restarted`) give their running ones again and read their hosts' threads, ending finished
+    turns at once; an older app finds no withdrawal in it and does nothing. Android over its own connection
+    (WatchService) needs none: it gives them again when its stream reopens. An app the person closed is not woken.
   - The host tells the server each thread's phase, its background agents' counts (running, in all), what
     the agent is doing (its tool call in progress while working, what it waits on first while waiting) and its
     title, as `thread.state` alerts the server asks for, whenever any of them changes (a rename too, the agent's or
@@ -210,7 +219,13 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
     never one older than what went. Android drops a pushed end from before the turn it shows began. A push that fails is tried again by itself, 2 seconds on and doubling, so an end
     is not lost to the relay's budget.
   - It keeps each thread's last phase for a minute, so an activity that arrives after its turn ended is ended at once,
-    and one that arrives while it works is told when its phase began.
+    and one that arrives while it works is told when its phase began. One that arrives with no phase of the last
+    minute (given again after a server restart, or long after its turn) is told the thread's state by asking the
+    host (`GetThread`'s `phase`, `askPhase`), unless an alert moves it first; an older host, with no phase, leaves it
+    to its alerts. One ask a thread at a time (those given meanwhile take its answer), 8 at once, on the server's
+    lifetime (`Server.Close` waits for them, as for hosts' links).
+  - yoke registers an activity's token under a background task, as the phone is often locked right after sending;
+    the task is given back when done or when iOS says time is up.
   - The host alone decides a thread's phase and when it began (`Thread.phase`, `phase_since`, set in
     `internal/host/alerts.go` `setPhase`): a turn from its start, background work from the oldest still running, a
     question from when it was asked. The server and the apps pass that time on as it is and never use their own clock;

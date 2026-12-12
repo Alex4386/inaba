@@ -9,7 +9,7 @@ import InabaActivity
 /// thread's title and host. Its push token goes through the device's push relay to the server, which pushes the
 /// turn's state, the thread's title and the host's name with it as they change, sealed to the device's key, and
 /// forgets it when the turn ends or the server restarts: each time yoke registers for notifications (each time it
-/// comes to the front) it gives every running one again.
+/// comes to the front), and when the restarted server wakes it (Pusher.restarted), it gives every running one again.
 /// While yoke is open and reads the thread, it moves the activity on itself.
 @MainActor
 enum LiveActivities {
@@ -87,6 +87,15 @@ enum LiveActivities {
             follow(a)
             if let token = a.pushToken { send(token, a) }
         }
+        #endif
+    }
+
+    /// The hosts of the running activities.
+    static var hosts: Set<String> {
+        #if canImport(ActivityKit) && os(iOS) && !targetEnvironment(macCatalyst)
+        Set(Activity<ThreadActivity>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map(\.attributes.hostID))
+        #else
+        []
         #endif
     }
 

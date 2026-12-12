@@ -43,6 +43,11 @@ func apnsDeliver(topic string, send apnsPush) deliver {
 		if in.High {
 			n.Priority = apns2.PriorityHigh
 		}
+		// Not kept for a device that is offline: an expiration that has passed (apns2 sends no header for 0,
+		// which APNs would take as keep).
+		if in.Once {
+			n.Expiration = time.Now()
+		}
 		if len(in.Collapse) <= 64 {
 			n.CollapseID = in.Collapse
 		}

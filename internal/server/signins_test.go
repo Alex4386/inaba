@@ -27,6 +27,8 @@ func newSignInServer(t *testing.T) (*Server, *httptest.Server, *store.User) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	handler, err := s.Handler()
 	if err != nil {
 		t.Fatal(err)

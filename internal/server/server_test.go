@@ -147,6 +147,8 @@ func TestLoginHostAndRelayedTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	if _, err := s.store.AddLocalUser("admin", "pw", false, nil); err != nil {
 		t.Fatal(err)
 	}

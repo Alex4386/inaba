@@ -281,7 +281,8 @@ func (s *Server) fanOut(hostID string, al *inabav1.Alert) {
 }
 
 // send pushes one message to one device, forgetting a device its push service says is gone. A
-// withdrawal goes to a sender that can take one back, and to no other.
+// withdrawal, or a restart's wake, goes to a sender that can take one back, as a push that shows nothing,
+// and to no other.
 func (s *Server) send(d store.PushDevice, msg push.Message) error {
 	sender := s.senders[d.Platform]
 	if sender == nil {
@@ -291,7 +292,7 @@ func (s *Server) send(d store.PushDevice, msg push.Message) error {
 	defer cancel()
 	var err error
 	switch w, ok := sender.(push.Withdrawer); {
-	case len(msg.Withdraw) == 0:
+	case len(msg.Withdraw) == 0 && !msg.Restarted:
 		err = sender.Send(ctx, d, msg)
 	case ok:
 		err = w.Withdraw(ctx, d, msg)

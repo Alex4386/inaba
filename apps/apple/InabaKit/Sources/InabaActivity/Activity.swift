@@ -89,6 +89,9 @@ public struct PushMessage: Codable, Equatable, Sendable {
     public var at: Int64?
     /// Set on one with no title or body: notifications to remove where they are still shown, not one to show.
     public var withdraw: [Withdrawal]?
+    /// Set on one with no title or body: the server restarted and forgot the Live Activities it followed (internal/server
+    /// WakeApps), which the app gives again.
+    public var restarted: Bool?
 
     public init(title: String, body: String, url: String? = nil, tag: String? = nil, high: Bool? = nil, at: Int64? = nil, withdraw: [Withdrawal]? = nil) {
         (self.title, self.body, self.url, self.tag, self.high, self.at, self.withdraw) = (title, body, url, tag, high, at, withdraw)

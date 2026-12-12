@@ -34,6 +34,10 @@ type RelayRequest struct {
 	// At, Unix seconds, is when the server made the activity's state: APNs's timestamp, by which the
 	// device drops a state older than the one it shows. Unset, the relay's own clock (an older server).
 	At int64 `json:"at,omitempty"`
+	// Once has the push delivered now or not at all: one a device that is offline would get later is not
+	// kept, so it does not take the place of a notification APNs keeps for the device (one an app). An
+	// older relay ignores it and keeps it as any other.
+	Once bool `json:"once,omitempty"`
 	// Withdraw is set by the relay for what came to /v1/withdraw, never on the wire: an older relay would
 	// show it, so it goes to a path of its own.
 	Withdraw bool `json:"-"`
@@ -86,7 +90,7 @@ func (r *relay) Withdraw(ctx context.Context, d store.PushDevice, m Message) err
 	if err != nil {
 		return err
 	}
-	err = r.post(ctx, d, "/v1/withdraw", RelayRequest{Handle: d.Endpoint}, plain)
+	err = r.post(ctx, d, "/v1/withdraw", RelayRequest{Handle: d.Endpoint, Once: m.Restarted}, plain)
 	if errors.Is(err, errNoPath) {
 		r.old.Store(origin(d.Relay), time.Now())
 		return nil

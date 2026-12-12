@@ -132,6 +132,10 @@ final class Pusher: NSObject {
     /// as it does each time yoke comes to the front. since is when the activity was started, so the server tells this
     /// turn's end from the one before's.
     func follow(activityToken token: Data, host: String, thread: String, since: Double?) async {
+        // The token often comes as the phone is locked after sending: without this, iOS suspends yoke before the
+        // server hears of the activity, and nothing is pushed to it, its end included.
+        let time = BackgroundTime("Live Activity")
+        defer { time.end() }
         // Tried once more a little later, as the token comes once: failing leaves the activity to what yoke itself
         // sees while open, until it next comes to the front.
         for attempt in 0..<2 {
@@ -142,6 +146,38 @@ final class Pusher: NSObject {
             (req.deviceID, req.hostID, req.threadID, req.handle) = (deviceID, host, thread, handle.handle)
             if let since { req.since = Google_Protobuf_Timestamp(timeIntervalSince1970: since) }
             if (try? await inaba.notifications.startLiveActivity(request: req).value()) != nil { return }
+        }
+    }
+
+    /// The server restarted, forgetting the Live Activities it followed (its wake, internal/server WakeApps): each running
+    /// one is given again, and the threads of their hosts read, so a turn that ended meanwhile ends here at once.
+    func restarted() async -> UIBackgroundFetchResult {
+        let hosts = LiveActivities.hosts
+        guard !hosts.isEmpty, let inaba = signedIn else { return .noData }
+        // iOS gives a push like this about 30 s and ends yoke past it, while a slow call waits URLSession's 60 s: what
+        // is not done in 20 s is cancelled (Connect's calls stop on it), and the activities wait for yoke to open.
+        let done = await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await self.giveAgain(hosts, inaba); return true }
+            group.addTask { try? await Task.sleep(for: .seconds(20)); return false }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+        return done ? .newData : .failed
+    }
+
+    private func giveAgain(_ hosts: Set<String>, _ inaba: Inaba) async {
+        // Launched for this alone, yoke has not registered yet, which giving them again needs.
+        if self.inaba == nil || serverKey.isEmpty { await update(for: inaba) }
+        LiveActivities.resume()
+        // As HostWorkspace reads them.
+        await withTaskGroup(of: Void.self) { group in
+            for h in hosts {
+                group.addTask {
+                    guard let r = try? await inaba.host(h).threads.listThreads(request: Inaba_V1_ListThreadsRequest()).value() else { return }
+                    await LiveActivities.update(hostID: h, threads: r.threads)
+                }
+            }
         }
     }
 
@@ -264,10 +300,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Task { await Pusher.shared.registered(token: deviceToken) }
     }
 
-    // A push that shows nothing, from the relay: notifications to remove ("w", sealed as a notification is).
+    // A push that shows nothing, from the relay ("w", sealed as a notification is): notifications to remove, or the server
+    // saying it restarted.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
         guard let sealed = userInfo["w"] as? String, let key = PushKey.load(group: Pusher.group),
-              let ws = (try? SealedPush.open(base64URL: sealed, with: key))?.withdraw else { return .noData }
+              let m = try? SealedPush.open(base64URL: sealed, with: key) else { return .noData }
+        if m.restarted == true { return await Pusher.shared.restarted() }
+        guard let ws = m.withdraw else { return .noData }
         await Pusher.withdraw(ws)
         return .newData
     }
@@ -301,6 +340,23 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let scene = response.targetScene ?? scenes.first { $0.activationState == .foregroundActive } ?? scenes.first { SceneDelegate.windows.object(forKey: $0) != nil }
             if let scene, let window = SceneDelegate.windows.object(forKey: scene) { window.opened = target } else { SceneDelegate.pending = target }
         }
+    }
+}
+
+/// Time iOS gives yoke to finish in the background, given back when done or when iOS says it is up, whichever is first:
+/// one not given back by then has iOS end yoke.
+@MainActor private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    /// Nothing for one iOS gave no time (.invalid), or given back already.
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 

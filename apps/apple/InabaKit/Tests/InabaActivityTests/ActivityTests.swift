@@ -72,6 +72,14 @@ final class ActivityTests: XCTestCase {
         XCTAssertThrowsError(try Sealed.open(PushMessage.self, base64URL: message, with: Curve25519.KeyAgreement.PrivateKey()))
     }
 
+    // The server's wake after a restart (internal/push.Message's restarted): no withdrawal in it, which an older app
+    // skips, and no notification to show.
+    func testTheRestartWakeIsNoWithdrawal() throws {
+        let m = try JSONDecoder().decode(PushMessage.self, from: Data(#"{"title":"","body":"","url":"","tag":"","restarted":true}"#.utf8))
+        XCTAssertEqual(m.restarted, true)
+        XCTAssertNil(m.withdraw)
+    }
+
     func testTheRelayIsAskedWithTheTokenInHex() throws {
         let body = PushRelay.request(token: Data([0xA1, 0xB2, 0x0C]), sandbox: true, serverKey: "k")
         let got = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])

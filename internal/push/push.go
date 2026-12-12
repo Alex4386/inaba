@@ -37,6 +37,9 @@ type Message struct {
 	// Withdraw, on a message with no title or body, lists notifications to remove where they are
 	// still shown, not one to show.
 	Withdraw []rules.Withdrawal `json:"withdraw,omitempty"`
+	// Restarted, on a message with no title or body, says the server restarted and forgot the Live Activities
+	// it followed: an app wakes to give them again (WakeApps). An older app finds nothing to withdraw in it.
+	Restarted bool `json:"restarted,omitempty"`
 }
 
 // Sender delivers a message to one device of its platform.

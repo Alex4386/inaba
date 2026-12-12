@@ -46,10 +46,10 @@ const startSkew = 5 * time.Second
 // liveActivity is a Live Activity an app device follows a thread's turn with (StartLiveActivity): on
 // an iPhone, by its handle; on an Android device in FCM mode, by the device's own registration; with
 // no device, on the account's WatchNotifications calls.
-// Kept in memory only: a server restart loses them, and the app gives them again when it is next
-// opened or comes back to the front.
-// shortcut: until then, an activity whose server restarted is not moved; keep them in the store if
-// restarts during turns turn out to matter.
+// Kept in memory only: a server restart loses them. The apps give them again when woken after it
+// (WakeApps), or when next opened or back in front, and the host is asked where each thread is (askPhase).
+// shortcut: an app the person closed is not woken, and its activities stay as they were until it is
+// opened; keep them in the store if that turns out to matter.
 // shortcut: a device removed, or an account taken off the host, is noticed at the activity's next
 // push, not when it happens; the account's cap bounds what waits until then.
 type liveActivity struct {
@@ -171,8 +171,108 @@ func (n notifications) StartLiveActivity(ctx context.Context, req *inabav1.Start
 	// working the app started it with only for when it began, which waits on the device's while.
 	if seen, ok := n.s.followActivity(key, a); ok {
 		n.s.pushActivities(req.HostId, key, seen, []duePush{{a, seen.phase != rules.PhaseWorking}})
+	} else {
+		// Not on the app's call: it may be suspended right after, and the host answers in its own time.
+		n.s.askPhase(req.HostId, uid, key)
 	}
 	return &inabav1.StartLiveActivityResponse{}, nil
+}
+
+// askSlots is how many hosts are asked at once where a Live Activity's thread is: after a restart every app
+// gives its activities again together (WakeApps).
+const askSlots = 8
+
+// askPhase asks the host where the thread is, for its activities given with no phase of the last minute to
+// go by: those the apps give again after the server restarted, or one given long after its turn ended, would
+// otherwise wait for the thread's next change, its end lost and no time shown. user is whose call it is. The
+// host's answer goes to those still with no phase as an alert's would, unless an alert came meanwhile. One ask
+// a thread at a time: an activity given while it is asked takes its answer. An older host says no phase, and
+// they wait on its alerts as before.
+func (s *Server) askPhase(hostID, user string, key activityKey) {
+	s.activitiesMu.Lock()
+	if s.asking[key] {
+		s.activitiesMu.Unlock()
+		return
+	}
+	if s.asking == nil {
+		s.asking = map[activityKey]bool{}
+	}
+	s.asking[key] = true
+	s.activitiesMu.Unlock()
+	if !s.spawn(func() { s.ask(hostID, user, key) }) {
+		s.activitiesMu.Lock()
+		delete(s.asking, key)
+		s.activitiesMu.Unlock()
+	}
+}
+
+func (s *Server) ask(hostID, user string, key activityKey) {
+	var th *inabav1.Thread
+	asked := time.Now()
+	defer func() {
+		s.activitiesMu.Lock()
+		delete(s.asking, key)
+		seen, due := s.answered(key, th, asked)
+		s.activitiesMu.Unlock()
+		s.pushActivities(hostID, key, seen, due)
+	}()
+	select {
+	case s.askSlots <- struct{}{}:
+		defer func() { <-s.askSlots }()
+	case <-s.life.Done():
+		return
+	}
+	h, err := s.store.Host(hostID)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.life, pushTimeout)
+	defer cancel()
+	ctx, calls, done, err := s.callHost(ctx, h, user, nil, "", nil)
+	if err != nil {
+		// Not connected: its alert stream tells the threads of its activities when it comes back.
+		return
+	}
+	defer done()
+	if th, err = calls.threads.GetThread(ctx, &inabav1.GetThreadRequest{ThreadId: key.thread}); err != nil {
+		slog.Info("could not ask the host where a Live Activity's thread is", "host", hostID, "thread", key.thread, "error", err)
+	}
+}
+
+// answered moves the thread's activities with no phase yet to th, the host's answer asked for at asked, and
+// says what to push to which; activitiesMu is held.
+func (s *Server) answered(key activityKey, th *inabav1.Thread, asked time.Time) (seenPhase, []duePush) {
+	if !slices.Contains(livePhases, th.GetPhase()) {
+		return seenPhase{}, nil
+	}
+	// An alert since says it better.
+	if old, ok := s.seenPhases[key]; ok && old.seen.After(asked) {
+		return seenPhase{}, nil
+	}
+	var at time.Time
+	if th.GetPhaseSince() != nil {
+		at = th.GetPhaseSince().AsTime()
+	}
+	seen := seenPhase{th.GetPhase(), agentCounts{th.GetBackgroundAgents(), th.GetBackgroundAgentsTotal()},
+		liveText(rules.Activity(th.GetPhase(), th.GetActivity(), th.GetWaitingFor())), liveText(th.GetTitle()), at, time.Now(), s.stamp()}
+	if seen.agents.running > seen.agents.total {
+		seen.agents = agentCounts{}
+	}
+	s.seePhase(key, seen)
+	ended := seen.phase == rules.PhaseDone || seen.phase == rules.PhaseFailed
+	var due []duePush
+	for _, a := range slices.Clone(s.activities[key]) {
+		// An end from before the app started a is the turn before's, as followActivity has it.
+		if a.phase != "" || ended && !a.since.IsZero() && seen.at.Before(a.since.Add(-startSkew)) {
+			continue
+		}
+		a.phase, a.agents, a.at, a.activity, a.title, a.pushed = seen.phase, seen.agents, seen.at, seen.activity, seen.title, time.Now()
+		if ended {
+			s.dropActivity(key, a)
+		}
+		due = append(due, duePush{a, seen.phase != rules.PhaseWorking})
+	}
+	return seen, due
 }
 
 // followActivity keeps a, in place of one the same device (or the account's calls) had on the thread, dropping the account's
@@ -259,7 +359,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		phase = rules.PhaseDone
 	case al.Event == rules.EventThreadState:
 		// A host is not trusted to say anything else.
-		if slices.Contains([]string{rules.PhaseWorking, rules.PhaseWaiting, rules.PhaseNeedsYou, rules.PhaseDone, rules.PhaseFailed}, al.Message) {
+		if slices.Contains(livePhases, al.Message) {
 			phase = al.Message
 		}
 		if al.AgentsRunning <= al.AgentsTotal {
@@ -267,8 +367,7 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 		}
 		// Kept short: they ride in a push, whose payload is small. An older host tells no title, and
 		// the app keeps the one it started with.
-		activity = push.Cut(strings.Join(strings.Fields(al.Activity), " "), maxActivityText)
-		title = push.Cut(strings.Join(strings.Fields(al.ThreadTitle), " "), maxActivityText)
+		activity, title = liveText(al.Activity), liveText(al.ThreadTitle)
 	case !phases:
 		phase = legacyPhases[al.Event]
 	}
@@ -316,6 +415,14 @@ func (s *Server) liveAlert(hostID string, al *inabav1.Alert, phases bool) {
 	}
 	s.activitiesMu.Unlock()
 	s.pushActivities(hostID, key, seen, due)
+}
+
+// livePhases are the phases a host may tell a Live Activity.
+var livePhases = []string{rules.PhaseWorking, rules.PhaseWaiting, rules.PhaseNeedsYou, rules.PhaseDone, rules.PhaseFailed}
+
+// liveText is what the agent is doing, or a title, as an activity is pushed it: on one line, cut short.
+func liveText(s string) string {
+	return push.Cut(strings.Join(strings.Fields(s), " "), maxActivityText)
 }
 
 // stamp is a new state's: the time in milliseconds, past the last one's; activitiesMu is held.

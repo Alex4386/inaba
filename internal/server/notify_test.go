@@ -290,6 +290,8 @@ func TestChannels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	s.senders = map[string]push.Sender{"web": &fakeSender{}}
 	n := notifications{s: s}
 	take := func() []string {

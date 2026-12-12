@@ -209,6 +209,8 @@ func TestInvitedPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	handler, _ := s.Handler()
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
@@ -455,6 +457,8 @@ func TestRestartOnSharedHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Before its folder goes: the hosts' links and what they started stop first.
+	t.Cleanup(func() { s.Close() })
 	handler, _ := s.Handler()
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
