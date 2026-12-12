@@ -447,7 +447,9 @@ func (s *session) update2(sid string, raw json.RawMessage) {
 		return
 	case "tool_call", "tool_call_update":
 		if root {
-			raw = s.quietWorkflow(raw, k.Kind)
+			if raw = s.quietWorkflow(raw, k.Kind); raw == nil {
+				return
+			}
 		}
 	}
 	// What follows is news of the moment, not the conversation a replay brings in; a replayed subagent's is kept
@@ -975,6 +977,14 @@ func (s *session) quietWorkflow(raw json.RawMessage, kind string) json.RawMessag
 	delete(m, "title")
 	delete(m, "content")
 	delete(m, "rawOutput")
+	// A card alone, as each progress report is, says nothing more: kept, it would be an event that shows nothing,
+	// hundreds of them in a workflow of a few minutes. The caller drops it.
+	rest := maps.Clone(m)
+	delete(rest, "sessionUpdate")
+	delete(rest, "toolCallId")
+	if len(rest) == 0 {
+		return nil
+	}
 	out, err := json.Marshal(m)
 	if err != nil {
 		return raw

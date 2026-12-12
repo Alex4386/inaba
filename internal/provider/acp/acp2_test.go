@@ -491,7 +491,6 @@ func TestV2AdapterShapes(t *testing.T) {
 	}
 }
 
-// A workflow's call keeps its title while it runs, its progress shown in its agents rather than its card, once
 // A workflow's call keeps the title it started with while it runs, its progress shown in its agents rather than
 // the adapter's card, whether its run folder is found yet or not; its launch result and its end come through
 // whole, as v2's adapter sends them (every update a tool_call_update, the first naming the tool).
@@ -505,17 +504,37 @@ func TestV2WorkflowProgressStaysInItsAgents(t *testing.T) {
 	}
 	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","name":"Workflow","title":"Workflow","kind":"other","status":"pending"}`)
 	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"in_progress","content":[{"type":"content","content":{"type":"text","text":"Workflow launched in background."}}]}`)
+	// A card alone, as each progress report is, is dropped whole; one with more keeps the more.
 	for _, card := range []string{
 		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow: Echo: echo-a","content":[{"type":"content","content":{"type":"text","text":"Last activity: echo-a"}}]}`,
 		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow","content":[{"type":"content","content":{"type":"text","text":"card"}}]}`,
 	} {
-		if got := string(s.quietWorkflow(json.RawMessage(card), "tool_call_update")); strings.Contains(got, "title") || strings.Contains(got, "content") {
+		if got := s.quietWorkflow(json.RawMessage(card), "tool_call_update"); got != nil {
 			t.Errorf("card kept: %s", got)
 		}
+	}
+	if got := string(s.quietWorkflow(json.RawMessage(`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow: done","status":"completed","rawOutput":"x"}`), "tool_call_update")); got != `{"sessionUpdate":"tool_call_update","status":"completed","toolCallId":"w"}` {
+		t.Errorf("card with a status: %s", got)
 	}
 	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"w","status":"completed"}`)
 	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Workflow: not one"}`)
 	same("tool_call_update", `{"sessionUpdate":"tool_call_update","toolCallId":"x","title":"Bash"}`)
+}
+
+// A workflow's progress cards leave no event: each would be one that shows nothing, hundreds in a few minutes.
+func TestV2WorkflowCardsLeaveNoEvents(t *testing.T) {
+	var shown []*inabav1.Event
+	s := bare2(func(e *inabav1.Event) { shown = append(shown, e) })
+	for _, u := range []string{
+		`{"sessionUpdate":"tool_call_update","toolCallId":"w","name":"Workflow","title":"Workflow","kind":"other","status":"pending"}`,
+		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow: Echo: echo-a","content":[{"type":"content","content":{"type":"text","text":"1s"}}]}`,
+		`{"sessionUpdate":"tool_call_update","toolCallId":"w","title":"Workflow: Echo: echo-a","content":[{"type":"content","content":{"type":"text","text":"2s"}}]}`,
+	} {
+		s.onLine([]byte(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s","update":` + u + `}}`))
+	}
+	if len(shown) != 1 || shown[0].GetToolCall().GetTitle() != "Workflow" {
+		t.Fatalf("shown %v", shown)
+	}
 }
 
 // A subagent's updates replayed with its parent's session are kept as its steps, and nothing of them is shown live;
