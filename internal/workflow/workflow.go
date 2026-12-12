@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,18 +26,53 @@ import (
 )
 
 // Agents reads the agents from the journal, in the order they started, with what each
-// running one is doing now.
-func Agents(dir string) []*inabav1.WorkflowAgent {
+// running one is doing now. began is when the agent's process that runs the workflow started (zero: none runs it):
+// one not finished that wrote nothing since died with the process before, as when inaba restarted, and is stopped.
+func Agents(dir string, began time.Time) []*inabav1.WorkflowAgent {
+	agents, tookOver := readJournal(dir)
+	for _, a := range agents {
+		if !validID(a.Id) {
+			continue
+		}
+		path := filepath.Join(dir, "agent-"+a.Id+".jsonl")
+		a.StartedAt = startedAt(path)
+		// Timed as one agent from the first try: what the earlier ones ran, not the time nothing ran the step.
+		if ran := ranBefore(dir, tookOver[a.Id]); ran > 0 && a.StartedAt != nil {
+			a.StartedAt = timestamppb.New(a.StartedAt.AsTime().Add(-ran))
+		}
+		switch why := ending(path); {
+		case a.Done:
+			a.EndedAt = lastWrite(path)
+		case why != "":
+			// Ended without a result, and the journal says nothing of it: it is not running.
+			a.Stopped, a.Error, a.EndedAt = true, why, lastWrite(path)
+		case !began.IsZero() && lastWrite(path) != nil && lastWrite(path).AsTime().Before(began):
+			a.Stopped, a.EndedAt = true, lastWrite(path)
+		default:
+			a.Activity = latestActivity(path)
+		}
+	}
+	return agents
+}
+
+// readJournal reads the agents the journal names, in the order they started, and for each that took over a step, the
+// agents that ran it before, first first.
+func readJournal(dir string) ([]*inabav1.WorkflowAgent, map[string][]string) {
 	f, err := os.Open(filepath.Join(dir, "journal.jsonl"))
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer f.Close()
 	var agents []*inabav1.WorkflowAgent
 	byID := map[string]*inabav1.WorkflowAgent{}
+	// A run resumed after its session ended writes on in the same journal and starts again, under the same key,
+	// each step whose agent died unfinished: the one started again takes that one's place, and the time it ran
+	// (earlier, by the ids in tookOver).
+	byKey, tookOver := map[string]*inabav1.WorkflowAgent{}, map[string][]string{}
 	_ = eachLine(f, 4<<20, func(raw []byte) {
 		var line struct {
 			Type    string          `json:"type"`
+			Key     string          `json:"key"`
 			AgentID string          `json:"agentId"`
 			Label   string          `json:"label"`
 			Phase   string          `json:"phase"`
@@ -54,27 +90,37 @@ func Agents(dir string) []*inabav1.WorkflowAgent {
 		switch line.Type {
 		case "started":
 			a.Label, a.Phase = line.Label, line.Phase
+			if line.Key == "" {
+				break
+			}
+			if old := byKey[line.Key]; old != nil && old != a && !old.Done {
+				if i, j := slices.Index(agents, old), slices.Index(agents, a); i >= 0 && j >= 0 {
+					agents[i] = a
+					agents = slices.Delete(agents, j, j+1)
+				}
+				tookOver[a.Id] = append(tookOver[old.Id], old.Id)
+			}
+			byKey[line.Key] = a
 		case "result":
 			a.Done, a.Result = true, oneLine(resultText(line.Result), 300)
 		}
 	})
-	for _, a := range agents {
-		if !validID(a.Id) {
+	return agents, tookOver
+}
+
+// ranBefore is how long the agents of ids ran, each from its first entry to its last write.
+func ranBefore(dir string, ids []string) time.Duration {
+	var ran time.Duration
+	for _, id := range ids {
+		if !validID(id) {
 			continue
 		}
-		path := filepath.Join(dir, "agent-"+a.Id+".jsonl")
-		a.StartedAt = startedAt(path)
-		switch why := ending(path); {
-		case a.Done:
-			a.EndedAt = lastWrite(path)
-		case why != "":
-			// Ended without a result, and the journal says nothing of it: it is not running.
-			a.Stopped, a.Error, a.EndedAt = true, why, lastWrite(path)
-		default:
-			a.Activity = latestActivity(path)
+		path := filepath.Join(dir, "agent-"+id+".jsonl")
+		if from, to := startedAt(path), lastWrite(path); from != nil && to != nil && to.AsTime().After(from.AsTime()) {
+			ran += to.AsTime().Sub(from.AsTime())
 		}
 	}
-	return agents
+	return ran
 }
 
 // Stop marks the agents that never finished as stopped, at their last write, for a workflow
@@ -284,7 +330,28 @@ func Transcript(dir, agentID string) ([]*inabav1.WorkflowStep, error) {
 	if !validID(agentID) {
 		return nil, errors.New("no such agent")
 	}
-	f, err := os.Open(filepath.Join(dir, "agent-"+agentID+".jsonl"))
+	// An agent that took over a step a resumed run started again is one with those that ran it before: theirs first.
+	_, tookOver := readJournal(dir)
+	var steps []*inabav1.WorkflowStep
+	for _, id := range append(slices.Clone(tookOver[agentID]), agentID) {
+		if !validID(id) {
+			continue
+		}
+		s, err := attempt(filepath.Join(dir, "agent-"+id+".jsonl"))
+		if err != nil && id == agentID {
+			return nil, err
+		}
+		steps = append(steps, s...)
+	}
+	if len(steps) > maxSteps {
+		steps = steps[len(steps)-maxSteps:]
+	}
+	return steps, nil
+}
+
+// attempt is the steps of one agent's transcript.
+func attempt(path string) ([]*inabav1.WorkflowStep, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -303,11 +370,7 @@ func Transcript(dir, agentID string) ([]*inabav1.WorkflowStep, error) {
 			tr.assistant(e.blocks())
 		}
 	})
-	steps := tr.steps
-	if len(steps) > maxSteps {
-		steps = steps[len(steps)-maxSteps:]
-	}
-	return steps, err
+	return tr.steps, err
 }
 
 // eachLine calls fn with each line of r, which fn must not keep. A line longer than max is

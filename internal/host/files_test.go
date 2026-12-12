@@ -236,7 +236,7 @@ type runningSession struct {
 
 func (s runningSession) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
 	s.x.Read(true)
-	return s.x.Groups(map[string][]*inabav1.WorkflowAgent{"w": workflow.Agents(s.run)}, nil), nil
+	return s.x.Groups(map[string][]*inabav1.WorkflowAgent{"w": workflow.Agents(s.run, time.Time{})}, nil, time.Time{}), nil
 }
 
 func (s runningSession) AgentSteps(ctx context.Context, call, agent string) ([]*inabav1.WorkflowStep, error) {

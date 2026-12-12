@@ -230,7 +230,7 @@ func (s *session) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
 		_, seen := s.calls[call]
 		return seen
 	}
-	for _, g := range x.Groups(live, runs) {
+	for _, g := range x.Groups(live, runs, s.began) {
 		if g.Kind == inabav1.AgentGroup_KIND_SUBAGENT && slices.ContainsFunc(g.Agents, func(a *inabav1.WorkflowAgent) bool { return children[a.Id] }) {
 			continue
 		}

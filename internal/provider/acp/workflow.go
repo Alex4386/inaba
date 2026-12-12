@@ -67,7 +67,7 @@ func (s *session) watchWorkflow(id, dir string) {
 			return
 		case <-tick.C:
 		}
-		agents := workflow.Agents(dir)
+		agents := workflow.Agents(dir, s.began)
 		if !agentsEqual(agents, last) {
 			last, changed = agents, time.Now()
 			s.showAgents(id, agents)

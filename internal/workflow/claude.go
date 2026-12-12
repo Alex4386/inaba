@@ -349,8 +349,9 @@ func endedBy(line []byte) []string {
 // being watched, by call; any other's are read from its files, and stopped if they never finished, as no session
 // runs them any more, unless runs says so of the call that launched it (its watch has not read it yet). A subagent
 // not finished runs if runs says so of its call (nil: none runs), and is stopped otherwise. A group whose files are gone, as a fork's copy of another session's launches, is left out.
-// runs is called with the index locked: it must not call the index.
-func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callID string) bool) []*inabav1.AgentGroup {
+// runs is called with the index locked: it must not call the index. began is when the running session's process
+// started (zero: none runs).
+func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callID string) bool, began time.Time) []*inabav1.AgentGroup {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	var out []*inabav1.AgentGroup
@@ -371,7 +372,7 @@ func (x *Index) Groups(live map[string][]*inabav1.WorkflowAgent, runs func(callI
 		case ok:
 		case runs != nil && runs(l.CallID):
 			// Launched by a call of the running session, not yet read by its watch: as its files stand, not stopped.
-			agents = Agents(dir)
+			agents = Agents(dir, began)
 		default:
 			agents = x.runAgents(dir)
 		}
@@ -405,7 +406,7 @@ func (x *Index) runAgents(dir string) []*inabav1.WorkflowAgent {
 	if c, ok := x.runs[dir]; ok && c.size == st.Size() && c.mod.Equal(st.ModTime()) {
 		return c.agents
 	}
-	agents := Stop(dir, Agents(dir))
+	agents := Stop(dir, Agents(dir, time.Time{}))
 	x.runs[dir] = agentsAt{size: st.Size(), mod: st.ModTime(), agents: agents}
 	return agents
 }
@@ -521,7 +522,7 @@ func (x *Index) Steps(callID, agentID string) ([]*inabav1.WorkflowStep, error) {
 // AgentGroups reads the session's groups for a session no longer open (provider.AgentReader).
 func (x *Index) AgentGroups(context.Context) ([]*inabav1.AgentGroup, error) {
 	x.Read(true)
-	return x.Groups(nil, nil), nil
+	return x.Groups(nil, nil, time.Time{}), nil
 }
 
 // AgentSteps reads one agent's steps for a session no longer open (provider.AgentReader).

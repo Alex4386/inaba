@@ -141,7 +141,7 @@ func TestIndex(t *testing.T) {
 	}
 
 	runs := func(call string) bool { return call == "toolu_agent" }
-	groups := x.Groups(nil, runs)
+	groups := x.Groups(nil, runs, time.Time{})
 	var got []string
 	for _, g := range groups {
 		line := g.ToolCallId + ":" + g.Kind.String() + ":" + g.Title
@@ -160,20 +160,20 @@ func TestIndex(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("groups\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if g := x.Groups(nil, nil); !g[1].Agents[0].Stopped || !g[1].Done {
+	if g := x.Groups(nil, nil, time.Time{}); !g[1].Agents[0].Stopped || !g[1].Done {
 		t.Errorf("a closed session's subagent runs: %v", g[1])
 	}
 	live := []*inabav1.WorkflowAgent{{Id: "a1", Label: "live"}}
-	if g := x.Groups(map[string][]*inabav1.WorkflowAgent{"toolu_wf": live}, nil); g[0].Agents[0].Label != "live" || g[0].Done {
+	if g := x.Groups(map[string][]*inabav1.WorkflowAgent{"toolu_wf": live}, nil, time.Time{}); g[0].Agents[0].Label != "live" || g[0].Done {
 		t.Errorf("a watched workflow's agents are not as watched: %v", g[0])
 	}
 	// Just launched, its watch not yet read it: an agent that started runs, not stopped.
 	appendTo(t, filepath.Join(run, "journal.jsonl"), `{"type":"started","agentId":"a3","label":"new"}`+"\n")
 	put(t, filepath.Join(run, "agent-a3.jsonl"), `{"type":"user","message":{"content":"go"}}`+"\n")
-	if g := x.Groups(nil, func(call string) bool { return call == "toolu_wf" }); g[0].Done || g[0].Agents[1].Stopped || g[0].Agents[1].EndedAt != nil {
+	if g := x.Groups(nil, func(call string) bool { return call == "toolu_wf" }, time.Time{}); g[0].Done || g[0].Agents[1].Stopped || g[0].Agents[1].EndedAt != nil {
 		t.Errorf("a just-launched workflow shows done: %v", g[0])
 	}
-	if g := x.Groups(nil, nil); !g[0].Done || !g[0].Agents[1].Stopped {
+	if g := x.Groups(nil, nil, time.Time{}); !g[0].Done || !g[0].Agents[1].Stopped {
 		t.Errorf("a closed session's workflow runs: %v", g[0])
 	}
 
@@ -219,7 +219,7 @@ func TestIndexFollowsAClear(t *testing.T) {
 	if len(launched) != 1 || launched[0].CallID != "toolu_after" || launched[0].RunDir() != run {
 		t.Fatalf("launched %+v", launched)
 	}
-	if g := x.Groups(nil, nil); len(g) != 1 || g[0].ToolCallId != "toolu_after" || g[0].Agents[0].Id != "b1" {
+	if g := x.Groups(nil, nil, time.Time{}); len(g) != 1 || g[0].ToolCallId != "toolu_after" || g[0].Agents[0].Id != "b1" {
 		t.Fatalf("groups %v", g)
 	}
 	if steps, err := x.Steps("toolu_after", "b1"); err != nil || steps[0].Text != "later" {

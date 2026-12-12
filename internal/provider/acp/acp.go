@@ -71,6 +71,8 @@ func (p *Provider) TerminalCommand(nativeSessionID string) []string {
 }
 
 type session struct {
+	// began is when the agent's process started: background agents that wrote nothing since died with an earlier one.
+	began time.Time
 	// noSuggestions is the provider's NoPromptSuggestions, for initialize.
 	noSuggestions bool
 	cmd           *exec.Cmd
@@ -247,7 +249,7 @@ func (p *Provider) spawn(dir string, emit provider.Emit, env ...string) (*sessio
 	if err != nil {
 		return nil, nil, fmt.Errorf("acp: start %s: %w", p.Command[0], err)
 	}
-	s := &session{noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{}),
+	s := &session{began: time.Now(), noSuggestions: p.NoPromptSuggestions, cmd: cmd, group: group, stdin: stdin, emit: emit, pending: map[string]chan answer{}, booleans: map[string]bool{}, watching: map[string]bool{}, summaries: map[sdk.CompactionId]string{}, closed: make(chan struct{}),
 		root: workflow.Root(cmd.Env, dir), nudged: make(chan struct{}, 1)}
 	return s, stdout, nil
 }

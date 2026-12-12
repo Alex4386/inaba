@@ -29,7 +29,7 @@ not json
 {"type":"assistant","message":{"content":[{"type":"text","text":"hm"},{"type":"tool_use","name":"Bash","input":{"command":"go   test ./..."}}]}}
 {"type":"user","message":{"content":"tool output"}}
 `)
-	agents := Agents(dir)
+	agents := Agents(dir, time.Time{})
 	if len(agents) != 3 {
 		t.Fatalf("agents = %v", agents)
 	}
@@ -54,7 +54,7 @@ not json
 	if stopped[0] != agents[0] || agents[1].Stopped {
 		t.Error("Stop changed a finished agent or the agents it was given")
 	}
-	if Agents(filepath.Join(dir, "missing")) != nil {
+	if Agents(filepath.Join(dir, "missing"), time.Time{}) != nil {
 		t.Error("a folder without a journal has agents")
 	}
 }
@@ -109,7 +109,7 @@ func TestOverlongLinesAreSkipped(t *testing.T) {
 	dir := t.TempDir()
 	long := `{"type":"result","agentId":"a1","result":"` + strings.Repeat("x", 5<<20) + `"}`
 	write(t, dir, "journal.jsonl", `{"type":"started","agentId":"a1"}`+"\n"+long+"\n"+`{"type":"started","agentId":"a2"}`+"\n")
-	if agents := Agents(dir); len(agents) != 2 || agents[1].Id != "a2" {
+	if agents := Agents(dir, time.Time{}); len(agents) != 2 || agents[1].Id != "a2" {
 		t.Fatalf("agents after a long line = %v", agents)
 	}
 	huge := `{"type":"user","message":{"content":"` + strings.Repeat("x", 17<<20) + `"}}`
@@ -141,7 +141,7 @@ func TestAnAgentThatEndedWithoutAResultIsStopped(t *testing.T) {
 		`{"type":"user","timestamp":"2026-12-01T05:00:00Z","message":{"content":"Translate it"}}`,
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/a.swift"}}]}}`,
 	}, "\n"))
-	got := Agents(dir)
+	got := Agents(dir, time.Time{})
 	if len(got) != 3 {
 		t.Fatalf("%d agents", len(got))
 	}
@@ -154,5 +154,78 @@ func TestAnAgentThatEndedWithoutAResultIsStopped(t *testing.T) {
 	// Still at work: running, with what it does now.
 	if a := got[2]; a.Stopped || a.Error != "" || a.Activity != "Read: /a.swift" {
 		t.Fatalf("running: %+v", a)
+	}
+}
+
+// A run resumed after its session ended starts again, under the same key, a step whose agent died unfinished: the
+// two are one agent, the later one, timed by what both ran and not the time between, when nothing ran it.
+func TestAnAgentStartedAgainOnResumeIsOne(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "journal.jsonl", `{"type":"launched"}
+{"type":"started","key":"v2:a","agentId":"a1","label":"impl:7","phase":"Implement"}
+{"type":"started","key":"v2:b","agentId":"a2","label":"impl:8","phase":"Implement"}
+{"type":"result","key":"v2:b","agentId":"a2","result":"ok"}
+{"type":"started","key":"v2:a","agentId":"a3","label":"impl:7","phase":"Implement"}
+{"type":"started","key":"v2:b","agentId":"a4","label":"impl:8","phase":"Implement"}
+`)
+	entry := func(at string) string {
+		return `{"type":"assistant","timestamp":"` + at + `","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"make"}}]}}` + "\n"
+	}
+	write(t, dir, "agent-a1.jsonl", entry("2026-12-11T10:00:00Z"))
+	write(t, dir, "agent-a2.jsonl", entry("2026-12-11T10:00:00Z"))
+	write(t, dir, "agent-a3.jsonl", entry("2026-12-11T13:00:00Z"))
+	write(t, dir, "agent-a4.jsonl", entry("2026-12-11T13:00:00Z"))
+	// The first try ran two hours; then nothing ran it for an hour.
+	died := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(dir, "agent-a1.jsonl"), died, died); err != nil {
+		t.Fatal(err)
+	}
+	agents := Agents(dir, time.Time{})
+	if len(agents) != 3 {
+		t.Fatalf("agents = %v", agents)
+	}
+	a := agents[0]
+	if a.Id != "a3" || a.Label != "impl:7" || a.Done || a.Stopped || a.Activity != "Bash: make" {
+		t.Errorf("taken over = %v", a)
+	}
+	if got := a.StartedAt.AsTime(); !got.Equal(time.Date(2026, 12, 11, 11, 0, 0, 0, time.UTC)) {
+		t.Errorf("started %v, want two hours before 13:00", got)
+	}
+	// Its conversation is both tries', the first first.
+	steps, err := Transcript(dir, "a3")
+	if err != nil || len(steps) != 2 {
+		t.Errorf("steps = %v, %v", steps, err)
+	}
+	// A finished step started again is not one: its agents stay apart.
+	if agents[1].Id != "a2" || !agents[1].Done || agents[2].Id != "a4" {
+		t.Errorf("a finished step's = %v, %v", agents[1], agents[2])
+	}
+}
+
+// Right after a resume, before the resumed run starts a step again, the agent that died with the process before is
+// stopped: it wrote nothing since this one began. One that wrote since runs.
+func TestAnAgentQuietSinceTheProcessBeganIsStopped(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "journal.jsonl", `{"type":"launched"}
+{"type":"started","key":"v2:a","agentId":"a1","label":"impl:7"}
+{"type":"started","key":"v2:b","agentId":"a2","label":"impl:8"}
+`)
+	entry := `{"type":"assistant","timestamp":"2026-12-11T10:00:00Z","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"make"}}]}}` + "\n"
+	write(t, dir, "agent-a1.jsonl", entry)
+	write(t, dir, "agent-a2.jsonl", entry)
+	began := time.Now().Add(-time.Minute)
+	died := began.Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(dir, "agent-a1.jsonl"), died, died); err != nil {
+		t.Fatal(err)
+	}
+	agents := Agents(dir, began)
+	if a := agents[0]; !a.Stopped || a.Activity != "" || !a.EndedAt.AsTime().Equal(died) {
+		t.Errorf("quiet since = %v", a)
+	}
+	if a := agents[1]; a.Stopped || a.Activity != "Bash: make" {
+		t.Errorf("wrote since = %v", a)
+	}
+	if Agents(dir, time.Time{})[0].Stopped {
+		t.Error("stopped with no process known")
 	}
 }
