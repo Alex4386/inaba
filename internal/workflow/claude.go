@@ -328,17 +328,29 @@ func launchOf(line []byte) (Launch, bool) {
 	return l, true
 }
 
-// endedBy is the tool calls a queued task notification says the tasks of ended.
+// endedBy is the tool calls a queued task notification says the tasks of ended: a queue operation's, or a queued
+// command's attachment, as Claude Code records some (a task the app stopped) with no queue operation.
 func endedBy(line []byte) []string {
 	var entry struct {
-		Type    string `json:"type"`
-		Content string `json:"content"`
+		Type       string `json:"type"`
+		Content    string `json:"content"`
+		Attachment struct {
+			Type   string `json:"type"`
+			Prompt string `json:"prompt"`
+		} `json:"attachment"`
 	}
-	if json.Unmarshal(line, &entry) != nil || entry.Type != "queue-operation" {
+	if json.Unmarshal(line, &entry) != nil {
+		return nil
+	}
+	text := entry.Content
+	switch {
+	case entry.Type == "attachment" && entry.Attachment.Type == "queued_command":
+		text = entry.Attachment.Prompt
+	case entry.Type != "queue-operation":
 		return nil
 	}
 	var ids []string
-	for _, m := range notified.FindAllStringSubmatch(entry.Content, -1) {
+	for _, m := range notified.FindAllStringSubmatch(text, -1) {
 		ids = append(ids, strings.TrimSpace(m[1]))
 	}
 	return ids

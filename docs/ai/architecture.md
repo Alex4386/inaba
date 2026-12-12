@@ -42,7 +42,8 @@ is the truth.** If you find it wrong, or your change makes it wrong, fix it here
   the session's transcript, found by its id under the config folder (`CLAUDE_CONFIG_DIR` of host, then provider,
   then thread env, last wins, case-insensitive on Windows; else `~/.claude`; listed, not globbed), is read for the
   session's whole life from its start (`workflow.Index`, `acp/background.go`): each tool result's launch (a
-  workflow's `runId`, a command's `backgroundTaskId`, an async subagent's `agentId`) and each task-notification. The
+  workflow's `runId`, a command's `backgroundTaskId`, an async subagent's `agentId`) and each task-notification (a `queue-operation`'s, or a `queued_command` attachment's, as
+  a task the app stopped is recorded). The
   session takes up only launches of its own calls: a task id to stop by, a workflow to watch (`ToolCall.agents`,
   pushed as before), in v1 a task to wait on. A workflow's folder is `<session>/subagents/workflows/<runId>`, a
   subagent's `<session>/subagents/agent-<id>.jsonl` with its `.meta.json` (`toolUseId`, `finished`), built from ids
